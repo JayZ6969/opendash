@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'dart:io';
@@ -382,7 +384,34 @@ class DesignCanvas extends ConsumerWidget {
     final touchDisabled = ref.watch(vehicleProvider.select((v) => v.touchDisabled));
     return ColoredBox(
       color: ref.watch(uiThemeProvider).ink,
-      child: Center(
+      child: LayoutBuilder(
+        builder: (context, box) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            gestureSettings: DeviceGestureSettings(touchSlop: touchSlopFor(box.biggest)),
+          ),
+          child: _canvas(ref, touchDisabled),
+        ),
+      ),
+    );
+  }
+
+  /// How far a finger may move and still tap, in design pixels: Flutter's
+  /// 18 logical px at the head unit's own density (236, ratio 1.475), where
+  /// every touch on OpenDash has been tried. Flutter measures it in logical
+  /// pixels, which change with the display density while the canvas does
+  /// not; the scooter sets its density at boot and any app may change it
+  /// (2026-11-27: one boot came up at 480, where a tap could slide twice as
+  /// far). Drags start at twice this.
+  static const touchSlopDesign = 26.5;
+
+  /// [touchSlopDesign] in the logical pixels of a canvas fitted to [screen].
+  static double touchSlopFor(Size screen) {
+    final scale = math.min(screen.width / designSize.width, screen.height / designSize.height);
+    return touchSlopDesign * (scale.isFinite && scale > 0 ? scale : 1);
+  }
+
+  Widget _canvas(WidgetRef ref, bool touchDisabled) {
+    return Center(
         child: FittedBox(
           child: SizedBox.fromSize(
             size: designSize,
@@ -411,7 +440,6 @@ class DesignCanvas extends ConsumerWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
