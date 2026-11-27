@@ -26,15 +26,43 @@ class ModeBar {
 /// and not only once it is selected.
 List<ModeBar> modeBars(VehicleData v) {
   final base = <(String, String, Color, double)>[
-    ('eco', DriveMode.eco.label, DashColors.forMode(DriveMode.eco), v.ecoDistance),
-    ('normal', DriveMode.normal.label, DashColors.forMode(DriveMode.normal), v.normalDistance),
-    ('sport', DriveMode.sport.label, DashColors.forMode(DriveMode.sport), v.sportDistance),
-    ('hyper', DriveMode.hyper.label, DashColors.forMode(DriveMode.hyper), v.hyperDistance),
+    (
+      'eco',
+      DriveMode.eco.label,
+      DashColors.forMode(DriveMode.eco),
+      v.ecoDistance,
+    ),
+    (
+      'normal',
+      DriveMode.normal.label,
+      DashColors.forMode(DriveMode.normal),
+      v.normalDistance,
+    ),
+    (
+      'sport',
+      DriveMode.sport.label,
+      DashColors.forMode(DriveMode.sport),
+      v.sportDistance,
+    ),
+    (
+      'hyper',
+      DriveMode.hyper.label,
+      DashColors.forMode(DriveMode.hyper),
+      v.hyperDistance,
+    ),
     if (v.customRide.known)
-      ('custom', v.customRide.label.toUpperCase(), DashColors.bone, v.customRide.todayKm ?? 0),
+      (
+        'custom',
+        v.customRide.label.toUpperCase(),
+        DashColors.bone,
+        v.customRide.todayKm ?? 0,
+      ),
   ];
   final max = base.fold(0.0, (a, e) => a > e.$4 ? a : e.$4);
-  return [for (final e in base) ModeBar(e.$1, e.$2, e.$3, e.$4, max <= 0 ? 0.0 : e.$4 / max)];
+  return [
+    for (final e in base)
+      ModeBar(e.$1, e.$2, e.$3, e.$4, max <= 0 ? 0.0 : e.$4 / max),
+  ];
 }
 
 /// Bar fraction per mode, longest ride = 1. (Kept for existing callers.)
@@ -70,7 +98,12 @@ class TripStatsPage extends ConsumerWidget {
       ),
     );
     final energyUsed = ref.watch(energyUsedProvider);
-    final efficiency = ref.watch(vehicleProvider.select((v) => v.rideEfficiency));
+    final efficiency = ref.watch(
+      vehicleProvider.select((v) => v.rideEfficiency),
+    );
+    final rideDistanceKm = ref.watch(
+      vehicleProvider.select((v) => v.rideDistanceKm),
+    );
     final useMiles = ref.watch(useMilesProvider);
     final data = VehicleData(
       dailyDistance: v.$1,
@@ -93,6 +126,14 @@ class TripStatsPage extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('Today', style: DashText.caption(14)),
+          const SizedBox(height: 10),
+          _StatRow(
+            key: const ValueKey('trip-this-ride'),
+            glyph: TripGlyph.route,
+            value: toDisplayDistanceD(rideDistanceKm, useMiles),
+            decimals: 1,
+            unit: '${distanceUnit(useMiles)} this ride',
+          ),
           const SizedBox(height: 10),
           _StatRow(
             glyph: TripGlyph.route,

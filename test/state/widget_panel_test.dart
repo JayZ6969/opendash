@@ -25,23 +25,51 @@ void main() {
   tearDown(() => c.dispose());
 
   group('widget page', () {
-    test('defaults to 0, clamps, and resets on screen and lock changes', () {
+    test('defaults to 0, wraps, preserves the page through rides, and resets on lock', () {
       expect(c.read(widgetPageProvider), 0);
       expect(WidgetPage.count, 3);
       final p = c.read(widgetPageProvider.notifier);
       p.set(9);
-      expect(c.read(widgetPageProvider), 2);
+      expect(
+        c.read(widgetPageProvider),
+        0,
+        reason: 'nine modulo three is zero',
+      );
+      p.set(3);
+      expect(
+        c.read(widgetPageProvider),
+        0,
+        reason: 'one past the last page wraps to the first',
+      );
+      p.set(-1);
+      expect(
+        c.read(widgetPageProvider),
+        2,
+        reason: 'one before the first page wraps to the last',
+      );
       v.setCharging(true);
-      expect(c.read(widgetPageProvider), 0);
+      expect(
+        c.read(widgetPageProvider),
+        2,
+        reason: 'charging does not lock the scooter',
+      );
       v.setCharging(false);
-      p.set(2);
-      v.setLocked(true);
-      expect(c.read(widgetPageProvider), 0);
-      v.setLocked(false);
       p.set(1);
       v.setSpeed(20);
-      expect(c.read(widgetPageProvider), 0, reason: 'riding transition');
+      expect(
+        c.read(widgetPageProvider),
+        1,
+        reason: 'starting to ride must preserve the selected page',
+      );
       v.setSpeed(0);
+      v.setVehicleState(VehicleState.parked);
+      expect(
+        c.read(widgetPageProvider),
+        1,
+        reason: 'parking does not lock the scooter',
+      );
+      v.setLocked(true);
+      expect(c.read(widgetPageProvider), 0);
       p.set(1);
       c.read(sessionProvider.notifier).sleep();
       expect(c.read(widgetPageProvider), 0);
@@ -68,7 +96,10 @@ void main() {
     test('rpm sweep scales 0-4000 over 180 degrees and clamps', () {
       expect(rpmSweep(0), 0);
       expect(rpmSweep(2000), closeTo(3.14159 / 2, 1e-3));
-      expect(rpmSweep(36.0 * VehicleData.rpmUnit), closeTo(3.14159 * 0.9, 1e-3));
+      expect(
+        rpmSweep(36.0 * VehicleData.rpmUnit),
+        closeTo(3.14159 * 0.9, 1e-3),
+      );
       expect(rpmSweep(4000), closeTo(3.14159, 1e-3));
       expect(rpmSweep(8000), closeTo(3.14159, 1e-3));
     });
@@ -98,7 +129,12 @@ void main() {
     });
 
     test('mode breakdown is proportional to the longest ride', () {
-      const d = VehicleData(ecoDistance: 50, normalDistance: 200, sportDistance: 100, hyperDistance: 0);
+      const d = VehicleData(
+        ecoDistance: 50,
+        normalDistance: 200,
+        sportDistance: 100,
+        hyperDistance: 0,
+      );
       final f = modeBarFractions(d);
       expect(f[DriveMode.normal], 1);
       expect(f[DriveMode.sport], 0.5);
@@ -107,22 +143,35 @@ void main() {
       expect(modeBarFractions(const VehicleData()).values, everyElement(0));
     });
 
-    test('By-mode bars include the custom mode once the scooter has reported it', () {
-      const none = VehicleData(ecoDistance: 10, normalDistance: 20);
-      expect(modeBars(none).map((b) => b.key), ['eco', 'normal', 'sport', 'hyper'],
-          reason: 'no custom row until the scooter says there is one');
-      const withCustom = VehicleData(
-        ecoDistance: 10,
-        normalDistance: 20,
-        customRide: CustomRideMode(name: 'Rain', enabled: true, todayKm: 40),
-      );
-      final bars = modeBars(withCustom);
-      expect(bars.map((b) => b.key), ['eco', 'normal', 'sport', 'hyper', 'custom']);
-      final custom = bars.last;
-      expect(custom.label, 'RAIN');
-      expect(custom.km, 40);
-      expect(custom.fraction, 1.0, reason: 'longest ride, so full bar');
-    });
+    test(
+      'By-mode bars include the custom mode once the scooter has reported it',
+      () {
+        const none = VehicleData(ecoDistance: 10, normalDistance: 20);
+        expect(modeBars(none).map((b) => b.key), [
+          'eco',
+          'normal',
+          'sport',
+          'hyper',
+        ], reason: 'no custom row until the scooter says there is one');
+        const withCustom = VehicleData(
+          ecoDistance: 10,
+          normalDistance: 20,
+          customRide: CustomRideMode(name: 'Rain', enabled: true, todayKm: 40),
+        );
+        final bars = modeBars(withCustom);
+        expect(bars.map((b) => b.key), [
+          'eco',
+          'normal',
+          'sport',
+          'hyper',
+          'custom',
+        ]);
+        final custom = bars.last;
+        expect(custom.label, 'RAIN');
+        expect(custom.km, 40);
+        expect(custom.fraction, 1.0, reason: 'longest ride, so full bar');
+      },
+    );
   });
 
   group('mock', () {

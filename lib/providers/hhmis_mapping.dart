@@ -23,7 +23,10 @@ VehicleData applyHhmisUpdate(
     v = _applyOne(v, key, delta[key], onUnknown);
   }
   v = _settleState(v);
-  final kw = (power ?? HhmisPower()).update(delta, motorOn: v.vehicleState.motorOn);
+  final kw = (power ?? HhmisPower()).update(
+    delta,
+    motorOn: v.vehicleState.motorOn,
+  );
   return kw == null ? v : v.copyWith(power: kw);
 }
 
@@ -51,7 +54,10 @@ List<String> _orderedKeys(Map<Object?, Object?> delta) {
 /// stock 4.6.14's seven, then what later software added. A state the app
 /// has no name for arrives as -1.
 const _stateLock = 0, _stateAlarm = 1, _statePasscode = 2, _statePark = 3;
-const _stateMotorOn = 4, _stateReverse = 5, _stateCharging = 6, _stateParkAssist = 7;
+const _stateMotorOn = 4,
+    _stateReverse = 5,
+    _stateCharging = 6,
+    _stateParkAssist = 7;
 
 /// `VehicleLockStateBCM` ordinals.
 const _esclUnlocked = 1, _esclLocked = 3;
@@ -59,7 +65,10 @@ const _esclUnlocked = 1, _esclLocked = 3;
 /// What HHMIS `VehicleManager.setChargingStatus` emits after its own switch
 /// map, not the HVDP `ChargingStatus` ordinals (HHMIC agrees). 3 never
 /// arrives.
-const _chargeOff = 0, _chargeInProgress = 1, _chargeComplete = 2, _chargeError = -1;
+const _chargeOff = 0,
+    _chargeInProgress = 1,
+    _chargeComplete = 2,
+    _chargeError = -1;
 
 /// `ChargingModes.Boost_Charge`.
 const _chargeModeBoost = 6;
@@ -85,11 +94,14 @@ VehicleData _mirror(VehicleData v, Object? raw, String feature) {
   if (b == null || v.featureMirror[feature] == b) return v;
   return v.copyWith(featureMirror: {...v.featureMirror, feature: b});
 }
+
 String? _string(Object? o) => o is String ? o : null;
 
 VehicleData _available(VehicleData v, bool? available, String feature) {
   if (available == null || v.featureAvailable[feature] == available) return v;
-  return v.copyWith(featureAvailable: {...v.featureAvailable, feature: available});
+  return v.copyWith(
+    featureAvailable: {...v.featureAvailable, feature: available},
+  );
 }
 
 /// The INT flavour: stock's `onVehicleFeatureAvailable(II)` treats anything
@@ -109,7 +121,12 @@ double? _num(Object? o) {
   return m == null ? null : double.tryParse(m.group(0)!);
 }
 
-VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(String key)? onUnknown) {
+VehicleData _applyOne(
+  VehicleData v,
+  String key,
+  Object? raw,
+  void Function(String key)? onUnknown,
+) {
   switch (key) {
     case 'INT_VEHICLE_SPEED':
       final s = _int(raw);
@@ -139,18 +156,17 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     case 'INT_VEHICLE_MODE_AVAILABLE_STATUS':
       final i = _int(raw);
       return i == null || i < 0 || i > 3 ? v : v.copyWith(modesAvailable: i);
-    // The generic `STR_VEHICLE_DISTANCE_COVERED` does arrive (seen as "3")
-    // but is not a trip meter we use. The two trip counters are
-    // confusingly named: a ride's raw-value capture proved
-    // that `_BY_ALL_USERS` is the one `VOID_RESET_TRIPO_METER_B` (cmd 28)
-    // zeroes, i.e. stock's second meter (`TripometerSecond`), and it is the
-    // only one shown. `_BY_INDIVIDUAL_USER` (stock's first meter,
-    // `Tripometer`) keeps accumulating across that reset and is not mapped.
-    // Value is meters as a decimal string, divided by 1000.0 for km (stock
-    // `WidgetInfoManager.smali:8710-8719` `long-to-float / 1000.0f`).
+    // The generic `STR_VEHICLE_DISTANCE_COVERED` does arrive (seen as "0")
+    // but is not a trip meter we use. Stock's first meter
+    // (`_BY_INDIVIDUAL_USER`, `Tripometer`) counts ride distance and resets
+    // to zero after lock; the second (`_BY_ALL_USERS`, `TripometerSecond`)
+    // is manually reset by cmd 28. Raw ride logs confirmed this behavior.
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS':
       final m = _num(raw);
       return m == null ? v : v.copyWith(tripMeter: m / 1000.0);
+    case 'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER':
+      final m = _num(raw);
+      return m == null ? v : v.copyWith(rideDistanceKm: m / 1000.0);
     case 'BOOL_LEFT_INDICATOR_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(turnLeft: b);
@@ -178,8 +194,16 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // vehicle lands on a stable Locked/Unlocked.
     case 'INT_VEHICLE_ESCL_STATUS':
       return switch (_int(raw)) {
-        _esclUnlocked => v.copyWith(lockState: 0, lockFailedWarning: false, unlockFailedWarning: false),
-        _esclLocked => v.copyWith(lockState: 4, lockFailedWarning: false, unlockFailedWarning: false),
+        _esclUnlocked => v.copyWith(
+          lockState: 0,
+          lockFailedWarning: false,
+          unlockFailedWarning: false,
+        ),
+        _esclLocked => v.copyWith(
+          lockState: 4,
+          lockFailedWarning: false,
+          unlockFailedWarning: false,
+        ),
         _ => v,
       };
     case 'INT_VEHICLE_TRUNK_STATUS':
@@ -192,7 +216,10 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       return _vehicleState(v, _int(raw));
     case 'INT_VEHICLE_CRUISE_MODE_STATUS':
       return switch (_int(raw)) {
-        1 => v.copyWith(cruiseMode: CruiseMode.active, cruiseSetSpeed: v.cruiseMode == CruiseMode.active ? null : v.speed),
+        1 => v.copyWith(
+          cruiseMode: CruiseMode.active,
+          cruiseSetSpeed: v.cruiseMode == CruiseMode.active ? null : v.speed,
+        ),
         0 => v.copyWith(cruiseMode: CruiseMode.standby, cruiseSetSpeed: 0),
         null => v,
         _ => v.copyWith(cruiseMode: CruiseMode.off, cruiseSetSpeed: 0),
@@ -201,8 +228,18 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       final b = _bool(raw);
       if (b == null) return v;
       return b
-          ? v.copyWith(cruiseMode: CruiseMode.active, cruiseSetSpeed: v.cruiseMode == CruiseMode.active ? null : v.speed)
-          : v.copyWith(cruiseMode: v.cruiseMode == CruiseMode.active ? CruiseMode.standby : null, cruiseSetSpeed: 0);
+          ? v.copyWith(
+              cruiseMode: CruiseMode.active,
+              cruiseSetSpeed: v.cruiseMode == CruiseMode.active
+                  ? null
+                  : v.speed,
+            )
+          : v.copyWith(
+              cruiseMode: v.cruiseMode == CruiseMode.active
+                  ? CruiseMode.standby
+                  : null,
+              cruiseSetSpeed: 0,
+            );
     case 'BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(apbActive: b);
@@ -258,7 +295,9 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       if (i == null) return v;
       final on = i == 1;
       if (v.featureMirror['smartHeadlight'] == on) return v;
-      return v.copyWith(featureMirror: {...v.featureMirror, 'smartHeadlight': on});
+      return v.copyWith(
+        featureMirror: {...v.featureMirror, 'smartHeadlight': on},
+      );
     // What this scooter has. Stock HHMIC
     // (`SettingsInfoManager.onVehicleFeatureAvailable`) hides the setting on
     // false / != 1; RidingSection and every "on" sender read
@@ -333,7 +372,12 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // different signals do not alternate.
     case 'BOOL_VEHICLE_REGEN_AVAIL_STATUS':
       final b = _bool(raw);
-      return b == null ? v : v.copyWith(regenAvailability: b ? 1 : 0, regenAvailabilityKnown: true);
+      return b == null
+          ? v
+          : v.copyWith(
+              regenAvailability: b ? 1 : 0,
+              regenAvailabilityKnown: true,
+            );
     case 'FLOAT_MOTOR_TEMPERATURE':
       final t = _double(raw);
       return t == null ? v : v.copyWith(motorTemp: t.round());
@@ -341,19 +385,40 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       final t = _double(raw);
       // Stock `onEffectiveBatteryTemp` moves the shown
       // integer only once the reading is 1.0 degree away from it.
-      return t == null || (t - v.batteryTemp).abs() < 1 ? v : v.copyWith(batteryTemp: t.round());
+      return t == null || (t - v.batteryTemp).abs() < 1
+          ? v
+          : v.copyWith(batteryTemp: t.round());
     case 'INT_CHARGE_STATUS':
       return switch (_int(raw)) {
-        _chargeInProgress => v.copyWith(isCharging: true, chargingState: ChargingState.charging, safeToUnplug: false),
-        _chargeComplete => v.copyWith(isCharging: true, chargingState: ChargingState.complete, safeToUnplug: true),
-        _chargeError => v.copyWith(isCharging: true, chargingState: ChargingState.notCharging, safeToUnplug: false),
-        _chargeOff => v.copyWith(isCharging: false, chargingState: ChargingState.normal, safeToUnplug: false),
+        _chargeInProgress => v.copyWith(
+          isCharging: true,
+          chargingState: ChargingState.charging,
+          safeToUnplug: false,
+        ),
+        _chargeComplete => v.copyWith(
+          isCharging: true,
+          chargingState: ChargingState.complete,
+          safeToUnplug: true,
+        ),
+        _chargeError => v.copyWith(
+          isCharging: true,
+          chargingState: ChargingState.notCharging,
+          safeToUnplug: false,
+        ),
+        _chargeOff => v.copyWith(
+          isCharging: false,
+          chargingState: ChargingState.normal,
+          safeToUnplug: false,
+        ),
         _ => v,
       };
     case 'INT_CHARGE_MODE':
       final m = _int(raw);
       if (m == null) return v;
-      var next = v.copyWith(isBoostCharger: m == _chargeModeBoost, chargeMode: m);
+      var next = v.copyWith(
+        isBoostCharger: m == _chargeModeBoost,
+        chargeMode: m,
+      );
       // INT_CHARGE_STATUS = 0 (the only path that
       // currently clears isCharging) is a transition-only event and a
       // ride log showed it missing during an unplug. Treat a
@@ -361,8 +426,14 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       // a secondary 'not charging' signal when the vehicle state is not
       // CHARGING either.
       const activeModes = {3, 4, 6};
-      if (next.isCharging && !activeModes.contains(m) && next.vehicleState != VehicleState.charging) {
-        next = next.copyWith(isCharging: false, chargingState: ChargingState.normal, safeToUnplug: false);
+      if (next.isCharging &&
+          !activeModes.contains(m) &&
+          next.vehicleState != VehicleState.charging) {
+        next = next.copyWith(
+          isCharging: false,
+          chargingState: ChargingState.normal,
+          safeToUnplug: false,
+        );
       }
       return next;
     case 'INT_BOOST_HYPER_CHARGE_STATUS':
@@ -402,30 +473,33 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       };
       return switch (sub) {
         ChargeSubstate.chargeComplete => v.copyWith(
-            chargeSubstate: sub,
-            chargingState: ChargingState.complete,
-            safeToUnplug: true,
-          ),
+          chargeSubstate: sub,
+          chargingState: ChargingState.complete,
+          safeToUnplug: true,
+        ),
         ChargeSubstate.chargingSlowly => v.copyWith(
-            chargeSubstate: sub,
-            chargingState: ChargingState.charging,
-            safeToUnplug: false,
-          ),
+          chargeSubstate: sub,
+          chargingState: ChargingState.charging,
+          safeToUnplug: false,
+        ),
         ChargeSubstate.notCharging => v.copyWith(
-            chargeSubstate: sub,
-            chargingState: ChargingState.notCharging,
-            safeToUnplug: false,
-          ),
+          chargeSubstate: sub,
+          chargingState: ChargingState.notCharging,
+          safeToUnplug: false,
+        ),
         // Leaving a substate drops what it set, as
         // stock's status text falls back to the charge mode. 0 is also the
         // steady value, so only the transition counts.
-        ChargeSubstate.sna => v.chargeSubstate == ChargeSubstate.sna
-            ? v
-            : v.copyWith(
-                chargeSubstate: sub,
-                chargingState: v.isCharging ? ChargingState.charging : ChargingState.normal,
-                safeToUnplug: false,
-              ),
+        ChargeSubstate.sna =>
+          v.chargeSubstate == ChargeSubstate.sna
+              ? v
+              : v.copyWith(
+                  chargeSubstate: sub,
+                  chargingState: v.isCharging
+                      ? ChargingState.charging
+                      : ChargingState.normal,
+                  safeToUnplug: false,
+                ),
       };
     // HHMIS is the only writer of these two. CAN 0x160 bits 24-39 / 40-55
     // carry the same values, but the CAN path does not decode them.
@@ -450,7 +524,9 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // slider without us echoing it back to HHMIS.
     case 'INT_VEHICLE_BRIGHTNESS':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(vehicleBrightness: () => i.clamp(0, 100));
+      return i == null
+          ? v
+          : v.copyWith(vehicleBrightness: () => i.clamp(0, 100));
     case 'BOOL_VEHICLE_CONNECTOR_LATCHED':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(safeToUnplug: !b && v.isCharging);
@@ -491,7 +567,10 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // by leaving ALARM (_vehicleState), never by a value.
     case 'INT_TOW_THEFT_DETECTION_ALERT':
       return switch (_int(raw)) {
-        towTheftActive => v.copyWith(tamperDetected: true, towTheftState: towTheftActive),
+        towTheftActive => v.copyWith(
+          tamperDetected: true,
+          towTheftState: towTheftActive,
+        ),
         final int i when i == 0 || i == 2 => v.copyWith(towTheftState: i),
         _ => v,
       };
@@ -517,7 +596,9 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // batteryHealthKnown.
     case 'BOOL_PACK_SOH_STAT':
       final b = _bool(raw);
-      return b == null ? v : v.copyWith(batteryHealthGood: !b, batteryHealthKnown: true);
+      return b == null
+          ? v
+          : v.copyWith(batteryHealthGood: !b, batteryHealthKnown: true);
     case 'STR_VEHICLE_TOP_SPEED':
       final n = _num(raw);
       return n == null ? v : v.copyWith(dailyTopSpeed: n.round());
@@ -583,7 +664,12 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
       return s == null ? v : v.copyWith(btDeviceName: s);
     case '_btBonded':
       if (raw is! List) return v;
-      return v.copyWith(btBondedDevices: [for (final e in raw) if (e is String) e]);
+      return v.copyWith(
+        btBondedDevices: [
+          for (final e in raw)
+            if (e is String) e,
+        ],
+      );
     // Vehicle variant (3 on an S1 Pro Gen 1). Stock uses it for S1 Air
     // and fleet differences; here it names the model and flags one that
     // OpenDash has not been checked on (`ScooterModel`).
@@ -602,36 +688,59 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     // The rider's own ride mode (MoveOS 5). Shown only; nothing is sent.
     case 'STR_CUSTOM_RIDE_MODE_NAME':
       final s = _string(raw);
-      return s == null ? v : v.copyWith(customRide: v.customRide.copyWith(name: s));
+      return s == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(name: s));
     case 'CUSTOM_RIDE_MODE':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(enabled: i == 1));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(enabled: i == 1));
     case 'DEFAULT_RIDE_MODE':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(isDefault: i == 1));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(isDefault: i == 1));
     case 'CUSTOM_RIDE_SPEED':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(topSpeedKmh: i));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(topSpeedKmh: i));
     case 'CUSTOM_RIDE_POWER_TORQUE':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(powerPercent: i));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(powerPercent: i));
     case 'CUSTOM_RIDE_THROTTLE_SENSITIVITY':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(throttle: i));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(throttle: i));
     case 'CUSTOM_RIDE_REGEN_INTENSITY':
       final i = _int(raw);
-      return i == null ? v : v.copyWith(customRide: v.customRide.copyWith(regen: i));
+      return i == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(regen: i));
     case 'INT_DIY_RANGE_CHANGED':
       final i = _int(raw);
-      return i == null || i < 0 ? v : v.copyWith(customRide: v.customRide.copyWith(rangeKm: i));
+      return i == null || i < 0
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(rangeKm: i));
     case 'STR_VEHICLE_DISTANCE_COVERED_IN_CUSTOM_MODE_FOR_THE_DAY':
       final d = double.tryParse(_string(raw)?.trim() ?? '');
-      return d == null ? v : v.copyWith(customRide: v.customRide.copyWith(todayKm: d));
+      return d == null
+          ? v
+          : v.copyWith(customRide: v.customRide.copyWith(todayKm: d));
     case '_rangeByMode':
       if (raw is! List || raw.length < 4) return v;
       final r = raw.map(_int).toList();
       if (r.any((x) => x == null)) return v;
-      return v.copyWith(rangeEco: r[0], rangeNormal: r[1], rangeSport: r[2], rangeHyper: r[3]);
+      return v.copyWith(
+        rangeEco: r[0],
+        rangeNormal: r[1],
+        rangeSport: r[2],
+        rangeHyper: r[3],
+      );
     // Acted on in AidlVehicleNotifier.onEvent, not folded into state.
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
@@ -642,7 +751,8 @@ VehicleData _applyOne(VehicleData v, String key, Object? raw, void Function(Stri
     case 'BOOL_PROXIMITY_PAIRING_ACK':
       return v;
     default:
-      if (!key.startsWith('_') && !ignoredHhmisKeys.contains(key)) onUnknown?.call(key);
+      if (!key.startsWith('_') && !ignoredHhmisKeys.contains(key))
+        onUnknown?.call(key);
       return v;
   }
 }
@@ -710,10 +820,8 @@ const ignoredHhmisKeys = {
   // Not replicated yet; it belongs with the stock-disable work.
   'BOOL_BT_LOCK',
   // Stock only logs these (`WidgetInfoManager.onTripoMeter`,
-  // `SettingsInfoManager.setHillHoldCallibration`) or has no handler. The
-  // per-user trip counter is still logged raw as `safety.trip_value`.
+  // `SettingsInfoManager.setHillHoldCallibration`) or has no handler.
   'STR_VEHICLE_DISTANCE_COVERED',
-  'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER',
   'BOOL_USER_CALIBRATION_STATUS',
   'BOOL_VOICE_ASSISTANT_ACTIVATE',
 };
@@ -731,7 +839,11 @@ VehicleData _driveMode(VehicleData v, String? name) {
     case 'NORMAL':
     case 'SPORT':
     case 'HYPER':
-      return v.copyWith(driveMode: DriveMode.parse(name), reverse: false, customRideActive: false);
+      return v.copyWith(
+        driveMode: DriveMode.parse(name),
+        reverse: false,
+        customRideActive: false,
+      );
     // MoveOS 5 sends the custom mode under the rider's own name;
     // `MoveOs5Profile` turns that into this word before it gets here.
     case customRideModeName:
@@ -752,7 +864,11 @@ VehicleData _vehicleState(VehicleData v, int? raw) {
   // Stock `onVehicleStateChange`: leaving ALARM sets TamperFallStatus to 0,
   // which takes down the tamper, fall and accident screens together.
   if (v.alarmActive && !next.alarmActive) {
-    return next.copyWith(tamperDetected: false, fallDetected: false, accidentDetected: false);
+    return next.copyWith(
+      tamperDetected: false,
+      fallDetected: false,
+      accidentDetected: false,
+    );
   }
   return next;
 }
@@ -764,28 +880,59 @@ VehicleData _vehicleStateOf(VehicleData v, int? raw) {
     // one on charge, so LOCK/PARK must not clear it.
     case _stateLock:
     case _statePasscode:
-      return v.copyWith(vehicleState: VehicleState.parked, lockState: 4, reverse: false, alarmActive: false);
+      return v.copyWith(
+        vehicleState: VehicleState.parked,
+        lockState: 4,
+        reverse: false,
+        alarmActive: false,
+      );
     // ALARM is not the lock screen. alarmActive puts
     // the alarm screen over whatever lockState says (locked, in practice:
     // the VCU enters ALARM from LOCK, and the bridge starts locked).
     case _stateAlarm:
-      return v.copyWith(vehicleState: VehicleState.parked, reverse: false, alarmActive: true);
+      return v.copyWith(
+        vehicleState: VehicleState.parked,
+        reverse: false,
+        alarmActive: true,
+      );
     case _statePark:
-      return v.copyWith(vehicleState: VehicleState.parked, lockState: 0, reverse: false, alarmActive: false);
+      return v.copyWith(
+        vehicleState: VehicleState.parked,
+        lockState: 0,
+        reverse: false,
+        alarmActive: false,
+      );
     case _stateMotorOn:
-      return v.copyWith(vehicleState: VehicleState.ready, lockState: 0, reverse: false, alarmActive: false);
+      return v.copyWith(
+        vehicleState: VehicleState.ready,
+        lockState: 0,
+        reverse: false,
+        alarmActive: false,
+      );
     case _stateReverse:
-      return v.copyWith(vehicleState: VehicleState.ready, lockState: 0, reverse: true, alarmActive: false);
+      return v.copyWith(
+        vehicleState: VehicleState.ready,
+        lockState: 0,
+        reverse: true,
+        alarmActive: false,
+      );
     // MoveOS 5: the scooter creeping forward or back under smart park. Stock
     // treats it as motor-on everywhere it used to test "motor on or reverse".
     // Which way it is moving is another event, not read yet, so no reverse.
     case _stateParkAssist:
-      return v.copyWith(vehicleState: VehicleState.ready, lockState: 0, reverse: false, alarmActive: false);
+      return v.copyWith(
+        vehicleState: VehicleState.ready,
+        lockState: 0,
+        reverse: false,
+        alarmActive: false,
+      );
     case _stateCharging:
       return v.copyWith(
         vehicleState: VehicleState.charging,
         isCharging: true,
-        chargingState: v.chargingState == ChargingState.normal ? ChargingState.charging : null,
+        chargingState: v.chargingState == ChargingState.normal
+            ? ChargingState.charging
+            : null,
         alarmActive: false,
         // thermalRunaway is not cleared on CHARGING.
       );
@@ -853,6 +1000,8 @@ class HhmisPower {
     if (!touched) return null;
     if (!motorOn) return 0;
     if (_volts == null || _amps == null) return null;
-    return double.parse((-_volts! * _amps! / 1000 * displayScale).toStringAsFixed(2));
+    return double.parse(
+      (-_volts! * _amps! / 1000 * displayScale).toStringAsFixed(2),
+    );
   }
 }

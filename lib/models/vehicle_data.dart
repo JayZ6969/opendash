@@ -7,7 +7,12 @@ import '../state/scooter_capabilities.dart';
 /// starts (`VehicleNotifier`), so a scale follows the scooter in front of
 /// it and not one model's data sheet. Zero means not seen yet.
 class ScooterPeaks {
-  const ScooterPeaks({this.dischargeLimitW = 0, this.regenLimitW = 0, this.rpm = 0, this.torque = 0});
+  const ScooterPeaks({
+    this.dischargeLimitW = 0,
+    this.regenLimitW = 0,
+    this.rpm = 0,
+    this.torque = 0,
+  });
 
   /// Pack watts, rounded up to 100.
   final int dischargeLimitW;
@@ -20,12 +25,21 @@ class ScooterPeaks {
   final int torque;
 
   /// Folds one reading in; returns this when nothing grew.
-  ScooterPeaks seen({required int dischargeLimitW, required int regenLimitW, required int rpm, required double torque}) {
+  ScooterPeaks seen({
+    required int dischargeLimitW,
+    required int regenLimitW,
+    required int rpm,
+    required double torque,
+  }) {
     final d = _up(dischargeLimitW, 100);
     final g = _up(regenLimitW, 100);
     final r = rpm.abs();
     final t = torque.isFinite ? torque.abs().ceil() : 0;
-    if (d <= this.dischargeLimitW && g <= this.regenLimitW && r <= this.rpm && t <= this.torque) return this;
+    if (d <= this.dischargeLimitW &&
+        g <= this.regenLimitW &&
+        r <= this.rpm &&
+        t <= this.torque)
+      return this;
     return ScooterPeaks(
       dischargeLimitW: d > this.dischargeLimitW ? d : this.dischargeLimitW,
       regenLimitW: g > this.regenLimitW ? g : this.regenLimitW,
@@ -34,7 +48,8 @@ class ScooterPeaks {
     );
   }
 
-  static int _up(int v, int step) => v <= 0 ? 0 : ((v + step - 1) ~/ step) * step;
+  static int _up(int v, int step) =>
+      v <= 0 ? 0 : ((v + step - 1) ~/ step) * step;
 
   /// The unit basis the fields are stored in. Bumped whenever a build
   /// changes how a value is kept, so an older blob is discarded and
@@ -53,8 +68,14 @@ class ScooterPeaks {
     final p = raw.split('|').map(int.tryParse).toList();
     // A blob from before the schema (4 fields, no version) or from another
     // schema is dropped: re-learning takes one ride.
-    if (p.length != 5 || p[0] != _schema || p.any((x) => x == null || x < 0)) return const ScooterPeaks();
-    return ScooterPeaks(dischargeLimitW: p[1]!, regenLimitW: p[2]!, rpm: p[3]!, torque: p[4]!);
+    if (p.length != 5 || p[0] != _schema || p.any((x) => x == null || x < 0))
+      return const ScooterPeaks();
+    return ScooterPeaks(
+      dischargeLimitW: p[1]!,
+      regenLimitW: p[2]!,
+      rpm: p[3]!,
+      torque: p[4]!,
+    );
   }
 
   @override
@@ -112,7 +133,8 @@ class CustomRideMode {
   bool get known => name != null || topSpeedKmh != null || enabled != null;
 
   /// The name to show; stock's own default when the rider gave none.
-  String get label => (name == null || name!.trim().isEmpty) ? 'MYMODE' : name!.trim();
+  String get label =>
+      (name == null || name!.trim().isEmpty) ? 'MYMODE' : name!.trim();
 
   CustomRideMode copyWith({
     String? name,
@@ -124,31 +146,30 @@ class CustomRideMode {
     int? regen,
     int? rangeKm,
     double? todayKm,
-  }) =>
-      CustomRideMode(
-        name: name ?? this.name,
-        enabled: enabled ?? this.enabled,
-        isDefault: isDefault ?? this.isDefault,
-        topSpeedKmh: topSpeedKmh ?? this.topSpeedKmh,
-        powerPercent: powerPercent ?? this.powerPercent,
-        throttle: throttle ?? this.throttle,
-        regen: regen ?? this.regen,
-        rangeKm: rangeKm ?? this.rangeKm,
-        todayKm: todayKm ?? this.todayKm,
-      );
+  }) => CustomRideMode(
+    name: name ?? this.name,
+    enabled: enabled ?? this.enabled,
+    isDefault: isDefault ?? this.isDefault,
+    topSpeedKmh: topSpeedKmh ?? this.topSpeedKmh,
+    powerPercent: powerPercent ?? this.powerPercent,
+    throttle: throttle ?? this.throttle,
+    regen: regen ?? this.regen,
+    rangeKm: rangeKm ?? this.rangeKm,
+    todayKm: todayKm ?? this.todayKm,
+  );
 
   /// The settled configuration, for keeping across starts so the mode shows
   /// from boot (HHMIS only re-sends these on a change). The live figures
   /// (`rangeKm`, `todayKm`) are left out: they are not identity.
   String encodeConfig() => jsonEncode({
-        if (name != null) 'name': name,
-        if (enabled != null) 'enabled': enabled,
-        if (isDefault != null) 'isDefault': isDefault,
-        if (topSpeedKmh != null) 'topSpeedKmh': topSpeedKmh,
-        if (powerPercent != null) 'powerPercent': powerPercent,
-        if (throttle != null) 'throttle': throttle,
-        if (regen != null) 'regen': regen,
-      });
+    if (name != null) 'name': name,
+    if (enabled != null) 'enabled': enabled,
+    if (isDefault != null) 'isDefault': isDefault,
+    if (topSpeedKmh != null) 'topSpeedKmh': topSpeedKmh,
+    if (powerPercent != null) 'powerPercent': powerPercent,
+    if (throttle != null) 'throttle': throttle,
+    if (regen != null) 'regen': regen,
+  });
 
   static CustomRideMode decodeConfig(String raw) {
     if (raw.isEmpty) return const CustomRideMode();
@@ -170,7 +191,17 @@ class CustomRideMode {
     }
   }
 
-  List<Object?> get _fields => [name, enabled, isDefault, topSpeedKmh, powerPercent, throttle, regen, rangeKm, todayKm];
+  List<Object?> get _fields => [
+    name,
+    enabled,
+    isDefault,
+    topSpeedKmh,
+    powerPercent,
+    throttle,
+    regen,
+    rangeKm,
+    todayKm,
+  ];
 
   @override
   bool operator ==(Object other) {
@@ -202,11 +233,11 @@ enum DriveMode {
 
   /// [status] is [VehicleData.modesAvailable].
   bool availableIn(int status) => switch (status) {
-        1 => this == eco || this == normal,
-        2 => this == eco,
-        3 => false,
-        _ => true,
-      };
+    1 => this == eco || this == normal,
+    2 => this == eco,
+    3 => false,
+    _ => true,
+  };
 }
 
 /// Who drives the headlamp: nobody's automation, the VCU's smart headlight
@@ -225,7 +256,8 @@ enum RegenMode {
   const RegenMode(this.label);
   final String label;
 
-  static RegenMode? fromWire(int raw) => raw >= 0 && raw < values.length ? values[raw] : null;
+  static RegenMode? fromWire(int raw) =>
+      raw >= 0 && raw < values.length ? values[raw] : null;
 }
 
 enum LockSource { userLock, autoPark }
@@ -238,7 +270,9 @@ class LockAttempt {
 
   @override
   bool operator ==(Object other) =>
-      other is LockAttempt && other.sentAtMicros == sentAtMicros && other.source == source;
+      other is LockAttempt &&
+      other.sentAtMicros == sentAtMicros &&
+      other.source == source;
 
   @override
   int get hashCode => Object.hash(sentAtMicros, source);
@@ -260,16 +294,23 @@ enum VehicleState {
 
 /// Charger detail. [VehicleData.isCharging] is the coarse "plugged in"
 /// flag that drives the charging screen; this is what the charger is doing.
-enum ChargingState { normal, low, initializing, charging, notCharging, complete }
+enum ChargingState {
+  normal,
+  low,
+  initializing,
+  charging,
+  notCharging,
+  complete,
+}
 
 /// The charging substate HHMIS broadcasts via `INT_HMI_STATUSBAR_STATUS`
 /// (HVDP `HmiStatusBarStt`, of which HHMIS forwards only these four). Stock
 /// HHMIC reads it, so it is for the dashboard.
 enum ChargeSubstate {
-  sna,                      // 0: no data
-  chargeComplete,           // 1
-  chargingSlowly,           // 2
-  notCharging,              // 3
+  sna, // 0: no data
+  chargeComplete, // 1
+  chargingSlowly, // 2
+  notCharging, // 3
 }
 
 enum CruiseMode { off, standby, active }
@@ -307,7 +348,13 @@ const emergencyNumber = '112';
 /// `providers/vehicle_commands.dart`): one at a time, held until the next
 /// command or 0, as stock HHMIC shows it.
 class VehicleNotice {
-  const VehicleNotice(this.command, this.title, this.body, this.priority, {this.action});
+  const VehicleNotice(
+    this.command,
+    this.title,
+    this.body,
+    this.priority, {
+    this.action,
+  });
   final int command;
   final String title;
 
@@ -317,7 +364,8 @@ class VehicleNotice {
   final AlertAction? action;
 
   @override
-  bool operator ==(Object other) => other is VehicleNotice && other.command == command && other.body == body;
+  bool operator ==(Object other) =>
+      other is VehicleNotice && other.command == command && other.body == body;
 
   @override
   int get hashCode => Object.hash(command, body);
@@ -355,7 +403,14 @@ class AlertKey {
 }
 
 class DashAlert {
-  const DashAlert(this.kind, this.priority, this.title, this.body, {this.noticeCommand, this.action});
+  const DashAlert(
+    this.kind,
+    this.priority,
+    this.title,
+    this.body, {
+    this.noticeCommand,
+    this.action,
+  });
   final AlertKind kind;
   final AlertPriority priority;
   final String title;
@@ -380,7 +435,8 @@ class DashAlert {
       other.action == action;
 
   @override
-  int get hashCode => Object.hash(kind, priority, title, body, noticeCommand, action);
+  int get hashCode =>
+      Object.hash(kind, priority, title, body, noticeCommand, action);
 }
 
 /// The scooter's own derate thresholds, in Celsius. The warn value is where it
@@ -410,7 +466,16 @@ class ThermalLimits {
   final int mcuWarn;
   final int mcuError;
 
-  List<Object> get _fields => [motorWarn, motorError, cellWarn, cellError, pduWarn, pduError, mcuWarn, mcuError];
+  List<Object> get _fields => [
+    motorWarn,
+    motorError,
+    cellWarn,
+    cellError,
+    pduWarn,
+    pduError,
+    mcuWarn,
+    mcuError,
+  ];
 
   @override
   bool operator ==(Object other) =>
@@ -475,13 +540,26 @@ class LiveInputs {
   final double? motorFrequency;
 
   List<Object?> get _fields => [
-        throttleV, mcuVoltage, frontBrake, rearBrake, beam, leftIndicator, rightIndicator, horn, cruise,
-        cruiseEngaged, cruiseAvailability, driveModeBtn,
-        motorCurrent, mcuDcCurrent, motorFrequency,
-      ];
+    throttleV,
+    mcuVoltage,
+    frontBrake,
+    rearBrake,
+    beam,
+    leftIndicator,
+    rightIndicator,
+    horn,
+    cruise,
+    cruiseEngaged,
+    cruiseAvailability,
+    driveModeBtn,
+    motorCurrent,
+    mcuDcCurrent,
+    motorFrequency,
+  ];
 
   @override
-  bool operator ==(Object other) => other is LiveInputs && _listEqualsN(other._fields, _fields);
+  bool operator ==(Object other) =>
+      other is LiveInputs && _listEqualsN(other._fields, _fields);
 
   @override
   int get hashCode => Object.hashAll(_fields);
@@ -507,6 +585,7 @@ class VehicleData {
     this.odometer = 0,
     this.odometerM = 0,
     this.tripMeter = 0,
+    this.rideDistanceKm = 0,
     this.turnLeft = false,
     this.turnRight = false,
     this.hazard = false,
@@ -703,6 +782,9 @@ class VehicleData {
   /// is lost); then use [odometer], which HHMIS sends in whole km.
   final int odometerM;
   final double tripMeter;
+
+  /// HHMIS's `_BY_INDIVIDUAL_USER` counter, in km. It resets on scooter lock.
+  final double rideDistanceKm;
   final bool turnLeft;
   final bool turnRight;
 
@@ -751,6 +833,7 @@ class VehicleData {
   final bool accidentDetected;
   final bool thermalWarning;
   final bool thermalRunaway;
+
   /// INT_VEHICLE_STATE = 1 (ALARM): the alarm screen, not the lock screen
   /// With [tamperDetected], [fallDetected] and
   /// [accidentDetected] it feeds `safetyScreenProvider`; leaving ALARM
@@ -803,6 +886,7 @@ class VehicleData {
 
   final bool isCharging;
   final ChargingState chargingState;
+
   /// Minutes until full / 80% (HHMIS INT_BATTERY_TIME_TO_FULL_CHARGE_UPDATE /
   /// INT_BATTERY_OPTIMUM_CHARGE_TIME); 0 while the charger is idle. Stock
   /// shows the clock time they land on, recomputed every minute.
@@ -887,6 +971,7 @@ class VehicleData {
 
   /// Six digits while a phone is pairing; empty otherwise.
   final String btPairingCode;
+
   /// Fast-charger companions: INT_FC_BATTERY_TIME_TO_FULL_CHARGE_UPDATE and
   /// INT_FC_BATTERY_OPTIMUM_CHARGE_UPDATE (optimum is 80%), in minutes.
   final int hyperMinutesToFull;
@@ -945,6 +1030,7 @@ class VehicleData {
 
   /// BatteryHealth and BatterySoHDescription; the schema has no SOH percentage.
   final bool batteryHealthGood;
+
   /// BOOL_PACK_SOH_STAT drives this; until it
   /// arrives, batteryHealthGood is unknown. Was defaulting to Good.
   final bool batteryHealthKnown;
@@ -984,7 +1070,8 @@ class VehicleData {
 
   /// The light reading when there is one worth acting on, otherwise null
   /// and the caller falls back to the time of day.
-  int? get ambientReading => ambientKnown && ambientUsable ? ambientBrightness : null;
+  int? get ambientReading =>
+      ambientKnown && ambientUsable ? ambientBrightness : null;
   final bool serviceIndicator;
 
   /// TODO(service-indicator): HVDP does not read bit 43 of 0x353, so the decoded
@@ -1053,7 +1140,8 @@ class VehicleData {
   /// `ScooterCapabilities` (`lib/state/scooter_capabilities.dart`), which
   /// also knows what the scooter's software can be told; this is its
   /// "fitted" half, kept here for code that only has the data.
-  bool isFeatureAvailable(String feature) => ScooterCapabilities(available: featureAvailable).fitted(feature);
+  bool isFeatureAvailable(String feature) =>
+      ScooterCapabilities(available: featureAvailable).fitted(feature);
 
   /// `INT_PERSISTED_USER_HILLHOLD_CONDITIONACCEPTED == 1`; null until HHMIS
   /// replays the profile.
@@ -1105,19 +1193,20 @@ class VehicleData {
   // correct speed would be called untrusted. Learn it per scooter; design first, it gates commands.
   static const rpmPerKmh = 0.31 * rpmStoredPerRaw;
   static const rpmSpeedTolerance = 3.0 * rpmStoredPerRaw;
-  bool get speedRpmMismatch => (rpm.abs() - speed * rpmPerKmh).abs() > rpmSpeedTolerance;
+  bool get speedRpmMismatch =>
+      (rpm.abs() - speed * rpmPerKmh).abs() > rpmSpeedTolerance;
 
   /// Why [speed] can't be relied on (the `safety.untrusted_cancel` reason),
   /// or null when it can. A frozen 0 looks exactly like a parked scooter.
   String? get speedUntrustedReason => !hhmisBacked
       ? null
       : !hhmisConnected
-          ? 'disconnected'
-          : hhmisStale || hhmisSilent
-              ? 'stale'
-              : speedRpmMismatch
-                  ? 'speed_rpm_mismatch'
-                  : null;
+      ? 'disconnected'
+      : hhmisStale || hhmisSilent
+      ? 'stale'
+      : speedRpmMismatch
+      ? 'speed_rpm_mismatch'
+      : null;
   bool get speedTrusted => speedUntrustedReason == null;
 
   /// The battery is holding the scooter back: it has lowered its own
@@ -1133,7 +1222,8 @@ class VehicleData {
       dischargePowerLimitW > 0 &&
       dischargePowerLimitW <= peaks.dischargeLimitW * batteryLimitLowered &&
       power >= batteryLimitMinKw &&
-      power * 1000 >= dischargePowerLimitW * HhmisPower.displayScale * batteryLimitShare;
+      power * 1000 >=
+          dischargePowerLimitW * HhmisPower.displayScale * batteryLimitShare;
 
   /// The draw counts as "at the limit" from this share of it, only above
   /// a draw that is worth the name, and only once the limit is down to
@@ -1160,17 +1250,17 @@ class VehicleData {
 
   /// Labelled for riders, not the ECU glossary.
   List<(String, String)> get firmwareVersions => [
-        ('MoveOS', moveOsVersion),
-        ('Vehicle Software', vswVersion),
-        ('Vehicle Data Protocol', vdpVersion),
-        ('Dashboard', hmiVersion),
-        ('Body Control Module', bcmVersion),
-        ('Battery Management', bmsVersion),
-        ('Motor Controller', mcuVersion),
-        ('Hub Controller', hbcVersion),
-        ('Head Unit', huVersion),
-        ('Bluetooth', bleVersion),
-      ];
+    ('MoveOS', moveOsVersion),
+    ('Vehicle Software', vswVersion),
+    ('Vehicle Data Protocol', vdpVersion),
+    ('Dashboard', hmiVersion),
+    ('Body Control Module', bcmVersion),
+    ('Battery Management', bmsVersion),
+    ('Motor Controller', mcuVersion),
+    ('Hub Controller', hbcVersion),
+    ('Head Unit', huVersion),
+    ('Bluetooth', bleVersion),
+  ];
 
   bool get hasAlbumArt => albumArt.isNotEmpty;
 
@@ -1183,8 +1273,8 @@ class VehicleData {
   String get callerLabel => callerName.isNotEmpty
       ? callerName
       : callerNumber.isNotEmpty
-          ? callerNumber
-          : 'Unknown';
+      ? callerNumber
+      : 'Unknown';
 
   /// Our advance warning fires this many degrees *below* the scooter's own
   /// derate point, so the rider can ease off before the scooter cuts power. 9
@@ -1212,31 +1302,60 @@ class VehicleData {
   List<DashAlert> get alerts {
     final out = <DashAlert>[];
     if (sideStand && vehicleState.motorOn) {
-      out.add(const DashAlert(AlertKind.sideStand, AlertPriority.critical,
-          'Side stand down', 'Retract the side stand to ride'));
+      out.add(
+        const DashAlert(
+          AlertKind.sideStand,
+          AlertPriority.critical,
+          'Side stand down',
+          'Retract the side stand to ride',
+        ),
+      );
     }
     final n = notice;
     if (n != null) {
-      out.add(DashAlert(AlertKind.vehicleNotice, n.priority, n.title, n.body, noticeCommand: n.command, action: n.action));
+      out.add(
+        DashAlert(
+          AlertKind.vehicleNotice,
+          n.priority,
+          n.title,
+          n.body,
+          noticeCommand: n.command,
+          action: n.action,
+        ),
+      );
     }
     if (limpMode) {
-      out.add(const DashAlert(AlertKind.limpMode, AlertPriority.critical,
-          'Limp mode', 'Power is limited. Pull over when safe'));
+      out.add(
+        const DashAlert(
+          AlertKind.limpMode,
+          AlertPriority.critical,
+          'Limp mode',
+          'Power is limited. Pull over when safe',
+        ),
+      );
     }
     // The vehicle's own message says it better while it is up.
     if (faultActive && n == null) {
-      out.add(DashAlert(
-        AlertKind.fault,
-        AlertPriority.critical,
-        'Vehicle fault',
-        faultCode.isEmpty
-            ? 'Stop safely and contact service'
-            : 'Fault $faultCode. Stop safely and contact service',
-      ));
+      out.add(
+        DashAlert(
+          AlertKind.fault,
+          AlertPriority.critical,
+          'Vehicle fault',
+          faultCode.isEmpty
+              ? 'Stop safely and contact service'
+              : 'Fault $faultCode. Stop safely and contact service',
+        ),
+      );
     }
     if (accidentDetected) {
-      out.add(const DashAlert(AlertKind.accidentDetected, AlertPriority.critical,
-          'Accident detected', 'Call $emergencyNumber if emergency services are needed'));
+      out.add(
+        const DashAlert(
+          AlertKind.accidentDetected,
+          AlertPriority.critical,
+          'Accident detected',
+          'Call $emergencyNumber if emergency services are needed',
+        ),
+      );
     }
     // Two tiers, both ahead of the scooter's own action: a warning banner a
     // few degrees before it derates ([thermalAdvance]), so the rider can ease
@@ -1247,87 +1366,192 @@ class VehicleData {
       final hot = thermalHot;
       const m = thermalAdvance;
       final parts = <String>[
-        if (mcuTempSeen && mcuTemp > (hot ? thermalLimits.mcuError : thermalLimits.mcuWarn - m)) 'MCU $mcuTemp°',
-        if (pduTempSeen && pduTemp > (hot ? thermalLimits.pduError : thermalLimits.pduWarn - m)) 'BMS $pduTemp°',
-        if (motorTemp > (hot ? thermalLimits.motorError : thermalLimits.motorWarn - m)) 'Motor $motorTemp°',
-        if (batteryTemp > (hot ? thermalLimits.cellError : thermalLimits.cellWarn - m)) 'Battery $batteryTemp°',
+        if (mcuTempSeen &&
+            mcuTemp >
+                (hot ? thermalLimits.mcuError : thermalLimits.mcuWarn - m))
+          'MCU $mcuTemp°',
+        if (pduTempSeen &&
+            pduTemp >
+                (hot ? thermalLimits.pduError : thermalLimits.pduWarn - m))
+          'BMS $pduTemp°',
+        if (motorTemp >
+            (hot ? thermalLimits.motorError : thermalLimits.motorWarn - m))
+          'Motor $motorTemp°',
+        if (batteryTemp >
+            (hot ? thermalLimits.cellError : thermalLimits.cellWarn - m))
+          'Battery $batteryTemp°',
       ];
-      out.add(DashAlert(
-        AlertKind.thermalWarning,
-        hot ? AlertPriority.critical : AlertPriority.warning,
-        hot ? 'Overheating' : 'Heating up',
-        parts.isEmpty
-            ? (hot ? 'Pull over and let the scooter cool' : 'Ease off to avoid reduced performance')
-            : hot
-                ? '${parts.join(', ')}. Pull over and let it cool'
-                : '${parts.join(', ')}. Ease off to avoid reduced performance',
-      ));
+      out.add(
+        DashAlert(
+          AlertKind.thermalWarning,
+          hot ? AlertPriority.critical : AlertPriority.warning,
+          hot ? 'Overheating' : 'Heating up',
+          parts.isEmpty
+              ? (hot
+                    ? 'Pull over and let the scooter cool'
+                    : 'Ease off to avoid reduced performance')
+              : hot
+              ? '${parts.join(', ')}. Pull over and let it cool'
+              : '${parts.join(', ')}. Ease off to avoid reduced performance',
+        ),
+      );
     }
     // Stock HHMIC text for INT_THERMAL_RUNAWAY.
     // Separate from thermalHot because plugging in must not clear it.
     if (thermalRunaway) {
-      out.add(const DashAlert(AlertKind.thermalRunaway, AlertPriority.critical,
-          'Scooter Issue', 'please maintain a safe distance'));
+      out.add(
+        const DashAlert(
+          AlertKind.thermalRunaway,
+          AlertPriority.critical,
+          'Scooter Issue',
+          'please maintain a safe distance',
+        ),
+      );
     }
     if (batteryAtLimit) {
-      out.add(const DashAlert(AlertKind.batteryAtLimit, AlertPriority.warning,
-          'Battery at its limit', 'It cannot give more power right now. Ease off, and charge soon'));
+      out.add(
+        const DashAlert(
+          AlertKind.batteryAtLimit,
+          AlertPriority.warning,
+          'Battery at its limit',
+          'It cannot give more power right now. Ease off, and charge soon',
+        ),
+      );
     }
     if (batterySoc < 5 && !isCharging) {
-      out.add(const DashAlert(AlertKind.criticalBattery, AlertPriority.critical,
-          'Battery critical', 'Charge now. The scooter may stop soon'));
+      out.add(
+        const DashAlert(
+          AlertKind.criticalBattery,
+          AlertPriority.critical,
+          'Battery critical',
+          'Charge now. The scooter may stop soon',
+        ),
+      );
     } else if (batterySoc < 10 && !isCharging) {
-      out.add(const DashAlert(AlertKind.lowBattery, AlertPriority.warning,
-          'Battery low', 'Charge soon to avoid being stranded'));
+      out.add(
+        const DashAlert(
+          AlertKind.lowBattery,
+          AlertPriority.warning,
+          'Battery low',
+          'Charge soon to avoid being stranded',
+        ),
+      );
     }
     // Ours only: stock shows its boot popup in PARK and CHARGING (a toast
     // here, from AidlVehicleNotifier) and nothing while moving.
     if (trunkOpen && trunkStateKnown && vehicleState == VehicleState.riding) {
-      out.add(const DashAlert(AlertKind.trunkOpen, AlertPriority.warning,
-          'Boot open', 'Close the boot before riding on'));
+      out.add(
+        const DashAlert(
+          AlertKind.trunkOpen,
+          AlertPriority.warning,
+          'Boot open',
+          'Close the boot before riding on',
+        ),
+      );
     }
     if (deratingActive && n == null) {
-      out.add(const DashAlert(AlertKind.deratingActive, AlertPriority.warning,
-          'Power reduced', 'Power reduced to protect the battery'));
+      out.add(
+        const DashAlert(
+          AlertKind.deratingActive,
+          AlertPriority.warning,
+          'Power reduced',
+          'Power reduced to protect the battery',
+        ),
+      );
     }
     if (brakeWorn) {
-      out.add(const DashAlert(AlertKind.brakeWorn, AlertPriority.warning,
-          'Brakes worn', 'Get brake pads inspected'));
+      out.add(
+        const DashAlert(
+          AlertKind.brakeWorn,
+          AlertPriority.warning,
+          'Brakes worn',
+          'Get brake pads inspected',
+        ),
+      );
     }
     if (chargingComplete) {
-      out.add(const DashAlert(AlertKind.chargingComplete, AlertPriority.info,
-          'Charging complete', 'Battery full. Safe to unplug'));
+      out.add(
+        const DashAlert(
+          AlertKind.chargingComplete,
+          AlertPriority.info,
+          'Charging complete',
+          'Battery full. Safe to unplug',
+        ),
+      );
     }
     if (tamperDetected) {
-      out.add(const DashAlert(AlertKind.tamper, AlertPriority.critical,
-          'Tamper alert', 'Movement detected while locked'));
+      out.add(
+        const DashAlert(
+          AlertKind.tamper,
+          AlertPriority.critical,
+          'Tamper alert',
+          'Movement detected while locked',
+        ),
+      );
     }
     if (unplugToRideWarning) {
-      out.add(const DashAlert(AlertKind.unplugChargerToRide, AlertPriority.warning,
-          'Unplug charger to ride', 'Disconnect the charger before setting off'));
+      out.add(
+        const DashAlert(
+          AlertKind.unplugChargerToRide,
+          AlertPriority.warning,
+          'Unplug charger to ride',
+          'Disconnect the charger before setting off',
+        ),
+      );
     }
     if (lockFailedWarning) {
-      out.add(const DashAlert(AlertKind.lockFailed, AlertPriority.warning,
-          'Handlebars not locked', 'Turn the handlebars left and try again'));
+      out.add(
+        const DashAlert(
+          AlertKind.lockFailed,
+          AlertPriority.warning,
+          'Handlebars not locked',
+          'Turn the handlebars left and try again',
+        ),
+      );
     }
     if (unlockFailedWarning) {
-      out.add(const DashAlert(AlertKind.unlockFailed, AlertPriority.warning,
-          'Unlock failed', 'Turn the handlebars and try again', action: AlertAction.retryUnlock));
+      out.add(
+        const DashAlert(
+          AlertKind.unlockFailed,
+          AlertPriority.warning,
+          'Unlock failed',
+          'Turn the handlebars and try again',
+          action: AlertAction.retryUnlock,
+        ),
+      );
     }
     if (hintBrakeToStart) {
-      out.add(const DashAlert(AlertKind.brakeToStart, AlertPriority.info,
-          'Hold the brake', 'Press and hold the brake lever, then press the start button'));
+      out.add(
+        const DashAlert(
+          AlertKind.brakeToStart,
+          AlertPriority.info,
+          'Hold the brake',
+          'Press and hold the brake lever, then press the start button',
+        ),
+      );
     }
     if (hintStandToRide) {
-      out.add(const DashAlert(AlertKind.standToRide, AlertPriority.info,
-          'Retract side stand', 'Lift the side stand, or hold brake + cruise + power to ride'));
+      out.add(
+        const DashAlert(
+          AlertKind.standToRide,
+          AlertPriority.info,
+          'Retract side stand',
+          'Lift the side stand, or hold brake + cruise + power to ride',
+        ),
+      );
     }
     // The scooter's hint is about a mode button pressed in park. It was
     // still up 3 s later with the scooter under way, because Settings had
     // covered it until then (seen on a scooter).
     if (hintModeInPark && vehicleState == VehicleState.parked) {
-      out.add(const DashAlert(AlertKind.driveModeInPark, AlertPriority.info,
-          'Mode selected', 'Mode change applies when riding'));
+      out.add(
+        const DashAlert(
+          AlertKind.driveModeInPark,
+          AlertPriority.info,
+          'Mode selected',
+          'Mode change applies when riding',
+        ),
+      );
     }
     out.sort((a, b) => a.priority.index.compareTo(b.priority.index));
     return out;
@@ -1344,6 +1568,7 @@ class VehicleData {
     int? odometer,
     int? odometerM,
     double? tripMeter,
+    double? rideDistanceKm,
     bool? turnLeft,
     bool? turnRight,
     bool? hazard,
@@ -1528,6 +1753,7 @@ class VehicleData {
       odometer: odometer ?? this.odometer,
       odometerM: odometerM ?? this.odometerM,
       tripMeter: tripMeter ?? this.tripMeter,
+      rideDistanceKm: rideDistanceKm ?? this.rideDistanceKm,
       turnLeft: turnLeft ?? this.turnLeft,
       turnRight: turnRight ?? this.turnRight,
       hazard: hazard ?? this.hazard,
@@ -1555,7 +1781,8 @@ class VehicleData {
       tamperDetected: tamperDetected ?? this.tamperDetected,
       fallDetected: fallDetected ?? this.fallDetected,
       takeMeHomeLights: takeMeHomeLights ?? this.takeMeHomeLights,
-      takeMeHomeLightsRemaining: takeMeHomeLightsRemaining ?? this.takeMeHomeLightsRemaining,
+      takeMeHomeLightsRemaining:
+          takeMeHomeLightsRemaining ?? this.takeMeHomeLightsRemaining,
       autoTurnOff: autoTurnOff ?? this.autoTurnOff,
       positionLight: positionLight ?? this.positionLight,
       accidentDetected: accidentDetected ?? this.accidentDetected,
@@ -1636,11 +1863,17 @@ class VehicleData {
       hyperMinutesTo80: hyperMinutesTo80 ?? this.hyperMinutesTo80,
       boostMinutesTo80: boostMinutesTo80 ?? this.boostMinutesTo80,
       chargeSubstate: chargeSubstate ?? this.chargeSubstate,
-      batteryMinTemp: batteryMinTemp != null ? batteryMinTemp() : this.batteryMinTemp,
-      batteryMaxTemp: batteryMaxTemp != null ? batteryMaxTemp() : this.batteryMaxTemp,
+      batteryMinTemp: batteryMinTemp != null
+          ? batteryMinTemp()
+          : this.batteryMinTemp,
+      batteryMaxTemp: batteryMaxTemp != null
+          ? batteryMaxTemp()
+          : this.batteryMaxTemp,
       fcChargeIdle: fcChargeIdle ?? this.fcChargeIdle,
       regenNotification: regenNotification ?? this.regenNotification,
-      vehicleBrightness: vehicleBrightness != null ? vehicleBrightness() : this.vehicleBrightness,
+      vehicleBrightness: vehicleBrightness != null
+          ? vehicleBrightness()
+          : this.vehicleBrightness,
       rideEfficiency: rideEfficiency ?? this.rideEfficiency,
       energyUsed: energyUsed ?? this.energyUsed,
       navTotalDistance: navTotalDistance ?? this.navTotalDistance,
@@ -1652,10 +1885,12 @@ class VehicleData {
       rejectCallAllowed: rejectCallAllowed ?? this.rejectCallAllowed,
       rejectCallText: rejectCallText ?? this.rejectCallText,
       messageSentPopup: messageSentPopup ?? this.messageSentPopup,
-      customerSupportNumber: customerSupportNumber ?? this.customerSupportNumber,
+      customerSupportNumber:
+          customerSupportNumber ?? this.customerSupportNumber,
       batteryHealthGood: batteryHealthGood ?? this.batteryHealthGood,
       batteryHealthKnown: batteryHealthKnown ?? this.batteryHealthKnown,
-      batterySohDescription: batterySohDescription ?? this.batterySohDescription,
+      batterySohDescription:
+          batterySohDescription ?? this.batterySohDescription,
       moveOsVersion: moveOsVersion ?? this.moveOsVersion,
       vswVersion: vswVersion ?? this.vswVersion,
       vdpVersion: vdpVersion ?? this.vdpVersion,
@@ -1686,64 +1921,157 @@ class VehicleData {
       customRideActive: customRideActive ?? this.customRideActive,
       rangeEcoCan: rangeEcoCan ?? this.rangeEcoCan,
       regenAvailability: regenAvailability ?? this.regenAvailability,
-      regenAvailabilityKnown: regenAvailabilityKnown ?? this.regenAvailabilityKnown,
+      regenAvailabilityKnown:
+          regenAvailabilityKnown ?? this.regenAvailabilityKnown,
       towTheftState: towTheftState ?? this.towTheftState,
       pendingLock: pendingLock != null ? pendingLock() : this.pendingLock,
       notice: notice != null ? notice() : this.notice,
-      lockFailedAtMicros: lockFailedAtMicros != null ? lockFailedAtMicros() : this.lockFailedAtMicros,
+      lockFailedAtMicros: lockFailedAtMicros != null
+          ? lockFailedAtMicros()
+          : this.lockFailedAtMicros,
       featureMirror: featureMirror ?? this.featureMirror,
       featureAvailable: featureAvailable ?? this.featureAvailable,
-      hillHoldConsent: hillHoldConsent != null ? hillHoldConsent() : this.hillHoldConsent,
-      alarmSoundIndex: alarmSoundIndex != null ? alarmSoundIndex() : this.alarmSoundIndex,
-      safetySensitivity: safetySensitivity != null ? safetySensitivity() : this.safetySensitivity,
-      stockAutoDownload: stockAutoDownload != null ? stockAutoDownload() : this.stockAutoDownload,
-      inclinationDegrees: inclinationDegrees != null ? inclinationDegrees() : this.inclinationDegrees,
+      hillHoldConsent: hillHoldConsent != null
+          ? hillHoldConsent()
+          : this.hillHoldConsent,
+      alarmSoundIndex: alarmSoundIndex != null
+          ? alarmSoundIndex()
+          : this.alarmSoundIndex,
+      safetySensitivity: safetySensitivity != null
+          ? safetySensitivity()
+          : this.safetySensitivity,
+      stockAutoDownload: stockAutoDownload != null
+          ? stockAutoDownload()
+          : this.stockAutoDownload,
+      inclinationDegrees: inclinationDegrees != null
+          ? inclinationDegrees()
+          : this.inclinationDegrees,
       touchDisabled: touchDisabled ?? this.touchDisabled,
       scooterAsleep: scooterAsleep ?? this.scooterAsleep,
     );
   }
 
   List<Object?> get _fields => [
-        speed, batterySoc, range, socSeen, rangeSeen, driveMode, modesAvailable, odometer, odometerM, tripMeter,
-        turnLeft, turnRight, hazard, hhmisStale, hhmisSilent, hhmisBacked, highBeam, smartHeadlight, lowBeam, sideStand, lockState,
-        trunkOpen, trunkStateKnown, time, vehicleState, limpMode, cruiseMode,
-        apbActive, faultActive, faultCode, hillHoldActive, regenActive,
-        regenMode, brakeWorn, tamperDetected, fallDetected, takeMeHomeLights,
-        takeMeHomeLightsRemaining, autoTurnOff, positionLight,
-        accidentDetected, thermalWarning, thermalRunaway, alarmActive, deratingActive, rpm, power, torque, motorTemp, batteryTemp,
-        motorTempSeen, batteryTempSeen, pduTemp, pduTempSeen, mcuTemp, mcuTempSeen, thermalLimits, liveInputs,
-        regenEnergy, dailyDistance, dailyTopSpeed, dailyAvgSpeed,
-        ecoDistance, normalDistance, sportDistance, hyperDistance,
-        isCharging, chargingState, minutesToFull, minutesTo80,
-        safeToUnplug, chargeStartTime, chargeLimit, reverse, parkAssist, unplugToRideWarning,
-        lockFailedWarning, unlockFailedWarning, notice,
-        rangeEco, rangeNormal, rangeSport,
-        rangeHyper, isHyperCharger, isBoostCharger, chargeMode, btConnected, mediaPlaying,
-        songTitle, songArtist, callActive, callerName, callerNumber,
-        albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
-        callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
-        btBondedDevices, profileUserName, vehicleType,
-        signalBars, wifiConnected, gpsFix, hasNotification, hhmisConnected,
-        navActive, nextTurnDirection, distanceToTurn,
-        btPairingCode, hyperMinutesToFull, boostMinutesTo80,
-        rideEfficiency, energyUsed, navTotalDistance, navTotalTime,
-        hintBrakeToStart, hintStandToRide, hintModeInPark, cruiseSetSpeed, rejectCallAllowed,
-        rejectCallText, messageSentPopup, customerSupportNumber,
-        batteryHealthGood, batterySohDescription, moveOsVersion, vswVersion, vdpVersion, hmiVersion,
-        bcmVersion, bmsVersion, mcuVersion, hbcVersion, huVersion, bleVersion, vin, iccid,
-        wifiMac, ipAddress, btMac, rawBatterySoc,
-        ambientBrightness, ambientKnown, ambientUsable, serviceIndicator, busVoltage, packVoltage, packCurrent,
-        regenPowerLimitW, dischargePowerLimitW, peaks, rangeEcoCan, regenAvailability, regenAvailabilityKnown, towTheftState,
-        pendingLock, lockFailedAtMicros,
-        // These were missing from equality once, so a
-        // copyWith that changed only one of them compared equal to the
-        // original and the widget tree skipped the rebuild.
-        batteryHealthKnown,
-        batteryMaxTemp, batteryMinTemp, chargeSubstate, fcChargeIdle,
-        featureMirror, featureAvailable, hillHoldConsent, alarmSoundIndex, safetySensitivity, stockAutoDownload, inclinationDegrees,
-        hyperMinutesTo80, regenNotification, touchDisabled, scooterAsleep,
-        vehicleBrightness, customRide, customRideActive,
-      ];
+    speed,
+    batterySoc,
+    range,
+    socSeen,
+    rangeSeen,
+    driveMode,
+    modesAvailable,
+    odometer,
+    odometerM,
+    tripMeter,
+    rideDistanceKm,
+    turnLeft,
+    turnRight,
+    hazard,
+    hhmisStale,
+    hhmisSilent,
+    hhmisBacked,
+    highBeam,
+    smartHeadlight,
+    lowBeam,
+    sideStand,
+    lockState,
+    trunkOpen, trunkStateKnown, time, vehicleState, limpMode, cruiseMode,
+    apbActive, faultActive, faultCode, hillHoldActive, regenActive,
+    regenMode, brakeWorn, tamperDetected, fallDetected, takeMeHomeLights,
+    takeMeHomeLightsRemaining, autoTurnOff, positionLight,
+    accidentDetected,
+    thermalWarning,
+    thermalRunaway,
+    alarmActive,
+    deratingActive,
+    rpm,
+    power,
+    torque,
+    motorTemp,
+    batteryTemp,
+    motorTempSeen,
+    batteryTempSeen,
+    pduTemp,
+    pduTempSeen,
+    mcuTemp,
+    mcuTempSeen,
+    thermalLimits,
+    liveInputs,
+    regenEnergy, dailyDistance, dailyTopSpeed, dailyAvgSpeed,
+    ecoDistance, normalDistance, sportDistance, hyperDistance,
+    isCharging, chargingState, minutesToFull, minutesTo80,
+    safeToUnplug,
+    chargeStartTime,
+    chargeLimit,
+    reverse,
+    parkAssist,
+    unplugToRideWarning,
+    lockFailedWarning, unlockFailedWarning, notice,
+    rangeEco, rangeNormal, rangeSport,
+    rangeHyper,
+    isHyperCharger,
+    isBoostCharger,
+    chargeMode,
+    btConnected,
+    mediaPlaying,
+    songTitle, songArtist, callActive, callerName, callerNumber,
+    albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
+    callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
+    btBondedDevices, profileUserName, vehicleType,
+    signalBars, wifiConnected, gpsFix, hasNotification, hhmisConnected,
+    navActive, nextTurnDirection, distanceToTurn,
+    btPairingCode, hyperMinutesToFull, boostMinutesTo80,
+    rideEfficiency, energyUsed, navTotalDistance, navTotalTime,
+    hintBrakeToStart,
+    hintStandToRide,
+    hintModeInPark,
+    cruiseSetSpeed,
+    rejectCallAllowed,
+    rejectCallText, messageSentPopup, customerSupportNumber,
+    batteryHealthGood,
+    batterySohDescription,
+    moveOsVersion,
+    vswVersion,
+    vdpVersion,
+    hmiVersion,
+    bcmVersion,
+    bmsVersion,
+    mcuVersion,
+    hbcVersion,
+    huVersion,
+    bleVersion,
+    vin,
+    iccid,
+    wifiMac, ipAddress, btMac, rawBatterySoc,
+    ambientBrightness,
+    ambientKnown,
+    ambientUsable,
+    serviceIndicator,
+    busVoltage,
+    packVoltage,
+    packCurrent,
+    regenPowerLimitW,
+    dischargePowerLimitW,
+    peaks,
+    rangeEcoCan,
+    regenAvailability,
+    regenAvailabilityKnown,
+    towTheftState,
+    pendingLock, lockFailedAtMicros,
+    // These were missing from equality once, so a
+    // copyWith that changed only one of them compared equal to the
+    // original and the widget tree skipped the rebuild.
+    batteryHealthKnown,
+    batteryMaxTemp, batteryMinTemp, chargeSubstate, fcChargeIdle,
+    featureMirror,
+    featureAvailable,
+    hillHoldConsent,
+    alarmSoundIndex,
+    safetySensitivity,
+    stockAutoDownload,
+    inclinationDegrees,
+    hyperMinutesTo80, regenNotification, touchDisabled, scooterAsleep,
+    vehicleBrightness, customRide, customRideActive,
+  ];
 
   @override
   bool operator ==(Object other) {

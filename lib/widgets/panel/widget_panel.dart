@@ -45,7 +45,8 @@ class WidgetPanel extends ConsumerStatefulWidget {
 }
 
 class _WidgetPanelState extends ConsumerState<WidgetPanel> {
-  final _controller = PageController();
+  static const _pageCycle = WidgetPage.count * 1000;
+  final _controller = PageController(initialPage: _pageCycle);
 
   // Where and when a finger went down on the panel, for `ui.swipe_attempt`.
   Offset? _down;
@@ -69,7 +70,9 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
       'from': ref.read(widgetPageProvider),
       'dx_fraction': (dx / width * 100).round() / 100,
       'ms': ms.round(),
-      'px_per_s': ms <= 0 ? 0 : (dx.abs() / width * WidgetPanel.width / ms * 1000).round(),
+      'px_per_s': ms <= 0
+          ? 0
+          : (dx.abs() / width * WidgetPanel.width / ms * 1000).round(),
       'cancelled': cancelled,
       'riding': ref.read(ridingLockoutProvider),
     });
@@ -84,10 +87,16 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
   @override
   Widget build(BuildContext context) {
     ref.listen(widgetPageProvider, (_, page) {
+      // The lock transition fades the dashboard out. Keep its outgoing
+      // widget page still during that fade; the next dashboard mounts at 0.
+      if (ref.read(vehicleProvider.select((v) => v.locked))) return;
       if (!_controller.hasClients) return;
-      if ((_controller.page ?? 0).round() != page) {
+      final current = (_controller.page ?? _pageCycle.toDouble()).round();
+      final target =
+          current + ((page - current % WidgetPage.count) % WidgetPage.count);
+      if (target != current) {
         _controller.animateToPage(
-          page,
+          target,
           duration: DashMotion.normal,
           curve: Curves.easeOut,
         );
@@ -95,6 +104,10 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
     });
     final page = ref.watch(widgetPageProvider);
     final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
+    final locked = ref.watch(vehicleProvider.select((v) => v.locked));
+    final dotsPage = locked && _controller.hasClients
+        ? (_controller.page ?? page.toDouble()).round() % WidgetPage.count
+        : page;
 
     return ClipRect(
       child: SizedBox(
@@ -120,27 +133,33 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                   _downMicros = AnalyticsLogger.instance.monoMicros;
                 },
                 onPointerUp: (e) => _logAttempt(e.position, cancelled: false),
-                onPointerCancel: (e) => _logAttempt(e.position, cancelled: true),
-                child: PageView(
-                controller: _controller,
-                // The panel is 300 design px wide, ~205 physical px on
-                // the head unit after the DesignCanvas scale. A default
-                // PageScrollPhysics flings need more runway than that,
-                // so switching to dragStartBehavior.down means the
-                // pointer-down position (not the first drag delta past
-                // kTouchSlop) anchors the drag; the panel reacts after
-                // 1-2 px of horizontal movement instead of ~18.
-                dragStartBehavior: DragStartBehavior.down,
-                onPageChanged: (page) {
-                  uiSwipe('widget-panel', {'from': ref.read(widgetPageProvider), 'to': page});
-                  ref.read(widgetPageProvider.notifier).set(page);
-                },
-                children: const [
-                  BatteryPage(key: ValueKey('wp-0')),
-                  PerformancePage(key: ValueKey('wp-1')),
-                  TripStatsPage(key: ValueKey('wp-2')),
-                ],
-              ),
+                onPointerCancel: (e) =>
+                    _logAttempt(e.position, cancelled: true),
+                child: PageView.builder(
+                  controller: _controller,
+                  itemBuilder: (context, index) =>
+                      switch (index % WidgetPage.count) {
+                        0 => const BatteryPage(key: ValueKey('wp-0')),
+                        1 => const PerformancePage(key: ValueKey('wp-1')),
+                        _ => const TripStatsPage(key: ValueKey('wp-2')),
+                      },
+                  // The panel is 300 design px wide, ~205 physical px on
+                  // the head unit after the DesignCanvas scale. A default
+                  // PageScrollPhysics flings need more runway than that,
+                  // so switching to dragStartBehavior.down means the
+                  // pointer-down position (not the first drag delta past
+                  // kTouchSlop) anchors the drag; the panel reacts after
+                  // 1-2 px of horizontal movement instead of ~18.
+                  dragStartBehavior: DragStartBehavior.down,
+                  onPageChanged: (page) {
+                    final visiblePage = page % WidgetPage.count;
+                    uiSwipe('widget-panel', {
+                      'from': ref.read(widgetPageProvider),
+                      'to': visiblePage,
+                    });
+                    ref.read(widgetPageProvider.notifier).set(visiblePage);
+                  },
+                ),
               ),
             ),
             // Centred under the pages' content, which sits 40 px in from the
@@ -153,7 +172,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
               child: AnimatedOpacity(
                 opacity: navActive ? 0 : 1,
                 duration: DashMotion.fast,
-                child: PageDots(count: WidgetPage.count, active: page),
+                child: PageDots(count: WidgetPage.count, active: dotsPage),
               ),
             ),
           ],
@@ -171,7 +190,11 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
 /// eco while the ride is frugal, bone in the normal band, warning when the
 /// scooter is drinking. Bands are approximate for the S1 Pro.
 Color efficiencyColor(double whPerKm, [DashTheme t = DashTheme.dark]) =>
-    whPerKm <= 35 ? t.eco : whPerKm <= 55 ? t.bone : t.warning;
+    whPerKm <= 35
+    ? t.eco
+    : whPerKm <= 55
+    ? t.bone
+    : t.warning;
 
 /// ash below the caution threshold, warning above it, critical past danger.
 Color tempColor(int value, {required int warn, required int danger}) {
@@ -217,7 +240,9 @@ class PageDots extends ConsumerWidget {
                   height: i == active ? 10 : 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: i == active ? DashColors.bone : DashColors.ash.withValues(alpha: 0.5),
+                    color: i == active
+                        ? DashColors.bone
+                        : DashColors.ash.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -236,9 +261,13 @@ class BatteryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accent = ref.watch(accentProvider);
     final theme = ref.watch(uiThemeProvider);
-    final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
+    final soc = ref.watch(
+      vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null),
+    );
     final range = ref.watch(rangeReadoutProvider);
-    final tempKnown = ref.watch(vehicleProvider.select((v) => v.batteryTempKnown));
+    final tempKnown = ref.watch(
+      vehicleProvider.select((v) => v.batteryTempKnown),
+    );
     final batteryTemp = ref.watch(vehicleProvider.select((v) => v.batteryTemp));
     final limits = ref.watch(vehicleProvider.select((v) => v.thermalLimits));
     final useMiles = ref.watch(useMilesProvider);
@@ -252,7 +281,10 @@ class BatteryPage extends ConsumerWidget {
         : DashColors.ash;
     // Ring and stats move as one group, centred above the dots.
     return Padding(
-      padding: const EdgeInsets.only(left: WidgetPanel.contentInset, bottom: WidgetPanel.dotsReserve),
+      padding: const EdgeInsets.only(
+        left: WidgetPanel.contentInset,
+        bottom: WidgetPanel.dotsReserve,
+      ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,29 +294,35 @@ class BatteryPage extends ConsumerWidget {
           SizedBox(
             width: 260,
             child: Column(
-            children: [
-              _RangeDisplay(range: range, useMiles: useMiles, theme: theme),
-              // Only when it needs saying. The figure itself is on the
-              // motor page, beside the motor's.
-              if (tempTint != DashColors.ash) ...[
-                const SizedBox(height: 16),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    key: const ValueKey('battery-hot'),
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text('Battery hot', style: DashText.value(20, color: tempTint)),
-                      const SizedBox(width: 8),
-                      Text('${toDisplayTemp(batteryTemp, useF)}°', style: DashText.caption(18, color: tempTint)),
-                    ],
+              children: [
+                _RangeDisplay(range: range, useMiles: useMiles, theme: theme),
+                // Only when it needs saying. The figure itself is on the
+                // motor page, beside the motor's.
+                if (tempTint != DashColors.ash) ...[
+                  const SizedBox(height: 16),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      key: const ValueKey('battery-hot'),
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          'Battery hot',
+                          style: DashText.value(20, color: tempTint),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${toDisplayTemp(batteryTemp, useF)}°',
+                          style: DashText.caption(18, color: tempTint),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
+            ),
           ),
         ],
       ),
@@ -361,7 +399,10 @@ class DataCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelWidget = Text(label, style: DashText.caption(16, color: labelColor));
+    final labelWidget = Text(
+      label,
+      style: DashText.caption(16, color: labelColor),
+    );
     final valueRow = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -372,7 +413,10 @@ class DataCard extends StatelessWidget {
           AnimatedValue(
             value: value,
             decimals: decimals,
-            style: DashText.value(valueSize, color: valueColor ?? DashColors.bone),
+            style: DashText.value(
+              valueSize,
+              color: valueColor ?? DashColors.bone,
+            ),
           )
         else
           Text('—', style: DashText.value(valueSize, color: DashColors.bone)),
@@ -380,7 +424,10 @@ class DataCard extends StatelessWidget {
         Text(unit, style: DashText.caption(17)),
         if (badge != null) ...[
           const SizedBox(width: 8),
-          Text(badge!, style: DashText.value(13, color: badgeColor ?? DashColors.warning)),
+          Text(
+            badge!,
+            style: DashText.value(13, color: badgeColor ?? DashColors.warning),
+          ),
         ],
       ],
     );
@@ -400,9 +447,17 @@ class DataCard extends StatelessWidget {
       children: [
         // Scale to fit so a wide label or a 3-digit value does not overflow a
         // narrow card; a no-op at full width.
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: labelWidget),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: labelWidget,
+        ),
         const SizedBox(height: 2),
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: valueRow),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: valueRow,
+        ),
         if (child != null) ...[const SizedBox(height: 8), child!],
       ],
     );
@@ -508,7 +563,11 @@ class _BarPainter extends CustomPainter {
 /// glance; a tap shows the scooter's estimate and how much the learned one
 /// rests on, for [peekFor].
 class _RangeDisplay extends ConsumerStatefulWidget {
-  const _RangeDisplay({required this.range, required this.useMiles, required this.theme});
+  const _RangeDisplay({
+    required this.range,
+    required this.useMiles,
+    required this.theme,
+  });
   final RangeReadout range;
   final bool useMiles;
   final DashTheme theme;
@@ -532,7 +591,12 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
     if (widget.range.kind != RangeKind.trueRange) return;
     uiTap('range-peek');
     _peek?.cancel();
-    setState(() => _peek = Timer(_RangeDisplay.peekFor, () => setState(() => _peek = null)));
+    setState(
+      () => _peek = Timer(
+        _RangeDisplay.peekFor,
+        () => setState(() => _peek = null),
+      ),
+    );
   }
 
   @override
@@ -542,7 +606,14 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
     final useMiles = widget.useMiles;
     final km = range.shownKm;
     final limp = range.kind == RangeKind.limp;
-    final valueStyle = DashText.value(52, color: limp ? theme.warning : range.approx ? theme.ash : theme.bone);
+    final valueStyle = DashText.value(
+      52,
+      color: limp
+          ? theme.warning
+          : range.approx
+          ? theme.ash
+          : theme.bone,
+    );
     final peeking = _peek != null && range.kind == RangeKind.trueRange;
     final learned = ref.watch(trueRangeProvider);
 
@@ -558,7 +629,11 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               if (km == null)
-                Text('—', key: const ValueKey('range-unknown'), style: valueStyle)
+                Text(
+                  '—',
+                  key: const ValueKey('range-unknown'),
+                  style: valueStyle,
+                )
               else
                 AnimatedValue(
                   key: ValueKey(limp ? 'range-limp' : 'range-value'),
@@ -566,13 +641,19 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
                   style: valueStyle,
                 ),
               const SizedBox(width: 8),
-              Text(distanceUnit(useMiles), style: DashText.caption(24, color: theme.ash)),
+              Text(
+                distanceUnit(useMiles),
+                style: DashText.caption(24, color: theme.ash),
+              ),
             ],
           ),
           Text(
             limp ? 'limp range' : 'range',
             key: const ValueKey('range-caption'),
-            style: DashText.caption(18, color: limp ? theme.warning : theme.ash),
+            style: DashText.caption(
+              18,
+              color: limp ? theme.warning : theme.ash,
+            ),
           ),
           // Drawn into the empty space under the caption without taking
           // any height, so the ring above neither jumps when it appears nor

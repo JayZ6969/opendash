@@ -5,8 +5,8 @@ import '../services/analytics_logger.dart';
 import 'screen_state.dart';
 
 /// Which page the right-hand widget panel shows. Page 0 is the battery ring.
-/// A screen or lock transition snaps back to it so the battery is what the
-/// rider sees first.
+/// Locking snaps back to it so the battery is what the rider sees first on
+/// the next unlock. The selection stays through parking, charging, and rides.
 ///
 /// Stopping and setting off again is not such a transition. The vehicle
 /// state flips between ready and riding at every traffic light (118 times
@@ -20,10 +20,9 @@ class WidgetPage extends Notifier<int> {
 
   @override
   int build() {
-    ref.listen(
-      vehicleProvider.select((v) => (v.isCharging, v.locked, v.vehicleState.motorOn ? null : v.vehicleState)),
-      (_, _) => _reset('vehicle'),
-    );
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) _reset('lock');
+    });
     ref.listen(sessionProvider, (_, _) => _reset('session'));
     return 0;
   }
@@ -34,5 +33,7 @@ class WidgetPage extends Notifier<int> {
     state = 0;
   }
 
-  void set(int page) => state = page.clamp(0, count - 1);
+  /// Pages wrap in either direction; the pager can be positioned on any
+  /// repeated page while this provider only stores the visible page number.
+  void set(int page) => state = page % count;
 }

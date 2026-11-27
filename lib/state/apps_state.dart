@@ -21,7 +21,9 @@ import 'toast_state.dart';
 import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 
-final appLauncherOpenProvider = NotifierProvider<AppLauncherOpen, bool>(AppLauncherOpen.new);
+final appLauncherOpenProvider = NotifierProvider<AppLauncherOpen, bool>(
+  AppLauncherOpen.new,
+);
 
 class AppLauncherOpen extends Notifier<bool> {
   @override
@@ -48,7 +50,9 @@ class AppLauncherOpen extends Notifier<bool> {
 }
 
 final appManagerProvider =
-    NotifierProvider<AppManagerNotifier, Map<String, AppStatus>>(AppManagerNotifier.new);
+    NotifierProvider<AppManagerNotifier, Map<String, AppStatus>>(
+      AppManagerNotifier.new,
+    );
 
 class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   @override
@@ -66,7 +70,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (locked) _lockReturn();
     });
     _refreshAll();
-    return {for (final app in appCatalog) app.id: app.systemApp ? AppStatus.installed : AppStatus.notInstalled};
+    return {
+      for (final app in appCatalog)
+        app.id: app.systemApp ? AppStatus.installed : AppStatus.notInstalled,
+    };
   }
 
   Future<void> _refreshAll() async {
@@ -74,19 +81,31 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final updated = <String, AppStatus>{};
     for (final app in appCatalog) {
       if (app.comingSoon || app.systemApp) {
-        updated[app.id] = app.systemApp ? AppStatus.installed : AppStatus.notInstalled;
+        updated[app.id] = app.systemApp
+            ? AppStatus.installed
+            : AppStatus.notInstalled;
         continue;
       }
-      final installed = await tracedPlatformCall('isInstalled', () => platform.isInstalled(app.package), args: app.package, ok: (_) => true);
+      final installed = await tracedPlatformCall(
+        'isInstalled',
+        () => platform.isInstalled(app.package),
+        args: app.package,
+        ok: (_) => true,
+      );
       // One question per catalog entry: the notifier can be gone before
       // the last answer is in.
       if (!ref.mounted) return;
-      updated[app.id] = installed ? AppStatus.installed : AppStatus.notInstalled;
+      updated[app.id] = installed
+          ? AppStatus.installed
+          : AppStatus.notInstalled;
     }
     // A download keeps running when the Apps screen closes; reopening it must
     // not paint that app as "not installed" mid-download.
     for (final MapEntry(:key, :value) in state.entries) {
-      if (value == AppStatus.queued || value == AppStatus.downloading || value == AppStatus.installing) updated[key] = value;
+      if (value == AppStatus.queued ||
+          value == AppStatus.downloading ||
+          value == AppStatus.installing)
+        updated[key] = value;
       if (value == AppStatus.ready) {
         if (updated[key] == AppStatus.installed) {
           _downloaded.remove(key);
@@ -96,7 +115,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         }
       }
       // A newer release found earlier is still newer.
-      if (value == AppStatus.updateAvailable && updated[key] == AppStatus.installed) updated[key] = value;
+      if (value == AppStatus.updateAvailable &&
+          updated[key] == AppStatus.installed)
+        updated[key] = value;
     }
     state = updated;
     unawaited(_checkUpdates());
@@ -111,7 +132,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (known != null) return known;
     try {
       final abis = ref.read(platformServiceProvider).deviceInfo()['abis'] ?? '';
-      return _abiList = [for (final a in abis.split(',')) if (a.isNotEmpty) a];
+      return _abiList = [
+        for (final a in abis.split(','))
+          if (a.isNotEmpty) a,
+      ];
     } catch (_) {
       return const [];
     }
@@ -123,7 +147,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   /// The newest release of [app] that carries its APK, or null when GitHub
   /// does not answer in time.
-  Future<({String version, String asset})?> _newest(CatalogApp app, String asset) => ref
+  Future<({String version, String asset})?> _newest(
+    CatalogApp app,
+    String asset,
+  ) => ref
       .read(platformServiceProvider)
       .latestRelease(app.releaseUrl, asset: asset)
       .timeout(releaseAnswerWithin, onTimeout: () => null);
@@ -138,13 +165,19 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> _logNetwork() async {
     final now = AnalyticsLogger.instance.monoMicros;
     final last = _networkLoggedAtMicros;
-    if (last != null && now - last < const Duration(minutes: 1).inMicroseconds) return;
+    if (last != null && now - last < const Duration(minutes: 1).inMicroseconds)
+      return;
     _networkLoggedAtMicros = now;
     try {
       final networks = await ref.read(platformServiceProvider).networkCheck();
       if (!ref.mounted) return;
       final v = ref.read(vehicleProvider);
-      logEvent('net', 'check', {'auto': true, 'wifi': v.wifiConnected, 'signal': v.signalBars, 'networks': LogPrivacy.networks(networks)});
+      logEvent('net', 'check', {
+        'auto': true,
+        'wifi': v.wifiConnected,
+        'signal': v.signalBars,
+        'networks': LogPrivacy.networks(networks),
+      });
     } catch (e) {
       logEvent('net', 'check', {'auto': true, 'error': e.toString()});
     }
@@ -181,8 +214,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         // No answer is not "nothing newer": ask again sooner, but not at
         // every return to the dashboard, which is when GitHub is least
         // likely to have changed its mind (its hourly limit, a dead link).
-        if (latest == null) _updatesCheckedAtMicros = now - (updateCheckEvery - retryCheckAfter).inMicroseconds;
-        final newer = latest != null && installed != null && !sameVersion(latest.version, installed.versionName);
+        if (latest == null)
+          _updatesCheckedAtMicros =
+              now - (updateCheckEvery - retryCheckAfter).inMicroseconds;
+        final newer =
+            latest != null &&
+            installed != null &&
+            !sameVersion(latest.version, installed.versionName);
         logEvent('apps', 'update_check', {
           'id': app.id,
           'latest': latest?.version,
@@ -217,7 +255,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// not the 4.0.0 release.
   static ({String numbers, String pre}) _versionParts(String v) {
     final numbers = RegExp(r'^[0-9]+(?:[.\-][0-9]+)*').stringMatch(v) ?? '';
-    final pre = RegExp(r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*', caseSensitive: false).stringMatch(v.substring(numbers.length)) ?? '';
+    final pre =
+        RegExp(
+          r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*',
+          caseSensitive: false,
+        ).stringMatch(v.substring(numbers.length)) ??
+        '';
     return (numbers: numbers, pre: pre.toLowerCase());
   }
 
@@ -231,12 +274,23 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> update(CatalogApp app) async {
     final version = _newer[app.id];
     if (version == null || state[app.id] != AppStatus.updateAvailable) return;
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_update', 'Stop to update ${app.name}', vouched: noDataVouched(ref))) return;
+    if (refuseUnlessStopped(
+      ref,
+      ref.read(vehicleProvider),
+      'app_update',
+      'Stop to update ${app.name}',
+      vouched: noDataVouched(ref),
+    ))
+      return;
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
     void refuse(String reason, String message) {
       _jobs.remove(app.id);
-      logEvent('apps', 'update_refused', {'id': app.id, 'version': version, 'reason': reason});
+      logEvent('apps', 'update_refused', {
+        'id': app.id,
+        'version': version,
+        'reason': reason,
+      });
       state = {...state, app.id: AppStatus.updateAvailable};
       toast.show(message, type: ToastType.error);
     }
@@ -249,8 +303,15 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (cancelled()) return null;
       state = {...state, app.id: AppStatus.downloading};
       return tracedPlatformCall(
-          'downloadFile', () => platform.downloadFile(app.releaseUrl, '${app.id}-update.apk', version: version, asset: asset),
-          args: app.releaseUrl);
+        'downloadFile',
+        () => platform.downloadFile(
+          app.releaseUrl,
+          '${app.id}-update.apk',
+          version: version,
+          asset: asset,
+        ),
+        args: app.releaseUrl,
+      );
     });
     if (cancelled()) return;
     if (path == null) return refuse('download', '${app.name}: download failed');
@@ -265,9 +326,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (refusal != null) return drop(refusal.$1, refusal.$2);
     final file = await platform.apkInfo(path);
     final installed = await platform.installedInfo(app.package);
-    if (file == null || installed == null) return drop('unreadable', "Couldn't check the ${app.name} update. Not installing");
+    if (file == null || installed == null)
+      return drop(
+        'unreadable',
+        "Couldn't check the ${app.name} update. Not installing",
+      );
     if (file.signer != installed.signer) {
-      return drop('signer', "The ${app.name} update isn't signed like the copy that is installed. Not installing");
+      return drop(
+        'signer',
+        "The ${app.name} update isn't signed like the copy that is installed. Not installing",
+      );
     }
     if (file.versionCode <= installed.versionCode) {
       await platform.deleteFile(path);
@@ -301,7 +369,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> install(CatalogApp app) async {
     if (app.comingSoon) return;
     final current = state[app.id];
-    if (current == AppStatus.queued || current == AppStatus.downloading || current == AppStatus.installing) return;
+    if (current == AppStatus.queued ||
+        current == AppStatus.downloading ||
+        current == AppStatus.installing)
+      return;
     final toast = ref.read(toastProvider.notifier);
 
     // Nothing reaches the
@@ -310,7 +381,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     // newest is GitHub's to say; who signed it is not.
     if (!app.pinned) {
       logEvent('apps', 'install_refused', {'id': app.id, 'reason': 'unpinned'});
-      toast.show('${app.name} is unverified: no signing key on record, not installing', type: ToastType.warning);
+      toast.show(
+        '${app.name} is unverified: no signing key on record, not installing',
+        type: ToastType.warning,
+      );
       return;
     }
 
@@ -339,10 +413,21 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (was != AppStatus.queued && was != AppStatus.downloading) return;
     _jobs.remove(app.id);
     final update = _newer.containsKey(app.id);
-    logEvent('apps', 'download_cancelled', {'id': app.id, 'was': was!.name, 'update': update});
-    state = {...state, app.id: update ? AppStatus.updateAvailable : AppStatus.notInstalled};
+    logEvent('apps', 'download_cancelled', {
+      'id': app.id,
+      'was': was!.name,
+      'update': update,
+    });
+    state = {
+      ...state,
+      app.id: update ? AppStatus.updateAvailable : AppStatus.notInstalled,
+    };
     if (was == AppStatus.downloading) {
-      unawaited(ref.read(platformServiceProvider).cancelDownload(update ? '${app.id}-update.apk' : '${app.id}.apk'));
+      unawaited(
+        ref
+            .read(platformServiceProvider)
+            .cancelDownload(update ? '${app.id}-update.apk' : '${app.id}.apk'),
+      );
     }
   }
 
@@ -350,6 +435,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// catalog's worth tapped in a row would otherwise share the link and the
   /// head unit's storage all at once.
   Future<void> _downloads = Future.value();
+
   /// One download at a time, OpenDash's own update included.
   Future<T> inTurn<T>(Future<T> Function() job) => _inTurn(job);
 
@@ -372,7 +458,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       String? failed(String reason, String message) {
         _jobs.remove(app.id);
         final v = ref.read(vehicleProvider);
-        logEvent('apps', 'install_refused', {'id': app.id, 'reason': reason, 'wifi': v.wifiConnected, 'signal': v.signalBars});
+        logEvent('apps', 'install_refused', {
+          'id': app.id,
+          'reason': reason,
+          'wifi': v.wifiConnected,
+          'signal': v.signalBars,
+        });
         if (reason == 'release') unawaited(_logNetwork());
         state = {...state, app.id: AppStatus.notInstalled};
         toast.show(message, type: ToastType.error);
@@ -380,15 +471,37 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       }
 
       final asset = app.assetFor(await _abis());
-      final latest = await tracedPlatformCall('latestRelease', () => _newest(app, asset), args: app.releaseUrl, ok: (r) => r != null);
+      final latest = await tracedPlatformCall(
+        'latestRelease',
+        () => _newest(app, asset),
+        args: app.releaseUrl,
+        ok: (r) => r != null,
+      );
       if (cancelled()) return null;
-      if (latest == null) return failed('release', "Couldn't find ${app.name} to download. Check the connection");
+      if (latest == null)
+        return failed(
+          'release',
+          "Couldn't find ${app.name} to download. Check the connection",
+        );
       final path = await tracedPlatformCall(
-          'downloadFile', () => platform.downloadFile(app.releaseUrl, '${app.id}.apk', version: latest.version, asset: asset),
-          args: app.releaseUrl);
+        'downloadFile',
+        () => platform.downloadFile(
+          app.releaseUrl,
+          '${app.id}.apk',
+          version: latest.version,
+          asset: asset,
+        ),
+        args: app.releaseUrl,
+      );
       if (cancelled()) return null;
-      if (path == null) return failed('download', '${app.name}: download failed');
-      final refusal = await _refusal(app, path, latest.version, 'install_verify');
+      if (path == null)
+        return failed('download', '${app.name}: download failed');
+      final refusal = await _refusal(
+        app,
+        path,
+        latest.version,
+        'install_verify',
+      );
       if (cancelled()) return null;
       if (refusal != null) {
         await platform.deleteFile(path);
@@ -411,8 +524,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final v = ref.read(vehicleProvider);
     if (ref.read(ridingLockoutProvider)) return 'riding';
     if (v.locked) return 'locked';
-    if (_outside != null || _awaitingPermission != null || !ref.read(ownScreenVisibleProvider)) return 'busy';
-    if (auto && v.vehicleState != VehicleState.parked && v.vehicleState != VehicleState.charging) return 'not_parked';
+    if (_outside != null ||
+        _awaitingPermission != null ||
+        !ref.read(ownScreenVisibleProvider))
+      return 'busy';
+    if (auto &&
+        v.vehicleState != VehicleState.parked &&
+        v.vehicleState != VehicleState.charging)
+      return 'not_parked';
     return null;
   }
 
@@ -424,7 +543,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         _notOffered.remove(id);
         continue;
       }
-      await _installFrom(appCatalog.firstWhere((a) => a.id == id), path, auto: true, quiet: true);
+      await _installFrom(
+        appCatalog.firstWhere((a) => a.id == id),
+        path,
+        auto: true,
+        quiet: true,
+      );
       return;
     }
   }
@@ -432,7 +556,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// Why the file at [path] may not be installed as [app], or null when it
   /// may: it has to be an APK, the catalog's package, and signed with the
   /// catalog's certificate. Logged as [event] either way.
-  Future<(String, String)?> _refusal(CatalogApp app, String path, String version, String event) async {
+  Future<(String, String)?> _refusal(
+    CatalogApp app,
+    String path,
+    String version,
+    String event,
+  ) async {
     final file = await ref.read(platformServiceProvider).apkInfo(path);
     logEvent('apps', event, {
       'id': app.id,
@@ -440,10 +569,18 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       'package': file?.package == app.package,
       'signer': file?.signer != null && file?.signer == app.signer,
     });
-    if (file == null) return ('unreadable', "Couldn't check the ${app.name} download. Not installing");
-    if (file.package != app.package) return ('package', "That download isn't ${app.name}. Not installing");
+    if (file == null)
+      return (
+        'unreadable',
+        "Couldn't check the ${app.name} download. Not installing",
+      );
+    if (file.package != app.package)
+      return ('package', "That download isn't ${app.name}. Not installing");
     if (file.signer == null || file.signer != app.signer) {
-      return ('signer', "The ${app.name} download isn't signed by its developer's key. Not installing");
+      return (
+        'signer',
+        "The ${app.name} download isn't signed by its developer's key. Not installing",
+      );
     }
     return null;
   }
@@ -454,39 +591,65 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// "Ready to install" and an update as "Update": the next tap uses the
   /// same file. It used to wait in a loop and open the installer the
   /// moment the scooter stopped, wherever that was.
-  Future<bool> _installFrom(CatalogApp app, String path, {bool auto = false, bool update = false, bool quiet = false}) async {
+  Future<bool> _installFrom(
+    CatalogApp app,
+    String path, {
+    bool auto = false,
+    bool update = false,
+    bool quiet = false,
+  }) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
     final waiting = update ? AppStatus.updateAvailable : AppStatus.ready;
     final held = _installerHeld(auto: auto);
     if (held != null) {
-      logEvent('apps', 'install_held', {'id': app.id, 'reason': held, 'auto': auto});
+      logEvent('apps', 'install_held', {
+        'id': app.id,
+        'reason': held,
+        'auto': auto,
+      });
       state = {...state, app.id: waiting};
       if (auto && !update) _notOffered.add(app.id);
       // Behind another installer it is simply next: nothing to tell.
       if (!quiet && held != 'busy') {
-        toast.show(auto
-            ? '${app.name} is downloaded. ${update ? 'Tap Update' : 'Tap Install'} when parked'
-            : 'Stop to install ${app.name}');
+        toast.show(
+          auto
+              ? '${app.name} is downloaded. ${update ? 'Tap Update' : 'Tap Install'} when parked'
+              : 'Stop to install ${app.name}',
+        );
       }
       return false;
     }
     _notOffered.remove(app.id);
     state = {...state, app.id: AppStatus.installing};
-    if (!await tracedPlatformCall('canInstallApks', platform.canInstallApks, ok: (_) => true)) {
+    if (!await tracedPlatformCall(
+      'canInstallApks',
+      platform.canInstallApks,
+      ok: (_) => true,
+    )) {
       _awaitingPermission = (app, path);
       state = {...state, app.id: waiting};
       toast.show('Allow OpenDash to install apps, then come back');
-      await tracedPlatformCall('openInstallPermissionSettings', platform.openInstallPermissionSettings);
+      await tracedPlatformCall(
+        'openInstallPermissionSettings',
+        platform.openInstallPermissionSettings,
+      );
       _outside = _systemFlow('system-install-permission', 'Install permission');
       return true;
     }
-    final ok = await tracedPlatformCall('installApk', () => platform.installApk(path), args: path);
+    final ok = await tracedPlatformCall(
+      'installApk',
+      () => platform.installApk(path),
+      args: path,
+    );
     if (!ok) {
       _downloaded.remove(app.id);
       _updateFiles.remove(app.id);
       await platform.deleteFile(path);
-      state = {...state, app.id: update ? AppStatus.updateAvailable : AppStatus.notInstalled};
+      state = {
+        ...state,
+        app.id: update ? AppStatus.updateAvailable : AppStatus.notInstalled,
+      };
       toast.show('${app.name}: installation failed', type: ToastType.error);
       return false;
     }
@@ -527,7 +690,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final musicWait = _awaitingMusicAccess;
     if (musicWait != null) {
       _awaitingMusicAccess = null;
-      logEvent('apps', 'music_access', {'stage': 'answered', 'granted': platform.hasNotificationAccess()});
+      logEvent('apps', 'music_access', {
+        'stage': 'answered',
+        'granted': platform.hasNotificationAccess(),
+      });
       await _openWithWayBack(musicWait.$1, musicWait.$2);
       return;
     }
@@ -538,7 +704,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         await _openWithWayBack(overlayWait.$1, overlayWait.$2);
         return;
       }
-      toast.show('Not opening ${overlayWait.$1.name}: without the permission there is no way back', type: ToastType.warning);
+      toast.show(
+        'Not opening ${overlayWait.$1.name}: without the permission there is no way back',
+        type: ToastType.warning,
+      );
     }
     final waiting = _awaitingPermission;
     if (waiting != null) {
@@ -547,11 +716,19 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         await _installFrom(waiting.$1, waiting.$2);
         return;
       }
-      toast.show("OpenDash isn't allowed to install apps", type: ToastType.warning);
+      toast.show(
+        "OpenDash isn't allowed to install apps",
+        type: ToastType.warning,
+      );
     }
     for (final id in _awaitingInstaller.toList()) {
       final app = appCatalog.firstWhere((a) => a.id == id);
-      final installed = await tracedPlatformCall('isInstalled', () => platform.isInstalled(app.package), args: app.package, ok: (_) => true);
+      final installed = await tracedPlatformCall(
+        'isInstalled',
+        () => platform.isInstalled(app.package),
+        args: app.package,
+        ok: (_) => true,
+      );
       _awaitingInstaller.remove(id);
       // Not installed: backed out of, or still installing behind the
       // dashboard (setting off closes the installer's page, not the
@@ -570,7 +747,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
           final file = _updateFiles.remove(id);
           if (file != null) await platform.deleteFile(file);
         }
-        state = {...state, id: updated ? AppStatus.installed : AppStatus.updateAvailable};
+        state = {
+          ...state,
+          id: updated ? AppStatus.installed : AppStatus.updateAvailable,
+        };
         if (updated) toast.show('${app.name} updated');
         continue;
       }
@@ -579,8 +759,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         id: installed
             ? AppStatus.installed
             : _downloaded.containsKey(id)
-                ? AppStatus.ready
-                : AppStatus.notInstalled,
+            ? AppStatus.ready
+            : AppStatus.notInstalled,
       };
       if (installed) {
         final file = _downloaded.remove(id);
@@ -597,43 +777,78 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     await _offerNext();
   }
 
-
   /// One of Android's own pages (hotspot, notification access), behind the
   /// passcode like Android Settings and only at a standstill. It opens in
   /// our own task: its back arrow returns here, and the island's
   /// "‹ OpenDash" is over it where Android lets it show.
   void openSystemPage(String page, String name) {
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'system_page', 'Stop to open $name', vouched: noDataVouched(ref))) return;
-    ref.read(passcodeGateProvider.notifier).request(
-      purpose: 'Enter passcode to open $name',
-      onSuccess: () async {
-        final platform = ref.read(platformServiceProvider);
-        final (method, open) = switch (page) {
-          'hotspot' => ('openHotspotSettings', platform.openHotspotSettings),
-          'usage_access' => ('openUsageAccessSettings', platform.openUsageAccessSettings),
-          _ => ('openNotificationAccessSettings', platform.openNotificationAccessSettings),
-        };
-        final ok = await tracedPlatformCall(method, open);
-        logEvent('apps', 'system_page', {'page': page, 'opened': ok});
-        if (!ok) {
-          ref.read(toastProvider.notifier).show('Could not open $name', type: ToastType.error);
-          return;
-        }
-        _outside = _systemFlow('system-$page', name);
-      },
-    );
+    if (refuseUnlessStopped(
+      ref,
+      ref.read(vehicleProvider),
+      'system_page',
+      'Stop to open $name',
+      vouched: noDataVouched(ref),
+    ))
+      return;
+    ref
+        .read(passcodeGateProvider.notifier)
+        .request(
+          purpose: 'Enter passcode to open $name',
+          onSuccess: () async {
+            final platform = ref.read(platformServiceProvider);
+            final (method, open) = switch (page) {
+              'hotspot' => (
+                'openHotspotSettings',
+                platform.openHotspotSettings,
+              ),
+              'usage_access' => (
+                'openUsageAccessSettings',
+                platform.openUsageAccessSettings,
+              ),
+              _ => (
+                'openNotificationAccessSettings',
+                platform.openNotificationAccessSettings,
+              ),
+            };
+            final ok = await tracedPlatformCall(method, open);
+            logEvent('apps', 'system_page', {'page': page, 'opened': ok});
+            if (!ok) {
+              ref
+                  .read(toastProvider.notifier)
+                  .show('Could not open $name', type: ToastType.error);
+              return;
+            }
+            _outside = _systemFlow('system-$page', name);
+          },
+        );
   }
 
   /// Android's Wi-Fi panel, from the status bar's Wi-Fi icon or Settings →
   /// Connectivity. No passcode: unlike Android Settings it offers only the
   /// network list, so it cannot change the home app or reset anything.
   Future<void> openWifiPanel(String from) async {
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'wifi_panel', 'Stop to choose a Wi-Fi network', vouched: noDataVouched(ref))) return;
-    final ok = await tracedPlatformCall('openWifiPanel', ref.read(platformServiceProvider).openWifiPanel);
+    if (refuseUnlessStopped(
+      ref,
+      ref.read(vehicleProvider),
+      'wifi_panel',
+      'Stop to choose a Wi-Fi network',
+      vouched: noDataVouched(ref),
+    ))
+      return;
+    final ok = await tracedPlatformCall(
+      'openWifiPanel',
+      ref.read(platformServiceProvider).openWifiPanel,
+    );
     if (!ref.mounted) return;
-    logEvent('apps', 'system_page', {'page': 'wifi_panel', 'from': from, 'opened': ok});
+    logEvent('apps', 'system_page', {
+      'page': 'wifi_panel',
+      'from': from,
+      'opened': ok,
+    });
     if (!ok) {
-      ref.read(toastProvider.notifier).show('Could not open Wi-Fi', type: ToastType.error);
+      ref
+          .read(toastProvider.notifier)
+          .show('Could not open Wi-Fi', type: ToastType.error);
       return;
     }
     _outside = _systemFlow('system-wifi', 'Wi-Fi');
@@ -641,7 +856,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   /// One of Android's permission pages, opened from the access prompt: in
   /// front like any system page, with the island's way back over it.
-  Future<bool> openAccessPage(String id, String name, Future<bool> Function() open) async {
+  Future<bool> openAccessPage(
+    String id,
+    String name,
+    Future<bool> Function() open,
+  ) async {
     final ok = await tracedPlatformCall('openAccessPage', open);
     logEvent('apps', 'system_page', {'page': 'access_$id', 'opened': ok});
     if (ok) _outside = _systemFlow('system-access-$id', name);
@@ -662,14 +881,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// One of Android's own screens in front (installer, a permission page,
   /// hotspot): no catalog entry, and the island over it is only the way back.
   static CatalogApp _systemFlow(String id, String name) => CatalogApp(
-        id: id,
-        name: name,
-        package: '',
-        description: '',
-        releaseUrl: '',
-        license: '',
-        systemApp: true,
-      );
+    id: id,
+    name: name,
+    package: '',
+    description: '',
+    releaseUrl: '',
+    license: '',
+    systemApp: true,
+  );
 
   /// Waiting on the notification-access page before opening this one.
   (CatalogApp, Future<bool> Function())? _awaitingMusicAccess;
@@ -694,14 +913,20 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         ref.read(appLauncherOpenProvider.notifier).close();
         return true;
       }
-      return tracedPlatformCall('launchApp', () => platform.launchApp(app.package), args: app.package);
+      return tracedPlatformCall(
+        'launchApp',
+        () => platform.launchApp(app.package),
+        args: app.package,
+      );
     }
 
     if (app.passcode) {
-      ref.read(passcodeGateProvider.notifier).request(
-        purpose: 'Enter passcode to open ${app.name}',
-        onSuccess: () => _openWithWayBack(app, start),
-      );
+      ref
+          .read(passcodeGateProvider.notifier)
+          .request(
+            purpose: 'Enter passcode to open ${app.name}',
+            onSuccess: () => _openWithWayBack(app, start),
+          );
       return;
     }
     await _openWithWayBack(app, start);
@@ -709,20 +934,35 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   /// The stock dashboard opens through the recovery shell, not a launch
   /// intent. [restart] force-stops it first (Recovery panel).
-  Future<void> openStock(CatalogApp stock, {bool restart = false}) => _openWithWayBack(
-      stock, restart ? recoveryService.restartStockDashboard : recoveryService.launchStockDashboard);
+  Future<void> openStock(CatalogApp stock, {bool restart = false}) =>
+      _openWithWayBack(
+        stock,
+        restart
+            ? recoveryService.restartStockDashboard
+            : recoveryService.launchStockDashboard,
+      );
 
   /// Recovery / service-mode launches do their own
   /// `platform.launchApp` so the install check / toast stays uniform;
   /// after a successful launch they call these helpers to register
   /// `_outside` and raise the return pill.
   Future<void> trackOutsideStock() async {
-    final stock = appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId);
+    final stock = appCatalog.firstWhere(
+      (a) => a.id == CatalogApp.stockDashboardId,
+    );
     _outside = stock;
-    logEvent('apps', 'opened', {'id': stock.id, 'auto_return': !stock.projection, 'via': 'recovery'});
+    logEvent('apps', 'opened', {
+      'id': stock.id,
+      'auto_return': !stock.projection,
+      'via': 'recovery',
+    });
   }
 
-  Future<void> trackOutsidePackage(String id, String name, String package) async {
+  Future<void> trackOutsidePackage(
+    String id,
+    String name,
+    String package,
+  ) async {
     _outside = CatalogApp(
       id: id,
       name: name,
@@ -732,24 +972,46 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       license: '',
       systemApp: true,
     );
-    logEvent('apps', 'opened', {'id': id, 'auto_return': true, 'via': 'service_mode'});
+    logEvent('apps', 'opened', {
+      'id': id,
+      'auto_return': true,
+      'via': 'service_mode',
+    });
   }
 
   /// The head unit has no Back or Home button: without the island over it,
   /// an app opened from here can only be left by a restart. So the
   /// permission comes first, then the app; the island follows by itself.
-  Future<void> _openWithWayBack(CatalogApp app, Future<bool> Function() start) async {
+  Future<void> _openWithWayBack(
+    CatalogApp app,
+    Future<bool> Function() start,
+  ) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
     // Projection is the one thing allowed on the move (resumeProjection).
     if (!app.projection &&
-        refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_launch', 'Stop to open ${app.name}', vouched: noDataVouched(ref))) {
+        refuseUnlessStopped(
+          ref,
+          ref.read(vehicleProvider),
+          'app_launch',
+          'Stop to open ${app.name}',
+          vouched: noDataVouched(ref),
+        )) {
       return;
     }
-    if (!await tracedPlatformCall('canDrawOverlays', platform.canDrawOverlays, ok: (_) => true)) {
+    if (!await tracedPlatformCall(
+      'canDrawOverlays',
+      platform.canDrawOverlays,
+      ok: (_) => true,
+    )) {
       _awaitingOverlay = (app, start);
-      toast.show('Allow OpenDash to display over other apps, so there is a way back from ${app.name}');
-      await tracedPlatformCall('openOverlayPermissionSettings', platform.openOverlayPermissionSettings);
+      toast.show(
+        'Allow OpenDash to display over other apps, so there is a way back from ${app.name}',
+      );
+      await tracedPlatformCall(
+        'openOverlayPermissionSettings',
+        platform.openOverlayPermissionSettings,
+      );
       return;
     }
     // Once, the first time a projection app is opened at a standstill: the
@@ -763,11 +1025,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         !platform.hasNotificationAccess()) {
       _musicAsked = true;
       PrefsService.setBool(PrefsKeys.projectionMusicAsked, true);
-      if (await tracedPlatformCall('openNotificationAccessSettings', platform.openNotificationAccessSettings)) {
+      if (await tracedPlatformCall(
+        'openNotificationAccessSettings',
+        platform.openNotificationAccessSettings,
+      )) {
         _awaitingMusicAccess = (app, start);
         _outside = _systemFlow('system-notification_access', 'Music access');
         logEvent('apps', 'music_access', {'stage': 'asked', 'id': app.id});
-        toast.show('Allow "OpenDash: music from CarPlay and Android Auto" to see ${app.name}\'s music on the dashboard, then come back');
+        toast.show(
+          'Allow "OpenDash: music from CarPlay and Android Auto" to see ${app.name}\'s music on the dashboard, then come back',
+        );
         return;
       }
     }
@@ -786,10 +1053,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// Accident and tamper have their own screens, which bring the dashboard
   /// back themselves.
   static Set<String> _criticalKinds(VehicleData v) => {
-        for (final a in v.alerts)
-          if (a.priority == AlertPriority.critical && a.kind != AlertKind.accidentDetected && a.kind != AlertKind.tamper)
-            a.kind.name,
-      };
+    for (final a in v.alerts)
+      if (a.priority == AlertPriority.critical &&
+          a.kind != AlertKind.accidentDetected &&
+          a.kind != AlertKind.tamper)
+        a.kind.name,
+  };
 
   /// Android Auto and CarPlay stay up while riding, but a red alert (side
   /// stand down, fault, cutoff, overheating, critical battery) shows only
@@ -804,15 +1073,28 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// With the island up, a critical alert is shown there instead, and this
   /// runs only if the island does not confirm it drew it (thermal runaway
   /// always comes here).
-  void _emergencyReturn(Set<String> kinds, {bool screen = false, bool islandFailed = false}) {
+  void _emergencyReturn(
+    Set<String> kinds, {
+    bool screen = false,
+    bool islandFailed = false,
+  }) {
     final app = _outside;
-    if (!screen && (app == null || !app.projection)) return;
+    if (!screen && (app == null || !_staysOpenWhileRiding(app))) return;
     if (!screen &&
         !islandFailed &&
-        ref.read(dashIslandProvider.notifier).hostCritical(kinds, (_) => _emergencyReturn(kinds, islandFailed: true))) {
+        ref
+            .read(dashIslandProvider.notifier)
+            .hostCritical(
+              kinds,
+              (_) => _emergencyReturn(kinds, islandFailed: true),
+            )) {
       return;
     }
-    logEvent('apps', 'emergency_return', {'id': app?.id, 'alerts': kinds.toList(), 'screen': screen});
+    logEvent('apps', 'emergency_return', {
+      'id': app?.id,
+      'alerts': kinds.toList(),
+      'screen': screen,
+    });
     _offerWayBack(app);
     if (!_lockReturned) _bringBack();
   }
@@ -853,15 +1135,22 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// own pages and the stock dashboard do not: they are not places to
   /// return to.
   void _offerWayBack(CatalogApp? app) {
-    if (app == null || app.id == CatalogApp.stockDashboardId || !appCatalog.contains(app)) return;
+    if (app == null ||
+        app.id == CatalogApp.stockDashboardId ||
+        !appCatalog.contains(app))
+      return;
     ref.read(projectionResumeProvider.notifier).offer(app);
   }
 
   void _bringBack() {
     final platform = ref.read(platformServiceProvider);
-    tracedPlatformCall('bringToFront', platform.bringToFront).catchError((Object _) => false);
+    tracedPlatformCall(
+      'bringToFront',
+      platform.bringToFront,
+    ).catchError((Object _) => false);
     // The mock has no real app in front, only the mock-app sheet.
-    if (platform is MockPlatformService) ref.read(mockAppProvider.notifier).close();
+    if (platform is MockPlatformService)
+      ref.read(mockAppProvider.notifier).close();
   }
 
   /// The dashboard's "Back to …" button: projection apps may reopen while
@@ -885,10 +1174,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// would undo what the rider just asked for.
   void _returnIfMoving(bool moving) {
     final app = _outside;
-    if (!moving || app == null || app.projection) return;
+    if (!moving || app == null || _staysOpenWhileRiding(app)) return;
     final reason = ref.read(vehicleProvider).speed > 0 ? 'moving' : 'unknown';
     if (reason == 'unknown' && app.id == CatalogApp.stockDashboardId) {
-      logEvent('apps', 'auto_return_skipped', {'id': app.id, 'reason': 'stock_holds_feed'});
+      logEvent('apps', 'auto_return_skipped', {
+        'id': app.id,
+        'reason': 'stock_holds_feed',
+      });
       return;
     }
     logEvent('apps', 'auto_return', {'id': app.id, 'reason': reason});
@@ -896,9 +1188,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _bringBack();
   }
 
+  /// Maps is a driving app like phone projection: keep it in front when the
+  /// scooter starts moving, with the island over it. Safety returns still
+  /// bring OpenDash forward through [_emergencyReturn].
+  static bool _staysOpenWhileRiding(CatalogApp app) =>
+      app.projection || app.id == 'maps';
 }
 
-final outsideAppProvider = NotifierProvider<OutsideApp, CatalogApp?>(OutsideApp.new);
+final outsideAppProvider = NotifierProvider<OutsideApp, CatalogApp?>(
+  OutsideApp.new,
+);
 
 /// The app opened from Apps that is in front, for the island.
 class OutsideApp extends Notifier<CatalogApp?> {
@@ -908,7 +1207,8 @@ class OutsideApp extends Notifier<CatalogApp?> {
   void set(CatalogApp? app) => state = app;
 }
 
-final projectionResumeProvider = NotifierProvider<ProjectionResume, CatalogApp?>(ProjectionResume.new);
+final projectionResumeProvider =
+    NotifierProvider<ProjectionResume, CatalogApp?>(ProjectionResume.new);
 
 /// The app the rider was taken out of, or left by the island's
 /// "‹ OpenDash", until they go back to it, swipe the button away, or the
@@ -917,9 +1217,14 @@ final projectionResumeProvider = NotifierProvider<ProjectionResume, CatalogApp?>
 class ProjectionResume extends Notifier<CatalogApp?> {
   @override
   CatalogApp? build() {
-    ref.listen(vehicleProvider.select((v) => (v.locked, v.vehicleState == VehicleState.parked)), (_, now) {
-      if (now.$1 || (now.$2 && state?.projection == true)) clear();
-    });
+    ref.listen(
+      vehicleProvider.select(
+        (v) => (v.locked, v.vehicleState == VehicleState.parked),
+      ),
+      (_, now) {
+        if (now.$1 || (now.$2 && state?.projection == true)) clear();
+      },
+    );
     return null;
   }
 
@@ -927,12 +1232,17 @@ class ProjectionResume extends Notifier<CatalogApp?> {
   void clear() => state = null;
 }
 
-final mockAppProvider = NotifierProvider<MockAppNotifier, CatalogApp?>(MockAppNotifier.new);
+final mockAppProvider = NotifierProvider<MockAppNotifier, CatalogApp?>(
+  MockAppNotifier.new,
+);
 
 class MockAppNotifier extends Notifier<CatalogApp?> {
   @override
   CatalogApp? build() {
-    ref.listen(vehicleProvider.select((v) => (v.isCharging, v.locked)), (_, _) => close());
+    ref.listen(
+      vehicleProvider.select((v) => (v.isCharging, v.locked)),
+      (_, _) => close(),
+    );
     ref.listen(sessionProvider, (_, _) => close());
     return null;
   }

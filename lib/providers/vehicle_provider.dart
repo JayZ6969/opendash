@@ -55,6 +55,7 @@ abstract final class HhmisCmd {
   static const blePairStat = 'BOOL_BLE_PAIR_STAT';
   static const esclLock = 'INT_ESCL_LOCK_CMD';
   static const sideStandStatus = 'INT_SIDE_STAND_STATUS';
+
   /// What stock HHMIC reports about the phone (`HMIServerConnectionSingle`
   /// `isBTCallingActive` / `isBtMediaPlaying` / `onBTCallStatus`); ordinals
   /// from HHMIS `parcelables/ClientCmd.smali`.
@@ -64,12 +65,14 @@ abstract final class HhmisCmd {
   static const chargeLimit = 'INT_HC_SOC_LIMIT_SET';
   static const passcodeChange = 'STR_PROFILE_PASSCODE_CHANGE';
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
+
   /// `VOID_RESET_TRIPO_METER_B` (ordinal 28). It zeroes
   /// `STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS` (raw-value capture),
   /// which stock HHMIC binds to its second meter
   /// (`TripometerSecond`) and which is the one meter we show (`tripMeter`,
   /// see `hhmis_mapping.dart`). Stock's first meter, `Tripometer` ←
-  /// `_BY_INDIVIDUAL_USER`, has its own reset; we neither show nor reset it.
+  /// `_BY_INDIVIDUAL_USER`, resets on lock and is shown as this ride's
+  /// distance; this command leaves it alone.
   static const resetTrip = 'VOID_RESET_TRIPO_METER_B';
   static const highBeamOn = 'PARTY_MODE_HIGH_BEAM_ON';
   static const highBeamOff = 'PARTY_MODE_HIGH_BEAM_OFF';
@@ -144,12 +147,23 @@ abstract final class HhmisCmd {
   /// 1 BOOL_INSTALL_ERROR_STAT, 20 VOID_CANCEL_DOWNLOAD,
   /// 22 VOID_CHECK_INSTALL_ERROR_STAT, 24 VOID_RETRY_DOWNLOAD
   /// The Kotlin channel refuses them too.
-  static const neverSent = {'BOOL_INSTALL_ERROR_STAT', 'VOID_CANCEL_DOWNLOAD', 'VOID_CHECK_INSTALL_ERROR_STAT', 'VOID_RETRY_DOWNLOAD'};
+  static const neverSent = {
+    'BOOL_INSTALL_ERROR_STAT',
+    'VOID_CANCEL_DOWNLOAD',
+    'VOID_CHECK_INSTALL_ERROR_STAT',
+    'VOID_RETRY_DOWNLOAD',
+  };
 
   /// Whether [cmd] may go out through [method]. [checkForUpdate] has one
   /// way out, and it is not the generic void command.
   /// The channel methods that carry a `ClientCmd` number.
-  static const numbered = {'sendIntCmd', 'sendVoidCmd', 'sendBoolCmd', 'sendStringCmd', 'checkFirmwareUpdate'};
+  static const numbered = {
+    'sendIntCmd',
+    'sendVoidCmd',
+    'sendBoolCmd',
+    'sendStringCmd',
+    'checkFirmwareUpdate',
+  };
 
   /// The versions of the stock service (`com.android.hmiserverapp`) whose
   /// command and event numbers match the tables here and in Kotlin
@@ -263,12 +277,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
     Stream<dynamic>? events,
     Future<Object?> Function(String method, Object? args)? invoke,
     StockIdentity? identity,
-  })  : _events = events ?? MediaBridge.merge(_eventChannel.receiveBroadcastStream(), MediaBridge.events()),
-        _rawInvoke = invoke ?? _channelInvoke {
+  }) : _events =
+           events ??
+           MediaBridge.merge(
+             _eventChannel.receiveBroadcastStream(),
+             MediaBridge.events(),
+           ),
+       _rawInvoke = invoke ?? _channelInvoke {
     software.value = identity;
   }
 
-  static const _eventChannel = EventChannel('in.abhijithvijayan.opendash.vehicle/events');
+  static const _eventChannel = EventChannel(
+    'in.abhijithvijayan.opendash.vehicle/events',
+  );
   static final _link = VehicleLinkApi();
   static const passcodeTimeout = Duration(seconds: 5);
 
@@ -311,6 +332,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const projectLoadedEchoFrom = Duration(seconds: 2);
   static const projectLoadedEchoUntil = Duration(seconds: 7);
   static const projectLoadedEchoHold = Duration(milliseconds: 400);
+
   /// Seen in a restart log: after a scooter reboot HHMIS's first state
   /// values flashed PASSCODE -> PARK -> PASSCODE in 300 ms, long enough to
   /// pop the dashboard behind the pin screen. A PARK that arrives right
@@ -378,7 +400,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// up, only real data (or a fresh bind) re-arms the watchdog, so a
   /// legitimately quiet HHMIS is not poked forever.
   @visibleForTesting
-  static const reattachBackoffs = <Duration>[Duration.zero, Duration(seconds: 10), Duration(seconds: 30)];
+  static const reattachBackoffs = <Duration>[
+    Duration.zero,
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+  ];
 
   /// HHMIS answers every addCallback with its own forced LOCK
   /// (setStarTup) and the system volume (updateInitialSystemVolume). A
@@ -390,7 +416,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   /// The drive-mode strings the stock services send (4.6.14 and 5.0.2
   /// `VehicleManager.setDriveMode`); anything else is a rider's own name.
-  static const _stockDriveModes = {...MoveOs5Profile.stockDriveModes, customRideModeName};
+  static const _stockDriveModes = {
+    ...MoveOs5Profile.stockDriveModes,
+    customRideModeName,
+  };
 
   /// Keys whose raw transitions are logged one by one; the rest only show
   /// up in the per-batch key list.
@@ -437,20 +466,30 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// on the generated [VehicleLinkApi] (`pigeons/vehicle_link.dart`), so the
   /// two sides cannot disagree on a method or the type of an argument.
   static Future<Object?> _channelInvoke(String method, Object? args) {
-    if (MediaBridge.methods.contains(method)) return MediaBridge.invoke(method, args);
+    if (MediaBridge.methods.contains(method))
+      return MediaBridge.invoke(method, args);
     final a = args is Map ? args : const <Object?, Object?>{};
     return switch (method) {
       'sendVoidCmd' => _link.sendVoid(a['cmd']! as String),
       'sendBoolCmd' => _link.sendBool(a['cmd']! as String, a['value']! as bool),
       'sendIntCmd' => _link.sendInt(a['cmd']! as String, a['value']! as int),
-      'sendStringCmd' => _link.sendString(a['cmd']! as String, a['value']! as String),
+      'sendStringCmd' => _link.sendString(
+        a['cmd']! as String,
+        a['value']! as String,
+      ),
       'checkFirmwareUpdate' => _link.checkFirmwareUpdate(),
       'subscribeFirmware' => _link.subscribeFirmware(),
-      'setBrightness' => _link.setBrightness(a['value']! as int, a['persist'] as bool? ?? true),
+      'setBrightness' => _link.setBrightness(
+        a['value']! as int,
+        a['persist'] as bool? ?? true,
+      ),
       'setVolume' => _link.setVolume(args! as int),
       'setMotorVolume' => _link.setMotorVolume(args! as int),
       'setChimeVolume' => _link.setChimeVolume(args! as int),
-      'verifyPasscode' => _link.verifyPasscode(a['code']! as String, a['verifyOnly'] as bool? ?? false),
+      'verifyPasscode' => _link.verifyPasscode(
+        a['code']! as String,
+        a['verifyOnly'] as bool? ?? false,
+      ),
       'mediaKey' => _link.mediaKey(args! as String),
       'btSnapshot' => _link.btSnapshot(args as String? ?? ''),
       'reattachCallback' => _link.reattachCallback(),
@@ -462,8 +501,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// uses one it does not.
   @visibleForTesting
   static const linkMethods = {
-    'sendVoidCmd', 'sendBoolCmd', 'sendIntCmd', 'sendStringCmd', 'checkFirmwareUpdate', 'subscribeFirmware',
-    'setBrightness', 'setVolume', 'setMotorVolume', 'setChimeVolume', 'verifyPasscode', 'mediaKey', 'btSnapshot',
+    'sendVoidCmd',
+    'sendBoolCmd',
+    'sendIntCmd',
+    'sendStringCmd',
+    'checkFirmwareUpdate',
+    'subscribeFirmware',
+    'setBrightness',
+    'setVolume',
+    'setMotorVolume',
+    'setChimeVolume',
+    'verifyPasscode',
+    'mediaKey',
+    'btSnapshot',
     'reattachCallback',
   };
 
@@ -473,8 +523,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// What this scooter has, for the senders in this class. Screens read
   /// `scooterCapabilitiesProvider`, which this class cannot (it would be
   /// reading a provider that watches it).
-  ScooterCapabilities get capabilities =>
-      ScooterCapabilities(software: software.value, available: state.featureAvailable, vehicleType: state.vehicleType);
+  ScooterCapabilities get capabilities => ScooterCapabilities(
+    software: software.value,
+    available: state.featureAvailable,
+    vehicleType: state.vehicleType,
+  );
 
   /// How the scooter's software says things; every difference between
   /// generations is applied through it (`stock_profile.dart`).
@@ -488,20 +541,26 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// log from that software shows the value as it was sent. The first 10
   /// per key; every accident it raises.
   final Map<Object?, int> _rewritesLogged = {};
-  void _logRewrites(StockProfile p, Map<Object?, Object?> before, Map<Object?, Object?> after) {
+  void _logRewrites(
+    StockProfile p,
+    Map<Object?, Object?> before,
+    Map<Object?, Object?> after,
+  ) {
     Object? shown(Object? v) => v is String ? 'string(${v.length})' : v;
     for (final MapEntry(:key, value: to) in after.entries) {
       final from = before[key];
       if (before.containsKey(key) && from == to) continue;
       final n = _rewritesLogged[key] ?? 0;
-      if (n >= 10 && !(key == 'BOOL_ACCIDENT_SEVERITY_STAT' && to == true)) continue;
+      if (n >= 10 && !(key == 'BOOL_ACCIDENT_SEVERITY_STAT' && to == true))
+        continue;
       _rewritesLogged[key] = n + 1;
       logEvent('hhmis', 'profile_rewrite', {
         'profile': p.name,
         'key': key,
         'from': before.containsKey(key) ? shown(from) : null,
         'to': shown(to),
-        if (key == 'BOOL_ACCIDENT_SEVERITY_STAT') 'command': before['INT_VEHICLE_COMMAND'],
+        if (key == 'BOOL_ACCIDENT_SEVERITY_STAT')
+          'command': before['INT_VEHICLE_COMMAND'],
       });
     }
   }
@@ -514,15 +573,30 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// passcode, volume and brightness calls are not numbered and still go.
   Future<Object?> _invoke(String method, Object? args) {
     if (!HhmisCmd.numbered.contains(method)) return _rawInvoke(method, args);
-    final cmd = method == 'checkFirmwareUpdate' ? HhmisCmd.checkForUpdate : (args is Map ? args['cmd'] : null);
+    final cmd = method == 'checkFirmwareUpdate'
+        ? HhmisCmd.checkForUpdate
+        : (args is Map ? args['cmd'] : null);
     final identity = software.value;
-    final why = identity == null ? 'identifying' : _commandsHeld ? 'unchecked' : null;
+    final why = identity == null
+        ? 'identifying'
+        : _commandsHeld
+        ? 'unchecked'
+        : null;
     if (why != null) {
-      if (_heldLogged++ < 20) logEvent('hhmis', 'cmd_held', {'method': method, 'cmd': cmd, 'why': why});
+      if (_heldLogged++ < 20)
+        logEvent('hhmis', 'cmd_held', {
+          'method': method,
+          'cmd': cmd,
+          'why': why,
+        });
       return Future.value(_Held(why));
     }
     if (cmd is String && !identity!.commands.contains(cmd)) {
-      logEvent('hhmis', 'cmd_no_number', {'cmd': cmd, 'name': HhmisCmd.names[cmd], 'software': identity.version});
+      logEvent('hhmis', 'cmd_no_number', {
+        'cmd': cmd,
+        'name': HhmisCmd.names[cmd],
+        'software': identity.version,
+      });
       return Future.value(false);
     }
     return _rawInvoke(method, args);
@@ -533,13 +607,24 @@ class AidlVehicleNotifier extends VehicleNotifier {
   // TODO(unchecked-scooter): never run on a scooter where it fires (the test scooter is 4.6.14, model number not
   // sent in 70 min). The dialog, the hold and "Use OpenDash here" are proven by tests only.
   void _checkScooter(int? vehicleType) {
-    final allowed = PrefsService.getString(PrefsKeys.uncheckedAllowed, '').split('|').toSet();
+    final allowed = PrefsService.getString(
+      PrefsKeys.uncheckedAllowed,
+      '',
+    ).split('|').toSet();
     final identity = software.value;
     final service = identity?.version;
-    final newService = identity != null && !identity.checked && !allowed.contains(identity.key);
-    final newType = vehicleType != null && ScooterModel.nameFor(vehicleType) == null && !allowed.contains('type:$vehicleType');
+    final newService =
+        identity != null &&
+        !identity.checked &&
+        !allowed.contains(identity.key);
+    final newType =
+        vehicleType != null &&
+        ScooterModel.nameFor(vehicleType) == null &&
+        !allowed.contains('type:$vehicleType');
     if (newService != _commandsHeld) {
-      logEvent('hhmis', newService ? 'contract_unchecked' : 'contract_ok', {'service': service});
+      logEvent('hhmis', newService ? 'contract_unchecked' : 'contract_ok', {
+        'service': service,
+      });
     }
     _commandsHeld = newService;
     final next = newService || newType
@@ -551,7 +636,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
           )
         : null;
     if (next != null && next != unchecked.value) {
-      logEvent('vehicle', 'unchecked_scooter', {'service': next.serviceVersion, 'type': next.vehicleType});
+      logEvent('vehicle', 'unchecked_scooter', {
+        'service': next.serviceVersion,
+        'type': next.vehicleType,
+      });
     }
     unchecked.value = _uncheckedDismissed ? null : next;
   }
@@ -560,11 +648,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void allowUnchecked() {
     final u = unchecked.value;
     if (u == null) return;
-    final allowed = PrefsService.getString(PrefsKeys.uncheckedAllowed, '').split('|').where((e) => e.isNotEmpty).toSet();
+    final allowed = PrefsService.getString(
+      PrefsKeys.uncheckedAllowed,
+      '',
+    ).split('|').where((e) => e.isNotEmpty).toSet();
     if (u.serviceVersion != null) allowed.add(software.value!.key);
     if (u.vehicleType != null) allowed.add('type:${u.vehicleType}');
     PrefsService.setString(PrefsKeys.uncheckedAllowed, allowed.join('|'));
-    logEvent('vehicle', 'unchecked_allowed', {'service': u.serviceVersion, 'type': u.vehicleType});
+    logEvent('vehicle', 'unchecked_allowed', {
+      'service': u.serviceVersion,
+      'type': u.vehicleType,
+    });
     _commandsHeld = false;
     unchecked.value = null;
   }
@@ -575,6 +669,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _uncheckedDismissed = true;
     unchecked.value = null;
   }
+
   final _power = HhmisPower();
   StreamSubscription<dynamic>? _sub;
   Completer<(bool, int)>? _pendingPasscode;
@@ -603,8 +698,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _setSmartOffIsOurs(bool on) {
     if (_smartOffIsOurs == on) return;
     _smartOffIsOurs = on;
-    on ? PrefsService.setBool(PrefsKeys.smartHeadlightOffIsOurs, true) : PrefsService.remove(PrefsKeys.smartHeadlightOffIsOurs);
+    on
+        ? PrefsService.setBool(PrefsKeys.smartHeadlightOffIsOurs, true)
+        : PrefsService.remove(PrefsKeys.smartHeadlightOffIsOurs);
   }
+
   bool? _lastSmartLightNight;
   Timer? _staleTimer;
   int _reattachTotal = 0;
@@ -615,6 +713,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int? _lastPopupId;
   bool _touched = false;
   final Map<String, num> _tripRaw = {};
+
   /// The first batch after a cold bind
   /// can carry `BOOL_HEAD_UNIT_POWER_FLAG = false`; stock HHMIC ignores
   /// that initial false, otherwise the pin pad goes dead.
@@ -623,6 +722,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _projectLoadedSent = false;
   int? _projectLoadedAtMicros;
   Timer? _parkEchoTimer;
+
   /// BLE pairing prompt auto-declines after
   /// 30 s on screen, or when the rider moves off / changes state.
   Timer? _blePairTimer;
@@ -675,44 +775,67 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _parkEchoTimer?.cancel();
       _blePairTimer?.cancel();
       _vacationTimer?.cancel();
-    _coldBindParkTimer?.cancel();
+      _coldBindParkTimer?.cancel();
       _stalenessTimer?.cancel();
     });
-    _sub = _events.listen((Object? event) {
-      _inbound.start();
-      _partFrom = _inbound.elapsedMicroseconds;
-      try {
-        onEvent(event);
-      } finally {
-        _part(7);
-        _inbound.stop();
-      }
-    }, onError: (Object e) {
-      debugPrint('[AIDL] event error: $e');
-      if (_everConnected) {
-        logEvent('hhmis', 'unbind', {'reason': 'event error: $e', 'up_for_s': _upForSeconds()});
-      } else {
-        logEvent('hhmis', 'bind_refused', {'error': e.toString()});
-      }
-    });
-    _unknownTimer = Timer.periodic(unknownKeysRollup, (_) => _rollupUnknownKeys());
+    _sub = _events.listen(
+      (Object? event) {
+        _inbound.start();
+        _partFrom = _inbound.elapsedMicroseconds;
+        try {
+          onEvent(event);
+        } finally {
+          _part(7);
+          _inbound.stop();
+        }
+      },
+      onError: (Object e) {
+        debugPrint('[AIDL] event error: $e');
+        if (_everConnected) {
+          logEvent('hhmis', 'unbind', {
+            'reason': 'event error: $e',
+            'up_for_s': _upForSeconds(),
+          });
+        } else {
+          logEvent('hhmis', 'bind_refused', {'error': e.toString()});
+        }
+      },
+    );
+    _unknownTimer = Timer.periodic(
+      unknownKeysRollup,
+      (_) => _rollupUnknownKeys(),
+    );
     _touchTimer = Timer.periodic(touchStatusEvery, (_) => _sendTouchStatus());
-    _smartLightTimer = Timer.periodic(smartLightEvery, (_) => _triggerSmartLight('tick'));
+    _smartLightTimer = Timer.periodic(
+      smartLightEvery,
+      (_) => _triggerSmartLight('tick'),
+    );
     _staleTimer = Timer.periodic(staleCheckEvery, (_) => _checkStale());
     _startStalenessTimer();
     // A pause that outlived the process (the vehicle still has "off"): the
     // setting is on, and the next park or lock resumes it.
-    _smartHeadlightPaused = PrefsService.getBool(PrefsKeys.smartHeadlightPaused, false);
-    _smartOffIsOurs = PrefsService.getBool(PrefsKeys.smartHeadlightOffIsOurs, false);
+    _smartHeadlightPaused = PrefsService.getBool(
+      PrefsKeys.smartHeadlightPaused,
+      false,
+    );
+    _smartOffIsOurs = PrefsService.getBool(
+      PrefsKeys.smartHeadlightOffIsOurs,
+      false,
+    );
     if (_smartHeadlightPaused || _smartOffIsOurs) _smartHeadlightOn = true;
     final knownFeatures = _savedFeatureAvailability();
-    if (knownFeatures.isNotEmpty) logEvent('hhmis', 'feature_available_seed', {'features': knownFeatures});
-    final savedCustom = CustomRideMode.decodeConfig(PrefsService.getString(PrefsKeys.customRide, ''));
+    if (knownFeatures.isNotEmpty)
+      logEvent('hhmis', 'feature_available_seed', {'features': knownFeatures});
+    final savedCustom = CustomRideMode.decodeConfig(
+      PrefsService.getString(PrefsKeys.customRide, ''),
+    );
     _customRideSaved = savedCustom.encodeConfig();
     return VehicleData(
       featureAvailable: knownFeatures,
       customRide: savedCustom,
-      smartHeadlight: _smartHeadlightPaused ? SmartHeadlight.paused : SmartHeadlight.off,
+      smartHeadlight: _smartHeadlightPaused
+          ? SmartHeadlight.paused
+          : SmartHeadlight.off,
       time: now(),
       hhmisBacked: true,
       lockState: 4,
@@ -743,7 +866,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       btMac: '',
       peaks: peaks,
       volume: PrefsService.getInt(PrefsKeys.volume, 50),
-      chargeLimit: PrefsService.getInt(PrefsKeys.chargeLimit, 100).clamp(50, 100),
+      chargeLimit: PrefsService.getInt(
+        PrefsKeys.chargeLimit,
+        100,
+      ).clamp(50, 100),
     );
   }
 
@@ -808,7 +934,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final contract = delta.remove('_contract');
     if (contract is Map) {
       final identity = StockIdentity.fromEvent(contract);
-      if (identity.digest != software.value?.digest || identity.version != software.value?.version) {
+      if (identity.digest != software.value?.digest ||
+          identity.version != software.value?.version) {
         logEvent('hhmis', 'contract', {
           'service': identity.version,
           'source': identity.source,
@@ -861,13 +988,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final echo = _isReattachEcho(delta);
     if (echo) {
-      logEvent('hhmis', 'reattach_echo', {'keys': delta.keys.whereType<String>().toList()});
+      logEvent('hhmis', 'reattach_echo', {
+        'keys': delta.keys.whereType<String>().toList(),
+      });
       delta.remove('INT_VEHICLE_STATE');
     }
     if (_parkEchoTimer != null && delta.containsKey('INT_VEHICLE_STATE')) {
       _parkEchoTimer!.cancel();
       _parkEchoTimer = null;
-      logEvent('hhmis', 'project_loaded_echo', {'then': delta['INT_VEHICLE_STATE']});
+      logEvent('hhmis', 'project_loaded_echo', {
+        'then': delta['INT_VEHICLE_STATE'],
+      });
     }
     if (_isProjectLoadedPark(delta)) {
       _projectLoadedAtMicros = null;
@@ -880,13 +1011,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Track the first PASSCODE of a session so we can hold a transient PARK
     // that follows it within [coldBindParkWindow].
     final rawState = delta['INT_VEHICLE_STATE'];
-    if (rawState == HhmisCmd.vehicleStatePasscode && _firstPasscodeAtMicros == null) {
+    if (rawState == HhmisCmd.vehicleStatePasscode &&
+        _firstPasscodeAtMicros == null) {
       _firstPasscodeAtMicros = AnalyticsLogger.instance.monoMicros;
     }
     final firstPasscode = _firstPasscodeAtMicros;
-    final inColdBindWindow = firstPasscode != null &&
-        (AnalyticsLogger.instance.monoMicros - firstPasscode) < coldBindParkWindow.inMicroseconds;
-    if (_coldBindParkTimer != null && rawState != null && rawState != HhmisCmd.vehicleStatePark) {
+    final inColdBindWindow =
+        firstPasscode != null &&
+        (AnalyticsLogger.instance.monoMicros - firstPasscode) <
+            coldBindParkWindow.inMicroseconds;
+    if (_coldBindParkTimer != null &&
+        rawState != null &&
+        rawState != HhmisCmd.vehicleStatePark) {
       _coldBindParkTimer!.cancel();
       _coldBindParkTimer = null;
       logEvent('hhmis', 'cold_bind_park_dropped', {'then': rawState});
@@ -914,7 +1050,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final prevRawState = _lastRaw['INT_VEHICLE_STATE'];
     final prevHeadUnitPower = _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'];
     _logBatch(delta, live: !echo);
-    if (delta.containsKey('INT_VEHICLE_STATE')) _lastVehicleStateMicros = AnalyticsLogger.instance.monoMicros;
+    if (delta.containsKey('INT_VEHICLE_STATE'))
+      _lastVehicleStateMicros = AnalyticsLogger.instance.monoMicros;
     // The two trip counters, raw (metres): the first value of each in this
     // process, and any step back, which is a reset. Every value used to be
     // logged, to find which counter ClientCmd 28 zeroes (the "all users"
@@ -929,14 +1066,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
       final metres = num.tryParse('$raw');
       final before = _tripRaw[name];
       if (before == null || metres == null || metres < before) {
-        logEvent('safety', 'trip_value', {'key': name, 'raw': raw, 'from': ?before});
+        logEvent('safety', 'trip_value', {
+          'key': name,
+          'raw': raw,
+          'from': ?before,
+        });
       }
       if (metres != null) _tripRaw[name] = metres;
     }
     final volumeIndex = delta['_volume'];
     if (volumeIndex is int) delta['_volume'] = _volumeFromIndex(volumeIndex);
     _part(3);
-    var next = applyHhmisUpdate(state, delta, power: _power, onUnknown: (k) => _noteUnknown(k, delta[k]));
+    var next = applyHhmisUpdate(
+      state,
+      delta,
+      power: _power,
+      onUnknown: (k) => _noteUnknown(k, delta[k]),
+    );
     _part(4);
     // A free handlebar is not an unlocked scooter. After one cold boot
     // ESCL arrived as 1 with the vehicle in PASSCODE and the
@@ -948,16 +1094,25 @@ class AidlVehicleNotifier extends VehicleNotifier {
         state.locked &&
         !next.locked &&
         delta['_unlocked'] != true) {
-      logEvent('hhmis', 'escl_unlock_ignored', {'state': rawState ?? prevRawState});
+      logEvent('hhmis', 'escl_unlock_ignored', {
+        'state': rawState ?? prevRawState,
+      });
       next = next.copyWith(lockState: 4);
     }
-    if (!next.socSeen && delta['INT_BATTERY_SOC'] is num) next = next.copyWith(socSeen: true);
-    if (!next.rangeSeen && delta['INT_VEHICLE_RANGE'] is num) next = next.copyWith(rangeSeen: true);
-    if (!next.motorTempSeen && delta['FLOAT_MOTOR_TEMPERATURE'] is num) next = next.copyWith(motorTempSeen: true);
-    if (!next.batteryTempSeen && delta['FLOAT_BATTERY_EFF_TEMP'] is num) next = next.copyWith(batteryTempSeen: true);
+    if (!next.socSeen && delta['INT_BATTERY_SOC'] is num)
+      next = next.copyWith(socSeen: true);
+    if (!next.rangeSeen && delta['INT_VEHICLE_RANGE'] is num)
+      next = next.copyWith(rangeSeen: true);
+    if (!next.motorTempSeen && delta['FLOAT_MOTOR_TEMPERATURE'] is num)
+      next = next.copyWith(motorTempSeen: true);
+    if (!next.batteryTempSeen && delta['FLOAT_BATTERY_EFF_TEMP'] is num)
+      next = next.copyWith(batteryTempSeen: true);
     if (!identical(next.featureAvailable, state.featureAvailable)) {
       _logFeatureAvailability(delta);
-      PrefsService.setString(PrefsKeys.featureAvailable, jsonEncode(next.featureAvailable));
+      PrefsService.setString(
+        PrefsKeys.featureAvailable,
+        jsonEncode(next.featureAvailable),
+      );
     }
     // Keep the custom mode's settled config so its ladder row and By-mode
     // bar are there from the next boot; the live figures do not trigger a
@@ -969,12 +1124,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final connected = delta['_connected'];
     if (connected is bool) next = next.copyWith(hhmisConnected: connected);
-    if (delta.containsKey('INT_PROFILE_VEHICLE_TYPE')) _checkScooter(next.vehicleType);
+    if (delta.containsKey('INT_PROFILE_VEHICLE_TYPE'))
+      _checkScooter(next.vehicleType);
     final moveOs = delta['_moveOs'];
-    if (moveOs is String) onFirmwareVersion?.call(FirmwareNotifier.moveOsKey, moveOs);
-    if (delta['_vdpMissing'] == true) next = next.copyWith(hhmisConnected: false);
+    if (moveOs is String)
+      onFirmwareVersion?.call(FirmwareNotifier.moveOsKey, moveOs);
+    if (delta['_vdpMissing'] == true)
+      next = next.copyWith(hhmisConnected: false);
     // Data implies connected, unless the same batch says it is not.
-    if (connected != false && delta.keys.any((k) => k is String && !k.startsWith('_'))) {
+    if (connected != false &&
+        delta.keys.any((k) => k is String && !k.startsWith('_'))) {
       next = next.copyWith(hhmisConnected: true);
     }
     if (delta['_unlocked'] == true) next = next.copyWith(lockState: 0);
@@ -985,7 +1144,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (delta.containsKey('STR_PROXIMITY_BLE_PASSCODE')) {
       final code = next.btPairingCode;
       if (code.isNotEmpty) {
-        final okState = (next.vehicleState == VehicleState.parked ||
+        final okState =
+            (next.vehicleState == VehicleState.parked ||
                 next.vehicleState == VehicleState.charging) &&
             next.speed == 0 &&
             !next.speedRpmMismatch;
@@ -993,7 +1153,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
           _blePairTimer?.cancel();
           _blePairTimer = null;
           next = next.copyWith(btPairingCode: '');
-          logEvent('hhmis', 'ble_pair_auto_declined', {'reason': 'invalid_state', 'state': next.vehicleState.name});
+          logEvent('hhmis', 'ble_pair_auto_declined', {
+            'reason': 'invalid_state',
+            'state': next.vehicleState.name,
+          });
           _bool(HhmisCmd.blePairStat, false);
         } else {
           _blePairTimer?.cancel();
@@ -1007,7 +1170,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       }
     }
     // Any ack closes the prompt (no explicit field; a raw BOOL event is enough).
-    if (delta['BOOL_PROXIMITY_PAIRING_ACK'] == true && next.btPairingCode.isNotEmpty) {
+    if (delta['BOOL_PROXIMITY_PAIRING_ACK'] == true &&
+        next.btPairingCode.isNotEmpty) {
       _blePairTimer?.cancel();
       _blePairTimer = null;
       next = next.copyWith(btPairingCode: '');
@@ -1017,13 +1181,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // an outstanding prompt and tells the VCU no.
     if (next.btPairingCode.isNotEmpty && _blePairTimer != null) {
       final movedOff = next.speed > 1 || next.speedRpmMismatch;
-      final badState = next.vehicleState != VehicleState.parked &&
+      final badState =
+          next.vehicleState != VehicleState.parked &&
           next.vehicleState != VehicleState.charging;
       if (movedOff || badState) {
         _blePairTimer?.cancel();
         _blePairTimer = null;
         next = next.copyWith(btPairingCode: '');
-        logEvent('hhmis', 'ble_pair_auto_declined', {'reason': movedOff ? 'speed' : 'state_change'});
+        logEvent('hhmis', 'ble_pair_auto_declined', {
+          'reason': movedOff ? 'speed' : 'state_change',
+        });
         _bool(HhmisCmd.blePairStat, false);
       }
     }
@@ -1047,7 +1214,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       // is parked, which is always at the lock screen, so a listener on it
       // never fired (once, two digits were still there after the
       // screen timed out, and the next attempt failed).
-      if (!rawHeadUnitPower && prevHeadUnitPower == true) ref.read(screenOffProvider.notifier).mark();
+      if (!rawHeadUnitPower && prevHeadUnitPower == true)
+        ref.read(screenOffProvider.notifier).mark();
     }
     // TODO(touch-gate): a precaution against a stuck false that was suspected once and never shown.
     // ui.touch_blocked while parked in a log would prove the stuck case; none has.
@@ -1060,18 +1228,29 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (next.scooterAsleep) {
       final liveState = echo ? null : delta['INT_VEHICLE_STATE'];
-      final awake = rawHeadUnitPower == true ? 'power_flag' : !next.locked ? 'unlocked' : liveState is int && liveState != HhmisCmd.vehicleStateLock ? 'state' : null;
+      final awake = rawHeadUnitPower == true
+          ? 'power_flag'
+          : !next.locked
+          ? 'unlocked'
+          : liveState is int && liveState != HhmisCmd.vehicleStateLock
+          ? 'state'
+          : null;
       if (awake != null) {
         next = next.copyWith(scooterAsleep: false);
         logEvent('safety', 'scooter_asleep', {'on': false, 'by': awake});
       }
     }
     for (final MapEntry(:key, :value) in delta.entries) {
-      if (key is! String || !key.startsWith(_hwInfoPrefix) || value is! String || value.isEmpty) continue;
+      if (key is! String ||
+          !key.startsWith(_hwInfoPrefix) ||
+          value is! String ||
+          value.isEmpty)
+        continue;
       final id = int.tryParse(key.substring(_hwInfoPrefix.length));
       if (id != null) {
         next = _applyHardwareInfo(next, id, value);
-        if (FirmwareNotifier.versionIds.contains(id)) onFirmwareVersion?.call('$id', value);
+        if (FirmwareNotifier.versionIds.contains(id))
+          onFirmwareVersion?.call('$id', value);
       }
     }
     final escl = delta['INT_VEHICLE_ESCL_STATUS'];
@@ -1082,19 +1261,27 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // A bare 6 must not count: on the charger HHMIS repeats 6 all the time,
     // and once it "confirmed" a lock 84 ms after the send,
     // 7.4 s before the scooter locked (6 -> 0 -> 6, lock 0 -> 4).
-    final stateConfirmsLock = rawState == 0 || (rawState == 6 && next.pendingLock != null && next.locked);
+    final stateConfirmsLock =
+        rawState == 0 ||
+        (rawState == 6 && next.pendingLock != null && next.locked);
     if (escl == HhmisCmd.esclStatusLocked || stateConfirmsLock) {
-      next = _lockConfirmed(next, handlebarFree: escl == HhmisCmd.esclStatusLockFailed);
+      next = _lockConfirmed(
+        next,
+        handlebarFree: escl == HhmisCmd.esclStatusLockFailed,
+      );
     }
     final pendingLock = next.pendingLock;
     // ESCL 4 fails the lock only when the vehicle state did NOT also say
     // locked; otherwise it's a free handlebar, warned above.
-    if (escl == HhmisCmd.esclStatusLockFailed && pendingLock != null && !stateConfirmsLock) {
+    if (escl == HhmisCmd.esclStatusLockFailed &&
+        pendingLock != null &&
+        !stateConfirmsLock) {
       state = next;
       _lockFailed(pendingLock, timedOut: false);
       next = state;
     }
-    if (escl is int) _esclDebounce(escl, previous: prevEscl, unlocked: !next.locked);
+    if (escl is int)
+      _esclDebounce(escl, previous: prevEscl, unlocked: !next.locked);
     // Stock `updateVehicleESCLLockStatus` shows
     // its handlebar-unlock popup when the ESCL goes unlock-failed (2) ->
     // unlocked (1); the popup's button is CTA_UNLOCK.
@@ -1103,7 +1290,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       next = _withNotice(next, handlebarNoticeId, handlebarPrompt);
     }
     final hillHold = delta['INT_HILL_HOLD_STATUS'];
-    if (hillHold is int && hillHold != prevHillHold) next = _hillHold(next, hillHold);
+    if (hillHold is int && hillHold != prevHillHold)
+      next = _hillHold(next, hillHold);
     // Stock `setTrunkOpenStatus` shows its boot popup
     // on a change in PARK or CHARGING only.
     final trunk = delta['INT_VEHICLE_TRUNK_STATUS'];
@@ -1111,17 +1299,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
         prevTrunk != null &&
         trunk != prevTrunk &&
         const {3, 6}.contains(_lastRaw['INT_VEHICLE_STATE'])) {
-      toast(trunk == 2 ? 'Boot open' : 'Boot closed', trunk == 2 ? ToastType.info : ToastType.success);
+      toast(
+        trunk == 2 ? 'Boot open' : 'Boot closed',
+        trunk == 2 ? ToastType.info : ToastType.success,
+      );
     }
     // Stock re-arms the limit each time a hyper or
     // boost charger starts.
-    if (next.hyperCharging && !state.hyperCharging) _sendChargeLimitAtHyperStart(next);
+    if (next.hyperCharging && !state.hyperCharging)
+      _sendChargeLimitAtHyperStart(next);
     // Mirror HHMIS's brightness echo into the slider. Direct ref.read on
     // the brightness notifier here (not ref.listen in the brightness
     // provider) avoids a circular dependency with the ambient→brightness
     // path in mock_provider's `_applyAmbient`.
     final mirroredBrightness = next.vehicleBrightness;
-    if (mirroredBrightness != null && mirroredBrightness != state.vehicleBrightness) {
+    if (mirroredBrightness != null &&
+        mirroredBrightness != state.vehicleBrightness) {
       ref.read(brightnessProvider.notifier).mirror(mirroredBrightness);
     }
     final attempts = delta['INT_PROFILE_REMAINING_ATTEMPTS'];
@@ -1139,7 +1332,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       // (every unlock); the second has no send to pair with.
       final nowMicros = AnalyticsLogger.instance.monoMicros;
       final lastResult = _lastPasscodeResult;
-      final repeat = sent == null &&
+      final repeat =
+          sent == null &&
           lastResult != null &&
           lastResult.$1 == ok &&
           lastResult.$2 == remaining &&
@@ -1168,36 +1362,59 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // LOCK is a power cycle as far as the VCU's derate and fault latches go.
     if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock &&
         (next.deratingActive || next.faultActive || next.notice != null)) {
-      next = next.copyWith(deratingActive: false, faultActive: false, faultCode: '', notice: () => null);
+      next = next.copyWith(
+        deratingActive: false,
+        faultActive: false,
+        faultCode: '',
+        notice: () => null,
+      );
     }
-    if (const {0, 2, 4}.contains(delta['INT_VEHICLE_STATE']) || (next.locked && !state.locked)) {
+    if (const {0, 2, 4}.contains(delta['INT_VEHICLE_STATE']) ||
+        (next.locked && !state.locked)) {
       _cancelEsclDebounces();
       if (next.lockFailedWarning || next.unlockFailedWarning) {
-        next = next.copyWith(lockFailedWarning: false, unlockFailedWarning: false);
+        next = next.copyWith(
+          lockFailedWarning: false,
+          unlockFailedWarning: false,
+        );
       }
-      if (next.notice?.command == handlebarNoticeId) next = next.copyWith(notice: () => null);
+      if (next.notice?.command == handlebarNoticeId)
+        next = next.copyWith(notice: () => null);
     }
     final lastLive = _lastHhmisMicros;
-    if (next.hhmisStale && lastLive != null && AnalyticsLogger.instance.monoMicros - lastLive < staleAfter.inMicroseconds) {
+    if (next.hhmisStale &&
+        lastLive != null &&
+        AnalyticsLogger.instance.monoMicros - lastLive <
+            staleAfter.inMicroseconds) {
       next = next.copyWith(hhmisStale: false);
       logEvent('hhmis', 'stale', {'on': false});
     }
-    if (next.hhmisSilent && lastLive != null && AnalyticsLogger.instance.monoMicros - lastLive < staleAfter.inMicroseconds) {
+    if (next.hhmisSilent &&
+        lastLive != null &&
+        AnalyticsLogger.instance.monoMicros - lastLive <
+            staleAfter.inMicroseconds) {
       next = next.copyWith(hhmisSilent: false);
       if (_resumed) logEvent('hhmis', 'stale', {'on': false, 'in_front': true});
     }
     if (_highBeamOverride) {
       if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
         _highBeamOverride = false;
-        logEvent('hhmis', 'high_beam_override', {'on': false, 'source': 'lock'});
+        logEvent('hhmis', 'high_beam_override', {
+          'on': false,
+          'source': 'lock',
+        });
         _void(HhmisCmd.highBeamOff);
-        next = next.copyWith(highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true);
+        next = next.copyWith(
+          highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
+        );
       } else {
         next = next.copyWith(highBeam: true);
       }
     }
     final smartMirror = next.featureMirror['smartHeadlight'];
-    final smartMirrorChanged = smartMirror != null && smartMirror != state.featureMirror['smartHeadlight'];
+    final smartMirrorChanged =
+        smartMirror != null &&
+        smartMirror != state.featureMirror['smartHeadlight'];
     final movedOff = state.speed == 0 && next.speed > 0;
     final unlocked = state.locked && !next.locked;
     _part(5);
@@ -1213,10 +1430,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // not the end of a ride: the stand going down at a stop reports PARK,
     // and once that undid a pause 13 s after the tap.
     final rawNow = delta['INT_VEHICLE_STATE'];
-    if (_smartHeadlightPaused && rawNow != prevRawState && rawNow == HhmisCmd.vehicleStateLock) {
+    if (_smartHeadlightPaused &&
+        rawNow != prevRawState &&
+        rawNow == HhmisCmd.vehicleStateLock) {
       _resumeSmartHeadlight('lock');
     }
-    if (unlocked && !(smartMirrorChanged && smartMirror)) _triggerSmartLight('unlock');
+    if (unlocked && !(smartMirrorChanged && smartMirror))
+      _triggerSmartLight('unlock');
     _syncSmartHeadlight();
     for (final MapEntry(key: key, value: feature) in featureAcks.entries) {
       final ok = delta[key];
@@ -1226,7 +1446,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     // What HHMIS keeps for the side stand, for the polarity check.
     final standPersist = delta['BOOL_SIDE_STAND_PERSIST_TOGGLE'];
-    if (standPersist is bool) logEvent('hhmis', 'side_stand_persist', {'bypass': standPersist});
+    if (standPersist is bool)
+      logEvent('hhmis', 'side_stand_persist', {'bypass': standPersist});
     final music = delta['INT_BT_MUSIC_COMMAND'];
     if (music is int) _musicCommand(music);
     final callHandle = delta['BOOL_BT_CALL_HANDLE_REQUEST'];
@@ -1236,11 +1457,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final syncContacts = delta['INT_PERSISTED_SYNC_CONTACT'];
     final syncConsent = delta['INT_PERSISTED_SYNC_CONTACT_CONSENT'];
     if (syncContacts is int || syncConsent is int) {
-      phoneCallsHandler?.call(syncContacts is int ? syncContacts == 1 : null, syncConsent is int ? syncConsent == 1 : null);
+      phoneCallsHandler?.call(
+        syncContacts is int ? syncContacts == 1 : null,
+        syncConsent is int ? syncConsent == 1 : null,
+      );
     }
     final popup = delta['_notificationPopup'];
     if (popup is Map) _notificationPopup(popup);
-    if (!_projectLoadedSent && state.provenStopped && const {3, 6}.contains(_lastRaw['INT_VEHICLE_STATE'])) {
+    if (!_projectLoadedSent &&
+        state.provenStopped &&
+        const {3, 6}.contains(_lastRaw['INT_VEHICLE_STATE'])) {
       _sendProjectLoaded();
     }
     final vehicleCommand = delta['INT_VEHICLE_COMMAND'];
@@ -1248,7 +1474,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
-      logEvent('hhmis', 'companion_request', {'value': companion, 'handled': handler != null});
+      logEvent('hhmis', 'companion_request', {
+        'value': companion,
+        'handled': handler != null,
+      });
       handler?.call(companion);
     }
   }
@@ -1257,7 +1486,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// INT keys carry more than yes/no (tow/tamper is 2 on this scooter).
   void _logFeatureAvailability(Map<Object?, Object?> delta) {
     for (final MapEntry(:key, :value) in delta.entries) {
-      if (key is! String || !(key.endsWith('_FEATURE_AVAILABLE') || key == 'INT_TECH_PACH_REGEN')) continue;
+      if (key is! String ||
+          !(key.endsWith('_FEATURE_AVAILABLE') || key == 'INT_TECH_PACH_REGEN'))
+        continue;
       logEvent('hhmis', 'feature_available', {'key': key, 'value': value});
     }
   }
@@ -1314,7 +1545,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'value': value,
       // 60 and 148 have no popup of their own here but are expected.
       // 0 is the "close the popup" signal, not an unknown ordinal.
-      'known': value == 0 || command != null || toastText != null || hint != null || knownUnmapped,
+      'known':
+          value == 0 ||
+          command != null ||
+          toastText != null ||
+          hint != null ||
+          knownUnmapped,
       if (command != null) 'effect': command.effect.name,
       if (knownUnmapped) 'unmapped': true,
     });
@@ -1335,13 +1571,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // waits for that. Equal or higher priority replaces it at once, and so
     // does a countdown, whose seconds are already running on the vehicle.
     final held = current != null && (_noticeMinTimer?.isActive ?? false);
-    final replaces = command != null &&
+    final replaces =
+        command != null &&
         command.held &&
-        (command.seconds != null || command.priority.index <= (current?.priority.index ?? 0));
+        (command.seconds != null ||
+            command.priority.index <= (current?.priority.index ?? 0));
     final defer = closes && held && !replaces;
     if (defer) {
       _deferredCommand = command != null && command.held ? value : 0;
-      logEvent('hhmis', 'notice_deferred', {'command': current.command, 'pending': _deferredCommand});
+      logEvent('hhmis', 'notice_deferred', {
+        'command': current.command,
+        'pending': _deferredCommand,
+      });
     } else if (closes) {
       _noticeTimer?.cancel();
       _clearNoticeHold();
@@ -1353,16 +1594,30 @@ class AidlVehicleNotifier extends VehicleNotifier {
         // A rerate also clears any latched fault.
         // CAN_FAIL (93) is a fault effect; its matching rerate (98) left
         // faultActive / faultCode set otherwise.
-        CommandEffect.rerate => next.copyWith(deratingActive: false, faultActive: false, faultCode: ''),
-        CommandEffect.fault => next.copyWith(faultActive: true, faultCode: 'C$value'),
+        CommandEffect.rerate => next.copyWith(
+          deratingActive: false,
+          faultActive: false,
+          faultCode: '',
+        ),
+        CommandEffect.fault => next.copyWith(
+          faultActive: true,
+          faultCode: 'C$value',
+        ),
         CommandEffect.info => next,
       };
-      if (command.held && !repeat && !defer) next = _withNotice(next, value, command);
+      if (command.held && !repeat && !defer)
+        next = _withNotice(next, value, command);
     }
     state = next;
     if (command != null && !command.held) {
-      toast(command.body.isEmpty ? command.title : '${command.title}. ${command.body}',
-          command.effect == CommandEffect.rerate ? ToastType.success : ToastType.warning);
+      toast(
+        command.body.isEmpty
+            ? command.title
+            : '${command.title}. ${command.body}',
+        command.effect == CommandEffect.rerate
+            ? ToastType.success
+            : ToastType.warning,
+      );
     }
     if (toastText != null) toast(toastText, ToastType.warning);
     hint?.call();
@@ -1382,7 +1637,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
         if (state.notice?.command != id) return t.cancel();
         if (left <= 0) t.cancel();
         if (left <= 0 || c.countsDown) {
-          state = state.copyWith(notice: () => left <= 0 ? null : c.notice(id, secondsLeft: left));
+          state = state.copyWith(
+            notice: () => left <= 0 ? null : c.notice(id, secondsLeft: left),
+          );
         }
       });
     }
@@ -1410,9 +1667,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// away).
   void _endNoticeHoldOnMoveOff() {
     final id = state.notice?.command;
-    if (id == null || _deferredCommand != 0 || !(_noticeMinTimer?.isActive ?? false)) return;
+    if (id == null ||
+        _deferredCommand != 0 ||
+        !(_noticeMinTimer?.isActive ?? false))
+      return;
     _noticeMinTimer?.cancel();
-    logEvent('hhmis', 'notice_hold_ended', {'command': id, 'reason': 'moved_off'});
+    logEvent('hhmis', 'notice_hold_ended', {
+      'command': id,
+      'reason': 'moved_off',
+    });
     _noticeHoldElapsed(id);
   }
 
@@ -1422,7 +1685,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _deferredCommand = null;
     if (pending == null || state.notice?.command != id) return;
     final command = vehicleCommands[pending];
-    state = command == null ? state.copyWith(notice: () => null) : _withNotice(state, pending, command);
+    state = command == null
+        ? state.copyWith(notice: () => null)
+        : _withNotice(state, pending, command);
   }
 
   /// Stock `onHillHoldActive`: 2 is a 3 s
@@ -1441,10 +1706,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// default for a rider who never set one is not copied; ours stays "none".
   void _sendChargeLimitAtHyperStart(VehicleData v) {
     final limit = v.chargeLimit > v.batterySoc ? v.chargeLimit : 100;
-    logEvent('hhmis', 'charge_limit_armed', {'limit': limit, 'soc': v.batterySoc});
+    logEvent('hhmis', 'charge_limit_armed', {
+      'limit': limit,
+      'soc': v.batterySoc,
+    });
     _int(HhmisCmd.chargeLimit, 0);
     _chargeLimitTimer?.cancel();
-    _chargeLimitTimer = Timer(chargeLimitDelay, () => _int(HhmisCmd.chargeLimit, limit));
+    _chargeLimitTimer = Timer(
+      chargeLimitDelay,
+      () => _int(HhmisCmd.chargeLimit, limit),
+    );
   }
 
   static const chargeLimitDelay = Duration(milliseconds: 150);
@@ -1462,7 +1733,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       7 => showStandHint,
       _ => null,
     };
-    logEvent('hhmis', 'notification_popup', {'id': id, 'type': type, 'status': status, 'known': text != null});
+    logEvent('hhmis', 'notification_popup', {
+      'id': id,
+      'type': type,
+      'status': status,
+      'known': text != null,
+    });
     // Id 1 (side stand open with the motor on) is the side-stand banner's job.
     // A type-1 popup with status false is the vehicle clearing it.
     if (text == null || (type == 1 && status != true)) return;
@@ -1475,7 +1751,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   int _upForSeconds() {
     final since = _connectedAtMicros;
-    return since == null ? -1 : (AnalyticsLogger.instance.monoMicros - since) ~/ 1000000;
+    return since == null
+        ? -1
+        : (AnalyticsLogger.instance.monoMicros - since) ~/ 1000000;
   }
 
   static const _batchSample = 20;
@@ -1492,7 +1770,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// Where [_inbound]'s time went, in handler order ([_partNames]).
   final _parts = List<int>.filled(8, 0);
   int _partFrom = 0;
-  static const _partNames = ['before', 'survey', 'profile', 'guards', 'mapping', 'checks', 'notify', 'after'];
+  static const _partNames = [
+    'before',
+    'survey',
+    'profile',
+    'guards',
+    'mapping',
+    'checks',
+    'notify',
+    'after',
+  ];
 
   void _part(int i) {
     final now = _inbound.elapsedMicroseconds;
@@ -1512,12 +1799,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _connectedAtMicros = now;
       _batchCounter = 0;
       _resetReattach();
-      logEvent('hhmis', 'bind_success', {'state': delta['INT_VEHICLE_STATE'] ?? _lastRaw['INT_VEHICLE_STATE']});
+      logEvent('hhmis', 'bind_success', {
+        'state': delta['INT_VEHICLE_STATE'] ?? _lastRaw['INT_VEHICLE_STATE'],
+      });
       if (!_everConnected) bootMark('hhmis_connected');
       _everConnected = true;
       onHhmisAttached?.call();
     } else if (connected == false && _connectedAtMicros != null) {
-      logEvent('hhmis', 'unbind', {'reason': 'bridge', 'up_for_s': _upForSeconds()});
+      logEvent('hhmis', 'unbind', {
+        'reason': 'bridge',
+        'up_for_s': _upForSeconds(),
+      });
       _connectedAtMicros = null;
       _lastHhmisMicros = null;
       _firstPasscodeAtMicros = null;
@@ -1528,32 +1820,48 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // second and 10 MB every 90 minutes.
     if (_batchCounter == 1 ||
         (_batchCounter % _batchSample == 0 &&
-            now - _batchLoggedAtMicros >= (state.isCharging ? _batchLogEveryCharging : _batchLogEvery).inMicroseconds)) {
+            now - _batchLoggedAtMicros >=
+                (state.isCharging ? _batchLogEveryCharging : _batchLogEvery)
+                    .inMicroseconds)) {
       _batchLoggedAtMicros = now;
       final keys = delta.keys.whereType<String>().toList();
-      logEvent('hhmis', 'batch', {
-        'batch_size': keys.length,
-        'keys': keys,
-        'sample': _batchSample,
-        'nth': _batchCounter,
-        // Main-thread time in this handler since the last such line, and
-        // how many batches it covers: what the stock service's updates cost.
-        'handler_ms': (_inbound.elapsedMicroseconds / 100).round() / 10,
-        'handler_batches': _batchCounter - _inboundFromBatch,
-        // The same time by step: `notify` is `state = next`, every provider
-        // and widget that follows the vehicle state.
-        'handler_parts_ms': {for (var i = 0; i < _parts.length; i++) _partNames[i]: (_parts[i] / 100).round() / 10},
-      }, const {'keys'});
+      logEvent(
+        'hhmis',
+        'batch',
+        {
+          'batch_size': keys.length,
+          'keys': keys,
+          'sample': _batchSample,
+          'nth': _batchCounter,
+          // Main-thread time in this handler since the last such line, and
+          // how many batches it covers: what the stock service's updates cost.
+          'handler_ms': (_inbound.elapsedMicroseconds / 100).round() / 10,
+          'handler_batches': _batchCounter - _inboundFromBatch,
+          // The same time by step: `notify` is `state = next`, every provider
+          // and widget that follows the vehicle state.
+          'handler_parts_ms': {
+            for (var i = 0; i < _parts.length; i++)
+              _partNames[i]: (_parts[i] / 100).round() / 10,
+          },
+        },
+        const {'keys'},
+      );
       _parts.fillRange(0, _parts.length, 0);
       _partFrom = 0;
       _inbound.reset();
       _inboundFromBatch = _batchCounter;
     }
-    if (delta['_vdpMissing'] == true) logEvent('hhmis', 'unbind', {'reason': 'vdp_missing', 'up_for_s': _upForSeconds()});
+    if (delta['_vdpMissing'] == true)
+      logEvent('hhmis', 'unbind', {
+        'reason': 'vdp_missing',
+        'up_for_s': _upForSeconds(),
+      });
     if (live && delta.keys.any((k) => k is String && _isLivenessKey(k))) {
       _lastHhmisMicros = now;
       if (_reattachAttempts > 0) {
-        logEvent('hhmis', 'reattach_recovered', {'attempts': _reattachAttempts});
+        logEvent('hhmis', 'reattach_recovered', {
+          'attempts': _reattachAttempts,
+        });
         _resetReattach();
       }
     }
@@ -1565,7 +1873,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       if (!delta.containsKey(key)) continue;
       final raw = delta[key];
       final prev = _lastRaw[key];
-      if (raw != prev) logEvent('hhmis', evt, {'from': prev, 'to': raw, if (key == '_bt') 'via': _lastRaw['_btVia']});
+      if (raw != prev)
+        logEvent('hhmis', evt, {
+          'from': prev,
+          'to': raw,
+          if (key == '_bt') 'via': _lastRaw['_btVia'],
+        });
       _lastRaw[key] = raw;
     }
     final mode = delta['STR_VEHICLE_DRIVE_MODE'];
@@ -1574,7 +1887,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       // it: logged by its length, never its text.
       final known = _stockDriveModes.contains(mode);
       if (mode != _lastRaw['STR_VEHICLE_DRIVE_MODE']) {
-        logEvent('hhmis', 'drive_mode', {'value': known ? mode : 'string(${mode.length})', if (!known) 'known': false});
+        logEvent('hhmis', 'drive_mode', {
+          'value': known ? mode : 'string(${mode.length})',
+          if (!known) 'known': false,
+        });
       }
       _lastRaw['STR_VEHICLE_DRIVE_MODE'] = mode;
     }
@@ -1591,7 +1907,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _unknownKeys.add(key);
     // A string's length, never its text: on newer software an unknown
     // string can be the scooter's position or a phone notification.
-    final loggable = raw is num || raw is bool ? raw : raw is String ? 'string(${raw.length})' : null;
+    final loggable = raw is num || raw is bool
+        ? raw
+        : raw is String
+        ? 'string(${raw.length})'
+        : null;
     final seen = _unknownValuesSeen.putIfAbsent(key, () => <Object?>{});
     if (seen.length >= _maxUnknownValuesPerKey || !seen.add(loggable)) return;
     logEvent('hhmis', 'unknown_key_seen', {
@@ -1605,7 +1925,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   void _rollupUnknownKeys() {
     if (_unknownKeys.isEmpty) return;
-    logEvent('hhmis', 'unknown_keys', {'count': _unknownKeys.length, 'keys': _unknownKeys.toList()..sort()}, const {'keys'});
+    logEvent(
+      'hhmis',
+      'unknown_keys',
+      {'count': _unknownKeys.length, 'keys': _unknownKeys.toList()..sort()},
+      const {'keys'},
+    );
     _unknownKeys.clear();
   }
 
@@ -1614,7 +1939,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static AmbientHealth Function()? debugAmbientHealth;
 
   late final AmbientHealth _ambientHealth =
-      debugAmbientHealth?.call() ?? AmbientHealth.fromJson(PrefsService.getString(PrefsKeys.ambientHealth, ''));
+      debugAmbientHealth?.call() ??
+      AmbientHealth.fromJson(
+        PrefsService.getString(PrefsKeys.ambientHealth, ''),
+      );
   AmbientVerdict? _ambientVerdict;
   int _ambientSavedAtMicros = 0;
   static const _ambientSaveEvery = Duration(minutes: 1);
@@ -1627,8 +1955,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _ambientHealth.add(ambient, now, brightness: ref.read(brightnessProvider));
     final verdict = _ambientHealth.verdict;
     if (verdict != _ambientVerdict) {
-      logEvent('sensor', 'ambient_health', {'from': _ambientVerdict?.name, 'value': ambient, ..._ambientHealth.describe()},
-          const {'seconds'});
+      logEvent(
+        'sensor',
+        'ambient_health',
+        {
+          'from': _ambientVerdict?.name,
+          'value': ambient,
+          ..._ambientHealth.describe(),
+        },
+        const {'seconds'},
+      );
       _ambientVerdict = verdict;
     }
     if (now - _ambientSavedAtMicros >= _ambientSaveEvery.inMicroseconds) {
@@ -1669,10 +2005,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _isReattachEcho(Map<Object?, Object?> delta) {
     final sent = _reattachSentMicros;
     if (sent == null) return false;
-    if (AnalyticsLogger.instance.monoMicros - sent > reattachEchoWindow.inMicroseconds) return false;
+    if (AnalyticsLogger.instance.monoMicros - sent >
+        reattachEchoWindow.inMicroseconds)
+      return false;
     final keys = delta.keys.whereType<String>();
     if (keys.isEmpty || !keys.every(_echoKeys.contains)) return false;
-    return !delta.containsKey('INT_VEHICLE_STATE') || delta['INT_VEHICLE_STATE'] == 0;
+    return !delta.containsKey('INT_VEHICLE_STATE') ||
+        delta['INT_VEHICLE_STATE'] == 0;
   }
 
   /// Underscore keys that carry real HHMIS callbacks, as opposed to bridge
@@ -1711,7 +2050,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final chime = delta['_chimeVolume'];
     if (motor is int || chime is int) {
       logEvent('hhmis', 'sound_levels', {'motor': motor, 'chime': chime});
-      ref.read(soundSettingsProvider.notifier).mirrorVehicle(
+      ref
+          .read(soundSettingsProvider.notifier)
+          .mirrorVehicle(
             motorLevel: motor is int ? motor : null,
             chimeLevel: chime is int ? chime : null,
           );
@@ -1746,7 +2087,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// tell the VCU whether it is night, then re-assert the toggle. Not a
   /// cmd_send per minute: only a change of the answer is logged.
   void _triggerSmartLight(String reason) {
-    if (!smartHeadlightTriggerEnabled || _smartHeadlightPaused || _connectedAtMicros == null) return;
+    if (!smartHeadlightTriggerEnabled ||
+        _smartHeadlightPaused ||
+        _connectedAtMicros == null)
+      return;
     // Nothing is sent to a locked or sleeping scooter: one night every
     // hourly wake sent the pair, 14 times overnight. The unlock sends it.
     if (state.locked || !_resumed) return;
@@ -1763,10 +2107,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final basis = byClock
         ? 'clock'
         : light != null
-            ? 'ambient'
-            : TrustedClock.hasEstimate
-                ? 'estimate'
-                : 'failsafe';
+        ? 'ambient'
+        : TrustedClock.hasEstimate
+        ? 'estimate'
+        : 'failsafe';
     final night = switch (basis) {
       'clock' => sun.isNight(clock()),
       'ambient' => light! < smartLightNightAmbient,
@@ -1787,7 +2131,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     _lastSmartLightNight = night;
     final trigger = {'cmd': HhmisCmd.triggerSmartLight, 'value': night};
-    final toggle = {'cmd': HhmisCmd.features[RidingFeature.smartHeadlight], 'value': 1};
+    final toggle = {
+      'cmd': HhmisCmd.features[RidingFeature.smartHeadlight],
+      'value': 1,
+    };
     if (logged) {
       _send('sendBoolCmd', trigger);
       _send('sendIntCmd', toggle);
@@ -1806,9 +2153,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final mode = !smartHeadlightTriggerEnabled
         ? SmartHeadlight.off
         : _smartHeadlightPaused
-            ? SmartHeadlight.paused
-            : SmartHeadlight.auto;
-    if (state.smartHeadlight != mode) state = state.copyWith(smartHeadlight: mode);
+        ? SmartHeadlight.paused
+        : SmartHeadlight.auto;
+    if (state.smartHeadlight != mode)
+      state = state.copyWith(smartHeadlight: mode);
   }
 
   void _setSmartHeadlightPaused(bool on, String source) {
@@ -1828,9 +2176,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _setSmartHeadlightPaused(false, source);
     if (_highBeamOverride) {
       _highBeamOverride = false;
-      logEvent('hhmis', 'high_beam_override', {'on': false, 'source': 'smart_resume'});
+      logEvent('hhmis', 'high_beam_override', {
+        'on': false,
+        'source': 'smart_resume',
+      });
       _void(HhmisCmd.highBeamOff);
-      state = state.copyWith(highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true);
+      state = state.copyWith(
+        highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
+      );
     }
     _triggerSmartLight('unpause');
   }
@@ -1862,19 +2215,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _sendProjectLoaded() {
     _projectLoadedSent = true;
     _projectLoadedAtMicros = AnalyticsLogger.instance.monoMicros;
-    logEvent('hhmis', 'project_loaded_sent', {'state': _lastRaw['INT_VEHICLE_STATE']});
+    logEvent('hhmis', 'project_loaded_sent', {
+      'state': _lastRaw['INT_VEHICLE_STATE'],
+    });
     _send('sendVoidCmd', {'cmd': HhmisCmd.projectLoaded});
   }
 
   bool _isProjectLoadedPark(Map<Object?, Object?> delta) {
     final sent = _projectLoadedAtMicros;
-    if (sent == null || delta['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark) return false;
+    if (sent == null || delta['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark)
+      return false;
     final age = AnalyticsLogger.instance.monoMicros - sent;
     if (age > projectLoadedEchoUntil.inMicroseconds) {
       _projectLoadedAtMicros = null;
       return false;
     }
-    return age >= projectLoadedEchoFrom.inMicroseconds && _lastRaw['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark;
+    return age >= projectLoadedEchoFrom.inMicroseconds &&
+        _lastRaw['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark;
   }
 
   void _checkStale() {
@@ -1890,7 +2247,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       if (state.hhmisSilent || silentFor < staleAfter.inMicroseconds) return;
       // Once per pause: a sleeping scooter sends data each minute, which
       // flipped this 1,831 times in a day's log.
-      if (!_silentLogged) logEvent('hhmis', 'stale', {'on': true, 'gap_ms': silentFor ~/ 1000, 'in_front': false});
+      if (!_silentLogged)
+        logEvent('hhmis', 'stale', {
+          'on': true,
+          'gap_ms': silentFor ~/ 1000,
+          'in_front': false,
+        });
       _silentLogged = true;
       state = state.copyWith(hhmisSilent: true);
       return;
@@ -1914,11 +2276,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // locks a parked scooter about a minute after the last touch it heard
     // of (once, a touch a moment before that limit went out half a
     // second later, and the scooter locked).
-    if (_lastTouchSent == true || !_resumed || _connectedAtMicros == null || state.speed > 1) return;
+    if (_lastTouchSent == true ||
+        !_resumed ||
+        _connectedAtMicros == null ||
+        state.speed > 1)
+      return;
     _lastTouchSent = true;
     _awakeAtMicros = AnalyticsLogger.instance.monoMicros;
     logEvent('hhmis', 'touch_status', {'on': true, 'at': 'touch'});
-    _invoke('sendBoolCmd', {'cmd': HhmisCmd.touchStatus, 'value': true}).catchError((Object _) => null);
+    _invoke('sendBoolCmd', {
+      'cmd': HhmisCmd.touchStatus,
+      'value': true,
+    }).catchError((Object _) => null);
     _updateIdleLock();
   }
 
@@ -1958,7 +2327,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   @override
-  void btSnapshot(String reason) => _invoke('btSnapshot', reason).catchError((Object _) => null);
+  void btSnapshot(String reason) =>
+      _invoke('btSnapshot', reason).catchError((Object _) => null);
 
   /// Diagnostics → Connections. addCallback makes HHMIS flash LOCK, which
   /// the reattach-echo path already absorbs.
@@ -1968,11 +2338,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
     logEvent('hhmis', 'reattach_manual', {});
     _reattachSentMicros = AnalyticsLogger.instance.monoMicros;
     _reattachTotal++;
-    _invoke('reattachCallback', null).then((ok) {
-      if (ok == true) onHhmisAttached?.call();
-    }, onError: (Object e) {
-      logEvent('hhmis', 'reattach_failed', {'error': e.toString()});
-    });
+    _invoke('reattachCallback', null).then(
+      (ok) {
+        if (ok == true) onHhmisAttached?.call();
+      },
+      onError: (Object e) {
+        logEvent('hhmis', 'reattach_failed', {'error': e.toString()});
+      },
+    );
   }
 
   /// BOOL_TOUCH_STATUS once a second while in front, as stock HHMIC's
@@ -1985,14 +2358,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final v = state;
     // Stock disables touch above 1 km/h, so a touch there never counts.
-    final awake = (_touched && v.speed <= 1) ||
-        (v.mediaPlaying && (v.vehicleState == VehicleState.parked || v.isCharging)) ||
+    final awake =
+        (_touched && v.speed <= 1) ||
+        (v.mediaPlaying &&
+            (v.vehicleState == VehicleState.parked || v.isCharging)) ||
         v.btPairingCode.isNotEmpty;
     _touched = false;
-    if (awake != _lastTouchSent) logEvent('hhmis', 'touch_status', {'on': awake});
+    if (awake != _lastTouchSent)
+      logEvent('hhmis', 'touch_status', {'on': awake});
     _lastTouchSent = awake;
     if (awake) _awakeAtMicros = AnalyticsLogger.instance.monoMicros;
-    _invoke('sendBoolCmd', {'cmd': HhmisCmd.touchStatus, 'value': awake}).catchError((Object _) => null);
+    _invoke('sendBoolCmd', {
+      'cmd': HhmisCmd.touchStatus,
+      'value': awake,
+    }).catchError((Object _) => null);
     _updateIdleLock();
   }
 
@@ -2022,13 +2401,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _standUpWaiting = true;
       _standUpSinceMicros = now;
     }
-    final from = _awakeAtMicros > _standUpSinceMicros ? _awakeAtMicros : _standUpSinceMicros;
+    final from = _awakeAtMicros > _standUpSinceMicros
+        ? _awakeAtMicros
+        : _standUpSinceMicros;
     if (!_standUpHinted && now - from >= idleLockAfter.inMicroseconds) {
       _standUpHinted = true;
       _standUpHintAtMicros = now;
       standUpHint.value = true;
       logEvent('safety', 'stand_up_hint', {'shown': true});
-    } else if (standUpHint.value && now - _standUpHintAtMicros >= standUpHintFor.inMicroseconds) {
+    } else if (standUpHint.value &&
+        now - _standUpHintAtMicros >= standUpHintFor.inMicroseconds) {
       standUpHint.value = false;
     }
   }
@@ -2038,7 +2420,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// charger, standing still, on our own screen.
   void _updateIdleLock() {
     final v = state;
-    final idle = _resumed &&
+    final idle =
+        _resumed &&
         _connectedAtMicros != null &&
         !v.locked &&
         v.vehicleState == VehicleState.parked &&
@@ -2052,7 +2435,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final now = AnalyticsLogger.instance.monoMicros;
     // The vehicle counts from the last touch it heard of, the ones on the
     // passcode screen included; only an older one is replaced by "now".
-    if (counting && !_idleCounting && now - _awakeAtMicros > idleLockAfter.inMicroseconds) _awakeAtMicros = now;
+    if (counting &&
+        !_idleCounting &&
+        now - _awakeAtMicros > idleLockAfter.inMicroseconds)
+      _awakeAtMicros = now;
     // Coming to a stop: the minute starts at the stop, not at a touch made
     // while riding (once, 51 s after the last touch the scooter
     // parked, and it was still unlocked 43 s after that).
@@ -2071,13 +2457,30 @@ class AidlVehicleNotifier extends VehicleNotifier {
       final idle = Duration(microseconds: now - _awakeAtMicros);
       overdue = idle > idleLockAfter + idleLockOverdue;
       if (!overdue && idle >= idleLockAfter - idleLockWarning) {
-        left = (idleLockAfter - idle).inSeconds.clamp(0, idleLockWarning.inSeconds);
+        left = (idleLockAfter - idle).inSeconds.clamp(
+          0,
+          idleLockWarning.inSeconds,
+        );
       }
     }
     final was = idleLockIn.value;
     if (left == was) return;
-    if (was == null) logEvent('safety', 'idle_lock_warning', {'shown': true, 'in_s': left, 'stand': v.sideStand});
-    if (left == null) logEvent('safety', 'idle_lock_warning', {'shown': false, 'outcome': v.locked ? 'locked' : overdue ? 'overdue' : 'awake', 'was_s': was});
+    if (was == null)
+      logEvent('safety', 'idle_lock_warning', {
+        'shown': true,
+        'in_s': left,
+        'stand': v.sideStand,
+      });
+    if (left == null)
+      logEvent('safety', 'idle_lock_warning', {
+        'shown': false,
+        'outcome': v.locked
+            ? 'locked'
+            : overdue
+            ? 'overdue'
+            : 'awake',
+        'was_s': was,
+      });
     idleLockIn.value = left;
   }
 
@@ -2085,10 +2488,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (!_resumed) return;
     _resumed = false;
     _silentLogged = false;
-    logEvent('hhmis', 'lifecycle_pause', {'was_connected': _connectedAtMicros != null});
+    logEvent('hhmis', 'lifecycle_pause', {
+      'was_connected': _connectedAtMicros != null,
+    });
     // The display going off while locked with the power flag down is the
     // VCU cutting the head unit: when it is woken again the scooter is asleep.
-    if (state.locked && !state.scooterAsleep && _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'] == false) {
+    if (state.locked &&
+        !state.scooterAsleep &&
+        _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'] == false) {
       state = state.copyWith(scooterAsleep: true);
       logEvent('safety', 'scooter_asleep', {'on': true});
     }
@@ -2104,7 +2511,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (_resumed) return;
     _resumed = true;
     _resumedAtMicros = AnalyticsLogger.instance.monoMicros;
-    logEvent('hhmis', 'lifecycle_resume', {'was_connected': _connectedAtMicros != null});
+    logEvent('hhmis', 'lifecycle_resume', {
+      'was_connected': _connectedAtMicros != null,
+    });
     ref.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
     _triggerSmartLight('resume');
     _startStalenessTimer();
@@ -2113,7 +2522,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   void _startStalenessTimer() {
     _stalenessTimer?.cancel();
-    _stalenessTimer = _resumed ? Timer.periodic(stalenessCheckEvery, (_) => _checkStaleness()) : null;
+    _stalenessTimer = _resumed
+        ? Timer.periodic(stalenessCheckEvery, (_) => _checkStaleness())
+        : null;
   }
 
   void _resetReattach() {
@@ -2123,7 +2534,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   /// While paused the stock dashboard may legitimately hold HHMIS's single
   /// callback slot; taking it back then would freeze the rider's escape hatch.
-  void _checkStaleness({bool resumeTriggered = false, Duration threshold = stalenessThreshold}) {
+  void _checkStaleness({
+    bool resumeTriggered = false,
+    Duration threshold = stalenessThreshold,
+  }) {
     final connectedAt = _connectedAtMicros;
     if (!_resumed || connectedAt == null) return;
     final now = AnalyticsLogger.instance.monoMicros;
@@ -2142,13 +2556,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
         ? now + reattachBackoffs[_reattachAttempts].inMicroseconds
         : null;
     _reattachSentMicros = now;
-    _invoke('reattachCallback', null).then((ok) {
-      if (ok != true) logEvent('hhmis', 'reattach_failed', {'error': 'not bound'});
-      // The stock dashboard takes the update slot along with ours.
-      if (ok == true) onHhmisAttached?.call();
-    }, onError: (Object e) {
-      logEvent('hhmis', 'reattach_failed', {'error': e.toString()});
-    });
+    _invoke('reattachCallback', null).then(
+      (ok) {
+        if (ok != true)
+          logEvent('hhmis', 'reattach_failed', {'error': 'not bound'});
+        // The stock dashboard takes the update slot along with ours.
+        if (ok == true) onHhmisAttached?.call();
+      },
+      onError: (Object e) {
+        logEvent('hhmis', 'reattach_failed', {'error': e.toString()});
+      },
+    );
   }
 
   /// Gives the lock screen HPMS's own count, so a lockout tracks the
@@ -2160,8 +2578,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   /// HPMS reports -1 after a verify-only challenge (the settings gate),
   /// which does not spend an attempt.
-  void _setAttempts(int remaining) =>
-      _attempts = remaining == -1 ? VehicleNotifier.maxPasscodeAttempts : remaining;
+  void _setAttempts(int remaining) => _attempts = remaining == -1
+      ? VehicleNotifier.maxPasscodeAttempts
+      : remaining;
 
   /// Once the CAN nibble has reported, the HHMIS boolean stops writing
   /// regenAvailability. They are different signals: HHMIS forwards the BMS
@@ -2231,13 +2650,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }) {
     _canLive = true;
     if (regenAvailability != null) _canOwnsRegen = true;
-    final towChanged = towTheftState != null && towTheftState != state.towTheftState;
+    final towChanged =
+        towTheftState != null && towTheftState != state.towTheftState;
     if (towChanged) {
-      logEvent('safety', 'tow_theft', {'value': towTheftState, 'source': 'can', 'state': _lastRaw['INT_VEHICLE_STATE']});
+      logEvent('safety', 'tow_theft', {
+        'value': towTheftState,
+        'source': 'can',
+        'state': _lastRaw['INT_VEHICLE_STATE'],
+      });
     }
     final ambient = ambientBrightness?.clamp(0, 100);
     final ambientUsable = ambient == null ? null : _watchAmbient(ambient);
-    final ambientChanged = ambient != null && (ambient != state.ambientBrightness || !state.ambientKnown);
+    final ambientChanged =
+        ambient != null &&
+        (ambient != state.ambientBrightness || !state.ambientKnown);
     // 0x144 is the BCM's last lock *operation*, not whether the vehicle is
     // locked: in one log it read Lock_Fail (4) for minutes on a parked,
     // unlocked scooter, the vehicle went to LOCK with the BCM
@@ -2247,14 +2673,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // stale replay, a stolen callback slot), and never unlocks. The
     // fail/unlock-fail warnings stay with HHMIS's one-shot ESCL event.
     final lastState = _lastVehicleStateMicros;
-    final hhmisStateFresh = lastState != null &&
-        AnalyticsLogger.instance.monoMicros - lastState < stalenessThreshold.inMicroseconds;
-    final lockState = vehicleLockStateBcm == bcmLocked && !hhmisStateFresh ? 4 : null;
+    final hhmisStateFresh =
+        lastState != null &&
+        AnalyticsLogger.instance.monoMicros - lastState <
+            stalenessThreshold.inMicroseconds;
+    final lockState = vehicleLockStateBcm == bcmLocked && !hhmisStateFresh
+        ? 4
+        : null;
     if (lockState != null && state.lockState != lockState) {
       logEvent('can', 'lock_asserted', {
         'bcm': vehicleLockStateBcm,
         'from': state.lockState,
-        'hhmis_state_age_ms': lastState == null ? null : (AnalyticsLogger.instance.monoMicros - lastState) ~/ 1000,
+        'hhmis_state_age_ms': lastState == null
+            ? null
+            : (AnalyticsLogger.instance.monoMicros - lastState) ~/ 1000,
       });
     }
     // HHMIS forwards a latch change only in its SLEEP /
@@ -2264,10 +2696,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // stands in for it; after that it may follow along in those states,
     // never contradict HHMIS in PARK, riding or charging.
     final rawState = _lastRaw['INT_VEHICLE_STATE'];
-    final canOwnsTrunk = _lastRaw['INT_VEHICLE_TRUNK_STATUS'] == null ||
+    final canOwnsTrunk =
+        _lastRaw['INT_VEHICLE_TRUNK_STATUS'] == null ||
         rawState == HhmisCmd.vehicleStateLock ||
         rawState == HhmisCmd.vehicleStatePasscode;
-    final trunkOpen = trunkClosed == null || !canOwnsTrunk ? null : !trunkClosed;
+    final trunkOpen = trunkClosed == null || !canOwnsTrunk
+        ? null
+        : !trunkClosed;
     state = state.copyWith(
       ambientBrightness: ambient,
       ambientKnown: ambient == null ? null : true,
@@ -2281,7 +2716,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
       towTheftState: towTheftState,
       // As on the HHMIS key: only ACTIVE raises the alert (once, on the
       // change), and only the end of ALARM takes it down.
-      tamperDetected: towChanged && towTheftState == towTheftActive ? true : null,
+      tamperDetected: towChanged && towTheftState == towTheftActive
+          ? true
+          : null,
       busVoltage: busVoltage,
       packVoltage: packVoltage,
       packCurrent: packCurrent,
@@ -2300,12 +2737,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (liveInputs != null) {
       final cruiseMsg = _cruiseWatch.onUpdate(
         pressed: liveInputs.cruise,
-        engaged: liveInputs.cruiseEngaged || state.cruiseMode == CruiseMode.active,
+        engaged:
+            liveInputs.cruiseEngaged || state.cruiseMode == CruiseMode.active,
         availability: liveInputs.cruiseAvailability,
         nowMs: AnalyticsLogger.instance.monoMicros ~/ 1000,
       );
       if (cruiseMsg != null) {
-        logEvent('can', 'cruise_unavailable', {'availability': liveInputs.cruiseAvailability});
+        logEvent('can', 'cruise_unavailable', {
+          'availability': liveInputs.cruiseAvailability,
+        });
         toast(cruiseMsg, ToastType.info);
       }
     }
@@ -2364,7 +2804,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// Every command is logged as `cmd_send` / `cmd_result` sharing a `seq`,
   /// so the file shows what was sent and whether the bridge took it.
   /// [_Sent.rejected]: HHMIS was bound but threw, as opposed to not bound.
-  Future<_Sent> _send(String method, Object? args, {Map<String, Object?>? describe}) async {
+  Future<_Sent> _send(
+    String method,
+    Object? args, {
+    Map<String, Object?>? describe,
+  }) async {
     final cmd = args is Map ? args['cmd'] : null;
     if (cmd is String && !HhmisCmd.sendable(method, cmd)) {
       logEvent('hhmis', 'cmd_refused', {'cmd': cmd, 'method': method});
@@ -2372,7 +2816,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final seq = ++_seq;
     final started = AnalyticsLogger.instance.monoMicros;
-    logEvent('hhmis', 'cmd_send', {'seq': seq, ...describe ?? _describe(method, args)});
+    logEvent('hhmis', 'cmd_send', {
+      'seq': seq,
+      ...describe ?? _describe(method, args),
+    });
     bool ok;
     var rejected = false;
     String? held;
@@ -2388,7 +2835,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
       error = e.toString();
     }
     final tookMs = (AnalyticsLogger.instance.monoMicros - started) ~/ 1000;
-    logEvent('hhmis', 'cmd_result', {'seq': seq, 'success': ok, 'took_ms': tookMs, 'error': error, 'held': ?held});
+    logEvent('hhmis', 'cmd_result', {
+      'seq': seq,
+      'success': ok,
+      'took_ms': tookMs,
+      'error': error,
+      'held': ?held,
+    });
     final d = describe ?? _describe(method, args);
     _lastCmdName = (d['name'] ?? d['type'] ?? method).toString();
     _lastCmdOk = ok;
@@ -2398,7 +2851,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   /// The raw send path, for the test that pins what it refuses.
   @visibleForTesting
-  Future<bool> debugSend(String method, Object? args) async => (await _send(method, args)).ok;
+  Future<bool> debugSend(String method, Object? args) async =>
+      (await _send(method, args)).ok;
 
   /// A held command is not a lost connection: once the trunk on a
   /// MoveOS 5 scooter said "Scooter not connected" until the rider found
@@ -2410,9 +2864,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
         _uncheckedDismissed = false;
         _checkScooter(state.vehicleType);
       case 'identifying':
-        toast('Still reading the scooter\'s software. Try again in a moment', ToastType.warning);
+        toast(
+          'Still reading the scooter\'s software. Try again in a moment',
+          ToastType.warning,
+        );
       default:
-        toast(r.rejected ? 'Scooter refused the command' : 'Scooter not connected', ToastType.warning);
+        toast(
+          r.rejected ? 'Scooter refused the command' : 'Scooter not connected',
+          ToastType.warning,
+        );
     }
   }
 
@@ -2420,7 +2880,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// service is bound (seen: brightness at 0.3 s, the bind at 0.6 s).
   /// Failing then says nothing: at the bind the vehicle replays its saved
   /// levels, and auto brightness applies its own on that echo.
-  static const _quietBeforeBind = {'setBrightness', 'setVolume', 'setMotorVolume', 'setChimeVolume'};
+  static const _quietBeforeBind = {
+    'setBrightness',
+    'setVolume',
+    'setMotorVolume',
+    'setChimeVolume',
+  };
 
   static Map<String, Object?> _describe(String method, Object? args) {
     final type = switch (method) {
@@ -2452,7 +2917,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _cmd(String method, Object? args, {String? onSent}) {
     _send(method, args).then((r) {
       if (!r.ok) {
-        if (!r.rejected && r.held == null && !state.hhmisConnected && _quietBeforeBind.contains(method)) return;
+        if (!r.rejected &&
+            r.held == null &&
+            !state.hhmisConnected &&
+            _quietBeforeBind.contains(method))
+          return;
         _toastFailure(r);
       } else if (onSent != null) {
         toast(onSent);
@@ -2460,20 +2929,28 @@ class AidlVehicleNotifier extends VehicleNotifier {
     });
   }
 
-  void _void(String cmd, {String? onSent}) => _cmd('sendVoidCmd', {'cmd': cmd}, onSent: onSent);
-  void _int(String cmd, int value, {String? onSent}) => _cmd('sendIntCmd', {'cmd': cmd, 'value': value}, onSent: onSent);
-  void _bool(String cmd, bool value) => _cmd('sendBoolCmd', {'cmd': cmd, 'value': value});
+  void _void(String cmd, {String? onSent}) =>
+      _cmd('sendVoidCmd', {'cmd': cmd}, onSent: onSent);
+  void _int(String cmd, int value, {String? onSent}) =>
+      _cmd('sendIntCmd', {'cmd': cmd, 'value': value}, onSent: onSent);
+  void _bool(String cmd, bool value) =>
+      _cmd('sendBoolCmd', {'cmd': cmd, 'value': value});
 
   /// CTA_LOCK (0x6BC 16) is the VCU's own popup reply; outside one the VCU
   /// may ignore it, so "sent" proves nothing. The lock stays pending until
   /// ESCL echoes "locked".
   @override
-  void lockScooter() => _lock(LockSource.userLock, HhmisCmd.esclLock, HhmisCmd.esclLockValue);
+  void lockScooter() =>
+      _lock(LockSource.userLock, HhmisCmd.esclLock, HhmisCmd.esclLockValue);
 
   /// Lock_Now (0x6BC 54); a ride log showed the VCU ignoring it
   /// unsolicited, so it waits for the echo like [lockScooter].
   @override
-  void autoPark() => _lock(LockSource.autoPark, HhmisCmd.sideStandStatus, HhmisCmd.sideStandLockNow);
+  void autoPark() => _lock(
+    LockSource.autoPark,
+    HhmisCmd.sideStandStatus,
+    HhmisCmd.sideStandLockNow,
+  );
 
   /// CTA_UNLOCK (INT_ESCL_LOCK_CMD=1).
   /// Mirrors stock's lock-recheck pattern so a still-failing unlock after
@@ -2487,16 +2964,31 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _esclUnlockFailDebounce = null;
       if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != esclStatusUnlockFailed) return;
       _sendEsclIgnore(esclStatusUnlockFailed, 'unlock_recheck');
-      _send('sendIntCmd', {'cmd': HhmisCmd.playChime, 'value': HhmisCmd.chimeNegative});
+      _send('sendIntCmd', {
+        'cmd': HhmisCmd.playChime,
+        'value': HhmisCmd.chimeNegative,
+      });
     });
-    logEvent('safety', 'unlock_retry_sent', {'cmd': HhmisCmd.esclLock, 'value': HhmisCmd.esclUnlockValue});
-    _send('sendIntCmd', {'cmd': HhmisCmd.esclLock, 'value': HhmisCmd.esclUnlockValue}).then((r) {
+    logEvent('safety', 'unlock_retry_sent', {
+      'cmd': HhmisCmd.esclLock,
+      'value': HhmisCmd.esclUnlockValue,
+    });
+    _send('sendIntCmd', {
+      'cmd': HhmisCmd.esclLock,
+      'value': HhmisCmd.esclUnlockValue,
+    }).then((r) {
       if (!r.ok) _toastFailure(r);
     });
   }
 
   void _lock(LockSource source, String cmd, int value) {
-    if (refuseUnlessStopped(ref, state, source.name, 'Stop to lock the scooter')) return;
+    if (refuseUnlessStopped(
+      ref,
+      state,
+      source.name,
+      'Stop to lock the scooter',
+    ))
+      return;
     // Stock turns hazards off with the lock (SettingsInfoManager on
     // ACTION_LOCKSCOOTER).
     if (state.hazard) _setHazard(false);
@@ -2505,17 +2997,31 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _lockRecheck?.cancel();
     _lockRecheck = Timer(esclFailDebounce, () {
       _lockRecheck = null;
-      if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != HhmisCmd.esclStatusLockFailed) return;
+      if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != HhmisCmd.esclStatusLockFailed)
+        return;
       _sendEsclIgnore(HhmisCmd.esclStatusLockFailed, 'lock_recheck');
-      _send('sendIntCmd', {'cmd': HhmisCmd.playChime, 'value': HhmisCmd.chimeNegative});
+      _send('sendIntCmd', {
+        'cmd': HhmisCmd.playChime,
+        'value': HhmisCmd.chimeNegative,
+      });
     });
     final sentAt = AnalyticsLogger.instance.monoMicros;
     final attempt = LockAttempt(sentAtMicros: sentAt, source: source);
     _lockTimer?.cancel();
     _lockFailedTimer?.cancel();
-    state = state.copyWith(pendingLock: () => attempt, lockFailedAtMicros: () => null);
-    logEvent('safety', 'lock_sent', {'source': source.name, 'cmd': cmd, 'value': value});
-    _lockTimer = Timer(lockEchoTimeout, () => _lockFailed(attempt, timedOut: true));
+    state = state.copyWith(
+      pendingLock: () => attempt,
+      lockFailedAtMicros: () => null,
+    );
+    logEvent('safety', 'lock_sent', {
+      'source': source.name,
+      'cmd': cmd,
+      'value': value,
+    });
+    _lockTimer = Timer(
+      lockEchoTimeout,
+      () => _lockFailed(attempt, timedOut: true),
+    );
     _send('sendIntCmd', {'cmd': cmd, 'value': value}).then((r) {
       if (r.ok) {
         toast('Locking');
@@ -2534,15 +3040,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
   // TODO(lock-timeout): the timeout is a guess at how long the handlebar lock takes; collect the real times from
   // hhmis.cmd_send esclLock to state.lock_change before tightening or loosening it.
   void _lockFailed(LockAttempt attempt, {required bool timedOut}) {
-    if (state.pendingLock != attempt || state.lockFailedAtMicros != null) return;
+    if (state.pendingLock != attempt || state.lockFailedAtMicros != null)
+      return;
     _lockTimer?.cancel();
     final now = AnalyticsLogger.instance.monoMicros;
     final waited = (now - attempt.sentAtMicros) ~/ 1000;
     if (timedOut) {
-      logEvent('safety', 'lock_timeout', {'source': attempt.source.name, 'waited_ms': waited});
+      logEvent('safety', 'lock_timeout', {
+        'source': attempt.source.name,
+        'waited_ms': waited,
+      });
       toast('Scooter did not confirm the lock', ToastType.warning);
     } else {
-      logEvent('safety', 'lock_rejected', {'source': attempt.source.name, 'took_ms': waited});
+      logEvent('safety', 'lock_rejected', {
+        'source': attempt.source.name,
+        'took_ms': waited,
+      });
       toast('Steering lock failed', ToastType.warning);
     }
     state = state.copyWith(lockFailedAtMicros: () => now);
@@ -2550,7 +3063,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // The attempt ends with the hold: a "locked" or "lock failed" after it
     // belongs to something else (a key fob, a later press), not this attempt.
     _lockFailedTimer = Timer(lockFailedHold, () {
-      if (state.pendingLock == attempt) state = state.copyWith(pendingLock: () => null, lockFailedAtMicros: () => null);
+      if (state.pendingLock == attempt)
+        state = state.copyWith(
+          pendingLock: () => null,
+          lockFailedAtMicros: () => null,
+        );
     });
   }
 
@@ -2561,16 +3078,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _lockFailedTimer?.cancel();
     logEvent('safety', 'lock_confirmed', {
       'source': attempt.source.name,
-      'took_ms': (AnalyticsLogger.instance.monoMicros - attempt.sentAtMicros) ~/ 1000,
+      'took_ms':
+          (AnalyticsLogger.instance.monoMicros - attempt.sentAtMicros) ~/ 1000,
       'after_failure': next.lockFailedAtMicros != null,
       if (handlebarFree) 'handlebar_free': true,
     });
     // Takes back a "did not confirm" the rider has already seen.
-    if (next.lockFailedAtMicros != null) toast('Scooter locked', ToastType.success);
+    if (next.lockFailedAtMicros != null)
+      toast('Scooter locked', ToastType.success);
     // ESCL still at 4 after the vehicle locked: the latch holds but the
     // handlebar is free. Warn, don't fail.
-    if (handlebarFree) toast('Scooter locked - handlebar still free', ToastType.warning);
-    return next.copyWith(pendingLock: () => null, lockFailedAtMicros: () => null);
+    if (handlebarFree)
+      toast('Scooter locked - handlebar still free', ToastType.warning);
+    return next.copyWith(
+      pendingLock: () => null,
+      lockFailedAtMicros: () => null,
+    );
   }
 
   /// 3-second debounce mirroring stock HHMIC `VehicleInfoManager.
@@ -2590,12 +3113,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// one boot the first value was 4 at the rider's lock, with
   /// the scooter unlocked for a minute, and without CTA_IGNORE the VCU took
   /// 9.5 s to lock. A first value while unlocked is a live failure.
-  void _esclDebounce(int escl, {required Object? previous, required bool unlocked}) {
+  void _esclDebounce(
+    int escl, {
+    required Object? previous,
+    required bool unlocked,
+  }) {
     final live = previous != null || unlocked;
     // Stock HHMIC answers every ESCL lock/unlock failure with CTA_IGNORE at
     // once (VehicleInfoManager.updateVehicleESCLLockStatus). Without it the
     // VCU sat in PARK for 6-40 s on a day's rides before locking.
-    final failed = escl == HhmisCmd.esclStatusLockFailed || escl == esclStatusUnlockFailed;
+    final failed =
+        escl == HhmisCmd.esclStatusLockFailed || escl == esclStatusUnlockFailed;
     if (failed && live && previous != escl) _sendEsclIgnore(escl, 'escl');
     switch (escl) {
       case esclStatusUnlocked || HhmisCmd.esclStatusLocked:
@@ -2607,9 +3135,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
         if (_esclLockFailDebounce?.isActive ?? false) return;
         _esclLockFailDebounce = Timer(esclFailDebounce, () {
           _esclLockFailDebounce = null;
-          if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != HhmisCmd.esclStatusLockFailed) return;
-          if (state.locked || const {0, 2, 4}.contains(_lastRaw['INT_VEHICLE_STATE'])) return;
-          logEvent('safety', 'escl_fail_debounced', {'kind': 'lock', 'escl': HhmisCmd.esclStatusLockFailed});
+          if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] !=
+              HhmisCmd.esclStatusLockFailed)
+            return;
+          if (state.locked ||
+              const {0, 2, 4}.contains(_lastRaw['INT_VEHICLE_STATE']))
+            return;
+          logEvent('safety', 'escl_fail_debounced', {
+            'kind': 'lock',
+            'escl': HhmisCmd.esclStatusLockFailed,
+          });
           state = state.copyWith(lockFailedWarning: true);
         });
       case esclStatusUnlockFailed:
@@ -2619,9 +3154,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
         if (_esclUnlockFailDebounce?.isActive ?? false) return;
         _esclUnlockFailDebounce = Timer(esclFailDebounce, () {
           _esclUnlockFailDebounce = null;
-          if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != esclStatusUnlockFailed) return;
+          if (_lastRaw['INT_VEHICLE_ESCL_STATUS'] != esclStatusUnlockFailed)
+            return;
           if (const {0, 2, 4}.contains(_lastRaw['INT_VEHICLE_STATE'])) return;
-          logEvent('safety', 'escl_fail_debounced', {'kind': 'unlock', 'escl': esclStatusUnlockFailed});
+          logEvent('safety', 'escl_fail_debounced', {
+            'kind': 'unlock',
+            'escl': esclStatusUnlockFailed,
+          });
           state = state.copyWith(unlockFailedWarning: true);
         });
     }
@@ -2636,12 +3175,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   void _sendEsclIgnore(int escl, String trigger) {
     logEvent('safety', 'escl_ignore_sent', {'escl': escl, 'trigger': trigger});
-    _send('sendIntCmd', {'cmd': HhmisCmd.esclLock, 'value': HhmisCmd.esclIgnoreValue});
+    _send('sendIntCmd', {
+      'cmd': HhmisCmd.esclLock,
+      'value': HhmisCmd.esclIgnoreValue,
+    });
   }
 
   @override
   void openTrunk() {
-    if (refuseUnlessStopped(ref, state, 'trunk', 'Stop to open the boot')) return;
+    if (refuseUnlessStopped(ref, state, 'trunk', 'Stop to open the boot'))
+      return;
     // Don't send unlockSeat while locked. What the VCU
     // does with the command in LOCK is still unknown; the error
     // overlay and safe-mode screen also hide the button in this state.
@@ -2687,8 +3230,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   void _setHazard(bool on, {bool onSent = false}) {
     state = state.copyWith(hazard: on);
-    _int(HhmisCmd.hazardToggle, on ? HhmisCmd.hazardOn : HhmisCmd.hazardOff,
-        onSent: onSent ? (on ? 'Hazard on' : 'Hazard off') : null);
+    _int(
+      HhmisCmd.hazardToggle,
+      on ? HhmisCmd.hazardOn : HhmisCmd.hazardOff,
+      onSent: onSent ? (on ? 'Hazard on' : 'Hazard off') : null,
+    );
   }
 
   /// PARTY_MODE_HIGH_BEAM_ON/OFF drive the lamp directly and HHMIS never
@@ -2703,7 +3249,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// park, lock or long-press.
   @override
   void toggleHighBeam() {
-    if (state.smartHeadlight == SmartHeadlight.auto && state.highBeam && !_highBeamOverride) {
+    if (state.smartHeadlight == SmartHeadlight.auto &&
+        state.highBeam &&
+        !_highBeamOverride) {
       _setSmartHeadlightPaused(true, 'tap');
       // TODO(high-beam): mostly shown on night rides. Once at
       // 38 km/h, 47 = 0 and six highBeamOff left the VCU-held
@@ -2715,23 +3263,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
       // Still to see: 3. after a pause, long-press to resume, moving and
       // stopped (both rides ended the pause by locking), and 1. at speed.
       _send('sendBoolCmd', {'cmd': HhmisCmd.triggerSmartLight, 'value': false});
-      _send('sendIntCmd', {'cmd': HhmisCmd.features[RidingFeature.smartHeadlight], 'value': 0});
+      _send('sendIntCmd', {
+        'cmd': HhmisCmd.features[RidingFeature.smartHeadlight],
+        'value': 0,
+      });
       _void(HhmisCmd.highBeamOff, onSent: 'Smart headlight paused');
       return;
     }
     final on = !state.highBeam;
     _highBeamOverride = on;
     logEvent('hhmis', 'high_beam_override', {'on': on, 'source': 'tap'});
-    state = state.copyWith(highBeam: on || _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true);
-    _void(on ? HhmisCmd.highBeamOn : HhmisCmd.highBeamOff, onSent: on ? 'High beam on' : 'High beam off');
+    state = state.copyWith(
+      highBeam: on || _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
+    );
+    _void(
+      on ? HhmisCmd.highBeamOn : HhmisCmd.highBeamOff,
+      onSent: on ? 'High beam on' : 'High beam off',
+    );
     // "High beam off" is what was asked, not what happened: the vehicle
     // keeps the beam when its own headlight logic has it (once,
     // thirteen such toasts with the beam on throughout). Say so.
     _highBeamCheck?.cancel();
     if (!on) {
       _highBeamCheck = Timer(highBeamEcho, () {
-        if (_highBeamOverride || _lastRaw['BOOL_HIGH_BEAM_STATUS'] != true) return;
-        logEvent('hhmis', 'high_beam_held', {'smart': state.smartHeadlight.name});
+        if (_highBeamOverride || _lastRaw['BOOL_HIGH_BEAM_STATUS'] != true)
+          return;
+        logEvent('hhmis', 'high_beam_held', {
+          'smart': state.smartHeadlight.name,
+        });
         state = state.copyWith(highBeam: true);
         toast('The scooter is keeping the high beam on', ToastType.warning);
       });
@@ -2778,7 +3337,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   @override
   void sendRegenMode(RegenMode mode) {
     if (mode != RegenMode.standard && !capabilities.regenModes) {
-      logEvent('hhmis', 'feature_blocked', {'feature': 'regen', 'value': mode.index});
+      logEvent('hhmis', 'feature_blocked', {
+        'feature': 'regen',
+        'value': mode.index,
+      });
       return;
     }
     _int(HhmisCmd.regenSettingsUpdate, mode.index);
@@ -2795,7 +3357,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   Future<bool> accidentReply({required bool safe}) async {
-    final r = await _send('sendVoidCmd', {'cmd': safe ? HhmisCmd.accidentIAmSafe : HhmisCmd.accidentNeedHelp});
+    final r = await _send('sendVoidCmd', {
+      'cmd': safe ? HhmisCmd.accidentIAmSafe : HhmisCmd.accidentNeedHelp,
+    });
     if (!r.ok) {
       _toastFailure(r);
       return false;
@@ -2812,7 +3376,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   @override
-  void sendSafetySensitivity(int level) => _int(HhmisCmd.safetySensitivity, level);
+  void sendSafetySensitivity(int level) =>
+      _int(HhmisCmd.safetySensitivity, level);
 
   Timer? _vacationTimer;
 
@@ -2820,7 +3385,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void enterVacationMode() {
     if (state.hazard) _setHazard(false);
     _vacationTimer?.cancel();
-    _vacationTimer = Timer(vacationSendDelay, () => _int(HhmisCmd.features[RidingFeature.vacationMode]!, 1));
+    _vacationTimer = Timer(
+      vacationSendDelay,
+      () => _int(HhmisCmd.features[RidingFeature.vacationMode]!, 1),
+    );
   }
 
   void _onMediaBridge(Map<Object?, Object?> delta) {
@@ -2830,7 +3398,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       if (steps != _volumeSteps) {
         _volumeSteps = steps;
         final index = _volumeIndex;
-        if (index != null) state = state.copyWith(volume: volumePercentFor(index, steps));
+        if (index != null)
+          state = state.copyWith(volume: volumePercentFor(index, steps));
       }
     }
     final media = delta['_media'];
@@ -2847,7 +3416,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // phone: show it, as stock does (`SettingsInfoManager.updateVolume` ->
     // `showVolumePopup`, 3 s). Once the buttons moved the volume
     // 5 to 14 and the screen showed nothing.
-    final external = _volumeIndex != null && index != _volumeIndex && index != _volumeSentIndex;
+    final external =
+        _volumeIndex != null &&
+        index != _volumeIndex &&
+        index != _volumeSentIndex;
     if (external) {
       Future.microtask(() {
         if (ref.mounted) onExternalVolume?.call();
@@ -2856,7 +3428,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _volumeIndex = index;
     if (index != _volumeSentIndex) _volumeSentIndex = null;
     logEvent('hhmis', 'volume', {'index': index, 'max': _volumeSteps});
-    return volumeIndexFor(state.volume, _volumeSteps) == index ? state.volume : volumePercentFor(index, _volumeSteps);
+    return volumeIndexFor(state.volume, _volumeSteps) == index
+        ? state.volume
+        : volumePercentFor(index, _volumeSteps);
   }
 
   void _onMedia(Map<Object?, Object?> media) {
@@ -2905,7 +3479,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
           callerNumber: update.number,
         );
       case CallPhase.active:
-        if (was == CallPhase.none) state = state.copyWith(callerName: '', callerNumber: update.number);
+        if (was == CallPhase.none)
+          state = state.copyWith(callerName: '', callerNumber: update.number);
         super.acceptCall();
       case CallPhase.none:
         if (was == CallPhase.ringing) {
@@ -2921,7 +3496,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// Switch-cube press while HHMIS knows a call is up (`setDepadEvent`):
   /// true answers, false declines or hangs up.
   void _callHandleRequest(bool accept) {
-    logEvent('call', 'handle_request', {'accept': accept, 'phase': _callPhase.name});
+    logEvent('call', 'handle_request', {
+      'accept': accept,
+      'phase': _callPhase.name,
+    });
     if (_callPhase == CallPhase.ringing) {
       accept ? acceptCall() : rejectCall();
     } else if (!accept && _callPhase != CallPhase.none) {
@@ -2930,7 +3508,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   void _callAction(String action) {
-    _invoke('callAction', action).then((ok) => ok == true, onError: (Object _) => false).then((ok) async {
+    _invoke(
+      'callAction',
+      action,
+    ).then((ok) => ok == true, onError: (Object _) => false).then((ok) async {
       var via = 'hfp';
       final fallback = callActionFallback;
       // Not for a decline: HSSS's REJECT also texts the caller.
@@ -2938,14 +3519,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
         via = 'hsss';
         ok = await fallback(action).catchError((Object _) => false);
       }
-      logEvent('call', 'action', {'action': action, 'ok': ok, 'phase': _callPhase.name, 'via': via});
+      logEvent('call', 'action', {
+        'action': action,
+        'ok': ok,
+        'phase': _callPhase.name,
+        'via': via,
+      });
       if (!ok) toast("Couldn't $action the call", ToastType.warning);
     });
   }
 
   /// A status report to HHMIS: logged like any command, but a failure is
   /// not the rider's business.
-  void _report(String cmd, int value) => _send('sendIntCmd', {'cmd': cmd, 'value': value});
+  void _report(String cmd, int value) =>
+      _send('sendIntCmd', {'cmd': cmd, 'value': value});
 
   /// HHMIS owns the take-me-home state; the mock countdown would clear it.
   @override
@@ -2955,13 +3542,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// send it a "next" at the end of every song.
   @override
   void tickMedia() {
-    if (!state.mediaPlaying || state.mediaPosition >= state.mediaDuration) return;
+    if (!state.mediaPlaying || state.mediaPosition >= state.mediaDuration)
+      return;
     state = state.copyWith(mediaPosition: state.mediaPosition + 1);
   }
 
   @override
   void activateReverse() {
-    toast(state.movingOrUnknown ? 'Stop to use reverse' : 'Reverse is on the handlebar switch', ToastType.warning);
+    toast(
+      state.movingOrUnknown
+          ? 'Stop to use reverse'
+          : 'Reverse is on the handlebar switch',
+      ToastType.warning,
+    );
   }
 
   @override
@@ -3025,14 +3618,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // The side-stand row is the sensor; its command switches the bypass.
     final value = (feature == RidingFeature.sideStandCutOff) != on ? 1 : 0;
     if (value == 1 && !capabilities.feature(feature)) {
-      logEvent('hhmis', 'feature_blocked', {'feature': feature.name, 'value': 1});
+      logEvent('hhmis', 'feature_blocked', {
+        'feature': feature.name,
+        'value': 1,
+      });
       return;
     }
     _int(cmd, value);
   }
 
   @override
-  FutureOr<(bool, int)> verifyPasscode(String pin) => _challenge(pin, verifyOnly: false);
+  FutureOr<(bool, int)> verifyPasscode(String pin) =>
+      _challenge(pin, verifyOnly: false);
 
   @override
   FutureOr<bool?> checkPasscode(String pin) async {
@@ -3047,7 +3644,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int get passcodeAttemptsRemaining => _attempts;
 
   @override
-  void resetPasscodeAttempts() => _attempts = VehicleNotifier.maxPasscodeAttempts;
+  void resetPasscodeAttempts() =>
+      _attempts = VehicleNotifier.maxPasscodeAttempts;
 
   /// HPMS answers with BOOL_PROFILE_PASSCODE_CHANGED_ACK; nothing is
   /// "updated" until it does. True only on a positive ack.
@@ -3056,14 +3654,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _finishPasscodeChange(null);
     final completer = Completer<bool?>();
     _pendingPasscodeChange = completer;
-    final sent = await _send('sendStringCmd', {'cmd': HhmisCmd.passcodeChange, 'value': pin});
+    final sent = await _send('sendStringCmd', {
+      'cmd': HhmisCmd.passcodeChange,
+      'value': pin,
+    });
     if (!sent.ok) {
       _finishPasscodeChange(null);
       _toastFailure(sent);
       return false;
     }
     if (identical(_pendingPasscodeChange, completer)) {
-      _passcodeChangeTimer = Timer(passcodeChangeTimeout, () => _finishPasscodeChange(null));
+      _passcodeChangeTimer = Timer(
+        passcodeChangeTimeout,
+        () => _finishPasscodeChange(null),
+      );
     }
     final ack = await completer.future;
     logEvent('safety', 'passcode_change_result', {'ack': ack});
@@ -3094,7 +3698,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _send(
       'verifyPasscode',
       {'code': pin, 'verifyOnly': verifyOnly},
-      describe: {'cmd': null, 'name': 'verifyPasscode', 'type': 'passcode', 'value': null, 'verify_only': verifyOnly},
+      describe: {
+        'cmd': null,
+        'name': 'verifyPasscode',
+        'type': 'passcode',
+        'value': null,
+        'verify_only': verifyOnly,
+      },
     ).then((sent) {
       if (!sent.ok) {
         toast("Couldn't reach the scooter, try again", ToastType.warning);
@@ -3102,7 +3712,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
         return;
       }
       if (identical(_pendingPasscode, completer)) {
-        _passcodeTimer = Timer(passcodeTimeout, () => _passcodeNoAnswer(completer));
+        _passcodeTimer = Timer(
+          passcodeTimeout,
+          () => _passcodeNoAnswer(completer),
+        );
       }
     });
     return completer.future;
@@ -3128,7 +3741,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _passcodeTimer = null;
     final c = _pendingPasscode;
     _pendingPasscode = null;
-    if (c != null) passcodeUnanswered.value = !ok && remaining == VehicleNotifier.passcodeNoAnswer;
+    if (c != null)
+      passcodeUnanswered.value =
+          !ok && remaining == VehicleNotifier.passcodeNoAnswer;
     if (c != null && !c.isCompleted) c.complete((ok, remaining));
   }
 
@@ -3205,16 +3820,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void setStockAutoDownload(int? value) {}
 
   @override
-  Future<bool> sendStockAutoDownload(int value) async =>
-      (await _send('sendIntCmd', {'cmd': HhmisCmd.autoDownloadUpdate, 'value': value == 0 ? 0 : 1})).ok;
+  Future<bool> sendStockAutoDownload(int value) async => (await _send(
+    'sendIntCmd',
+    {'cmd': HhmisCmd.autoDownloadUpdate, 'value': value == 0 ? 0 : 1},
+  )).ok;
 
   @override
   Future<bool> checkFirmwareUpdate() async => (await _send(
-        'checkFirmwareUpdate',
-        null,
-        describe: const {'cmd': HhmisCmd.checkForUpdate, 'name': 'checkForUpdate', 'type': 'void', 'value': null},
-      ))
-          .ok;
+    'checkFirmwareUpdate',
+    null,
+    describe: const {
+      'cmd': HhmisCmd.checkForUpdate,
+      'name': 'checkForUpdate',
+      'type': 'void',
+      'value': null,
+    },
+  )).ok;
 
   @override
   Future<bool> subscribeFirmware() async {

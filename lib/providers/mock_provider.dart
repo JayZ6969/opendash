@@ -43,7 +43,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The highest limits, rpm and torque this scooter has reported, saved
   /// whenever one grows (each is rounded, so that is a few dozen writes in
   /// the scooter's life).
-  ScooterPeaks get peaks => _peaksLoaded ??= ScooterPeaks.decode(PrefsService.getString(PrefsKeys.scooterPeaks, ''));
+  ScooterPeaks get peaks => _peaksLoaded ??= ScooterPeaks.decode(
+    PrefsService.getString(PrefsKeys.scooterPeaks, ''),
+  );
 
   /// Every state passes through here, so the peaks cannot be dropped by a
   /// state that was built from scratch.
@@ -58,7 +60,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
     if (!identical(seen, _peaksLoaded)) {
       _peaksLoaded = seen;
       PrefsService.setString(PrefsKeys.scooterPeaks, seen.encode());
-      logEvent('vehicle', 'peaks', {'discharge_w': seen.dischargeLimitW, 'regen_w': seen.regenLimitW, 'rpm': seen.rpm, 'torque': seen.torque});
+      logEvent('vehicle', 'peaks', {
+        'discharge_w': seen.dischargeLimitW,
+        'regen_w': seen.regenLimitW,
+        'rpm': seen.rpm,
+        'torque': seen.torque,
+      });
     }
     super.state = next.peaks == seen ? next : next.copyWith(peaks: seen);
   }
@@ -139,48 +146,50 @@ class VehicleNotifier extends Notifier<VehicleData> {
     startClock();
     _startBoot();
     const soc = 82;
-    return _derived(VehicleData(
-      peaks: peaks,
-      volume: PrefsService.getInt(PrefsKeys.volume, 50),
-      batterySoc: soc,
-      rawBatterySoc: soc - 0.7,
-      range: _rangeFor(soc, DriveMode.normal),
-      driveMode: DriveMode.normal,
-      vehicleState: VehicleState.parked,
-      lockState: 4,
-      odometer: 12408,
-      tripMeter: 128.4,
-      time: _now(),
-      lowBeam: false,
-      rejectCallAllowed: false,
-      motorTemp: 41,
-      batteryTemp: 33,
-      pduTemp: 48,
-      pduTempSeen: true,
-      mcuTemp: 39,
-      mcuTempSeen: true,
-      // Resting rider inputs: throttle released, MCU rail up, nothing pressed.
-      liveInputs: const LiveInputs(
-        throttleV: 0.82,
-        mcuVoltage: 51.9,
-        motorCurrent: 0,
-        mcuDcCurrent: 0,
-        motorFrequency: 0,
+    return _derived(
+      VehicleData(
+        peaks: peaks,
+        volume: PrefsService.getInt(PrefsKeys.volume, 50),
+        batterySoc: soc,
+        rawBatterySoc: soc - 0.7,
+        range: _rangeFor(soc, DriveMode.normal),
+        driveMode: DriveMode.normal,
+        vehicleState: VehicleState.parked,
+        lockState: 4,
+        odometer: 12408,
+        tripMeter: 128.4,
+        time: _now(),
+        lowBeam: false,
+        rejectCallAllowed: false,
+        motorTemp: 41,
+        batteryTemp: 33,
+        pduTemp: 48,
+        pduTempSeen: true,
+        mcuTemp: 39,
+        mcuTempSeen: true,
+        // Resting rider inputs: throttle released, MCU rail up, nothing pressed.
+        liveInputs: const LiveInputs(
+          throttleV: 0.82,
+          mcuVoltage: 51.9,
+          motorCurrent: 0,
+          mcuDcCurrent: 0,
+          motorFrequency: 0,
+        ),
+        dailyDistance: 18,
+        dailyTopSpeed: 72,
+        dailyAvgSpeed: 34,
+        ecoDistance: 3120.5,
+        normalDistance: 6804.2,
+        sportDistance: 2211.9,
+        hyperDistance: 271.4,
+        rangeEco: 180,
+        rangeNormal: 140,
+        rangeSport: 110,
+        rangeHyper: 90,
+        minutesToFull: 100,
+        minutesTo80: 55,
       ),
-      dailyDistance: 18,
-      dailyTopSpeed: 72,
-      dailyAvgSpeed: 34,
-      ecoDistance: 3120.5,
-      normalDistance: 6804.2,
-      sportDistance: 2211.9,
-      hyperDistance: 271.4,
-      rangeEco: 180,
-      rangeNormal: 140,
-      rangeSport: 110,
-      rangeHyper: 90,
-      minutesToFull: 100,
-      minutesTo80: 55,
-    ));
+    );
   }
 
   /// Values the BMS and VCU derive from the rest of the state: pack
@@ -298,7 +307,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   String _now() {
     if (!TrustedClock.trusted) return unknownClock;
     final n = TrustedClock.wall();
-    return formatClock(n.hour, n.minute, use24Hour: ref.read(use24HourProvider));
+    return formatClock(
+      n.hour,
+      n.minute,
+      use24Hour: ref.read(use24HourProvider),
+    );
   }
 
   bool? _clockTrusted;
@@ -310,15 +323,16 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// What was connected, for the `time.*` events: the point is to see what
   /// set the clock.
   Map<String, Object?> _clockContext() => {
-        'wifi': state.wifiConnected,
-        'signal_bars': state.signalBars,
-        'gps_fix': state.gpsFix,
-        'hhmis_up': state.hhmisConnected,
-        'locked': state.locked,
-      };
+    'wifi': state.wifiConnected,
+    'signal_bars': state.signalBars,
+    'gps_fix': state.gpsFix,
+    'hhmis_up': state.hhmisConnected,
+    'locked': state.locked,
+  };
 
   @protected
-  void toast(String message, [ToastType type = ToastType.info]) => _toast(message, type);
+  void toast(String message, [ToastType type = ToastType.info]) =>
+      _toast(message, type);
 
   void _tickClock() {
     _syncClock();
@@ -337,7 +351,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void _syncClock() {
     final trusted = TrustedClock.tick(_clockContext);
-    if (_clockTrusted != null && _clockTrusted != trusted) onClockTrust(trusted);
+    if (_clockTrusted != null && _clockTrusted != trusted)
+      onClockTrust(trusted);
     _clockTrusted = trusted;
     final t = _now();
     if (t != state.time) state = state.copyWith(time: t);
@@ -362,10 +377,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void _startBoot() {
     _cancelBoot();
     _boot.addAll([
-      Timer(const Duration(seconds: 1),
-          () => state = state.copyWith(trunkStateKnown: true)),
-      Timer(const Duration(seconds: 2),
-          () => state = state.copyWith(hhmisConnected: true)),
+      Timer(
+        const Duration(seconds: 1),
+        () => state = state.copyWith(trunkStateKnown: true),
+      ),
+      Timer(
+        const Duration(seconds: 2),
+        () => state = state.copyWith(hhmisConnected: true),
+      ),
     ]);
   }
 
@@ -404,19 +423,28 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void setVehicleState(VehicleState s) {
-    if (state.isCharging && (s == VehicleState.ready || s == VehicleState.riding)) {
-      _flash('unplug', (on) => state.copyWith(unplugToRideWarning: on), const Duration(seconds: 5));
+    if (state.isCharging &&
+        (s == VehicleState.ready || s == VehicleState.riding)) {
+      _flash(
+        'unplug',
+        (on) => state.copyWith(unplugToRideWarning: on),
+        const Duration(seconds: 5),
+      );
       return;
     }
-    state = _withAutoLights(state.copyWith(
-      vehicleState: s,
-      speed: s == VehicleState.riding ? (state.speed > 0 ? state.speed : 24) : 0,
-      isCharging: s == VehicleState.charging,
-      chargingState: s == VehicleState.charging
-          ? ChargingState.charging
-          : ChargingState.normal,
-      lockState: 0,
-    ));
+    state = _withAutoLights(
+      state.copyWith(
+        vehicleState: s,
+        speed: s == VehicleState.riding
+            ? (state.speed > 0 ? state.speed : 24)
+            : 0,
+        isCharging: s == VehicleState.charging,
+        chargingState: s == VehicleState.charging
+            ? ChargingState.charging
+            : ChargingState.normal,
+        lockState: 0,
+      ),
+    );
     state = _derived(state);
   }
 
@@ -429,17 +457,18 @@ class VehicleNotifier extends Notifier<VehicleData> {
     if (next.vehicleState == was) return next;
     return switch (next.vehicleState) {
       VehicleState.riding => next.copyWith(
-          positionLight: true,
-          lowBeam: next.highBeam
-              ? null
-              : _autoHeadlight
-                  ? true
-                  : _smartHeadlight
-                      ? next.ambientBrightness < smartHeadlightAmbient
-                      : null,
-        ),
+        positionLight: true,
+        lowBeam: next.highBeam
+            ? null
+            : _autoHeadlight
+            ? true
+            : _smartHeadlight
+            ? next.ambientBrightness < smartHeadlightAmbient
+            : null,
+      ),
       VehicleState.ready => next.copyWith(positionLight: true),
-      VehicleState.parked || VehicleState.charging => next.copyWith(lowBeam: false, highBeam: false),
+      VehicleState.parked ||
+      VehicleState.charging => next.copyWith(lowBeam: false, highBeam: false),
       _ => next,
     };
   }
@@ -448,12 +477,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// parks the scooter; tests drive pendingLock / lockFailedAtMicros
   /// through [debugSetPendingLock] etc. to exercise the modal states.
   void autoPark() {
-    state = _withAutoLights(state.copyWith(
-      vehicleState: VehicleState.parked,
-      speed: 0,
-      power: 0,
-      lockFailedAtMicros: () => null,
-    ));
+    state = _withAutoLights(
+      state.copyWith(
+        vehicleState: VehicleState.parked,
+        speed: 0,
+        power: 0,
+        lockFailedAtMicros: () => null,
+      ),
+    );
   }
 
   void setSignalBars(int bars) =>
@@ -501,7 +532,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The shape of this scooter's data, for the log (`survey.*`).
   final survey = ScooterSurvey(
     isText: (key) =>
-        key.startsWith('_hwInfo_') && FirmwareNotifier.versionIds.contains(int.tryParse(key.substring('_hwInfo_'.length))),
+        key.startsWith('_hwInfo_') &&
+        FirmwareNotifier.versionIds.contains(
+          int.tryParse(key.substring('_hwInfo_'.length)),
+        ),
   );
 
   /// Set while a raw recording runs (`RawRecordingNotifier`): every batch
@@ -512,7 +546,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   /// Dev panel: the stock auto-download setting as the vehicle would
   /// replay it (null: not seen yet).
-  void setStockAutoDownload(int? value) => state = state.copyWith(stockAutoDownload: () => value);
+  void setStockAutoDownload(int? value) =>
+      state = state.copyWith(stockAutoDownload: () => value);
 
   /// ClientCmd 53. The mock answers as HHMIS does at the next profile
   /// replay: the stored value is the one sent.
@@ -529,13 +564,15 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void setSpeed(int speed) {
     final s = speed.clamp(0, 115);
-    state = _withAutoLights(state.copyWith(
-      speed: s,
-      vehicleState: _stateFor(s),
-      rpm: (s * 0.311).floor(),
-      // Reverse stays while it moves, as on the scooter: it is left at a
-      // stop, the way it was entered.
-    ));
+    state = _withAutoLights(
+      state.copyWith(
+        speed: s,
+        vehicleState: _stateFor(s),
+        rpm: (s * 0.311).floor(),
+        // Reverse stays while it moves, as on the scooter: it is left at a
+        // stop, the way it was entered.
+      ),
+    );
   }
 
   void setPower(double kw) {
@@ -565,7 +602,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void _checkChargeLimit() {
-    final reached = state.isCharging && state.chargeLimit < 100 && state.batterySoc >= state.chargeLimit;
+    final reached =
+        state.isCharging &&
+        state.chargeLimit < 100 &&
+        state.batterySoc >= state.chargeLimit;
     if (reached && !_limitToasted) {
       _limitToasted = true;
       _toast('Charge limit reached (${state.chargeLimit}%)', ToastType.info);
@@ -580,10 +620,17 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   /// Raise a transient flag for [duration]; the alert list reads it.
   @protected
-  void flash(String name, VehicleData Function(bool on) apply, Duration duration) =>
-      _flash(name, apply, duration);
+  void flash(
+    String name,
+    VehicleData Function(bool on) apply,
+    Duration duration,
+  ) => _flash(name, apply, duration);
 
-  void _flash(String name, VehicleData Function(bool on) apply, Duration duration) {
+  void _flash(
+    String name,
+    VehicleData Function(bool on) apply,
+    Duration duration,
+  ) {
     _flags.remove(name)?.cancel();
     state = apply(true);
     _flags[name] = Timer(duration, () {
@@ -592,21 +639,34 @@ class VehicleNotifier extends Notifier<VehicleData> {
     });
   }
 
-  void failLock() => _flash('lock', (on) => state.copyWith(lockFailedWarning: on), const Duration(seconds: 5));
+  void failLock() => _flash(
+    'lock',
+    (on) => state.copyWith(lockFailedWarning: on),
+    const Duration(seconds: 5),
+  );
 
-  void failUnlock() => _flash('unlock', (on) => state.copyWith(unlockFailedWarning: on), const Duration(seconds: 5));
+  void failUnlock() => _flash(
+    'unlock',
+    (on) => state.copyWith(unlockFailedWarning: on),
+    const Duration(seconds: 5),
+  );
 
   void setChargerState(ChargingState cs) {
     final plugged = cs != ChargingState.normal && cs != ChargingState.low;
-    if (!plugged && state.chargingState == ChargingState.charging) _toast('Charger disconnected', ToastType.info);
-    state = _withAutoLights(state.copyWith(
-      chargingState: cs,
-      isCharging: plugged,
-      speed: plugged ? 0 : null,
-      vehicleState: plugged ? VehicleState.charging : VehicleState.parked,
-      chargeStartTime: plugged && state.chargeStartTime.isEmpty ? _now() : (plugged ? null : ''),
-      safeToUnplug: cs == ChargingState.complete,
-    ));
+    if (!plugged && state.chargingState == ChargingState.charging)
+      _toast('Charger disconnected', ToastType.info);
+    state = _withAutoLights(
+      state.copyWith(
+        chargingState: cs,
+        isCharging: plugged,
+        speed: plugged ? 0 : null,
+        vehicleState: plugged ? VehicleState.charging : VehicleState.parked,
+        chargeStartTime: plugged && state.chargeStartTime.isEmpty
+            ? _now()
+            : (plugged ? null : ''),
+        safeToUnplug: cs == ChargingState.complete,
+      ),
+    );
     state = _derived(state);
     _checkChargeLimit();
   }
@@ -621,32 +681,44 @@ class VehicleNotifier extends Notifier<VehicleData> {
     setDriveMode(mode);
     if (state.vehicleState == VehicleState.parked) {
       _toast('Mode change applies when riding', ToastType.info);
-      _flash('modeHint', (on) => state.copyWith(hintModeInPark: on), hintDuration);
+      _flash(
+        'modeHint',
+        (on) => state.copyWith(hintModeInPark: on),
+        hintDuration,
+      );
     }
   }
 
-  void setHyperCharger(bool on) => state = _derived(state.copyWith(
-        isHyperCharger: on,
-        isBoostCharger: on ? false : null,
-        hyperMinutesTo80: on ? 25 : 0,
-      ));
+  void setHyperCharger(bool on) => state = _derived(
+    state.copyWith(
+      isHyperCharger: on,
+      isBoostCharger: on ? false : null,
+      hyperMinutesTo80: on ? 25 : 0,
+    ),
+  );
 
-  void setBoostCharger(bool on) => state = _derived(state.copyWith(
-        isBoostCharger: on,
-        isHyperCharger: on ? false : null,
-        boostMinutesTo80: on ? 40 : 0,
-      ));
+  void setBoostCharger(bool on) => state = _derived(
+    state.copyWith(
+      isBoostCharger: on,
+      isHyperCharger: on ? false : null,
+      boostMinutesTo80: on ? 40 : 0,
+    ),
+  );
 
   void setFcChargeIdle(bool on) => state = state.copyWith(fcChargeIdle: on);
 
   static const mockPairingCode = '482917';
 
-  void startPairing([String code = mockPairingCode]) => state = state.copyWith(btPairingCode: code);
+  void startPairing([String code = mockPairingCode]) =>
+      state = state.copyWith(btPairingCode: code);
 
   void confirmPairing() {
     if (state.btPairingCode.isEmpty) return;
-    state = state.copyWith(btPairingCode: '', btConnected: true,
-        btDeviceName: state.btDeviceName.isEmpty ? mockDeviceName : null);
+    state = state.copyWith(
+      btPairingCode: '',
+      btConnected: true,
+      btDeviceName: state.btDeviceName.isEmpty ? mockDeviceName : null,
+    );
     _toast('Pairing confirmed', ToastType.success);
   }
 
@@ -657,14 +729,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void setDriveMode(DriveMode mode) {
-    state = _derived(state.copyWith(
-      driveMode: mode,
-      range: _rangeFor(state.batterySoc, mode),
-    ));
+    state = _derived(
+      state.copyWith(driveMode: mode, range: _rangeFor(state.batterySoc, mode)),
+    );
     _toast('Drive mode: ${mode.label}', ToastType.info);
   }
 
-  void setModesAvailable(int status) => state = state.copyWith(modesAvailable: status.clamp(0, 3));
+  void setModesAvailable(int status) =>
+      state = state.copyWith(modesAvailable: status.clamp(0, 3));
 
   void setTurnLeft(bool on) =>
       state = state.copyWith(turnLeft: on, turnRight: on ? false : null);
@@ -679,7 +751,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
       state = state.copyWith(lowBeam: on, highBeam: on ? false : null);
 
   @visibleForTesting
-  void setSmartHeadlightMode(SmartHeadlight mode) => state = state.copyWith(smartHeadlight: mode);
+  void setSmartHeadlightMode(SmartHeadlight mode) =>
+      state = state.copyWith(smartHeadlight: mode);
 
   bool get hazardOn => state.hazard;
 
@@ -725,13 +798,18 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void togglePositionLight() {
     state = state.copyWith(positionLight: !state.positionLight);
-    _toast(state.positionLight ? 'Position light on' : 'Position light off', ToastType.info);
+    _toast(
+      state.positionLight ? 'Position light on' : 'Position light off',
+      ToastType.info,
+    );
   }
 
   /// The one light button: a beam switch while the headlamp is lit (always
   /// the case once riding), the halo switch before that.
   void cycleLights() {
-    if (state.vehicleState == VehicleState.riding || state.lowBeam || state.highBeam) {
+    if (state.vehicleState == VehicleState.riding ||
+        state.lowBeam ||
+        state.highBeam) {
       toggleHighBeam();
     } else {
       togglePositionLight();
@@ -749,14 +827,15 @@ class VehicleNotifier extends Notifier<VehicleData> {
     // On the scooter reverse is a motor-on state of its own, entered from
     // park; here it goes back to where it came from.
     final entering = !state.reverse;
-    if (entering) _reverseFromParked = state.vehicleState == VehicleState.parked;
+    if (entering)
+      _reverseFromParked = state.vehicleState == VehicleState.parked;
     state = state.copyWith(
       reverse: entering,
       vehicleState: entering
           ? VehicleState.ready
           : _reverseFromParked
-              ? VehicleState.parked
-              : null,
+          ? VehicleState.parked
+          : null,
     );
     _toast(state.reverse ? 'Reverse mode' : 'Reverse off', ToastType.info);
   }
@@ -785,18 +864,31 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void setFault(bool on) => state = state.copyWith(faultActive: on);
-  void setFaultCode(String code) => state = state.copyWith(faultCode: code.trim().toUpperCase());
+  void setFaultCode(String code) =>
+      state = state.copyWith(faultCode: code.trim().toUpperCase());
   void setDerating(bool on) => state = state.copyWith(deratingActive: on);
   void setBrakeWorn(bool on) => state = state.copyWith(brakeWorn: on);
-  void setTamper(bool on) => state = state.copyWith(tamperDetected: on, towTheftState: on ? 1 : 2);
+  void setTamper(bool on) =>
+      state = state.copyWith(tamperDetected: on, towTheftState: on ? 1 : 2);
 
   /// INT_VEHICLE_STATE = 1. The VCU enters ALARM from LOCK; leaving it
   /// takes the tamper, fall and accident flags down, as the mapping does.
   void setAlarm(bool on) => state = on
-      ? state.copyWith(alarmActive: true, lockState: 4, speed: 0, vehicleState: VehicleState.parked)
-      : state.copyWith(alarmActive: false, tamperDetected: false, fallDetected: false, accidentDetected: false);
+      ? state.copyWith(
+          alarmActive: true,
+          lockState: 4,
+          speed: 0,
+          vehicleState: VehicleState.parked,
+        )
+      : state.copyWith(
+          alarmActive: false,
+          tamperDetected: false,
+          fallDetected: false,
+          accidentDetected: false,
+        );
 
-  void setServiceIndicator(bool on) => state = state.copyWith(serviceIndicator: on);
+  void setServiceIndicator(bool on) =>
+      state = state.copyWith(serviceIndicator: on);
   void setFall(bool on) => state = state.copyWith(fallDetected: on);
   void setAccident(bool on) => state = state.copyWith(accidentDetected: on);
   void setThermalWarning(bool on) => state = state.copyWith(thermalWarning: on);
@@ -805,56 +897,83 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setNotice(VehicleNotice? n) => state = state.copyWith(notice: () => n);
   @visibleForTesting
   void debugSetPendingLock(LockSource source) => state = state.copyWith(
-        pendingLock: () => LockAttempt(sentAtMicros: 0, source: source),
-        lockFailedAtMicros: () => null,
-      );
+    pendingLock: () => LockAttempt(sentAtMicros: 0, source: source),
+    lockFailedAtMicros: () => null,
+  );
   @visibleForTesting
-  void debugMarkLockFailed() => state = state.copyWith(lockFailedAtMicros: () => 1);
+  void debugMarkLockFailed() =>
+      state = state.copyWith(lockFailedAtMicros: () => 1);
   @visibleForTesting
   void debugClearPendingLock() => state = state.copyWith(
-        pendingLock: () => null,
-        lockFailedAtMicros: () => null,
-      );
+    pendingLock: () => null,
+    lockFailedAtMicros: () => null,
+  );
   void setBatteryHealth(bool good) => state = state.copyWith(
-        batteryHealthGood: good,
-        batteryHealthKnown: true,
-        batterySohDescription: good ? '' : 'Capacity below 80% of new. Service recommended.',
-      );
+    batteryHealthGood: good,
+    batteryHealthKnown: true,
+    batterySohDescription: good
+        ? ''
+        : 'Capacity below 80% of new. Service recommended.',
+  );
   void setCruise(CruiseMode mode) {
-    final activating = mode == CruiseMode.active && state.cruiseMode != CruiseMode.active;
+    final activating =
+        mode == CruiseMode.active && state.cruiseMode != CruiseMode.active;
     state = state.copyWith(
       cruiseMode: mode,
-      cruiseSetSpeed: activating ? state.speed : mode == CruiseMode.off ? 0 : null,
+      cruiseSetSpeed: activating
+          ? state.speed
+          : mode == CruiseMode.off
+          ? 0
+          : null,
     );
   }
 
   static const hintDuration = Duration(seconds: 5);
 
-  void showBrakeHint() => _flash('brakeHint', (on) => state.copyWith(hintBrakeToStart: on), hintDuration);
-  void showStandHint() => _flash('standHint', (on) => state.copyWith(hintStandToRide: on), hintDuration);
-  void showUnplugHint() => _flash('unplug', (on) => state.copyWith(unplugToRideWarning: on), hintDuration);
-  void showModeHint() => _flash('modeHint', (on) => state.copyWith(hintModeInPark: on), hintDuration);
+  void showBrakeHint() => _flash(
+    'brakeHint',
+    (on) => state.copyWith(hintBrakeToStart: on),
+    hintDuration,
+  );
+  void showStandHint() => _flash(
+    'standHint',
+    (on) => state.copyWith(hintStandToRide: on),
+    hintDuration,
+  );
+  void showUnplugHint() => _flash(
+    'unplug',
+    (on) => state.copyWith(unplugToRideWarning: on),
+    hintDuration,
+  );
+  void showModeHint() => _flash(
+    'modeHint',
+    (on) => state.copyWith(hintModeInPark: on),
+    hintDuration,
+  );
 
   void setEfficiency(double whPerKm) {
     _demoEfficiency = whPerKm;
     state = state.copyWith(rideEfficiency: whPerKm.clamp(0, 100).toDouble());
   }
+
   void setHillHold(bool on) => state = state.copyWith(hillHoldActive: on);
   void setApb(bool on) => state = state.copyWith(apbActive: on);
   // The telltale is driven by regenNotification. The
   // mock setter keeps regenActive in sync for existing callers; new code
   // should prefer setRegenNotification directly.
-  void setRegenActive(bool on) => state = state.copyWith(regenActive: on, regenNotification: on);
-  void setRegenNotification(bool on) => state = state.copyWith(regenNotification: on);
+  void setRegenActive(bool on) =>
+      state = state.copyWith(regenActive: on, regenNotification: on);
+  void setRegenNotification(bool on) =>
+      state = state.copyWith(regenNotification: on);
   void setRegenMode(RegenMode mode) => state = state.copyWith(regenMode: mode);
 
   /// AidlVehicleNotifier sends REGEN_SETTINGS_UPDATE and HVSM echoes the
   /// mode back; the mock is its own echo, since the setting only moves on one.
   void sendRegenMode(RegenMode mode) => state = state.copyWith(regenMode: mode);
   void setTakeMeHome(bool on) => state = state.copyWith(
-        takeMeHomeLights: on,
-        takeMeHomeLightsRemaining: on ? 45 : 0,
-      );
+    takeMeHomeLights: on,
+    takeMeHomeLightsRemaining: on ? 45 : 0,
+  );
   void setPositionLight(bool on) => state = state.copyWith(positionLight: on);
   void setAutoTurnOff(bool on) => state = state.copyWith(autoTurnOff: on);
 
@@ -865,14 +984,23 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// Dev panel: a MoveOS 5 custom ride mode, as a MoveOS 5 scooter
   /// reported one.
   void setCustomRideSetUp(bool on) => state = state.copyWith(
-        customRide: on
-            ? const CustomRideMode(
-                name: 'MyRide', enabled: true, isDefault: false, topSpeedKmh: 65, powerPercent: 40, throttle: 2, regen: 2, rangeKm: 124)
-            : const CustomRideMode(),
-        customRideActive: on && state.customRideActive,
-      );
+    customRide: on
+        ? const CustomRideMode(
+            name: 'MyRide',
+            enabled: true,
+            isDefault: false,
+            topSpeedKmh: 65,
+            powerPercent: 40,
+            throttle: 2,
+            regen: 2,
+            rangeKm: 124,
+          )
+        : const CustomRideMode(),
+    customRideActive: on && state.customRideActive,
+  );
 
-  void setCustomRideActive(bool on) => state = state.copyWith(customRideActive: on && state.customRide.known);
+  void setCustomRideActive(bool on) =>
+      state = state.copyWith(customRideActive: on && state.customRide.known);
 
   void setTrunkOpen(bool open) => state = state.copyWith(trunkOpen: open);
 
@@ -926,6 +1054,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
       scooterAsleep: locked ? null : false,
       lockState: locked ? 4 : 0,
       speed: locked ? 0 : null,
+      rideDistanceKm: locked ? 0 : null,
       vehicleState: locked ? VehicleState.parked : null,
       positionLight: !locked,
       lowBeam: locked ? false : null,
@@ -934,20 +1063,26 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void setCharging(bool on) {
-    if (!on && state.isCharging && state.chargingState == ChargingState.charging) {
+    if (!on &&
+        state.isCharging &&
+        state.chargingState == ChargingState.charging) {
       _toast('Charger disconnected', ToastType.info);
     }
-    state = _withAutoLights(state.copyWith(
-      isCharging: on,
-      speed: 0,
-      power: on ? -3.2 : 0,
-      chargingState: on
-          ? (state.batterySoc >= 100 ? ChargingState.complete : ChargingState.charging)
-          : ChargingState.normal,
-      vehicleState: on ? VehicleState.charging : VehicleState.parked,
-      safeToUnplug: on && state.batterySoc >= 100,
-      chargeStartTime: on ? _now() : '',
-    ));
+    state = _withAutoLights(
+      state.copyWith(
+        isCharging: on,
+        speed: 0,
+        power: on ? -3.2 : 0,
+        chargingState: on
+            ? (state.batterySoc >= 100
+                  ? ChargingState.complete
+                  : ChargingState.charging)
+            : ChargingState.normal,
+        vehicleState: on ? VehicleState.charging : VehicleState.parked,
+        safeToUnplug: on && state.batterySoc >= 100,
+        chargeStartTime: on ? _now() : '',
+      ),
+    );
     state = _derived(state);
     _checkChargeLimit();
   }
@@ -979,7 +1114,13 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void _loadTrack(int index) {
     _track = index % tracks.length;
     final (title, artist) = tracks[_track];
-    state = state.copyWith(songTitle: title, songArtist: artist, albumArt: 'mock://art/$_track', mediaPosition: 0, mediaDuration: 258);
+    state = state.copyWith(
+      songTitle: title,
+      songArtist: artist,
+      albumArt: 'mock://art/$_track',
+      mediaPosition: 0,
+      mediaDuration: 258,
+    );
     _toast(title, ToastType.info);
   }
 
@@ -1092,14 +1233,18 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void toggleMusicOnSpeaker() {
     state = state.copyWith(musicOnSpeaker: !state.musicOnSpeaker);
-    _toast(state.musicOnSpeaker ? 'Music on speaker' : 'Music on phone', ToastType.info);
+    _toast(
+      state.musicOnSpeaker ? 'Music on speaker' : 'Music on phone',
+      ToastType.info,
+    );
   }
 
   void setBtConnected(bool on, {String? name}) {
     state = on
         ? state.copyWith(
             btConnected: true,
-            btDeviceName: name ?? (state.btDeviceName.isEmpty ? mockDeviceName : null),
+            btDeviceName:
+                name ?? (state.btDeviceName.isEmpty ? mockDeviceName : null),
           )
         : state.copyWith(
             btConnected: false,
@@ -1115,7 +1260,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void disconnectBt() => setBtConnected(false);
 
-  void simulateIncomingCall({String name = 'Rahul', String number = '+91 98765 43210'}) {
+  void simulateIncomingCall({
+    String name = 'Rahul',
+    String number = '+91 98765 43210',
+  }) {
     state = state.copyWith(
       callIncoming: true,
       callActive: false,
@@ -1128,7 +1276,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   void acceptCall() {
-    state = state.copyWith(callActive: true, callIncoming: false, callDuration: 0, callMuted: false);
+    state = state.copyWith(
+      callActive: true,
+      callIncoming: false,
+      callDuration: 0,
+      callMuted: false,
+    );
     _startCallTimer();
     _toast('Call connected', ToastType.success);
   }
@@ -1142,18 +1295,28 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void rejectCallWithMessage() {
     if (!state.rejectCallAllowed) return;
     state = state.copyWith(callIncoming: false, callActive: false);
-    _flash('messageSent', (on) => state.copyWith(messageSentPopup: on), const Duration(seconds: 3));
+    _flash(
+      'messageSent',
+      (on) => state.copyWith(messageSentPopup: on),
+      const Duration(seconds: 3),
+    );
     _toast('Message sent', ToastType.success);
   }
 
-  void setRejectCallAllowed(bool on) => state = state.copyWith(rejectCallAllowed: on);
+  void setRejectCallAllowed(bool on) =>
+      state = state.copyWith(rejectCallAllowed: on);
 
   /// Dev hook: empty clears the art so the note icon shows.
   void setAlbumArt(String url) => state = state.copyWith(albumArt: url);
 
   void endCall() {
     _stopCallTimer();
-    state = state.copyWith(callActive: false, callIncoming: false, callDuration: 0, callMuted: false);
+    state = state.copyWith(
+      callActive: false,
+      callIncoming: false,
+      callDuration: 0,
+      callMuted: false,
+    );
     _toast('Call ended', ToastType.info);
   }
 
@@ -1161,7 +1324,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setCallActive(bool on) {
     if (on) {
       if (state.callerName.isEmpty) simulateIncomingCall();
-      state = state.copyWith(callActive: true, callIncoming: false, callDuration: 0);
+      state = state.copyWith(
+        callActive: true,
+        callIncoming: false,
+        callDuration: 0,
+      );
       _startCallTimer();
     } else {
       endCall();
@@ -1201,9 +1368,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   /// Dev toggle for the trip totals on their own, to check the bar without them.
   void setNavEta(bool on) => state = state.copyWith(
-        navTotalDistance: on ? '7.6 km' : '',
-        navTotalTime: on ? '23 min' : '',
-      );
+    navTotalDistance: on ? '7.6 km' : '',
+    navTotalTime: on ? '23 min' : '',
+  );
 
   void setNavDirection(String direction, {String? distance}) {
     state = state.copyWith(
@@ -1267,7 +1434,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
       _ => DriveMode.eco,
     };
 
-    final accelRate = target > _demoSpeed ? (mode == DriveMode.sport ? 14.0 : 9.0) : 22.0;
+    final accelRate = target > _demoSpeed
+        ? (mode == DriveMode.sport ? 14.0 : 9.0)
+        : 22.0;
     final delta = (target - _demoSpeed).clamp(-accelRate * dt, accelRate * dt);
     _demoSpeed = (_demoSpeed + delta).clamp(0, 115);
     final accel = delta / dt;
@@ -1288,7 +1457,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
     // Motor warms toward 65° while moving and cools back to 41° at rest;
     // the pack drifts between 33° and 37°, warmer in sport.
     final motorTarget = _demoSpeed > 1 ? 65.0 : 41.0;
-    _demoMotorTemp += (motorTarget - _demoMotorTemp) * dt * (_demoSpeed > 1 ? 0.12 : 0.08);
+    _demoMotorTemp +=
+        (motorTarget - _demoMotorTemp) * dt * (_demoSpeed > 1 ? 0.12 : 0.08);
     final batteryTarget = mode == DriveMode.sport ? 37.0 : 33.0;
     _demoBatteryTemp += (batteryTarget - _demoBatteryTemp) * dt * 0.05;
     final speedInt = _demoSpeed.round();
@@ -1301,36 +1471,43 @@ class VehicleNotifier extends Notifier<VehicleData> {
     }
     final energyUsed = state.energyUsed + (power > 0 ? power * dt / 3600 : 0);
 
-    state = _withAutoLights(state.copyWith(
-      speed: speedInt,
-      power: double.parse(power.toStringAsFixed(2)),
-      rpm: (speedInt * 0.311).floor(),
-      torque: (power * 6.8).clamp(0, 58).toDouble(),
-      driveMode: mode,
-      batterySoc: soc,
-      rawBatterySoc: (soc - 0.7).clamp(0, 100),
-      range: _rangeFor(soc, mode),
-      tripMeter: state.tripMeter + dKm,
-      turnLeft: turnLeft,
-      turnRight: turnRight,
-      sideStand: sideStand,
-      vehicleState: _stateFor(speedInt),
-      regenEnergy: state.regenEnergy + (power < 0 ? -power * dt / 3600 : 0),
-      motorTemp: _demoMotorTemp.round(),
-      batteryTemp: _demoBatteryTemp.round(),
-      rideEfficiency: double.parse(_demoEfficiency.toStringAsFixed(1)),
-      energyUsed: energyUsed,
-    ));
+    state = _withAutoLights(
+      state.copyWith(
+        speed: speedInt,
+        power: double.parse(power.toStringAsFixed(2)),
+        rpm: (speedInt * 0.311).floor(),
+        torque: (power * 6.8).clamp(0, 58).toDouble(),
+        driveMode: mode,
+        batterySoc: soc,
+        rawBatterySoc: (soc - 0.7).clamp(0, 100),
+        range: _rangeFor(soc, mode),
+        tripMeter: state.tripMeter + dKm,
+        rideDistanceKm: state.rideDistanceKm + dKm,
+        turnLeft: turnLeft,
+        turnRight: turnRight,
+        sideStand: sideStand,
+        vehicleState: _stateFor(speedInt),
+        regenEnergy: state.regenEnergy + (power < 0 ? -power * dt / 3600 : 0),
+        motorTemp: _demoMotorTemp.round(),
+        batteryTemp: _demoBatteryTemp.round(),
+        rideEfficiency: double.parse(_demoEfficiency.toStringAsFixed(1)),
+        energyUsed: energyUsed,
+      ),
+    );
     state = _derived(state);
   }
 
-  void setMotorTemp(int c) => state = _derived(state.copyWith(motorTemp: c.clamp(0, 200)));
+  void setMotorTemp(int c) =>
+      state = _derived(state.copyWith(motorTemp: c.clamp(0, 200)));
 
-  void setBatteryTemp(int c) => state = state.copyWith(batteryTemp: c.clamp(0, 80));
+  void setBatteryTemp(int c) =>
+      state = state.copyWith(batteryTemp: c.clamp(0, 80));
 
-  void setPduTemp(int c) => state = state.copyWith(pduTemp: c.clamp(0, 130), pduTempSeen: true);
+  void setPduTemp(int c) =>
+      state = state.copyWith(pduTemp: c.clamp(0, 130), pduTempSeen: true);
 
-  void setMcuTemp(int c) => state = state.copyWith(mcuTemp: c.clamp(0, 130), mcuTempSeen: true);
+  void setMcuTemp(int c) =>
+      state = state.copyWith(mcuTemp: c.clamp(0, 130), mcuTempSeen: true);
 }
 
 final demoProvider = NotifierProvider<DemoNotifier, bool>(DemoNotifier.new);

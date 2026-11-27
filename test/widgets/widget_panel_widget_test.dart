@@ -19,7 +19,9 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
     await tester.pump();
-    container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(OpenDashApp)),
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 500));
     v().setLocked(false);
@@ -40,57 +42,109 @@ void main() {
   }
 
   // HHMIS sends rpm / 100; the page shows real rpm.
-  testWidgets('the motor page shows real rpm from the live value', (tester) async {
+  testWidgets('the motor page shows real rpm from the live value', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await swipeLeft(tester);
     expect(tester.widget<Text>(k('rpm-value')).data, '0');
-    // Setting off snaps the panel back to the battery ring.
+    // Starting to ride leaves the selected performance page in place.
     v().setSpeed(100);
     await settle(tester);
-    await swipeLeft(tester);
     expect(container.read(vehicleProvider).rpm, 31);
     expect(tester.widget<Text>(k('rpm-value')).data, '3,100');
     expect(tester.widget<RpmGauge>(find.byType(RpmGauge)).rpm, 3100);
   });
 
-  testWidgets('page 0 is the battery ring, swipes reveal the three widget pages and stop', (tester) async {
+  testWidgets('widget pages wrap in both directions', (tester) async {
     await pumpApp(tester);
     expect(find.byType(WidgetPanel), findsOneWidget);
-    expect(find.descendant(of: find.byType(WidgetPanel), matching: find.byType(BatteryRing)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(WidgetPanel),
+        matching: find.byType(BatteryRing),
+      ),
+      findsOneWidget,
+    );
     expect(k('range-caption'), findsOneWidget);
     expect(container.read(widgetPageProvider), 0);
 
     await swipeLeft(tester);
     expect(container.read(widgetPageProvider), 1);
     expect(find.byType(RpmGauge), findsOneWidget);
-    expect(find.descendant(of: find.byType(WidgetPanel), matching: find.text('Torque')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(WidgetPanel),
+        matching: find.text('Torque'),
+      ),
+      findsOneWidget,
+    );
 
     expect(k('motor-temp'), findsOneWidget);
 
     await swipeLeft(tester);
     expect(container.read(widgetPageProvider), 2);
+    container.read(vehicleProvider.notifier).state = container
+        .read(vehicleProvider)
+        .copyWith(rideDistanceKm: 12.3);
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('trip-this-ride')),
+        matching: find.text('12.3'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('By mode'), findsOneWidget);
     expect(find.text('kWh regen'), findsOneWidget);
     expect(k('mode-bar-hyper'), findsOneWidget);
 
     await swipeLeft(tester);
-    expect(container.read(widgetPageProvider), 2, reason: 'no page beyond trip stats');
+    expect(
+      container.read(widgetPageProvider),
+      0,
+      reason: 'the last page wraps to the battery page',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(WidgetPanel),
+        matching: find.byType(BatteryRing),
+      ),
+      findsOneWidget,
+    );
 
     await tester.fling(find.byType(PageView), const Offset(90, 0), 700);
     await settle(tester);
-    expect(container.read(widgetPageProvider), 1);
+    expect(
+      container.read(widgetPageProvider),
+      2,
+      reason: 'the first page wraps back to trip stats',
+    );
   });
 
-  testWidgets('page resets to the battery ring when the charger is plugged in', (tester) async {
+  testWidgets('page resets to the battery ring when the scooter locks', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await swipeLeft(tester);
     expect(container.read(widgetPageProvider), 1);
     v().setCharging(true);
     await settle(tester);
-    expect(container.read(widgetPageProvider), 0);
+    expect(container.read(widgetPageProvider), 1);
     v().setCharging(false);
     await settle(tester);
-    expect(find.descendant(of: find.byType(WidgetPanel), matching: find.byType(BatteryRing)), findsOneWidget);
+    v().setLocked(true);
+    await tester.pump();
+    expect(container.read(widgetPageProvider), 0);
+    v().setLocked(false);
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(WidgetPanel),
+        matching: find.byType(BatteryRing),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('dots follow the page', (tester) async {
@@ -98,7 +152,11 @@ void main() {
     // The dot visual is an AnimatedContainer inside the tappable
     // GestureDetector, so the dots are tappable.
     AnimatedContainer dot(int i) => tester.widget<AnimatedContainer>(
-        find.descendant(of: k('dot-$i'), matching: find.byType(AnimatedContainer)));
+      find.descendant(
+        of: k('dot-$i'),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
     expect(dot(0).constraints?.maxWidth ?? 10, 10);
     await swipeLeft(tester);
     final active = tester.widget<PageDots>(find.byType(PageDots)).active;
@@ -116,55 +174,72 @@ void main() {
     expect(container.read(widgetPageProvider), 0);
   });
 
-  testWidgets('stopping and setting off again leaves the page where the rider put it; parking resets it', (tester) async {
-    await pumpApp(tester);
-    v().setVehicleState(VehicleState.ready);
-    await settle(tester);
-    await swipeLeft(tester);
-    expect(container.read(widgetPageProvider), 1);
-    for (var i = 0; i < 3; i++) {
-      v().setVehicleState(VehicleState.riding);
-      v().setSpeed(30);
-      await settle(tester);
-      v().setSpeed(0);
+  testWidgets(
+    'stopping, parking, and setting off again leaves the page where the rider put it',
+    (tester) async {
+      await pumpApp(tester);
       v().setVehicleState(VehicleState.ready);
       await settle(tester);
-    }
-    expect(container.read(widgetPageProvider), 1, reason: 'a traffic light is not a screen change');
-    expect(AnalyticsLogger.instance.recent('ui', 'panel_reset'), isEmpty);
-    v().setVehicleState(VehicleState.parked);
-    await settle(tester);
-    expect(container.read(widgetPageProvider), 0);
-    expect((AnalyticsLogger.instance.recent('ui', 'panel_reset').single['data']! as Map)['from'], 1);
-  });
+      await swipeLeft(tester);
+      expect(container.read(widgetPageProvider), 1);
+      for (var i = 0; i < 3; i++) {
+        v().setVehicleState(VehicleState.riding);
+        v().setSpeed(30);
+        await settle(tester);
+        v().setSpeed(0);
+        v().setVehicleState(VehicleState.ready);
+        await settle(tester);
+      }
+      expect(
+        container.read(widgetPageProvider),
+        1,
+        reason: 'a traffic light is not a screen change',
+      );
+      expect(AnalyticsLogger.instance.recent('ui', 'panel_reset'), isEmpty);
+      v().setVehicleState(VehicleState.parked);
+      await settle(tester);
+      expect(container.read(widgetPageProvider), 1);
+      expect(AnalyticsLogger.instance.recent('ui', 'panel_reset'), isEmpty);
+    },
+  );
 
-  testWidgets('every sideways drag on the panel is logged, whether or not it turned the page', (tester) async {
-    await pumpApp(tester);
-    List<Map<Object?, Object?>> attempts() =>
-        [for (final e in AnalyticsLogger.instance.recent('ui', 'swipe_attempt')) e['data']! as Map];
-    // Too short to turn the page.
-    await tester.drag(find.byType(PageView), const Offset(-30, 0));
-    await settle(tester);
-    expect(container.read(widgetPageProvider), 0);
-    expect(attempts().single['target'], 'widget-panel');
-    expect(attempts().single['from'], 0);
-    expect(attempts().single['dx_fraction'], lessThan(0));
-    expect(AnalyticsLogger.instance.recent('ui', 'swipe'), isEmpty);
-    await swipeLeft(tester);
-    expect(container.read(widgetPageProvider), 1);
-    expect(attempts(), hasLength(2));
-    expect(AnalyticsLogger.instance.recent('ui', 'swipe'), hasLength(1));
-    // A tap is not an attempt.
-    await tester.tap(find.byType(PageView));
-    await settle(tester);
-    expect(attempts(), hasLength(2));
-  });
+  testWidgets(
+    'every sideways drag on the panel is logged, whether or not it turned the page',
+    (tester) async {
+      await pumpApp(tester);
+      List<Map<Object?, Object?>> attempts() => [
+        for (final e in AnalyticsLogger.instance.recent('ui', 'swipe_attempt'))
+          e['data']! as Map,
+      ];
+      // Too short to turn the page.
+      await tester.drag(find.byType(PageView), const Offset(-30, 0));
+      await settle(tester);
+      expect(container.read(widgetPageProvider), 0);
+      expect(attempts().single['target'], 'widget-panel');
+      expect(attempts().single['from'], 0);
+      expect(attempts().single['dx_fraction'], lessThan(0));
+      expect(AnalyticsLogger.instance.recent('ui', 'swipe'), isEmpty);
+      await swipeLeft(tester);
+      expect(container.read(widgetPageProvider), 1);
+      expect(attempts(), hasLength(2));
+      expect(AnalyticsLogger.instance.recent('ui', 'swipe'), hasLength(1));
+      // A tap is not an attempt.
+      await tester.tap(find.byType(PageView));
+      await settle(tester);
+      expect(attempts(), hasLength(2));
+    },
+  );
 
-  testWidgets('performance page motor temp reflects the dev sliders', (tester) async {
+  testWidgets('performance page motor temp reflects the dev sliders', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await swipeLeft(tester);
     v().setMotorTemp(90);
     await settle(tester);
-    expect(find.descendant(of: k('motor-temp'), matching: find.text('90')), findsOneWidget);
+    expect(
+      find.descendant(of: k('motor-temp'), matching: find.text('90')),
+      findsOneWidget,
+    );
   });
 }

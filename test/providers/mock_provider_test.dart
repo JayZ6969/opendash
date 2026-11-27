@@ -55,32 +55,43 @@ void main() {
     expect(read().driveMode, DriveMode.eco);
     notifier.setSpeed(30);
     notifier.selectDriveMode(DriveMode.hyper);
-    expect(read().driveMode, DriveMode.eco, reason: 'a bumped row mid-corner must not change throttle response');
+    expect(
+      read().driveMode,
+      DriveMode.eco,
+      reason: 'a bumped row mid-corner must not change throttle response',
+    );
     notifier.setSpeed(0);
     notifier.selectDriveMode(DriveMode.hyper);
     expect(read().driveMode, DriveMode.hyper);
   });
 
-  test('indicator taps within 150 ms coalesce; the next window toggles again', () {
-    fakeAsync((async) {
-      final c = ProviderContainer();
-      final n = c.read(vehicleProvider.notifier);
-      n.toggleLeftIndicator();
-      n.toggleLeftIndicator();
-      expect(c.read(vehicleProvider).turnLeft, isTrue, reason: 'the bounce does not cancel the first tap');
-      async.elapse(VehicleNotifier.indicatorThrottle);
-      n.toggleLeftIndicator();
-      expect(c.read(vehicleProvider).turnLeft, isFalse);
-      n.toggleHazard();
-      n.toggleHazard();
-      expect(n.hazardOn, isTrue);
-      n.toggleRightIndicator();
-      n.toggleRightIndicator();
-      expect(c.read(vehicleProvider).turnRight, isTrue);
-      expect(c.read(vehicleProvider).turnLeft, isFalse);
-      c.dispose();
-    });
-  });
+  test(
+    'indicator taps within 150 ms coalesce; the next window toggles again',
+    () {
+      fakeAsync((async) {
+        final c = ProviderContainer();
+        final n = c.read(vehicleProvider.notifier);
+        n.toggleLeftIndicator();
+        n.toggleLeftIndicator();
+        expect(
+          c.read(vehicleProvider).turnLeft,
+          isTrue,
+          reason: 'the bounce does not cancel the first tap',
+        );
+        async.elapse(VehicleNotifier.indicatorThrottle);
+        n.toggleLeftIndicator();
+        expect(c.read(vehicleProvider).turnLeft, isFalse);
+        n.toggleHazard();
+        n.toggleHazard();
+        expect(n.hazardOn, isTrue);
+        n.toggleRightIndicator();
+        n.toggleRightIndicator();
+        expect(c.read(vehicleProvider).turnRight, isTrue);
+        expect(c.read(vehicleProvider).turnLeft, isFalse);
+        c.dispose();
+      });
+    },
+  );
 
   test('moving sets riding state, stopping returns to ready', () {
     notifier.setSpeed(30);
@@ -154,8 +165,13 @@ void main() {
     }
     expect(read().speed, greaterThan(0));
     expect(read().tripMeter, greaterThan(0));
-    expect(read().batterySoc, inInclusiveRange(78, 82),
-        reason: 'ten simulated seconds should cost well under a percent per second');
+    expect(read().rideDistanceKm, greaterThan(0));
+    expect(
+      read().batterySoc,
+      inInclusiveRange(78, 82),
+      reason:
+          'ten simulated seconds should cost well under a percent per second',
+    );
     container.read(demoProvider.notifier).set(false);
     expect(container.read(demoProvider), isFalse);
   });
