@@ -20,6 +20,8 @@ import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'settings_state.dart';
 import 'toast_state.dart';
+import 'usage_ping.dart';
+import 'scooter_capabilities.dart';
 
 /// Where OpenDash's own update stands.
 enum OtaStatus { upToDate, available, downloading, ready, installing, failed }
@@ -52,16 +54,28 @@ class OtaRelease {
   final String published;
 
   Map<String, Object?> toJson() => {
-        'version': version, 'build': build, 'sha256': sha256, 'apk_url': apkUrl,
-        'min_build': minBuild, 'size': size, 'notes': notes, 'url': url, 'published': published,
-      };
+    'version': version,
+    'build': build,
+    'sha256': sha256,
+    'apk_url': apkUrl,
+    'min_build': minBuild,
+    'size': size,
+    'notes': notes,
+    'url': url,
+    'published': published,
+  };
 
   static OtaRelease? fromJson(Object? m) {
     if (m is! Map) return null;
     final build = m['build'];
     final sha = m['sha256'];
     final apk = m['apk_url'];
-    if (build is! int || sha is! String || sha.length < 6 || apk is! String || apk.isEmpty) return null;
+    if (build is! int ||
+        sha is! String ||
+        sha.length < 6 ||
+        apk is! String ||
+        apk.isEmpty)
+      return null;
     return OtaRelease(
       version: m['version'] is String ? m['version'] as String : '',
       build: build,
@@ -163,20 +177,19 @@ class OtaData {
     int? skippedBuild,
     int? pendingBuild,
     bool? unreachable,
-  }) =>
-      OtaData(
-        status: status ?? this.status,
-        release: release != null ? release() : this.release,
-        progress: progress ?? this.progress,
-        error: error ?? this.error,
-        auto: auto ?? this.auto,
-        checking: checking ?? this.checking,
-        checkedAtMs: checkedAtMs != null ? checkedAtMs() : this.checkedAtMs,
-        seenBuild: seenBuild ?? this.seenBuild,
-        skippedBuild: skippedBuild ?? this.skippedBuild,
-        pendingBuild: pendingBuild ?? this.pendingBuild,
-        unreachable: unreachable ?? this.unreachable,
-      );
+  }) => OtaData(
+    status: status ?? this.status,
+    release: release != null ? release() : this.release,
+    progress: progress ?? this.progress,
+    error: error ?? this.error,
+    auto: auto ?? this.auto,
+    checking: checking ?? this.checking,
+    checkedAtMs: checkedAtMs != null ? checkedAtMs() : this.checkedAtMs,
+    seenBuild: seenBuild ?? this.seenBuild,
+    skippedBuild: skippedBuild ?? this.skippedBuild,
+    pendingBuild: pendingBuild ?? this.pendingBuild,
+    unreachable: unreachable ?? this.unreachable,
+  );
 }
 
 final otaProvider = NotifierProvider<OtaNotifier, OtaData>(OtaNotifier.new);
@@ -251,7 +264,9 @@ class OtaNotifier extends Notifier<OtaData> {
     final checked = PrefsService.getInt(PrefsKeys.updateCheckedAt, 0);
     OtaRelease? found;
     try {
-      found = OtaRelease.fromJson(jsonDecode(PrefsService.getString(PrefsKeys.updateFound, 'null')));
+      found = OtaRelease.fromJson(
+        jsonDecode(PrefsService.getString(PrefsKeys.updateFound, 'null')),
+      );
     } on FormatException {
       found = null;
     }
@@ -262,6 +277,17 @@ class OtaNotifier extends Notifier<OtaData> {
         _autoTimer = Timer(wifiSettle, () => check(auto: true));
       }
     });
+    ref.listen(usagePingProvider, (_, _) => _publish());
+    ref.listen(
+      vehicleProvider.select(
+        (v) => (v.vehicleType, v.moveOsVersion, v.hhmisBacked),
+      ),
+      (_, _) => _publish(),
+    );
+    ref.listen(
+      scooterCapabilitiesProvider.select((s) => s.software?.version),
+      (_, _) => _publish(),
+    );
     // Back from Android's installer with the old build still running: it
     // was cancelled there, or it failed.
     ref.listen(ownScreenVisibleProvider, (_, shown) {
@@ -285,8 +311,9 @@ class OtaNotifier extends Notifier<OtaData> {
     );
   }
 
-  void _toast(String message, {bool warning = false}) =>
-      ref.read(toastProvider.notifier).show(message, type: warning ? ToastType.warning : ToastType.info);
+  void _toast(String message, {bool warning = false}) => ref
+      .read(toastProvider.notifier)
+      .show(message, type: warning ? ToastType.warning : ToastType.info);
 
   /// Whether [r] is an update for the build that is installed.
   bool _newer(OtaRelease r) => r.build > _installed && r.minBuild <= _installed;
@@ -305,7 +332,8 @@ class OtaNotifier extends Notifier<OtaData> {
     if (installed is int && installed > 0) _installed = installed;
     // A release found earlier that this build already is, or has passed.
     final found = state.release;
-    if (found != null && !_newer(found) && state.status == OtaStatus.available) _forget();
+    if (found != null && !_newer(found) && state.status == OtaStatus.available)
+      _forget();
     final to = record['to'];
     if (to is! int || to == 0) return;
     final from = record['from'];
@@ -314,10 +342,15 @@ class OtaNotifier extends Notifier<OtaData> {
       logEvent('selfupdate', 'fallback_stock', {'starts': starts});
     }
     if (_installed == to) {
-      if (starts is int && starts > 1) logEvent('selfupdate', 'unconfirmed', {'starts': starts});
+      if (starts is int && starts > 1)
+        logEvent('selfupdate', 'unconfirmed', {'starts': starts});
       state = state.copyWith(pendingBuild: to);
       _confirmTimer = Timer(confirmAfter, () async {
-        logEvent('selfupdate', 'confirmed', {'from': from, 'to': to, 'starts': starts});
+        logEvent('selfupdate', 'confirmed', {
+          'from': from,
+          'to': to,
+          'starts': starts,
+        });
         await _platform.updateRecordClear();
         if (!ref.mounted) return;
         state = state.copyWith(pendingBuild: 0);
@@ -335,7 +368,12 @@ class OtaNotifier extends Notifier<OtaData> {
 
   void _forget() {
     PrefsService.remove(PrefsKeys.updateFound);
-    state = state.copyWith(status: OtaStatus.upToDate, release: () => null, progress: 0, error: '');
+    state = state.copyWith(
+      status: OtaStatus.upToDate,
+      release: () => null,
+      progress: 0,
+      error: '',
+    );
   }
 
   // ---- finding a release -------------------------------------------------
@@ -358,12 +396,17 @@ class OtaNotifier extends Notifier<OtaData> {
       _autoTimer = Timer(autoEvery, () => check(auto: true));
     }
     if (state.checking) return;
-    if (state.status == OtaStatus.downloading || state.status == OtaStatus.installing) return;
+    if (state.status == OtaStatus.downloading ||
+        state.status == OtaStatus.installing)
+      return;
     final v = ref.read(vehicleProvider);
     String? held;
     // A locked scooter is not being ridden, though its data has gone quiet
     // and reads as "may be moving" (once logged as held: riding, locked).
-    final parked = v.locked || (v.provenStopped && (v.vehicleState == VehicleState.parked || v.isCharging));
+    final parked =
+        v.locked ||
+        (v.provenStopped &&
+            (v.vehicleState == VehicleState.parked || v.isCharging));
     if (!TrustedClock.trusted) {
       held = 'clock';
     } else if (!parked || (!v.locked && ref.read(ridingLockoutProvider))) {
@@ -374,7 +417,8 @@ class OtaNotifier extends Notifier<OtaData> {
     } else if (auto) {
       final last = state.checkedAtMs;
       final now = TrustedClock.now().millisecondsSinceEpoch;
-      if (last != null && now >= last && now - last < checkEvery.inMilliseconds) held = 'recent';
+      if (last != null && now >= last && now - last < checkEvery.inMilliseconds)
+        held = 'recent';
     }
     if (auto) {
       // Held for a ride or the clock: asked again sooner than the hour.
@@ -386,14 +430,29 @@ class OtaNotifier extends Notifier<OtaData> {
       _lastHeld = held;
     }
     if (held != null) {
-      logEvent('selfupdate', 'check', {'ok': false, 'status': null, 'newer': false, 'auto': auto, 'held': held});
-      if (!auto) _toast(held == 'clock' ? 'The clock is not set yet. Try again in a minute' : 'Stop before checking for updates', warning: true);
+      logEvent('selfupdate', 'check', {
+        'ok': false,
+        'status': null,
+        'newer': false,
+        'auto': auto,
+        'held': held,
+      });
+      if (!auto)
+        _toast(
+          held == 'clock'
+              ? 'The clock is not set yet. Try again in a minute'
+              : 'Stop before checking for updates',
+          warning: true,
+        );
       return;
     }
     state = state.copyWith(checking: true);
     Map<String, Object?> answer;
     try {
-      answer = await _platform.selfUpdateCheck(releasesRepo, etag: PrefsService.getString(PrefsKeys.updateEtag, ''));
+      answer = await _platform.selfUpdateCheck(
+        releasesRepo,
+        etag: PrefsService.getString(PrefsKeys.updateEtag, ''),
+      );
     } catch (_) {
       answer = const {'status': 0};
     }
@@ -404,32 +463,53 @@ class OtaNotifier extends Notifier<OtaData> {
     if (status == 200) {
       final release = OtaRelease.fromCheck(answer);
       newer = release != null && _newer(release);
-      if (answer['etag'] is String) PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
+      if (answer['etag'] is String)
+        PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
       if (newer) {
-        PrefsService.setString(PrefsKeys.updateFound, jsonEncode(release.toJson()));
+        PrefsService.setString(
+          PrefsKeys.updateFound,
+          jsonEncode(release.toJson()),
+        );
         if (state.release?.build != release.build) {
-          logEvent('selfupdate', 'available', {'version': release.version, 'build': release.build});
+          logEvent('selfupdate', 'available', {
+            'version': release.version,
+            'build': release.build,
+          });
           _path = null;
-          state = state.copyWith(status: OtaStatus.available, release: () => release, progress: 0, error: '');
+          state = state.copyWith(
+            status: OtaStatus.available,
+            release: () => release,
+            progress: 0,
+            error: '',
+          );
         }
       } else if (state.status == OtaStatus.available) {
         _forget();
       }
     }
-    logEvent('selfupdate', 'check', {'ok': answered, 'status': status, 'newer': newer, 'auto': auto});
+    logEvent('selfupdate', 'check', {
+      'ok': answered,
+      'status': status,
+      'newer': newer,
+      'auto': auto,
+    });
     int? at = state.checkedAtMs;
     if (answered) {
       at = TrustedClock.now().millisecondsSinceEpoch;
       PrefsService.setInt(PrefsKeys.updateCheckedAt, at);
     }
-    state = state.copyWith(checking: false, checkedAtMs: () => at, unreachable: !answered);
+    state = state.copyWith(
+      checking: false,
+      checkedAtMs: () => at,
+      unreachable: !answered,
+    );
     if (!auto) {
       _toast(
         !answered
             ? 'Could not reach GitHub'
             : newer
-                ? 'OpenDash ${state.versionName} is available'
-                : 'OpenDash is up to date',
+            ? 'OpenDash ${state.versionName} is available'
+            : 'OpenDash is up to date',
         warning: !answered,
       );
     }
@@ -457,7 +537,13 @@ class OtaNotifier extends Notifier<OtaData> {
   /// OpenDash's answer for the companion app: send updates by itself only
   /// when OpenDash checks by itself. Never read back here.
   void _publish() {
-    final json = jsonEncode({'v': 1, 'auto': state.auto, 'installed': _installed, 'skipped': state.skippedBuild});
+    final json = jsonEncode({
+      'v': 1,
+      'auto': state.auto,
+      'installed': _installed,
+      'skipped': state.skippedBuild,
+      'usage': ref.read(usagePingProvider.notifier).companionConfig(),
+    });
     _platform.companionPublish(json).catchError((_) {});
   }
 
@@ -466,7 +552,9 @@ class OtaNotifier extends Notifier<OtaData> {
   /// checks as a download of its own, on a private copy.
   Future<void> checkIncoming() async {
     if (!ref.mounted || _incomingBusy || state.checking) return;
-    if (state.status == OtaStatus.downloading || state.status == OtaStatus.installing) return;
+    if (state.status == OtaStatus.downloading ||
+        state.status == OtaStatus.installing)
+      return;
     _incomingBusy = true;
     try {
       await _takeIncoming();
@@ -484,7 +572,12 @@ class OtaNotifier extends Notifier<OtaData> {
       final build = m['build'];
       final sha = m['sha256'];
       final apk = m['apk'];
-      if (build is! int || sha is! String || sha.length < 6 || apk is! String || apk.isEmpty) return null;
+      if (build is! int ||
+          sha is! String ||
+          sha.length < 6 ||
+          apk is! String ||
+          apk.isEmpty)
+        return null;
       String text(String k) => m[k] is String ? m[k] as String : '';
       final notes = text('notes');
       return (
@@ -503,7 +596,9 @@ class OtaNotifier extends Notifier<OtaData> {
     }
   }
 
-  bool get _busy => state.status == OtaStatus.downloading || state.status == OtaStatus.installing;
+  bool get _busy =>
+      state.status == OtaStatus.downloading ||
+      state.status == OtaStatus.installing;
 
   Future<void> _takeIncoming() async {
     String? json;
@@ -516,7 +611,10 @@ class OtaNotifier extends Notifier<OtaData> {
     final sent = _incomingRelease(json);
     final release = sent?.release;
     Future<void> drop(String result) async {
-      logEvent('selfupdate', 'incoming', {'result': result, 'build': release?.build});
+      logEvent('selfupdate', 'incoming', {
+        'result': result,
+        'build': release?.build,
+      });
       await _platform.companionIncomingClear();
     }
 
@@ -524,17 +622,22 @@ class OtaNotifier extends Notifier<OtaData> {
     if (release.build <= _installed) return drop('obsolete');
     // The phone sends a skipped build by itself only when it read OpenDash's
     // answer before the skip; the rider's skip stands.
-    if (!sent.manual && release.build == state.skippedBuild) return drop('skipped');
+    if (!sent.manual && release.build == state.skippedBuild)
+      return drop('skipped');
     final current = state.release;
     // Already offered, or a newer one found here: nothing to copy.
-    if (state.status == OtaStatus.ready && (current?.build ?? 0) >= release.build) return;
-    if ((state.status == OtaStatus.available || state.status == OtaStatus.failed) &&
+    if (state.status == OtaStatus.ready &&
+        (current?.build ?? 0) >= release.build)
+      return;
+    if ((state.status == OtaStatus.available ||
+            state.status == OtaStatus.failed) &&
         current != null &&
         current.build > release.build) {
       return drop('older');
     }
     // Android refused this one in this run: copying it in again won't change that.
-    if (state.status == OtaStatus.failed && current?.build == release.build) return;
+    if (state.status == OtaStatus.failed && current?.build == release.build)
+      return;
     final path = await _platform.companionIncomingCopy(release.build);
     if (path == null || !ref.mounted) return;
     if (_busy) {
@@ -549,7 +652,11 @@ class OtaNotifier extends Notifier<OtaData> {
       return;
     }
     if (error != null) {
-      logEvent('selfupdate', 'incoming', {'result': 'rejected', 'build': release.build, ...error.checks});
+      logEvent('selfupdate', 'incoming', {
+        'result': 'rejected',
+        'build': release.build,
+        ...error.checks,
+      });
       await _platform.deleteFile(path);
       await _platform.companionIncomingClear();
       return;
@@ -567,12 +674,24 @@ class OtaNotifier extends Notifier<OtaData> {
     );
     if (unskip) _publish();
     // An earlier build from the phone that this one replaces.
-    if (replaced != null && replaced != path && replaced.contains('opendash-incoming')) await _platform.deleteFile(replaced);
-    final toast = PrefsService.getInt(PrefsKeys.updateIncomingToasted, 0) != release.build && !ref.read(ridingLockoutProvider);
-    logEvent('selfupdate', 'incoming', {'result': 'ready', 'build': release.build, 'toast': toast});
+    if (replaced != null &&
+        replaced != path &&
+        replaced.contains('opendash-incoming'))
+      await _platform.deleteFile(replaced);
+    final toast =
+        PrefsService.getInt(PrefsKeys.updateIncomingToasted, 0) !=
+            release.build &&
+        !ref.read(ridingLockoutProvider);
+    logEvent('selfupdate', 'incoming', {
+      'result': 'ready',
+      'build': release.build,
+      'toast': toast,
+    });
     if (toast) {
       PrefsService.setInt(PrefsKeys.updateIncomingToasted, release.build);
-      _toast('OpenDash ${release.version} is ready to install. Sent from your phone');
+      _toast(
+        'OpenDash ${release.version} is ready to install. Sent from your phone',
+      );
     }
   }
 
@@ -584,18 +703,29 @@ class OtaNotifier extends Notifier<OtaData> {
   /// or failed download starts again from nothing.
   Future<void> startDownload() async {
     final release = state.release;
-    if (release == null || (state.status != OtaStatus.available && state.status != OtaStatus.failed)) return;
-    state = state.copyWith(status: OtaStatus.downloading, progress: 0, error: '');
+    if (release == null ||
+        (state.status != OtaStatus.available &&
+            state.status != OtaStatus.failed))
+      return;
+    state = state.copyWith(
+      status: OtaStatus.downloading,
+      progress: 0,
+      error: '',
+    );
     final started = AnalyticsLogger.instance.monoMicros;
     _progressTimer?.cancel();
     _progressTimer = Timer.periodic(progressEvery, (_) {
       if (state.status != OtaStatus.downloading || release.size <= 0) return;
       final bytes = _platform.downloadProgress(PlatformService.selfUpdateFile);
-      state = state.copyWith(progress: (bytes * 100 ~/ release.size).clamp(0, 99));
+      state = state.copyWith(
+        progress: (bytes * 100 ~/ release.size).clamp(0, 99),
+      );
     });
     String? path;
     try {
-      path = await ref.read(appManagerProvider.notifier).inTurn(() => _platform.selfUpdateDownload(release.apkUrl));
+      path = await ref
+          .read(appManagerProvider.notifier)
+          .inTurn(() => _platform.selfUpdateDownload(release.apkUrl));
     } catch (_) {
       path = null;
     }
@@ -608,11 +738,24 @@ class OtaNotifier extends Notifier<OtaData> {
       return;
     }
     if (path == null) {
-      logEvent('selfupdate', 'download', {'ok': false, 'bytes': 0, 'ms': ms, 'error': 'download'});
-      state = state.copyWith(status: OtaStatus.failed, error: 'The download did not finish');
+      logEvent('selfupdate', 'download', {
+        'ok': false,
+        'bytes': 0,
+        'ms': ms,
+        'error': 'download',
+      });
+      state = state.copyWith(
+        status: OtaStatus.failed,
+        error: 'The download did not finish',
+      );
       return;
     }
-    logEvent('selfupdate', 'download', {'ok': true, 'bytes': release.size, 'ms': ms, 'error': null});
+    logEvent('selfupdate', 'download', {
+      'ok': true,
+      'bytes': release.size,
+      'ms': ms,
+      'error': null,
+    });
     await _verify(release, path);
   }
 
@@ -629,14 +772,23 @@ class OtaNotifier extends Notifier<OtaData> {
   /// deletes the file.
   /// The checks every update file goes through, wherever it came from; null
   /// when it passes.
-  Future<({String text, Map<String, bool> checks})?> _check(OtaRelease release, String path) async {
+  Future<({String text, Map<String, bool> checks})?> _check(
+    OtaRelease release,
+    String path,
+  ) async {
     final sum = await _platform.fileSha256(path);
     final info = await _platform.apkInfo(path);
     final own = await _platform.installedInfo(ownPackage);
     final sha = sum != null && sum.toLowerCase() == release.sha256;
     final pkg = info?.package == ownPackage;
-    final build = info != null && info.versionCode == release.build && info.versionCode > _installed;
-    final sig = info?.signer != null && own?.signer != null && info!.signer == own!.signer;
+    final build =
+        info != null &&
+        info.versionCode == release.build &&
+        info.versionCode > _installed;
+    final sig =
+        info?.signer != null &&
+        own?.signer != null &&
+        info!.signer == own!.signer;
     final checks = {'sha': sha, 'pkg': pkg, 'build': build, 'sig': sig};
     if (sha && pkg && build && sig) return null;
     return (
@@ -644,17 +796,22 @@ class OtaNotifier extends Notifier<OtaData> {
       text: !sha
           ? 'The download does not match the release'
           : !pkg
-              ? 'The file is not OpenDash'
-              : !build
-                  ? 'The file is not the version the release names'
-                  : 'The file is not signed by OpenDash\'s key',
+          ? 'The file is not OpenDash'
+          : !build
+          ? 'The file is not the version the release names'
+          : 'The file is not signed by OpenDash\'s key',
     );
   }
 
   Future<void> _verify(OtaRelease release, String path) async {
     final error = await _check(release, path);
     if (!ref.mounted) return;
-    logEvent('selfupdate', 'verify', error?.checks ?? const {'sha': true, 'pkg': true, 'build': true, 'sig': true});
+    logEvent(
+      'selfupdate',
+      'verify',
+      error?.checks ??
+          const {'sha': true, 'pkg': true, 'build': true, 'sig': true},
+    );
     if (error == null) {
       _path = path;
       state = state.copyWith(status: OtaStatus.ready, progress: 100);
@@ -663,7 +820,11 @@ class OtaNotifier extends Notifier<OtaData> {
     await _platform.deleteFile(path);
     if (!ref.mounted) return;
     _path = null;
-    state = state.copyWith(status: OtaStatus.failed, progress: 0, error: error.text);
+    state = state.copyWith(
+      status: OtaStatus.failed,
+      progress: 0,
+      error: error.text,
+    );
   }
 
   // ---- install -----------------------------------------------------------
@@ -675,7 +836,8 @@ class OtaNotifier extends Notifier<OtaData> {
     final v = ref.read(vehicleProvider);
     if (v.locked) return 'locked';
     if (ref.read(ridingLockoutProvider)) return 'riding';
-    if (!v.provenStopped) return v.speed > 0 ? 'moving' : (v.speedUntrustedReason ?? 'untrusted');
+    if (!v.provenStopped)
+      return v.speed > 0 ? 'moving' : (v.speedUntrustedReason ?? 'untrusted');
     if (v.vehicleState != VehicleState.parked) return 'not_parked';
     if (v.hyperCharging) return 'fast_charging';
     if (v.callActive) return 'call';
@@ -684,29 +846,34 @@ class OtaNotifier extends Notifier<OtaData> {
   }
 
   static String refusalText(String reason) => switch (reason) {
-        'locked' => 'Unlock the scooter first',
-        'not_parked' => 'Put the scooter in Park first',
-        'moving' || 'riding' => 'Stop and park before installing',
-        'fast_charging' => 'Wait for the fast charge to finish',
-        'call' => 'Finish the call first',
-        _ => 'Can\'t confirm the scooter is stopped',
-      };
+    'locked' => 'Unlock the scooter first',
+    'not_parked' => 'Put the scooter in Park first',
+    'moving' || 'riding' => 'Stop and park before installing',
+    'fast_charging' => 'Wait for the fast charge to finish',
+    'call' => 'Finish the call first',
+    _ => 'Can\'t confirm the scooter is stopped',
+  };
 
   /// "Install": the conditions, the passcode, the "Install apps" access,
   /// then Android's installer.
   void startInstall() {
     final release = state.release;
     final path = _path;
-    if (state.status != OtaStatus.ready || release == null || path == null) return;
+    if (state.status != OtaStatus.ready || release == null || path == null)
+      return;
     final refusal = installRefusal();
     if (refusal != null) {
       logEvent('selfupdate', 'refused', {'reason': refusal});
       _toast(refusalText(refusal), warning: true);
       return;
     }
-    ref.read(passcodeGateProvider.notifier).request(
+    ref
+        .read(passcodeGateProvider.notifier)
+        .request(
           purpose: 'Enter passcode to install the update',
-          onSuccess: () => ref.read(accessProvider.notifier).ask(
+          onSuccess: () => ref
+              .read(accessProvider.notifier)
+              .ask(
                 title: 'Before OpenDash is updated',
                 scope: 'opendash',
                 accesses: const [Access.install],
@@ -724,9 +891,15 @@ class OtaNotifier extends Notifier<OtaData> {
       _toast(refusalText(refusal), warning: true);
       return;
     }
-    logEvent('selfupdate', 'install_start', {'from': _installed, 'to': release.build});
+    logEvent('selfupdate', 'install_start', {
+      'from': _installed,
+      'to': release.build,
+    });
     await AnalyticsLogger.instance.flush();
-    state = state.copyWith(status: OtaStatus.installing, pendingBuild: release.build);
+    state = state.copyWith(
+      status: OtaStatus.installing,
+      pendingBuild: release.build,
+    );
     final error = await _platform.selfUpdateInstall(path, release.build);
     if (!ref.mounted) return;
     if (error == null) {
@@ -744,10 +917,17 @@ class OtaNotifier extends Notifier<OtaData> {
       });
       return;
     }
-    logEvent('selfupdate', 'install_result', {'status': 'refused', 'message': error});
+    logEvent('selfupdate', 'install_result', {
+      'status': 'refused',
+      'message': error,
+    });
     await _platform.updateRecordClear();
     if (!ref.mounted) return;
-    state = state.copyWith(status: OtaStatus.failed, pendingBuild: 0, error: 'Android did not take the update');
+    state = state.copyWith(
+      status: OtaStatus.failed,
+      pendingBuild: 0,
+      error: 'Android did not take the update',
+    );
   }
 
   /// The installer has answered and this build is still the one running.
@@ -757,7 +937,10 @@ class OtaNotifier extends Notifier<OtaData> {
     final status = record['status'];
     if (status == null) return;
     _answerTimer?.cancel();
-    logEvent('selfupdate', 'install_result', {'status': status, 'message': record['message']});
+    logEvent('selfupdate', 'install_result', {
+      'status': status,
+      'message': record['message'],
+    });
     await _platform.updateRecordClear();
     if (!ref.mounted) return;
     final cancelled = status == installerAborted;
@@ -776,7 +959,9 @@ class OtaNotifier extends Notifier<OtaData> {
   }
 }
 
-final otaScreenOpenProvider = NotifierProvider<OtaScreenOpen, bool>(OtaScreenOpen.new);
+final otaScreenOpenProvider = NotifierProvider<OtaScreenOpen, bool>(
+  OtaScreenOpen.new,
+);
 
 /// Same overlay rules as settings, except nothing closes the screen while
 /// the update is with Android's installer.

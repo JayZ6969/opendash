@@ -26,6 +26,20 @@ object CompanionInbox {
 
     private fun incoming(context: Context): File? = root(context)?.let { File(it, "incoming") }
 
+    private fun usagePendingFile(context: Context): File? = root(context)?.let { File(it, "usage-pending.json") }
+
+    fun usagePending(context: Context): String? = try {
+        usagePendingFile(context)?.takeIf { it.isFile && it.length() <= MAX_RELEASE_BYTES }?.readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    fun usagePendingClear(context: Context): Boolean = try {
+        usagePendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
     private fun apkNamed(json: String): String? = Regex("\"apk\"\\s*:\\s*\"([^\"/]+)\"").find(json)?.groupValues?.get(1)
 
     /// The release file the companion left, or null while there is none or

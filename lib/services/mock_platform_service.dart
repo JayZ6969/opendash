@@ -125,8 +125,6 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
-
-
   @override
   Future<bool> bringToFront() async {
     broughtToFront++;
@@ -145,7 +143,12 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Future<String?> downloadFile(String url, String filename, {String version = '', String asset = ''}) async {
+  Future<String?> downloadFile(
+    String url,
+    String filename, {
+    String version = '',
+    String asset = '',
+  }) async {
     downloads++;
     downloadedVersions.add(version);
     downloadedAssets.add(asset);
@@ -157,7 +160,8 @@ class MockPlatformService implements PlatformService {
   final cancelledDownloads = <String>{};
 
   @override
-  Future<void> cancelDownload(String filename) async => cancelledDownloads.add(filename);
+  Future<void> cancelDownload(String filename) async =>
+      cancelledDownloads.add(filename);
 
   /// What GitHub would answer, by release URL; nothing is "newer" until a
   /// test or the dev panel says so.
@@ -173,12 +177,18 @@ class MockPlatformService implements PlatformService {
   /// Unless a test says otherwise, the newest release is the one that is
   /// installed (or "mock" when nothing is), so nothing looks out of date.
   @override
-  Future<({String version, String asset})?> latestRelease(String url, {String asset = ''}) async {
+  Future<({String version, String asset})?> latestRelease(
+    String url, {
+    String asset = '',
+  }) async {
     if (releasesUnreachable) return null;
     final set = latest[url];
     if (set != null) return set;
     final app = appCatalog.where((a) => a.releaseUrl == url).firstOrNull;
-    return (version: installedInfos[app?.package]?.versionName ?? 'mock', asset: 'mock.apk');
+    return (
+      version: installedInfos[app?.package]?.versionName ?? 'mock',
+      asset: 'mock.apk',
+    );
   }
 
   /// Unless a test says otherwise, a catalog app's download is that app,
@@ -187,23 +197,43 @@ class MockPlatformService implements PlatformService {
   Future<ApkInfo?> apkInfo(String filePath) async {
     if (apkUnreadable) return null;
     if (filePath == updatePath) {
-      final build = downloadedBuild ?? (RegExp(r'"build": (\d+)').firstMatch('${release?['release']}')?.group(1));
-      return ApkInfo(package: downloadedPackage, versionCode: int.tryParse('$build') ?? 0, versionName: 'mock', signer: downloadedSigner);
+      final build =
+          downloadedBuild ??
+          (RegExp(r'"build": (\d+)')
+              .firstMatch('${release?['release']}')
+              ?.group(1));
+      return ApkInfo(
+        package: downloadedPackage,
+        versionCode: int.tryParse('$build') ?? 0,
+        versionName: 'mock',
+        signer: downloadedSigner,
+      );
     }
     final set = apkInfos[filePath];
     if (set != null) return set;
     final name = filePath.split('/').last;
     for (final app in appCatalog) {
       if (name == '${app.id}.apk' || name == '${app.id}-update.apk') {
-        return ApkInfo(package: app.package, versionCode: 1, versionName: 'mock', signer: signerOverride ?? app.signer);
+        return ApkInfo(
+          package: app.package,
+          versionCode: 1,
+          versionName: 'mock',
+          signer: signerOverride ?? app.signer,
+        );
       }
     }
     return null;
   }
 
   @override
-  Future<ApkInfo?> installedInfo(String packageName) async => packageName == ownPackage
-      ? ApkInfo(package: ownPackage, versionCode: installedBuild, versionName: 'mock', signer: ownSigner)
+  Future<ApkInfo?> installedInfo(String packageName) async =>
+      packageName == ownPackage
+      ? ApkInfo(
+          package: ownPackage,
+          versionCode: installedBuild,
+          versionName: 'mock',
+          signer: ownSigner,
+        )
       : installedInfos[packageName];
 
   /// The version asked for by each download, in order.
@@ -232,9 +262,32 @@ class MockPlatformService implements PlatformService {
       'mtu': 1500,
       'cloudflare': {'ok': true, 'addresses': 2, 'took_ms': 120, 'dot': true},
       'hosts': [
-        {'host': 'api.github.com', 'stage': 'done', 'dns_ms': 41, 'addresses': 1, 'v6': 0, 'connect_ms': 38, 'status': 200, 'https_ms': 310},
-        {'host': 'github.com', 'stage': 'https', 'dns_ms': 12, 'addresses': 1, 'v6': 0, 'connect_ms': 35, 'error': 'SocketTimeoutException: timeout', 'failed_ms': 8003},
-        {'host': 'release-assets.githubusercontent.com', 'stage': 'dns', 'error': 'UnknownHostException', 'failed_ms': 5020},
+        {
+          'host': 'api.github.com',
+          'stage': 'done',
+          'dns_ms': 41,
+          'addresses': 1,
+          'v6': 0,
+          'connect_ms': 38,
+          'status': 200,
+          'https_ms': 310,
+        },
+        {
+          'host': 'github.com',
+          'stage': 'https',
+          'dns_ms': 12,
+          'addresses': 1,
+          'v6': 0,
+          'connect_ms': 35,
+          'error': 'SocketTimeoutException: timeout',
+          'failed_ms': 8003,
+        },
+        {
+          'host': 'release-assets.githubusercontent.com',
+          'stage': 'dns',
+          'error': 'UnknownHostException',
+          'failed_ms': 5020,
+        },
       ],
     },
   ];
@@ -246,7 +299,9 @@ class MockPlatformService implements PlatformService {
   OtaShieldReport otaShield = OtaShieldReport.notRunning;
 
   @override
-  Future<OtaShieldReport> otaShieldStatus({bool serviceWhenRunning = true}) async {
+  Future<OtaShieldReport> otaShieldStatus({
+    bool serviceWhenRunning = true,
+  }) async {
     otaShieldStatusCalls.add(serviceWhenRunning);
     return otaShield;
   }
@@ -270,7 +325,11 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Map<String, String> deviceInfo() => {'model': 'mock', 'release': 'mock', 'abis': abis};
+  Map<String, String> deviceInfo() => {
+    'model': 'mock',
+    'release': 'mock',
+    'abis': abis,
+  };
 
   /// Empty, like a platform that does not say.
   String abis = '';
@@ -300,15 +359,21 @@ class MockPlatformService implements PlatformService {
   final selfInstalls = <(String, int)>[];
   Map<String, Object?> record = {'from': 0, 'to': 0, 'starts': 0};
 
-  static Map<String, Object?> fakeRelease({int build = 120, String version = '0.2.0', int minBuild = 0, String sha = 'c0ffee'}) => {
-        'tag': 'v$version',
-        'notes': 'A simulated release.\nNothing real is downloaded.',
-        'url': 'https://github.com/owner/repo/releases/tag/v$version',
-        'published': '2026-11-16T10:00:00Z',
-        'release': '{"version": "$version", "build": $build, "apk": "opendash-$version.apk", "sha256": "$sha", "git_sha": "abc1234", "min_build": $minBuild}',
-        'apk_url': 'https://example.invalid/opendash-$version.apk',
-        'apk_size': 24000000,
-      };
+  static Map<String, Object?> fakeRelease({
+    int build = 120,
+    String version = '0.2.0',
+    int minBuild = 0,
+    String sha = 'c0ffee',
+  }) => {
+    'tag': 'v$version',
+    'notes': 'A simulated release.\nNothing real is downloaded.',
+    'url': 'https://github.com/owner/repo/releases/tag/v$version',
+    'published': '2026-11-16T10:00:00Z',
+    'release':
+        '{"version": "$version", "build": $build, "apk": "opendash-$version.apk", "sha256": "$sha", "git_sha": "abc1234", "min_build": $minBuild}',
+    'apk_url': 'https://example.invalid/opendash-$version.apk',
+    'apk_size': 24000000,
+  };
 
   final usagePings = <String>[];
   int usagePingStatus = 204;
@@ -320,9 +385,15 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag}) async {
+  Future<Map<String, Object?>> selfUpdateCheck(
+    String repo, {
+    String? etag,
+  }) async {
     checks.add(etag);
-    if (checkStatus != 200 || release == null) return {'status': release == null && checkStatus == 200 ? 404 : checkStatus};
+    if (checkStatus != 200 || release == null)
+      return {
+        'status': release == null && checkStatus == 200 ? 404 : checkStatus,
+      };
     return {'status': 200, 'etag': 'W/"mock"', ...release!};
   }
 
@@ -353,11 +424,18 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Map<String, Object?> updateRecord() => {...record, 'installed': installedBuild};
+  Map<String, Object?> updateRecord() => {
+    ...record,
+    'installed': installedBuild,
+  };
 
   @override
   Future<void> updateRecordClear({bool resultOnly = false}) async {
-    record = resultOnly ? ({...record}..remove('status')..remove('message')) : {'from': 0, 'to': 0, 'starts': 0};
+    record = resultOnly
+        ? ({...record}
+            ..remove('status')
+            ..remove('message'))
+        : {'from': 0, 'to': 0, 'starts': 0};
   }
 
   /// What OpenDash wrote for the companion app, in order.
@@ -366,9 +444,12 @@ class MockPlatformService implements PlatformService {
   /// The release file the companion app left, and how often its APK was
   /// copied out.
   String? incoming;
-  static String incomingCopyPathFor(int build) => '/cache/apks/opendash-incoming-$build.apk';
+  static String incomingCopyPathFor(int build) =>
+      '/cache/apks/opendash-incoming-$build.apk';
   int incomingCopies = 0;
   int incomingCleared = 0;
+  String? usagePending;
+  int usagePendingCleared = 0;
 
   @override
   Future<void> companionPublish(String json) async => published.add(json);
@@ -387,5 +468,14 @@ class MockPlatformService implements PlatformService {
   Future<void> companionIncomingClear() async {
     incomingCleared++;
     incoming = null;
+  }
+
+  @override
+  Future<String?> companionUsagePending() async => usagePending;
+
+  @override
+  Future<void> companionUsagePendingClear() async {
+    usagePendingCleared++;
+    usagePending = null;
   }
 }

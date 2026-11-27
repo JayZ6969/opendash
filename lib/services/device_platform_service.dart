@@ -29,25 +29,40 @@ class DevicePlatformService implements PlatformService {
   /// A read Kotlin answers directly, with no channel and no Future. Looked
   /// up on first use, not at start: before `main()` the direct link is not
   /// up. A failure answers [otherwise] and is logged, as `_invoke` does.
-  static T _read<T>(String method, T Function(PlatformReadsApiForNativeInterop reads) call, T otherwise) {
+  static T _read<T>(
+    String method,
+    T Function(PlatformReadsApiForNativeInterop reads) call,
+    T otherwise,
+  ) {
     try {
       final first = _reads == null;
       final started = AnalyticsLogger.instance.monoMicros;
-      final result = call(_reads ??= PlatformReadsApiForNativeInterop.getInstance()!);
+      final result = call(
+        _reads ??= PlatformReadsApiForNativeInterop.getInstance()!,
+      );
       if (first) logEvent('platform', 'direct_ok', {'method': method});
       // A direct read holds the thread that builds frames: one that takes
       // this long does not belong among them.
       final took = AnalyticsLogger.instance.monoMicros - started;
-      if (took >= directSlowMicros) logEvent('platform', 'direct_slow', {'method': method, 'took_ms': took ~/ 1000});
+      if (took >= directSlowMicros)
+        logEvent('platform', 'direct_slow', {
+          'method': method,
+          'took_ms': took ~/ 1000,
+        });
       return result;
     } catch (e) {
-      logEvent('platform', 'error', {'method': method, 'direct': true, 'error': e.toString()});
+      logEvent('platform', 'error', {
+        'method': method,
+        'direct': true,
+        'error': e.toString(),
+      });
       return otherwise;
     }
   }
 
   @override
-  bool isInstalled(String packageName) => _read('isInstalled', (r) => r.isInstalled(packageName), false);
+  bool isInstalled(String packageName) =>
+      _read('isInstalled', (r) => r.isInstalled(packageName), false);
 
   @override
   Future<bool> launchApp(String packageName) async {
@@ -62,7 +77,8 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
-  bool isDefaultHome() => _read('isDefaultHome', (r) => r.isDefaultHome(), false);
+  bool isDefaultHome() =>
+      _read('isDefaultHome', (r) => r.isDefaultHome(), false);
 
   @override
   Future<bool> installApk(String filePath) async {
@@ -71,48 +87,59 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
-  bool canInstallApks() => _read('canInstallApks', (r) => r.canInstallApks(), false);
+  bool canInstallApks() =>
+      _read('canInstallApks', (r) => r.canInstallApks(), false);
 
   @override
   Future<bool> openInstallPermissionSettings() async =>
       await _invoke<bool>('openInstallPermissionSettings') ?? false;
 
   @override
-  bool canDrawOverlays() => _read('canDrawOverlays', (r) => r.canDrawOverlays(), false);
+  bool canDrawOverlays() =>
+      _read('canDrawOverlays', (r) => r.canDrawOverlays(), false);
 
   @override
   Future<bool> openOverlayPermissionSettings() async =>
       await _invoke<bool>('openOverlayPermissionSettings') ?? false;
 
   @override
-  Future<bool> openHotspotSettings() async => await _invoke<bool>('openHotspotSettings') ?? false;
+  Future<bool> openHotspotSettings() async =>
+      await _invoke<bool>('openHotspotSettings') ?? false;
 
   @override
-  Future<bool> openWifiPanel() async => await _invoke<bool>('openWifiPanel') ?? false;
+  Future<bool> openWifiPanel() async =>
+      await _invoke<bool>('openWifiPanel') ?? false;
 
   @override
   Future<bool> openNotificationAccessSettings() async =>
       await _invoke<bool>('openNotificationAccessSettings') ?? false;
 
   @override
-  Future<bool> openUsageAccessSettings() async => await _invoke<bool>('openUsageAccessSettings') ?? false;
+  Future<bool> openUsageAccessSettings() async =>
+      await _invoke<bool>('openUsageAccessSettings') ?? false;
 
   @override
-  String? foregroundPackage() => _read('foregroundPackage', (r) => r.foregroundPackage(), null);
+  String? foregroundPackage() =>
+      _read('foregroundPackage', (r) => r.foregroundPackage(), null);
 
   @override
   bool hasUsageAccess() => foregroundPackage() != null;
 
   @override
-  bool hasNotificationAccess() => _read('hasNotificationAccess', (r) => r.hasNotificationAccess(), false);
-
-
-
-  @override
-  Future<bool> bringToFront() async => await _invoke<bool>('bringToFront') ?? false;
+  bool hasNotificationAccess() =>
+      _read('hasNotificationAccess', (r) => r.hasNotificationAccess(), false);
 
   @override
-  Future<String?> downloadFile(String url, String filename, {String version = '', String asset = ''}) async {
+  Future<bool> bringToFront() async =>
+      await _invoke<bool>('bringToFront') ?? false;
+
+  @override
+  Future<String?> downloadFile(
+    String url,
+    String filename, {
+    String version = '',
+    String asset = '',
+  }) async {
     final result = await _invoke<String>('downloadFile', {
       'url': url,
       'filename': filename,
@@ -123,99 +150,151 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
-  Future<void> cancelDownload(String filename) => _invoke<bool>('cancelDownload', filename);
+  Future<void> cancelDownload(String filename) =>
+      _invoke<bool>('cancelDownload', filename);
 
   @override
-  Future<({String version, String asset})?> latestRelease(String url, {String asset = ''}) async {
-    final m = await _invoke<Map<Object?, Object?>>('latestRelease', {'url': url, 'asset': asset});
+  Future<({String version, String asset})?> latestRelease(
+    String url, {
+    String asset = '',
+  }) async {
+    final m = await _invoke<Map<Object?, Object?>>('latestRelease', {
+      'url': url,
+      'asset': asset,
+    });
     final version = m?['version'] as String?;
     final name = m?['asset'] as String?;
-    return version == null || name == null ? null : (version: version, asset: name);
+    return version == null || name == null
+        ? null
+        : (version: version, asset: name);
   }
 
   @override
-  Future<ApkInfo?> apkInfo(String filePath) async =>
-      ApkInfo.fromMap(await _invoke<Map<Object?, Object?>>('apkInfo', filePath));
+  Future<ApkInfo?> apkInfo(String filePath) async => ApkInfo.fromMap(
+    await _invoke<Map<Object?, Object?>>('apkInfo', filePath),
+  );
 
   @override
-  Future<ApkInfo?> installedInfo(String packageName) async =>
-      ApkInfo.fromMap(await _invoke<Map<Object?, Object?>>('installedInfo', packageName));
+  Future<ApkInfo?> installedInfo(String packageName) async => ApkInfo.fromMap(
+    await _invoke<Map<Object?, Object?>>('installedInfo', packageName),
+  );
 
   @override
-  String? externalFilesDir() => _read('externalFilesDir', (r) => r.externalFilesDir(), null);
+  String? externalFilesDir() =>
+      _read('externalFilesDir', (r) => r.externalFilesDir(), null);
 
   @override
-  Future<OtaShieldReport> otaShieldStatus({bool serviceWhenRunning = true}) async =>
-      OtaShieldReport.fromMap(await _invoke<Map<Object?, Object?>>('otaShieldStatus', serviceWhenRunning));
+  Future<OtaShieldReport> otaShieldStatus({
+    bool serviceWhenRunning = true,
+  }) async => OtaShieldReport.fromMap(
+    await _invoke<Map<Object?, Object?>>('otaShieldStatus', serviceWhenRunning),
+  );
 
   @override
-  Future<bool> otaShieldActivate() async => await _invoke<bool>('otaShieldActivate') ?? false;
+  Future<bool> otaShieldActivate() async =>
+      await _invoke<bool>('otaShieldActivate') ?? false;
 
   @override
-  Future<bool> otaShieldDisableFailsafe() async => await _invoke<bool>('otaShieldDisableFailsafe') ?? false;
+  Future<bool> otaShieldDisableFailsafe() async =>
+      await _invoke<bool>('otaShieldDisableFailsafe') ?? false;
 
   @override
   Future<List<Map<String, Object?>>> networkCheck() async {
     final result = await _invoke<List<Object?>>('networkCheck');
-    Map<String, Object?> typed(Object? m) => {for (final e in (m as Map).entries) '${e.key}': e.value};
+    Map<String, Object?> typed(Object? m) => {
+      for (final e in (m as Map).entries) '${e.key}': e.value,
+    };
     return [
       for (final n in result ?? const [])
         {
           ...typed(n),
-          if ((n as Map)['cloudflare'] != null) 'cloudflare': typed(n['cloudflare']),
+          if ((n as Map)['cloudflare'] != null)
+            'cloudflare': typed(n['cloudflare']),
           'hosts': [for (final h in n['hosts'] as List? ?? const []) typed(h)],
         },
     ];
   }
 
-  static Map<String, Object?> _typed(Map<Object?, Object?>? m) => {for (final e in (m ?? const {}).entries) '${e.key}': e.value};
+  static Map<String, Object?> _typed(Map<Object?, Object?>? m) => {
+    for (final e in (m ?? const {}).entries) '${e.key}': e.value,
+  };
 
   @override
-  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag}) async =>
-      _typed(await _invoke<Map<Object?, Object?>>('selfUpdateCheck', {'repo': repo, 'etag': etag}));
+  Future<Map<String, Object?>> selfUpdateCheck(
+    String repo, {
+    String? etag,
+  }) async => _typed(
+    await _invoke<Map<Object?, Object?>>('selfUpdateCheck', {
+      'repo': repo,
+      'etag': etag,
+    }),
+  );
 
   @override
-  Future<int> usagePing(String url, String body) async => await _invoke<int>('usagePing', {'url': url, 'body': body}) ?? 0;
+  Future<int> usagePing(String url, String body) async =>
+      await _invoke<int>('usagePing', {'url': url, 'body': body}) ?? 0;
 
   @override
-  Future<String?> selfUpdateDownload(String url) => _invoke<String>('selfUpdateDownload', url);
+  Future<String?> selfUpdateDownload(String url) =>
+      _invoke<String>('selfUpdateDownload', url);
 
   @override
-  int downloadProgress(String filename) => _read('downloadProgress', (r) => r.downloadProgress(filename), 0);
+  int downloadProgress(String filename) =>
+      _read('downloadProgress', (r) => r.downloadProgress(filename), 0);
 
   @override
-  Future<String?> fileSha256(String filePath) => _invoke<String>('fileSha256', filePath);
+  Future<String?> fileSha256(String filePath) =>
+      _invoke<String>('fileSha256', filePath);
 
   @override
-  Future<bool> deleteFile(String filePath) async => await _invoke<bool>('deleteFile', filePath) ?? false;
+  Future<bool> deleteFile(String filePath) async =>
+      await _invoke<bool>('deleteFile', filePath) ?? false;
 
   @override
   Future<String?> selfUpdateInstall(String filePath, int build) =>
       _invoke<String>('selfUpdateInstall', {'path': filePath, 'build': build});
 
   @override
-  Map<String, Object?> updateRecord() => _read('updateRecord', (r) => r.updateRecord(), const {});
+  Map<String, Object?> updateRecord() =>
+      _read('updateRecord', (r) => r.updateRecord(), const {});
 
   @override
-  Future<void> updateRecordClear({bool resultOnly = false}) => _invoke<bool>('updateRecordClear', resultOnly ? 'result' : 'all');
+  Future<void> updateRecordClear({bool resultOnly = false}) =>
+      _invoke<bool>('updateRecordClear', resultOnly ? 'result' : 'all');
 
   @override
-  Future<void> companionPublish(String json) => _invoke<bool>('companionPublish', json);
+  Future<void> companionPublish(String json) =>
+      _invoke<bool>('companionPublish', json);
 
   @override
-  Future<String?> companionIncomingRelease() => _invoke<String>('companionIncomingRelease');
+  Future<String?> companionIncomingRelease() =>
+      _invoke<String>('companionIncomingRelease');
 
   @override
-  Future<String?> companionIncomingCopy(int build) => _invoke<String>('companionIncomingCopy', build);
+  Future<String?> companionIncomingCopy(int build) =>
+      _invoke<String>('companionIncomingCopy', build);
 
   @override
-  Future<void> companionIncomingClear() => _invoke<bool>('companionIncomingClear');
+  Future<void> companionIncomingClear() =>
+      _invoke<bool>('companionIncomingClear');
+
+  @override
+  Future<String?> companionUsagePending() =>
+      _invoke<String>('companionUsagePending');
+
+  @override
+  Future<void> companionUsagePendingClear() =>
+      _invoke<bool>('companionUsagePendingClear');
 
   @override
   Map<String, String> deviceInfo() {
     final known = _device;
     if (known != null) return known;
-    final read = _read('deviceInfo', (r) => r.deviceInfo(), const <String, String>{});
+    final read = _read(
+      'deviceInfo',
+      (r) => r.deviceInfo(),
+      const <String, String>{},
+    );
     if (read.isNotEmpty) _device = read;
     return read;
   }

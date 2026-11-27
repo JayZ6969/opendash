@@ -11,6 +11,7 @@ import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/build_info.dart';
 import '../services/platform_provider.dart';
+import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 import 'qr_card.dart';
@@ -49,6 +50,8 @@ class UsagePing extends Notifier<bool> {
   Timer? _timer;
   bool _sending = false;
 
+  PlatformService get _platform => ref.read(platformServiceProvider);
+
   @override
   bool build() {
     ref.onDispose(() => _timer?.cancel());
@@ -63,7 +66,30 @@ class UsagePing extends Notifier<bool> {
     state = on;
     PrefsService.setBool(PrefsKeys.usagePing, on);
     _timer?.cancel();
-    if (on) _schedule(firstAfter);
+    if (on) {
+      _schedule(firstAfter);
+    } else {
+      unawaited(_platform.companionUsagePendingClear());
+    }
+  }
+
+  /// The consent and anonymous scooter facts the companion needs to submit
+  /// the first ping from the phone's network after an install.
+  Map<String, Object?> companionConfig() {
+    final device = ref.read(platformServiceProvider).deviceInfo();
+    return {
+      'enabled': state,
+      'counted': PrefsService.getBool(PrefsKeys.usagePingCounted, false),
+      'url': usagePingUrl,
+      'payload': usagePayload(
+        week: '',
+        isNew: true,
+        v: ref.read(vehicleProvider),
+        software: ref.read(scooterCapabilitiesProvider).software,
+        android: device['release'] ?? '',
+        device: device,
+      ),
+    };
   }
 
   void _schedule(Duration after) {
@@ -82,8 +108,12 @@ class UsagePing extends Notifier<bool> {
     // `hhmisBacked` alone is not enough: it is true from the start on any
     // Android device, a phone included. The stock service's version is read
     // from its installed package, which only a head unit has.
-    final stockKnown = ref.read(scooterCapabilitiesProvider).software?.version.isNotEmpty ?? false;
-    if (!TrustedClock.trusted || !ref.read(vehicleProvider).hhmisBacked || !stockKnown) {
+    final stockKnown =
+        ref.read(scooterCapabilitiesProvider).software?.version.isNotEmpty ??
+        false;
+    if (!TrustedClock.trusted ||
+        !ref.read(vehicleProvider).hhmisBacked ||
+        !stockKnown) {
       _schedule(waitAfter);
       return;
     }
@@ -92,23 +122,80 @@ class UsagePing extends Notifier<bool> {
       _schedule(lookAgainAfter);
       return;
     }
+    final pending = await _platform.companionUsagePending();
+    if (!ref.mounted) return;
+    if (pending != null) {
+      var pendingCleared = false;
+      try {
+        final value = jsonDecode(pending);
+        if (value is Map && value['preparing'] == true) {
+          final created = value['created'] is int ? value['created'] as int : 0;
+          final age = TrustedClock.now().millisecondsSinceEpoch - created;
+          if (age >= 0 && age < const Duration(minutes: 10).inMilliseconds) {
+            _schedule(retryAfter);
+            return;
+          }
+        }
+        if (value is Map &&
+            value['body'] is String &&
+            value['week'] is String) {
+          final body = value['body'] as String;
+          final pendingWeek = value['week'] as String;
+          final status = value['accepted'] == true
+              ? 204
+              : await _platform.usagePing(usagePingUrl, body);
+          final ok = (status >= 200 && status < 300) || status == 409;
+          logEvent('usage', 'companion_handoff', {
+            'ok': ok,
+            'status': status,
+            'week': pendingWeek,
+          });
+          if (ok) {
+            PrefsService.setString(PrefsKeys.usagePingWeek, pendingWeek);
+            PrefsService.setBool(PrefsKeys.usagePingCounted, true);
+            await _platform.companionUsagePendingClear();
+            _schedule(lookAgainAfter);
+            return;
+          } else if (status != 400) {
+            _schedule(retryAfter);
+            return;
+          }
+          // A 400 means the server rejected the staged week/proof. It was
+          // not accepted, so discard it and build a fresh scooter-clock ping.
+          await _platform.companionUsagePendingClear();
+          pendingCleared = true;
+        }
+      } on FormatException {
+        // Ignore a damaged handoff and make the regular request below.
+      }
+      if (!pendingCleared) await _platform.companionUsagePendingClear();
+    }
     final counted = PrefsService.getBool(PrefsKeys.usagePingCounted, false);
     final device = ref.read(platformServiceProvider).deviceInfo();
-    final body = jsonEncode(usagePayload(
-      week: week,
-      isNew: !counted,
-      v: ref.read(vehicleProvider),
-      software: ref.read(scooterCapabilitiesProvider).software,
-      android: device['release'] ?? '',
-      device: device,
-    ));
+    final body = jsonEncode(
+      usagePayload(
+        week: week,
+        isNew: !counted,
+        v: ref.read(vehicleProvider),
+        software: ref.read(scooterCapabilitiesProvider).software,
+        android: device['release'] ?? '',
+        device: device,
+      ),
+    );
     _sending = true;
-    final status = await ref.read(platformServiceProvider).usagePing(usagePingUrl, body);
+    final status = await ref
+        .read(platformServiceProvider)
+        .usagePing(usagePingUrl, body);
     _sending = false;
     if (!ref.mounted) return;
     // 409: the server already has this proof, from a send whose answer was lost.
     final ok = (status >= 200 && status < 300) || status == 409;
-    logEvent('usage', 'ping', {'ok': ok, 'status': status, 'week': week, 'new': !counted});
+    logEvent('usage', 'ping', {
+      'ok': ok,
+      'status': status,
+      'week': week,
+      'new': !counted,
+    });
     if (!ok) {
       _schedule(retryAfter);
       return;
@@ -137,7 +224,9 @@ Map<String, Object?> usagePayload({
     'app': appVersion,
     'build': BuildInfo.number ?? 0,
     'gen': generationOf(software?.name ?? '').replaceFirst('Gen ', ''),
-    'model': !known || v.vehicleType == null ? '' : ScooterModel.nameFor(v.vehicleType) ?? 'type ${v.vehicleType}',
+    'model': !known || v.vehicleType == null
+        ? ''
+        : ScooterModel.nameFor(v.vehicleType) ?? 'type ${v.vehicleType}',
     'moveos': known ? v.moveOsVersion : '',
     'stock': software?.version ?? '',
     'android': android,
@@ -146,7 +235,19 @@ Map<String, Object?> usagePayload({
 }
 
 /// The fields [hardwareFacts] adds to the ping.
-const hardwareKeys = ['screen', 'density', 'density_default', 'maker', 'device', 'board', 'soc', 'abi', 'ram_gb', 'fw', 'patch'];
+const hardwareKeys = [
+  'screen',
+  'density',
+  'density_default',
+  'maker',
+  'device',
+  'board',
+  'soc',
+  'abi',
+  'ram_gb',
+  'fw',
+  'patch',
+];
 
 /// The head unit's hardware and firmware, as the Android build reports it:
 /// the same on every unit of one model and firmware, so a different panel,

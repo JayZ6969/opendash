@@ -176,6 +176,14 @@ class PlatformPlugin private constructor(
                 val ok = CompanionInbox.clear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
+            "companionUsagePending" -> Thread {
+                val json = CompanionInbox.usagePending(activity.applicationContext)
+                activity.runOnUiThread { result.success(json) }
+            }.start()
+            "companionUsagePendingClear" -> Thread {
+                val ok = CompanionInbox.usagePendingClear(activity.applicationContext)
+                activity.runOnUiThread { result.success(ok) }
+            }.start()
             "updateRecord" -> result.success(updateRecord())
             "updateRecordClear" -> {
                 if (call.arguments == "result") UpdateRecord.clearResult(activity) else UpdateRecord.clear(activity)

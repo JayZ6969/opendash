@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/ota_shield.dart';
@@ -7,7 +8,12 @@ import 'analytics_logger.dart';
 /// A package's name, version and the SHA-256 of its signing certificate
 /// (null when Android would not say).
 class ApkInfo {
-  const ApkInfo({required this.package, required this.versionCode, required this.versionName, required this.signer});
+  const ApkInfo({
+    required this.package,
+    required this.versionCode,
+    required this.versionName,
+    required this.signer,
+  });
   final String package;
   final int versionCode;
   final String versionName;
@@ -48,6 +54,7 @@ abstract class PlatformService {
   /// buttons).
   bool canDrawOverlays();
   Future<bool> openOverlayPermissionSettings();
+
   /// Android's hotspot page and its notification-access page, opened on top
   /// of the dashboard in our own task so their back arrow returns here.
   Future<bool> openHotspotSettings();
@@ -76,12 +83,20 @@ abstract class PlatformService {
   /// [version] picks the release; without one it is the newest.
   /// [asset] is a pattern for the one APK to take where a release carries
   /// several.
-  Future<String?> downloadFile(String url, String filename, {String version = '', String asset = ''});
+  Future<String?> downloadFile(
+    String url,
+    String filename, {
+    String version = '',
+    String asset = '',
+  });
 
   /// The newest release of a GitHub project and the APK in it that
   /// [downloadFile] would fetch; null when there is none or GitHub cannot be
   /// reached. Downloads nothing.
-  Future<({String version, String asset})?> latestRelease(String url, {String asset = ''});
+  Future<({String version, String asset})?> latestRelease(
+    String url, {
+    String asset = '',
+  });
 
   /// What a downloaded APK, or an installed app, is: the facts an update is
   /// checked on. Null when the file is not an APK or the app is not there.
@@ -89,7 +104,6 @@ abstract class PlatformService {
   Future<void> cancelDownload(String filename);
   Future<ApkInfo?> apkInfo(String filePath);
   Future<ApkInfo?> installedInfo(String packageName);
-
 
   /// The package's external files dir (`Android/data/<pkg>/files`), readable
   /// by `adb pull` without root; null where there is none.
@@ -162,6 +176,12 @@ abstract class PlatformService {
 
   /// Removes what the companion left.
   Future<void> companionIncomingClear();
+
+  /// A proof-bearing usage ping the companion staged before sending it.
+  Future<String?> companionUsagePending();
+
+  /// Removes a usage ping after either app has received an accepted response.
+  Future<void> companionUsagePendingClear();
 }
 
 /// Runs a platform call and logs `platform.call` with its outcome. The
