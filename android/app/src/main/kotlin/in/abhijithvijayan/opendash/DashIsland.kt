@@ -32,7 +32,6 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -318,7 +317,10 @@ object DashIsland {
         private var startY = 0
         private var dragging = false
         private var travelled = 0f
-        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        // Android's 8 dp at the head unit's own density (236), in pixels like
+        // the rest of the island: scaledTouchSlop follows whatever density
+        // the scooter or another app set (one boot came up at 480).
+        private val slop = 12
 
         private fun noise(): Bitmap {
             val size = 64
