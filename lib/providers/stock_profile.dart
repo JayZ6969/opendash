@@ -34,6 +34,10 @@ class StockProfile {
   /// A command this software still lists but does nothing with: a control
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
+
+  /// The command that carries the rider's custom ride mode, which the
+  /// stock dashboard resends at every owner unlock; none before MoveOS 5.
+  String? get customRideCommand => null;
 }
 
 /// MoveOS 5 (service 5.0.2, read from its smali against 4.6.14).
@@ -89,6 +93,9 @@ class MoveOs5Profile extends StockProfile {
       delta['BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS'] = false;
     }
   }
+
+  @override
+  String? get customRideCommand => 'CUSTOM_RIDE_DATA';
 
   /// 5.0.2 dropped the handler, the echo and the profile push of the power
   /// boost toggle (`IClientServiceInterfaceBuilder` case 47 is gone).

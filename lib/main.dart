@@ -261,19 +261,9 @@ void _start() {
   bootMark('runApp_called');
   WidgetsBinding.instance.addPostFrameCallback((_) {
     bootMark('first_frame');
-    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
-    if (view == null) return;
-    final dpr = view.devicePixelRatio;
-    logEvent('ui', 'canvas_insets', {
-      'physical_w': view.physicalSize.width.round(),
-      'physical_h': view.physicalSize.height.round(),
-      'dpr': dpr,
-      'logical_w': (view.physicalSize.width / dpr).round(),
-      'logical_h': (view.physicalSize.height / dpr).round(),
-      'design_w': designSize.width.round(),
-      'design_h': designSize.height.round(),
-    });
+    _logCanvas('first_frame');
   });
+  WidgetsBinding.instance.addObserver(_CanvasMetricsLog());
   // Stock HHMIC may have autostarted alongside us at cold boot. Kill it
   // after a grace window to free its ~635 MB RAM. Verified safe on the
   // scooter: HHMIC is not in HOHS's PROCESS_LIST so this never triggers the
@@ -327,6 +317,52 @@ class OpenDashApp extends StatelessWidget {
 /// canvas and scaled to whatever the window gives us.
 int _lastBlockedTouchMicros = -1;
 
+/// The canvas as Flutter sees it: at the first frame, and again whenever
+/// the display changes. 2026-11-27: a reboot drew the first frame at
+/// density 480, the stock software put 236 back a second later, and the
+/// keypad took no digit for 76 s.
+String? _lastCanvas;
+
+void _logCanvas(String why) {
+  final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+  if (view == null) return;
+  final dpr = view.devicePixelRatio;
+  final data = {
+    'physical_w': view.physicalSize.width.round(),
+    'physical_h': view.physicalSize.height.round(),
+    'dpr': dpr,
+    'logical_w': (view.physicalSize.width / dpr).round(),
+    'logical_h': (view.physicalSize.height / dpr).round(),
+    'design_w': designSize.width.round(),
+    'design_h': designSize.height.round(),
+  };
+  final key = '${data['physical_w']}x${data['physical_h']}@$dpr';
+  if (key == _lastCanvas) return;
+  _lastCanvas = key;
+  logEvent('ui', 'canvas_insets', {...data, 'why': why});
+}
+
+class _CanvasMetricsLog with WidgetsBindingObserver {
+  @override
+  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) => _logCanvas('metrics'));
+}
+
+/// Every touch on the lock screen, so a keypad that "did not respond" can
+/// be told apart from touches landing elsewhere. One inside the keypad
+/// carries no position (it would give the passcode away); one outside
+/// carries a 40 px cell of the design canvas.
+void _logLockTouch(WidgetRef ref, PointerDownEvent e) {
+  if (ref.read(screenStateProvider) != ScreenState.locked) return;
+  final p = e.localPosition;
+  final inPad = LockedScreen.keypadRect.contains(p);
+  logEvent('ui', 'lock_touch', {
+    'in_keypad': inPad,
+    if (!inPad) 'x': (p.dx / 40).floor() * 40,
+    if (!inPad) 'y': (p.dy / 40).floor() * 40,
+    'dpr': WidgetsBinding.instance.platformDispatcher.implicitView?.devicePixelRatio,
+  });
+}
+
 void _logBlockedTouch() {
   final now = AnalyticsLogger.instance.monoMicros;
   if (_lastBlockedTouchMicros >= 0 && now - _lastBlockedTouchMicros < 1000000) return;
@@ -359,7 +395,10 @@ class DesignCanvas extends ConsumerWidget {
               ignoring: touchDisabled,
               child: Listener(
                 behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) => ref.read(vehicleProvider.notifier).markTouched(),
+                onPointerDown: (e) {
+                  ref.read(vehicleProvider.notifier).markTouched();
+                  _logLockTouch(ref, e);
+                },
                 // A drag or hold is still a touch a second later (stock
                 // counts every motion event).
                 onPointerMove: (_) => ref.read(vehicleProvider.notifier).markTouched(),

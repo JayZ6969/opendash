@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/models/vehicle_data.dart';
@@ -75,6 +76,24 @@ void main() {
     expect(container.read(vehicleProvider).locked, isFalse);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(SpeedDial), findsOneWidget);
+  });
+
+  // 2026-11-27: after a reboot the keypad took no digit for 76 s while
+  // touches reached the app; nothing said where they landed.
+  testWidgets('lock-screen touches are logged: none with a position inside the keypad', (tester) async {
+    AnalyticsLogger.instance.resetForTest();
+    await pumpApp(tester);
+    container.read(vehicleProvider.notifier).setLocked(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(key('5'));
+    await tester.pump();
+    await tester.tapAt(tester.getTopLeft(find.byType(LockedScreen)) + const Offset(50, 50));
+    await tester.pump(const Duration(milliseconds: 500));
+    final touches = [for (final e in AnalyticsLogger.instance.recent('ui', 'lock_touch')) e['data'] as Map];
+    expect(touches.where((d) => d['in_keypad'] == true), hasLength(1));
+    expect(touches.firstWhere((d) => d['in_keypad'] == true).containsKey('x'), isFalse);
+    expect(touches.where((d) => d['in_keypad'] == false && d['x'] != null), isNotEmpty);
   });
 
   testWidgets('wrong PIN keeps the lock screen and clears the digits', (tester) async {

@@ -38,6 +38,9 @@ String formatCountdown(Duration d) {
 /// the right. Owns the full 768px: no status bar above it, so the top 88px
 /// stay clear for an alert banner (unlock failed, battery low).
 class LockedScreen extends ConsumerStatefulWidget {
+  /// Where the keypad sits on the design canvas.
+  static const keypadRect = Rect.fromLTWH(960 - Keypad.width / 2, 160, Keypad.width, Keypad.height);
+
   const LockedScreen({super.key, this.now});
   final DateTime? now;
 
@@ -224,8 +227,8 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           ),
         ),
         Positioned(
-          left: 960 - Keypad.width / 2,
-          top: 160,
+          left: LockedScreen.keypadRect.left,
+          top: LockedScreen.keypadRect.top,
           child: Keypad(
             enabled: !pass.lockedOut && pass.lastResult != PasscodeResult.success,
             onDigit: notifier.enterDigit,
