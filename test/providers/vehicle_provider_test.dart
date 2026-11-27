@@ -21,9 +21,9 @@ import 'package:opendash/state/auto_brightness.dart';
 import '../helpers/stock.dart';
 
 class _Harness {
-  _Harness({bool sendOk = true}) {
+  _Harness({bool sendOk = true, String software = 'gen1-moveos4-4.6.14'}) {
     container = ProviderContainer(overrides: [
-      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), 
+      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(software), 
             events: events.stream,
             invoke: (method, args) async {
               // The boot handshake and the 1 Hz touch heartbeat get their
@@ -2144,6 +2144,75 @@ void main() {
       ]);
       expect(h.notifier.acksFeature(RidingFeature.sideStandCutOff), isTrue);
       h.dispose();
+    });
+
+    // 2026-11-27, Gen 1 on 5.0.2: once PROJECT_LOADED reached HHMIS the
+    // handlebar skipped My Mode; stock resends it at every owner unlock.
+    group('custom ride mode (CUSTOM_RIDE_DATA)', () {
+      const replay = {
+        'CUSTOM_RIDE_MODE': 1,
+        'CUSTOM_RIDE_SPEED': 115,
+        'CUSTOM_RIDE_POWER_TORQUE': 100,
+        'CUSTOM_RIDE_THROTTLE_SENSITIVITY': 2,
+        'CUSTOM_RIDE_REGEN_INTENSITY': 3,
+      };
+      List<String> sent(_Harness h) => h.calls.where((c) => c.contains('CUSTOM_RIDE_DATA')).toList();
+
+      test("stock's JSON: strings, stock's order, default always 0", () {
+        expect(
+          AidlVehicleNotifier.customRideJson(const CustomRideMode(enabled: true, topSpeedKmh: 115, powerPercent: 100, throttle: 2, regen: 3)),
+          '{"diyRideModeToggle":"true","topSpeed":"115","powerTorque":"100","throttleSensitivity":"2",'
+          '"regenIntensity":"3","enableCustomRideMode":"1","defaultCustomRideMode":"0"}',
+        );
+        expect(AidlVehicleNotifier.customRideJson(const CustomRideMode(enabled: true, topSpeedKmh: 115)), isNull);
+      });
+
+      test('sent once after an unlock, when the replay is in, and after PROJECT_LOADED has acted', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness(software: 'gen1-moveos5-5.0.2');
+          h.notifier.allowUnchecked();
+          // The scooter streams all the time; a quiet bridge is stale.
+          void stream(Duration d) {
+            for (var t = Duration.zero; t < d; t += const Duration(milliseconds: 500)) {
+              h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+              async.elapse(const Duration(milliseconds: 500));
+            }
+          }
+
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent(replay);
+          stream(const Duration(seconds: 10));
+          expect(sent(h), isEmpty, reason: 'locked');
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          async.flushMicrotasks();
+          expect(h.projectLoaded, 1);
+          h.notifier.onEvent({'CUSTOM_RIDE_MODE': 1, 'CUSTOM_RIDE_SPEED': 115});
+          h.notifier.onEvent(replay);
+          stream(const Duration(seconds: 2));
+          expect(sent(h), isEmpty, reason: 'HHMIS acts on PROJECT_LOADED 3 s late');
+          stream(const Duration(seconds: 3));
+          expect(sent(h), hasLength(1));
+          expect(sent(h).single, contains('"enableCustomRideMode":"1"'));
+          h.notifier.onEvent(replay);
+          stream(const Duration(seconds: 10));
+          expect(sent(h), hasLength(1), reason: 'once per unlock');
+          h.dispose();
+        });
+      });
+
+      test('a build without the command sends nothing', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness();
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          h.notifier.onEvent(replay);
+          async.elapse(const Duration(seconds: 10));
+          expect(sent(h), isEmpty);
+          h.dispose();
+        });
+      });
     });
 
     group('analytics fidelity', () {

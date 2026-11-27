@@ -721,6 +721,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool? _lastTouchSent;
   bool _projectLoadedSent = false;
   int? _projectLoadedAtMicros;
+  int? _projectLoadedSentMicros;
+
+  /// The custom-ride values HHMIS has replayed since the last unlock; null
+  /// when nothing is due ([_customRideAfterUnlock]).
+  Set<String>? _customRideReplayed;
+  Timer? _customRideTimer;
+  static const customRideKeys = {
+    'CUSTOM_RIDE_MODE',
+    'CUSTOM_RIDE_SPEED',
+    'CUSTOM_RIDE_POWER_TORQUE',
+    'CUSTOM_RIDE_THROTTLE_SENSITIVITY',
+    'CUSTOM_RIDE_REGEN_INTENSITY',
+  };
+
+  /// HHMIS acts on PROJECT_LOADED 3 s late (the wake-up, and clearing its
+  /// copy of the last custom ride data); ours goes after that.
+  static const customRideAfterProjectLoaded = Duration(seconds: 4);
   Timer? _parkEchoTimer;
 
   /// BLE pairing prompt auto-declines after
@@ -773,6 +790,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _smartLightTimer?.cancel();
       _staleTimer?.cancel();
       _parkEchoTimer?.cancel();
+      _customRideTimer?.cancel();
       _blePairTimer?.cancel();
       _vacationTimer?.cancel();
       _coldBindParkTimer?.cancel();
@@ -1437,6 +1455,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (unlocked && !(smartMirrorChanged && smartMirror))
       _triggerSmartLight('unlock');
+    _customRideAfterUnlock(delta, unlocked);
     _syncSmartHeadlight();
     for (final MapEntry(key: key, value: feature) in featureAcks.entries) {
       final ok = delta[key];
@@ -2215,10 +2234,66 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _sendProjectLoaded() {
     _projectLoadedSent = true;
     _projectLoadedAtMicros = AnalyticsLogger.instance.monoMicros;
+    _projectLoadedSentMicros = _projectLoadedAtMicros;
     logEvent('hhmis', 'project_loaded_sent', {
       'state': _lastRaw['INT_VEHICLE_STATE'],
     });
     _send('sendVoidCmd', {'cmd': HhmisCmd.projectLoaded});
+  }
+
+  /// Stock 5.x sends the rider's custom ride mode at every owner unlock
+  /// (`SettingsInfoManager.sendCustomRideBasedOnProfile`), from the values
+  /// HHMIS replays then. 2026-11-27, Gen 1 on 5.0.2: once our PROJECT_LOADED
+  /// went out (its HMI_Wakeup_pass), the handlebar skipped My Mode for the
+  /// rest of the day; while it was held, My Mode worked. We send the same
+  /// JSON once the five values have come in after an unlock.
+  void _customRideAfterUnlock(Map<Object?, Object?> delta, bool unlocked) {
+    if (state.locked) {
+      _customRideReplayed = null;
+      _customRideTimer?.cancel();
+      return;
+    }
+    if (unlocked) _customRideReplayed = {};
+    final seen = _customRideReplayed;
+    if (seen == null) return;
+    for (final k in customRideKeys) {
+      if (delta.containsKey(k)) seen.add(k);
+    }
+    if (seen.length < customRideKeys.length) return;
+    _customRideReplayed = null;
+    final loaded = _projectLoadedSentMicros;
+    final wait = loaded == null
+        ? 0
+        : loaded + customRideAfterProjectLoaded.inMicroseconds - AnalyticsLogger.instance.monoMicros;
+    _customRideTimer?.cancel();
+    _customRideTimer = Timer(Duration(microseconds: wait > 0 ? wait : 0), _sendCustomRide);
+  }
+
+  void _sendCustomRide() {
+    final json = customRideJson(state.customRide);
+    if (json == null || state.locked || !state.provenStopped) {
+      logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked});
+      return;
+    }
+    final cmd = profile.customRideCommand;
+    if (cmd == null || !capabilities.sends(cmd)) return;
+    _cmd('sendStringCmd', {'cmd': cmd, 'value': json});
+  }
+
+  /// `HMIServerConnectionSingle.onCustomRideModeUpdate` for the owner: every
+  /// value a string, in stock's order, `defaultCustomRideMode` always "0".
+  static String? customRideJson(CustomRideMode c) {
+    final enabled = c.enabled, speed = c.topSpeedKmh, power = c.powerPercent, throttle = c.throttle, regen = c.regen;
+    if (enabled == null || speed == null || power == null || throttle == null || regen == null) return null;
+    return jsonEncode({
+      'diyRideModeToggle': 'true',
+      'topSpeed': '$speed',
+      'powerTorque': '$power',
+      'throttleSensitivity': '$throttle',
+      'regenIntensity': '$regen',
+      'enableCustomRideMode': enabled ? '1' : '0',
+      'defaultCustomRideMode': '0',
+    });
   }
 
   bool _isProjectLoadedPark(Map<Object?, Object?> delta) {
