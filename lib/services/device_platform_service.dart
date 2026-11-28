@@ -231,8 +231,12 @@ class DevicePlatformService implements PlatformService {
   );
 
   @override
-  Future<int> usagePing(String url, String body) async =>
-      await _invoke<int>('usagePing', {'url': url, 'body': body}) ?? 0;
+  Future<int> usagePing(String url, String ping) async =>
+      await _invoke<int>('usagePing', {'url': url, 'body': ping}) ?? 0;
+
+  @override
+  Future<int> usagePingStaged(String url, String body) async =>
+      await _invoke<int>('usagePingStaged', {'url': url, 'body': body}) ?? 0;
 
   @override
   Future<String?> selfUpdateDownload(String url) =>

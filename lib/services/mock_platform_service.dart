@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'platform_service.dart';
@@ -375,12 +377,23 @@ class MockPlatformService implements PlatformService {
     'apk_size': 24000000,
   };
 
+  /// The pings handed to [usagePing], and every request body as it went to
+  /// the server: as on the device, [usagePing] wraps its ping with a proof
+  /// and [usagePingStaged] posts what it is given untouched.
   final usagePings = <String>[];
+  final usageRequests = <String>[];
   int usagePingStatus = 204;
 
   @override
-  Future<int> usagePing(String url, String body) async {
-    usagePings.add(body);
+  Future<int> usagePing(String url, String ping) async {
+    usagePings.add(ping);
+    usageRequests.add(jsonEncode({'ping': ping, 'n': 0}));
+    return usagePingStatus;
+  }
+
+  @override
+  Future<int> usagePingStaged(String url, String body) async {
+    usageRequests.add(body);
     return usagePingStatus;
   }
 
