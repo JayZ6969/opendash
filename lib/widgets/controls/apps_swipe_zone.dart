@@ -7,6 +7,7 @@ import '../../state/apps_state.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
 import '../../theme/tokens.dart';
+import '../indicators/trip_strip.dart';
 
 /// The dashboard's bottom edge: an upward flick opens Apps, as the bottom
 /// edge opens the app drawer on a phone. Only upward vertical drags are
@@ -18,10 +19,9 @@ import '../../theme/tokens.dart';
 class AppsSwipeZone extends ConsumerWidget {
   const AppsSwipeZone({super.key});
 
-  /// Keep the drag origin tall enough to acquire reliably on 800×480 units.
-  /// This band shares the trip strip; taps pass through unless a vertical drag
-  /// wins the gesture arena.
-  static const height = DashTouch.min;
+  /// The whole trip strip: taps pass through to it, and only an upward drag
+  /// is taken here. The 28 px it used to be was 3 mm of glass.
+  static const height = TripStrip.height;
 
   /// Up, in logical pixels per second.
   static const flick = 200.0;

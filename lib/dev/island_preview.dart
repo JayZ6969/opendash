@@ -63,7 +63,7 @@ class IslandPreview extends ConsumerWidget {
           bottom: 20,
           child: Text(
             'Island preview over a stand-in $background. Drawn by Flutter, not by the head unit.',
-            style: DashText.caption(15, color: const Color(0xFFFFFFFF)).copyWith(
+            style: DashText.caption(18, color: const Color(0xFFFFFFFF)).copyWith(
               shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 6)],
             ),
           ),

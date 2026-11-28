@@ -46,7 +46,7 @@ class EmergencySheet extends ConsumerWidget {
                 children: [
                   Text('Emergency', style: DashText.title(32, color: DashColors.critical)),
                   const SizedBox(height: 6),
-                  Text('If you found this scooter, contact the owner.', style: DashText.caption(17)),
+                  Text('If you found this scooter, contact the owner.', style: DashText.caption(18)),
                   const SizedBox(height: 28),
                   if (owner.isNotEmpty) _Field(key: const ValueKey('emergency-owner'), label: 'Owner', value: owner),
                   if (!live) ...const [

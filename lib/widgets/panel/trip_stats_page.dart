@@ -125,8 +125,8 @@ class TripStatsPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('Today', style: DashText.caption(14)),
-          const SizedBox(height: 10),
+          Text('Today', style: DashText.caption(18)),
+          const SizedBox(height: 6),
           _StatRow(
             key: const ValueKey('trip-this-ride'),
             glyph: TripGlyph.route,
@@ -134,25 +134,25 @@ class TripStatsPage extends ConsumerWidget {
             decimals: 1,
             unit: '${distanceUnit(useMiles)} this ride',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _StatRow(
             glyph: TripGlyph.route,
             value: toDisplayDistance(data.dailyDistance, useMiles).toDouble(),
             unit: distanceUnit(useMiles),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _StatRow(
             glyph: TripGlyph.topSpeed,
             value: toDisplayDistance(data.dailyTopSpeed, useMiles).toDouble(),
             unit: '${speedUnit(useMiles)} top',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _StatRow(
             glyph: TripGlyph.average,
             value: toDisplayDistance(data.dailyAvgSpeed, useMiles).toDouble(),
             unit: '${speedUnit(useMiles)} avg',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _StatRow(
             key: const ValueKey('trip-regen'),
             glyph: TripGlyph.regen,
@@ -161,7 +161,7 @@ class TripStatsPage extends ConsumerWidget {
             decimals: 2,
             unit: 'kWh regen',
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           _StatRow(
             key: const ValueKey('trip-energy'),
             glyph: TripGlyph.energy,
@@ -170,7 +170,7 @@ class TripStatsPage extends ConsumerWidget {
             unit: 'kWh used',
           ),
           if (efficiency > 0) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             _StatRow(
               key: const ValueKey('efficiency'),
               glyph: TripGlyph.energy,
@@ -178,22 +178,23 @@ class TripStatsPage extends ConsumerWidget {
               unit: 'Wh/${distanceUnit(useMiles)} this ride',
             ),
           ],
-          const SizedBox(height: 20),
-          Text('By mode', style: DashText.caption(14)),
+          const SizedBox(height: 14),
+          Text('By mode', style: DashText.caption(18)),
           const SizedBox(height: 8),
           for (final bar in bars)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 key: ValueKey('mode-bar-${bar.key}'),
                 children: [
                   SizedBox(
-                    width: 72,
+                    width: 80,
                     child: Text(
                       bar.label,
-                      style: DashText.mode(bar.color, size: 10),
+                      style: DashText.caption(18, color: bar.color),
                       maxLines: 1,
                       softWrap: false,
+                      overflow: TextOverflow.fade,
                     ),
                   ),
                   Expanded(
@@ -202,17 +203,19 @@ class TripStatsPage extends ConsumerWidget {
                       child: DataBar(
                         fraction: bar.fraction,
                         color: bar.color,
-                        width: 88,
+                        width: 56,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 62,
+                    width: 72,
                     child: Text(
                       '${groupThousands(toDisplayDistanceD(bar.km, useMiles).round())} ${distanceUnit(useMiles)}',
-                      style: DashText.caption(13, color: DashColors.bone),
+                      style: DashText.caption(18, color: DashColors.bone),
                       textAlign: TextAlign.right,
+                      maxLines: 1,
+                      softWrap: false,
                     ),
                   ),
                 ],
@@ -250,13 +253,13 @@ class _StatRow extends StatelessWidget {
         AnimatedValue(
           value: value,
           decimals: decimals,
-          style: DashText.value(30),
+          style: DashText.value(28),
         ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             unit,
-            style: DashText.caption(15),
+            style: DashText.caption(18),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

@@ -81,10 +81,10 @@ void showDiagInfo(BuildContext context, String title, DiagInfo info) {
             children: [
               Text(title, style: DashText.value(18)),
               const SizedBox(height: 10),
-              Text(info.description, style: DashText.caption(15, color: DashColors.bone)),
+              Text(info.description, style: DashText.caption(18, color: DashColors.bone)),
               if (info.range != null) ...[
                 const SizedBox(height: 10),
-                Text(info.range!, style: DashText.caption(14, color: DashColors.eco)),
+                Text(info.range!, style: DashText.caption(18, color: DashColors.eco)),
               ],
             ],
           ),

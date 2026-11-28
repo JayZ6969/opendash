@@ -74,7 +74,7 @@ void main() {
       final label = tester.getRect(find.text('Side stand sensor'));
       final caption = tester.getRect(find.text('Ignores the stand'));
       expect(caption.top - label.bottom, greaterThanOrEqualTo(4));
-      expect(tester.getSize(find.byType(ToggleRow)).height, greaterThanOrEqualTo(DashTouch.min));
+      expect(tester.getSize(find.byType(ToggleRow)).height, greaterThanOrEqualTo(DashTouch.control));
     });
 
     testWidgets('a toggle row without a caption carries no spacer', (tester) async {

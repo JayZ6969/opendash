@@ -1,0 +1,125 @@
+import 'dart:io';
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/providers/mock_provider.dart';
+
+/// The two panels in the install reports: Gen 1 at 1280×768 and density 236,
+/// Gen 2 and 3 at 800×480 and density 165. Both are 7 inch and 5:3.
+const profiles = [
+  DisplayProfile('1280x768', Size(1280, 768), 236),
+  DisplayProfile('800x480', Size(800, 480), 165),
+];
+
+class DisplayProfile {
+  const DisplayProfile(this.name, this.pixels, this.dpi);
+  final String name;
+  final Size pixels;
+  final int dpi;
+}
+
+/// The real typeface: the test font draws every glyph as a square, and no
+/// layout measured with it says anything about the scooter.
+Future<void> loadDashFonts() async {
+  final bytes = File('assets/fonts/Archivo-Variable.ttf').readAsBytesSync();
+  final loader = FontLoader('Archivo')..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+  await loader.load();
+}
+
+class Dash {
+  Dash(this.tester, this.profile, this.container);
+  final WidgetTester tester;
+  final DisplayProfile profile;
+  final ProviderContainer container;
+
+  VehicleNotifier get vehicle => container.read(vehicleProvider.notifier);
+
+  static Future<Dash> boot(WidgetTester tester, DisplayProfile profile) async {
+    tester.view.physicalSize = profile.pixels;
+    tester.view.devicePixelRatio = profile.dpi / 160;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+    await tester.pump();
+    final container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    await tester.pump(const Duration(seconds: 3));
+    final dash = Dash(tester, profile, container);
+    dash.vehicle.setLocked(false);
+    await tester.pump(const Duration(seconds: 6));
+    await dash.settle();
+    return dash;
+  }
+
+  Future<void> settle() async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  /// Design pixels per logical pixel: the canvas is 1280 wide whatever the
+  /// panel is.
+  double get _scale => 1280 / (profile.pixels.width / (profile.dpi / 160));
+
+  /// Where a keyed widget is, in design pixels; null when it is not shown.
+  Rect? rect(String id) {
+    final found = find.byKey(ValueKey(id)).evaluate();
+    if (found.isEmpty) return null;
+    final box = found.first.renderObject;
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty || _hidden(box)) return null;
+    final a = box.localToGlobal(Offset.zero) * _scale;
+    final b = box.localToGlobal(box.size.bottomRight(Offset.zero)) * _scale;
+    return Rect.fromPoints(a, b);
+  }
+
+  static bool _hidden(RenderObject box) {
+    for (RenderObject? o = box; o != null; o = o.parent) {
+      if (o is RenderOpacity && o.opacity == 0) return true;
+      if (o is RenderAnimatedOpacity && o.opacity.value == 0) return true;
+      if (o is RenderOffstage && o.offstage) return true;
+    }
+    return false;
+  }
+
+  /// Every pair of [ids] on screen that share glass.
+  List<String> overlaps(Iterable<String> ids) {
+    final shown = {
+      for (final id in ids)
+        if (rect(id) case final r?) id: r.deflate(0.5),
+    };
+    final keys = shown.keys.toList();
+    return [
+      for (var i = 0; i < keys.length; i++)
+        for (var j = i + 1; j < keys.length; j++)
+          if (shown[keys[i]]!.overlaps(shown[keys[j]]!))
+            '${keys[i]} ${_fmt(shown[keys[i]]!)} over ${keys[j]} ${_fmt(shown[keys[j]]!)}',
+    ];
+  }
+
+  /// Keyed widgets that reach past the canvas.
+  List<String> offCanvas(Iterable<String> ids) => [
+        for (final id in ids)
+          if (rect(id) case final r?)
+            if (r.left < -0.5 || r.top < -0.5 || r.right > 1280.5 || r.bottom > 768.5) '$id ${_fmt(r)}',
+      ];
+
+  /// Shown text drawn smaller than [floor] design pixels.
+  List<String> textUnder(double floor) {
+    final small = <String>{};
+    for (final p in tester.allRenderObjects.whereType<RenderParagraph>()) {
+      if (!p.hasSize || p.size.isEmpty || _hidden(p)) continue;
+      p.text.visitChildren((span) {
+        final size = span.style?.fontSize ?? p.text.style?.fontSize;
+        if (span is TextSpan && (span.text ?? '').trim().isNotEmpty && size != null && size < floor) {
+          small.add('"${span.text}" at $size');
+        }
+        return true;
+      });
+    }
+    return small.toList();
+  }
+
+  static String _fmt(Rect r) => '(${r.left.round()},${r.top.round()} ${r.width.round()}x${r.height.round()})';
+}

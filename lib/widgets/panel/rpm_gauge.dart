@@ -85,7 +85,7 @@ class _TrackPainter extends CustomPainter {
       );
       if (isMajor) {
         final tp = TextPainter(
-          text: TextSpan(text: '${v ~/ 1000}', style: DashText.scale.copyWith(fontSize: 14)),
+          text: TextSpan(text: '${v ~/ 1000}', style: DashText.scale.copyWith(fontSize: 18)),
           textDirection: TextDirection.ltr,
         )..layout();
         final p = onArc(c, r + 24, a);

@@ -64,7 +64,7 @@ void main() {
     expect(chip.height, greaterThanOrEqualTo(56), reason: 'the minimum touch target');
     expect(popup.overlaps(boot), isFalse);
     expect(popup.overlaps(chip), isFalse);
-    expect(volumeSlider.height, greaterThanOrEqualTo(DashTouch.min), reason: 'volume slider drag lane');
+    expect(volumeSlider.height, greaterThanOrEqualTo(DashTouch.control - 4), reason: 'volume slider drag lane');
     expect(chip.width, closeTo(boot.width, 1), reason: 'one column');
     expect(popup.top, greaterThanOrEqualTo(684), reason: 'inside the now-playing / trip strip band');
     expect(popup.bottom, lessThanOrEqualTo(768));

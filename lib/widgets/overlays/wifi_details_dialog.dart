@@ -48,7 +48,7 @@ class WifiDetailsDialog extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(border: Border.all(color: DashColors.eco, width: 1.5), borderRadius: BorderRadius.circular(DashRadius.chip)),
-                          child: Text('Connected', style: DashText.caption(13, color: DashColors.eco)),
+                          child: Text('Connected', style: DashText.caption(18, color: DashColors.eco)),
                         ),
                       ],
                     ),

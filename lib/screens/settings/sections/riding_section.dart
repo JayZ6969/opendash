@@ -186,7 +186,7 @@ class CustomRideCard extends ConsumerWidget {
         KeyValueRow('Range', km(c.rangeKm)),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
-          child: Text('Change it from the stock dashboard or the Ola app.', style: DashText.caption(15)),
+          child: Text('Change it from the stock dashboard or the Ola app.', style: DashText.caption(18)),
         ),
         const SettingsDivider(),
       ],

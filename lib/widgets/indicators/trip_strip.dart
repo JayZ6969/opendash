@@ -16,6 +16,8 @@ import '../../theme/tokens.dart';
 class TripStrip extends ConsumerWidget {
   const TripStrip({super.key});
 
+  static const height = 72.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final odo = ref.watch(vehicleProvider.select((v) => v.odometer));
@@ -27,7 +29,7 @@ class TripStrip extends ConsumerWidget {
     final unit = distanceUnit(useMiles);
 
     return SizedBox(
-      height: DashTouch.min,
+      height: height,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -42,7 +44,7 @@ class TripStrip extends ConsumerWidget {
               onTap: ref.read(tripResetProvider.notifier).open,
               child: SizedBox(
                 width: DashTouch.min,
-                height: DashTouch.min,
+                height: height,
                 child: Icon(Icons.refresh_rounded, size: 22, color: DashColors.ash),
               ),
             ),
@@ -75,9 +77,9 @@ class _Reading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(value, style: DashText.value(26, color: theme.bone)),
+        Text(value, style: DashText.value(30, color: theme.bone)),
         const SizedBox(width: 10),
-        Text(caption, style: DashText.caption(18, color: theme.ash)),
+        Text(caption, style: DashText.caption(20, color: theme.ash)),
       ],
     );
   }

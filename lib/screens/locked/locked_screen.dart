@@ -253,7 +253,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           child: Text(
             'v$appVersion',
             key: const ValueKey('lock-version'),
-            style: DashText.caption(12, color: DashColors.ash.withValues(alpha: 0.3)),
+            style: DashText.caption(18, color: DashColors.ash.withValues(alpha: 0.3)),
           ),
         ),
         if (_emergency)
@@ -312,7 +312,7 @@ class _WrongPinHintState extends State<_WrongPinHint> {
       child: Text(
         text,
         key: const ValueKey('wrong-pin-hint'),
-        style: DashText.caption(15, color: DashColors.critical),
+        style: DashText.caption(18, color: DashColors.critical),
         textAlign: TextAlign.center,
       ),
     );

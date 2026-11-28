@@ -212,7 +212,7 @@ class TelltaleStrip extends ConsumerWidget {
                                   child: Text(
                                     '${tmhLeft}s',
                                     key: const ValueKey('tt-takeMeHome-countdown'),
-                                    style: DashText.caption(13, color: theme.bone),
+                                    style: DashText.caption(18, color: theme.bone),
                                   ),
                                 ),
                             ],

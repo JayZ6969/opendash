@@ -34,9 +34,10 @@ class WidgetPanel extends ConsumerStatefulWidget {
   static const width = 300.0;
   static const height = 560.0;
 
-  /// Band at the bottom kept for the page dots; pages centre above it.
-  /// Match the enlarged dots so page content cannot crowd their drag target.
-  static const dotsReserve = DashTouch.min;
+  /// Band at the bottom kept for the page dots; pages centre above it. The
+  /// dots' touch cells reach higher than this, over the foot of a page:
+  /// nothing on a page takes a touch.
+  static const dotsReserve = 48.0;
 
   /// Every page's content starts this far in from the panel's left edge.
   static const contentInset = 40.0;
@@ -204,23 +205,36 @@ Color tempColor(int value, {required int warn, required int danger}) {
   return DashColors.ash;
 }
 
-class PageDots extends ConsumerWidget {
+class PageDots extends ConsumerStatefulWidget {
   const PageDots({super.key, required this.count, required this.active});
   final int count;
   final int active;
 
-  /// The panel is scaled to 800×480 on 43% of known installs. A 36 px
-  /// design target becomes only 22.5 physical pixels there. 80 design px
-  /// stays above 48 dp on that profile while still fitting all three targets
-  /// in the panel's 260 px content band.
-  static const hitExtent = DashTouch.min;
+  /// The 36 px cells these replaced were 4 mm of glass, and riders called
+  /// turning the page hard. No wider than this: three of them have to stay
+  /// clear of the control panel's handle at the panel's right edge.
+  static const hitWidth = 60.0;
+  static const hitHeight = DashTouch.min;
+
+  /// How far apart the dots are drawn; each sits toward the middle of its
+  /// cell so the three still read as one indicator.
+  static const spacing = 48.0;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    var dragDistance = 0.0;
-    // Keep the dots visually small, but make the full cell an opaque tap
-    // target. Stack hit testing gives the topmost child the pointer, so
-    // horizontal drags that start in this band are handled here as well.
+  ConsumerState<PageDots> createState() => _PageDotsState();
+}
+
+class _PageDotsState extends ConsumerState<PageDots> {
+  // Kept here, not in build: a rebuild mid-drag (the panel rebuilds as the
+  // vehicle data ticks) would start the distance again from zero.
+  var _dragDistance = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.count, active = widget.active;
+    const hitWidth = PageDots.hitWidth;
+    // The cells lie over the page view and take the pointer from it, so a
+    // sideways drag that starts on them is handled here.
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -232,13 +246,13 @@ class PageDots extends ConsumerWidget {
               uiTap('widget-dot', {'to': i, 'from': active});
               ref.read(widgetPageProvider.notifier).set(i);
             },
-            onHorizontalDragStart: (_) => dragDistance = 0,
+            onHorizontalDragStart: (_) => _dragDistance = 0,
             onHorizontalDragUpdate: (details) =>
-                dragDistance += details.delta.dx,
+                _dragDistance += details.delta.dx,
             onHorizontalDragEnd: (details) {
               final velocity = details.primaryVelocity ?? 0;
-              final delta = velocity.abs() >= 200 ? velocity : dragDistance;
-              if (delta.abs() < hitExtent * 0.35) return;
+              final delta = velocity.abs() >= 200 ? velocity : _dragDistance;
+              if (delta.abs() < hitWidth * 0.35) return;
               final target = (active + (delta < 0 ? 1 : count - 1)) % count;
               uiSwipe('widget-panel', {
                 'from': active,
@@ -248,12 +262,15 @@ class PageDots extends ConsumerWidget {
               ref.read(widgetPageProvider.notifier).set(target);
             },
             child: SizedBox(
-              width: hitExtent,
-              height: hitExtent,
+              width: hitWidth,
+              height: PageDots.hitHeight,
               child: Align(
-                // Preserve the visible indicator's existing vertical
-                // position while extending its transparent hit region up.
-                alignment: const Alignment(0, 0.5),
+                alignment: Alignment(
+                  ((count - 1) / 2 - i) *
+                      (hitWidth - PageDots.spacing) /
+                      ((hitWidth - 10) / 2),
+                  0.5,
+                ),
                 child: AnimatedContainer(
                   duration: DashMotion.fast,
                   curve: Curves.easeOut,
@@ -422,7 +439,7 @@ class DataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelWidget = Text(
       label,
-      style: DashText.caption(16, color: labelColor),
+      style: DashText.caption(18, color: labelColor),
     );
     final valueRow = Row(
       mainAxisSize: MainAxisSize.min,
@@ -442,12 +459,12 @@ class DataCard extends StatelessWidget {
         else
           Text('—', style: DashText.value(valueSize, color: DashColors.bone)),
         const SizedBox(width: 6),
-        Text(unit, style: DashText.caption(17)),
+        Text(unit, style: DashText.caption(18)),
         if (badge != null) ...[
           const SizedBox(width: 8),
           Text(
             badge!,
-            style: DashText.value(13, color: badgeColor ?? DashColors.warning),
+            style: DashText.value(18, color: badgeColor ?? DashColors.warning),
           ),
         ],
       ],
@@ -698,11 +715,11 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
                             Text(
                               'Scooter estimates ${toDisplayDistance(learned.stockRangeKm, useMiles)} ${distanceUnit(useMiles)}',
                               key: const ValueKey('range-peek'),
-                              style: DashText.caption(16, color: theme.bone),
+                              style: DashText.caption(18, color: theme.bone),
                             ),
                             Text(
                               'Learned from ${learned.ridesUsed} ${learned.ridesUsed == 1 ? 'ride' : 'rides'}',
-                              style: DashText.caption(14, color: theme.ash),
+                              style: DashText.caption(18, color: theme.ash),
                             ),
                           ],
                         ),

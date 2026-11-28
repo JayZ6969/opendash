@@ -107,7 +107,7 @@ class ToggleRow extends StatelessWidget {
     // be, and on a scooter a finger scrolling the list switched Motor
     // cut-off and Adaptive Power Boost on within 0.3 s.
     return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: DashTouch.min),
+        constraints: const BoxConstraints(minHeight: DashTouch.control),
         child: Row(
           children: [
             Expanded(
@@ -120,7 +120,7 @@ class ToggleRow extends StatelessWidget {
                     Text(label, style: DashText.caption(20, color: DashColors.bone)),
                     if (caption != null) ...[
                       const SizedBox(height: 4),
-                      Text(caption!, style: DashText.caption(16), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(caption!, style: DashText.caption(18), maxLines: 2, overflow: TextOverflow.ellipsis),
                     ],
                   ],
                 ),
@@ -136,7 +136,7 @@ class ToggleRow extends StatelessWidget {
                   : null,
               child: SizedBox(
                 width: 84,
-                height: DashTouch.min,
+                height: DashTouch.control,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: IgnorePointer(
@@ -355,7 +355,7 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: DashTouch.min,
+        height: DashTouch.row,
         child: Row(
           children: [
             SizedBox(width: 220, child: Text(label, style: DashText.caption(20), maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -410,7 +410,7 @@ class _MaskedValueRowState extends State<MaskedValueRow> {
         behavior: HitTestBehavior.opaque,
         onLongPress: _toggle,
         child: SizedBox(
-          height: DashTouch.min,
+          height: DashTouch.row,
           child: Row(
             children: [
               SizedBox(width: 220, child: Text(widget.label, style: DashText.caption(20), maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -419,7 +419,7 @@ class _MaskedValueRowState extends State<MaskedValueRow> {
               Icon(_revealed ? Icons.visibility_rounded : Icons.visibility_off_outlined, size: 16, color: DashColors.ash),
               if (!_revealed) ...[
                 const SizedBox(width: 8),
-                Text('Hold to show', style: DashText.caption(13, color: DashColors.ash)),
+                Text('Hold to show', style: DashText.caption(18, color: DashColors.ash)),
               ],
             ],
           ),
@@ -444,7 +444,7 @@ class PrimaryButton extends StatelessWidget {
           onTap();
         },
         child: Container(
-          height: DashTouch.min,
+          height: DashTouch.control,
           padding: EdgeInsets.symmetric(horizontal: 28),
           decoration: BoxDecoration(color: DashColors.slate, borderRadius: BorderRadius.circular(DashRadius.button)),
           child: Center(
@@ -533,7 +533,7 @@ class ConfirmCard extends StatelessWidget {
                 children: [
                   Text(title, style: DashText.title(22, color: titleColor ?? DashColors.bone)),
                   const SizedBox(height: 10),
-                  Text(body, style: DashText.caption(16, color: DashColors.bone)),
+                  Text(body, style: DashText.caption(18, color: DashColors.bone)),
                   const SizedBox(height: 24),
                   Align(
                     alignment: Alignment.centerRight,
@@ -584,7 +584,7 @@ class TimeStepField extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: DashText.caption(14)),
+        Text(label, style: DashText.caption(18)),
         const SizedBox(height: 6),
         Row(
           children: [

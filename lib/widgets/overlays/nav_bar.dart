@@ -9,6 +9,7 @@ import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
+import '../indicators/trip_strip.dart';
 
 enum TurnKind {
   left,
@@ -53,9 +54,7 @@ TurnKind turnKindFor(String instruction) {
 class NavBar extends ConsumerWidget {
   const NavBar({super.key});
 
-  // Two extra design pixels absorb the one-pixel fractional-layout loss at
-  // the compact head-unit scale while keeping the close target at 80+.
-  static const height = 82.0;
+  static const height = DashTouch.control;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,7 +79,7 @@ class NavBar extends ConsumerWidget {
       curve: Curves.easeOut,
       left: 0,
       right: 0,
-      bottom: active ? 72 : 72 - height,
+      bottom: active ? TripStrip.height : TripStrip.height - height,
       height: height,
       child: IgnorePointer(
         ignoring: !active,
@@ -89,7 +88,7 @@ class NavBar extends ConsumerWidget {
           opacity: active ? 1 : 0,
           child: Container(
             key: const ValueKey('nav-bar'),
-            padding: const EdgeInsets.symmetric(horizontal: 48),
+            padding: const EdgeInsets.only(left: 48, right: 56),
             decoration: BoxDecoration(
               color: theme.inkLift.withValues(alpha: DashScrim.glass),
               border: Border(top: BorderSide(color: theme.slate, width: 1)),
@@ -105,19 +104,19 @@ class NavBar extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     instruction,
-                    style: DashText.value(20, color: theme.bone),
+                    style: DashText.value(26, color: theme.bone),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 16),
-                Text(distance, style: DashText.value(22, color: accent)),
+                Text(distance, style: DashText.value(30, color: accent)),
                 const SizedBox(width: 24),
                 if (totals.isNotEmpty) ...[
                   Text(
                     totals,
                     key: const ValueKey('nav-totals'),
-                    style: DashText.caption(14, color: theme.ash),
+                    style: DashText.caption(20, color: theme.ash),
                   ),
                   const SizedBox(width: 24),
                 ],
@@ -130,7 +129,7 @@ class NavBar extends ConsumerWidget {
                   },
                   child: SizedBox(
                     width: DashTouch.min,
-                    height: DashTouch.min,
+                    height: height,
                     child: Icon(
                       Icons.close_rounded,
                       size: 24,

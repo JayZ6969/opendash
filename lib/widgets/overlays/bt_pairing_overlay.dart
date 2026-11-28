@@ -41,7 +41,7 @@ class BtPairingOverlay extends ConsumerWidget {
                 const SizedBox(height: 10),
                 Text('Bluetooth Pairing Request', style: DashText.title(22), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text('Enter this code on your device:', style: DashText.caption(16), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Enter this code on your device:', style: DashText.caption(18), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -103,7 +103,7 @@ class _PairButton extends StatelessWidget {
       child: Container(
         height: 48,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(DashRadius.button)),
-        child: Center(child: Text(label, style: DashText.value(17, color: textColor))),
+        child: Center(child: Text(label, style: DashText.value(18, color: textColor))),
       ),
     );
   }

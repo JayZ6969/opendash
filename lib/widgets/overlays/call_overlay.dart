@@ -63,7 +63,7 @@ class IncomingCallOverlay extends ConsumerWidget {
                         children: [
                           Text(caller, style: DashText.title(32), maxLines: 1, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 6),
-                          Text('Incoming call', style: DashText.caption(18)),
+                          Text('Incoming call', style: DashText.caption(20)),
                         ],
                       ),
                     ),
@@ -156,9 +156,9 @@ class ActiveCallBar extends ConsumerWidget {
                   children: [
                     Icon(Icons.call_rounded, size: 20, color: DashColors.eco),
                     const SizedBox(width: 12),
-                    Text(caller, style: DashText.value(18)),
+                    Text(caller, style: DashText.value(22)),
                     const SizedBox(width: 12),
-                    Text(formatCallDuration(duration), style: DashText.caption(16)),
+                    Text(formatCallDuration(duration), style: DashText.caption(18)),
                     const Spacer(),
                     if (n.callMuteSupported) ...[
                       MediaButton(

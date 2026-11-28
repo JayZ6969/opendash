@@ -35,7 +35,7 @@ class VehicleInfoSection extends ConsumerWidget {
         if (v.serviceIndicator && VehicleData.serviceIndicatorVerified)
           SizedBox(
             key: const ValueKey('service-due-row'),
-            height: DashTouch.min,
+            height: DashTouch.row,
             child: Row(
               children: [
                 SizedBox(width: 220, child: Text('Service', style: DashText.caption(20))),
@@ -48,7 +48,7 @@ class VehicleInfoSection extends ConsumerWidget {
           behavior: HitTestBehavior.opaque,
           onTap: ref.read(sohPopupOpenProvider.notifier).open,
           child: SizedBox(
-            height: DashTouch.min,
+            height: DashTouch.row,
             child: Row(
               children: [
                 SizedBox(width: 220, child: Text('Battery SOH', style: DashText.caption(20))),
@@ -76,7 +76,7 @@ class VehicleInfoSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text('Parked and unplugged only. Asks for the passcode. Takes about a minute.', style: DashText.caption(15, color: DashColors.ash)),
+        Text('Parked and unplugged only. Asks for the passcode. Takes about a minute.', style: DashText.caption(18, color: DashColors.ash)),
       ],
     );
   }

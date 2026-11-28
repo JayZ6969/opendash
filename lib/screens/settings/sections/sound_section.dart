@@ -41,7 +41,7 @@ class SoundSection extends ConsumerWidget {
               Expanded(
                 child: SettingsCard(
                   key: ValueKey('preset-${p.name}'),
-                  height: 128,
+                  height: 136,
                   selected: s.preset == p,
                   background: s.preset == p ? DashColors.bone.withValues(alpha: 0.06) : DashColors.inkLift,
                   onTap: () => n.setPreset(p),
@@ -52,7 +52,7 @@ class SoundSection extends ConsumerWidget {
                       const Spacer(),
                       Text(p.label, style: DashText.value(20)),
                       const SizedBox(height: 4),
-                      Text(p.tagline, style: DashText.caption(15)),
+                      Text(p.tagline, style: DashText.caption(18), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),
@@ -66,7 +66,7 @@ class SoundSection extends ConsumerWidget {
           Text(
             'Also sets the chime style, and the mood the stock dashboard opens in.',
             key: const ValueKey('sound-mood-note'),
-            style: DashText.caption(15),
+            style: DashText.caption(18),
           ),
         if (!live)
         AnimatedSwitcher(
@@ -101,7 +101,7 @@ class SoundSection extends ConsumerWidget {
           Text(
             'System sounds cannot be set below ${SoundSettingsNotifier.chimeFloor}%',
             key: const ValueKey('chime-floor-note'),
-            style: DashText.caption(15),
+            style: DashText.caption(18),
           ),
         if (!live) ...[
           ToggleRow(label: 'System Sound', value: s.systemSound, onChanged: n.setSystemSound, caption: 'Master mute for all sounds'),

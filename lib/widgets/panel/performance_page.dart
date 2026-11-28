@@ -75,7 +75,7 @@ class PerformancePage extends ConsumerWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Motor', style: DashText.caption(14)),
+              Text('Motor', style: DashText.caption(18)),
               const SizedBox(height: 6),
               Center(
                 child: Column(
@@ -89,7 +89,7 @@ class PerformancePage extends ConsumerWidget {
                       children: [
                         Text(rpmText(rpm), key: const ValueKey('rpm-value'), style: DashText.value(32)),
                         const SizedBox(width: 6),
-                        Text('rpm', style: DashText.caption(16)),
+                        Text('rpm', style: DashText.caption(18)),
                       ],
                     ),
                   ],

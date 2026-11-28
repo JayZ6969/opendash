@@ -35,7 +35,7 @@ class AppPlaceholderScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     'Running in the background. Press Home to return.',
-                    style: DashText.caption(16, color: theme.ash),
+                    style: DashText.caption(18, color: theme.ash),
                   ),
                 ],
               ),
@@ -57,7 +57,7 @@ class AppPlaceholderScreen extends ConsumerWidget {
                     width: 200,
                     height: 48,
                     decoration: BoxDecoration(color: theme.slate, borderRadius: BorderRadius.circular(DashRadius.card)),
-                    child: Center(child: Text('Return to Dashboard', style: DashText.value(16, color: theme.bone))),
+                    child: Center(child: Text('Return to Dashboard', style: DashText.value(18, color: theme.bone))),
                   ),
                 ),
               ),

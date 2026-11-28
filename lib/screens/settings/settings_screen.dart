@@ -271,7 +271,7 @@ class _SidebarItem extends StatelessWidget {
         onTap();
       },
       child: SizedBox(
-        height: DashTouch.min,
+        height: DashTouch.row,
         child: Row(
           children: [
             AnimatedContainer(

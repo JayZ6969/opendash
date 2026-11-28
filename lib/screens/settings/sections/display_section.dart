@@ -95,7 +95,7 @@ class DisplaySection extends ConsumerWidget {
                     'A theme you pick yourself stays until the light changes.',
             },
             key: const ValueKey('auto-theme-description'),
-            style: DashText.caption(14, color: DashColors.ash),
+            style: DashText.caption(18, color: DashColors.ash),
           ),
         ),
         // The choice stays the rider's; this only says what the sensor is
@@ -106,7 +106,7 @@ class DisplaySection extends ConsumerWidget {
             child: Text(
               "This scooter's light sensor hasn't shown usable readings yet. Time-based follows the clock instead.",
               key: const ValueKey('auto-theme-sensor-note'),
-              style: DashText.caption(14, color: DashColors.warning),
+              style: DashText.caption(18, color: DashColors.warning),
             ),
           ),
         AnimatedSize(
@@ -138,7 +138,7 @@ class DisplaySection extends ConsumerWidget {
         // rider comes here to change.
         const SettingsDivider(),
         const SectionHeader('Formats'),
-        Text('Time format', style: DashText.caption(16)),
+        Text('Time format', style: DashText.caption(18)),
         const SizedBox(height: 8),
         ChipRow<bool>(
           key: const ValueKey('time-format'),
@@ -148,7 +148,7 @@ class DisplaySection extends ConsumerWidget {
           onSelected: ref.read(use24HourProvider.notifier).set,
         ),
         const SizedBox(height: 16),
-        Text('Lock screen date', style: DashText.caption(16)),
+        Text('Lock screen date', style: DashText.caption(18)),
         const SizedBox(height: 8),
         ChipRow<DateOrder>(
           key: const ValueKey('date-format'),
@@ -158,7 +158,7 @@ class DisplaySection extends ConsumerWidget {
           onSelected: ref.read(dateOrderProvider.notifier).set,
         ),
         const SizedBox(height: 16),
-        Text('Distance', style: DashText.caption(16)),
+        Text('Distance', style: DashText.caption(18)),
         const SizedBox(height: 8),
         ChipRow<bool>(
           key: const ValueKey('distance-unit'),
@@ -168,7 +168,7 @@ class DisplaySection extends ConsumerWidget {
           onSelected: ref.read(useMilesProvider.notifier).set,
         ),
         const SizedBox(height: 16),
-        Text('Temperature', style: DashText.caption(16)),
+        Text('Temperature', style: DashText.caption(18)),
         const SizedBox(height: 8),
         ChipRow<bool>(
           key: const ValueKey('temp-unit'),
@@ -190,6 +190,6 @@ class _BrightnessNote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         key: const ValueKey('auto-brightness-note'),
         padding: const EdgeInsets.only(top: 6),
-        child: Text(text, style: DashText.caption(14, color: DashColors.ash)),
+        child: Text(text, style: DashText.caption(18, color: DashColors.ash)),
       );
 }

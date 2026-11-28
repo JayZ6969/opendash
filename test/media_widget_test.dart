@@ -7,7 +7,13 @@ import 'package:opendash/state/media_state.dart';
 import 'package:opendash/widgets/indicators/telltale_strip.dart';
 import 'package:opendash/widgets/media/now_playing_bar.dart';
 
+import 'conformance/support.dart';
+
 void main() {
+  // The test font draws every glyph a square, which squeezes the music bar
+  // until its art is cut off; the taps below need it where a rider finds it.
+  setUpAll(loadDashFonts);
+
   late ProviderContainer container;
   VehicleNotifier v() => container.read(vehicleProvider.notifier);
 

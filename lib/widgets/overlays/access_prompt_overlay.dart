@@ -69,7 +69,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                     off.isEmpty
                         ? 'Everything here is allowed.'
                         : 'Continue lets OpenDash do what is switched on below. Nothing else on the scooter changes.',
-                    style: DashText.caption(16, color: DashColors.ash),
+                    style: DashText.caption(18, color: DashColors.ash),
                   ),
                   const SizedBox(height: 10),
                   for (final a in request.accesses)
@@ -93,7 +93,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text("Couldn't be switched on from here.", style: DashText.caption(14, color: DashColors.warning)),
+                                child: Text("Couldn't be switched on from here.", style: DashText.caption(18, color: DashColors.warning)),
                               ),
                               TextButtonLink(
                                 "Open Android's page",
@@ -157,7 +157,7 @@ class _Allowed extends StatelessWidget {
             Expanded(child: Text(access.label, style: DashText.caption(18, color: DashColors.ash))),
             Icon(Icons.check_rounded, size: 22, color: DashColors.eco),
             const SizedBox(width: 6),
-            Text('Allowed', style: DashText.caption(16, color: DashColors.eco)),
+            Text('Allowed', style: DashText.caption(18, color: DashColors.eco)),
           ],
         ),
       );

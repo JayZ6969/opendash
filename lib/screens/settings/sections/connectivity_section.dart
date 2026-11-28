@@ -47,7 +47,7 @@ class ConnectivitySection extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 6),
-        Text("Android's Wi-Fi list. Tapping the status bar's Wi-Fi icon opens it too.", style: DashText.caption(15, color: DashColors.ash)),
+        Text("Android's Wi-Fi list. Tapping the status bar's Wi-Fi icon opens it too.", style: DashText.caption(18, color: DashColors.ash)),
         const SizedBox(height: 12),
         if (wifiMac.isNotEmpty) KeyValueRow('Wi-Fi MAC', wifiMac),
         if (ip.isNotEmpty) KeyValueRow('IP Address', ip, key: const ValueKey('wifi-ip')),
@@ -147,7 +147,7 @@ class _MockWifi extends ConsumerWidget {
                                 child: CircularProgressIndicator(strokeWidth: 2, color: DashColors.ash),
                               ),
                               const SizedBox(width: 12),
-                              Text('Scanning…', key: const ValueKey('wifi-scanning'), style: DashText.caption(16, color: DashColors.bone)),
+                              Text('Scanning…', key: const ValueKey('wifi-scanning'), style: DashText.caption(18, color: DashColors.bone)),
                             ],
                           )
                         : PrimaryButton('Scan for networks', key: const ValueKey('wifi-scan'), onTap: w.scan),
@@ -178,7 +178,7 @@ class _StatusRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: DashTouch.min,
+        height: DashTouch.row,
         child: Row(
           children: [
             SizedBox(width: 220, child: Text(label, style: DashText.caption(20))),
@@ -209,7 +209,7 @@ class _AndroidSettingsButton extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 6),
-          Text(caption, style: DashText.caption(15, color: DashColors.ash)),
+          Text(caption, style: DashText.caption(18, color: DashColors.ash)),
           const SizedBox(height: 12),
         ],
       );
@@ -233,7 +233,7 @@ class _SystemPageButton extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 6),
-          Text(caption, style: DashText.caption(15, color: DashColors.ash)),
+          Text(caption, style: DashText.caption(18, color: DashColors.ash)),
           const SizedBox(height: 12),
         ],
       );
@@ -266,7 +266,7 @@ class _AccessButton extends ConsumerWidget {
               ? 'Everything OpenDash needs from Android is allowed: showing over other apps, installing apps, music from CarPlay and Android Auto, knowing which app is in front, and being the home app.'
               : 'Off: ${off.map((a) => a.label).join(', ')}. Tap to allow.',
           key: const ValueKey('access-status'),
-          style: DashText.caption(15, color: off.isEmpty ? DashColors.ash : DashColors.warning),
+          style: DashText.caption(18, color: off.isEmpty ? DashColors.ash : DashColors.warning),
         ),
         const SizedBox(height: 12),
       ],
@@ -321,6 +321,6 @@ class _Badge extends StatelessWidget {
           border: Border.all(color: color, width: 1.5),
           borderRadius: BorderRadius.circular(DashRadius.chip),
         ),
-        child: Text(text, style: DashText.caption(13, color: color)),
+        child: Text(text, style: DashText.caption(18, color: color)),
       );
 }

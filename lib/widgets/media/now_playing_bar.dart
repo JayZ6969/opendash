@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,13 +39,21 @@ class NowPlayingBar extends ConsumerWidget {
     final riding = ref.watch(ridingLockoutProvider);
     final n = ref.read(vehicleProvider.notifier);
 
-    return ConstrainedBox(
+    // A long odometer and trip can leave less than the bar needs. The title
+    // gives way first; past that the bar is cut from the left, and the
+    // transport keys, which are what a rider uses, stay whole at the right.
+    return LayoutBuilder(
+      builder: (context, box) => ConstrainedBox(
       constraints: const BoxConstraints(
         maxWidth: width,
         minHeight: 72,
         maxHeight: 72,
       ),
-      child: Row(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           GestureDetector(
@@ -78,7 +88,8 @@ class NowPlayingBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Flexible(
+          SizedBox(
+            width: (math.min(box.maxWidth, width) - 56 - 22 - controlsWidth).clamp(0.0, 220.0),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
               child: Column(
@@ -94,7 +105,7 @@ class NowPlayingBar extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     artist,
-                    style: DashText.caption(14),
+                    style: DashText.caption(18),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -116,7 +127,7 @@ class NowPlayingBar extends ConsumerWidget {
                           child: Text(
                             formatSeconds(position),
                             key: const ValueKey('np-elapsed'),
-                            style: DashText.caption(13),
+                            style: DashText.caption(18),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.clip,
@@ -126,7 +137,7 @@ class NowPlayingBar extends ConsumerWidget {
                           child: Text(
                             formatSeconds(duration),
                             key: const ValueKey('np-total'),
-                            style: DashText.caption(13),
+                            style: DashText.caption(18),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.clip,
@@ -168,6 +179,8 @@ class NowPlayingBar extends ConsumerWidget {
             onTap: n.mediaNext,
           ),
         ],
+        ),
+      ),
       ),
     );
   }

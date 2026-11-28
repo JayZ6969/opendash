@@ -49,7 +49,7 @@ class VolumeOverlay extends ConsumerWidget {
         // trip strip (seen in Chrome).
         Positioned(
           left: onPage ? (1280 - popupWidth) / 2 : 1280 - (DashSpace.gutter + NowPlayingBar.controlsWidth + 12) - popupWidth,
-          top: 684,
+          top: 700,
           child: AnimatedOpacity(
             opacity: open ? 1 : 0,
             duration: DashMotion.fast,
@@ -60,7 +60,7 @@ class VolumeOverlay extends ConsumerWidget {
                 // Just the title's width, so the album tile stays visible
                 // beside it; opaque, so the title does not show through.
                 width: popupWidth,
-                height: DashTouch.min + 4,
+                height: DashTouch.control,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: DashColors.inkLift,
@@ -73,7 +73,7 @@ class VolumeOverlay extends ConsumerWidget {
                     SizedBox(
                       key: const ValueKey('volume-slider-target'),
                       width: 130,
-                      height: DashTouch.min + 4,
+                      height: DashTouch.control,
                       child: SliderTheme(
                         data: SliderThemeData(
                           activeTrackColor: DashColors.bone,
@@ -92,7 +92,7 @@ class VolumeOverlay extends ConsumerWidget {
                     ),
                     SizedBox(
                       width: 40,
-                      child: Text('$volume%', style: DashText.value(16), textAlign: TextAlign.right),
+                      child: Text('$volume%', style: DashText.value(18), textAlign: TextAlign.right),
                     ),
                   ],
                 ),
