@@ -31,13 +31,14 @@ class CatalogApp {
     this.comingSoon = false,
     this.systemApp = false,
     this.projection = false,
+    bool usableWhileRiding = false,
     this.passcode = false,
     this.asset = '',
     this.appName = '',
     this.abiAssets = const {},
     this.shortName = '',
     this.hiddenUnlessInstalled = false,
-  });
+  }) : usableWhileRiding = usableWhileRiding || projection;
 
   /// Not offered: left off Apps (and, for OTA Shield, Settings → Updates)
   /// unless it is already on the head unit or on its way, so a rider who
@@ -81,9 +82,18 @@ class CatalogApp {
   /// Part of the system image: always installed, nothing to download.
   final bool systemApp;
 
-  /// Phone projection (Android Auto, CarPlay): meant to stay up while riding,
-  /// so moving off does not snap back to the dashboard.
+  /// Phone projection (Android Auto, CarPlay): the phone's own screen, with
+  /// its music and its wireless link. Always [usableWhileRiding]; ask this
+  /// only for what is true of a phone and not of navigation on the head
+  /// unit (the music access, a Bluetooth link let go for Wi-Fi).
   final bool projection;
+
+  /// An app for the ride (navigation: phone projection, Maps): it may be
+  /// opened and stays in front on the move, with the island over it as the
+  /// speedometer and as the surface for prompts. Everything else waits for
+  /// a stop. A lock, a red alert the island cannot show and the emergency
+  /// screens still take the display from it.
+  final bool usableWhileRiding;
 
   /// Opens only after the passcode (Android Settings can change the home
   /// app, disable apps, or reset the head unit).
@@ -159,8 +169,8 @@ const appCatalog = [
     requiresPhone: 'iPhone with CarPlay',
     projection: true,
   ),
-  // None of the five below is phone projection, so moving off returns to
-  // the dashboard as it does from Android Settings.
+  // None of the five below is phone projection. Moving off returns to the
+  // dashboard as it does from Android Settings, from all but Maps.
   CatalogApp(
     id: 'browser',
     name: 'Browser',
@@ -180,6 +190,7 @@ const appCatalog = [
     signer: 'b9c7ae79a5a90270df08a132e536b9c666f5bef1f59b304fcecf8687865e4b5b',
     license: 'Apache-2.0',
     appName: 'Organic Maps',
+    usableWhileRiding: true,
   ),
   CatalogApp(
     id: 'newpipe',

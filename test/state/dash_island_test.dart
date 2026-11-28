@@ -780,6 +780,126 @@ void main() {
     });
   });
 
+  group('Maps in front is treated as phone projection is', () {
+    final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+    void standDown(VehicleNotifier v) {
+      v.setVehicleState(VehicleState.ready);
+      v.setSideStand(true);
+    }
+
+    test('a confirmed island over Maps is a prompt surface, and stops being one when it goes', () {
+      island((async, c, b, platform, v) {
+        open(async, c, maps);
+        expect(c.read(promptSurfaceVisibleProvider), isFalse, reason: 'not confirmed yet');
+        b.confirm();
+        expect(c.read(promptSurfaceVisibleProvider), isTrue);
+        expect(c.read(ownScreenVisibleProvider), isFalse);
+        b.emit('hidden', {'reason': 'system'});
+        expect(c.read(promptSurfaceVisibleProvider), isFalse);
+        b.confirm();
+        b.emit('stale', {'on': true});
+        expect(c.read(promptSurfaceVisibleProvider), isFalse);
+      });
+    });
+
+    test('auto-park counts down in the island over Maps and Keep riding answers it', () {
+      island((async, c, b, platform, v) {
+        c.read(ridingSettingsProvider.notifier).setAutoLockEnabled(true);
+        open(async, c, maps);
+        b.confirm();
+        v.setVehicleState(VehicleState.ready);
+        v.setSpeed(20);
+        v.setSideStand(true);
+        v.setSpeed(0);
+        async.flushMicrotasks();
+        expect(c.read(safetyWatchdogProvider).armed, isTrue);
+        expect(_logged('apps', 'prompt_return'), isEmpty);
+        expect((b.sets.last['att']! as Map)['kind'], 'auto_park');
+        b.emit('tap', {'id': 'action'});
+        expect(c.read(safetyWatchdogProvider).armed, isFalse);
+        async.elapse(const Duration(seconds: 10));
+        expect(c.read(vehicleProvider).locked, isFalse);
+      });
+    });
+
+    test('auto-park without a confirmed island over Maps asks for the dashboard', () {
+      island((async, c, b, platform, v) {
+        c.read(ridingSettingsProvider.notifier).setAutoLockEnabled(true);
+        open(async, c, maps);
+        v.setVehicleState(VehicleState.ready);
+        v.setSpeed(20);
+        v.setSideStand(true);
+        v.setSpeed(0);
+        async.flushMicrotasks();
+        expect(c.read(safetyWatchdogProvider).armed, isFalse);
+        expect(_logged('apps', 'prompt_return').single['id'], 'maps');
+      });
+    });
+
+    test('a critical alert the island confirms stays in the island', () {
+      island((async, c, b, platform, v) {
+        open(async, c, maps);
+        standDown(v);
+        async.elapse(const Duration(milliseconds: 50));
+        expect((b.sets.last['att']! as Map)['kind'], 'sideStand');
+        b.confirm();
+        async.elapse(const Duration(seconds: 2));
+        expect(platform.broughtToFront, 0);
+        expect(_logged('apps', 'emergency_return'), isEmpty);
+      });
+    });
+
+    test('a critical alert the island does not confirm brings the dashboard forward, with the way back to Maps', () {
+      island((async, c, b, platform, v) {
+        open(async, c, maps);
+        standDown(v);
+        async.elapse(DashIsland.confirmWithin);
+        expect(_logged('island', 'fallback_return'), hasLength(1));
+        expect(_logged('apps', 'emergency_return').single['id'], 'maps');
+        expect(platform.broughtToFront, 1);
+        expect(c.read(projectionResumeProvider), maps);
+      });
+    });
+
+    test('thermal runaway always brings the dashboard forward', () {
+      island((async, c, b, platform, v) {
+        ride(v);
+        open(async, c, maps);
+        b.confirm();
+        v.setThermalRunaway(true);
+        async.flushMicrotasks();
+        expect(platform.broughtToFront, 1);
+        expect(_logged('island', 'fallback_return'), isEmpty);
+      });
+    });
+
+    test('a lock removes the island and brings the lock screen forward', () {
+      island((async, c, b, platform, v) {
+        open(async, c, maps);
+        b.confirm();
+        v.setLocked(true);
+        async.flushMicrotasks();
+        expect(c.read(dashIslandProvider), isNull);
+        expect(b.hides.last, 'locked');
+        expect(_logged('apps', 'lock_return').single, {'id': 'maps'});
+        expect(platform.broughtToFront, 1);
+        expect(c.read(promptSurfaceVisibleProvider), isFalse);
+      });
+    });
+
+    test('an emergency screen takes the display', () {
+      island((async, c, b, platform, v) {
+        ride(v);
+        open(async, c, maps);
+        v.setAccident(true);
+        async.elapse(const Duration(seconds: 2));
+        expect(c.read(dashIslandProvider), isNull);
+        expect(b.hides.last, 'safety_screen');
+        expect(platform.broughtToFront, 1);
+      });
+    });
+  });
+
   group('prompt surface', () {
     test('a confirmed island over projection is a surface; the own-screen provider is not fooled', () {
       island((async, c, b, platform, v) {

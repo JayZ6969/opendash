@@ -953,7 +953,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _outside = stock;
     logEvent('apps', 'opened', {
       'id': stock.id,
-      'auto_return': !stock.projection,
+      'auto_return': !stock.usableWhileRiding,
       'via': 'recovery',
     });
   }
@@ -988,8 +988,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   ) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
-    // Projection is the one thing allowed on the move (resumeProjection).
-    if (!app.projection &&
+    // Only an app for the ride opens on the move (resumeProjection: Apps
+    // itself is closed then).
+    if (!app.usableWhileRiding &&
         refuseUnlessStopped(
           ref,
           ref.read(vehicleProvider),
@@ -1044,7 +1045,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     }
     _outside = app;
     ref.read(projectionResumeProvider.notifier).clear();
-    logEvent('apps', 'opened', {'id': app.id, 'auto_return': !app.projection});
+    logEvent('apps', 'opened', {
+      'id': app.id,
+      'auto_return': !app.usableWhileRiding,
+    });
     // Coming back lands on the dashboard, not on the Apps screen the rider
     // left from.
     ref.read(appLauncherOpenProvider.notifier).close();
@@ -1060,15 +1064,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         a.kind.name,
   };
 
-  /// Android Auto and CarPlay stay up while riding, but a red alert (side
-  /// stand down, fault, cutoff, overheating, critical battery) shows only
-  /// on the dashboard. Once per newly raised alert, so a lasting fault does
-  /// not keep pulling the rider out of navigation; the dashboard then
-  /// offers the way back to the projection app.
+  /// Android Auto, CarPlay and Maps stay up while riding
+  /// ([CatalogApp.usableWhileRiding]), but a red alert (side stand down,
+  /// fault, cutoff, overheating, critical battery) shows only on the
+  /// dashboard. Once per newly raised alert, so a lasting fault does not
+  /// keep pulling the rider out of navigation; the dashboard then offers
+  /// the way back to the app.
   ///
   /// An emergency [screen] (accident, fall, alarm) takes the display from
-  /// any app, not only projection, and from one this dashboard did not
-  /// open (the system installer, a permission page).
+  /// any app, not only those, and from one this dashboard did not open
+  /// (the system installer, a permission page).
   ///
   /// With the island up, a critical alert is shown there instead, and this
   /// runs only if the island does not confirm it drew it (thermal runaway
@@ -1079,7 +1084,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     bool islandFailed = false,
   }) {
     final app = _outside;
-    if (!screen && (app == null || !_staysOpenWhileRiding(app))) return;
+    if (!screen && (app == null || !app.usableWhileRiding)) return;
     if (!screen &&
         !islandFailed &&
         ref
@@ -1100,7 +1105,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   }
 
   /// A prompt the rider has to answer (the auto-park countdown) takes the
-  /// screen from whatever is in front, phone projection included.
+  /// screen from whatever is in front, phone projection and Maps included.
   void returnForPrompt(String prompt) {
     final app = _outside;
     logEvent('apps', 'prompt_return', {'id': app?.id, 'prompt': prompt});
@@ -1120,8 +1125,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _bringBack();
   }
 
-  /// "‹ OpenDash" on the island. Leaving a projection app this way keeps
-  /// the "Back to …" button on the dashboard, as an emergency return does.
+  /// "‹ OpenDash" on the island. Leaving an app this way keeps the
+  /// "Back to …" button on the dashboard, as an emergency return does.
   void returnFromIsland() {
     final app = _outside;
     _offerWayBack(app);
@@ -1153,8 +1158,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(mockAppProvider.notifier).close();
   }
 
-  /// The dashboard's "Back to …" button: projection apps may reopen while
-  /// riding (Apps itself is closed then).
+  /// The dashboard's "Back to …" button: an app for the ride
+  /// ([CatalogApp.usableWhileRiding]) may reopen while riding (Apps itself
+  /// is closed then).
   Future<void> resumeProjection() async {
     final app = ref.read(projectionResumeProvider);
     if (app == null) return;
@@ -1163,10 +1169,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     await launch(app);
   }
 
-  /// Moving off (or losing a trustworthy speed) with anything but phone
-  /// projection in front brings the dashboard back: the speedometer and
-  /// warnings must be visible on the move. Once per lockout: it follows the
-  /// lockout engaging, and nothing can be opened again while it is on.
+  /// Moving off (or losing a trustworthy speed) with anything but an app
+  /// for the ride ([CatalogApp.usableWhileRiding]) in front brings the
+  /// dashboard back: the speedometer and warnings must be visible on the
+  /// move. Once per lockout: it follows the lockout engaging, and nothing
+  /// else can be opened again while it is on.
   ///
   /// The stock dashboard is the exception when the speed is only unknown.
   /// It takes HHMIS's one callback slot, so our data freezes the moment it
@@ -1174,7 +1181,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// would undo what the rider just asked for.
   void _returnIfMoving(bool moving) {
     final app = _outside;
-    if (!moving || app == null || _staysOpenWhileRiding(app)) return;
+    if (!moving || app == null || app.usableWhileRiding) return;
     final reason = ref.read(vehicleProvider).speed > 0 ? 'moving' : 'unknown';
     if (reason == 'unknown' && app.id == CatalogApp.stockDashboardId) {
       logEvent('apps', 'auto_return_skipped', {
@@ -1187,12 +1194,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _offerWayBack(app);
     _bringBack();
   }
-
-  /// Maps is a driving app like phone projection: keep it in front when the
-  /// scooter starts moving, with the island over it. Safety returns still
-  /// bring OpenDash forward through [_emergencyReturn].
-  static bool _staysOpenWhileRiding(CatalogApp app) =>
-      app.projection || app.id == 'maps';
 }
 
 final outsideAppProvider = NotifierProvider<OutsideApp, CatalogApp?>(
@@ -1213,7 +1214,8 @@ final projectionResumeProvider =
 /// The app the rider was taken out of, or left by the island's
 /// "‹ OpenDash", until they go back to it, swipe the button away, or the
 /// scooter is locked. For phone projection, which is for the ride, parking
-/// ends it too; any other app is used parked, so parking leaves it.
+/// ends it too; any other app is used parked, so parking leaves it (Maps
+/// as well: a destination is set parked).
 class ProjectionResume extends Notifier<CatalogApp?> {
   @override
   CatalogApp? build() {

@@ -6,8 +6,9 @@ const noPromptSurfaceReason = 'background';
 /// A surface on which the rider can see a safety prompt and answer it is
 /// showing: OpenDash's own screen (fed by the activity lifecycle,
 /// `AidlVehicleNotifier.onLifecyclePause` / `onLifecycleResume`; the mock is
-/// always showing), or the dash island over a phone-projection app once
-/// Kotlin has confirmed it drew it (`lib/state/dash_island.dart`).
+/// always showing), or the dash island over an app for the ride (phone
+/// projection or Maps: `CatalogApp.usableWhileRiding`) once Kotlin has
+/// confirmed it drew it (`lib/state/dash_island.dart`).
 ///
 /// Nothing that counts down to, or waits to send, a vehicle command may run
 /// without it. It says nothing about the data: whether the speed can be
@@ -17,7 +18,7 @@ const noPromptSurfaceReason = 'background';
 /// passcode, recovery, Bluetooth pairing) read [ownScreenVisibleProvider]
 /// instead: the island cannot host them.
 /// True while a tap on the island is being carried out. The island is
-/// only trusted as a surface for prompts over a projection app, because
+/// only trusted as a surface for prompts over an app for the ride, because
 /// some system pages hide overlays without saying so; but a finger on it
 /// proves it is there for that one action. Its boot button was once
 /// pressed 24 times over Android Settings and refused each time,
@@ -40,7 +41,7 @@ class PromptSurface extends Notifier<bool> {
     _update();
   }
 
-  /// The island is confirmed on screen over a projection app, or is not.
+  /// The island is confirmed on screen over an app for the ride, or is not.
   void islandShown(bool shown) {
     _island = shown;
     _update();
