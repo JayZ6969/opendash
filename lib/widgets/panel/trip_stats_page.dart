@@ -202,19 +202,14 @@ class TripStatsPage extends ConsumerWidget {
                       overflow: TextOverflow.fade,
                     ),
                   ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: DataBar(
-                        fraction: bar.fraction,
-                        color: bar.color,
-                        width: 56,
-                      ),
-                    ),
+                  const SizedBox(width: 14),
+                  DataBar(
+                    fraction: bar.fraction,
+                    color: bar.color,
+                    width: 36,
                   ),
                   const SizedBox(width: 8),
-                  SizedBox(
-                    width: 72,
+                  Expanded(
                     child: Text(
                       '${_modeDistance(toDisplayDistanceD(bar.km, useMiles))} ${distanceUnit(useMiles)}',
                       style: DashText.caption(18, color: DashColors.bone),
