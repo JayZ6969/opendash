@@ -54,6 +54,8 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
   final Map<int, int> _rideModeTicks = {};
   double _rideTempSum = 0;
   int _rideTempCount = 0;
+  double _rideStockSum = 0;
+  int _rideStockCount = 0;
 
   static const maxSegments = 20;
   static const sampleInterval = Duration(seconds: 5);
@@ -64,6 +66,20 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
 
   /// The shortest ride kept when its distance is measured in metres.
   static const minMeasuredKm = 0.5;
+
+  /// The riding the learned range has to rest on before it replaces the
+  /// scooter's: a 1 km / 1 % segment is off by about half either way from
+  /// SOC rounding alone, and three of them once decided the figure.
+  static const minEvidenceKm = 20.0;
+  static const minEvidenceSoc = 10.0;
+
+  /// A segment's achieved / predicted ratio counts within this band. Load,
+  /// tyres, weather or an aged pack move a rider tens of percent from the
+  /// scooter's estimate; the short segments in a rider's log read 0.58 and
+  /// 1.66. So no ride can halve or double the figure, and the learned range
+  /// stays within 30 % of the scooter's.
+  static const minRangeRatio = 0.7;
+  static const maxRangeRatio = 1.3;
 
   @override
   BatteryHealthState build() {
@@ -76,8 +92,8 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
     ref.listen(rideActiveProvider, (_, riding) => riding ? _onRideStart() : _onRideEnd(), fireImmediately: true);
     // Do not seed 8 invented rides on Android. Real
     // segments build up as the rider rides and are kept across restarts.
-    // Until segments >= 3, estimateRange falls back to the vehicle's stock
-    // range.
+    // Until they cover the evidence floor, estimateRange leaves the
+    // scooter's own range in place.
     final saved = _loadSegments();
     if (saved.isNotEmpty) logEvent('range', 'segments_loaded', {'count': saved.length});
     return BatteryHealthState(
@@ -131,6 +147,9 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
         avgTempC: km > 0 ? (p.avgTempC * p.distanceKm + s.avgTempC * s.distanceKm) / km : p.avgTempC,
         timestamp: s.timestamp,
         distanceM: p.distanceM != null && s.distanceM != null ? p.distanceM! + s.distanceM! : null,
+        stockKmPerPercent: p.stockKmPerPercent != null && s.stockKmPerPercent != null && km > 0
+            ? (p.stockKmPerPercent! * p.distanceKm + s.stockKmPerPercent! * s.distanceKm) / km
+            : null,
       );
     }
     return out;
@@ -141,14 +160,14 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     const day = 86400;
     return [
-      RideSegment(startSoc: 95.0, endSoc: 81.5, startOdometer: 10200, endOdometer: 10200 + 20, driveMode: 6, avgTempC: 29, timestamp: now - day * 8),
-      RideSegment(startSoc: 88.0, endSoc: 76.2, startOdometer: 10700, endOdometer: 10700 + 17, driveMode: 6, avgTempC: 31, timestamp: now - day * 7),
-      RideSegment(startSoc: 90.0, endSoc: 78.5, startOdometer: 11000, endOdometer: 11000 + 10, driveMode: 2, avgTempC: 32, timestamp: now - day * 6),
-      RideSegment(startSoc: 82.0, endSoc: 71.8, startOdometer: 11200, endOdometer: 11200 + 9, driveMode: 2, avgTempC: 33, timestamp: now - day * 5),
-      RideSegment(startSoc: 78.0, endSoc: 67.2, startOdometer: 11500, endOdometer: 11500 + 8, driveMode: 3, avgTempC: 34, timestamp: now - day * 4),
-      RideSegment(startSoc: 85.0, endSoc: 73.5, startOdometer: 11800, endOdometer: 11800 + 8, driveMode: 3, avgTempC: 32, timestamp: now - day * 3),
-      RideSegment(startSoc: 72.0, endSoc: 63.8, startOdometer: 12000, endOdometer: 12000 + 5, driveMode: 7, avgTempC: 35, timestamp: now - day * 2),
-      RideSegment(startSoc: 90.0, endSoc: 82.1, startOdometer: 12100, endOdometer: 12100 + 4, driveMode: 7, avgTempC: 33, timestamp: now - day * 1),
+      RideSegment(startSoc: 95.0, endSoc: 81.5, startOdometer: 10200, endOdometer: 10200 + 20, driveMode: 6, avgTempC: 29, timestamp: now - day * 8, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.eco]),
+      RideSegment(startSoc: 88.0, endSoc: 76.2, startOdometer: 10700, endOdometer: 10700 + 17, driveMode: 6, avgTempC: 31, timestamp: now - day * 7, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.eco]),
+      RideSegment(startSoc: 90.0, endSoc: 78.5, startOdometer: 11000, endOdometer: 11000 + 10, driveMode: 2, avgTempC: 32, timestamp: now - day * 6, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.normal]),
+      RideSegment(startSoc: 82.0, endSoc: 71.8, startOdometer: 11200, endOdometer: 11200 + 9, driveMode: 2, avgTempC: 33, timestamp: now - day * 5, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.normal]),
+      RideSegment(startSoc: 78.0, endSoc: 67.2, startOdometer: 11500, endOdometer: 11500 + 8, driveMode: 3, avgTempC: 34, timestamp: now - day * 4, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.sport]),
+      RideSegment(startSoc: 85.0, endSoc: 73.5, startOdometer: 11800, endOdometer: 11800 + 8, driveMode: 3, avgTempC: 32, timestamp: now - day * 3, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.sport]),
+      RideSegment(startSoc: 72.0, endSoc: 63.8, startOdometer: 12000, endOdometer: 12000 + 5, driveMode: 7, avgTempC: 35, timestamp: now - day * 2, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.hyper]),
+      RideSegment(startSoc: 90.0, endSoc: 82.1, startOdometer: 12100, endOdometer: 12100 + 4, driveMode: 7, avgTempC: 33, timestamp: now - day * 1, stockKmPerPercent: VehicleNotifier.kmPerPercent[DriveMode.hyper]),
     ];
   }
 
@@ -172,6 +191,7 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
       _rideTempCount++;
       _rideModeIndex = driveModeIndex(v.driveMode);
       _rideModeTicks[_rideModeIndex] = (_rideModeTicks[_rideModeIndex] ?? 0) + 1;
+      _sampleStock(v, rawSoc);
     }
     if (v.speed > 0 && cellsComplete) {
       final snap = BatteryHealthSnapshot(
@@ -313,6 +333,19 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
     _rideModeTicks.clear();
     _rideTempSum = 0;
     _rideTempCount = 0;
+    _rideStockSum = 0;
+    _rideStockCount = 0;
+    _sampleStock(v, _rideStartSoc);
+  }
+
+  /// What the scooter predicts per percent right now, in the SOC the segment
+  /// is measured in and for whichever mode is in use: a ride that crosses
+  /// modes is compared with what the scooter predicted for each.
+  void _sampleStock(VehicleData v, double soc) {
+    final stock = scooterRangeKm(v);
+    if (!v.rangeKnown || stock <= 0 || soc <= 0) return;
+    _rideStockSum += stock / soc;
+    _rideStockCount++;
   }
 
   /// The mode most of the ride's moving time was spent in; a whole ride
@@ -352,6 +385,7 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
       avgTempC: _rideTempCount > 0 ? _rideTempSum / _rideTempCount : v.batteryTemp.toDouble(),
       timestamp: TrustedClock.now().millisecondsSinceEpoch ~/ 1000,
       distanceM: distanceM,
+      stockKmPerPercent: _rideStockCount > 0 ? _rideStockSum / _rideStockCount : null,
     );
 
     final segments = [...state.segments, segment];
@@ -363,65 +397,70 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
       'measured': measured,
       'soc_used': double.parse(segment.socUsed.toStringAsFixed(1)),
       'mode': segment.driveMode,
+      'stock_km_pct': segment.stockKmPerPercent == null ? null : double.parse(segment.stockKmPerPercent!.toStringAsFixed(2)),
+      'ratio': segment.rangeRatio == null ? null : double.parse(segment.rangeRatio!.toStringAsFixed(2)),
       'count': segments.length,
     });
   }
 
+  /// The learned range is the scooter's own figure for the mode in use,
+  /// times how the rider's km per percent has compared with what the
+  /// scooter predicted. One km per percent over every ride, times the
+  /// charge, gave a Gen 3 rider about 155 km in every mode and less in Eco
+  /// than in Hyper while the scooter said 217 and 120; one ratio for every
+  /// mode keeps the scooter's order whatever the rides were.
   TrueRange estimateRange({
     required int currentSoc,
     required double rawSoc,
-    required DriveMode driveMode,
     required int stockRange,
   }) {
     final segments = state.segments;
-    if (segments.length < 3) {
-      return TrueRange(
-        stockRangeKm: stockRange,
-        trueRangeKm: stockRange,
-        confidencePercent: segments.length * 10,
-        kmPerPercent: 0,
-        ridesUsed: segments.length,
-      );
-    }
-
-    final modeIdx = driveModeIndex(driveMode);
     double weightedSum = 0;
     double weightTotal = 0;
+    double km = 0;
+    double soc = 0;
+    var used = 0;
     for (var i = 0; i < segments.length; i++) {
       final seg = segments[i];
-      if (seg.kmPerPercent <= 0) continue;
-      // By distance as well as recency: the odometer is whole km, so a
-      // 1 km segment is really 0.1 to 1.9 km and should not count like
-      // a 20 km one.
-      double weight = (i + 1) / segments.length * seg.distanceKm;
-      if (seg.driveMode == modeIdx) weight *= 2;
-      weightedSum += seg.kmPerPercent * weight;
+      final ratio = seg.rangeRatio;
+      if (ratio == null) continue;
+      // By distance as well as recency: a short segment is mostly SOC
+      // rounding and should not count like a 20 km one.
+      final weight = (i + 1) / segments.length * seg.distanceKm;
+      weightedSum += ratio.clamp(minRangeRatio, maxRangeRatio) * weight;
       weightTotal += weight;
+      km += seg.distanceKm;
+      soc += seg.socUsed;
+      used++;
     }
-
     if (weightTotal == 0) {
-      return TrueRange(
-        stockRangeKm: stockRange,
-        trueRangeKm: stockRange,
-        confidencePercent: 0,
-        kmPerPercent: 0,
-        ridesUsed: segments.length,
-      );
+      return TrueRange(stockRangeKm: stockRange, trueRangeKm: stockRange, confidencePercent: 0, kmPerPercent: 0, ridesUsed: 0);
     }
 
-    final kmPP = weightedSum / weightTotal;
+    final evidence = km / minEvidenceKm < soc / minEvidenceSoc ? km / minEvidenceKm : soc / minEvidenceSoc;
+    final confidence = (evidence * TrueRange.replacesStockAt).floor().clamp(0, 100);
+    final learned = confidence >= TrueRange.replacesStockAt;
+    final ratio = weightedSum / weightTotal;
+    final trueRange = learned ? (stockRange * ratio).round() : stockRange;
     final effectiveSoc = rawSoc > 0 ? rawSoc : currentSoc.toDouble();
-    final trueRange = (effectiveSoc * kmPP).round();
-    final confidence = (segments.length * 10).clamp(0, 100);
-
     return TrueRange(
       stockRangeKm: stockRange,
       trueRangeKm: trueRange,
       confidencePercent: confidence,
-      kmPerPercent: kmPP,
-      ridesUsed: segments.length,
+      kmPerPercent: learned && effectiveSoc > 0 ? trueRange / effectiveSoc : 0,
+      ridesUsed: used,
+      ratio: ratio,
+      evidenceKm: km,
+      evidenceSoc: soc,
     );
   }
+}
+
+/// The scooter's own range for the mode in use. In the custom mode that is
+/// its figure for that mode: `driveMode` there is still the last stock one.
+int scooterRangeKm(VehicleData v) {
+  final custom = v.customRide.rangeKm ?? 0;
+  return v.customRideActive && custom > 0 ? custom : v.range;
 }
 
 final trueRangeProvider = Provider<TrueRange>((ref) {
@@ -431,8 +470,7 @@ final trueRangeProvider = Provider<TrueRange>((ref) {
   return healthNotifier.estimateRange(
     currentSoc: vehicle.batterySoc,
     rawSoc: health.latestRawSoc,
-    driveMode: vehicle.driveMode,
-    stockRange: vehicle.range,
+    stockRange: scooterRangeKm(vehicle),
   );
 });
 

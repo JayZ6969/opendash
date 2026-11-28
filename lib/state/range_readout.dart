@@ -37,11 +37,11 @@ class RangeReadout {
   int get hashCode => Object.hash(km, kind, approx, stockKm);
 }
 
-/// The learned range replaces the VCU's once [trueRangeOn] and confidence
-/// reaches 30 %, approximate below 70 %. In limp mode the VCU's own figure
-/// stands: the learned km/% comes from full-power rides, and the VCU has
-/// no separate limp estimate (CAN 0x6F4 word 0, once shown here, is the
-/// Eco range).
+/// The learned range replaces the VCU's once [trueRangeOn] and the riding
+/// behind it reaches the evidence floor ([TrueRange.replacesStockAt]),
+/// approximate below 70 %. In limp mode the VCU's own figure stands: the
+/// learned ratio comes from full-power rides, and the VCU has no separate
+/// limp estimate (CAN 0x6F4 word 0, once shown here, is the Eco range).
 RangeReadout rangeReadout({
   required bool known,
   required bool limp,
@@ -51,7 +51,7 @@ RangeReadout rangeReadout({
   final stock = trueRange.stockRangeKm;
   if (limp) return RangeReadout(km: known ? stock : null, kind: RangeKind.limp);
   final conf = trueRange.confidencePercent;
-  if (!trueRangeOn || conf < 30) return RangeReadout(km: known ? stock : null, kind: RangeKind.stock);
+  if (!trueRangeOn || conf < TrueRange.replacesStockAt) return RangeReadout(km: known ? stock : null, kind: RangeKind.stock);
   if (!known) return const RangeReadout(km: null, kind: RangeKind.trueRange);
   final trueKm = trueRange.trueRangeKm;
   final differs = stock > 0 && (stock - trueKm).abs() / stock * 100 > 10;

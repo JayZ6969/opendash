@@ -7,6 +7,7 @@ import 'package:opendash/providers/battery_diagnostics_provider.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_heartbeat.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/state/battery_health_state.dart';
 
 void main() {
   setUp(() => AnalyticsLogger.instance.resetForTest());
@@ -94,6 +95,35 @@ void main() {
     expect(last['state'], 'riding');
     expect(last['hhmis_up'], isTrue);
     expect(last.keys, containsAll(['soc', 'mode', 'lock', 'stand', 'cruise', 'power_kw', 'free_ram_mb', 'grpc_dump']));
+  });
+
+  test('the range on screen, its kind and what it rests on are in the heartbeat', () {
+    fakeAsync((async) {
+      final c = ProviderContainer();
+      final v = c.read(vehicleProvider.notifier);
+      v.setConnected(true);
+      final hb = AnalyticsHeartbeat(c);
+      hb.sample();
+      expect((beats().last['data'] as Map).containsKey('range_shown'), isFalse, reason: 'no battery health provider yet');
+      c.listen(batteryHealthProvider, (_, _) {});
+      hb.sample();
+      final tr = c.read(trueRangeProvider);
+      final beat = beats().last['data'] as Map;
+      // The mock's seeded rides are past the evidence floor.
+      expect(beat['range_kind'], 'learned');
+      expect(beat['range_shown'], tr.trueRangeKm);
+      expect(beat['range_scooter'], c.read(vehicleProvider).range);
+      expect(beat['range_ratio'], closeTo(tr.ratio, 0.005));
+      expect(beat['range_ev_km'], 81);
+      expect(beat['range_ev_soc'], closeTo(85.4, 0.05));
+      expect(beat['range_rides'], 8);
+      c.read(batteryHealthProvider.notifier).seedSegments(const []);
+      hb.sample();
+      final none = beats().last['data'] as Map;
+      expect((none['range_kind'], none['range_shown'], none['range_ratio'], none['range_ev_km']),
+          ('scooter', c.read(vehicleProvider).range, 1.0, 0.0));
+      c.dispose();
+    });
   });
 
   test('the heartbeat records the custom ride mode, not the stale drive mode', () {

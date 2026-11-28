@@ -6,7 +6,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 
 /// The under-chart line for the picked cell: its voltage and signed deviation,
-/// with a flag when it is over the pack max or actively balancing.
+/// with a flag when it is over-voltage or actively balancing.
 String cellReadout(CellReading? picked, {required bool bleeding}) {
   if (picked == null) return 'Tap a bar for its voltage';
   if (picked.state == CellState.missing) return 'Cell ${picked.index} · no reading';

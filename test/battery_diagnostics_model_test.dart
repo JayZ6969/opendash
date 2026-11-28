@@ -88,35 +88,58 @@ void main() {
       expect(BatteryDiagnostics.compute(cellVoltages: const [], temps: const []).packPowerKw, isNull);
     });
 
-    test('a cell over the charge-end limit is overvoltage, whatever its deviation', () {
-      // The BMS's own charge-stop voltage (0x653) is the max. One cell past
-      // it is overvoltage (red), even when every cell drifted high together so
-      // none is far from the average.
-      final ov = BatteryDiagnostics.compute(
-        cellVoltages: [...List.filled(13, 4.300), 4.305],
+    // A rider with an excellent pack (average 4.132 V, 5 mV spread) saw
+    // almost every bar red: charge-end (0x653, 4130 mV on a Gen 1 pack) is
+    // where charging stops, not a limit.
+    test('a full pack sitting at charge-end is healthy, not over', () {
+      final full = BatteryDiagnostics.compute(
+        cellVoltages: [for (var i = 0; i < 14; i++) 4.129 + (i % 6) * 0.001],
         temps: const [],
-        chargeEndCellMv: 4200,
+        chargeEndCellMv: 4130,
       );
-      expect(ov.cells.every((c) => c.state == CellState.over), isTrue,
-          reason: 'all 14 are above 4.200 V, so all are over — not "even" at 4.3');
-      expect(ov.hasOvervoltage, isTrue);
-      expect(ov.overCell?.index, 14, reason: 'the worst (highest) over cell is named');
-      expect(ov.overCell?.voltage, 4.305);
+      expect(full.cellSpreadMv, 5);
+      expect(full.cells.every((c) => c.state == CellState.ok), isTrue);
+      expect(full.hasOvervoltage, isFalse);
+      expect(full.overCell, isNull);
     });
 
-    test('overvoltage falls back to the M50 4.200 V max when 0x653 has not arrived', () {
+    test('over is charge-end plus the margin, whatever the deviation', () {
+      const line = 4.130 + BatteryDiagnostics.overVoltageMarginMv / 1000;
+      final at = BatteryDiagnostics.compute(cellVoltages: List.filled(14, line), temps: const [], chargeEndCellMv: 4130);
+      expect(at.hasOvervoltage, isFalse, reason: 'on the line is not over it');
+      // Every cell drifted high together, so none is far from the average.
+      final ov = BatteryDiagnostics.compute(
+        cellVoltages: [...List.filled(13, line + 0.001), line + 0.005],
+        temps: const [],
+        chargeEndCellMv: 4130,
+      );
+      expect(ov.cells.every((c) => c.state == CellState.over), isTrue);
+      expect(ov.overCell?.index, 14, reason: 'the worst (highest) over cell is named');
+    });
+
+    test('a cell far above the rest but under the over line is amber, not red', () {
+      final d = BatteryDiagnostics.compute(
+        cellVoltages: [...List.filled(13, 4.100), 4.140],
+        temps: const [],
+        chargeEndCellMv: 4130,
+      );
+      expect(d.cells.last.state, CellState.high);
+      expect(d.hasOvervoltage, isFalse);
+    });
+
+    test('without a charge-end from the BMS the over line is the absolute fallback', () {
       final noConfig = BatteryDiagnostics.compute(
-        cellVoltages: [...List.filled(13, 3.900), 4.210],
+        cellVoltages: [...List.filled(13, 3.900), 4.251],
         temps: const [],
       );
       expect(noConfig.cells.last.state, CellState.over);
       expect(noConfig.overCell?.index, 14);
       final under = BatteryDiagnostics.compute(
-        cellVoltages: [...List.filled(13, 3.900), 4.190],
+        cellVoltages: [...List.filled(13, 3.900), 4.250],
         temps: const [],
       );
-      expect(under.hasOvervoltage, isFalse, reason: '4.190 is under the 4.200 fallback');
-      expect(under.overCell, isNull);
+      expect(under.hasOvervoltage, isFalse);
+      expect(under.cells.last.state, CellState.high);
     });
   });
 

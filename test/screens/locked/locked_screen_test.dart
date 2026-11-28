@@ -44,17 +44,20 @@ void main() {
   void setTrueRange(bool on) =>
       container.read(ridingSettingsProvider.notifier).forceFeature(RidingFeature.predictedRange, on);
 
-  // 0.5 km per percent: well under the mock's stock figure.
+  // 0.5 km per percent where the scooter predicted 0.625: the learned range
+  // is 0.8 of the scooter's. Four rides are past the evidence floor (20 km),
+  // two are not.
   void seed(int rides) => container.read(batteryHealthProvider.notifier).seedSegments([
         for (var i = 0; i < rides; i++)
           RideSegment(
             startSoc: 90,
-            endSoc: 80,
-            startOdometer: i * 5,
-            endOdometer: i * 5 + 5,
+            endSoc: 72,
+            startOdometer: i * 9,
+            endOdometer: i * 9 + 9,
             driveMode: 2,
             avgTempC: 30,
             timestamp: i,
+            stockKmPerPercent: 0.625,
           ),
       ]);
 
@@ -93,7 +96,7 @@ void main() {
       seed(8);
       await settle(tester);
       final tr = container.read(trueRangeProvider);
-      expect(tr.confidencePercent, 80);
+      expect(tr.confidencePercent, 100);
       expect(tr.trueRangeKm, isNot(tr.stockRangeKm));
       expect(text(tester, 'lock-range'), '${tr.trueRangeKm}');
       expect(text(tester, 'lock-range-caption'), 'km range');
@@ -105,7 +108,7 @@ void main() {
       seed(4);
       await settle(tester);
       final tr = container.read(trueRangeProvider);
-      expect(tr.confidencePercent, 40);
+      expect(tr.confidencePercent, 54);
       expect(text(tester, 'lock-range'), '${(tr.trueRangeKm / 5).round() * 5}');
       expect(color(tester, 'lock-range'), DashColors.ash);
       expect(find.text('~'), findsNothing);
@@ -116,7 +119,7 @@ void main() {
       await pumpLocked(tester);
       seed(2);
       await settle(tester);
-      expect(container.read(trueRangeProvider).confidencePercent, 20);
+      expect(container.read(trueRangeProvider).confidencePercent, 27);
       expect(text(tester, 'lock-range'), '${container.read(vehicleProvider).range}');
       expect(text(tester, 'lock-range-caption'), 'km range');
     });

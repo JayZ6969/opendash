@@ -12,6 +12,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/ride_tracker.dart';
 import 'package:opendash/state/battery_health_state.dart';
+import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,58 +55,119 @@ void main() {
   });
 
   group('range estimation', () {
-    test('with enough segments produces a true range and confidence', () {
-      withHealth((async, c, v) {
-        final notifier = c.read(batteryHealthProvider.notifier);
-        final result = notifier.estimateRange(
-          currentSoc: 80,
-          rawSoc: 79.3,
-          driveMode: DriveMode.normal,
-          stockRange: 100,
+    RideSegment seg(double km, double soc, int mode, double? stock, {int at = 0}) => RideSegment(
+          startSoc: 90,
+          endSoc: 90 - soc,
+          startOdometer: 0,
+          endOdometer: km.round(),
+          driveMode: mode,
+          avgTempC: 30,
+          timestamp: at,
+          distanceM: (km * 1000).round(),
+          stockKmPerPercent: stock,
         );
-        expect(result.trueRangeKm, greaterThan(0));
-        expect(result.confidencePercent, greaterThan(0));
-        expect(result.kmPerPercent, greaterThan(0));
+
+    // A Gen 3 rider's log, 2026-11-28: the scooter's own range at 100 % was
+    // Eco 217, Normal 173, Sport 151, Hyper 120, and after these five
+    // segments OpenDash showed about 155 in every mode and 150 in Eco.
+    final riders = [
+      seg(3.58, 1.8, 7, 1.20, at: 1),
+      seg(5.3, 3.1, 2, 1.73, at: 2),
+      seg(1.26, 1.0, 6, 2.17, at: 3),
+      seg(1.05, 0.6, 2, 1.73, at: 4),
+      seg(1.2, 0.8, 2, 1.73, at: 5),
+    ];
+    const scooterAtFull = {DriveMode.eco: 217, DriveMode.normal: 173, DriveMode.sport: 151, DriveMode.hyper: 120};
+
+    test('the mock seeds are enough riding for a learned range', () {
+      withHealth((async, c, v) {
+        final result = c.read(batteryHealthProvider.notifier).estimateRange(currentSoc: 80, rawSoc: 79.3, stockRange: 100);
+        expect(result.trueRangeKm, inInclusiveRange(70, 130));
+        expect(result.trueRangeKm, (100 * result.ratio).round());
+        expect(result.confidencePercent, 100);
+        expect(result.kmPerPercent, closeTo(result.trueRangeKm / 79.3, 1e-9));
         expect(result.ridesUsed, 8);
         expect(result.stockRangeKm, 100);
       });
     });
 
-    test('falls back to stock range with fewer than 3 segments', () {
+    test('five short segments do not replace the scooter\'s figure', () {
       withHealth((async, c, v) {
-        final notifier = c.read(batteryHealthProvider.notifier);
-        notifier.seedSegments([
-          const RideSegment(startSoc: 90, endSoc: 85, startOdometer: 1000, endOdometer: 5000, driveMode: 2, avgTempC: 30, timestamp: 100),
-        ]);
-        final result = notifier.estimateRange(
-          currentSoc: 80,
-          rawSoc: 79.3,
-          driveMode: DriveMode.normal,
-          stockRange: 95,
-        );
-        expect(result.trueRangeKm, 95);
-        expect(result.confidencePercent, 10);
-        expect(result.ridesUsed, 1);
+        final n = c.read(batteryHealthProvider.notifier)..seedSegments(riders);
+        final r = n.estimateRange(currentSoc: 100, rawSoc: 100, stockRange: 173);
+        expect(r.evidenceKm, closeTo(12.39, 0.01));
+        expect(r.evidenceSoc, closeTo(7.3, 0.01));
+        expect(r.confidencePercent, lessThan(TrueRange.replacesStockAt));
+        expect((r.ridesUsed, r.trueRangeKm, r.kmPerPercent), (5, 173, 0));
+        expect(r.ratio, inInclusiveRange(0.7, 1.3), reason: 'still reported, for the log');
+        final shown = rangeReadout(known: true, limp: false, trueRangeOn: true, trueRange: r);
+        expect(shown, const RangeReadout(km: 173, kind: RangeKind.stock));
       });
     });
 
-    test('mode-matching segments get higher weight', () {
+    test('the learned figure keeps the scooter\'s order: Eco > Normal > Sport > Hyper', () {
       withHealth((async, c, v) {
-        final notifier = c.read(batteryHealthProvider.notifier);
-        notifier.seedSegments([
-          const RideSegment(startSoc: 90, endSoc: 80, startOdometer: 0, endOdometer: 10000, driveMode: 6, avgTempC: 30, timestamp: 100),
-          const RideSegment(startSoc: 90, endSoc: 80, startOdometer: 0, endOdometer: 10000, driveMode: 6, avgTempC: 30, timestamp: 200),
-          const RideSegment(startSoc: 90, endSoc: 80, startOdometer: 0, endOdometer: 10000, driveMode: 6, avgTempC: 30, timestamp: 300),
-          const RideSegment(startSoc: 90, endSoc: 80, startOdometer: 0, endOdometer: 5000, driveMode: 2, avgTempC: 30, timestamp: 400),
-        ]);
-        final ecoResult = notifier.estimateRange(
-          currentSoc: 80, rawSoc: 80, driveMode: DriveMode.eco, stockRange: 100,
-        );
-        final normalResult = notifier.estimateRange(
-          currentSoc: 80, rawSoc: 80, driveMode: DriveMode.normal, stockRange: 100,
-        );
-        expect(ecoResult.trueRangeKm, greaterThan(normalResult.trueRangeKm),
-            reason: 'eco segments dominate so eco estimate should be higher');
+        // The same five segments, four times over: past the evidence floor.
+        final n = c.read(batteryHealthProvider.notifier)
+          ..seedSegments([for (var i = 0; i < 4; i++) ...riders]);
+        final byMode = {
+          for (final MapEntry(key: mode, value: km) in scooterAtFull.entries)
+            mode: n.estimateRange(currentSoc: 100, rawSoc: 100, stockRange: km),
+        };
+        expect(byMode[DriveMode.eco]!.confidencePercent, greaterThanOrEqualTo(TrueRange.replacesStockAt));
+        final km = [for (final m in DriveMode.values) byMode[m]!.trueRangeKm];
+        expect(km[0] > km[1] && km[1] > km[2] && km[2] > km[3], isTrue, reason: '$km');
+        expect(byMode.values.map((r) => r.ratio).toSet().length, 1, reason: 'one correction, whatever the mode');
+      });
+    });
+
+    test('the learned figure is the scooter\'s range times the achieved / predicted ratio', () {
+      withHealth((async, c, v) {
+        // 0.9 km/% achieved where the scooter predicted 1.0.
+        final n = c.read(batteryHealthProvider.notifier)
+          ..seedSegments([seg(13.5, 15, 2, 1.0, at: 1), seg(9, 10, 3, 1.0, at: 2)]);
+        final r = n.estimateRange(currentSoc: 50, rawSoc: 50, stockRange: 80);
+        expect(r.ratio, closeTo(0.9, 1e-9));
+        expect(r.trueRangeKm, 72);
+        expect(r.kmPerPercent, closeTo(72 / 50, 1e-9));
+        expect((r.evidenceKm, r.evidenceSoc), (22.5, 25.0));
+      });
+    });
+
+    test('one wild segment cannot move the figure past the band', () {
+      withHealth((async, c, v) {
+        final n = c.read(batteryHealthProvider.notifier);
+        n.seedSegments([seg(30, 10, 2, 1.0)]);
+        expect(n.estimateRange(currentSoc: 50, rawSoc: 50, stockRange: 100).trueRangeKm, 130);
+        n.seedSegments([seg(30, 100, 2, 1.0)]);
+        expect(n.estimateRange(currentSoc: 50, rawSoc: 50, stockRange: 100).trueRangeKm, 70);
+      });
+    });
+
+    test('confidence is the riding behind the figure: 30 at the floor, whichever of km and % is short', () {
+      withHealth((async, c, v) {
+        final n = c.read(batteryHealthProvider.notifier);
+        int conf(double km, double soc) {
+          n.seedSegments([seg(km, soc, 2, km / soc)]);
+          return n.estimateRange(currentSoc: 50, rawSoc: 50, stockRange: 100).confidencePercent;
+        }
+
+        expect(conf(BatteryHealthNotifier.minEvidenceKm, BatteryHealthNotifier.minEvidenceSoc), 30);
+        expect(conf(19.9, 30), 29);
+        expect(conf(60, 9.9), 29);
+        expect(conf(40, 20), 60);
+        expect(conf(200, 90), 100);
+      });
+    });
+
+    // Riders updating from a build that did not record the scooter's
+    // prediction: their segments say nothing about the ratio.
+    test('segments stored without the scooter\'s prediction are not used, and nothing is invented', () {
+      withHealth((async, c, v) {
+        final n = c.read(batteryHealthProvider.notifier)
+          ..seedSegments([for (var i = 0; i < 8; i++) seg(20, 15, 2, null, at: i)]);
+        final r = n.estimateRange(currentSoc: 80, rawSoc: 80, stockRange: 95);
+        expect((r.trueRangeKm, r.confidencePercent, r.ridesUsed, r.kmPerPercent, r.ratio), (95, 0, 0, 0, 1));
       });
     });
   });
@@ -170,6 +232,11 @@ void main() {
         final saved = AnalyticsLogger.instance.recent('range', 'segment_saved').single['data'] as Map;
         expect(saved['km'], 6);
         expect(saved['count'], 3);
+        // What the scooter predicted while it was ridden: 112 km at 80 %
+        // (a little under 80 in the raw SOC the segment is measured in).
+        expect(segments.last.stockKmPerPercent, closeTo(1.4, 0.02));
+        expect(saved['stock_km_pct'], closeTo(1.4, 0.02));
+        expect(saved['ratio'], closeTo(1.2 / 1.4, 0.02));
       });
       final raw = (await SharedPreferences.getInstance()).getString('rideSegments');
       expect((jsonDecode(raw!) as List).length, 3);
@@ -178,6 +245,13 @@ void main() {
       expect(again.length, 3);
       expect(again.last.distanceKm, 6);
       expect(again.last.kmPerPercent, closeTo(1.2, 1e-9));
+      expect(again.last.stockKmPerPercent, closeTo(1.4, 0.02));
+      // The two rides an earlier build stored carry no prediction: kept in
+      // the history, not counted, and the scooter's figure stands.
+      expect(again.first.stockKmPerPercent, isNull);
+      final r = c2.read(batteryHealthProvider.notifier).estimateRange(currentSoc: 75, rawSoc: 75, stockRange: 105);
+      expect((r.ridesUsed, r.evidenceKm, r.trueRangeKm), (1, 6.0, 105));
+      expect(r.confidencePercent, lessThan(TrueRange.replacesStockAt));
       c2.dispose();
     });
 
@@ -355,6 +429,15 @@ void main() {
       c.dispose();
     });
 
+    test('joined pieces keep the scooter\'s prediction only when every piece had one', () {
+      RideSegment piece(double s0, double s1, int o0, int o1, double? stock) => RideSegment(
+          startSoc: s0, endSoc: s1, startOdometer: o0, endOdometer: o1, driveMode: 3, avgTempC: 37, timestamp: 0, stockKmPerPercent: stock);
+      final both = BatteryHealthNotifier.mergeSplitSegments([piece(60, 50, 100, 106, 1.0), piece(50, 45, 106, 108, 2.0)]);
+      expect(both.single.stockKmPerPercent, closeTo(1.25, 1e-9), reason: 'by distance: 6 km at 1.0, 2 km at 2.0');
+      final one = BatteryHealthNotifier.mergeSplitSegments([piece(60, 50, 100, 106, null), piece(50, 45, 106, 108, 2.0)]);
+      expect(one.single.stockKmPerPercent, isNull);
+    });
+
     test('a charge or a gap in the odometer between segments is never joined over', () {
       RideSegment piece(double s0, double s1, int o0, int o1, int at) => RideSegment(
           startSoc: s0, endSoc: s1, startOdometer: o0, endOdometer: o1, driveMode: 3, avgTempC: 37, timestamp: at);
@@ -368,13 +451,13 @@ void main() {
       withStored((async, c, v) {
         final n = c.read(batteryHealthProvider.notifier);
         n.seedSegments([
-          const RideSegment(startSoc: 90, endSoc: 70, startOdometer: 0, endOdometer: 20, driveMode: 2, avgTempC: 30, timestamp: 1),
-          const RideSegment(startSoc: 70, endSoc: 50, startOdometer: 20, endOdometer: 40, driveMode: 2, avgTempC: 30, timestamp: 2),
-          const RideSegment(startSoc: 50, endSoc: 49.5, startOdometer: 40, endOdometer: 41, driveMode: 2, avgTempC: 30, timestamp: 3),
+          const RideSegment(startSoc: 90, endSoc: 70, startOdometer: 0, endOdometer: 20, driveMode: 2, avgTempC: 30, timestamp: 1, stockKmPerPercent: 1),
+          const RideSegment(startSoc: 70, endSoc: 50, startOdometer: 20, endOdometer: 40, driveMode: 2, avgTempC: 30, timestamp: 2, stockKmPerPercent: 1),
+          const RideSegment(startSoc: 50, endSoc: 49.5, startOdometer: 40, endOdometer: 41, driveMode: 2, avgTempC: 30, timestamp: 3, stockKmPerPercent: 1),
         ]);
-        final r = n.estimateRange(currentSoc: 50, rawSoc: 50, driveMode: DriveMode.normal, stockRange: 70);
-        expect(r.kmPerPercent, closeTo(1.0, 0.05), reason: 'the 1 km / 0.5 % segment (2 km/%) barely moves it');
-        expect(r.confidencePercent, 30);
+        final r = n.estimateRange(currentSoc: 50, rawSoc: 50, stockRange: 70);
+        expect(r.ratio, closeTo(1.0, 0.05), reason: 'the 1 km / 0.5 % segment (2 km/%) barely moves it');
+        expect(r.confidencePercent, 61);
       });
     });
 
@@ -397,8 +480,27 @@ void main() {
         final tr = c.read(trueRangeProvider);
         expect(tr.stockRangeKm, c.read(vehicleProvider).range);
         expect(tr.ridesUsed, 8);
-        expect(tr.confidencePercent, 80);
+        expect(tr.confidencePercent, 100);
       });
+    });
+  });
+
+  // MoveOS 5 keeps driveMode at the last stock mode while the custom one is
+  // ridden; the scooter's range for it arrives on its own key.
+  test('in the custom mode the correction is applied to the scooter\'s range for that mode', () {
+    fakeAsync((async) {
+      final c = ProviderContainer(overrides: [vehicleProvider.overrideWith(_Vehicle.new)]);
+      c.listen(trueRangeProvider, (_, _) {});
+      final v = c.read(vehicleProvider.notifier) as _Vehicle;
+      v.put((s) => s.copyWith(range: 120, customRide: s.customRide.copyWith(rangeKm: 170)));
+      expect(c.read(trueRangeProvider).stockRangeKm, 120);
+      v.put((s) => s.copyWith(customRideActive: true));
+      final tr = c.read(trueRangeProvider);
+      expect(tr.stockRangeKm, 170);
+      expect(tr.trueRangeKm, (170 * tr.ratio).round());
+      expect(scooterRangeKm(const VehicleData(range: 120, customRideActive: true)), 120,
+          reason: 'until the scooter has sent a range for the custom mode');
+      c.dispose();
     });
   });
 
@@ -527,7 +629,7 @@ void main() {
         async.elapse(const Duration(seconds: 1));
         final tr = c.read(trueRangeProvider);
         expect(tr.ridesUsed, 8, reason: 'data collection continues regardless of toggle');
-        expect(tr.confidencePercent, 80);
+        expect(tr.confidencePercent, 100);
         expect(c.read(ridingSettingsProvider).isOn(RidingFeature.predictedRange), isFalse);
       });
     });

@@ -26,13 +26,13 @@ const diagInfo = <String, DiagInfo>{
   ),
   'avg': DiagInfo('The pack’s average cell voltage — roughly where every cell sits at this charge level.'),
   'balance': DiagInfo(
-    'Whether the cells are even. Flips to a red over-max callout if any cell climbs past the BMS’s charge-end voltage.',
+    'Whether the cells are even. Cells sitting at the voltage where charging stops are simply full. Flips to a red callout only if a cell climbs well past it.',
   ),
   'confidence': DiagInfo(
-    'How much to trust the learned True range. It grows ~10% per ride logged and maxes out after about ten rides.',
+    'How much riding the learned True range rests on. It replaces the scooter’s own figure at 30% (20 km and 10% of charge ridden) and is shown unrounded from 70%.',
   ),
-  'km-pct': DiagInfo('Distance per 1% of charge, learned from your rides — the number behind True range.'),
-  'true-range': DiagInfo('Range learned from how far you actually go per %, not the stock estimate.'),
+  'km-pct': DiagInfo('Distance per 1% of charge in the current mode, as True range has it.'),
+  'true-range': DiagInfo('The scooter’s own range for the current mode, corrected by how far your rides went against what it predicted.'),
   'cycles': DiagInfo('Lifetime charge cycles the BMS has counted — a measure of pack age.'),
   'charge-rate': DiagInfo('How fast the pack is taking charge right now.'),
   'pdu-temp': DiagInfo(
