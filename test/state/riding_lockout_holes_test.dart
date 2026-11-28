@@ -81,11 +81,18 @@ void main() {
   String? toast(ProviderContainer c) => c.read(toastProvider)?.message;
 
   group('a speed never reported', () {
-    const unseen = VehicleData(hhmisBacked: true, hhmisConnected: true, speedSeen: false, rpmSeen: false);
+    const unseen = VehicleData(
+      hhmisBacked: true,
+      hhmisConnected: true,
+      speedSeen: false,
+      rpmSeen: false,
+      vehicleState: VehicleState.ready,
+    );
 
-    test('is untrusted on an HHMIS feed, and says why', () {
+    test('is untrusted on an HHMIS feed with the motor on, and says why', () {
       expect(unseen.speedUntrustedReason, 'speed_never_reported');
       expect(unseen.provenStopped, isFalse);
+      expect(unseen.copyWith(vehicleState: VehicleState.parked).provenStopped, isTrue, reason: 'Gen 3 sends none while parked');
       expect(unseen.copyWith(speedSeen: true).provenStopped, isTrue);
       expect(unseen.copyWith(rpmSeen: true).provenStopped, isTrue);
       expect(unseen.copyWith(rpmSeen: true, rpm: 1).provenStopped, isFalse);
@@ -102,6 +109,8 @@ void main() {
       live((async, c, v, _) {
         c.listen(dtcReadProvider, (_, _) {});
         v.seen(speed: false, rpm: false);
+        expect(c.read(vehicleProvider).provenStopped, isTrue, reason: 'parked');
+        v.setVehicleState(VehicleState.ready);
         async.elapse(RidingLockout.grace);
         expect(c.read(ridingLockoutProvider), isTrue);
         c.read(dtcReadProvider.notifier).read();

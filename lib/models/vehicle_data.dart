@@ -778,8 +778,9 @@ class VehicleData {
   final bool rangeSeen;
 
   /// False on the scooter until the key has arrived on this connection:
-  /// until then [speed] and [rpm] are the defaults above, and a default 0
-  /// is not a standstill ([speedUntrustedReason]). The mock leaves these true.
+  /// until then [speed] and [rpm] are the defaults above, and with the
+  /// motor on a default 0 is not a standstill ([speedUntrustedReason]).
+  /// The mock leaves these true.
   final bool speedSeen;
   final bool rpmSeen;
   final DriveMode driveMode;
@@ -1215,15 +1216,16 @@ class VehicleData {
 
   /// Why [speed] can't be relied on (the `safety.untrusted_cancel` reason),
   /// or null when it can. A frozen 0 looks exactly like a parked scooter,
-  /// and so does a speed that was never sent. Not every build replays the
-  /// speed at bind (Gen 3 on 7.1.30 sends it only when it changes), so until
-  /// it has, a motor reported at rest is the proof: the rpm streams at about
-  /// 10 Hz on every build, parked or not.
+  /// and so does a speed that was never sent. Gen 3 on 7.1.30 does not
+  /// replay the speed at bind and sends it only once the wheel turns (none
+  /// in a day of parked unlocks), so a missing speed counts against it only
+  /// where it could be hiding a ride: with the motor on, and the motor not
+  /// reported at rest.
   String? get speedUntrustedReason => !hhmisBacked
       ? null
       : !hhmisConnected
       ? 'disconnected'
-      : !speedSeen && !(rpmSeen && rpm == 0)
+      : !speedSeen && vehicleState.motorOn && !(rpmSeen && rpm == 0)
       ? 'speed_never_reported'
       : hhmisStale || hhmisSilent
       ? 'stale'
