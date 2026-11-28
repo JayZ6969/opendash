@@ -248,7 +248,7 @@ void main() {
       });
     });
 
-    test('an error minimises to a chip while riding and expands again by tap', () {
+    test('an error minimises to a chip while riding and expands again by tap once stopped', () {
       withApp((async, c, v) {
         c.listen(appErrorProvider, (_, _) {});
         c.read(appErrorProvider.notifier).report(StateError('boom'));
@@ -256,8 +256,10 @@ void main() {
         v.setSpeed(20);
         expect(c.read(errorMinimizedProvider), isTrue);
         c.read(errorMinimizedProvider.notifier).expand();
-        expect(c.read(errorMinimizedProvider), isFalse);
+        expect(c.read(errorMinimizedProvider), isTrue, reason: 'the card would cover the dial');
         v.setSpeed(0);
+        c.read(errorMinimizedProvider.notifier).expand();
+        expect(c.read(errorMinimizedProvider), isFalse);
         v.setSpeed(20);
         c.read(appErrorProvider.notifier).dismiss();
         expect(c.read(errorMinimizedProvider), isFalse, reason: 'clearing the error clears the chip');

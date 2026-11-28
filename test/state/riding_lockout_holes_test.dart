@@ -1,12 +1,15 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dtc_state.dart';
+import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -75,6 +78,73 @@ void main() {
         expect(_refusals().single, {'flow': 'dtc_read', 'reason': 'speed_never_reported'});
         v.seen(speed: true, rpm: false);
         expect(c.read(ridingLockoutProvider), isFalse);
+      });
+    });
+  });
+
+  group('the error card', () {
+    void withError(void Function(FakeAsync async, ProviderContainer c, _Live v, MockPlatformService platform) body) {
+      live((async, c, v, platform) {
+        c.listen(appErrorProvider, (_, _) {});
+        c.listen(errorMinimizedProvider, (_, _) {});
+        c.listen(crashRecoveryProvider, (_, _) {});
+        c.read(appErrorProvider.notifier).report(StateError('boom'));
+        body(async, c, v, platform);
+      });
+    }
+
+    test('stays a chip while riding: a tap says to stop', () {
+      withError((async, c, v, _) {
+        v.setSpeed(20);
+        expect(c.read(errorMinimizedProvider), isTrue);
+        c.read(errorMinimizedProvider.notifier).expand();
+        expect(c.read(errorMinimizedProvider), isTrue);
+        expect(toast(c), 'Stop to see the error');
+        v.setSpeed(0);
+        c.read(errorMinimizedProvider.notifier).expand();
+        expect(c.read(errorMinimizedProvider), isFalse);
+      });
+    });
+
+    test('stays a chip on data that cannot prove a standstill', () {
+      withError((async, c, v, _) {
+        v.stale(true);
+        async.elapse(RidingLockout.grace);
+        expect(c.read(errorMinimizedProvider), isTrue);
+        c.read(errorMinimizedProvider.notifier).expand();
+        expect(c.read(errorMinimizedProvider), isTrue);
+        expect(toast(c), untrustedDataMessage);
+      });
+    });
+
+    test('an expanded card minimises when the ride starts', () {
+      withError((async, c, v, _) {
+        expect(c.read(errorMinimizedProvider), isFalse);
+        v.setSpeed(8);
+        expect(c.read(errorMinimizedProvider), isTrue);
+      });
+    });
+
+    test('Launch Stock Dashboard and Safe Mode are refused unless stopped', () {
+      withError((async, c, v, platform) {
+        final n = c.read(appErrorProvider.notifier);
+        v.setSpeed(20);
+        n.launchStock();
+        async.flushMicrotasks();
+        expect(platform.launched, isEmpty);
+        expect(toast(c), 'Stop to open the stock dashboard');
+        n.safeMode();
+        expect(c.read(crashRecoveryProvider).safeMode, isFalse);
+        expect(c.read(appErrorProvider), isNotNull, reason: 'the error is not dismissed by a refused action');
+        expect(toast(c), 'Stop to use Safe Mode');
+
+        v.setSpeed(0);
+        n.launchStock();
+        async.flushMicrotasks();
+        expect(platform.launched, [stockDashboardPackage]);
+        n.safeMode();
+        expect(c.read(crashRecoveryProvider).safeMode, isTrue);
+        expect(c.read(appErrorProvider), isNull);
       });
     });
   });
