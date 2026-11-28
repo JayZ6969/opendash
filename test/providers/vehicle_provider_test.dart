@@ -2276,9 +2276,29 @@ void main() {
           expect(sent(h), isEmpty);
           stream(const Duration(seconds: 2));
           expect(sent(h).single, contains('"enableCustomRideMode":"1"'));
-          expect(AnalyticsLogger.instance.recent('hhmis', 'custom_ride_no_replay').single['data'], {'seen': 0});
+          expect(AnalyticsLogger.instance.recent('hhmis', 'custom_ride_no_replay').single['data'], {'seen': 0, 'live': true});
           stream(const Duration(seconds: 10));
           expect(sent(h), hasLength(1));
+          h.dispose();
+        });
+      });
+
+      test('nothing replayed since this start: nothing is sent from what an earlier start saved', () {
+        fakeAsync((async) {
+          // 2026-11-28, Gen 3 on 7.1.30: the app started on an unlocked
+          // scooter, no replay came, and the saved values said "off".
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness(software: 'gen3-moveos5-7.1.30');
+          h.notifier.allowUnchecked();
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent({'CUSTOM_RIDE_MODE': 0, 'CUSTOM_RIDE_SPEED': 60, 'CUSTOM_RIDE_POWER_TORQUE': 40});
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          for (var i = 0; i < 40; i++) {
+            h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+            async.elapse(const Duration(milliseconds: 500));
+          }
+          expect(sent(h), isEmpty);
+          expect(AnalyticsLogger.instance.recent('hhmis', 'custom_ride_no_replay').single['data'], {'seen': 0, 'live': false});
           h.dispose();
         });
       });

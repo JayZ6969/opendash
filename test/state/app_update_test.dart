@@ -279,6 +279,19 @@ void main() {
       });
     });
 
+    test('a release older than what is installed is not offered again', () {
+      apps((async, c, platform) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        update(async, c, platform,
+            ApkInfo(package: 'com.duckduckgo.mobile.android', versionCode: 530200, versionName: '5.302.0', signer: signer));
+        expect(toast(c), 'Browser is already up to date');
+        async.elapse(const Duration(minutes: 31));
+        refresh(async, c);
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.installed);
+      });
+    });
+
     test('an update whose name does not match its tag still counts as in', () {
       apps((async, c, platform) {
         AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;

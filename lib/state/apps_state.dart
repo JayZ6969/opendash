@@ -240,10 +240,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     }
   }
 
-  /// The release tag whose file is what is installed, where the name does
-  /// not say so: Android Auto's `4.10-beta2` installs as 4.1.0-beta2, and was
-  /// offered as an update to itself at every check (2026-11-27, downloaded
-  /// three times in a day).
+  /// The release tag whose file is what is installed or older than it, where
+  /// the name does not say so: Android Auto's `4.10-beta2` installs as
+  /// 4.1.0-beta2 and was offered as an update to itself at every check
+  /// (2026-11-27, downloaded three times in a day), and an OTA Shield newer
+  /// than its latest release was offered that release (2026-11-28).
   final _tagInstalled = <String, String>{};
   final _updatingFrom = <String, int>{};
   String _installedTag(String id) =>
@@ -354,7 +355,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (file.versionCode <= installed.versionCode) {
       await platform.deleteFile(path);
       _newer.remove(app.id);
-      if (file.versionCode == installed.versionCode) _rememberInstalledTag(app.id, version);
+      _rememberInstalledTag(app.id, version);
       state = {...state, app.id: AppStatus.installed};
       toast.show('${app.name} is already up to date');
       return;
