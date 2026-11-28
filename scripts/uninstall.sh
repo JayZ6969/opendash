@@ -57,10 +57,8 @@ fi
 echo "=== Uninstalling APK ==="
 adb -s "$DEV" uninstall "$PKG"
 
-echo "=== Resetting display density ==="
-# The install set it to 160 for OpenDash; the stock dashboard is drawn for
-# the head unit's own density.
-adb -s "$DEV" shell wm density reset || echo "wm density reset refused; the stock dashboard stays at density 160"
+# The display density is left alone: the stock software sets its own at the
+# next restart, and `wm density reset` would drop it to the panel's raw 480.
 
 echo "=== Done ==="
 echo "OpenDash switched off the stock dashboard's update auto-download. Turn it on again in the"

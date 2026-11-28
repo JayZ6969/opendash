@@ -62,13 +62,6 @@ class RecoveryPanel extends Notifier<bool> {
         failed: "Couldn't wake the display",
       );
 
-  Future<void> resetDensity() => _shell(
-        'density',
-        recoveryService.resetDisplayDensity,
-        done: 'Display density reset',
-        failed: "Couldn't reset the display density",
-      );
-
   Future<void> stopStock() => _shell(
         'stop-stock',
         recoveryService.forceStopStockDashboard,

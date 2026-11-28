@@ -77,10 +77,12 @@ if [[ "$state" != "device" ]]; then
   exit 1
 fi
 
-# The scooter's own density: OpenDash scales to the display at any density,
-# and forcing 160 shrank every other app and Android's own screens.
-echo "=== Using the scooter's display density ==="
-adb -s "$DEV" shell wm density reset || true
+# The display density is left alone. The stock software sets it for the
+# scooter's screen (236 on a Gen 1) and puts it back at every boot; OpenDash
+# draws the same at any density. `wm density reset`, which this script used
+# to run, does not go back to that: it drops to the panel's raw 480, and
+# every other app and Android's own screens come up twice the size until
+# the next restart (2026-11-28, the owner's scooter after two installs).
 
 echo "=== Disabling screensaver ==="
 adb -s "$DEV" shell settings put secure screensaver_enabled 0 || true

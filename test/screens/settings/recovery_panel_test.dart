@@ -36,7 +36,7 @@ class _Shell implements RecoveryClient {
 const _forceStop = 'am force-stop com.olaelectric.hmiclient';
 const _start = 'am start -n com.olaelectric.hmiclient/.MainActivity';
 const _wake = ['input keyevent KEYCODE_WAKEUP', 'settings put secure screensaver_enabled 0'];
-const _buttons = ['wake', 'restart-stock', 'density', 'stop-stock', 'open-stock'];
+const _buttons = ['wake', 'restart-stock', 'stop-stock', 'open-stock'];
 
 void main() {
   late ProviderContainer container;
@@ -118,11 +118,6 @@ void main() {
     expect(shell.executed, _wake);
     expect(toast(), 'Display woken, screensaver off');
     expect(container.read(toastProvider)!.type, ToastType.success);
-
-    shell.executed.clear();
-    await tapButton(tester, 'density');
-    expect(shell.executed, ['wm density reset']);
-    expect(toast(), 'Display density reset');
 
     shell.executed.clear();
     await tapButton(tester, 'stop-stock');
@@ -243,7 +238,6 @@ void main() {
       await tester.pump();
       final panel = container.read(recoveryPanelProvider.notifier);
       await panel.wakeDisplay();
-      await panel.resetDensity();
       await panel.stopStock();
       await panel.openStock();
       panel.askRestartStock();
