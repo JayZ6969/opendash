@@ -17,21 +17,34 @@ import '../../services/analytics_logger.dart';
 class ModeLadder extends ConsumerWidget {
   const ModeLadder({super.key});
 
-  static const rows = [DriveMode.hyper, DriveMode.sport, DriveMode.normal, DriveMode.eco];
+  static const rows = [
+    DriveMode.hyper,
+    DriveMode.sport,
+    DriveMode.normal,
+    DriveMode.eco,
+  ];
   static const readOnlyOpacity = 0.4;
   static const unavailableOpacity = 0.2;
-  static const rowHeight = 64.0;
-  static const customRowHeight = 51.2;
+  static const rowHeight = DashTouch.min;
+  static const customRowHeight = DashTouch.min;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(vehicleProvider.select((v) => v.driveMode));
-    final modesAvailable = ref.watch(vehicleProvider.select((v) => v.modesAvailable));
+    final modesAvailable = ref.watch(
+      vehicleProvider.select((v) => v.modesAvailable),
+    );
     // The rider's own mode (MoveOS 5), when it is switched on or in use.
-    final (customLabel, customActive) = ref.watch(vehicleProvider.select((v) => (
-          v.customRide.enabled == true || v.customRideActive ? v.customRide.label : null,
+    final (customLabel, customActive) = ref.watch(
+      vehicleProvider.select(
+        (v) => (
+          v.customRide.enabled == true || v.customRideActive
+              ? v.customRide.label
+              : null,
           v.customRideActive,
-        )));
+        ),
+      ),
+    );
     // Each row in its own mode's colour, not the live accent: cruise turns
     // the dial green, and Normal lit in green would read as Eco.
     final theme = ref.watch(uiThemeProvider);
@@ -58,7 +71,9 @@ class ModeLadder extends ConsumerWidget {
             // handlebar; OpenDash never sends the custom mode.
             onTap: () {
               uiTap('mode-ladder', {'mode': 'custom', 'allowed': true});
-              ref.read(toastProvider.notifier).show('Mode is on the handlebar switch');
+              ref
+                  .read(toastProvider.notifier)
+                  .show('Mode is on the handlebar switch');
             },
           ),
         for (final mode in rows)
@@ -94,7 +109,8 @@ class ModeLadder extends ConsumerWidget {
     required double height,
     required VoidCallback onTap,
   }) {
-    void refused(String reason) => uiTap('mode-ladder', {'mode': key, 'allowed': false, 'reason': reason});
+    void refused(String reason) =>
+        uiTap('mode-ladder', {'mode': key, 'allowed': false, 'reason': reason});
     return Listener(
       // While riding the gesture is dropped, not ignored; the pointer
       // listener still records that the rider tried.
@@ -107,7 +123,12 @@ class ModeLadder extends ConsumerWidget {
             : () {
                 if (!available) {
                   refused('unavailable');
-                  ref.read(toastProvider.notifier).show('$label is not available right now', type: ToastType.warning);
+                  ref
+                      .read(toastProvider.notifier)
+                      .show(
+                        '$label is not available right now',
+                        type: ToastType.warning,
+                      );
                   return;
                 }
                 onTap();
@@ -115,7 +136,11 @@ class ModeLadder extends ConsumerWidget {
         child: AnimatedOpacity(
           duration: DashMotion.normal,
           curve: Curves.easeOut,
-          opacity: !available ? unavailableOpacity : riding ? readOnlyOpacity : 1.0,
+          opacity: !available
+              ? unavailableOpacity
+              : riding
+              ? readOnlyOpacity
+              : 1.0,
           child: SizedBox(
             height: height,
             width: 272,
@@ -129,15 +154,28 @@ class ModeLadder extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: accent,
                     borderRadius: BorderRadius.circular(2),
-                    boxShadow: active ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 8)] : null,
+                    boxShadow: active
+                        ? [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.5),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 20),
                 AnimatedDefaultTextStyle(
                   duration: DashMotion.slow,
                   curve: Curves.easeOut,
-                  style: active ? DashText.mode(accent) : DashText.mode(idle.withValues(alpha: 0.8), size: 20),
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  style: active
+                      ? DashText.mode(accent)
+                      : DashText.mode(idle.withValues(alpha: 0.8), size: 20),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),

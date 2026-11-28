@@ -35,7 +35,8 @@ class WidgetPanel extends ConsumerStatefulWidget {
   static const height = 560.0;
 
   /// Band at the bottom kept for the page dots; pages centre above it.
-  static const dotsReserve = 40.0;
+  /// Match the enlarged dots so page content cannot crowd their drag target.
+  static const dotsReserve = DashTouch.min;
 
   /// Every page's content starts this far in from the panel's left edge.
   static const contentInset = 40.0;
@@ -208,31 +209,51 @@ class PageDots extends ConsumerWidget {
   final int count;
   final int active;
 
+  /// The panel is scaled to 800×480 on 43% of known installs. A 36 px
+  /// design target becomes only 22.5 physical pixels there. 80 design px
+  /// stays above 48 dp on that profile while still fitting all three targets
+  /// in the panel's 260 px content band.
+  static const hitExtent = DashTouch.min;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // On a ride, tiny dots and swipe-only navigation on a 236 dpi
-    // touchscreen made switching the three widget pages 'hard'. Each dot
-    // is now its own GestureDetector with a 36 px hit area (DashTouch.min
-    // is 44 but the row would overflow the panel); taps jump directly.
+    var dragDistance = 0.0;
+    // Keep the dots visually small, but make the full cell an opaque tap
+    // target. Stack hit testing gives the topmost child the pointer, so
+    // horizontal drags that start in this band are handled here as well.
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < count; i++)
-          // HitTestBehavior.deferToChild so the 36 px row doesn't eat
-          // horizontal swipes meant for the PageView above (the bottom
-          // of the panel is only ~205 physical px wide). Only the
-          // visible dot swallows the tap.
           GestureDetector(
             key: ValueKey('dot-$i'),
-            behavior: HitTestBehavior.deferToChild,
+            behavior: HitTestBehavior.opaque,
             onTap: () {
               uiTap('widget-dot', {'to': i, 'from': active});
               ref.read(widgetPageProvider.notifier).set(i);
             },
+            onHorizontalDragStart: (_) => dragDistance = 0,
+            onHorizontalDragUpdate: (details) =>
+                dragDistance += details.delta.dx,
+            onHorizontalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              final delta = velocity.abs() >= 200 ? velocity : dragDistance;
+              if (delta.abs() < hitExtent * 0.35) return;
+              final target = (active + (delta < 0 ? 1 : count - 1)) % count;
+              uiSwipe('widget-panel', {
+                'from': active,
+                'to': target,
+                'via': 'dots',
+              });
+              ref.read(widgetPageProvider.notifier).set(target);
+            },
             child: SizedBox(
-              width: 36,
-              height: 36,
-              child: Center(
+              width: hitExtent,
+              height: hitExtent,
+              child: Align(
+                // Preserve the visible indicator's existing vertical
+                // position while extending its transparent hit region up.
+                alignment: const Alignment(0, 0.5),
                 child: AnimatedContainer(
                   duration: DashMotion.fast,
                   curve: Curves.easeOut,

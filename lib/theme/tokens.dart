@@ -27,14 +27,16 @@ abstract final class DashSpace {
 /// Touch target floors for the head unit's capacitive panel: vibration and
 /// gloves make anything smaller miss.
 abstract final class DashTouch {
-  /// Secondary actions, list rows, icon buttons.
-  static const min = 56.0;
+  /// Standard scooter controls. At 800×480 and 165 dpi, 80 design px maps
+  /// to about 48 dp after the design canvas is fitted.
+  static const min = 80.0;
 
-  /// Primary actions: control panel buttons, mode ladder rows.
-  static const primary = 72.0;
+  /// Primary actions: control panel buttons and other high-value actions.
+  /// 106 design px maps to about 64 dp on the compact installed profile.
+  static const primary = 106.0;
 
   /// Critical controls: keypad keys, lock, emergency.
-  static const critical = 96.0;
+  static const critical = 112.0;
 }
 
 /// Corner radii. Three shapes only: chip, card, dialog, plus the pill.
@@ -80,8 +82,12 @@ abstract final class DashMotion {
   /// fully gone before the incoming one starts, so lines never overlap.
   /// The switcher's own curves must be linear; an eased curve pushes both
   /// children past the halfway mark at once and they blend again.
-  static Widget fadeThrough(Widget child, Animation<double> animation) => FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: const Interval(0.5, 1.0, curve: Curves.easeOut)),
+  static Widget fadeThrough(Widget child, Animation<double> animation) =>
+      FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: const Interval(0.5, 1.0, curve: Curves.easeOut),
+        ),
         child: child,
       );
 }

@@ -31,12 +31,12 @@ import 'status_icons.dart';
 import '../debug/bookmark_gesture.dart';
 import '../../services/analytics_logger.dart';
 
-/// 72px strip across the top of every screen. Tell-tales on the left, clock
+/// 80px strip across the top of every screen. Tell-tales on the left, clock
 /// in the centre, connectivity on the right.
 class StatusBar extends ConsumerWidget {
   const StatusBar({super.key});
 
-  static const height = 72.0;
+  static const height = DashTouch.min;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,12 +91,46 @@ class StatusBar extends ConsumerWidget {
           Positioned(right: 40, top: 16, child: TurnArrow(on: turnRight || hazard, left: false, hazard: hazard)),
           Positioned(
             left: 128,
-            top: 22,
-            child: Row(
+            top: 0,
+            child: SizedBox(
+              height: height,
+              child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 BeamIcon(high: false, on: lowBeam && !highBeam),
                 const SizedBox(width: 18),
                 BeamIcon(high: true, on: highBeam),
+                if (interactive) ...[
+                  const SizedBox(width: 16),
+                  GestureDetector(
+                    key: const ValueKey('status-apps'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      uiTap('status-apps');
+                      ref.read(appLauncherOpenProvider.notifier).open();
+                    },
+                    child: SizedBox(
+                      width: DashTouch.min,
+                      height: DashTouch.min,
+                      child: Center(child: AppsIcon(size: 24)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    key: const ValueKey('status-settings'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      uiTap('status-settings');
+                      ref.read(settingsScreenOpenProvider.notifier).open();
+                    },
+                    child: SizedBox(
+                      width: DashTouch.min,
+                      height: DashTouch.min,
+                      child: Center(child: GearIcon(color: DashColors.ash, size: 24)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 if (beamAuto) ...[
                   const SizedBox(width: 8),
                   Text(
@@ -143,6 +177,7 @@ class StatusBar extends ConsumerWidget {
                   ),
                 ],
               ],
+              ),
             ),
           ),
           Positioned(
@@ -176,37 +211,6 @@ class StatusBar extends ConsumerWidget {
             child: Row(
               children: [
                 const SizedBox(height: DashTouch.min),
-                if (interactive) ...[
-                  GestureDetector(
-                    key: const ValueKey('status-apps'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      uiTap('status-apps');
-                      ref.read(appLauncherOpenProvider.notifier).open();
-                    },
-                    child: SizedBox(
-                      width: DashTouch.min,
-                      height: DashTouch.min,
-                      child: Center(child: AppsIcon(size: 24)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                if (interactive)
-                  GestureDetector(
-                    key: const ValueKey('status-settings'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      uiTap('status-settings');
-                      ref.read(settingsScreenOpenProvider.notifier).open();
-                    },
-                    child: SizedBox(
-                      width: DashTouch.min,
-                      height: DashTouch.min,
-                      child: Center(child: GearIcon(color: DashColors.ash, size: 24)),
-                    ),
-                  ),
-                if (interactive) const SizedBox(width: 10),
                 SignalIcon(bars: bars),
                 const SizedBox(width: 20),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.

@@ -30,9 +30,8 @@ class DashboardScreen extends ConsumerWidget {
   static const wordmarkTop = 588.0;
 
   /// Under the mode ladder, clear of the nav bar and the toast lane.
-  // Chosen so the mode ladder (ends y468), the boot button and the
-  // back-to-app chip below it share even ~24px gaps down to the trip strip
-  // (y696): 468 +24 +96(boot) +24 +60(chip) +24 = 696.
+  // The four-row ladder ends at y480. With the optional fifth mode row it
+  // moves to y88 and ends at y488, keeping a small gap above the trunk button.
   static const trunkTop = 492.0;
 
   @override
@@ -55,7 +54,13 @@ class DashboardScreen extends ConsumerWidget {
                 useMiles: ref.watch(useMilesProvider),
                 stale: ref.watch(vehicleProvider.select((v) => v.hhmisStale)),
                 mark: ref.watch(vehicleProvider.select(dialMarkFor)),
-                cruiseSet: ref.watch(vehicleProvider.select((v) => v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null)),
+                cruiseSet: ref.watch(
+                  vehicleProvider.select(
+                    (v) => v.cruiseMode == CruiseMode.active
+                        ? v.cruiseSetSpeed
+                        : null,
+                  ),
+                ),
               ),
             ),
           ),
@@ -86,31 +91,52 @@ class DashboardScreen extends ConsumerWidget {
         ),
         // The ladder only matters once the motor is live; a parked scooter
         // shows the trunk button and nothing else in the left column.
-        Positioned(
-          left: 72,
-          top: 212,
-          child: Consumer(
-            builder: (context, ref, _) {
-              // Not in reverse: the scooter is in none of these modes then,
-              // and stock's single mode label reads REVERSE.
-              final motorOn = ref.watch(vehicleProvider.select((v) => v.vehicleState.motorOn && !v.reverse));
-              return AnimatedSwitcher(
-                duration: DashMotion.normal,
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(-0.15, 0), end: Offset.zero).animate(anim),
-                    child: child,
-                  ),
-                ),
-                child: motorOn
-                    ? const RepaintBoundary(key: ValueKey('mode-ladder'), child: ModeLadder())
-                    : const SizedBox.shrink(key: ValueKey('mode-ladder-off')),
-              );
-            },
-          ),
+        Consumer(
+          builder: (context, ref, _) {
+            final hasCustomMode = ref.watch(
+              vehicleProvider.select(
+                (v) => v.customRide.enabled == true || v.customRideActive,
+              ),
+            );
+            return Positioned(
+              left: 72,
+              top: hasCustomMode ? 88 : 160,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  // Not in reverse: the scooter is in none of these modes then,
+                  // and stock's single mode label reads REVERSE.
+                  final motorOn = ref.watch(
+                    vehicleProvider.select(
+                      (v) => v.vehicleState.motorOn && !v.reverse,
+                    ),
+                  );
+                  return AnimatedSwitcher(
+                    duration: DashMotion.normal,
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: const Offset(-0.15, 0),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: motorOn
+                        ? const RepaintBoundary(
+                            key: ValueKey('mode-ladder'),
+                            child: ModeLadder(),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('mode-ladder-off'),
+                          ),
+                  );
+                },
+              ),
+            );
+          },
         ),
         Positioned(
           left: 72,
@@ -131,18 +157,35 @@ class DashboardScreen extends ConsumerWidget {
               final resume = ref.watch(projectionResumeProvider);
               // Only phone projection may open on the move: the way back
               // to anything else waits, out of sight, for the next stop.
-              final hidden = resume == null || (!resume.projection && ref.watch(ridingLockoutProvider));
-              return hidden ? const SizedBox.shrink() : RepaintBoundary(child: ResumeProjectionChip(name: resume.chipName));
+              final hidden =
+                  resume == null ||
+                  (!resume.projection && ref.watch(ridingLockoutProvider));
+              return hidden
+                  ? const SizedBox.shrink()
+                  : RepaintBoundary(
+                      child: ResumeProjectionChip(name: resume.chipName),
+                    );
             },
           ),
         ),
-        const Positioned(left: WidgetPanel.left, top: WidgetPanel.top, child: RepaintBoundary(child: WidgetPanel())),
-        const Positioned(left: 0, right: 0, bottom: 0, child: RepaintBoundary(child: TripStrip())),
+        const Positioned(
+          left: WidgetPanel.left,
+          top: WidgetPanel.top,
+          child: RepaintBoundary(child: WidgetPanel()),
+        ),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: RepaintBoundary(child: TripStrip()),
+        ),
         const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         const NavBar(),
         Consumer(
           builder: (context, ref, _) {
-            final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
+            final shift =
+                ref.watch(alertBannerShiftProvider) +
+                ref.watch(callBarShiftProvider);
             return AnimatedPositioned(
               key: const ValueKey('telltale-strip-position'),
               duration: DashMotion.normal,
@@ -179,22 +222,43 @@ class StateWordmark extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(vehicleProvider.select((v) => v.speed > 0 ? null : v.vehicleState));
-    final cruiseAt = ref.watch(vehicleProvider.select((v) => v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null));
+    final state = ref.watch(
+      vehicleProvider.select((v) => v.speed > 0 ? null : v.vehicleState),
+    );
+    final cruiseAt = ref.watch(
+      vehicleProvider.select(
+        (v) => v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
+      ),
+    );
     final reverse = ref.watch(vehicleProvider.select((v) => v.reverse));
     final parkAssist = ref.watch(vehicleProvider.select((v) => v.parkAssist));
-    final held = ref.watch(vehicleProvider.select((v) => v.hillHoldActive && v.speed == 0));
+    final held = ref.watch(
+      vehicleProvider.select((v) => v.hillHoldActive && v.speed == 0),
+    );
     final useMiles = ref.watch(useMilesProvider);
     final accent = ref.watch(accentProvider);
     final theme = ref.watch(uiThemeProvider);
     // Reverse is a safety state and wins; park assist (MoveOS 5 creep) shows
     // even while moving, so it is not gated on the stopped `state`; cruise
     // only runs while moving, so it never competes with READY/PARKED.
-    final (label, color, size) = switch ((cruiseAt, reverse, parkAssist, state)) {
+    final (label, color, size) = switch ((
+      cruiseAt,
+      reverse,
+      parkAssist,
+      state,
+    )) {
       (_, true, _, _) => ('REVERSE', theme.warning, 24.0),
       (_, _, true, _) => ('PARK ASSIST', theme.normal, 16.0),
-      (final int set, _, _, _) => ('CRUISE ${toDisplayDistance(set, useMiles)}', theme.eco, 20.0),
-      (_, _, _, VehicleState.ready) => (held ? 'HILL HOLD' : 'READY', accent, 18.0),
+      (final int set, _, _, _) => (
+        'CRUISE ${toDisplayDistance(set, useMiles)}',
+        theme.eco,
+        20.0,
+      ),
+      (_, _, _, VehicleState.ready) => (
+        held ? 'HILL HOLD' : 'READY',
+        accent,
+        18.0,
+      ),
       (_, _, _, VehicleState.parked) => ('PARKED', theme.ash, 18.0),
       _ => (null, theme.ash, 18.0),
     };
@@ -209,7 +273,15 @@ class StateWordmark extends ConsumerWidget {
               ? const SizedBox.shrink()
               : Text(
                   label,
-                  key: ValueKey('wordmark-${reverse ? 'REVERSE' : parkAssist ? 'PARK_ASSIST' : cruiseAt != null ? 'CRUISE' : label}'),
+                  key: ValueKey(
+                    'wordmark-${reverse
+                        ? 'REVERSE'
+                        : parkAssist
+                        ? 'PARK_ASSIST'
+                        : cruiseAt != null
+                        ? 'CRUISE'
+                        : label}',
+                  ),
                   style: DashText.mode(color, size: size),
                   textAlign: TextAlign.center,
                 ),

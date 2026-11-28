@@ -18,7 +18,10 @@ import '../../theme/tokens.dart';
 class AppsSwipeZone extends ConsumerWidget {
   const AppsSwipeZone({super.key});
 
-  static const height = 28.0;
+  /// Keep the drag origin tall enough to acquire reliably on 800×480 units.
+  /// This band shares the trip strip; taps pass through unless a vertical drag
+  /// wins the gesture arena.
+  static const height = DashTouch.min;
 
   /// Up, in logical pixels per second.
   static const flick = 200.0;
@@ -26,7 +29,8 @@ class AppsSwipeZone extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);
-    final hint = !ref.watch(ridingLockoutProvider) &&
+    final hint =
+        !ref.watch(ridingLockoutProvider) &&
         !ref.watch(vehicleProvider.select((v) => v.locked));
     return SizedBox(
       height: height,
@@ -49,7 +53,10 @@ class AppsSwipeZone extends ConsumerWidget {
               width: 72,
               height: 4,
               margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(color: theme.slate, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: theme.slate,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
         ),

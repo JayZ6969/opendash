@@ -53,7 +53,9 @@ TurnKind turnKindFor(String instruction) {
 class NavBar extends ConsumerWidget {
   const NavBar({super.key});
 
-  static const height = 64.0;
+  // Two extra design pixels absorb the one-pixel fractional-layout loss at
+  // the compact head-unit scale while keeping the close target at 80+.
+  static const height = 82.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,9 +64,14 @@ class NavBar extends ConsumerWidget {
       vehicleProvider.select((v) => v.nextTurnDirection),
     );
     final distance = ref.watch(vehicleProvider.select((v) => v.distanceToTurn));
-    final totals = ref.watch(vehicleProvider.select(
-      (v) => [v.navTotalDistance, v.navTotalTime].where((s) => s.isNotEmpty).join(' · '),
-    ));
+    final totals = ref.watch(
+      vehicleProvider.select(
+        (v) => [
+          v.navTotalDistance,
+          v.navTotalTime,
+        ].where((s) => s.isNotEmpty).join(' · '),
+      ),
+    );
     final accent = ref.watch(accentProvider);
     final theme = ref.watch(uiThemeProvider);
 
@@ -89,7 +96,11 @@ class NavBar extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                TurnIcon(kind: turnKindFor(instruction), color: theme.bone, hole: theme.inkLift),
+                TurnIcon(
+                  kind: turnKindFor(instruction),
+                  color: theme.bone,
+                  hole: theme.inkLift,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
@@ -103,7 +114,11 @@ class NavBar extends ConsumerWidget {
                 Text(distance, style: DashText.value(22, color: accent)),
                 const SizedBox(width: 24),
                 if (totals.isNotEmpty) ...[
-                  Text(totals, key: const ValueKey('nav-totals'), style: DashText.caption(14, color: theme.ash)),
+                  Text(
+                    totals,
+                    key: const ValueKey('nav-totals'),
+                    style: DashText.caption(14, color: theme.ash),
+                  ),
                   const SizedBox(width: 24),
                 ],
                 GestureDetector(
@@ -148,8 +163,14 @@ class TurnIcon extends StatelessWidget {
   final Color? hole;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _TurnPainter(kind, color ?? DashColors.bone, hole ?? DashColors.inkLift));
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _TurnPainter(
+      kind,
+      color ?? DashColors.bone,
+      hole ?? DashColors.inkLift,
+    ),
+  );
 }
 
 class _TurnPainter extends CustomPainter {

@@ -194,10 +194,20 @@ void main() {
     await openSection(tester, 'riding');
     // On at 80 by default; the switch turns it off and back on.
     expect(find.text('80 km/h'), findsOneWidget);
-    await tester.tap(find.descendant(of: k('riding-speedLimit'), matching: find.byType(DashSwitch)));
+    final speedLimitSwitch = find.descendant(
+      of: k('riding-speedLimit'),
+      matching: find.byType(DashSwitch),
+    );
+    final speedLimitTarget = find.ancestor(
+      of: speedLimitSwitch,
+      matching: find.byType(GestureDetector),
+    ).last;
+    final targetRect = tester.getRect(speedLimitTarget);
+    await tester.tapAt(targetRect.topLeft + const Offset(2, 2));
     await settle(tester);
     expect(find.text('80 km/h'), findsNothing);
-    await tester.tap(find.descendant(of: k('riding-speedLimit'), matching: find.byType(DashSwitch)));
+    final targetRectAgain = tester.getRect(speedLimitTarget);
+    await tester.tapAt(targetRectAgain.topLeft + const Offset(2, 2));
     await settle(tester);
     expect(find.text('80 km/h'), findsOneWidget);
     container.read(ridingSettingsProvider.notifier).setSpeedLimit(40);

@@ -32,8 +32,8 @@ class ControlPanel extends ConsumerWidget {
   /// Charging mode shows only brightness and settings (and lock, when shown).
   final bool charging;
 
-  static const width = 224.0;
-  static const handleHit = 56.0;
+  static const width = 244.0;
+  static const handleHit = DashTouch.min;
   static const top = 72.0;
   static const height = 624.0;
   static const edgeZone = 60.0;
@@ -55,21 +55,30 @@ class ControlPanel extends ConsumerWidget {
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
     final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
     final headlamp = highBeam || lowBeam;
-    final smartHeadlight = ref.watch(vehicleProvider.select((v) => v.smartHeadlight));
+    final smartHeadlight = ref.watch(
+      vehicleProvider.select((v) => v.smartHeadlight),
+    );
     // The VCU is holding the lamp: a tap pauses it rather than fights it.
     final beamAuto = headlamp && smartHeadlight == SmartHeadlight.auto;
     final brightness = ref.watch(brightnessProvider);
-    final autoBrightness = ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.autoBrightness))) &&
+    final autoBrightness =
+        ref.watch(
+          ridingSettingsProvider.select(
+            (s) => s.isOn(RidingFeature.autoBrightness),
+          ),
+        ) &&
         ref.watch(autoBrightnessProvider.select((a) => a.boost == null));
     final armed = ref.watch(lockConfirmProvider);
     final locking = ref.watch(lockingProvider);
     final canRestart = ref.watch(vehicleProvider.select(restartAvailable));
     final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
-    final hazardAvailable = ref.watch(scooterCapabilitiesProvider.select((c) => c.hazard));
+    final hazardAvailable = ref.watch(
+      scooterCapabilitiesProvider.select((c) => c.hazard),
+    );
     final n = ref.read(vehicleProvider.notifier);
     final panel = ref.read(controlPanelOpenProvider.notifier);
     // An alert banner takes the top of the panel's band, so the panel moves
-    // under it and drops to 56px buttons without captions so every button
+    // under it and uses secondary-size buttons without captions so every button
     // stays reachable.
     final shift = ref.watch(alertBannerShiftProvider);
     final compact = shift > 0;
@@ -80,18 +89,19 @@ class ControlPanel extends ConsumerWidget {
         [
           // The scooter says when it has no hazard function
           // (BOOL_HAZARD_LIGHT_FEATURE_AVAILABLE); unknown counts as present.
-          if (hazardAvailable) ControlButton(
-            key: const ValueKey('ctl-hazard'),
-            size: size,
-            active: hazard,
-            activeColor: DashColors.warning,
-            caption: compact ? null : 'HAZ',
-            onTap: () {
-              uiTap('ctl-hazard');
-              n.toggleHazard();
-            },
-            child: const Icon(Icons.warning_amber_rounded, size: 42),
-          ),
+          if (hazardAvailable)
+            ControlButton(
+              key: const ValueKey('ctl-hazard'),
+              size: size,
+              active: hazard,
+              activeColor: DashColors.warning,
+              caption: compact ? null : 'HAZ',
+              onTap: () {
+                uiTap('ctl-hazard');
+                n.toggleHazard();
+              },
+              child: const Icon(Icons.warning_amber_rounded, size: 42),
+            ),
           // High beam only, while the headlamp is lit. The DRL switch it
           // also was before riding never moved the lamp (on Gen 1 and on
           // MoveOS 5), and the indicators are the handlebar's.
@@ -101,7 +111,13 @@ class ControlPanel extends ConsumerWidget {
               size: size,
               active: true,
               activeColor: highBeam ? DashColors.normal : DashColors.eco,
-              caption: compact ? null : (beamAuto ? 'AUTO' : highBeam ? 'HIGH' : 'LOW'),
+              caption: compact
+                  ? null
+                  : (beamAuto
+                        ? 'AUTO'
+                        : highBeam
+                        ? 'HIGH'
+                        : 'LOW'),
               captionColor: beamAuto ? DashColors.bone : null,
               onTap: () {
                 uiTap('ctl-beam', {'smart': smartHeadlight.name});
@@ -124,7 +140,11 @@ class ControlPanel extends ConsumerWidget {
           size: size,
           active: brightness >= 60,
           activeColor: DashColors.warning,
-          caption: compact ? null : autoBrightness ? 'AUTO' : brightnessLabel(brightness).toUpperCase(),
+          caption: compact
+              ? null
+              : autoBrightness
+              ? 'AUTO'
+              : brightnessLabel(brightness).toUpperCase(),
           onTap: () {
             uiTap('ctl-brightness');
             ref.read(brightnessProvider.notifier).cyclePreset();
@@ -133,10 +153,15 @@ class ControlPanel extends ConsumerWidget {
               ? null
               : () {
                   uiLongPress('ctl-brightness');
-                  ref.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+                  ref
+                      .read(settingsSectionProvider.notifier)
+                      .set(SettingsSection.display);
                   ref.read(settingsScreenOpenProvider.notifier).open();
                 },
-          child: SunIcon(color: brightness >= 60 ? DashColors.ink : DashColors.ash, size: 30),
+          child: SunIcon(
+            color: brightness >= 60 ? DashColors.ink : DashColors.ash,
+            size: 30,
+          ),
         ),
         // The dashboard pill is the trunk control; the panel's slot goes to
         // settings, which is otherwise hidden behind the toolbar.
@@ -155,21 +180,25 @@ class ControlPanel extends ConsumerWidget {
             child: GearIcon(color: DashColors.ash, size: 30),
           ),
           if (showLock)
-          ControlButton(
-            key: const ValueKey('ctl-lock'),
-            size: size,
-            active: false,
-            activeColor: DashColors.critical,
-            armed: armed,
-            enabled: !locking,
-            caption: compact ? null : (armed ? 'LOCK?' : 'LOCK'),
-            captionColor: armed || locking ? DashColors.critical : null,
-            onTap: () {
-              uiTap('ctl-lock', {'armed': armed});
-              ref.read(lockConfirmProvider.notifier).tap();
-            },
-            child: LockGlyph(armed: armed, locking: locking, ringSize: size - 14),
-          ),
+            ControlButton(
+              key: const ValueKey('ctl-lock'),
+              size: size,
+              active: false,
+              activeColor: DashColors.critical,
+              armed: armed,
+              enabled: !locking,
+              caption: compact ? null : (armed ? 'LOCK?' : 'LOCK'),
+              captionColor: armed || locking ? DashColors.critical : null,
+              onTap: () {
+                uiTap('ctl-lock', {'armed': armed});
+                ref.read(lockConfirmProvider.notifier).tap();
+              },
+              child: LockGlyph(
+                armed: armed,
+                locking: locking,
+                ringSize: size - 14,
+              ),
+            ),
           // Behind the passcode: a mis-tap here would reboot the head unit.
           ControlButton(
             key: const ValueKey('ctl-restart'),
@@ -181,14 +210,20 @@ class ControlPanel extends ConsumerWidget {
             onTap: () {
               uiTap('ctl-restart');
               panel.close();
-              ref.read(scooterRestartProvider.notifier).request('control_panel');
+              ref
+                  .read(scooterRestartProvider.notifier)
+                  .request('control_panel');
             },
-            child: Icon(Icons.restart_alt_rounded, size: 30, color: canRestart ? DashColors.ash : DashColors.slate),
+            child: Icon(
+              Icons.restart_alt_rounded,
+              size: 30,
+              color: canRestart ? DashColors.ash : DashColors.slate,
+            ),
           ),
         ],
       ],
     ];
-    // Two buttons per row: a single column of 72px keys with captions would
+    // Two buttons per row: a single column of 80px keys with captions would
     // not fit the band.
     final children = <Widget>[];
     for (final group in groups) {
@@ -196,14 +231,19 @@ class ControlPanel extends ConsumerWidget {
       if (children.isNotEmpty) children.add(const _GroupDivider());
       for (var i = 0; i < group.length; i += 2) {
         if (i > 0) children.add(SizedBox(height: compact ? 8 : 12));
-        children.add(Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            group[i],
-            if (i + 1 < group.length) ...[const SizedBox(width: columnGap), group[i + 1]],
-          ],
-        ));
+        children.add(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              group[i],
+              if (i + 1 < group.length) ...[
+                const SizedBox(width: columnGap),
+                group[i + 1],
+              ],
+            ],
+          ),
+        );
       }
     }
 
@@ -215,9 +255,15 @@ class ControlPanel extends ConsumerWidget {
               behavior: HitTestBehavior.opaque,
               onTap: panel.close,
               onHorizontalDragEnd: (d) {
-                if (d.primaryVelocity != null && d.primaryVelocity! > swipeVelocity) panel.close();
+                if (d.primaryVelocity != null &&
+                    d.primaryVelocity! > swipeVelocity) {
+                  panel.close();
+                }
               },
-              child: ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15)),
+              child: ColoredBox(
+                key: const ValueKey('ctl-scrim'),
+                color: DashColors.ink.withValues(alpha: 0.15),
+              ),
             ),
           ),
         AnimatedPositioned(
@@ -232,25 +278,37 @@ class ControlPanel extends ConsumerWidget {
           child: Padding(
             padding: EdgeInsets.only(top: shift),
             child: Row(
-            children: [
-              _Handle(key: const ValueKey('ctl-handle'), open: open, onTap: panel.toggle),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragEnd: (d) {
-                  if (d.primaryVelocity != null && d.primaryVelocity! > swipeVelocity) panel.close();
-                },
-                child: Container(
-                  key: const ValueKey('ctl-surface'),
-                  width: width,
-                  height: height - shift,
-                  decoration: BoxDecoration(
-                    color: DashColors.inkLift,
-                    border: Border(left: BorderSide(color: DashColors.slate, width: 1.5)),
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: children),
+              children: [
+                _Handle(
+                  key: const ValueKey('ctl-handle'),
+                  open: open,
+                  onTap: panel.toggle,
                 ),
-              ),
-            ],
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragEnd: (d) {
+                    if (d.primaryVelocity != null &&
+                        d.primaryVelocity! > swipeVelocity) {
+                      panel.close();
+                    }
+                  },
+                  child: Container(
+                    key: const ValueKey('ctl-surface'),
+                    width: width,
+                    height: height - shift,
+                    decoration: BoxDecoration(
+                      color: DashColors.inkLift,
+                      border: Border(
+                        left: BorderSide(color: DashColors.slate, width: 1.5),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: children,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -264,7 +322,10 @@ class ControlPanel extends ConsumerWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onHorizontalDragEnd: (d) {
-                if (d.primaryVelocity != null && d.primaryVelocity! < -swipeVelocity) panel.open();
+                if (d.primaryVelocity != null &&
+                    d.primaryVelocity! < -swipeVelocity) {
+                  panel.open();
+                }
               },
             ),
           ),
@@ -278,10 +339,14 @@ class _GroupDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        key: const ValueKey('ctl-divider'),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Container(width: ControlPanel.buttonSize * 2 + ControlPanel.columnGap, height: 1, color: DashColors.slate),
-      );
+    key: const ValueKey('ctl-divider'),
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Container(
+      width: ControlPanel.buttonSize * 2 + ControlPanel.columnGap,
+      height: 1,
+      color: DashColors.slate,
+    ),
+  );
 }
 
 class _Handle extends StatefulWidget {
@@ -319,14 +384,17 @@ class _HandleState extends State<_Handle> {
                 turns: widget.open ? 0.5 : 0,
                 duration: DashMotion.normal,
                 curve: Curves.easeOutCubic,
-                child: ChevronIcon(color: DashColors.ash),
+                child: ChevronIcon(color: DashColors.ash, size: 16),
               ),
               const SizedBox(height: 8),
               AnimatedContainer(
                 duration: DashMotion.fast,
                 width: 6,
-                height: 72,
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+                height: 96,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
             ],
           ),
@@ -343,7 +411,8 @@ class ChevronIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _ChevronPainter(color));
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _ChevronPainter(color));
 }
 
 class _ChevronPainter extends CustomPainter {
@@ -374,7 +443,12 @@ class _ChevronPainter extends CustomPainter {
 /// Lock icon that becomes a spinning glyph with a progress ring while the
 /// lock command is in flight.
 class LockGlyph extends StatelessWidget {
-  const LockGlyph({super.key, required this.armed, required this.locking, this.ringSize = 58});
+  const LockGlyph({
+    super.key,
+    required this.armed,
+    required this.locking,
+    this.ringSize = 58,
+  });
   final bool armed;
   final bool locking;
 
@@ -394,7 +468,11 @@ class LockGlyph extends StatelessWidget {
         curve: Curves.easeInOut,
         builder: (context, t, _) => CustomPaint(
           key: const ValueKey('lock-progress'),
-          painter: LockProgressPainter(locking ? t : 0, DashColors.ash.withValues(alpha: 0.35), DashColors.critical),
+          painter: LockProgressPainter(
+            locking ? t : 0,
+            DashColors.ash.withValues(alpha: 0.35),
+            DashColors.critical,
+          ),
           child: Center(
             child: Transform.rotate(
               angle: locking ? t * 2 * math.pi : 0,
@@ -402,8 +480,8 @@ class LockGlyph extends StatelessWidget {
                 locking
                     ? Icons.sync_rounded
                     : armed
-                        ? Icons.lock_rounded
-                        : Icons.lock_outline_rounded,
+                    ? Icons.lock_rounded
+                    : Icons.lock_outline_rounded,
                 size: ringSize * 0.6,
                 color: color,
               ),
@@ -428,7 +506,10 @@ class LockProgressPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (progress <= 0) return;
-    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.width / 2 - 2);
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: size.width / 2 - 2,
+    );
     canvas.drawArc(
       rect,
       deg(startDeg),
@@ -439,11 +520,19 @@ class LockProgressPainter extends CustomPainter {
         ..strokeWidth = 2
         ..color = track,
     );
-    drawGlowArc(canvas, rect, deg(startDeg), deg(sweepDeg * progress.clamp(0, 1)), fill, 3);
+    drawGlowArc(
+      canvas,
+      rect,
+      deg(startDeg),
+      deg(sweepDeg * progress.clamp(0, 1)),
+      fill,
+      3,
+    );
   }
 
   @override
-  bool shouldRepaint(LockProgressPainter old) => old.progress != progress || old.fill != fill || old.track != track;
+  bool shouldRepaint(LockProgressPainter old) =>
+      old.progress != progress || old.fill != fill || old.track != track;
 }
 
 class ControlButton extends StatefulWidget {
@@ -480,7 +569,8 @@ class ControlButton extends StatefulWidget {
   State<ControlButton> createState() => _ControlButtonState();
 }
 
-class _ControlButtonState extends State<ControlButton> with SingleTickerProviderStateMixin {
+class _ControlButtonState extends State<ControlButton>
+    with SingleTickerProviderStateMixin {
   bool _down = false;
   late final AnimationController _pulse = AnimationController(
     vsync: this,
@@ -514,7 +604,9 @@ class _ControlButtonState extends State<ControlButton> with SingleTickerProvider
   Widget build(BuildContext context) {
     final active = widget.active;
     final bg = active
-        ? (_down ? Color.lerp(widget.activeColor, DashColors.ink, 0.2)! : widget.activeColor)
+        ? (_down
+              ? Color.lerp(widget.activeColor, DashColors.ink, 0.2)!
+              : widget.activeColor)
         : DashColors.slate.withValues(alpha: _down ? 0.95 : 0.6);
 
     return AnimatedOpacity(
@@ -549,19 +641,30 @@ class _ControlButtonState extends State<ControlButton> with SingleTickerProvider
                       color: bg,
                       border: widget.armed
                           ? Border.all(
-                              color: DashColors.critical.withValues(alpha: 0.4 + 0.6 * _pulse.value),
+                              color: DashColors.critical.withValues(
+                                alpha: 0.4 + 0.6 * _pulse.value,
+                              ),
                               width: 2.5,
                             )
                           : null,
                       boxShadow: active
-                          ? [BoxShadow(color: widget.activeColor.withValues(alpha: 0.45), blurRadius: 14)]
+                          ? [
+                              BoxShadow(
+                                color: widget.activeColor.withValues(
+                                  alpha: 0.45,
+                                ),
+                                blurRadius: 14,
+                              ),
+                            ]
                           : null,
                     ),
                     child: child,
                   ),
                   child: Center(
                     child: IconTheme(
-                      data: IconThemeData(color: active ? DashColors.ink : DashColors.ash),
+                      data: IconThemeData(
+                        color: active ? DashColors.ink : DashColors.ash,
+                      ),
                       child: widget.child,
                     ),
                   ),
@@ -571,7 +674,10 @@ class _ControlButtonState extends State<ControlButton> with SingleTickerProvider
                 const SizedBox(height: 4),
                 Text(
                   widget.caption!,
-                  style: DashText.caption(14, color: widget.captionColor ?? DashColors.ash).copyWith(letterSpacing: 0.8),
+                  style: DashText.caption(
+                    14,
+                    color: widget.captionColor ?? DashColors.ash,
+                  ).copyWith(letterSpacing: 0.8),
                 ),
               ],
             ],
@@ -589,7 +695,8 @@ class SunIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _SunPainter(color));
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _SunPainter(color));
 }
 
 class _SunPainter extends CustomPainter {

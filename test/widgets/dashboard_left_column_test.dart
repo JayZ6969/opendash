@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
@@ -8,6 +9,7 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/media_state.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/media/now_playing_bar.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
@@ -52,6 +54,7 @@ void main() {
     final boot = design(tester, k('dash-trunk'));
     final chip = design(tester, k('resume-projection'));
     final popup = design(tester, k('volume-popup'));
+    final volumeSlider = design(tester, k('volume-slider-target'));
 
     expect(boot.top, closeTo(492, 1), reason: 'the boot button sits in the evenly-spaced left column');
     expect(boot.left, closeTo(72, 1));
@@ -61,8 +64,9 @@ void main() {
     expect(chip.height, greaterThanOrEqualTo(56), reason: 'the minimum touch target');
     expect(popup.overlaps(boot), isFalse);
     expect(popup.overlaps(chip), isFalse);
+    expect(volumeSlider.height, greaterThanOrEqualTo(DashTouch.min), reason: 'volume slider drag lane');
     expect(chip.width, closeTo(boot.width, 1), reason: 'one column');
-    expect(popup.top, greaterThanOrEqualTo(696), reason: 'inside the trip strip');
+    expect(popup.top, greaterThanOrEqualTo(684), reason: 'inside the now-playing / trip strip band');
     expect(popup.bottom, lessThanOrEqualTo(768));
     expect(popup.right, lessThanOrEqualTo(1280 - 72 - NowPlayingBar.controlsWidth), reason: 'left of the transport controls');
     expect(popup.left, greaterThan(640), reason: 'on the music side of the strip, clear of the trip meter');

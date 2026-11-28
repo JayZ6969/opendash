@@ -165,11 +165,17 @@ void main() {
 
   testWidgets('tapping a dot jumps the page', (tester) async {
     await pumpApp(tester);
+    // Navigation hides the page indicators; make that state explicit so this
+    // interaction test always exercises visible, enabled dots.
+    v().setNavActive(false);
+    await settle(tester);
     expect(container.read(widgetPageProvider), 0);
-    await tester.tap(k('dot-2'));
+    final dot2 = tester.getRect(k('dot-2'));
+    await tester.tapAt(dot2.topLeft + const Offset(2, 2));
     await settle(tester);
     expect(container.read(widgetPageProvider), 2);
-    await tester.tap(k('dot-0'));
+    final dot0 = tester.getRect(k('dot-0'));
+    await tester.tapAt(dot0.topLeft + const Offset(2, 2));
     await settle(tester);
     expect(container.read(widgetPageProvider), 0);
   });

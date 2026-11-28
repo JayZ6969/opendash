@@ -27,7 +27,7 @@ class TripStrip extends ConsumerWidget {
     final unit = distanceUnit(useMiles);
 
     return SizedBox(
-      height: 72,
+      height: DashTouch.min,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
