@@ -443,32 +443,31 @@ class _RideHistoryTable extends StatelessWidget {
     final reversed = recent.reversed.toList();
     final hStyle = TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
     final vStyle = DashText.caption(18, color: DashColors.bone);
+    // Columns share the card's width. They were fixed widths sized for a
+    // smaller type: at 18 px "Distance" and the mode names broke mid-word
+    // into the row below, in a third of the card.
+    Widget row(List<String> cells, TextStyle style) => Row(
+          children: [
+            for (final c in cells)
+              Expanded(child: Text(c, style: style, maxLines: 1, softWrap: false, overflow: TextOverflow.fade)),
+          ],
+        );
     return Column(
       children: [
-        Row(
-          children: [
-            SizedBox(width: 60, child: Text('Date', style: hStyle)),
-            SizedBox(width: 60, child: Text('Mode', style: hStyle)),
-            SizedBox(width: 72, child: Text('Distance', style: hStyle)),
-            SizedBox(width: 72, child: Text('SOC used', style: hStyle)),
-            SizedBox(width: 56, child: Text('${distanceUnit(useMiles)}/%', style: hStyle)),
-            SizedBox(width: 48, child: Text('Temp', style: hStyle)),
-          ],
-        ),
-        const SizedBox(height: 4),
+        row(['Date', 'Mode', 'Distance', 'SOC used', '${distanceUnit(useMiles)}/%', 'Temp'], hStyle),
+        const SizedBox(height: 6),
         for (final seg in reversed)
           SizedBox(
-            height: 24,
-            child: Row(
-              children: [
-                SizedBox(width: 60, child: Text(_formatDate(seg.timestamp), style: vStyle)),
-                SizedBox(width: 60, child: Text(driveModeFromIndex(seg.driveMode).label, style: vStyle)),
-                SizedBox(width: 72, child: Text('${_segmentDistance(seg, useMiles)} ${distanceUnit(useMiles)}', style: vStyle)),
-                SizedBox(width: 72, child: Text('${seg.socUsed.toStringAsFixed(1)}%', style: vStyle)),
-                SizedBox(width: 56, child: Text(toDisplayDistanceD(seg.kmPerPercent, useMiles).toStringAsFixed(2), style: vStyle)),
-                SizedBox(width: 48, child: Text('${toDisplayTemp(seg.avgTempC.round(), useFahrenheit)}${tempUnit(useFahrenheit)}', style: vStyle)),
-              ],
-            ),
+            key: ValueKey('ride-${seg.timestamp}'),
+            height: 30,
+            child: row([
+              _formatDate(seg.timestamp),
+              driveModeFromIndex(seg.driveMode).label,
+              '${_segmentDistance(seg, useMiles)} ${distanceUnit(useMiles)}',
+              '${seg.socUsed.toStringAsFixed(1)}%',
+              toDisplayDistanceD(seg.kmPerPercent, useMiles).toStringAsFixed(2),
+              '${toDisplayTemp(seg.avgTempC.round(), useFahrenheit)}${tempUnit(useFahrenheit)}',
+            ], vStyle),
           ),
       ],
     );
