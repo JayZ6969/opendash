@@ -1,13 +1,17 @@
 package `in`.abhijithvijayan.opendash
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import `in`.abhijithvijayan.opendash.hsss.ProfileManagerClient
 import `in`.abhijithvijayan.opendash.hsss.SystemSettingsClient
 import io.flutter.plugin.common.BinaryMessenger
@@ -26,13 +30,15 @@ import java.util.concurrent.Executors
 /// Events on [EVENTS], main thread, one key each:
 ///  - `hsss` (Boolean): the HSSS Bluetooth binder is usable
 ///  - `state`: `{enabled, scanMode, name, devices: [{address, name,
-///    connected}]}`, the bonded classic / dual-mode phones
+///    connected}]}`, the bonded classic / dual-mode phones; with
+///    `permission: false` when Android 12 or later would not let them be
+///    read (BLUETOOTH_CONNECT / BLUETOOTH_SCAN not granted)
 ///  - `pairing`: `{event, value}` from HSSS `IPairingStatusUpdate`
 ///  - `bond`: `{address, state, prev, reason}` from BOND_STATE_CHANGED
 ///  - `callName`: `{state, name}` from HSSS `ICallState`
 ///
 /// Names, addresses and pairing codes go to Dart only; nothing here logs them.
-class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) :
+class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, private val activity: MainActivity) :
     MethodChannel.MethodCallHandler, SystemSettingsClient.Listener {
     companion object {
         const val EVENTS = "in.abhijithvijayan.opendash.bt/events"
@@ -85,7 +91,7 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) 
             }
         })
         MethodChannel(messenger, COMMANDS).setMethodCallHandler(this)
-        context.registerReceiver(receiver, IntentFilter().apply {
+        ContextCompat.registerReceiver(context, receiver, IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_SCAN_MODE_CHANGED)
             addAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED)
@@ -93,7 +99,7 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) 
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        })
+        }, ContextCompat.RECEIVER_EXPORTED)
         hsss.start()
     }
 
@@ -154,6 +160,11 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) 
                 publishState()
                 result.success(true)
             }
+            "requestAccess" -> activity.requestBluetoothAccess { result.success(it) }
+            "dismissAccess" -> {
+                activity.dismissBluetoothAccess()
+                result.success(true)
+            }
             else -> result.notImplemented()
         }
     }
@@ -193,9 +204,15 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) 
         return ok
     }
 
+    /// Android 12 and later: without these every read below but
+    /// `isEnabled` throws, and the bond and link broadcasts never arrive.
+    private fun accessMissing() = Build.VERSION.SDK_INT >= 31 &&
+        listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            .any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+
     private fun publishState() {
         val adapter = BluetoothAdapter.getDefaultAdapter()
-        val state: Map<String, Any?> = try {
+        val state: Map<String, Any?> = if (accessMissing()) noAccess(adapter) else try {
             val enabled = adapter != null && adapter.isEnabled
             val devices = if (enabled) {
                 adapter!!.bondedDevices.orEmpty()
@@ -212,12 +229,31 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger) 
                 "devices" to devices,
             )
         } catch (e: SecurityException) {
-            mapOf("enabled" to false, "scanMode" to BluetoothAdapter.SCAN_MODE_NONE, "name" to "", "devices" to emptyList<Any>())
+            if (Build.VERSION.SDK_INT >= 31) {
+                noAccess(adapter)
+            } else {
+                mapOf("enabled" to false, "scanMode" to BluetoothAdapter.SCAN_MODE_NONE, "name" to "", "devices" to emptyList<Any>())
+            }
         }
         if (state == lastState) return
         lastState = state
         events?.success(mapOf("state" to state))
     }
+
+    /// Said as it is, not as "Bluetooth is off": Dart then waited for an
+    /// adapter that was already up and never made the scooter visible (a
+    /// Gen 3 rider, 2026-11-28: pairing "fails immediately").
+    private fun noAccess(adapter: BluetoothAdapter?): Map<String, Any?> = mapOf(
+        "enabled" to try {
+            adapter != null && adapter.isEnabled
+        } catch (_: SecurityException) {
+            false
+        },
+        "scanMode" to BluetoothAdapter.SCAN_MODE_NONE,
+        "name" to "",
+        "devices" to emptyList<Any>(),
+        "permission" to false,
+    )
 
     /// As in `SystemStatus`: hidden, not blocked on API 29.
     private fun isConnected(device: BluetoothDevice): Boolean? = try {

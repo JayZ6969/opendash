@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
 import android.service.media.MediaBrowserService
+import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -271,7 +272,7 @@ class MediaBridge(
     private fun start() {
         if (started) return
         started = true
-        context.registerReceiver(receiver, IntentFilter().apply {
+        ContextCompat.registerReceiver(context, receiver, IntentFilter().apply {
             addAction(ACTION_AG_CALL_CHANGED)
             addAction(ACTION_HFP_CONNECTION)
             addAction(ACTION_HFP_AUDIO)
@@ -279,7 +280,7 @@ class MediaBridge(
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
-        })
+        }, ContextCompat.RECEIVER_EXPORTED)
         try {
             val ok = BluetoothAdapter.getDefaultAdapter()?.getProfileProxy(context, hfpListener, HEADSET_CLIENT)
             if (ok != true) Analytics.log("call", "hfp_proxy", mapOf("connected" to false, "error" to "getProfileProxy=$ok"))

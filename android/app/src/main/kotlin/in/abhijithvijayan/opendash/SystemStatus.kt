@@ -17,6 +17,7 @@ import android.os.Looper
 import android.telephony.PhoneStateListener
 import android.telephony.SignalStrength
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.net.Inet4Address
 
@@ -186,7 +187,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     fun start() {
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(request, networkCallback)
-        context.registerReceiver(btReceiver, IntentFilter().apply {
+        ContextCompat.registerReceiver(context, btReceiver, IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED)
@@ -199,7 +200,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
             addAction(ACTION_A2DP_SINK_CONNECTION)
             addAction(ACTION_AVRCP_CONTROLLER_CONNECTION)
             addAction(ACTION_HFP_CLIENT_CONNECTION)
-        })
+        }, ContextCompat.RECEIVER_EXPORTED)
         refreshBluetooth("start")
         try {
             telephony?.listen(signalListener, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS)

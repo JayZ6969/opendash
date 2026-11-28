@@ -51,6 +51,11 @@ class FakeBridge extends BtBridge {
   bool hsssThrows = false;
   bool hfpProxyMissing = false;
 
+  /// Android's answer to the Bluetooth access dialog; [accessAsk], when
+  /// set, is the dialog still up.
+  bool access = true;
+  Completer<Object?>? accessAsk;
+
   @override
   Stream<dynamic> events() => controller.stream;
 
@@ -58,6 +63,7 @@ class FakeBridge extends BtBridge {
   Future<Object?> invoke(String method, [Object? args]) async {
     calls.add((method, args));
     if (failing.contains(method)) throw PlatformException(code: 'hsss_error', message: 'java.lang.IllegalStateException: refused');
+    if (method == 'requestAccess') return accessAsk?.future ?? access;
     if (method != 'hsss') return true;
     if (hsssThrows) throw PlatformException(code: 'hsss_error', message: 'java.lang.IllegalStateException: HSSS not bound');
     final called = (args as Map)['method'] as String;
@@ -335,6 +341,117 @@ void main() {
       await n().confirmForget();
       expect(log('bt', 'forget').single, {'ok': false});
       expect(c.read(toastProvider)?.message, "Couldn't forget the phone");
+    });
+  });
+
+  group('no Bluetooth access (Android 12 and later)', () {
+    const noAccess = {
+      'state': {'enabled': true, 'scanMode': 20, 'name': '', 'devices': <Object?>[], 'permission': false},
+    };
+
+    Future<void> startWithout() async {
+      await start();
+      bridge.emit(noAccess);
+      bridge.emit(noAccess);
+      await pumpEventQueue();
+    }
+
+    test('read-only with the reason, Bluetooth not shown as off, logged once, nothing sent', () async {
+      await startWithout();
+      expect(bt().readOnly, HsssBtSettingsNotifier.noAccess);
+      expect(bt().on, isTrue);
+      expect(log('bt', 'access'), [
+        {'granted': false},
+      ]);
+      await n().setOn(true);
+      await n().setOn(false);
+      await n().setCallsAllowed(true);
+      expect(bridge.calls, isEmpty);
+      expect(c.read(toastProvider)?.message, HsssBtSettingsNotifier.noAccess);
+    });
+
+    test('opening the screen asks Android; granted, the state is read again and the controls work', () async {
+      await startWithout();
+      n().screenOpened();
+      await pumpEventQueue();
+      expect(bridge.methods, ['requestAccess', 'refresh']);
+      expect(log('bt', 'access_ask'), [
+        {'granted': true, 'dismissed': false},
+      ]);
+      bridge.calls.clear();
+      bridge.emit(adapter(scan: 21));
+      await pumpEventQueue();
+      expect(bt().readOnly, isNull);
+      expect(bt().phones, hasLength(2));
+      expect(log('bt', 'access').last, {'granted': true});
+      expect(bridge.writes, [Tx('setScanMode', i32(23))], reason: 'the screen that asked is open: visible, as on any open');
+    });
+
+    test('denied: the screen says what to do, and stays read-only', () async {
+      bridge.access = false;
+      await startWithout();
+      n().screenOpened();
+      await pumpEventQueue();
+      expect(bt().readOnly, HsssBtSettingsNotifier.accessDenied);
+      expect(bt().readOnly, contains('companion app'));
+      expect(bridge.methods, ['requestAccess']);
+      await n().setOn(true);
+      expect(bridge.writes, isEmpty);
+    });
+
+    test('never asked while moving, locked or with another app in front', () async {
+      for (final (reason, arrange) in <(String, void Function())>[
+        ('moving', () => v().setSpeed(12)),
+        ('locked', () => v().setLocked(true)),
+        ('background', () => c.read(promptSurfaceVisibleProvider.notifier).screenShown(false)),
+      ]) {
+        bridge = FakeBridge();
+        await startWithout();
+        arrange();
+        await pumpEventQueue();
+        n().screenOpened();
+        await pumpEventQueue();
+        expect(bridge.methods, isEmpty, reason: reason);
+        expect(bt().readOnly, HsssBtSettingsNotifier.noAccess, reason: reason);
+      }
+    });
+
+    test('the dialog is taken down when the scooter moves or locks, and that is not a refusal', () async {
+      for (final (reason, act) in <(String, void Function())>[
+        ('moving', () => v().setSpeed(5)),
+        ('locked', () => v().setLocked(true)),
+      ]) {
+        AnalyticsLogger.instance.resetForTest();
+        bridge = FakeBridge()..accessAsk = Completer();
+        await startWithout();
+        n().screenOpened();
+        n().screenOpened();
+        await pumpEventQueue();
+        expect(bridge.methods, ['requestAccess'], reason: 'one dialog');
+        act();
+        await pumpEventQueue();
+        expect(bridge.methods, ['requestAccess', 'dismissAccess'], reason: reason);
+        bridge.accessAsk!.complete(false);
+        await pumpEventQueue();
+        expect(bt().readOnly, HsssBtSettingsNotifier.noAccess, reason: reason);
+        expect(log('bt', 'access_ask').single, {'granted': false, 'dismissed': true});
+      }
+    });
+
+    test('with HSSS not answering either, the access comes first; granted, HSSS is what is left', () async {
+      await start(bound: false);
+      bridge.emit(noAccess);
+      expect(bt().readOnly, HsssBtSettingsNotifier.noAccess);
+      bridge.emit(adapter());
+      expect(bt().readOnly, HsssBtSettingsNotifier.notBound);
+    });
+
+    test('a state without the flag (Android 10) is never read as missing access', () async {
+      await start();
+      n().screenOpened();
+      await pumpEventQueue();
+      expect(bridge.methods, isEmpty);
+      expect(log('bt', 'access'), isEmpty);
     });
   });
 
