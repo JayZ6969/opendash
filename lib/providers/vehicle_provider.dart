@@ -733,8 +733,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// The replay has come within 3 s of every unlock seen. One that came just
   /// before the unlock was reported would never be counted, and My Mode
   /// would stay lost with nothing in the log: after this long it is sent
-  /// from the values the scooter last reported.
+  /// from what the scooter has said since this start. Never from what was
+  /// saved at an earlier one: a Gen 3 that replayed nothing (2026-11-28)
+  /// would have been told its My Mode was off, from the day before.
   static const customRideReplayGrace = Duration(seconds: 6);
+  final _customRideLive = <String>{};
 
   static const customRideKeys = {
     'CUSTOM_RIDE_MODE',
@@ -2259,6 +2262,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// rest of the day; while it was held, My Mode worked. We send the same
   /// JSON once the five values have come in after an unlock.
   void _customRideAfterUnlock(Map<Object?, Object?> delta, bool unlocked) {
+    for (final k in customRideKeys) {
+      if (delta.containsKey(k)) _customRideLive.add(k);
+    }
     if (state.locked) {
       _customRideReplayed = null;
       _customRideTimer?.cancel();
@@ -2276,6 +2282,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (seen.length < customRideKeys.length) return;
     _customRideReplayed = null;
+    _scheduleCustomRide();
+  }
+
+  void _scheduleCustomRide() {
     final loaded = _projectLoadedSentMicros;
     var wait = loaded == null
         ? 0
@@ -2295,8 +2305,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (seen == null) return;
     _customRideReplayed = null;
     if (profile.customRideCommand == null) return;
-    logEvent('hhmis', 'custom_ride_no_replay', {'seen': seen.length});
-    _sendCustomRide();
+    final live = _customRideLive.containsAll(customRideKeys);
+    logEvent('hhmis', 'custom_ride_no_replay', {'seen': seen.length, 'live': live});
+    if (live) _scheduleCustomRide();
   }
 
   void _sendCustomRide() {
