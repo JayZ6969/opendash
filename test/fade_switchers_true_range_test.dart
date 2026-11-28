@@ -286,7 +286,8 @@ void main() {
       container.read(vehicleProvider.notifier).setAmbientUsable(true);
       await settle(tester);
       expect(find.text('Day brightness'), findsNothing, reason: 'a working light sensor sets the level instead');
-      expect(find.byKey(const ValueKey('auto-brightness-note')), findsOneWidget);
+      expect(find.byKey(const ValueKey('auto-brightness-note')), findsNothing);
+      expect(find.textContaining("Following this scooter's light sensor. Now"), findsOneWidget);
     });
   });
 }
