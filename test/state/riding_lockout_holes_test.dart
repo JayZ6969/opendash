@@ -11,7 +11,10 @@ import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dtc_state.dart';
 import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/riding_lockout.dart';
+import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/screen_state.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/sound_settings.dart';
 import 'package:opendash/state/toast_state.dart';
 
 /// The mock with HHMIS as the declared source, so its data can go stale.
@@ -20,6 +23,33 @@ class _Live extends VehicleNotifier {
   VehicleData build() => super.build().copyWith(hhmisBacked: true, hhmisConnected: true);
 
   void stale(bool on) => state = state.copyWith(hhmisStale: on);
+
+  final sent = <String>[];
+
+  @override
+  void resetTrip() => sent.add('resetTrip');
+  @override
+  void setFeature(RidingFeature feature, bool on) => sent.add('feature ${feature.name} $on');
+  @override
+  void sendRegenMode(RegenMode mode) {
+    sent.add('regen ${mode.name}');
+    super.sendRegenMode(mode);
+  }
+
+  @override
+  void sendAlarmSound(int index) => sent.add('alarmSound $index');
+  @override
+  void sendSafetySensitivity(int level) => sent.add('sensitivity $level');
+  @override
+  void enterVacationMode() => sent.add('vacation');
+  @override
+  void acceptHillHoldTerms() => sent.add('hillHoldTerms');
+  @override
+  void setSoundMood(int mood) => sent.add('mood $mood');
+  @override
+  void setMotorVolume(int level) => sent.add('motorVolume $level');
+  @override
+  void setChimeVolume(int level) => sent.add('chimeVolume $level');
   void seen({required bool speed, required bool rpm}) => state = state.copyWith(speedSeen: speed, rpmSeen: rpm);
 }
 
@@ -145,6 +175,71 @@ void main() {
         n.safeMode();
         expect(c.read(crashRecoveryProvider).safeMode, isTrue);
         expect(c.read(appErrorProvider), isNull);
+      });
+    });
+  });
+
+  group('settings commands refuse by themselves, whatever the screen does', () {
+    void settings(void Function(FakeAsync async, ProviderContainer c, _Live v) body) {
+      live((async, c, v, _) {
+        c.listen(ridingSettingsProvider, (_, _) {});
+        c.listen(soundSettingsProvider, (_, _) {});
+        c.listen(tripResetProvider, (_, _) {});
+        body(async, c, v);
+      });
+    }
+
+    final actions = <String, void Function(ProviderContainer)>{
+      'trip reset': (c) => c.read(tripResetProvider.notifier).confirm(),
+      'feature toggle': (c) => c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.motorCutOff, false),
+      'hill hold terms': (c) => c.read(ridingSettingsProvider.notifier).acknowledgeHillHold(),
+      'vacation mode': (c) => c.read(ridingSettingsProvider.notifier).confirmVacation(),
+      'stand bypass': (c) => c.read(ridingSettingsProvider.notifier).confirmStandBypass(),
+      'regen': (c) => c.read(ridingSettingsProvider.notifier).setRegenMode(RegenMode.city),
+      'alarm sound': (c) => c.read(ridingSettingsProvider.notifier).setAlarmSound(AlarmSound.values.last),
+      'sensitivity': (c) => c.read(ridingSettingsProvider.notifier).setDetectionSensitivity(DetectionSensitivity.values.last),
+      'sound preset': (c) => c.read(soundSettingsProvider.notifier).setPreset(SoundPreset.values.last),
+      'motor volume': (c) => c.read(soundSettingsProvider.notifier).setMotorVolume(7),
+      'chime volume': (c) => c.read(soundSettingsProvider.notifier).setChimeVolume(93),
+    };
+
+    for (final MapEntry(key: name, value: act) in actions.entries) {
+      test('$name: nothing is sent or changed while moving, it goes out when stopped', () {
+        settings((async, c, v) {
+          final riding = c.read(ridingSettingsProvider);
+          final sound = c.read(soundSettingsProvider);
+          v.setSpeed(30);
+          act(c);
+          async.flushMicrotasks();
+          expect(v.sent, isEmpty);
+          expect(toast(c), startsWith('Stop to '));
+          expect(c.read(ridingSettingsProvider).toJson(), riding.toJson());
+          expect(c.read(ridingSettingsProvider).features, riding.features);
+          expect(c.read(soundSettingsProvider).toJson(), sound.toJson());
+
+          v.setSpeed(0);
+          act(c);
+          async.flushMicrotasks();
+          expect(v.sent, isNotEmpty);
+        });
+      });
+    }
+
+    test('refused on data that cannot prove a standstill, with the reason in the log', () {
+      settings((async, c, v) {
+        v.stale(true);
+        c.read(tripResetProvider.notifier).confirm();
+        expect(v.sent, isEmpty);
+        expect(toast(c), untrustedDataMessage);
+        expect(_refusals().single, {'flow': 'trip_reset', 'reason': 'stale'});
+      });
+    });
+
+    test("the phone app's regen request still goes out on the move, as on stock", () {
+      settings((async, c, v) {
+        v.setSpeed(30);
+        v.companionRequestHandler!(2);
+        expect(v.sent, ['regen city']);
       });
     });
   });

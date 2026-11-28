@@ -375,7 +375,14 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void _save() => PrefsService.setString(PrefsKeys.riding, jsonEncode(state.toJson()));
 
+  /// The rider's own changes wait for a standstill, whatever the screen
+  /// that offers them does. Not what the scooter, the phone app or OpenDash
+  /// itself sends through here ([_apply], [_regen]): those ride.
+  bool _refused(String flow) =>
+      refuseUnlessStopped(ref, ref.read(vehicleProvider), flow, 'Stop to change riding settings');
+
   void setFeature(RidingFeature f, bool on) {
+    if (_refused('riding_feature')) return;
     if (f == RidingFeature.hillHold && on && !state.hillHoldAcknowledged) {
       state = state.copyWith(hillHoldPrompt: true);
       return;
@@ -400,6 +407,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void confirmVacation() {
     state = state.copyWith(vacationPrompt: false);
+    if (_refused('vacation_mode')) return;
     if (_apply(RidingFeature.vacationMode, true, send: false)) ref.read(vehicleProvider.notifier).enterVacationMode();
   }
 
@@ -407,6 +415,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void confirmStandBypass() {
     state = state.copyWith(standBypassPrompt: false);
+    if (_refused('stand_bypass')) return;
     if (_apply(RidingFeature.sideStandCutOff, false)) PrefsService.setBool(PrefsKeys.standBypassConfirmed, true);
   }
 
@@ -481,6 +490,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   /// Stock ACTION_HILLHOLDDISCLAIMERPOPUP_AGREE: HILL_HOLD_CONDITION_ACCEPTED
   /// first, then the toggle.
   void acknowledgeHillHold() {
+    if (_refused('hill_hold')) return dismissHillHoldPrompt();
     state = state.copyWith(hillHoldAcknowledged: true, hillHoldPrompt: false);
     if (!_available(RidingFeature.hillHold.name)) return;
     ref.read(vehicleProvider.notifier).acceptHillHoldTerms();
@@ -489,7 +499,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void _companionRequest(int request) {
     final regen = companionRegen[request];
-    if (regen != null) return setRegenMode(regen);
+    if (regen != null) return _regen(regen);
     if (request == companionHazardOn || request == companionHazardOff) {
       final on = request == companionHazardOn;
       final vehicle = ref.read(vehicleProvider.notifier);
@@ -515,6 +525,11 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   /// unanswered or when it is already active, and the selector only moves
   /// on the vehicle's echo (the listener in [build]).
   void setRegenMode(RegenMode mode) {
+    if (_refused('regen')) return;
+    _regen(mode);
+  }
+
+  void _regen(RegenMode mode) {
     if (state.regenPending != null || mode == state.regenMode) return;
     if (mode != RegenMode.standard && !_available('regen')) return;
     logSettingsChange('riding.regenMode', state.regenMode, mode);
@@ -539,6 +554,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   }
 
   void setAlarmSound(AlarmSound a) {
+    if (_refused('alarm_sound')) return;
     logSettingsChange('riding.alarmSound', state.alarmSound, a);
     state = state.copyWith(alarmSound: a);
     _save();
@@ -550,6 +566,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void setDetectionSensitivity(DetectionSensitivity d) {
     if (d == state.detectionSensitivity) return;
+    if (_refused('detection_sensitivity')) return;
     logSettingsChange('riding.detectionSensitivity', state.detectionSensitivity, d);
     state = state.copyWith(detectionSensitivity: d);
     _save();
