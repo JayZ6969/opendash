@@ -62,8 +62,9 @@ final passcodeGateProvider = NotifierProvider<PasscodeGate, PasscodeGateState>(P
 
 /// Passcode confirmation for sensitive actions (OTA install, side stand
 /// bypass, service mode). The caller hands over a callback that runs once
-/// the right code is entered; cancel, riding and a speed that can no longer
-/// be trusted all drop it.
+/// the right code is entered; cancel, riding, a speed that can no longer be
+/// trusted and the scooter locking all drop it. It never opens over the lock
+/// screen, whose own keypad it would cover.
 class PasscodeGate extends Notifier<PasscodeGateState> {
   static const length = PasscodeNotifier.length;
   static const maxAttempts = VehicleNotifier.maxPasscodeAttempts;
@@ -92,6 +93,7 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
     onRidingLockout(ref, () {
       if (!_allowUnknown) _cancel('state_change');
     });
+    onLock(ref, () => _cancel('locked'));
     // A success hands over before the action runs, so an action that opens
     // another app does not cancel its own gate.
     onOwnScreenLost(ref, () {
@@ -105,7 +107,8 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
   /// [allowUnknown] keeps the gate up without trustworthy vehicle data: the
   /// restart that fixes a dead HHMIS link starts here.
   void request({required String purpose, required VoidCallback onSuccess, bool allowUnknown = false}) {
-    if (ref.read(vehicleProvider).speed > 0 || (!allowUnknown && ref.read(ridingLockoutProvider))) return;
+    final v = ref.read(vehicleProvider);
+    if (v.speed > 0 || v.locked || (!allowUnknown && ref.read(ridingLockoutProvider))) return;
     _clearTimer?.cancel();
     _onSuccess = onSuccess;
     _allowUnknown = allowUnknown;

@@ -164,12 +164,13 @@ final wifiDetailsOpenProvider = NotifierProvider<WifiDetailsOpen, bool>(WifiDeta
 class WifiDetailsOpen extends Notifier<bool> {
   @override
   bool build() {
-    onRidingLockout(ref, () => state = false);
+    onRidingLockout(ref, close);
+    onLock(ref, close);
     return false;
   }
 
   void open() {
-    if (ref.read(ridingLockoutProvider)) return;
+    if (ridingOrLocked(ref)) return;
     state = true;
   }
 

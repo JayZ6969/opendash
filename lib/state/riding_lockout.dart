@@ -98,3 +98,17 @@ void onRidingLockout(Ref ref, void Function() fn) {
     if (on) fn();
   });
 }
+
+/// Runs [fn] each time the scooter locks: what closes a screen, dialog or
+/// prompt, and drops what it was waiting to do. The lock screen is the top of
+/// everything the rider can open; a passcode prompt once stayed up through an
+/// idle lock and took the lock screen's key presses (2026-11-28).
+void onLock(Ref ref, void Function() fn) {
+  ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+    if (locked) fn();
+  });
+}
+
+/// True where nothing of OpenDash's own may open: riding (or unknown), or
+/// with the lock screen up.
+bool ridingOrLocked(Ref ref) => ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked;

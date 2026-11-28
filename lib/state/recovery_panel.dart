@@ -19,6 +19,7 @@ final recoveryPanelProvider = NotifierProvider<RecoveryPanel, bool>(RecoveryPane
 class RecoveryPanel extends Notifier<bool> {
   @override
   bool build() {
+    onLock(ref, () => _closePrompt('locked'));
     ref.listen(vehicleProvider.select((v) => (v.speed > 0, v.speedTrusted)), (_, _) {
       if (!state || _stopped) return;
       final v = ref.read(vehicleProvider);
@@ -77,7 +78,7 @@ class RecoveryPanel extends Notifier<bool> {
   }
 
   void askRestartStock() {
-    if (!_allowed('restart-stock') || state) return;
+    if (ref.read(vehicleProvider).locked || !_allowed('restart-stock') || state) return;
     logModalShow('recovery_restart_stock', reason: 'user');
     state = true;
   }

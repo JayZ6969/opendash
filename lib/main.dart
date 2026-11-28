@@ -582,6 +582,11 @@ class _Root extends ConsumerWidget {
     if (useAidlVehicle) ref.listen(batteryDiagnosticsProvider, (_, _) {});
     // "kWh used" is integrated while riding, whether or not its page is up.
     if (useAidlVehicle) ref.listen(energyUsedProvider, (_, _) {});
+    // A dialog route (the Diagnostics info cards) sits above this whole
+    // stack, the lock screen and the safety overlays included.
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) Navigator.of(context).popUntil((route) => route.isFirst);
+    });
     final devPanel = devPanelAllowed(ref.read(vehicleProvider.notifier));
     if (ref.watch(crashRecoveryProvider.select((c) => c.safeMode))) {
       // Same order as the main stack below; safe mode has no alert banner.
@@ -619,6 +624,15 @@ class _Root extends ConsumerWidget {
       ScreenState.parked || ScreenState.ready || ScreenState.riding || ScreenState.charging => true,
       _ => false,
     };
+    // The lock screen is the top of everything the rider can open or be
+    // asked. Each of those closes itself at a lock (`onLock`) and refuses to
+    // open there; not mounting them is what holds if one forgets. Over it go
+    // only what the rider did not ask for: a call, the error screen, the
+    // warnings and emergency screens of 3 to 7 below, and two that are
+    // answered at the lock screen: the unchecked-scooter question (asked
+    // before the first unlock) and a phone's failed pairing, which only
+    // wants its OK.
+    final optional = showChrome && screen != ScreenState.locked;
 
     return KeyedSubtree(
       key: ValueKey('theme-$themeName'),
@@ -653,7 +667,7 @@ class _Root extends ConsumerWidget {
               screen == ScreenState.ready ||
               screen == ScreenState.riding)
             const RepaintBoundary(child: ControlPanel(charging: false)),
-          if (showChrome) ...[
+          if (optional) ...[
             const SettingsScreen(),
             const LicensesScreen(),
             const TouchTestScreen(),
@@ -663,17 +677,21 @@ class _Root extends ConsumerWidget {
             const BtDevicesScreen(),
             if (showStatusBar) const _Chrome(),
             const AppPlaceholderScreen(),
+          ],
+          if (showChrome) ...[
             const ActiveCallBar(),
             const ConnectionBadge(),
+          ],
+          if (optional) ...[
             const GreetingOverlay(),
             const VolumeOverlay(),
             const TripResetDialog(),
             const SohDialog(),
             const WifiDetailsDialog(),
             const FirmwareChangeDialog(),
-            const UncheckedScooterDialog(),
-            const BtPairingOverlay(),
           ],
+          if (showChrome) const UncheckedScooterDialog(),
+          if (optional) const BtPairingOverlay(),
           // Stack order from here up, lowest first. test/overlay_order_test.dart
           // pins it.
           //   1. Service mode: an opaque technician screen; it covers the
@@ -682,7 +700,7 @@ class _Root extends ConsumerWidget {
           //      phone's pairing request: above every screen the rider can
           //      open (it shows whether or not the Bluetooth screen is up),
           //      optional like the rest, so the error screen covers it.
-          //      Never drawn while riding.
+          //      Never drawn while riding, never mounted over the lock screen.
           //      Then the idle-lock warning: a strip over whatever screen is
           //      open, under the error screen; it takes no touches.
           //   3. Error screen: opaque, covers every optional modal. Then the
@@ -708,13 +726,13 @@ class _Root extends ConsumerWidget {
           //   7. Toast, so a recovery tap on the error screen (open trunk)
           //      still answers, and "Alert deactivated" is seen.
           //   8. Dev panel, mock provider only.
-          const ServiceModeScreen(),
-          if (showChrome) ...[
+          if (screen != ScreenState.locked) const ServiceModeScreen(),
+          if (optional) ...[
             const AccessPromptOverlay(),
             const PasscodeGateOverlay(),
             const RestartConfirmOverlay(),
-            const PhonePairingOverlay(),
           ],
+          if (showChrome) const PhonePairingOverlay(),
           if (showChrome) const IdleLockWarning(),
           const ErrorOverlay(),
           // Opened from the error and start-up screens, so above them; under

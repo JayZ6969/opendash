@@ -253,6 +253,7 @@ void main() {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final gate = c.read(passcodeGateProvider.notifier);
+      c.read(vehicleProvider.notifier).setLocked(false);
       gate.request(purpose: 'Enter passcode for service mode', onSuccess: () {});
       gate.enterDigit(1);
       gate.enterDigit(2);

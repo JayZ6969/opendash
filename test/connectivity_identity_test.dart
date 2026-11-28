@@ -178,7 +178,7 @@ void main() {
 
     testWidgets('head unit: Android Settings opens behind the passcode gate', (tester) async {
       await pump(tester, const ConnectivitySection(), live: true);
-      await send(tester, {'_connected': true});
+      await send(tester, {'_connected': true, 'INT_VEHICLE_STATE': 3});
       await tester.tap(find.descendant(of: k('wifi-android-settings'), matching: find.text('Open Android Settings')));
       await tester.pump();
       expect(container.read(passcodeGateProvider).open, isTrue);

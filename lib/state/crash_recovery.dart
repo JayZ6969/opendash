@@ -156,12 +156,13 @@ class ServiceModeOpen extends Notifier<bool> {
 
   @override
   bool build() {
-    onRidingLockout(ref, () => state = false);
+    onRidingLockout(ref, close);
+    onLock(ref, close);
     return false;
   }
 
   void open() {
-    if (ref.read(ridingLockoutProvider)) return;
+    if (ridingOrLocked(ref)) return;
     state = true;
   }
 
@@ -202,7 +203,7 @@ class DiagnosticsOpen extends Notifier<bool> {
   }
 
   void open() {
-    if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return;
+    if (ridingOrLocked(ref)) return;
     closeAllOverlays(ref, self: diagnosticsOpenProvider, keepSettings: true);
     state = true;
   }

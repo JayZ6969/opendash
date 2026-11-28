@@ -1777,6 +1777,30 @@ void main() {
         });
       });
 
+      // On older builds the forced LOCK of a reattach was a locked edge 4 to
+      // 188 ms long. It is dropped before it reaches the lock state, so what
+      // closes at a lock (Settings, the DIY editor in it) does not see it.
+      test('the reattach echo closes nothing; a real lock does', () {
+        onFakeClock((async, h) {
+          h.container.listen(settingsScreenOpenProvider, (_, _) {});
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+          h.container.read(settingsScreenOpenProvider.notifier).open();
+          expect(h.container.read(settingsScreenOpenProvider), isTrue);
+          h.notifier.reattachNow();
+          async.elapse(const Duration(milliseconds: 20));
+          h.notifier.onEvent(echo);
+          expect(h.state.locked, isFalse);
+          async.elapse(const Duration(milliseconds: 100));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+          expect(h.container.read(settingsScreenOpenProvider), isTrue);
+          expect(events('hhmis', 'reattach_echo'), hasLength(1));
+          async.elapse(const Duration(seconds: 5));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          expect(h.state.locked, isTrue);
+          expect(h.container.read(settingsScreenOpenProvider), isFalse);
+        });
+      });
+
       test('outside the echo window, or with real keys alongside, the batch is live data', () {
         onFakeClock((async, h) {
           h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
@@ -2000,7 +2024,7 @@ void main() {
         onFakeClock((async, h) {
           h.container.listen(changePasscodeOpenProvider, (_, _) {});
           h.container.listen(changePasscodeProvider, (_, _) {});
-          h.notifier.onEvent({'_connected': true});
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
           h.container.read(changePasscodeOpenProvider.notifier).open();
           final n = h.container.read(changePasscodeProvider.notifier);
           void enter(String pin) {
