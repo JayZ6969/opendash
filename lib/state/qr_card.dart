@@ -26,13 +26,16 @@ class QrCard {
   final String shown;
 }
 
-/// The QR card on screen, or null. Closed when riding starts.
+/// The QR card on screen, or null. Closed when riding starts and at a lock.
+/// It opens from the error and start-up screens, which stand over the lock
+/// screen themselves, so a locked scooter does not refuse it.
 final qrCardProvider = NotifierProvider<QrCardNotifier, QrCard?>(QrCardNotifier.new);
 
 class QrCardNotifier extends Notifier<QrCard?> {
   @override
   QrCard? build() {
     onRidingLockout(ref, close);
+    onLock(ref, close);
     return null;
   }
 

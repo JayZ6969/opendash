@@ -292,6 +292,14 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     onRidingLockout(ref, () {
       if (state.standBypassPrompt) state = state.copyWith(standBypassPrompt: false);
     });
+    // The prompts are drawn in Settings, which a lock closes: one left open
+    // would be waiting, already answered "yes" to its passcode, when
+    // Settings is next opened.
+    onLock(ref, () {
+      if (state.standBypassPrompt || state.hillHoldPrompt || state.vacationPrompt) {
+        state = state.copyWith(standBypassPrompt: false, hillHoldPrompt: false, vacationPrompt: false);
+      }
+    });
     // HVSM replays the VCU's persisted regen mode on bind and echoes every
     // change (`REGEN_SETTINGS_UPDATE`). The vehicle wins over what prefs
     // remember; we mirror it into settings without sending it back, and it

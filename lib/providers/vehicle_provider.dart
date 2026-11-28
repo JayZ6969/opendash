@@ -676,6 +676,38 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Completer<(bool, int)>? _pendingPasscode;
   Timer? _passcodeTimer;
   int? _passcodeSentMicros;
+  bool _passcodeSentToUnlock = false;
+
+  /// Locked, in LOCK and the power flag down for this long with no wake
+  /// seen: the VCU is in standby, whether or not it has cut the display.
+  /// The flag alone does not say so. On a Gen 3 (7.1.30) it drops in the
+  /// same millisecond as every lock and the VCU stays up about a minute:
+  /// eight PINs typed 6 to 59 s after a lock with the flag down unlocked at
+  /// once (150 to 250 ms), and the ones that went nowhere (answered after
+  /// ~3085 ms) were all 95 s or more after it. One more unlocked at 315 s,
+  /// after a wake that moved the state to PASSCODE and never raised the
+  /// flag, which is why any state other than LOCK starts the count again.
+  /// On a Gen 1 at the end of a charge the VCU was gone within seconds and
+  /// the rider came back four minutes later (2026-11-28).
+  static const standbyAfter = Duration(seconds: 70);
+
+  /// HHMIS waits 30 x 100 ms for the VCU to acknowledge a PIN, then answers
+  /// success all the same (3.08 s, twice); an acknowledged one answers in
+  /// 0.14 to 0.4 s.
+  static const passcodeNoAckAfter = Duration(milliseconds: 2500);
+
+  /// How long after LOCK a steering-lock change still belongs to it.
+  static const standbyNotLockAfter = Duration(seconds: 2);
+
+  /// A charge that showed complete this shortly before LOCK is why the
+  /// scooter rests.
+  static const chargeDoneWithin = Duration(minutes: 1);
+  bool _lockedAfterCharge = false;
+  Timer? _standbyTimer;
+  Timer? _standbyNotLockTimer;
+  int? _powerFlagMicros;
+  int? _esclChangedMicros;
+  int? _chargeCompleteMicros;
   (bool, Object?, int)? _lastPasscodeResult;
   Completer<bool?>? _pendingPasscodeChange;
   Timer? _passcodeChangeTimer;
@@ -806,6 +838,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _blePairTimer?.cancel();
       _vacationTimer?.cancel();
       _coldBindParkTimer?.cancel();
+      _standbyTimer?.cancel();
+      _standbyNotLockTimer?.cancel();
       _stalenessTimer?.cancel();
     });
     _sub = _events.listen(
@@ -1232,6 +1266,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // true -> false edge, also clear any typed passcode digits.
     final rawHeadUnitPower = delta['BOOL_HEAD_UNIT_POWER_FLAG'];
     if (rawHeadUnitPower is bool) {
+      if (rawHeadUnitPower != prevHeadUnitPower) _powerFlagMicros = AnalyticsLogger.instance.monoMicros;
       if (rawHeadUnitPower) {
         _sawHeadUnitPowerTrue = true;
       } else if (!_sawHeadUnitPowerTrue) {
@@ -1267,7 +1302,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
           : null;
       if (awake != null) {
         next = next.copyWith(scooterAsleep: false);
+        lockRest.value = null;
         logEvent('safety', 'scooter_asleep', {'on': false, 'by': awake});
+      }
+    }
+    if (next.chargingState == ChargingState.complete || state.chargingState == ChargingState.complete) {
+      _chargeCompleteMicros = AnalyticsLogger.instance.monoMicros;
+    }
+    _watchStandby(next);
+    if (!echo && rawState is int && rawState != prevRawState) {
+      final complete = _chargeCompleteMicros;
+      _lockedAfterCharge = rawState == HhmisCmd.vehicleStateLock
+          ? prevRawState == HhmisCmd.vehicleStatePasscode
+              ? _lockedAfterCharge
+              : complete != null && AnalyticsLogger.instance.monoMicros - complete < chargeDoneWithin.inMicroseconds
+          : rawState == HhmisCmd.vehicleStatePasscode && _lockedAfterCharge;
+      if (rawState == HhmisCmd.vehicleStateLock && prevRawState is int && prevRawState != HhmisCmd.vehicleStatePasscode) {
+        _watchStandbyNotLock(prevRawState, state);
       }
     }
     for (final MapEntry(:key, :value) in delta.entries) {
@@ -1284,6 +1335,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       }
     }
     final escl = delta['INT_VEHICLE_ESCL_STATUS'];
+    if (escl is int && escl != prevEscl) _esclChangedMicros = AnalyticsLogger.instance.monoMicros;
     // A pending lock also resolves when HHMIS reports
     // LOCK (0), or CHARGING (6) once the lock state says locked. ESCL = 3
     // is still the primary; this is for the case where the ESCL stays at 4
@@ -1369,11 +1421,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
           lastResult.$2 == remaining &&
           nowMicros - lastResult.$3 < passcodeRepeatWindow.inMicroseconds;
       _lastPasscodeResult = (ok, remaining, nowMicros);
+      final roundTripMs = sent == null ? null : (nowMicros - sent) ~/ 1000;
       if (!repeat) {
         logEvent('safety', 'passcode_result', {
           'success': ok,
           'remaining': remaining,
-          'round_trip_ms': sent == null ? null : (nowMicros - sent) ~/ 1000,
+          'round_trip_ms': roundTripMs,
         });
       }
       if (remaining is int) {
@@ -1381,7 +1434,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
         _reportAttempts(remaining);
       }
       if (ok) _attempts = VehicleNotifier.maxPasscodeAttempts;
-      _finishPasscode(ok, _attempts);
+      // The service's wait for the VCU ran out and the flag says the VCU is
+      // down: nothing will unlock. Said now, not after 5 s of a green pad.
+      final notDelivered = ok &&
+          _passcodeSentToUnlock &&
+          next.locked &&
+          roundTripMs != null &&
+          roundTripMs >= passcodeNoAckAfter.inMilliseconds &&
+          _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'] == false;
+      if (notDelivered) {
+        logEvent('safety', 'passcode_not_delivered', {'round_trip_ms': roundTripMs, 'power_flag_s': _powerFlagAgeS()});
+        toast("The scooter didn't unlock. Wake it and try again", ToastType.warning);
+        if (!next.scooterAsleep) next = _rest(next, 'no_ack');
+        _finishPasscode(false, VehicleNotifier.passcodeNotDelivered);
+      } else {
+        _finishPasscode(ok, _attempts);
+      }
     }
     final changeAck = delta['BOOL_PROFILE_PASSCODE_CHANGED_ACK'];
     if (changeAck is bool) _finishPasscodeChange(changeAck);
@@ -2735,6 +2803,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       state = state.copyWith(scooterAsleep: true);
       logEvent('safety', 'scooter_asleep', {'on': true});
     }
+    // Resting with the display on until now: it is the black sleep from here.
+    lockRest.value = null;
+    _standbyTimer?.cancel();
+    _standbyTimer = null;
     _stalenessTimer?.cancel();
     _stalenessTimer = null;
     ref.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
@@ -3926,11 +3998,89 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (c != null && !c.isCompleted) c.complete(ack);
   }
 
+  int? _powerFlagAgeS() {
+    final at = _powerFlagMicros;
+    return at == null ? null : (AnalyticsLogger.instance.monoMicros - at) ~/ 1000000;
+  }
+
+  /// Only when the flag has been reported false: a build that never sends
+  /// it keeps its keypad. PASSCODE with the flag down is the VCU awake and
+  /// waiting for the PIN, and the count starts again when it goes back.
+  void _watchStandby(VehicleData next) {
+    final down = next.locked &&
+        !next.scooterAsleep &&
+        _resumed &&
+        _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'] == false &&
+        _lastRaw['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock;
+    if (!down) {
+      _standbyTimer?.cancel();
+      _standbyTimer = null;
+      return;
+    }
+    _standbyTimer ??= Timer(standbyAfter, () {
+      _standbyTimer = null;
+      if (state.locked && !state.scooterAsleep && _resumed) state = _rest(state, 'standby');
+    });
+  }
+
+  VehicleData _rest(VehicleData v, String by) {
+    final chargeDone = v.chargingState == ChargingState.complete || _lockedAfterCharge;
+    _standbyTimer?.cancel();
+    _standbyTimer = null;
+    lockRest.value = _resumed ? (chargeDone ? LockRest.chargeDone : LockRest.standby) : null;
+    logEvent('safety', 'scooter_asleep', {'on': true, 'by': by, 'charge_done': chargeDone});
+    return v.copyWith(scooterAsleep: true);
+  }
+
+  @override
+  void keypadBack() {
+    if (!state.scooterAsleep) return;
+    logEvent('safety', 'scooter_asleep', {'on': false, 'by': 'touch'});
+    super.keypadBack();
+    _watchStandby(state);
+  }
+
+  /// LOCK with the steering lock where it was is the VCU standing down (the
+  /// end of a charge), not somebody locking the scooter. [before] is the
+  /// state ahead of the batch, which still has the charge it ended.
+  void _watchStandbyNotLock(int from, VehicleData before) {
+    final at = AnalyticsLogger.instance.monoMicros;
+    bool esclMoved() {
+      final moved = _esclChangedMicros;
+      return moved != null && moved >= at - standbyNotLockAfter.inMicroseconds;
+    }
+
+    if (esclMoved()) return;
+    _standbyNotLockTimer?.cancel();
+    _standbyNotLockTimer = Timer(standbyNotLockAfter, () {
+      _standbyNotLockTimer = null;
+      if (esclMoved() || _lastRaw['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStateLock) return;
+      logEvent('safety', 'standby_not_lock', {
+        'from': from,
+        'escl': _lastRaw['INT_VEHICLE_ESCL_STATUS'],
+        'head_unit_power': _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'],
+        'charging_state': before.chargingState.name,
+        'charge_mode': before.chargeMode,
+        'charger': before.isCharging || before.chargerCharging,
+      });
+    });
+  }
+
   Future<(bool, int)> _challenge(String pin, {required bool verifyOnly}) {
     _finishPasscode(false, _attempts);
     final completer = Completer<(bool, int)>();
     _pendingPasscode = completer;
     _passcodeSentMicros = AnalyticsLogger.instance.monoMicros;
+    _passcodeSentToUnlock = !verifyOnly;
+    if (!verifyOnly) {
+      logEvent('safety', 'passcode_sent', {
+        'head_unit_power': _lastRaw['BOOL_HEAD_UNIT_POWER_FLAG'],
+        'power_flag_s': _powerFlagAgeS(),
+        'state': _lastRaw['INT_VEHICLE_STATE'],
+        'charging_state': state.chargingState.name,
+        'charge_mode': state.chargeMode,
+      });
+    }
     _send(
       'verifyPasscode',
       {'code': pin, 'verifyOnly': verifyOnly},

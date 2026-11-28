@@ -33,7 +33,6 @@ enum SettingsSection {
   final String label;
 }
 
-bool _riding(Ref ref) => ref.read(ridingLockoutProvider);
 
 /// Shared auto-close wiring for full-screen overlays: riding (or a speed
 /// that can no longer be trusted), charge/lock transitions and session
@@ -47,9 +46,7 @@ void autoCloseOverlay(Ref ref, void Function() close, {bool onRiding = true}) {
   // Lock only: HHMIS's charge state flaps (seen: a regen change
   // while plugged in flipped it twice in 8 s) and each flip used to throw the
   // rider out of Settings.
-  ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
-    if (locked) close();
-  });
+  onLock(ref, close);
   ref.listen(sessionProvider, (_, _) => close());
 }
 
@@ -79,7 +76,7 @@ class SettingsScreenOpen extends Notifier<bool> {
   }
 
   void open() {
-    if (_riding(ref) || ref.read(vehicleProvider).locked) return;
+    if (ridingOrLocked(ref)) return;
     closeAllOverlays(ref, self: settingsScreenOpenProvider, keepSettings: true);
     state = true;
   }
@@ -161,7 +158,7 @@ class LicensesScreenOpen extends Notifier<bool> {
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     closeAllOverlays(ref, self: licensesScreenOpenProvider, keepSettings: true);
     state = true;
   }
@@ -178,7 +175,7 @@ class TouchTestOpen extends Notifier<bool> {
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     closeAllOverlays(ref, self: touchTestOpenProvider, keepSettings: true);
     state = true;
   }
@@ -195,7 +192,7 @@ class SohPopupOpen extends Notifier<bool> {
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     state = true;
   }
 
@@ -210,10 +207,13 @@ class ChargeLimitPopupOpen extends Notifier<bool> {
     ref.listen(vehicleProvider.select((v) => v.isCharging), (_, charging) {
       if (!charging) state = false;
     });
+    onLock(ref, close);
     return false;
   }
 
-  void open() => state = true;
+  void open() {
+    if (!ref.read(vehicleProvider).locked) state = true;
+  }
   void close() => state = false;
 }
 
@@ -346,12 +346,13 @@ final tripResetProvider = NotifierProvider<TripResetPopup, bool>(TripResetPopup.
 class TripResetPopup extends Notifier<bool> {
   @override
   bool build() {
-    onRidingLockout(ref, () => state = false);
+    onRidingLockout(ref, cancel);
+    onLock(ref, cancel);
     return false;
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     state = true;
   }
 
@@ -370,12 +371,13 @@ final changePasscodeOpenProvider =
 class ChangePasscodeOpen extends Notifier<bool> {
   @override
   bool build() {
-    onRidingLockout(ref, () => state = false);
+    onRidingLockout(ref, close);
+    onLock(ref, close);
     return false;
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     ref.read(changePasscodeProvider.notifier).reset();
     state = true;
   }

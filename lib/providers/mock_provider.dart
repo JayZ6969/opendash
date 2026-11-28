@@ -119,6 +119,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// wrong, and no attempt spent.
   static const passcodeNoAnswer = -2;
 
+  /// `remaining` of a right PIN the service took and the scooter, in
+  /// standby, never acted on. The service did answer, so unlike
+  /// [passcodeNoAnswer] this does not offer the stock dashboard.
+  static const passcodeNotDelivered = -3;
+
   @visibleForTesting
   String get passcode => _passcode;
   double _demoT = 0;
@@ -521,6 +526,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The lock screen then offers the stock dashboard; an answer of either
   /// kind clears it.
   final passcodeUnanswered = ValueNotifier<bool>(false);
+
+  /// Set while [VehicleData.scooterAsleep] began with the display still on,
+  /// so the rider is looking at it: the lock screen then says what to do
+  /// without waiting for a touch. Null once the display has gone off.
+  final lockRest = ValueNotifier<LockRest?>(null);
 
   /// What about this scooter OpenDash has not been checked on, while the
   /// rider has not answered (`UncheckedScooterDialog`); null otherwise.
@@ -1047,9 +1057,17 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// does when the scooter is asleep.
   bool unlockIgnored = false;
 
-  void setAsleep(bool on) {
+  void setAsleep(bool on, {LockRest? rest}) {
     if (on) setLocked(true);
+    lockRest.value = on ? rest : null;
     state = state.copyWith(scooterAsleep: on);
+  }
+
+  /// A touch on the resting lock screen: the keypad comes back, so the rest
+  /// is never a dead end when the scooter is in fact awake.
+  void keypadBack() {
+    lockRest.value = null;
+    state = state.copyWith(scooterAsleep: false);
   }
 
   FutureOr<(bool, int)> verifyPasscode(String pin) {

@@ -287,6 +287,23 @@ void main() {
       });
     });
 
+    // The scooter idle-locks with Updates open often (27 times in two
+    // riders' logs): the screen closes, the download does not stop.
+    test('a lock closes the Updates screen and leaves a running download alone', () {
+      run((async, c, p, o, v) {
+        async.elapse(OtaNotifier.bootDelay + const Duration(seconds: 1));
+        c.read(otaScreenOpenProvider.notifier).open();
+        o.startDownload();
+        expect(s(c).status, OtaStatus.downloading);
+        v.setLocked(true);
+        async.flushMicrotasks();
+        expect(c.read(otaScreenOpenProvider), isFalse);
+        expect(s(c).status, OtaStatus.downloading);
+        async.elapse(const Duration(seconds: 5));
+        expect(s(c).status, OtaStatus.ready);
+      });
+    });
+
     test('"Only when I ask": no automatic check; "Check now" still asks', () {
       run((async, c, p, o, v) {
         o.setAuto(false);

@@ -88,6 +88,7 @@ class ScooterRestart extends Notifier<RestartConfirm?> {
       untrustedCancel(ref, ref.read(vehicleProvider), 'restart_confirm', ownScreen: true);
       cancel(noPromptSurfaceReason);
     });
+    onLock(ref, () => cancel('locked'));
     return null;
   }
 

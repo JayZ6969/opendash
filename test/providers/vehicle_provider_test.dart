@@ -446,6 +446,264 @@ void main() {
       });
     });
 
+    // 2026-11-28, Gen 1 / MoveOS 5: a charge finished, the VCU went to standby
+    // within 2 s (state 0, power flag down) and the display stayed on for
+    // minutes with a live keypad. A PIN then came back "right" after 3.08 s
+    // (HHMIS's 30 x 100 ms wait for the VCU ran out) and nothing unlocked.
+    group('standby with the display still on', () {
+      void standby(void Function(FakeAsync async, _Harness h, List<String> toasts) body) {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness();
+          final toasts = <String>[];
+          h.container.listen(toastProvider, (_, t) {
+            if (t != null) toasts.add(t.message);
+          });
+          h.container.listen(passcodeProvider, (_, _) {});
+          try {
+            body(async, h, toasts);
+          } finally {
+            h.dispose();
+            AnalyticsLogger.instance.monoOverride = null;
+          }
+        });
+      }
+
+      List<Object?> asleepLog() =>
+          AnalyticsLogger.instance.recent('safety', 'scooter_asleep').map((e) => e['data']).toList();
+
+      void typePin(FakeAsync async, _Harness h) {
+        for (final d in [1, 2, 3, 4, 5, 6]) {
+          h.container.read(passcodeProvider.notifier).enterDigit(d);
+        }
+        async.flushMicrotasks();
+      }
+
+      // Gen 3 (7.1.30): the flag drops with every lock and the VCU stays up
+      // about a minute; PINs typed 6 to 59 s after a lock unlocked at once.
+      test('a PIN 30 s after a lock with the flag down has its keypad and unlocks', () {
+        standby((async, h, toasts) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(seconds: 30));
+          expect(h.state.scooterAsleep, isFalse);
+          expect(h.notifier.lockRest.value, isNull);
+          typePin(async, h);
+          async.elapse(const Duration(milliseconds: 200));
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 5}});
+          async.flushMicrotasks();
+          expect(h.container.read(passcodeProvider).lastResult, PasscodeResult.success);
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
+          expect(h.state.locked, isFalse);
+          async.elapse(const Duration(minutes: 5));
+          expect(h.state.scooterAsleep, isFalse);
+          expect(toasts, isEmpty);
+          expect(asleepLog(), isEmpty);
+        });
+      });
+
+      // The same scooter, 315 s after a lock: a wake (stand or wheel moved)
+      // took the state to PASSCODE without raising the flag, and the PIN worked.
+      test('a wake that moves the state and leaves the flag down keeps the keypad', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(seconds: 60));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 2});
+          async.elapse(const Duration(minutes: 10));
+          expect(h.state.scooterAsleep, isFalse, reason: 'PASSCODE: awake, however long');
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          async.elapse(AidlVehicleNotifier.standbyAfter - const Duration(seconds: 1));
+          expect(h.state.scooterAsleep, isFalse, reason: 'the count started again at the wake\'s end');
+          async.elapse(const Duration(seconds: 2));
+          expect(h.state.scooterAsleep, isTrue);
+        });
+        // A wake once the rest is showing ends it.
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(AidlVehicleNotifier.standbyAfter + const Duration(seconds: 1));
+          expect(h.state.scooterAsleep, isTrue);
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 2});
+          expect(h.state.scooterAsleep, isFalse);
+          expect(h.notifier.lockRest.value, isNull);
+        });
+      });
+
+      test('a touch on the rest brings the keypad back, and the count starts again', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(AidlVehicleNotifier.standbyAfter + const Duration(seconds: 1));
+          expect(h.notifier.lockRest.value, LockRest.standby);
+          h.notifier.keypadBack();
+          expect(h.state.scooterAsleep, isFalse);
+          expect(h.notifier.lockRest.value, isNull);
+          expect(asleepLog().last, {'on': false, 'by': 'touch'});
+          h.container.read(passcodeProvider.notifier).enterDigit(1);
+          expect(h.container.read(passcodeProvider).enteredDigits, [1]);
+          async.elapse(AidlVehicleNotifier.standbyAfter + const Duration(seconds: 1));
+          expect(h.state.scooterAsleep, isTrue, reason: 'left alone, it rests again');
+        });
+      });
+
+      test('locked with the flag down and no wake for longer than the window rests the lock screen', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(AidlVehicleNotifier.standbyAfter - const Duration(milliseconds: 100));
+          expect(h.state.scooterAsleep, isFalse, reason: 'the VCU stays up about a minute after a lock');
+          expect(h.notifier.lockRest.value, isNull);
+          async.elapse(const Duration(milliseconds: 200));
+          expect(h.state.scooterAsleep, isTrue);
+          expect(h.notifier.lockRest.value, LockRest.standby);
+          expect(asleepLog(), [
+            {'on': true, 'by': 'standby', 'charge_done': false},
+          ]);
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true});
+          expect(h.state.scooterAsleep, isFalse);
+          expect(h.notifier.lockRest.value, isNull);
+        });
+      });
+
+      test('a charge that has just finished is what the rest says', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 6, 'INT_CHARGE_STATUS': 2});
+          expect(h.state.chargingState, ChargingState.complete);
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0, 'INT_CHARGE_STATUS': 0});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false});
+          async.elapse(AidlVehicleNotifier.standbyAfter + const Duration(milliseconds: 100));
+          expect(h.state.locked, isTrue);
+          expect(h.notifier.lockRest.value, LockRest.chargeDone);
+          expect(asleepLog().single, {'on': true, 'by': 'standby', 'charge_done': true});
+        });
+      });
+
+      test('a flag that comes back inside the window, or was never sent, changes nothing', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(seconds: 2));
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 2});
+          async.elapse(const Duration(minutes: 1));
+          expect(h.state.scooterAsleep, isFalse, reason: 'woken inside the window');
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false});
+          async.elapse(const Duration(minutes: 1));
+          expect(h.state.scooterAsleep, isFalse, reason: 'PASSCODE, not LOCK: the VCU is up and waiting for the PIN');
+        });
+        standby((async, h, _) {
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(minutes: 10));
+          expect(h.state.locked, isTrue);
+          expect(h.state.scooterAsleep, isFalse, reason: 'a build that never reports the flag keeps its keypad');
+          expect(h.notifier.lockRest.value, isNull);
+        });
+      });
+
+      test('unlocked, the flag down never rests anything', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false});
+          async.elapse(const Duration(minutes: 1));
+          expect(h.state.scooterAsleep, isFalse);
+        });
+      });
+
+      test('the display going off while resting is the black, touch-for-a-hint sleep', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(AidlVehicleNotifier.standbyAfter + const Duration(milliseconds: 100));
+          h.notifier.onLifecyclePause();
+          expect(h.state.scooterAsleep, isTrue);
+          expect(h.notifier.lockRest.value, isNull);
+        });
+      });
+
+      test('a "right" PIN that took the no-acknowledgement 3 s with the flag down is not delivered', () {
+        standby((async, h, toasts) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(seconds: 1));
+          typePin(async, h);
+          async.elapse(const Duration(milliseconds: 3080));
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 5}});
+          async.flushMicrotasks();
+          final pass = h.container.read(passcodeProvider);
+          expect(pass.lastResult, isNull, reason: 'never the green "unlocking" state');
+          expect(pass.enteredDigits, isEmpty);
+          expect(toasts, ["The scooter didn't unlock. Wake it and try again"]);
+          expect(h.notifier.passcodeUnanswered.value, isFalse, reason: 'HHMIS answered; the stock way out is not offered');
+          expect(h.state.scooterAsleep, isTrue, reason: 'and the keypad makes way at once');
+          expect(h.notifier.lockRest.value, LockRest.standby);
+          expect(AnalyticsLogger.instance.recent('safety', 'passcode_not_delivered').single['data'],
+              {'round_trip_ms': 3080, 'power_flag_s': 4});
+          expect(asleepLog().single, {'on': true, 'by': 'no_ack', 'charge_done': false});
+          async.elapse(const Duration(seconds: 30));
+          expect(toasts, hasLength(1), reason: 'no second toast 5 s later');
+          expect(AnalyticsLogger.instance.recent('safety', 'unlock_not_followed'), isEmpty);
+        });
+      });
+
+      test('a quick answer with the flag down, and a slow one with it up, stay a success', () {
+        standby((async, h, toasts) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          typePin(async, h);
+          async.elapse(const Duration(milliseconds: 300));
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 5}});
+          async.flushMicrotasks();
+          expect(h.container.read(passcodeProvider).lastResult, PasscodeResult.success);
+          expect(toasts, isEmpty);
+        });
+        standby((async, h, toasts) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 0});
+          typePin(async, h);
+          async.elapse(const Duration(milliseconds: 3080));
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 5}});
+          async.flushMicrotasks();
+          expect(h.container.read(passcodeProvider).lastResult, PasscodeResult.success);
+          expect(AnalyticsLogger.instance.recent('safety', 'passcode_not_delivered'), isEmpty);
+        });
+      });
+
+      test('each PIN sent to unlock logs the power flag, its age and the charge state; never the PIN', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 6, 'INT_CHARGE_STATUS': 2});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false, 'INT_VEHICLE_STATE': 0});
+          async.elapse(const Duration(seconds: 3));
+          typePin(async, h);
+          final sent = AnalyticsLogger.instance.recent('safety', 'passcode_sent').single['data']! as Map;
+          expect(sent, {'head_unit_power': false, 'power_flag_s': 3, 'state': 0, 'charging_state': 'complete', 'charge_mode': 0});
+          expect('${AnalyticsLogger.instance.recent('safety', 'passcode_sent')}', isNot(contains('123456')));
+          h.notifier.checkPasscode('123456');
+          async.flushMicrotasks();
+          expect(AnalyticsLogger.instance.recent('safety', 'passcode_sent'), hasLength(1), reason: 'not for a verify-only check');
+        });
+      });
+
+      test('LOCK with no steering-lock change is logged as standby, a real lock is not', () {
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 6, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_CHARGE_STATUS': 2});
+          async.elapse(const Duration(minutes: 5));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': false});
+          async.elapse(AidlVehicleNotifier.standbyNotLockAfter + const Duration(milliseconds: 100));
+          expect(AnalyticsLogger.instance.recent('safety', 'standby_not_lock').single['data'],
+              {'from': 6, 'escl': 3, 'head_unit_power': false, 'charging_state': 'complete', 'charge_mode': 0, 'charger': true});
+        });
+        standby((async, h, _) {
+          h.notifier.onEvent({'BOOL_HEAD_UNIT_POWER_FLAG': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          async.elapse(const Duration(minutes: 5));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3});
+          async.elapse(const Duration(seconds: 10));
+          expect(AnalyticsLogger.instance.recent('safety', 'standby_not_lock'), isEmpty);
+        });
+      });
+    });
+
     // An unknown INT_VEHICLE_COMMAND ordinal
     // must not clear the current notice. Only a 0 close or a new known
     // ordinal replaces it. knownUnmappedCommands log as known but also
@@ -1777,6 +2035,30 @@ void main() {
         });
       });
 
+      // On older builds the forced LOCK of a reattach was a locked edge 4 to
+      // 188 ms long. It is dropped before it reaches the lock state, so what
+      // closes at a lock (Settings, the DIY editor in it) does not see it.
+      test('the reattach echo closes nothing; a real lock does', () {
+        onFakeClock((async, h) {
+          h.container.listen(settingsScreenOpenProvider, (_, _) {});
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+          h.container.read(settingsScreenOpenProvider.notifier).open();
+          expect(h.container.read(settingsScreenOpenProvider), isTrue);
+          h.notifier.reattachNow();
+          async.elapse(const Duration(milliseconds: 20));
+          h.notifier.onEvent(echo);
+          expect(h.state.locked, isFalse);
+          async.elapse(const Duration(milliseconds: 100));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+          expect(h.container.read(settingsScreenOpenProvider), isTrue);
+          expect(events('hhmis', 'reattach_echo'), hasLength(1));
+          async.elapse(const Duration(seconds: 5));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          expect(h.state.locked, isTrue);
+          expect(h.container.read(settingsScreenOpenProvider), isFalse);
+        });
+      });
+
       test('outside the echo window, or with real keys alongside, the batch is live data', () {
         onFakeClock((async, h) {
           h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
@@ -2000,7 +2282,7 @@ void main() {
         onFakeClock((async, h) {
           h.container.listen(changePasscodeOpenProvider, (_, _) {});
           h.container.listen(changePasscodeProvider, (_, _) {});
-          h.notifier.onEvent({'_connected': true});
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
           h.container.read(changePasscodeOpenProvider.notifier).open();
           final n = h.container.read(changePasscodeProvider.notifier);
           void enter(String pin) {

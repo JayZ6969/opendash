@@ -129,7 +129,7 @@ class VolumeOverlayState extends Notifier<bool> {
   }
 
   void open() {
-    if (_riding(ref)) return;
+    if (ridingOrLocked(ref)) return;
     state = true;
     touch();
   }
