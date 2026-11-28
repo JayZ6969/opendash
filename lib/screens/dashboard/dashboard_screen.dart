@@ -161,11 +161,13 @@ class DashboardScreen extends ConsumerWidget {
           child: Consumer(
             builder: (context, ref, _) {
               final resume = ref.watch(projectionResumeProvider);
-              // Only phone projection may open on the move: the way back
-              // to anything else waits, out of sight, for the next stop.
+              // Only an app for the ride (phone projection, Maps) may open
+              // on the move: the way back to anything else waits, out of
+              // sight, for the next stop.
               final hidden =
                   resume == null ||
-                  (!resume.projection && ref.watch(ridingLockoutProvider));
+                  (!resume.usableWhileRiding &&
+                      ref.watch(ridingLockoutProvider));
               return hidden
                   ? const SizedBox.shrink()
                   : RepaintBoundary(

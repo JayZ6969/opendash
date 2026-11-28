@@ -57,7 +57,7 @@ class VehicleInfoSection extends ConsumerWidget {
                   return Text(healthLabel(good), key: const ValueKey('soh-status'), style: DashText.value(20, color: healthColor(good)));
                 }),
                 const SizedBox(width: 10),
-                Icon(Icons.info_outline_rounded, size: 16, color: DashColors.ash),
+                Icon(Icons.info_outline_rounded, size: 20, color: DashColors.ash),
               ],
             ),
           ),

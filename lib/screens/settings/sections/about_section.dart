@@ -108,7 +108,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                 child: Text('abhijithvijayan', style: DashText.caption(18, color: DashColors.bone)),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.favorite_rounded, size: 16, color: DashColors.critical),
+              Icon(Icons.favorite_rounded, size: 20, color: DashColors.critical),
             ],
           ),
           const SizedBox(height: 8),

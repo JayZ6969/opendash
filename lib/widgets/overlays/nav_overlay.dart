@@ -39,7 +39,7 @@ class NavOverlay extends ConsumerWidget {
             const SizedBox(width: 4),
             Text(speedUnit(useMiles), style: DashText.caption(18, color: theme.ash)),
             const SizedBox(width: 16),
-            Icon(Icons.battery_full_rounded, size: 16, color: theme.ash),
+            Icon(Icons.battery_full_rounded, size: 20, color: theme.ash),
             const SizedBox(width: 4),
             Text(soc == null ? '—' : '$soc%', key: const ValueKey('nav-battery'), style: DashText.value(18, color: theme.bone)),
           ],

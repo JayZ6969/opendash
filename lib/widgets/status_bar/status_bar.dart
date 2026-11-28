@@ -353,7 +353,7 @@ class _Chip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: DashColors.warning),
+            Icon(icon, size: 20, color: DashColors.warning),
             const SizedBox(width: 4),
           ],
           Text(label, style: DashText.caption(18, color: DashColors.warning)),

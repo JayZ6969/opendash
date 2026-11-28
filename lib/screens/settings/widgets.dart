@@ -416,7 +416,7 @@ class _MaskedValueRowState extends State<MaskedValueRow> {
               SizedBox(width: 220, child: Text(widget.label, style: DashText.caption(20), maxLines: 1, overflow: TextOverflow.ellipsis)),
               Text(_revealed ? widget.value : MaskedValueRow.mask(widget.value), style: DashText.value(20)),
               const SizedBox(width: 10),
-              Icon(_revealed ? Icons.visibility_rounded : Icons.visibility_off_outlined, size: 16, color: DashColors.ash),
+              Icon(_revealed ? Icons.visibility_rounded : Icons.visibility_off_outlined, size: 20, color: DashColors.ash),
               if (!_revealed) ...[
                 const SizedBox(width: 8),
                 Text('Hold to show', style: DashText.caption(18, color: DashColors.ash)),

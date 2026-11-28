@@ -112,6 +112,8 @@ class Dash {
       if (!p.hasSize || p.size.isEmpty || _hidden(p)) continue;
       p.text.visitChildren((span) {
         final size = span.style?.fontSize ?? p.text.style?.fontSize;
+        // An icon is a glyph too, and is not read.
+        if ((span.style?.fontFamily ?? '').contains('Icons')) return true;
         if (span is TextSpan && (span.text ?? '').trim().isNotEmpty && size != null && size < floor) {
           small.add('"${span.text}" at $size');
         }

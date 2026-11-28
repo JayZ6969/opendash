@@ -298,7 +298,7 @@ class _NetworkRow extends StatelessWidget {
             const SizedBox(width: 18),
             Expanded(child: Text(entry.ssid, style: DashText.value(20))),
             if (entry.isSecured) ...[
-              Icon(Icons.lock_rounded, size: 14, color: DashColors.ash),
+              Icon(Icons.lock_rounded, size: 20, color: DashColors.ash),
               const SizedBox(width: 12),
             ],
             _Badge(label, color),

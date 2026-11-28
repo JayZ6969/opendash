@@ -119,7 +119,7 @@ class _EditableRow extends StatelessWidget {
       children: [
         Text(value, style: DashText.value(centered ? 24 : 18)),
         const SizedBox(width: 8),
-        Icon(Icons.edit_rounded, size: 16, color: DashColors.ash),
+        Icon(Icons.edit_rounded, size: 20, color: DashColors.ash),
       ],
     );
     return GestureDetector(
