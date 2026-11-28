@@ -9,6 +9,7 @@ import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/services/fault_catalog.dart';
 import 'package:opendash/state/active_faults.dart';
 import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/dtc_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -97,6 +98,23 @@ void main() {
     await settle(tester);
     expect(container.read(diagnosticsOpenProvider), isTrue, reason: 'it rides: stays open on the move');
     expect(k('diag-body'), findsOneWidget, reason: 'the tab stays up; the island shows the speedo over it');
+  });
+
+  testWidgets('diagnostics: the live fault read is refused on the move', (tester) async {
+    await pumpApp(tester);
+    await openSection(tester, 'diagnostics');
+    await tester.tap(k('diag-tab-faultCodes'));
+    await settle(tester);
+    expect(find.descendant(of: k('diag-read-faults'), matching: find.text('Read live')), findsOneWidget);
+    v().setSpeed(22);
+    await settle(tester);
+    expect(find.descendant(of: k('diag-read-faults'), matching: find.text('Stop to read')), findsOneWidget);
+    await tester.ensureVisible(k('diag-read-faults'));
+    await tester.tap(k('diag-read-faults'));
+    await settle(tester);
+    expect(container.read(dtcReadProvider).loading, isFalse);
+    expect(container.read(dtcReadProvider).ran, isFalse);
+    expect(find.text('Stop to read the fault codes'), findsOneWidget);
   });
 
   testWidgets('diagnostics: Live Data keeps its scroll position when the ride starts', (tester) async {

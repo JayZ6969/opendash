@@ -14,8 +14,7 @@ final recoveryPanelProvider = NotifierProvider<RecoveryPanel, bool>(RecoveryPane
 /// Settings → Developer → Recovery: the whitelisted `RecoveryService` shell
 /// actions, for a head unit or stock dashboard that is stuck with no laptop
 /// around. The state is whether the Restart stock dashboard confirm is up.
-/// Nothing runs unless the scooter is proven stopped, or the rider came in
-/// through "Continue without vehicle data" ([noDataVouched]).
+/// Nothing runs unless the scooter is proven stopped.
 class RecoveryPanel extends Notifier<bool> {
   @override
   bool build() {
@@ -38,15 +37,11 @@ class RecoveryPanel extends Notifier<bool> {
 
   CatalogApp get _stock => appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId);
 
-  bool get _stopped {
-    final v = ref.read(vehicleProvider);
-    return v.provenStopped || (v.speed == 0 && noDataVouched(ref));
-  }
+  bool get _stopped => ref.read(vehicleProvider).provenStopped;
 
   bool _allowed(String action) {
     uiTap('recovery-$action');
-    return !refuseUnlessStopped(ref, ref.read(vehicleProvider), 'recovery_$action', 'Stop to use recovery',
-        vouched: noDataVouched(ref));
+    return !refuseUnlessStopped(ref, ref.read(vehicleProvider), 'recovery_$action', 'Stop to use recovery');
   }
 
   Future<void> _shell(String action, Future<bool> Function() run, {required String done, required String failed}) async {

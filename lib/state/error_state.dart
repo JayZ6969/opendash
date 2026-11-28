@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'crash_recovery.dart';
 import 'riding_lockout.dart';
+import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 
 /// The unhandled error currently on screen, if any. Set by the global
@@ -40,6 +41,20 @@ class AppErrorNotifier extends Notifier<String?> {
   }
 
   void dismiss() => state = null;
+
+  /// The error card's two ways out that change what is on the screen. The
+  /// card is a chip while riding, but a tap that lands as the scooter moves
+  /// off must not swap the dashboard for another one.
+  void safeMode() {
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_safe_mode', 'Stop to use Safe Mode')) return;
+    dismiss();
+    ref.read(crashRecoveryProvider.notifier).enterSafeMode();
+  }
+
+  Future<void> launchStock() async {
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_stock', 'Stop to open the stock dashboard')) return;
+    await ref.read(crashRecoveryProvider.notifier).launchStockApp();
+  }
 
   /// First line of the exception text, without the "Exception:" prefix.
   static String summarize(Object error) {
@@ -79,7 +94,7 @@ String? stackHead(StackTrace? stack, {int lines = 10}) {
 final errorMinimizedProvider = NotifierProvider<ErrorMinimized, bool>(ErrorMinimized.new);
 
 /// While riding (or with no trustworthy speed), the full-screen error card collapses to a status-bar chip
-/// so the rider keeps the speedometer; a tap on the chip brings it back.
+/// so the rider keeps the speedometer; a tap on the chip brings it back once stopped.
 class ErrorMinimized extends Notifier<bool> {
   @override
   bool build() {
@@ -96,5 +111,8 @@ class ErrorMinimized extends Notifier<bool> {
     return false;
   }
 
-  void expand() => state = false;
+  void expand() {
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_expand', 'Stop to see the error')) return;
+    state = false;
+  }
 }

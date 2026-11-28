@@ -243,24 +243,24 @@ void main() {
   });
 
   group('boot with no data', () {
-    test('never connected: locked out, until the rider continues without vehicle data', () {
+    test('never connected: locked out, and nothing but data lets the rider in', () {
       live(connected: false, (async, c, v) {
         expect(c.read(screenStateProvider), ScreenState.booting);
         expect(c.read(ridingLockoutProvider), isTrue);
         c.read(settingsScreenOpenProvider.notifier).open();
         expect(c.read(settingsScreenOpenProvider), isFalse);
-
-        c.read(sessionProvider.notifier).continueWithoutData();
-        expect(c.read(ridingLockoutProvider), isFalse, reason: 'the rider vouches; Settings and Recovery are the fix');
-        v.setLocked(false);
-        c.read(settingsScreenOpenProvider.notifier).open();
-        expect(c.read(settingsScreenOpenProvider), isTrue);
         async.elapse(const Duration(minutes: 5));
-        expect(c.read(settingsScreenOpenProvider), isTrue, reason: 'and it stays open');
+        expect(c.read(ridingLockoutProvider), isTrue);
+
+        v.setConnected(true);
+        expect(c.read(ridingLockoutProvider), isFalse);
+        v.setConnected(false);
+        async.elapse(_grace);
+        expect(c.read(ridingLockoutProvider), isTrue, reason: 'a later drop is unknown again');
       });
     });
 
-    test('recovery runs on the vouch, vehicle commands do not', () {
+    test('neither recovery nor a vehicle command runs with no data', () {
       live(connected: false, (async, c, v) {
         final shell = _Shell();
         recoveryService = RecoveryService(clientFactory: (_, _) => shell);
@@ -269,30 +269,13 @@ void main() {
         c.listen(lockingProvider, (_, _) {});
         c.read(recoveryPanelProvider.notifier).wakeDisplay();
         async.flushMicrotasks();
-        expect(shell.executed, isEmpty, reason: 'not before the rider chose to continue');
+        expect(shell.executed, isEmpty);
         expect(toast(c), untrustedDataMessage);
 
-        c.read(sessionProvider.notifier).continueWithoutData();
-        c.read(recoveryPanelProvider.notifier).wakeDisplay();
-        async.flushMicrotasks();
-        expect(shell.executed, isNotEmpty);
-
         c.read(lockingProvider.notifier).start();
-        expect(c.read(lockingProvider), isFalse, reason: 'a lock needs proof, not a vouch');
+        expect(c.read(lockingProvider), isFalse);
         async.elapse(const Duration(seconds: 3));
         expect(v.locks, 0);
-      });
-    });
-
-    test('the vouch ends when HHMIS connects: a later drop is unknown again', () {
-      live(connected: false, (async, c, v) {
-        c.read(sessionProvider.notifier).continueWithoutData();
-        v.setConnected(true);
-        expect(c.read(sessionProvider).noData, isFalse);
-        expect(c.read(ridingLockoutProvider), isFalse);
-        v.setConnected(false);
-        async.elapse(_grace);
-        expect(c.read(ridingLockoutProvider), isTrue);
       });
     });
 

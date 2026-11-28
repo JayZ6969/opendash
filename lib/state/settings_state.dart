@@ -360,8 +360,9 @@ class TripResetPopup extends Notifier<bool> {
 
   void confirm() {
     uiTap('trip-reset');
-    ref.read(vehicleProvider.notifier).resetTrip();
     state = false;
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'trip_reset', 'Stop to reset the trip')) return;
+    ref.read(vehicleProvider.notifier).resetTrip();
   }
 }
 

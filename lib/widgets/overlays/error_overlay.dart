@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants.dart';
-import '../../state/crash_recovery.dart';
 import '../../state/error_state.dart';
 import '../../providers/mock_provider.dart';
 import '../status_bar/status_icons.dart';
@@ -21,7 +20,6 @@ class ErrorOverlay extends ConsumerWidget {
     final minimized = ref.watch(errorMinimizedProvider);
     if (error == null || minimized) return const SizedBox.shrink();
     final n = ref.read(appErrorProvider.notifier);
-    final recovery = ref.read(crashRecoveryProvider.notifier);
     // Don't offer the boot button while locked.
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
 
@@ -58,11 +56,8 @@ class ErrorOverlay extends ConsumerWidget {
                       children: [
                         PrimaryButton('Retry', key: const ValueKey('error-retry'), onTap: n.retry),
                         const ReportIssueButton(key: ValueKey('error-report'), from: 'error'),
-                        PrimaryButton('Safe Mode', key: const ValueKey('error-safe-mode'), onTap: () {
-                          n.dismiss();
-                          recovery.enterSafeMode();
-                        }),
-                        PrimaryButton('Launch Stock Dashboard', key: const ValueKey('error-stock'), onTap: recovery.launchStockApp),
+                        PrimaryButton('Safe Mode', key: const ValueKey('error-safe-mode'), onTap: n.safeMode),
+                        PrimaryButton('Launch Stock Dashboard', key: const ValueKey('error-stock'), onTap: n.launchStock),
                         if (!locked)
                           PrimaryButton(
                             'Open Trunk',

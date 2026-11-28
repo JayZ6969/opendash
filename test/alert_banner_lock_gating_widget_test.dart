@@ -176,6 +176,12 @@ void main() {
       expect(find.byType(SpeedDial), findsOneWidget, reason: 'speedometer stays visible');
       await tester.tap(k('status-error'));
       await settle(tester);
+      expect(k('error-overlay'), findsNothing, reason: 'the card would cover the dial');
+      expect(find.text('Stop to see the error'), findsOneWidget);
+      v().setSpeed(0);
+      await settle(tester);
+      await tester.tap(k('status-error'));
+      await settle(tester);
       expect(k('error-overlay'), findsOneWidget);
       container.read(appErrorProvider.notifier).dismiss();
       await settle(tester);

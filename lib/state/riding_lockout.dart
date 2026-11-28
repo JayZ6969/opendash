@@ -6,17 +6,9 @@ import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import 'prompt_surface.dart';
-import 'screen_state.dart';
 import 'toast_state.dart';
 
 const untrustedDataMessage = 'Vehicle data not reliable';
-
-/// The rider tapped "Continue without vehicle data" at boot and HHMIS has
-/// still not answered. Nothing can be proven then, and Settings / Recovery
-/// are what fixes it, so their word stands in for the data. Once HHMIS has
-/// connected the flag is gone for good: a link that drops later is unknown.
-bool noDataVouched(Ref ref) =>
-    ref.read(sessionProvider).noData && !ref.read(vehicleProvider).hhmisConnected;
 
 /// True while the scooter is moving or can't be shown to be stopped.
 /// Anything that needs eyes off the road (settings, pairing, text entry,
@@ -35,11 +27,10 @@ class RidingLockout extends Notifier<bool> {
   bool build() {
     ref.onDispose(() => _grace?.cancel());
     ref.listen(vehicleProvider.select((v) => (v.speed > 0, v.speedTrusted, v.hhmisConnected)), (_, _) => _update());
-    ref.listen(sessionProvider.select((s) => s.noData), (_, _) => _update());
     return ref.read(vehicleProvider).speed > 0 || _unknown;
   }
 
-  bool get _unknown => !ref.read(vehicleProvider).speedTrusted && !noDataVouched(ref);
+  bool get _unknown => !ref.read(vehicleProvider).speedTrusted;
 
   void _update() {
     final moving = ref.read(vehicleProvider).speed > 0;
@@ -58,13 +49,12 @@ class RidingLockout extends Notifier<bool> {
 }
 
 /// For an action that is only safe at a standstill: true (with a toast) when
-/// [v] does not prove one. [vouched] is [noDataVouched], for the recovery
-/// actions that must work with no data at all. Nothing is vouched for, or
-/// done, with no surface showing ([promptSurfaceVisibleProvider]): a
-/// callback that lands behind another app is not the rider's tap.
-bool refuseUnlessStopped(Ref ref, VehicleData v, String flow, String movingMessage, {bool vouched = false}) {
+/// [v] does not prove one. Nothing is done with no surface showing
+/// ([promptSurfaceVisibleProvider]): a callback that lands behind another
+/// app is not the rider's tap.
+bool refuseUnlessStopped(Ref ref, VehicleData v, String flow, String movingMessage) {
   final seen = ref.read(promptSurfaceVisibleProvider) || islandTapInHand;
-  if (seen && (v.provenStopped || (vouched && v.speed == 0))) return false;
+  if (seen && v.provenStopped) return false;
   final reason = v.speed > 0
       ? null
       : seen

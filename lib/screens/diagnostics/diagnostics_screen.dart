@@ -8,6 +8,7 @@ import '../../state/crash_recovery.dart';
 import '../../state/fault_history_state.dart';
 import '../../state/overlay_state.dart';
 import '../../state/passcode_gate.dart';
+import '../../state/riding_lockout.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -450,6 +451,7 @@ class _EcuFaultRead extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dtc = ref.watch(dtcReadProvider);
+    final riding = ref.watch(ridingLockoutProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -459,11 +461,15 @@ class _EcuFaultRead extends ConsumerWidget {
             const Spacer(),
             GestureDetector(
               key: const ValueKey('diag-read-faults'),
+              // Still tappable while riding: the notifier refuses and says why.
               onTap: dtc.loading ? null : () => ref.read(dtcReadProvider.notifier).read(),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
-                child: Text(dtc.loading ? 'Reading…' : 'Read live', style: DashText.value(18, color: DashColors.bone)),
+                child: Text(
+                  dtc.loading ? 'Reading…' : riding ? 'Stop to read' : 'Read live',
+                  style: DashText.value(18, color: riding ? DashColors.ash : DashColors.bone),
+                ),
               ),
             ),
           ],

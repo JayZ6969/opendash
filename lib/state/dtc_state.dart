@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/mock_provider.dart';
 import '../services/recovery_service.dart';
 import '../services/uds_dtc.dart';
+import 'riding_lockout.dart';
 
 /// Result of a live DTC read across the three ECUs.
 class DtcReadState {
@@ -35,9 +37,11 @@ class DtcReadNotifier extends Notifier<DtcReadState> {
   }
 
   /// Query each ECU for its DTCs. Read-only: sends only the ReadDTCInformation
-  /// request per ECU.
+  /// request per ECU. Still traffic to the BMS, MCU and VCU on the bus they
+  /// ride on, so only at a standstill: Diagnostics stays open on the move.
   Future<void> read() async {
     if (state.loading) return;
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'dtc_read', 'Stop to read the fault codes')) return;
     state = const DtcReadState(loading: true);
     try {
       final cat = await _loadCatalog();

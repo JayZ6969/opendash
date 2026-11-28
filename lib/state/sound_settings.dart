@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
 import '../services/prefs_service.dart';
+import 'riding_lockout.dart';
 import 'toast_state.dart';
 import '../services/analytics_logger.dart';
 
@@ -164,7 +165,12 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     PrefsService.setString(PrefsKeys.sound, jsonEncode(next.toJson()));
   }
 
+  /// What reaches the scooter waits for a standstill, whatever the screen does.
+  bool get _refused =>
+      refuseUnlessStopped(ref, ref.read(vehicleProvider), 'sound', 'Stop to change the sounds');
+
   void setPreset(SoundPreset p) {
+    if (_refused) return;
     _set(state.copyWith(preset: p));
     ref.read(vehicleProvider.notifier).setSoundMood(p.moodId);
   }
@@ -215,6 +221,7 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   void setSoundVolume(int v) => _set(state.copyWith(soundVolume: v.clamp(0, 100)));
 
   void setMotorVolume(int v) {
+    if (_refused) return;
     _set(state.copyWith(motorVolume: v.clamp(0, 100)));
     final level = vehicleLevel(v);
     if (level == _motorLevel) return;
@@ -223,6 +230,7 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   }
 
   void setChimeVolume(int v) {
+    if (_refused) return;
     final percent = v.clamp(chimeFloor, 100);
     _set(state.copyWith(chimeVolume: percent));
     final level = vehicleLevel(percent);

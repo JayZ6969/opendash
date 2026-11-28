@@ -76,6 +76,58 @@ void main() {
     h.dispose();
   });
 
+  group('a speed that has never been reported', () {
+    // Gen 3 (7.1.30) does not replay the speed at bind and sends it only
+    // once the wheel turns: one process saw none in a day and 8 unlocks.
+    test('parked, locked or at the passcode it is a standstill: Gen 3 never sends one there', () {
+      for (final state in [0, 1, 2, 3]) {
+        final h = _Harness();
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': state, 'INT_BATTERY_SOC': 61});
+        expect(h.state.speedSeen, isFalse);
+        expect(h.state.speedUntrustedReason, isNull, reason: 'state $state');
+        expect(h.state.provenStopped, isTrue, reason: 'state $state');
+        h.dispose();
+      }
+    });
+
+    test('with the motor on the default 0 proves nothing', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'INT_BATTERY_SOC': 61});
+      expect(h.state.vehicleState.motorOn, isTrue);
+      expect(h.state.speed, 0);
+      expect(h.state.speedUntrustedReason, 'speed_never_reported');
+      expect(h.state.provenStopped, isFalse);
+      h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+      expect(h.state.provenStopped, isTrue, reason: 'the key is the proof (4.6.14 and 5.0.2 replay it at bind)');
+      h.dispose();
+    });
+
+    test('with the motor on, a motor reported at rest stands in for it; a turning one does not', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      h.notifier.onEvent({'INT_VEHICLE_MOTOR_RPM': 0});
+      expect(h.state.provenStopped, isTrue);
+      h.notifier.onEvent({'INT_VEHICLE_MOTOR_RPM': 2});
+      expect(h.state.speedUntrustedReason, 'speed_never_reported', reason: 'inside the mismatch tolerance, but not at rest');
+      h.notifier.onEvent({'INT_VEHICLE_SPEED': 6});
+      h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+      expect(h.state.provenStopped, isTrue, reason: 'a reported speed is believed as before');
+      h.dispose();
+    });
+
+    test('a new connection has to prove it again', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_MOTOR_RPM': 0});
+      expect(h.state.provenStopped, isTrue);
+      h.notifier.onEvent({'_connected': false});
+      h.notifier.onEvent({'_connected': true});
+      expect(h.state.speedUntrustedReason, 'speed_never_reported');
+      h.notifier.onEvent({'INT_VEHICLE_MOTOR_RPM': 0});
+      expect(h.state.provenStopped, isTrue);
+      h.dispose();
+    });
+  });
+
   // Seen at a cold boot: ESCL 1 (handlebar free) came with the vehicle
   // in PASSCODE and the dashboard showed for 129 ms.
   test('a free handlebar does not unlock while the vehicle says LOCK, ALARM or PASSCODE', () {

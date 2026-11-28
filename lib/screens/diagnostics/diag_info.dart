@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/riding_lockout.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 
@@ -66,9 +68,11 @@ String? tempInfoId(String label) => switch (label) {
 /// Shows a readout's one-line explanation (and healthy range, if any) in a
 /// small dialog. Used by the tiles that carry an info entry.
 void showDiagInfo(BuildContext context, String title, DiagInfo info) {
+  // Diagnostics rides, its reading matter does not.
+  if (ProviderScope.containerOf(context).read(ridingLockoutProvider)) return;
   showDialog<void>(
     context: context,
-    builder: (_) => Dialog(
+    builder: (_) => _ClosesWhenRiding(child: Dialog(
       backgroundColor: DashColors.inkLift,
       insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
       child: ConstrainedBox(
@@ -90,6 +94,23 @@ void showDiagInfo(BuildContext context, String title, DiagInfo info) {
           ),
         ),
       ),
-    ),
+    )),
   );
+}
+
+/// The only route OpenDash pushes: no overlay provider owns it, so it pops
+/// itself when the lockout engages.
+class _ClosesWhenRiding extends ConsumerWidget {
+  const _ClosesWhenRiding({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(ridingLockoutProvider, (_, on) {
+      // Not while it is already on its way out: that pop would take the
+      // dashboard's own route.
+      if (on && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop();
+    });
+    return child;
+  }
 }

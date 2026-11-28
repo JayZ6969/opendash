@@ -233,12 +233,9 @@ void main() {
         expect(c2.read(bootTimeoutProvider), BootTimeout.slow);
         async.elapse(const Duration(seconds: 15));
         expect(c2.read(bootTimeoutProvider), BootTimeout.options);
-        c2.read(sessionProvider.notifier).continueWithoutData();
-        expect(c2.read(sessionProvider).booted, isTrue);
-        expect(c2.read(sessionProvider).noData, isTrue);
-        expect(c2.read(bootTimeoutProvider), BootTimeout.waiting);
         c2.read(vehicleProvider.notifier).setConnected(true);
-        expect(c2.read(sessionProvider).noData, isFalse, reason: 'live data clears the badge');
+        expect(c2.read(sessionProvider).booted, isTrue);
+        expect(c2.read(bootTimeoutProvider), BootTimeout.waiting);
         c2.dispose();
       });
     });

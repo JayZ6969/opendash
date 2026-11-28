@@ -8,16 +8,12 @@ import '../providers/mock_provider.dart';
 enum ScreenState { booting, locked, parked, ready, riding, charging, sleep }
 
 class SessionState {
-  const SessionState({required this.booted, required this.asleep, this.noData = false});
+  const SessionState({required this.booted, required this.asleep});
   final bool booted;
   final bool asleep;
 
-  /// The rider chose to enter the dashboard without HHMIS; the status bar
-  /// flags the data as absent until the service connects.
-  final bool noData;
-
-  SessionState copyWith({bool? booted, bool? asleep, bool? noData}) =>
-      SessionState(booted: booted ?? this.booted, asleep: asleep ?? this.asleep, noData: noData ?? this.noData);
+  SessionState copyWith({bool? booted, bool? asleep}) =>
+      SessionState(booted: booted ?? this.booted, asleep: asleep ?? this.asleep);
 }
 
 final sessionProvider =
@@ -47,7 +43,6 @@ class SessionNotifier extends Notifier<SessionState> {
           _settle ??= Timer(settle, booted);
         }
       }
-      if (connected && state.noData) state = state.copyWith(noData: false);
     });
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (!locked && _settle != null) booted();
@@ -65,16 +60,6 @@ class SessionNotifier extends Notifier<SessionState> {
   void reboot() {
     state = const SessionState(booted: false, asleep: false);
     ref.read(vehicleProvider.notifier).simulateBoot();
-  }
-
-  /// Boot timeout escape hatch: show the dashboard on last-known data.
-  // TODO(no-data-path): no screen offers this any more (the start-up options lost "Continue without vehicle
-  // data"). It and `noData` / `noDataVouched` stay until it is decided whether a no-data way
-  // into the recovery tools is wanted back in another form; remove them together if not.
-  void continueWithoutData() {
-    _settle?.cancel();
-    _settle = null;
-    state = state.copyWith(booted: true, noData: true);
   }
 
   /// Dev: a boot where HHMIS never answers.

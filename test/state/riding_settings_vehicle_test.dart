@@ -10,6 +10,7 @@ import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/scooter_capabilities.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/stock.dart';
@@ -17,7 +18,7 @@ import '../helpers/stock.dart';
 /// Riding settings against the real bridge notifier, with the method
 /// channel replaced by a list: what reaches HHMIS, in order.
 class _Harness {
-  _Harness() {
+  _Harness({bool connected = true}) {
     container = ProviderContainer(overrides: [
       vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), 
             events: events.stream,
@@ -31,6 +32,8 @@ class _Harness {
           )),
     ]);
     riding;
+    // The rider's settings changes need a scooter that is known to be stopped.
+    if (connected) hhmis({'_connected': true});
   }
 
   final events = StreamController<dynamic>();
@@ -75,19 +78,22 @@ void main() {
 
     test('smart headlight is sent even when reported unavailable; the flag is still logged', () {
       fakeAsync((async) {
-        final h = _Harness();
+        // Not connected: the plain send, without the day / night trigger.
+        final h = _Harness(connected: false);
         h.hhmis({'BOOL_SMART_HEAD_LIGHT_FEATURE_AVAILABLE': false, 'BOOL_PROXIMITY_LOCK_FEATURE_AVAILABLE': false});
         expect(h.container.read(vehicleProvider).featureAvailable['smartHeadlight'], isFalse);
         expect(
           [for (final e in AnalyticsLogger.instance.recent('hhmis', 'feature_available')) (e['data'] as Map)['key']],
           contains('BOOL_SMART_HEAD_LIGHT_FEATURE_AVAILABLE'),
         );
-        h.riding.setFeature(RidingFeature.smartHeadlight, false);
-        h.riding.setFeature(RidingFeature.smartHeadlight, true);
+        h.vehicle.setFeature(RidingFeature.smartHeadlight, false);
+        h.vehicle.setFeature(RidingFeature.smartHeadlight, true);
+        h.hhmis({'_connected': true});
         h.riding.setFeature(RidingFeature.proximityUnlock, true);
         async.flushMicrotasks();
         expect(h.calls, [_int('SMART_HEADLIGHT_TOGGLE', 0), _int('SMART_HEADLIGHT_TOGGLE', 1)]);
-        expect(h.settings.isOn(RidingFeature.smartHeadlight), isTrue);
+        expect(h.container.read(scooterCapabilitiesProvider).fitted('smartHeadlight'), isTrue);
+        expect(h.settings.isOn(RidingFeature.proximityUnlock), isFalse);
         expect(AnalyticsLogger.instance.recent('hhmis', 'feature_blocked'), isEmpty, reason: 'proximity stops in the settings layer');
         h.dispose();
       });

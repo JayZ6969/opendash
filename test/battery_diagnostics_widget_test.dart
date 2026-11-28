@@ -130,6 +130,25 @@ void main() {
       expect(find.textContaining('Under 20 mV healthy'), findsOneWidget);
     });
 
+    testWidgets('a tile explanation closes when the ride starts and does not open on the move', (tester) async {
+      await openDiagnostics(tester);
+      await tester.tap(k('diag-spread'));
+      await settle(tester);
+      expect(find.textContaining('weak or ageing cell'), findsOneWidget);
+      v().setSpeed(22);
+      await settle(tester);
+      expect(find.textContaining('weak or ageing cell'), findsNothing, reason: 'a dialog over the island and the readouts');
+      expect(k('diag-body'), findsOneWidget, reason: 'Diagnostics itself rides on');
+      await tester.tap(k('diag-spread'));
+      await settle(tester);
+      expect(find.textContaining('weak or ageing cell'), findsNothing);
+      v().setSpeed(0);
+      await settle(tester);
+      await tester.tap(k('diag-spread'));
+      await settle(tester);
+      expect(find.textContaining('weak or ageing cell'), findsOneWidget);
+    });
+
     testWidgets('cell chart paints fourteen bars, green unless a cell strays', (tester) async {
       await openDiagnostics(tester);
       CellBarChartPainter painter() => tester.widget<CustomPaint>(k('cell-chart')).painter as CellBarChartPainter;
