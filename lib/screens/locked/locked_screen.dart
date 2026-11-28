@@ -115,8 +115,10 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The keypad starts at 760: at 640 a wide time ("12:59 AM")
+              // ended 24 px from the keys.
               SizedBox(
-                width: 640,
+                width: 568,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
