@@ -28,6 +28,7 @@ import 'mock_provider.dart';
 import 'stock_profile.dart';
 import 'vehicle_commands.dart';
 import 'vehicle_link.g.dart';
+import '../services/bt_bridge.dart';
 import '../services/trusted_clock.dart';
 import '../services/ambient_health.dart';
 
@@ -1458,6 +1459,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (unlocked && !(smartMirrorChanged && smartMirror))
       _triggerSmartLight('unlock');
     _customRideAfterUnlock(delta, unlocked);
+    final customRideAnswer = delta['BOOL_CUSTOM_RIDE_MODE_RESPONSE'];
+    if (customRideAnswer is bool && _customRideAnswer?.isCompleted == false) _customRideAnswer!.complete(customRideAnswer);
     _syncSmartHeadlight();
     for (final MapEntry(key: key, value: feature) in featureAcks.entries) {
       final ok = delta[key];
@@ -2278,7 +2281,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   void _sendCustomRide() {
-    final json = customRideJson(state.customRide);
+    final json = customRideJson(state.customRide, sendsDefault: customRideSendsDefault);
     if (json == null || state.locked || !state.provenStopped) {
       logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked});
       return;
@@ -2289,23 +2292,134 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   /// `HMIServerConnectionSingle.onCustomRideModeUpdate` for the owner: every
-  /// value a string, in stock's order. `defaultCustomRideMode` is what the
-  /// scooter last reported: the 5.0.2 dashboard writes a fixed "0" there
-  /// and its service replays 0, but 7.1.30 (Gen 3) writes the rider's
-  /// choice, and a fixed "0" from us would switch "start in my mode" off at
-  /// every unlock.
-  static String? customRideJson(CustomRideMode c) {
+  /// value a string, in stock's order (the service compares the whole
+  /// string with the last one it took, and drops a repeat unanswered).
+  ///
+  /// [save] is stock's `diyRideModeToggle` turned round: "false" there is
+  /// the Save, which writes the values to the motor controller and is
+  /// answered; "true" only tells the vehicle the state.
+  ///
+  /// `defaultCustomRideMode` is the scooter's own report where the stock
+  /// dashboard sends it ([sendsDefault], 7.1.30). The 5.0.2 dashboard
+  /// writes a fixed "0" there, even for a rider who set the toggle (which
+  /// it keeps in the profile only), so "0" it is.
+  static String? customRideJson(CustomRideMode c, {bool save = false, bool sendsDefault = false}) {
     final enabled = c.enabled, speed = c.topSpeedKmh, power = c.powerPercent, throttle = c.throttle, regen = c.regen;
     if (enabled == null || speed == null || power == null || throttle == null || regen == null) return null;
     return jsonEncode({
-      'diyRideModeToggle': 'true',
+      'diyRideModeToggle': save ? 'false' : 'true',
       'topSpeed': '$speed',
       'powerTorque': '$power',
       'throttleSensitivity': '$throttle',
       'regenIntensity': '$regen',
       'enableCustomRideMode': enabled ? '1' : '0',
-      'defaultCustomRideMode': c.isDefault == true ? '1' : '0',
+      'defaultCustomRideMode': sendsDefault && c.isDefault == true ? '1' : '0',
     });
+  }
+
+  @override
+  CustomRideLimits? get customRideLimits => profile.customRideLimits(state.vehicleType);
+
+  @override
+  bool get customRideSendsDefault => profile.customRideSendsDefault;
+
+  /// `ProfileManagerCmd` names: where the stock dashboard keeps the two
+  /// switches. The vehicle service keeps neither, and replays the profile's
+  /// at every unlock.
+  static const profileCustomRideMode = 'INT_CUSTOM_RIDE_MODE';
+  static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
+
+  /// How long a save waits for `BOOL_CUSTOM_RIDE_MODE_RESPONSE`. The stock
+  /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s.
+  static const customRideAnswerWithin = Duration(seconds: 10);
+
+  Completer<bool>? _customRideAnswer;
+
+  /// `ACTION_CUSTOM_RIDE_MODE_TOGGLE`: the state to the vehicle, then the
+  /// switch to the profile.
+  @override
+  Future<bool> setCustomRideEnabled(bool on) =>
+      _pushCustomRide(state.customRide.copyWith(enabled: on), profileCustomRideMode, on, 'enabled');
+
+  /// `ACTION_DEFAULT_RIDE_MODE_TOGGLE`, on software whose dashboard sends it.
+  @override
+  Future<bool> setCustomRideDefault(bool on) async {
+    if (!customRideSendsDefault) return false;
+    return _pushCustomRide(state.customRide.copyWith(isDefault: on), profileDefaultRideMode, on, 'default');
+  }
+
+  Future<bool> _pushCustomRide(CustomRideMode next, String profileCmd, bool on, String what) async {
+    final cmd = _customRideCmd();
+    final json = customRideJson(next, sendsDefault: customRideSendsDefault);
+    if (cmd == null || json == null) return false;
+    final r = await _send('sendStringCmd', {'cmd': cmd, 'value': json});
+    if (!r.ok) {
+      _toastFailure(r);
+      return false;
+    }
+    final saved = await _profileInt(profileCmd, on);
+    logEvent('custom_ride', 'switch', {'what': what, 'on': on, 'saved': saved});
+    if (!ref.mounted) return saved;
+    // The service does not echo either switch until the next unlock.
+    state = state.copyWith(customRide: next);
+    if (!saved) toast('Changed for now. The scooter did not keep it: it comes back at the next unlock', ToastType.warning);
+    return saved;
+  }
+
+  /// `ACTION_RIDE_CUSTOMIZATION_APPLY`. Only a pair the scooter's own
+  /// dashboard could have sent goes out: nothing below it checks one.
+  @override
+  Future<bool?> saveCustomRide({
+    required int topSpeedKmh,
+    required int powerPercent,
+    required int throttle,
+    required int regen,
+  }) async {
+    final limits = customRideLimits;
+    final cmd = _customRideCmd();
+    if (cmd == null ||
+        limits == null ||
+        !limits.allows(power: powerPercent, topSpeed: topSpeedKmh) ||
+        !CustomRideLimits.throttles.contains(throttle) ||
+        !CustomRideLimits.regens.contains(regen)) {
+      logEvent('custom_ride', 'save_refused', {'limits': limits != null});
+      return false;
+    }
+    final json = customRideJson(
+      state.customRide.copyWith(topSpeedKmh: topSpeedKmh, powerPercent: powerPercent, throttle: throttle, regen: regen),
+      save: true,
+      sendsDefault: customRideSendsDefault,
+    );
+    if (json == null || _customRideAnswer != null) return false;
+    final answer = _customRideAnswer = Completer<bool>();
+    final r = await _send('sendStringCmd', {'cmd': cmd, 'value': json});
+    if (!r.ok) {
+      _customRideAnswer = null;
+      _toastFailure(r);
+      return false;
+    }
+    final ok = await answer.future.then<bool?>((v) => v).timeout(customRideAnswerWithin, onTimeout: () => null);
+    _customRideAnswer = null;
+    logEvent('custom_ride', 'save', {'answer': ok});
+    return ok;
+  }
+
+  /// The command, when a custom-mode write may go now: the software has
+  /// one, and the scooter is unlocked and provably standing.
+  String? _customRideCmd() {
+    final cmd = profile.customRideCommand;
+    if (cmd == null || !capabilities.sends(cmd) || state.locked) return null;
+    if (refuseUnlessStopped(ref, state, 'custom_ride', 'Stop to change your ride mode')) return null;
+    return cmd;
+  }
+
+  Future<bool> _profileInt(String cmd, bool on) async {
+    try {
+      return await ref.read(btBridgeProvider).invoke('profileUpdateInt', {'cmd': cmd, 'value': on ? 1 : 0}) == true;
+    } catch (e) {
+      logEvent('custom_ride', 'profile_error', {'cmd': cmd, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()});
+      return false;
+    }
   }
 
   bool _isProjectLoadedPark(Map<Object?, Object?> delta) {

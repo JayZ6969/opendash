@@ -111,9 +111,13 @@ object HsssCalls {
         PAIRING_EVENTS.mapNotNull { (method, event) -> calls.code(PAIRING, method)?.let { it to event } }.toMap()
 }
 
-/// HPMS (`com.olaelectric.profilemanagerservice`): `updateInt` and the two
-/// profile values behind "calls on the dashboard", by `ProfileManagerCmd`
-/// name.
+/// HPMS (`com.olaelectric.profilemanagerservice`): `updateInt` and the
+/// profile values OpenDash writes, by `ProfileManagerCmd` name: the two
+/// behind "calls on the dashboard", and the custom ride mode's two
+/// switches (MoveOS 5), which the stock dashboard keeps there and the
+/// vehicle service replays from at every unlock
+/// (`ProfileManagerServiceSingle.setPersistedCustomRideToggle` /
+/// `setPersistedDefaultRideToggle`).
 object HpmsCalls {
     const val PACKAGE = "com.olaelectric.profilemanagerservice"
     const val CLASSES = "com.olaelectric.pmservice"
@@ -122,10 +126,17 @@ object HpmsCalls {
     const val UPDATE_INT = "updateInt"
 
     /// The only profile values OpenDash writes.
-    val ALLOWED = setOf("INT_SYNC_CONTACTS", "INT_SYNC_CONTACTS_PERMISSION")
+    val ALLOWED = setOf(
+        "INT_SYNC_CONTACTS",
+        "INT_SYNC_CONTACTS_PERMISSION",
+        "INT_CUSTOM_RIDE_MODE",
+        "INT_DEFAULT_RIDE_MODE",
+    )
 
     /// The numbers in HPMS 4.6.x; the 5.0.2 dashboard's copy has the same
-    /// three.
+    /// three. The custom ride mode's two are not here on purpose: 4.6.x has
+    /// no such values, so they are written only with numbers read from the
+    /// service installed on the scooter.
     val BUILTIN = mapOf(
         SERVICE to mapOf(UPDATE_INT to 8),
         CMD to mapOf("INT_SYNC_CONTACTS" to 38, "INT_SYNC_CONTACTS_PERMISSION" to 39),

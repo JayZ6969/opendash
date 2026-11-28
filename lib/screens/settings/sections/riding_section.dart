@@ -1,8 +1,8 @@
+import 'custom_ride_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/vehicle_data.dart';
-import '../../../providers/mock_provider.dart';
 import '../../../state/format_settings.dart';
 import '../../../state/riding_settings.dart';
 import '../widgets.dart';
@@ -146,49 +146,6 @@ class RidingSection extends ConsumerWidget {
             // (`RidingSettings.autoLockEnabled`).
           ],
         ],
-      ],
-    );
-  }
-}
-
-/// The rider's own ride mode (MoveOS 5), shown as the scooter reports it.
-/// It is set from the stock dashboard or the phone app; OpenDash does not
-/// change it. Nothing shows on a scooter that never sends it.
-class CustomRideCard extends ConsumerWidget {
-  const CustomRideCard({super.key});
-
-  /// The scooter's own number: what each level is called in stock is an
-  /// image in its Kanzi file, not text OpenDash can read.
-  static String level(int? i) => i == null ? '—' : 'Level $i';
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.watch(vehicleProvider.select((v) => v.customRide));
-    final active = ref.watch(vehicleProvider.select((v) => v.customRideActive));
-    final useMiles = ref.watch(useMilesProvider);
-    if (!c.known) return const SizedBox.shrink();
-    String km(int? v) => v == null ? '—' : '${toDisplayDistance(v, useMiles)} ${distanceUnit(useMiles)}';
-    final state = active
-        ? 'In use now'
-        : c.enabled == true
-            ? 'On the handlebar switch'
-            : 'Switched off';
-    return Column(
-      key: const ValueKey('custom-ride-card'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader('Custom ride mode · ${c.label}'),
-        KeyValueRow('Status', c.isDefault == true ? '$state · starts in it' : state),
-        KeyValueRow('Top speed', c.topSpeedKmh == null ? '—' : '${toDisplayDistance(c.topSpeedKmh!, useMiles)} ${speedUnit(useMiles)}'),
-        KeyValueRow('Power', c.powerPercent == null ? '—' : '${c.powerPercent} %'),
-        KeyValueRow('Throttle response', level(c.throttle)),
-        KeyValueRow('Regen', level(c.regen)),
-        KeyValueRow('Range', km(c.rangeKm)),
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 8),
-          child: Text('Change it from the stock dashboard or the Ola app.', style: DashText.caption(18)),
-        ),
-        const SettingsDivider(),
       ],
     );
   }

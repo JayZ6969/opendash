@@ -1,3 +1,4 @@
+import 'stock_profile.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -1001,6 +1002,42 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void setCustomRideActive(bool on) =>
       state = state.copyWith(customRideActive: on && state.customRide.known);
+
+  /// What the scooter's own dashboard would let the rider set in the custom
+  /// mode; null where it offers no editor. The mock stands in for a Gen 3.
+  CustomRideLimits? get customRideLimits => const Service7Profile().customRideLimits(25);
+
+  /// Whether "start in this mode" reaches the vehicle on this software.
+  bool get customRideSendsDefault => true;
+
+  /// Puts the custom mode on the handlebar switch, or takes it off. False
+  /// when the scooter did not take it.
+  Future<bool> setCustomRideEnabled(bool on) async {
+    state = state.copyWith(
+      customRide: state.customRide.copyWith(enabled: on),
+      customRideActive: on && state.customRideActive,
+    );
+    return true;
+  }
+
+  Future<bool> setCustomRideDefault(bool on) async {
+    state = state.copyWith(customRide: state.customRide.copyWith(isDefault: on));
+    return true;
+  }
+
+  /// Saves the mode's values. True when the scooter confirmed them, false
+  /// when it refused, null when it gave no answer.
+  Future<bool?> saveCustomRide({
+    required int topSpeedKmh,
+    required int powerPercent,
+    required int throttle,
+    required int regen,
+  }) async {
+    state = state.copyWith(
+      customRide: state.customRide.copyWith(topSpeedKmh: topSpeedKmh, powerPercent: powerPercent, throttle: throttle, regen: regen),
+    );
+    return true;
+  }
 
   void setTrunkOpen(bool open) => state = state.copyWith(trunkOpen: open);
 

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/hsss_bluetooth.dart';
 import 'package:opendash/services/parcel_codec.dart';
 import 'package:opendash/state/bt_settings.dart';
@@ -149,9 +150,15 @@ void main() {
       expect(HsssBluetooth.all.containsAll(HsssBluetooth.readOnly), isTrue);
     });
 
-    test('the two profile values are the only ones Kotlin writes, by name', () {
+    test('the profile values Kotlin writes are these four and no other, by name', () {
       final block = RegExp(r'object HpmsCalls \{.*?val ALLOWED = setOf\(([^)]*)\)', dotAll: true).firstMatch(kotlin)!.group(1)!;
-      expect(quoted(block), {HsssBtSettingsNotifier.syncContacts, HsssBtSettingsNotifier.syncContactsPermission});
+      expect(quoted(block), {
+        HsssBtSettingsNotifier.syncContacts,
+        HsssBtSettingsNotifier.syncContactsPermission,
+        // The custom ride mode's two switches (MoveOS 5).
+        AidlVehicleNotifier.profileCustomRideMode,
+        AidlVehicleNotifier.profileDefaultRideMode,
+      });
     });
 
     test('Dart holds no transaction code and no profile ordinal', () {
