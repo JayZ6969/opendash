@@ -38,6 +38,56 @@ class StockProfile {
   /// The command that carries the rider's custom ride mode, which the
   /// stock dashboard resends at every owner unlock; none before MoveOS 5.
   String? get customRideCommand => null;
+
+  /// What this software's dashboard lets a rider of scooter model
+  /// [vehicleType] (`INT_PROFILE_VEHICLE_TYPE`) set in the custom mode;
+  /// null where it has no table for that model, or no custom mode.
+  CustomRideLimits? customRideLimits(int? vehicleType) => null;
+
+  /// Whether this software's dashboard tells the vehicle the rider's
+  /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
+  bool get customRideSendsDefault => false;
+}
+
+/// The limits the stock dashboard holds the custom ride mode to. Nothing
+/// under the dashboard checks a value: the service parses the four numbers
+/// and the vehicle-state service writes them to the motor controller as
+/// they come (`VehicleStateController.setCustomMode`, 7.1.12), so whatever
+/// sends them has to keep to the dashboard's own rules.
+class CustomRideLimits {
+  const CustomRideLimits(this.topSpeedAtPower);
+
+  /// The highest top speed the dashboard allows at each power setting.
+  final Map<int, int> topSpeedAtPower;
+
+  /// 30 to 100 in tens: the keys of every table, and what the vehicle-state
+  /// service computes torque from (`(power - 30) / 10`).
+  static const powers = [30, 40, 50, 60, 70, 80, 90, 100];
+
+  /// `formulateRegenSettingData`: off, highway, default, city.
+  static const regens = [0, 1, 2, 3];
+
+  /// The three throttle curves the vehicle-state service has
+  /// (`AppConstants.torquePercentage`, gentlest first; 2 is the default).
+  /// It takes 3 to 9 too, and writes a curve of zeroes for them.
+  static const throttles = [0, 1, 2];
+
+  /// The dashboard shows top speed in fives, and the vehicle-state service
+  /// has a motor limit for each multiple of five only: for anything else
+  /// it falls back to one figure that on most models is no limit at all.
+  static const speedStep = 5;
+
+  /// The lowest cap in any table: a top speed every table reaches.
+  static const minTopSpeed = 50;
+
+  int maxTopSpeed(int power) => topSpeedAtPower[power] ?? minTopSpeed;
+
+  /// Whether the dashboard itself could have sent this pair.
+  bool allows({required int power, required int topSpeed}) =>
+      topSpeedAtPower.containsKey(power) &&
+      topSpeed >= minTopSpeed &&
+      topSpeed <= maxTopSpeed(power) &&
+      topSpeed % speedStep == 0;
 }
 
 /// MoveOS 5 (service 5.0.2, read from its smali against 4.6.14).
@@ -97,6 +147,25 @@ class MoveOs5Profile extends StockProfile {
   @override
   String? get customRideCommand => 'CUSTOM_RIDE_DATA';
 
+  // `SettingsInfoManager` 5.0.2, the four `powerSpeedTable…` maps and
+  // `updateRangeTableBasedOnVariant`: S1 (1, 2), S1 Pro (3), S1 Air (5),
+  // S1 Pro Gen 2 (6). Any other model gets no table there, and no editor
+  // here. They are the dashboard's numbers, per model, and cannot be read
+  // from the scooter: `docs/audits/cross-generation.md`.
+  static const _s1 = CustomRideLimits({100: 95, 90: 85, 80: 80, 70: 75, 60: 70, 50: 65, 40: 60, 30: 50});
+  static const _s1Air = CustomRideLimits({100: 90, 90: 85, 80: 80, 70: 75, 60: 70, 50: 65, 40: 60, 30: 50});
+  static const _s1Pro = CustomRideLimits({100: 115, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 65, 30: 60});
+  static const _s1ProGen2 = CustomRideLimits({100: 120, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 65, 30: 60});
+
+  @override
+  CustomRideLimits? customRideLimits(int? vehicleType) => switch (vehicleType) {
+        1 || 2 => _s1,
+        3 => _s1Pro,
+        5 => _s1Air,
+        6 => _s1ProGen2,
+        _ => null,
+      };
+
   /// 5.0.2 dropped the handler, the echo and the profile push of the power
   /// boost toggle (`IClientServiceInterfaceBuilder` case 47 is gone).
   @override
@@ -123,6 +192,26 @@ class Service7Profile extends MoveOs5Profile {
       if (level is int) delta[key] = (level / 2).round().clamp(0, 7);
     }
   }
+
+  // `SettingsInfoManager` 7.1.30: the S1 and S1 Air tables are 5.0.2's;
+  // the two Pro tables end 60, 50 where 5.0.2 has 65, 60; Gen 3 is new
+  // (24 uses the S1 Pro table, 25 and 26 their own).
+  static const _s1Pro = CustomRideLimits({100: 115, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 60, 30: 50});
+  static const _s1ProGen2 = CustomRideLimits({100: 120, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 60, 30: 50});
+  static const _s1ProGen3 = CustomRideLimits({100: 125, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 60, 30: 50});
+
+  @override
+  CustomRideLimits? customRideLimits(int? vehicleType) => switch (vehicleType) {
+        3 || 24 => _s1Pro,
+        6 => _s1ProGen2,
+        25 || 26 => _s1ProGen3,
+        _ => super.customRideLimits(vehicleType),
+      };
+
+  /// 7.1.30 `HMIServerConnectionSingle.onCustomRideModeUpdate` writes the
+  /// rider's choice; 5.0.2 writes a literal 0.
+  @override
+  bool get customRideSendsDefault => true;
 
   /// 7.1.30 handles the power boost toggle again, as 4.6.14 did
   /// (`IClientServiceInterfaceBuilder` case 49, `BOOL_APB_TOGGLE_STAT`).

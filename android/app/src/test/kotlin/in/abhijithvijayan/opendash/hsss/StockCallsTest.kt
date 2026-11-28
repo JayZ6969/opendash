@@ -49,6 +49,22 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the custom ride mode's switches are written only with numbers read from the scooter`() {
+        for (cmd in listOf("INT_CUSTOM_RIDE_MODE", "INT_DEFAULT_RIDE_MODE")) {
+            assertThrows(cmd, NoSuchMethodException::class.java) { HpmsCalls.updateInt(HpmsCalls.resolve(null), cmd) }
+        }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("updateInt" to 8),
+                HpmsCalls.CMD to mapOf("INT_CUSTOM_RIDE_MODE" to 64, "INT_DEFAULT_RIDE_MODE" to 65),
+            ),
+        )
+        assertEquals(8 to 64, HpmsCalls.updateInt(read, "INT_CUSTOM_RIDE_MODE"))
+        assertEquals(8 to 65, HpmsCalls.updateInt(read, "INT_DEFAULT_RIDE_MODE"))
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.updateInt(read, "INT_CUSTOM_RIDE_SPEED") }
+    }
+
+    @Test
     fun `a service read with the built-in numbers reports no difference`() {
         val same = HsssCalls.resolve(HsssCalls.BUILTIN)
         assertEquals(StockCalls.READ, same.source)

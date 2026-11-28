@@ -2168,13 +2168,15 @@ void main() {
       });
 
       // Gen 3 (7.1.30) writes the rider's choice there; 5.0.2 a fixed 0.
-      test('"start in my mode" goes back as the scooter reported it, on or off', () {
-        String json(bool? isDefault) => AidlVehicleNotifier.customRideJson(
+      test('"start in my mode" goes back as the scooter reported it only where stock sends it', () {
+        String json(bool? isDefault, {required bool sendsDefault}) => AidlVehicleNotifier.customRideJson(
               CustomRideMode(enabled: true, isDefault: isDefault, topSpeedKmh: 115, powerPercent: 100, throttle: 2, regen: 3),
+              sendsDefault: sendsDefault,
             )!;
-        expect(json(true), contains('"defaultCustomRideMode":"1"'));
-        expect(json(false), contains('"defaultCustomRideMode":"0"'));
-        expect(json(null), contains('"defaultCustomRideMode":"0"'), reason: 'never said: stock\'s own value on 5.0.2');
+        expect(json(true, sendsDefault: true), contains('"defaultCustomRideMode":"1"'));
+        expect(json(false, sendsDefault: true), contains('"defaultCustomRideMode":"0"'));
+        expect(json(null, sendsDefault: true), contains('"defaultCustomRideMode":"0"'));
+        expect(json(true, sendsDefault: false), contains('"defaultCustomRideMode":"0"'), reason: '5.0.2 keeps it in the profile and never sends it');
       });
 
       test('a Gen 3 rider who starts in their mode keeps that after an unlock', () {
