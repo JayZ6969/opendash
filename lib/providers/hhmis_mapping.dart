@@ -725,6 +725,10 @@ VehicleData _applyOne(
       return i == null
           ? v
           : v.copyWith(customRide: v.customRide.copyWith(regen: i));
+    // The answer to a save: `AidlVehicleNotifier.saveCustomRide` takes it
+    // from the batch; there is nothing of it to keep.
+    case 'BOOL_CUSTOM_RIDE_MODE_RESPONSE':
+      return v;
     case 'INT_DIY_RANGE_CHANGED':
       final i = _int(raw);
       return i == null || i < 0
