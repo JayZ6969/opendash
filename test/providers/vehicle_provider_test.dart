@@ -2158,13 +2158,67 @@ void main() {
       };
       List<String> sent(_Harness h) => h.calls.where((c) => c.contains('CUSTOM_RIDE_DATA')).toList();
 
-      test("stock's JSON: strings, stock's order, default always 0", () {
+      test("stock's JSON: strings, stock's order, the default the scooter reported", () {
         expect(
           AidlVehicleNotifier.customRideJson(const CustomRideMode(enabled: true, topSpeedKmh: 115, powerPercent: 100, throttle: 2, regen: 3)),
           '{"diyRideModeToggle":"true","topSpeed":"115","powerTorque":"100","throttleSensitivity":"2",'
           '"regenIntensity":"3","enableCustomRideMode":"1","defaultCustomRideMode":"0"}',
         );
         expect(AidlVehicleNotifier.customRideJson(const CustomRideMode(enabled: true, topSpeedKmh: 115)), isNull);
+      });
+
+      // Gen 3 (7.1.30) writes the rider's choice there; 5.0.2 a fixed 0.
+      test('"start in my mode" goes back as the scooter reported it, on or off', () {
+        String json(bool? isDefault) => AidlVehicleNotifier.customRideJson(
+              CustomRideMode(enabled: true, isDefault: isDefault, topSpeedKmh: 115, powerPercent: 100, throttle: 2, regen: 3),
+            )!;
+        expect(json(true), contains('"defaultCustomRideMode":"1"'));
+        expect(json(false), contains('"defaultCustomRideMode":"0"'));
+        expect(json(null), contains('"defaultCustomRideMode":"0"'), reason: 'never said: stock\'s own value on 5.0.2');
+      });
+
+      test('a Gen 3 rider who starts in their mode keeps that after an unlock', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness(software: 'gen3-moveos5-7.1.30');
+          h.notifier.allowUnchecked();
+          void stream(Duration d) {
+            for (var t = Duration.zero; t < d; t += const Duration(milliseconds: 500)) {
+              h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+              async.elapse(const Duration(milliseconds: 500));
+            }
+          }
+
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          async.flushMicrotasks();
+          h.notifier.onEvent({...replay, 'DEFAULT_RIDE_MODE': 1});
+          stream(const Duration(seconds: 6));
+          expect(sent(h).single, contains('"defaultCustomRideMode":"1"'));
+          h.dispose();
+        });
+      });
+
+      test('a scooter that never reports the default still gets its mode back, a moment later', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness(software: 'gen1-moveos5-5.0.2');
+          h.notifier.allowUnchecked();
+          void stream(Duration d) {
+            for (var t = Duration.zero; t < d; t += const Duration(milliseconds: 500)) {
+              h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+              async.elapse(const Duration(milliseconds: 500));
+            }
+          }
+
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          async.flushMicrotasks();
+          h.notifier.onEvent(replay);
+          stream(const Duration(seconds: 6));
+          expect(sent(h).single, contains('"defaultCustomRideMode":"0"'));
+          h.dispose();
+        });
       });
 
       test('sent once after an unlock, when the replay is in, and after PROJECT_LOADED has acted', () {

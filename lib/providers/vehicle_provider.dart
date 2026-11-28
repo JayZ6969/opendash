@@ -727,6 +727,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// when nothing is due ([_customRideAfterUnlock]).
   Set<String>? _customRideReplayed;
   Timer? _customRideTimer;
+  static const customRideDefaultGrace = Duration(seconds: 1);
+
   static const customRideKeys = {
     'CUSTOM_RIDE_MODE',
     'CUSTOM_RIDE_SPEED',
@@ -2262,9 +2264,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (seen.length < customRideKeys.length) return;
     _customRideReplayed = null;
     final loaded = _projectLoadedSentMicros;
-    final wait = loaded == null
+    var wait = loaded == null
         ? 0
         : loaded + customRideAfterProjectLoaded.inMicroseconds - AnalyticsLogger.instance.monoMicros;
+    // DEFAULT_RIDE_MODE comes in the same replay. It is not one of the five
+    // waited for, so that a build which never sends it still gets its mode
+    // back; one that has not sent it yet is given a moment to.
+    if (state.customRide.isDefault == null && wait < customRideDefaultGrace.inMicroseconds) {
+      wait = customRideDefaultGrace.inMicroseconds;
+    }
     _customRideTimer?.cancel();
     _customRideTimer = Timer(Duration(microseconds: wait > 0 ? wait : 0), _sendCustomRide);
   }
@@ -2281,7 +2289,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   /// `HMIServerConnectionSingle.onCustomRideModeUpdate` for the owner: every
-  /// value a string, in stock's order, `defaultCustomRideMode` always "0".
+  /// value a string, in stock's order. `defaultCustomRideMode` is what the
+  /// scooter last reported: the 5.0.2 dashboard writes a fixed "0" there
+  /// and its service replays 0, but 7.1.30 (Gen 3) writes the rider's
+  /// choice, and a fixed "0" from us would switch "start in my mode" off at
+  /// every unlock.
   static String? customRideJson(CustomRideMode c) {
     final enabled = c.enabled, speed = c.topSpeedKmh, power = c.powerPercent, throttle = c.throttle, regen = c.regen;
     if (enabled == null || speed == null || power == null || throttle == null || regen == null) return null;
@@ -2292,7 +2304,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'throttleSensitivity': '$throttle',
       'regenIntensity': '$regen',
       'enableCustomRideMode': enabled ? '1' : '0',
-      'defaultCustomRideMode': '0',
+      'defaultCustomRideMode': c.isDefault == true ? '1' : '0',
     });
   }
 
