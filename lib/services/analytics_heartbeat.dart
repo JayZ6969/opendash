@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vehicle_data.dart';
 import '../providers/battery_diagnostics_provider.dart';
 import '../providers/mock_provider.dart';
+import '../state/battery_health_state.dart';
+import '../state/range_readout.dart';
 import 'analytics_logger.dart';
 
 /// Transition events say what changed; the heartbeat says what the state
@@ -111,7 +113,7 @@ class AnalyticsHeartbeat {
 
   /// One evaluation; the timer calls it on cadence, tests call it directly.
   void sample() {
-    final snap = snapshot(_container.read(vehicleProvider));
+    final snap = {...snapshot(_container.read(vehicleProvider)), ..._range()};
     final hash = Object.hashAll(snap.values);
     final now = AnalyticsLogger.instance.monoMicros;
     final stale = _lastEmitMicros < 0 || now - _lastEmitMicros >= maxSilence.inMicroseconds;
@@ -123,6 +125,25 @@ class AnalyticsHeartbeat {
     _skipped = 0;
     _lastHash = hash;
     _lastEmitMicros = now;
+  }
+
+  /// The range on screen beside the scooter's own (`range_km`), and what a
+  /// learned one rests on: a Gen 3 rider's 155 km in every mode had to be
+  /// worked out from the saved segments. Nothing on builds where the battery
+  /// health provider was never started.
+  Map<String, Object?> _range() {
+    if (!_container.read(batteryHealthProvider.exists)) return const {};
+    final shown = _container.read(rangeReadoutProvider);
+    final learned = _container.read(trueRangeProvider);
+    return {
+      'range_shown': shown.shownKm,
+      'range_kind': shown.kind == RangeKind.trueRange ? 'learned' : shown.kind == RangeKind.limp ? 'limp' : 'scooter',
+      'range_scooter': learned.stockRangeKm,
+      'range_ratio': double.parse(learned.ratio.toStringAsFixed(2)),
+      'range_ev_km': double.parse(learned.evidenceKm.toStringAsFixed(1)),
+      'range_ev_soc': double.parse(learned.evidenceSoc.toStringAsFixed(1)),
+      'range_rides': learned.ridesUsed,
+    };
   }
 
   static Map<String, Object?> snapshot(VehicleData v) {

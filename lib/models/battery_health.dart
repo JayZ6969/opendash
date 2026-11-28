@@ -38,6 +38,7 @@ class RideSegment {
     required this.avgTempC,
     required this.timestamp,
     this.distanceM,
+    this.stockKmPerPercent,
   });
 
   final double startSoc;
@@ -54,6 +55,16 @@ class RideSegment {
   /// odometer, which is 0.1 to 1.9 km for a "1 km" ride.
   final int? distanceM;
 
+  /// What the scooter itself predicted while this was ridden: its range
+  /// for the mode in use over the SOC, averaged over the moving time. Null
+  /// for segments stored before it was recorded: nothing is known about
+  /// how those rides compare with the scooter's estimate.
+  final double? stockKmPerPercent;
+
+  /// Achieved over predicted; null when either is missing.
+  double? get rangeRatio =>
+      stockKmPerPercent == null || stockKmPerPercent! <= 0 || kmPerPercent <= 0 ? null : kmPerPercent / stockKmPerPercent!;
+
   double get socUsed => startSoc - endSoc;
 
   /// [startOdometer] and [endOdometer] are whole km.
@@ -69,6 +80,7 @@ class RideSegment {
         'avgTempC': avgTempC,
         'timestamp': timestamp,
         if (distanceM != null) 'distanceM': distanceM,
+        if (stockKmPerPercent != null) 'stockKmPerPercent': stockKmPerPercent,
       };
 
   factory RideSegment.fromJson(Map<String, dynamic> j) => RideSegment(
@@ -80,6 +92,7 @@ class RideSegment {
         avgTempC: (j['avgTempC'] as num).toDouble(),
         timestamp: j['timestamp'] as int,
         distanceM: j['distanceM'] as int?,
+        stockKmPerPercent: (j['stockKmPerPercent'] as num?)?.toDouble(),
       );
 }
 
@@ -90,13 +103,34 @@ class TrueRange {
     required this.confidencePercent,
     required this.kmPerPercent,
     required this.ridesUsed,
+    this.ratio = 1,
+    this.evidenceKm = 0,
+    this.evidenceSoc = 0,
   });
 
+  /// The confidence from which the learned figure replaces the scooter's:
+  /// the riding behind it has reached the evidence floor
+  /// (`BatteryHealthNotifier.minEvidenceKm`, `minEvidenceSoc`).
+  static const replacesStockAt = 30;
+
+  /// The scooter's own figure for the mode in use.
   final int stockRangeKm;
+
+  /// [stockRangeKm] times [ratio]; [stockRangeKm] itself under
+  /// [replacesStockAt].
   final int trueRangeKm;
   final int confidencePercent;
   final double kmPerPercent;
+
+  /// Segments that carry the scooter's prediction, the only ones used.
   final int ridesUsed;
+
+  /// Achieved over predicted km per percent, across those segments.
+  final double ratio;
+
+  /// The distance and the charge those segments cover together.
+  final double evidenceKm;
+  final double evidenceSoc;
 
   static const fallback = TrueRange(
     stockRangeKm: 0,

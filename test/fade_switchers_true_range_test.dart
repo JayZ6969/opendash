@@ -118,18 +118,19 @@ void main() {
       // Odometer values are km, not metres.
       RideSegment slow(int i) => RideSegment(
             startSoc: 90,
-            endSoc: 80,
-            startOdometer: i * 5,
-            endOdometer: i * 5 + 5,
+            endSoc: 72,
+            startOdometer: i * 9,
+            endOdometer: i * 9 + 9,
             driveMode: 2,
             avgTempC: 30,
             timestamp: i,
+            stockKmPerPercent: 0.625,
           );
       container.read(batteryHealthProvider.notifier).seedSegments([for (var i = 0; i < 4; i++) slow(i)]);
       await settle(tester);
       await tester.pump(const Duration(milliseconds: 700));
       final tr = container.read(trueRangeProvider);
-      expect(tr.confidencePercent, 40);
+      expect(tr.confidencePercent, 54);
       expect(tr.trueRangeKm, lessThan(tr.stockRangeKm * 0.9));
       expect(find.text('range'), findsOneWidget);
       expect(find.text('~'), findsNothing);
