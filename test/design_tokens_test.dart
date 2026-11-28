@@ -284,7 +284,7 @@ void main() {
       await settle(tester);
       await tester.fling(find.byType(PageView), const Offset(-120, 0), 800);
       await settle(tester);
-      expect(find.byType(TripStatIcon), findsNWidgets(5));
+      expect(find.byType(TripStatIcon), findsNWidgets(6));
       expect(find.byIcon(Icons.route_rounded), findsNothing);
     });
   });

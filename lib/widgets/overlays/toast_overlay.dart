@@ -12,8 +12,8 @@ import '../../theme/tokens.dart';
 class ToastOverlay extends ConsumerWidget {
   const ToastOverlay({super.key});
 
-  static const top = 636.0;
-  static const topWithNav = 572.0;
+  static const top = 624.0;
+  static const topWithNav = 560.0;
 
   static IconData iconFor(ToastType type) => switch (type) {
         ToastType.info => Icons.info_outline_rounded,

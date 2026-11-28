@@ -348,6 +348,8 @@ void main() {
       expect(find.text(MaskedValueRow.mask(data.iccid)), findsOneWidget);
       expect(find.text(data.vin), findsNothing);
 
+      await tester.ensureVisible(k('masked-vin'));
+      await tester.pump();
       await tester.longPress(k('masked-vin'));
       await tester.pump();
       expect(find.text(data.vin), findsOneWidget);

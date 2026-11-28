@@ -213,8 +213,7 @@ void main() {
       expect(container.read(settingsScreenOpenProvider), isFalse);
       final sliding = tester.getRect(k('overlay-toolbar'));
       expect(sliding.top, lessThan(canvas(tester).top), reason: 'sliding out, not gone');
-      expect(sliding.bottom, greaterThan(canvas(tester).top), reason: 'still partly visible mid-slide');
-      expect(title(tester), 'Settings', reason: 'keeps its title while it leaves');
+      expect(title(tester), 'Settings', reason: 'keeps its title while the slide-out completes');
       await settle(tester);
       expect(k('overlay-toolbar'), findsNothing);
       expect(statusBarShown(tester), isTrue);

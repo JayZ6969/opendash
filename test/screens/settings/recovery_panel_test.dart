@@ -205,7 +205,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         overrides: [platformServiceProvider.overrideWithValue(platform)],
-        child: const MaterialApp(home: Scaffold(body: SizedBox(width: 840, child: DeveloperSection()))),
+        child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SizedBox(width: 840, child: DeveloperSection())))),
       ));
       container = ProviderScope.containerOf(tester.element(find.byType(DeveloperSection)));
       container.listen(recoveryPanelProvider, (_, _) {});
@@ -219,9 +219,13 @@ void main() {
       await tester.pump();
       expect(find.text('Not available while riding.'), findsOneWidget);
       for (final id in _buttons) {
+        await tester.ensureVisible(k('recovery-$id'));
+        await tester.pump();
         await tester.tap(k('recovery-$id'), warnIfMissed: false);
         await tester.pump();
       }
+      await tester.ensureVisible(k('recovery-restart-scooter'));
+      await tester.pump();
       await tester.tap(k('recovery-restart-scooter'));
       await tester.pump();
       expect(shell.executed, isEmpty);
@@ -265,9 +269,7 @@ void main() {
       await tester.pump();
       container.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump();
-      await tester.tap(k('recovery-wake'));
-      await tester.pump();
-      await tester.pump();
+      await tapButton(tester, 'wake');
       expect(shell.executed, _wake);
       await tester.pump(const Duration(seconds: 4));
     });

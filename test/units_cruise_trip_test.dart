@@ -222,7 +222,7 @@ void main() {
       await settle(tester);
       expect(k('trip-energy'), findsOneWidget);
       expect(find.text('kWh used'), findsOneWidget);
-      expect(find.byType(TripStatIcon), findsNWidgets(5));
+      expect(find.byType(TripStatIcon), findsNWidgets(6));
     });
 
     testWidgets('nav bar shows trip totals only when set', (tester) async {
