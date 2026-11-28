@@ -207,46 +207,179 @@ void main() {
       );
     });
 
+    // What the companion stages: the whole request, proof included.
+    const staged = '{"ping":"{\\"v\\":2,\\"week\\":\\"2026-W48\\",\\"new\\":true}","n":4}';
+    String handoff({String body = staged, Object? week = '2026-W48', bool accepted = false}) =>
+        jsonEncode({'body': body, 'week': week, 'accepted': accepted});
+    List<Map> handoffs() => [
+      for (final e in AnalyticsLogger.instance.recent('usage', 'companion_handoff')) e['data'] as Map,
+    ];
+
     test('the companion accepted handoff records the install without posting it again', () async {
-      platform.usagePending = jsonEncode({
-        'body': '{"ping":"same-proof","n":4}',
-        'week': '2026-W48',
-        'accepted': true,
-      });
+      platform.usagePending = handoff(accepted: true);
       await ping().sendIfDue();
-      expect(platform.usagePings, isEmpty);
+      expect(platform.usageRequests, isEmpty);
+      expect(platform.usagePendingCleared, 1);
+      expect(PrefsService.getBool(PrefsKeys.usagePingCounted, false), isTrue);
+      expect(PrefsService.getString(PrefsKeys.usagePingWeek, ''), '2026-W48');
+      expect(handoffs().single, containsPair('posted', false));
+    });
+
+    test('the scooter retries the exact staged proof when the phone did not get an answer', () async {
+      platform.usagePending = handoff();
+      await ping().sendIfDue();
+      expect(platform.usageRequests, [staged], reason: 'the request as the phone built it: wrapped again, its proof is another and the server answers 400');
+      expect(platform.usagePings, isEmpty, reason: 'not through the call that wraps and solves');
       expect(platform.usagePendingCleared, 1);
       expect(PrefsService.getBool(PrefsKeys.usagePingCounted, false), isTrue);
       expect(PrefsService.getString(PrefsKeys.usagePingWeek, ''), '2026-W48');
     });
 
-    test('the scooter retries the exact staged proof when the phone did not get an answer', () async {
-      const body = '{"ping":"same-proof","n":4}';
-      platform.usagePending = jsonEncode({
-        'body': body,
-        'week': '2026-W48',
-        'accepted': false,
-      });
+    test('the mock is the device: the wrapping call wraps, the staged call does not', () async {
+      await platform.usagePing('', 'p');
+      await platform.usagePingStaged('', staged);
+      expect(platform.usagePings, ['p']);
+      expect(platform.usageRequests, ['{"ping":"p","n":0}', staged]);
+    });
+
+    test('a staged proof the server already has (409) counts once and is not sent again', () async {
+      platform.usagePending = handoff();
+      platform.usagePingStatus = 409;
       await ping().sendIfDue();
-      expect(platform.usagePings, [body]);
-      expect(platform.usagePendingCleared, 1);
+      expect(platform.usageRequests, [staged]);
       expect(PrefsService.getBool(PrefsKeys.usagePingCounted, false), isTrue);
+      expect(platform.usagePending, isNull);
     });
 
     test('a rejected phone week is discarded and rebuilt with the scooter clock', () async {
-      const body = '{"ping":"phone-week","n":4}';
-      platform.usagePending = jsonEncode({
-        'body': body,
-        'week': '2099-W01',
-        'accepted': false,
-      });
+      platform.usagePending = handoff(week: '2099-W01');
       platform.usagePingStatus = 400;
       await ping().sendIfDue();
-      expect(platform.usagePings.first, body);
-      expect(platform.usagePings, hasLength(2));
-      final fallback = jsonDecode(platform.usagePings.last) as Map<String, Object?>;
-      expect(fallback['week'], '2026-W48');
+      expect(platform.usageRequests.first, staged);
+      expect(platform.usageRequests, hasLength(2));
+      expect(sent().single['week'], '2026-W48');
       expect(platform.usagePendingCleared, 1);
+    });
+
+    test('a handoff the server will never take (413, 404) is dropped for our own, not retried for ever', () async {
+      for (final status in [413, 404, 403]) {
+        platform.usagePings.clear();
+        platform.usageRequests.clear();
+        platform.usagePending = handoff();
+        platform.usagePingStatus = status;
+        await ping().sendIfDue();
+        expect(platform.usagePending, isNull, reason: '$status');
+        expect(platform.usageRequests, hasLength(2), reason: '$status: the staged one, then ours');
+        expect(sent().single['new'], isTrue, reason: '$status');
+      }
+    });
+
+    test('a handoff that got no answer, a server error or a rate limit is kept and tried again', () async {
+      for (final status in [0, 500, 503, 429, 408]) {
+        platform.usageRequests.clear();
+        platform.usagePending = handoff();
+        platform.usagePingStatus = status;
+        await ping().sendIfDue();
+        expect(platform.usagePending, isNotNull, reason: '$status');
+        expect(platform.usageRequests, [staged], reason: '$status: ours would count the install twice');
+        expect(PrefsService.getBool(PrefsKeys.usagePingCounted, false), isFalse);
+      }
+      platform.usageRequests.clear();
+      platform.usagePingStatus = 204;
+      await ping().sendIfDue();
+      expect(platform.usageRequests, [staged]);
+      expect(PrefsService.getBool(PrefsKeys.usagePingCounted, false), isTrue);
+    });
+
+    test('a damaged handoff is never posted, logged or stored: our own ping goes', () async {
+      final damaged = <String>[
+        'not json',
+        '[]',
+        handoff(week: '2026-W48; DROP'),
+        handoff(week: 202648),
+        handoff(week: 'W48'),
+        handoff(body: 'x'),
+        handoff(body: '["ping"]'),
+        handoff(body: '{"ping":"p"}'),
+        handoff(body: '{"ping":"p","n":"4"}'),
+        handoff(body: '{"ping":"p","n":4.5}'),
+        handoff(body: '{"ping":"p","n":-1}'),
+        handoff(body: '{"ping":{"v":2},"n":4}'),
+        handoff(body: '{"ping":"p","n":4,"extra":1}'),
+        handoff(body: '{"ping":"${'x' * 1024}","n":4}'),
+        handoff(body: '{"ping":"${'x' * 1024}","n":4}', accepted: true),
+      ];
+      for (final d in damaged) {
+        PrefsService.remove(PrefsKeys.usagePingWeek);
+        platform.usagePings.clear();
+        platform.usageRequests.clear();
+        platform.usagePending = d;
+        await ping().sendIfDue();
+        expect(platform.usagePending, isNull, reason: d);
+        expect(platform.usageRequests, hasLength(1), reason: d);
+        expect(sent().single['week'], '2026-W48', reason: d);
+        expect(PrefsService.getString(PrefsKeys.usagePingWeek, ''), '2026-W48', reason: d);
+      }
+      expect(handoffs(), isEmpty);
+    });
+
+    test('a staged body is taken up to the server\'s 1024 bytes, counted as bytes', () {
+      String body(String fill) => '{"ping":"$fill","n":4}';
+      final overhead = body('').length;
+      Object? take(String b) => stagedUsagePing({'body': b, 'week': '2026-W48'});
+      expect(take(body('x' * (usagePingMaxBytes - overhead))), isNotNull);
+      expect(take(body('x' * (usagePingMaxBytes - overhead + 1))), isNull);
+      expect(take(body('é' * ((usagePingMaxBytes - overhead) ~/ 2 + 1))), isNull);
+    });
+
+    test('while the phone is preparing its ping the scooter waits, for ten minutes and no longer', () async {
+      final now = DateTime(2026, 11, 25, 9);
+      String marker(DateTime created) => jsonEncode({'preparing': true, 'created': created.millisecondsSinceEpoch});
+      platform.usagePending = marker(now.subtract(const Duration(minutes: 9)));
+      await ping().sendIfDue();
+      expect(platform.usageRequests, isEmpty);
+      expect(platform.usagePending, isNotNull);
+      platform.usagePending = marker(now.subtract(const Duration(minutes: 10)));
+      await ping().sendIfDue();
+      expect(platform.usageRequests, hasLength(1));
+      expect(platform.usagePending, isNull);
+    });
+
+    test('a marker dated ahead of our clock is waited for ten minutes from when it is first seen, across a restart', () async {
+      var now = DateTime(2026, 11, 25, 9);
+      TrustedClock.wall = () => now;
+      platform.usagePending = jsonEncode({
+        'preparing': true,
+        'created': now.add(const Duration(days: 2)).millisecondsSinceEpoch,
+      });
+      await ping().sendIfDue();
+      expect(platform.usageRequests, isEmpty, reason: 'not ignored: the phone is about to send');
+      now = now.add(const Duration(minutes: 9));
+      container.invalidate(usagePingProvider);
+      await ping().sendIfDue();
+      expect(platform.usageRequests, isEmpty);
+      now = now.add(const Duration(minutes: 1));
+      await ping().sendIfDue();
+      expect(platform.usageRequests, hasLength(1), reason: 'and no longer, however far ahead the phone is');
+      expect(platform.usagePending, isNull);
+      expect(PrefsService.getInt(PrefsKeys.usagePingPreparingSeen, 0), 0);
+    });
+
+    test('one look at a time: a second call while the handoff is on its way posts nothing', () async {
+      platform.usagePending = handoff();
+      final first = ping().sendIfDue();
+      await ping().sendIfDue();
+      await first;
+      expect(platform.usageRequests, [staged]);
+    });
+
+    test('disposed while the handoff is on its way: nothing more is done', () async {
+      platform.usagePending = handoff();
+      final going = ping().sendIfDue();
+      container.dispose();
+      await going;
+      expect(platform.usageRequests, isEmpty);
+      expect(platform.usagePendingCleared, 0);
     });
 
     test('nothing while the clock cannot be trusted', () async {

@@ -119,13 +119,13 @@ class _Body extends ConsumerWidget {
                 );
               },
               child: SizedBox(
-                height: DashTouch.min,
+                height: DashTouch.control,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.build_rounded, size: 18, color: DashColors.ash),
                     const SizedBox(width: 10),
-                    Text('Service Mode', style: DashText.caption(17, color: DashColors.ash)),
+                    Text('Service Mode', style: DashText.caption(18, color: DashColors.ash)),
                   ],
                 ),
               ),
@@ -175,7 +175,7 @@ class _Tab extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: DashTouch.min,
-            minHeight: DashTouch.min,
+            minHeight: DashTouch.control,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -325,8 +325,8 @@ class _ReadoutCard extends StatelessWidget {
       decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
       child: Stack(
         children: [
-          Positioned(left: 0, top: 0, child: Text(readout.label, style: DashText.caption(16))),
-          Positioned(right: 0, top: 0, child: Text(readout.unit, style: DashText.caption(16))),
+          Positioned(left: 0, top: 0, child: Text(readout.label, style: DashText.caption(18))),
+          Positioned(right: 0, top: 0, child: Text(readout.unit, style: DashText.caption(18))),
           Align(alignment: Alignment.bottomCenter, child: value),
         ],
       ),
@@ -372,7 +372,7 @@ class _FaultCodes extends ConsumerWidget {
                       // No invented code when the vehicle gave none.
                       Text(code.isEmpty ? 'Fault' : code, key: const ValueKey('diag-active-fault'), style: DashText.value(20)),
                       const SizedBox(width: 12),
-                      Text(code.isEmpty ? 'Active' : FaultHistoryNotifier.titleFor(code), style: DashText.caption(17)),
+                      Text(code.isEmpty ? 'Active' : FaultHistoryNotifier.titleFor(code), style: DashText.caption(18)),
                       const Spacer(),
                       _Badge('Active', DashColors.critical),
                     ]
@@ -396,8 +396,8 @@ class _FaultCodes extends ConsumerWidget {
                   children: [
                     Container(width: 4, height: 26, color: faultColor(f.severity)),
                     const SizedBox(width: 12),
-                    SizedBox(width: 72, child: Text(f.component, style: DashText.caption(16, color: DashColors.ash))),
-                    Expanded(child: Text(f.title, style: DashText.caption(17, color: DashColors.bone))),
+                    SizedBox(width: 72, child: Text(f.component, style: DashText.caption(18, color: DashColors.ash))),
+                    Expanded(child: Text(f.title, style: DashText.caption(18, color: DashColors.bone))),
                     _Badge(faultSeverityLabel(f.severity), faultColor(f.severity)),
                   ],
                 ),
@@ -406,7 +406,7 @@ class _FaultCodes extends ConsumerWidget {
           const SizedBox(height: 24),
           Text(
             'Read only. The list is what this dashboard has seen, not the vehicle\'s own fault memory.',
-            style: DashText.caption(16, color: DashColors.ash),
+            style: DashText.caption(18, color: DashColors.ash),
           ),
           const SizedBox(height: 16),
           const SectionHeader('History'),
@@ -414,7 +414,7 @@ class _FaultCodes extends ConsumerWidget {
             Text(
               'No faults seen since OpenDash was installed.',
               key: const ValueKey('diag-fault-history-empty'),
-              style: DashText.caption(15),
+              style: DashText.caption(18),
             ),
           for (final r in history)
             SizedBox(
@@ -422,9 +422,9 @@ class _FaultCodes extends ConsumerWidget {
               height: 64,
               child: Row(
                 children: [
-                  SizedBox(width: 72, child: Text(r.code.isEmpty ? '—' : r.code, style: DashText.value(16))),
-                  Expanded(child: Text(r.title, style: DashText.caption(14, color: DashColors.bone))),
-                  Text(_faultDate(r.raisedAt), style: DashText.caption(14)),
+                  SizedBox(width: 72, child: Text(r.code.isEmpty ? '—' : r.code, style: DashText.value(18))),
+                  Expanded(child: Text(r.title, style: DashText.caption(18, color: DashColors.bone))),
+                  Text(_faultDate(r.raisedAt), style: DashText.caption(18)),
                   const SizedBox(width: 20),
                   r.cleared ? _Badge('Cleared', DashColors.eco) : _Badge('Active', DashColors.critical),
                 ],
@@ -463,26 +463,26 @@ class _EcuFaultRead extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
-                child: Text(dtc.loading ? 'Reading…' : 'Read live', style: DashText.value(15, color: DashColors.bone)),
+                child: Text(dtc.loading ? 'Reading…' : 'Read live', style: DashText.value(18, color: DashColors.bone)),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         if (dtc.error != null)
-          Text('Read failed: ${dtc.error}', style: DashText.caption(14, color: DashColors.critical)),
+          Text('Read failed: ${dtc.error}', style: DashText.caption(18, color: DashColors.critical)),
         for (final ecu in DtcEcu.values)
           if (dtc.results[ecu] case final r?) ...[
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 2),
               child: Row(
                 children: [
-                  Text(ecu.name.toUpperCase(), style: DashText.caption(13, color: DashColors.ash)),
+                  Text(ecu.name.toUpperCase(), style: DashText.caption(18, color: DashColors.ash)),
                   const SizedBox(width: 10),
                   if (!r.responded)
-                    Text('no response — power on to read', style: DashText.caption(13, color: DashColors.ash))
+                    Text('no response — power on to read', style: DashText.caption(18, color: DashColors.ash))
                   else if (r.dtcs.isEmpty)
-                    Text('clean', style: DashText.caption(13, color: DashColors.eco)),
+                    Text('clean', style: DashText.caption(18, color: DashColors.eco)),
                 ],
               ),
             ),
@@ -491,8 +491,8 @@ class _EcuFaultRead extends ConsumerWidget {
                 height: 40,
                 child: Row(
                   children: [
-                    SizedBox(width: 76, child: Text(d.code, style: DashText.value(15))),
-                    Expanded(child: Text(d.description, style: DashText.caption(14, color: DashColors.bone))),
+                    SizedBox(width: 76, child: Text(d.code, style: DashText.value(18))),
+                    Expanded(child: Text(d.description, style: DashText.caption(18, color: DashColors.bone))),
                     _Badge(d.active ? 'Active' : 'Stored', d.active ? DashColors.critical : DashColors.ash),
                   ],
                 ),
@@ -512,6 +512,6 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(border: Border.all(color: color, width: 1.5), borderRadius: BorderRadius.circular(DashRadius.chip)),
-        child: Text(text, style: DashText.caption(13, color: color)),
+        child: Text(text, style: DashText.caption(18, color: color)),
       );
 }

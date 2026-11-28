@@ -57,7 +57,7 @@ void main() {
       );
       expect(sizeOf(tester, find.text('HEAD')), 18);
       expect(sizeOf(tester, find.text('Toggle')), 20);
-      expect(sizeOf(tester, find.text('Caption')), 16);
+      expect(sizeOf(tester, find.text('Caption')), 18);
       expect(sizeOf(tester, find.text('Key')), 20);
       expect(sizeOf(tester, find.text('Value')), 20);
       expect(sizeOf(tester, find.text('Slide')), 20);
@@ -69,8 +69,8 @@ void main() {
 
     testWidgets('data card label and unit grew too', (tester) async {
       await pumpWidget(tester, const DataCard(label: 'Torque', value: 12, unit: 'Nm'));
-      expect(sizeOf(tester, find.text('Torque')), 16);
-      expect(sizeOf(tester, find.text('Nm')), 17);
+      expect(sizeOf(tester, find.text('Torque')), 18);
+      expect(sizeOf(tester, find.text('Nm')), 18);
     });
   });
 

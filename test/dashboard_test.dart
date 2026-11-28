@@ -353,6 +353,21 @@ void main() {
     expect(chip, findsNothing);
   });
 
+  testWidgets('on the move the way back is offered to Maps as to projection, and to nothing else', (tester) async {
+    await pumpApp(tester);
+    final n = container.read(vehicleProvider.notifier);
+    n.setVehicleState(VehicleState.riding);
+    n.setSpeed(30);
+    await tester.pump(const Duration(milliseconds: 300));
+    final chip = find.byKey(const ValueKey('resume-projection'));
+    container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'maps'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(chip, findsOneWidget);
+    container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'browser'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(chip, findsNothing);
+  });
+
   testWidgets('plugging in switches to the charging screen', (tester) async {
     await pumpApp(tester);
     container.read(vehicleProvider.notifier).setCharging(true);

@@ -114,7 +114,7 @@ class _Body extends ConsumerWidget {
                       child: Row(
                         children: [
                           Expanded(child: Text(pkg, style: DashText.value(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                          Text(licenses.length == 1 ? '1 licence' : '${licenses.length} licences', style: DashText.caption(15)),
+                          Text(licenses.length == 1 ? '1 licence' : '${licenses.length} licences', style: DashText.caption(18)),
                         ],
                       ),
                     );
@@ -148,7 +148,7 @@ class _LicenseDetail extends StatelessWidget {
             child: ListView.separated(
               itemCount: texts.length,
               separatorBuilder: (_, _) => const SettingsDivider(),
-              itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(14, color: DashColors.bone)),
+              itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(18, color: DashColors.bone)),
             ),
           ),
         ],

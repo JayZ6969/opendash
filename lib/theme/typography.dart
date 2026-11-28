@@ -2,6 +2,20 @@ import 'package:flutter/painting.dart';
 
 import 'colors.dart';
 
+/// Text size floors, in design pixels. On a 7 inch panel a design pixel is
+/// 0.12 mm, and the 800×480 panels draw it with 0.625 of a real pixel, so
+/// 18 is the smallest text that is still eleven real pixels tall there.
+abstract final class DashType {
+  /// Anything, on any screen.
+  static const floor = 18.0;
+
+  /// A word shown on the dashboard on the move: a caption or a unit.
+  static const ridingLabel = 20.0;
+
+  /// A number or a message read on the move.
+  static const ridingValue = 26.0;
+}
+
 abstract final class DashText {
   static const family = 'Archivo';
 
@@ -32,7 +46,7 @@ abstract final class DashText {
   static final TextStyle _speedBase = _style(size: 196, weight: 600, width: 125, letterSpacing: -6);
   static final TextStyle _socBase = _style(size: 72, weight: 600, width: 125, letterSpacing: -2);
   static final TextStyle _socUnitBase = _style(size: 24, weight: 500, width: 100);
-  static final TextStyle _scaleBase = _style(size: 20, weight: 500, width: 88);
+  static final TextStyle _scaleBase = _style(size: 24, weight: 500, width: 88);
   static final TextStyle _clockBase = _style(size: 28, weight: 500, width: 100, letterSpacing: 1);
 
   static TextStyle get speed => _speedBase.copyWith(color: DashColors.bone);

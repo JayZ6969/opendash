@@ -4,6 +4,10 @@ import '../models/vehicle_data.dart';
 
 /// A full colour set. The built-ins are below; custom accents are applied
 /// with [copyWith] and keep the base theme's name.
+///
+/// Every palette has to pass `test/conformance/palette_contrast_test.dart`:
+/// text against both grounds, and each accent against the ground it is
+/// drawn on.
 class DashTheme {
   const DashTheme({
     required this.name,
@@ -59,7 +63,7 @@ class DashTheme {
     ink: Color(0xFF0A0A14),
     inkLift: Color(0xFF10101E),
     bone: Color(0xFFD8DCE6),
-    ash: Color(0xFF6E7490),
+    ash: Color(0xFF787E98),
     slate: Color(0xFF1E1E32),
     eco: Color(0xFF2EC48A),
     normal: Color(0xFF6B9EFF),
@@ -93,16 +97,16 @@ class DashTheme {
     ink: Color(0xFFF2F4F7),
     inkLift: Color(0xFFFFFFFF),
     bone: Color(0xFF1A1D23),
-    ash: Color(0xFF6B7280),
+    ash: Color(0xFF686E7C),
     slate: Color(0xFFE5E7EB),
-    eco: Color(0xFF22B07D),
+    eco: Color(0xFF1E9D6F),
     normal: Color(0xFF4A8AE6),
     sport: Color(0xFFE5651A),
     hyper: Color(0xFFB84CE0),
-    charging: Color(0xFF35B8AD),
-    parked: Color(0xFF9CA3AF),
-    critical: Color(0xFFDC2626),
-    warning: Color(0xFFD97706),
+    charging: Color(0xFF2C9A91),
+    parked: Color(0xFF838B9A),
+    critical: Color(0xFFD52222),
+    warning: Color(0xFFA55A05),
   );
 
   /// Matte carbon telemetry with motorsport amber and titanium contrast.
@@ -191,12 +195,12 @@ class DashTheme {
     sport: Color(0xFFEA580C),
     hyper: Color(0xFF9333EA),
     charging: Color(0xFF0891B2),
-    parked: Color(0xFF7B8CA3),
+    parked: Color(0xFF798BA2),
     // Deeper than the stock-Light alert hues: amber/red on this cooler frost
     // ground otherwise dip below the stock-Light contrast floor (design-system
     // alert legibility — turn-signal amber and fault red).
     critical: Color(0xFFC81E1E),
-    warning: Color(0xFFB45309),
+    warning: Color(0xFFAF5109),
   );
 
   // Grouped by appearance: the dark themes first, then the light ones, so

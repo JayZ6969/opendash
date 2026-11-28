@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,13 +11,17 @@ import '../../state/toast_state.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
+import '../status_bar/status_bar.dart';
+import 'telltale_strip.dart';
 
 /// Drive modes stacked like a gear indicator, HYPER at the top. Tapping a row
 /// requests that mode while stopped; on the move the ladder is read-only
 /// so a bumped row cannot change throttle response mid-corner. A mode the
 /// VCU reports as unavailable is dimmed further and refuses the tap.
 class ModeLadder extends ConsumerWidget {
-  const ModeLadder({super.key});
+  const ModeLadder({super.key, this.rowHeight = maxRowHeight});
+
+  final double rowHeight;
 
   static const rows = [
     DriveMode.hyper,
@@ -25,8 +31,17 @@ class ModeLadder extends ConsumerWidget {
   ];
   static const readOnlyOpacity = 0.4;
   static const unavailableOpacity = 0.2;
-  static const rowHeight = DashTouch.min;
-  static const customRowHeight = DashTouch.min;
+  static const maxRowHeight = DashTouch.min;
+
+  /// The ladder ends just above the trunk button and starts under the
+  /// tell-tale strip, which an alert or call banner pushes down by [shift].
+  /// Rows give up height before they run into either: a fifth row and a
+  /// banner together leave 54 px each.
+  static const bottom = 480.0;
+  static const clearTop = StatusBar.height + TelltaleStrip.height + 12;
+
+  static double rowHeightFor(int count, double shift) =>
+      math.min(maxRowHeight, (bottom - clearTop - shift) / count);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,8 +65,7 @@ class ModeLadder extends ConsumerWidget {
     final theme = ref.watch(uiThemeProvider);
     final idle = theme.ash;
     final riding = ref.watch(ridingLockoutProvider);
-    // Five rows fit the space of four.
-    final height = customLabel == null ? rowHeight : customRowHeight;
+    final height = rowHeight;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +184,7 @@ class ModeLadder extends ConsumerWidget {
                   curve: Curves.easeOut,
                   style: active
                       ? DashText.mode(accent)
-                      : DashText.mode(idle.withValues(alpha: 0.8), size: 20),
+                      : DashText.mode(idle.withValues(alpha: 0.8), size: 24),
                   child: Text(
                     label,
                     maxLines: 1,

@@ -38,7 +38,7 @@ class ProfileSection extends ConsumerWidget {
                     border: Border.all(color: DashColors.eco, width: 1.5),
                     borderRadius: BorderRadius.circular(DashRadius.chip),
                   ),
-                  child: Text('Owner', style: DashText.caption(13, color: DashColors.eco)),
+                  child: Text('Owner', style: DashText.caption(18, color: DashColors.eco)),
                 ),
               ],
             ],
@@ -53,7 +53,7 @@ class ProfileSection extends ConsumerWidget {
         const SettingsDivider(),
         const SectionHeader('Riders'),
         SizedBox(
-          height: DashTouch.min,
+          height: DashTouch.row,
           child: Row(
             children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.eco)),
@@ -99,7 +99,7 @@ class _LiveProfile extends StatelessWidget {
           if (p.scooterName.isNotEmpty) KeyValueRow('Scooter name', p.scooterName),
           if (p.vehicleModel.isNotEmpty) KeyValueRow('Model', p.vehicleModel),
           const SizedBox(height: 8),
-          Text('Names are set in the Ola app.', style: DashText.caption(15, color: DashColors.ash)),
+          Text('Names are set in the Ola app.', style: DashText.caption(18, color: DashColors.ash)),
         ],
       );
 }
@@ -119,7 +119,7 @@ class _EditableRow extends StatelessWidget {
       children: [
         Text(value, style: DashText.value(centered ? 24 : 18)),
         const SizedBox(width: 8),
-        Icon(Icons.edit_rounded, size: 16, color: DashColors.ash),
+        Icon(Icons.edit_rounded, size: 20, color: DashColors.ash),
       ],
     );
     return GestureDetector(
@@ -129,7 +129,7 @@ class _EditableRow extends StatelessWidget {
       child: centered
           ? Padding(padding: const EdgeInsets.only(bottom: 10), child: valueText)
           : SizedBox(
-              height: DashTouch.min,
+              height: DashTouch.row,
               child: Row(
                 children: [
                   SizedBox(width: 220, child: Text(label, style: DashText.caption(20))),

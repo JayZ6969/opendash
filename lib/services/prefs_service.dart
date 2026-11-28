@@ -115,10 +115,13 @@ abstract final class PrefsKeys {
 
   /// The anonymous weekly usage ping (`lib/state/usage_ping.dart`):
   /// `usagePing` on until turned off, `usagePingWeek` the ISO week last
-  /// counted, `usagePingCounted` this install has been counted once.
+  /// counted, `usagePingCounted` this install has been counted once,
+  /// `usagePingPreparingSeen` when (ms) a companion marker dated ahead of
+  /// our clock was first seen.
   static const usagePing = 'usagePing';
   static const usagePingWeek = 'usagePingWeek';
   static const usagePingCounted = 'usagePingCounted';
+  static const usagePingPreparingSeen = 'usagePingPreparingSeen';
 
   /// Auto theme's last decision and when, `light|<ms>` or `dark|<ms>`: it switches the theme
   /// only when that decision changes, so a theme the rider picks holds

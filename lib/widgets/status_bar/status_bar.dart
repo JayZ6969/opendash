@@ -31,12 +31,16 @@ import 'status_icons.dart';
 import '../debug/bookmark_gesture.dart';
 import '../../services/analytics_logger.dart';
 
-/// 80px strip across the top of every screen. Tell-tales on the left, clock
+/// 72px strip across the top of every screen. Tell-tales on the left, clock
 /// in the centre, connectivity on the right.
 class StatusBar extends ConsumerWidget {
   const StatusBar({super.key});
 
-  static const height = DashTouch.min;
+  static const height = 72.0;
+
+  // Apps and Settings sit with the connectivity icons, clear of the clock:
+  // the left of the strip is the scooter's own tell-tales, which come and go.
+  static const _systemCell = 72.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -100,43 +104,12 @@ class StatusBar extends ConsumerWidget {
                 BeamIcon(high: false, on: lowBeam && !highBeam),
                 const SizedBox(width: 18),
                 BeamIcon(high: true, on: highBeam),
-                if (interactive) ...[
-                  const SizedBox(width: 16),
-                  GestureDetector(
-                    key: const ValueKey('status-apps'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      uiTap('status-apps');
-                      ref.read(appLauncherOpenProvider.notifier).open();
-                    },
-                    child: SizedBox(
-                      width: DashTouch.min,
-                      height: DashTouch.min,
-                      child: Center(child: AppsIcon(size: 24)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    key: const ValueKey('status-settings'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      uiTap('status-settings');
-                      ref.read(settingsScreenOpenProvider.notifier).open();
-                    },
-                    child: SizedBox(
-                      width: DashTouch.min,
-                      height: DashTouch.min,
-                      child: Center(child: GearIcon(color: DashColors.ash, size: 24)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
                 if (beamAuto) ...[
                   const SizedBox(width: 8),
                   Text(
                     'AUTO',
                     key: const ValueKey('status-beam-auto'),
-                    style: DashText.caption(15, color: highBeam ? DashColors.normal : DashColors.eco)
+                    style: DashText.caption(18, color: highBeam ? DashColors.normal : DashColors.eco)
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
@@ -150,6 +123,26 @@ class StatusBar extends ConsumerWidget {
                     color: theme.eco,
                     background: theme.ink,
                   ),
+                ],
+                if (batteryTemp > 40) ...[
+                  const SizedBox(width: 18),
+                  SizedBox(
+                    key: const ValueKey('status-temp'),
+                    width: 24,
+                    child: Center(child: ThermometerIcon(color: batteryTemp > 50 ? theme.critical : theme.warning)),
+                  ),
+                ],
+                if (serviceDue) ...[
+                  const SizedBox(width: 18),
+                  SizedBox(
+                    key: const ValueKey('status-service'),
+                    width: 24,
+                    child: Center(child: WrenchIcon(color: theme.warning)),
+                  ),
+                ],
+                if (trueRangeOn && cellWarning != null && cellWarning.severity != CellWarningSeverity.advisory) ...[
+                  const SizedBox(width: 18),
+                  _CellWarningButton(warning: cellWarning, theme: theme),
                 ],
                 if (sideStand) ...[
                   const SizedBox(width: 26),
@@ -193,11 +186,11 @@ class StatusBar extends ConsumerWidget {
                 onTap: ref.read(bookmarkProvider.notifier).tap,
                 onLongPress: () => ref.read(toastProvider.notifier).show('$appName v$appVersion'),
                 child: SizedBox(
-                  height: DashTouch.min,
+                  height: height,
                   child: Center(
                     widthFactor: 1,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(time, style: DashText.clock.copyWith(color: theme.bone)),
                     ),
                   ),
@@ -207,12 +200,33 @@ class StatusBar extends ConsumerWidget {
           ),
           Positioned(
             right: 112,
-            top: (height - DashTouch.min) / 2,
+            top: 0,
             child: Row(
               children: [
-                const SizedBox(height: DashTouch.min),
+                const SizedBox(height: height),
+                if (interactive) ...[
+                  _Cell(
+                    id: 'status-apps',
+                    width: _systemCell,
+                    onTap: () {
+                      uiTap('status-apps');
+                      ref.read(appLauncherOpenProvider.notifier).open();
+                    },
+                    child: AppsIcon(size: 24),
+                  ),
+                  _Cell(
+                    id: 'status-settings',
+                    width: _systemCell,
+                    onTap: () {
+                      uiTap('status-settings');
+                      ref.read(settingsScreenOpenProvider.notifier).open();
+                    },
+                    child: GearIcon(color: DashColors.ash, size: 24),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 SignalIcon(bars: bars),
-                const SizedBox(width: 20),
+                const SizedBox(width: 8),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.
                 // Long-press: Settings → Connectivity.
                 GestureDetector(
@@ -233,51 +247,31 @@ class StatusBar extends ConsumerWidget {
                           }
                         }
                       : null,
-                  child: SizedBox(width: DashTouch.min, height: DashTouch.min, child: Center(child: WifiIcon(on: wifi))),
+                  child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi))),
                 ),
-                const SizedBox(width: 7),
                 GestureDetector(
                   key: const ValueKey('status-bt'),
                   behavior: HitTestBehavior.opaque,
                   onTap: interactive ? ref.read(btScreenOpenProvider.notifier).open : null,
                   onLongPress: interactive ? ref.read(btScreenOpenProvider.notifier).open : null,
                   child: SizedBox(
-                    width: DashTouch.min,
-                    height: DashTouch.min,
+                    width: DashTouch.control,
+                    height: height,
                     child: Center(child: BluetoothIcon(on: bt, dot: btDot)),
                   ),
                 ),
-                const SizedBox(width: 7),
                 // Nothing reports a GPS fix on the head
                 // unit (location permission), so no icon rather than a
                 // constant "no fix".
                 if (!useAidlVehicle) GpsIcon(on: gps),
-                SizedBox(width: useAidlVehicle ? 3 : 10),
-                if (batteryTemp > 40) ...[
-                  SizedBox(
-                    key: const ValueKey('status-temp'),
-                    width: 24,
-                    child: Center(child: ThermometerIcon(color: batteryTemp > 50 ? theme.critical : theme.warning)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (serviceDue) ...[
-                  SizedBox(
-                    key: const ValueKey('status-service'),
-                    width: 24,
-                    child: Center(child: WrenchIcon(color: theme.warning)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (trueRangeOn && cellWarning != null && cellWarning.severity != CellWarningSeverity.advisory)
-                  _CellWarningButton(warning: cellWarning, theme: theme),
+                SizedBox(width: useAidlVehicle ? 3 : 4),
                 GestureDetector(
                   key: const ValueKey('status-bell'),
                   behavior: HitTestBehavior.opaque,
                   onTap: badge && interactive ? ref.read(otaScreenOpenProvider.notifier).open : null,
                   child: SizedBox(
-                    width: DashTouch.min,
-                    height: DashTouch.min,
+                    width: DashTouch.control,
+                    height: height,
                     child: Center(child: BellIcon(badge: badge)),
                   ),
                 ),
@@ -317,11 +311,10 @@ class _CellWarningButton extends ConsumerWidget {
         }
       },
       child: SizedBox(
-        height: DashTouch.min,
+        height: StatusBar.height,
         child: Center(
           child: Container(
             height: 28,
-            margin: const EdgeInsets.only(right: 8),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
@@ -333,7 +326,7 @@ class _CellWarningButton extends ConsumerWidget {
               children: [
                 CellWarningIcon(color: color),
                 const SizedBox(width: 6),
-                Text('Weak cell', style: DashText.caption(14, color: color)),
+                Text('Weak cell', style: DashText.caption(18, color: color)),
               ],
             ),
           ),
@@ -360,12 +353,28 @@ class _Chip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: DashColors.warning),
+            Icon(icon, size: 20, color: DashColors.warning),
             const SizedBox(width: 4),
           ],
-          Text(label, style: DashText.caption(15, color: DashColors.warning)),
+          Text(label, style: DashText.caption(18, color: DashColors.warning)),
         ],
       ),
     );
   }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({required this.id, required this.width, required this.onTap, required this.child});
+  final String id;
+  final double width;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: ValueKey(id),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(width: width, height: StatusBar.height, child: Center(child: child)),
+      );
 }

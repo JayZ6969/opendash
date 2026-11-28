@@ -40,16 +40,16 @@ class DeveloperSection extends ConsumerWidget {
           onChanged: ref.read(analyticsEnabledProvider.notifier).set,
         ),
         const SizedBox(height: 12),
-        Text('Log file', style: DashText.caption(16, color: DashColors.ash)),
+        Text('Log file', style: DashText.caption(18, color: DashColors.ash)),
         const SizedBox(height: 4),
         SelectableText(
           path ?? 'Not writing to disk on this platform',
           key: const ValueKey('analytics-path'),
-          style: DashText.caption(16, color: DashColors.bone),
+          style: DashText.caption(18, color: DashColors.bone),
         ),
         if (path != null) ...[
           const SizedBox(height: 8),
-          Text('Pull with:  adb pull $path', style: DashText.caption(14, color: DashColors.ash)),
+          Text('Pull with:  adb pull $path', style: DashText.caption(18, color: DashColors.ash)),
         ],
         // TODO: "Last pull: X minutes ago" once pulls are tracked.
         const SizedBox(height: 24),
@@ -78,12 +78,12 @@ class DeveloperSection extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(
           'Start a new capture right before reproducing a problem, then pull the file: it isolates the reproduction from earlier noise.',
-          style: DashText.caption(15, color: DashColors.ash),
+          style: DashText.caption(18, color: DashColors.ash),
         ),
         const SizedBox(height: 6),
         Text(
           'Add bookmark marks this moment in the log, so it is easy to find afterwards. Tapping the clock three times does the same from the dashboard.',
-          style: DashText.caption(15, color: DashColors.ash),
+          style: DashText.caption(18, color: DashColors.ash),
         ),
         const SizedBox(height: 24),
         const _RawRecordingPanel(),
@@ -112,7 +112,7 @@ class _ConnectionCheck extends ConsumerWidget {
         Text(
           'Wi-Fi ${v.$1 ? 'connected' : 'not connected'} · mobile signal ${v.$2} of 4. '
           'The check asks each network for GitHub, where apps are downloaded from, and for four other addresses to compare, and says where each stops. Takes up to 20 seconds; it carries on if you leave this page.',
-          style: DashText.caption(15, color: DashColors.ash),
+          style: DashText.caption(18, color: DashColors.ash),
         ),
         const SizedBox(height: 12),
         Opacity(
@@ -131,7 +131,7 @@ class _ConnectionCheck extends ConsumerWidget {
           for (final (i, line) in check.lines!.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text(line, key: ValueKey('connection-line-$i'), style: DashText.caption(15, color: DashColors.bone)),
+              child: Text(line, key: ValueKey('connection-line-$i'), style: DashText.caption(18, color: DashColors.bone)),
             ),
         ],
         const SizedBox(height: 12),
@@ -156,7 +156,7 @@ class _RecoveryPanel extends ConsumerWidget {
               ? 'Not available while riding.'
               : 'Fixes for a stuck display or stock dashboard, run on the head unit itself. Nothing here changes the vehicle.',
           key: const ValueKey('recovery-note'),
-          style: DashText.caption(15, color: riding ? DashColors.warning : DashColors.ash),
+          style: DashText.caption(18, color: riding ? DashColors.warning : DashColors.ash),
         ),
         const SizedBox(height: 12),
         _RecoveryCard(
@@ -258,7 +258,7 @@ class _RecoveryCard extends StatelessWidget {
                     children: [
                       Text(title, style: DashText.caption(20, color: DashColors.bone)),
                       const SizedBox(height: 4),
-                      Text(caption, style: DashText.caption(16)),
+                      Text(caption, style: DashText.caption(18)),
                     ],
                   ),
                 ),
@@ -302,12 +302,12 @@ class _BusLogPanel extends ConsumerWidget {
           Text(
             '${b.frames} frames read, ${b.changed} written, ${b.bursts} bursts',
             key: const ValueKey('bus-log-status'),
-            style: DashText.caption(15, color: DashColors.ash),
+            style: DashText.caption(18, color: DashColors.ash),
           ),
         ],
         if (b.path != null) ...[
           const SizedBox(height: 6),
-          SelectableText(b.path!, key: const ValueKey('bus-log-path'), style: DashText.caption(14, color: DashColors.bone)),
+          SelectableText(b.path!, key: const ValueKey('bus-log-path'), style: DashText.caption(18, color: DashColors.bone)),
         ],
       ],
     );
@@ -349,11 +349,11 @@ class _RawRecordingPanel extends ConsumerWidget {
               ? '${r.frames} frames, ${r.batches} updates so far. Ride, use each mode, brake: it keeps recording while you do.'
               : 'Writes everything the scooter sends for $minutes minutes into a file of its own, to work out a scooter OpenDash has not been checked on. It may hold the scooter\'s identifiers: share it only with someone you trust.',
           key: const ValueKey('raw-recording-caption'),
-          style: DashText.caption(15, color: DashColors.ash),
+          style: DashText.caption(18, color: DashColors.ash),
         ),
         if (r.path != null) ...[
           const SizedBox(height: 6),
-          SelectableText(r.path!, key: const ValueKey('raw-recording-path'), style: DashText.caption(14, color: DashColors.bone)),
+          SelectableText(r.path!, key: const ValueKey('raw-recording-path'), style: DashText.caption(18, color: DashColors.bone)),
         ],
       ],
     );

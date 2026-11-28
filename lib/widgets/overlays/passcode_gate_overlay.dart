@@ -62,7 +62,7 @@ class _PasscodeGateOverlayState extends ConsumerState<PasscodeGateOverlay> {
             children: [
               Text(gate.purpose, key: const ValueKey('gate-purpose'), style: DashText.title(24), textAlign: TextAlign.center),
               const SizedBox(height: 8),
-              Text(hint, key: const ValueKey('gate-hint'), style: DashText.caption(16, color: hintColor)),
+              Text(hint, key: const ValueKey('gate-hint'), style: DashText.caption(18, color: hintColor)),
               const SizedBox(height: 16),
               PinDots(
                 filled: gate.enteredDigits.length,

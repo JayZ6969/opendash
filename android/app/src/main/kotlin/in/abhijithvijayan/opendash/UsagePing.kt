@@ -63,9 +63,15 @@ object UsagePing {
         append('"')
     }
 
-    /// The HTTP status, or 0 for no answer.
-    fun send(url: String, ping: String): Int = try {
-        Net.quick.newCall(request(url, body(ping))).execute().use { it.code }
+    /// Wraps [ping] with a proof solved here and posts it. The HTTP status,
+    /// or 0 for no answer.
+    fun send(url: String, ping: String): Int = post(url, body(ping))
+
+    /// Posts [body] as it is: a whole request, proof included, such as the
+    /// one the companion staged. Wrapping it again would make it a different
+    /// request with a different proof, which the server refuses.
+    fun post(url: String, body: String): Int = try {
+        Net.quick.newCall(request(url, body)).execute().use { it.code }
     } catch (_: Exception) {
         0
     }

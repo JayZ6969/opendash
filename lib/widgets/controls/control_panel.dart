@@ -16,7 +16,9 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../gauges/arc_paint.dart';
 import '../indicators/beam_icon.dart';
+import '../indicators/trip_strip.dart';
 import '../overlays/alert_overlay.dart';
+import '../status_bar/status_bar.dart';
 import '../status_bar/status_icons.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
@@ -32,10 +34,10 @@ class ControlPanel extends ConsumerWidget {
   /// Charging mode shows only brightness and settings (and lock, when shown).
   final bool charging;
 
-  static const width = 244.0;
-  static const handleHit = DashTouch.min;
-  static const top = 72.0;
-  static const height = 624.0;
+  static const width = 232.0;
+  static const handleHit = 56.0;
+  static const top = StatusBar.height;
+  static const height = 768 - StatusBar.height - TripStrip.height;
   static const edgeZone = 60.0;
   static const buttonSize = DashTouch.primary;
   static const compactButtonSize = DashTouch.min;
@@ -672,12 +674,19 @@ class _ControlButtonState extends State<ControlButton>
               ),
               if (widget.caption != null) ...[
                 const SizedBox(height: 4),
-                Text(
-                  widget.caption!,
-                  style: DashText.caption(
-                    14,
-                    color: widget.captionColor ?? DashColors.ash,
-                  ).copyWith(letterSpacing: 0.8),
+                SizedBox(
+                  width: widget.size,
+                  child: Text(
+                    widget.caption!,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    textAlign: TextAlign.center,
+                    style: DashText.caption(
+                      18,
+                      color: widget.captionColor ?? DashColors.ash,
+                    ).copyWith(letterSpacing: 0.4),
+                  ),
                 ),
               ],
             ],

@@ -47,7 +47,7 @@ class ThemeCards extends ConsumerWidget {
                   child: CustomPaint(painter: _PreviewPainter(t)),
                 ),
                 const SizedBox(height: 8),
-                Text(t.name, style: DashText.caption(16, color: current.name == t.name ? DashColors.bone : DashColors.ash)),
+                Text(t.name, style: DashText.caption(18, color: current.name == t.name ? DashColors.bone : DashColors.ash)),
               ],
             ),
           ),
@@ -116,7 +116,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(mode, style: DashText.mode(DashColors.ash, size: 9)),
+                    Text(mode, style: DashText.mode(DashColors.ash, size: 18)),
                   ],
                 ),
               ),
@@ -144,7 +144,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('$_editing accent', style: DashText.caption(14)),
+                        Text('$_editing accent', style: DashText.caption(18)),
                         const SizedBox(height: 12),
                         for (var row = 0; row < 2; row++)
                           Padding(

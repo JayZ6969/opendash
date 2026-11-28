@@ -22,6 +22,7 @@ import '../../widgets/overlays/call_overlay.dart';
 import '../../widgets/overlays/nav_bar.dart';
 import '../../widgets/panel/widget_panel.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/status_bar/status_bar.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -30,8 +31,6 @@ class DashboardScreen extends ConsumerWidget {
   static const wordmarkTop = 588.0;
 
   /// Under the mode ladder, clear of the nav bar and the toast lane.
-  // The four-row ladder ends at y480. With the optional fifth mode row it
-  // moves to y88 and ends at y488, keeping a small gap above the trunk button.
   static const trunkTop = 492.0;
 
   @override
@@ -98,9 +97,16 @@ class DashboardScreen extends ConsumerWidget {
                 (v) => v.customRide.enabled == true || v.customRideActive,
               ),
             );
-            return Positioned(
+            final rowHeight = ModeLadder.rowHeightFor(
+              ModeLadder.rows.length + (hasCustomMode ? 1 : 0),
+              ref.watch(alertBannerShiftProvider) +
+                  ref.watch(callBarShiftProvider),
+            );
+            return AnimatedPositioned(
+              duration: DashMotion.normal,
+              curve: Curves.easeOutCubic,
               left: 72,
-              top: hasCustomMode ? 88 : 160,
+              bottom: 768 - ModeLadder.bottom,
               child: Consumer(
                 builder: (context, ref, _) {
                   // Not in reverse: the scooter is in none of these modes then,
@@ -125,9 +131,9 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                     ),
                     child: motorOn
-                        ? const RepaintBoundary(
-                            key: ValueKey('mode-ladder'),
-                            child: ModeLadder(),
+                        ? RepaintBoundary(
+                            key: const ValueKey('mode-ladder'),
+                            child: ModeLadder(rowHeight: rowHeight),
                           )
                         : const SizedBox.shrink(
                             key: ValueKey('mode-ladder-off'),
@@ -155,11 +161,13 @@ class DashboardScreen extends ConsumerWidget {
           child: Consumer(
             builder: (context, ref, _) {
               final resume = ref.watch(projectionResumeProvider);
-              // Only phone projection may open on the move: the way back
-              // to anything else waits, out of sight, for the next stop.
+              // Only an app for the ride (phone projection, Maps) may open
+              // on the move: the way back to anything else waits, out of
+              // sight, for the next stop.
               final hidden =
                   resume == null ||
-                  (!resume.projection && ref.watch(ridingLockoutProvider));
+                  (!resume.usableWhileRiding &&
+                      ref.watch(ridingLockoutProvider));
               return hidden
                   ? const SizedBox.shrink()
                   : RepaintBoundary(
@@ -191,7 +199,7 @@ class DashboardScreen extends ConsumerWidget {
               duration: DashMotion.normal,
               curve: Curves.easeOutCubic,
               left: 72,
-              top: 72 + shift,
+              top: StatusBar.height + shift,
               child: const RepaintBoundary(child: TelltaleStrip()),
             );
           },
@@ -248,19 +256,19 @@ class StateWordmark extends ConsumerWidget {
       state,
     )) {
       (_, true, _, _) => ('REVERSE', theme.warning, 24.0),
-      (_, _, true, _) => ('PARK ASSIST', theme.normal, 16.0),
+      (_, _, true, _) => ('PARK ASSIST', theme.normal, 20.0),
       (final int set, _, _, _) => (
         'CRUISE ${toDisplayDistance(set, useMiles)}',
         theme.eco,
-        20.0,
+        22.0,
       ),
       (_, _, _, VehicleState.ready) => (
         held ? 'HILL HOLD' : 'READY',
         accent,
-        18.0,
+        20.0,
       ),
-      (_, _, _, VehicleState.parked) => ('PARKED', theme.ash, 18.0),
-      _ => (null, theme.ash, 18.0),
+      (_, _, _, VehicleState.parked) => ('PARKED', theme.ash, 20.0),
+      _ => (null, theme.ash, 20.0),
     };
     return IgnorePointer(
       child: SizedBox(

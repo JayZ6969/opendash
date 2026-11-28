@@ -2,6 +2,7 @@ import '../../widgets/controls/trunk_button.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../widgets/status_bar/status_bar.dart';
 
 import '../../models/charge_session.dart';
 import '../../models/vehicle_data.dart';
@@ -73,7 +74,7 @@ class _ChargingScreenState extends ConsumerState<ChargingScreen> with SingleTick
         Positioned(
           left: 0,
           right: 0,
-          top: 72,
+          top: StatusBar.height,
           child: ChargeStatusBar(fraction: v.socKnown ? v.batterySoc / 100 : 0, complete: done),
         ),
         Positioned(
@@ -105,14 +106,14 @@ class _ChargingScreenState extends ConsumerState<ChargingScreen> with SingleTick
               ),
               if (cs == ChargingState.notCharging) ...[
                 const SizedBox(height: 6),
-                Text('Check charger connection', style: DashText.caption(16), textAlign: TextAlign.center),
+                Text('Check charger connection', style: DashText.caption(18), textAlign: TextAlign.center),
               ],
               if (energy.balancingActive && !stalled) ...[
                 const SizedBox(height: 6),
                 Text(
                   'Cell balancing in progress',
                   key: const ValueKey('charge-balancing'),
-                  style: DashText.caption(14, color: DashColors.ash),
+                  style: DashText.caption(18, color: DashColors.ash),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -229,7 +230,7 @@ class _ChargingScreenState extends ConsumerState<ChargingScreen> with SingleTick
               if (v.hyperCharging) Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Charge limit: ', style: DashText.caption(16)),
+                  Text('Charge limit: ', style: DashText.caption(18)),
                   Text(v.chargeLimit >= 100 ? 'none' : '${v.chargeLimit}%', key: const ValueKey('charge-limit'), style: DashText.value(18)),
                   const SizedBox(width: 12),
                   GestureDetector(
@@ -237,7 +238,7 @@ class _ChargingScreenState extends ConsumerState<ChargingScreen> with SingleTick
                     behavior: HitTestBehavior.opaque,
                     onTap: ref.read(chargeLimitPopupProvider.notifier).open,
                     child: SizedBox(
-                      height: DashTouch.min,
+                      height: DashTouch.control,
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -423,7 +424,7 @@ class _Stat extends StatelessWidget {
       children: [
         Text(value, style: DashText.value(size)),
         const SizedBox(height: 2),
-        Text(caption, style: DashText.caption(size >= 48 ? 18 : 16)),
+        Text(caption, style: DashText.caption(18)),
       ],
     );
   }
@@ -457,11 +458,11 @@ class _ChargeHistory extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onToggle,
           child: SizedBox(
-            height: DashTouch.min,
+            height: DashTouch.control,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Charge history', style: DashText.caption(16)),
+                Text('Charge history', style: DashText.caption(18)),
                 const SizedBox(width: 6),
                 Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: DashColors.ash),
               ],
@@ -477,7 +478,7 @@ class _ChargeHistory extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (rows.isEmpty) Text('No sessions yet', style: DashText.caption(14, color: DashColors.ash)),
+                    if (rows.isEmpty) Text('No sessions yet', style: DashText.caption(18, color: DashColors.ash)),
                     for (var i = 0; i < rows.length; i++)
                       Padding(
                         key: ValueKey('charge-history-row-$i'),
@@ -485,10 +486,10 @@ class _ChargeHistory extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox(width: 64, child: Text(chargeHistoryDate(rows[i].timestamp), style: DashText.caption(14, color: DashColors.ash))),
-                            SizedBox(width: 78, child: Text('${rows[i].startSoc}→${rows[i].endSoc}%', style: DashText.caption(14, color: DashColors.bone))),
-                            SizedBox(width: 86, child: Text('${rows[i].energyKwh.toStringAsFixed(2)} kWh', style: DashText.caption(14, color: DashColors.bone))),
-                            SizedBox(width: 58, child: Text('${rows[i].durationMinutes} min', style: DashText.caption(14, color: DashColors.bone), textAlign: TextAlign.right)),
+                            SizedBox(width: 64, child: Text(chargeHistoryDate(rows[i].timestamp), style: DashText.caption(18, color: DashColors.ash))),
+                            SizedBox(width: 78, child: Text('${rows[i].startSoc}→${rows[i].endSoc}%', style: DashText.caption(18, color: DashColors.bone))),
+                            SizedBox(width: 86, child: Text('${rows[i].energyKwh.toStringAsFixed(2)} kWh', style: DashText.caption(18, color: DashColors.bone))),
+                            SizedBox(width: 58, child: Text('${rows[i].durationMinutes} min', style: DashText.caption(18, color: DashColors.bone), textAlign: TextAlign.right)),
                           ],
                         ),
                       ),
@@ -514,7 +515,7 @@ class _ModeRange extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(label, style: DashText.mode(color, size: 15)),
+        Text(label, style: DashText.mode(color, size: 18)),
         const SizedBox(width: 18),
         SizedBox(
           width: 72,

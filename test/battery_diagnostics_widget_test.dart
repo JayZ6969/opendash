@@ -54,7 +54,7 @@ void main() {
       expect(container.read(diagTabProvider), DiagTab.battery);
       expect(k('diag-battery'), findsOneWidget);
       for (final t in DiagTab.values) {
-        expect(tester.getSize(k('diag-tab-${t.name}')).height, greaterThanOrEqualTo(DashTouch.min), reason: t.name);
+        expect(tester.getSize(k('diag-tab-${t.name}')).height, greaterThanOrEqualTo(DashTouch.control), reason: t.name);
       }
       await tester.tap(k('diag-tab-liveData'));
       await settle(tester);

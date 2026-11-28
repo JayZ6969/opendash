@@ -95,11 +95,11 @@ void main() {
         'status-bt',
         'status-bell',
       ]) {
-        expectAtLeast(tester.getSize(k(id)), DashTouch.min, id);
+        expectAtLeast(tester.getSize(k(id)), DashTouch.control, id);
       }
       expect(
         tester.getSize(k('status-clock')).height,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.control),
       );
       expect(
         tester.getSize(k('status-clock')).width,
@@ -158,7 +158,7 @@ void main() {
       );
       expect(
         tester.getSize(k('ctl-handle')).width,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.row),
       );
 
       v().setBrakeWorn(true);
@@ -225,21 +225,21 @@ void main() {
       await settle(tester);
       expect(
         tester.getSize(find.byType(KeyValueRow).first).height,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.row),
       );
       expect(
         tester.getSize(k('profile-edit-registration')).height,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.row),
       );
       expect(
         tester.getSize(find.byType(PrimaryButton).first).height,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.control),
       );
       await tester.tap(k('section-connectivity'));
       await settle(tester);
       expect(
         tester.getSize(find.byType(ToggleRow).first).height,
-        greaterThanOrEqualTo(DashTouch.min),
+        greaterThanOrEqualTo(DashTouch.control),
       );
       await tester.tap(k('section-display'));
       await settle(tester);
@@ -259,10 +259,17 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    expectAtLeast(tester.getSize(k('trip-reset')), DashTouch.min, 'trip reset');
+    // In the strips over the dial: the full width, and as tall as the strip.
+    void expectStripTarget(String id) {
+      final size = tester.getSize(k(id));
+      expect(size.width, greaterThanOrEqualTo(DashTouch.min), reason: id);
+      expect(size.height, greaterThanOrEqualTo(DashTouch.control - 1), reason: id);
+    }
+
+    expectStripTarget('trip-reset');
     v().setNavActive(true);
     await settle(tester);
-    expectAtLeast(tester.getSize(k('nav-close')), DashTouch.min, 'nav close');
+    expectStripTarget('nav-close');
     expect(find.byType(NavBar), findsOneWidget);
     v().setBrakeWorn(true);
     await settle(tester);

@@ -62,7 +62,7 @@ class _Body extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (readOnly != null) ...[
-                  Text('$readOnly.', key: const ValueKey('bt-readonly'), style: DashText.caption(16, color: DashColors.warning)),
+                  Text('$readOnly.', key: const ValueKey('bt-readonly'), style: DashText.caption(18, color: DashColors.warning)),
                   const SizedBox(height: 8),
                 ],
                 Expanded(
@@ -210,7 +210,7 @@ class _PhoneRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(phone.label, style: DashText.value(20), maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (phone.connected) Text('Connected', style: DashText.caption(15, color: DashColors.eco)),
+                if (phone.connected) Text('Connected', style: DashText.caption(18, color: DashColors.eco)),
               ],
             ),
           ),
@@ -256,7 +256,7 @@ class _RowButton extends StatelessWidget {
         onTap();
       },
       child: Container(
-        height: DashTouch.min,
+        height: DashTouch.control,
         padding: const EdgeInsets.symmetric(horizontal: 22),
         decoration: quiet
             ? null

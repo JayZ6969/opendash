@@ -203,7 +203,7 @@ class _BodyState extends ConsumerState<_Body> {
                       ref.read(accessProvider.notifier).review();
                     },
                     child: Container(
-                      height: DashTouch.min,
+                      height: DashTouch.control,
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
@@ -343,31 +343,60 @@ class _AppCardState extends ConsumerState<_AppCard> {
           // between them.
           child: Column(
             children: [
-              const SizedBox(height: 20),
-              AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 56),
+              const SizedBox(height: 16),
+              AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 48),
               const SizedBox(height: 8),
-              Text(
-                app.name,
-                style: DashText.value(18, color: app.comingSoon ? theme.ash : theme.bone),
+              // The lines take what the icon and the button leave, and are
+              // cut there: a long name wraps, and must not push the button
+              // out of the tile.
+              Expanded(
+                child: ClipRect(
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(
+                      children: [
+                        Text(
+                          app.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DashText.value(20, color: app.comingSoon ? theme.ash : theme.bone),
+                        ),
+                        // The app's own name, where the tile is named for what it does.
+                        if (app.appName.isNotEmpty && !app.comingSoon) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            app.appName,
+                            key: ValueKey('app-name-${app.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashText.caption(18, color: theme.ash),
+                          ),
+                        ],
+                        const SizedBox(height: 3),
+                        _StatusLine(
+                          status: status,
+                          comingSoon: app.comingSoon,
+                          unverified: app.downloadable && !app.pinned && !status.present,
+                          newerVersion: widget.newerVersion,
+                          shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
+                        ),
+                        if (app.requiresPhone != null && !app.comingSoon) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            app.requiresPhone!,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashText.caption(18, color: theme.ash),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              // The app's own name, where the tile is named for what it does.
-              if (app.appName.isNotEmpty && !app.comingSoon) ...[
-                const SizedBox(height: 0),
-                Text(app.appName, key: ValueKey('app-name-${app.id}'), style: DashText.caption(16, color: theme.ash)),
-              ],
-              const SizedBox(height: 2),
-              _StatusLine(
-                status: status,
-                comingSoon: app.comingSoon,
-                unverified: app.downloadable && !app.pinned && !status.present,
-                newerVersion: widget.newerVersion,
-                shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
-              ),
-              if (app.requiresPhone != null && !app.comingSoon) ...[
-                const SizedBox(height: 2),
-                Text(app.requiresPhone!, style: DashText.caption(16, color: theme.ash)),
-              ],
-              const Spacer(),
+              const SizedBox(height: 6),
               SizedBox(
                 height: 36,
                 child: app.comingSoon
@@ -408,11 +437,11 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (comingSoon) return Text('Coming soon', style: DashText.caption(16, color: DashColors.ash));
-    if (unverified) return Text('Unverified', style: DashText.caption(16, color: DashColors.warning));
+    if (comingSoon) return Text('Coming soon', style: DashText.caption(18, color: DashColors.ash));
+    if (unverified) return Text('Unverified', style: DashText.caption(18, color: DashColors.warning));
     if (shield case final running?) {
       return Text(running ? 'Blocking updates' : 'Not blocking',
-          key: const ValueKey('shield-tile-status'), style: DashText.caption(16, color: running ? DashColors.eco : DashColors.warning));
+          key: const ValueKey('shield-tile-status'), style: DashText.caption(18, color: running ? DashColors.eco : DashColors.warning));
     }
     final (label, color) = switch (status) {
       AppStatus.notInstalled => ('Not installed', DashColors.ash),
@@ -423,7 +452,7 @@ class _StatusLine extends StatelessWidget {
       AppStatus.installed => ('Installed', DashColors.eco),
       AppStatus.updateAvailable => (newerVersion == null ? 'Update available' : 'Update: $newerVersion', DashColors.warning),
     };
-    return Text(label, style: DashText.caption(16, color: color));
+    return Text(label, style: DashText.caption(18, color: color));
   }
 }
 
@@ -462,7 +491,7 @@ class _ActionButton extends StatelessWidget {
           widthFactor: 1,
           child: Text(
             label,
-            style: DashText.value(15, color: status == AppStatus.installed ? DashColors.eco : DashColors.bone),
+            style: DashText.value(18, color: status == AppStatus.installed ? DashColors.eco : DashColors.bone),
           ),
         ),
       ),

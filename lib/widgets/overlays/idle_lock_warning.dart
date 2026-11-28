@@ -58,7 +58,7 @@ class IdleLockWarning extends ConsumerWidget {
             child: Center(
               child: Container(
                 key: key,
-                height: DashTouch.min,
+                height: DashTouch.row,
                 padding: const EdgeInsets.symmetric(horizontal: 28),
                 decoration: BoxDecoration(
                   color: DashColors.inkLift,

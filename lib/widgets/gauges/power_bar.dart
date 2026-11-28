@@ -67,14 +67,15 @@ class PowerBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
+              key: const ValueKey('power-readout'),
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(
-                  width: 92,
+                  width: 116,
                   child: Text(
                     regen ? 'regen' : 'power',
-                    style: DashText.caption(18, color: theme.ash),
+                    style: DashText.caption(20, color: theme.ash),
                     textAlign: TextAlign.right,
                   ),
                 ),
@@ -82,16 +83,16 @@ class PowerBar extends StatelessWidget {
                 CustomPaint(size: Size(width, 6), painter: _BarPainter(p, accent, theme, maxPower, maxRegen)),
                 const SizedBox(width: 16),
                 SizedBox(
-                  width: 92,
+                  width: 116,
                   child: Text(
                     '${p.abs().toStringAsFixed(1)} kW',
-                    style: DashText.value(22, color: regen ? theme.bone : accent),
+                    style: DashText.value(28, color: regen ? theme.bone : accent),
                   ),
                 ),
               ],
             ),
             SizedBox(
-              height: 18,
+              height: 20,
               child: AnimatedSwitcher(
                 duration: DashMotion.fast,
                 switchInCurve: DashMotion.valueCurve,
@@ -99,7 +100,7 @@ class PowerBar extends StatelessWidget {
                 child: regen
                     ? Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text('REGEN', key: const ValueKey('regen-caption'), style: DashText.mode(theme.bone, size: 13)),
+                        child: Text('REGEN', key: const ValueKey('regen-caption'), style: DashText.mode(theme.bone, size: 18)),
                       )
                     : const SizedBox.shrink(),
               ),

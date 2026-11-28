@@ -162,7 +162,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                   const SizedBox(height: 2),
                   Text(
                     widget.alert.body,
-                    style: DashText.caption(18, color: DashColors.bone),
+                    style: DashText.caption(22, color: DashColors.bone),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -179,11 +179,11 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _act(action),
                 child: Container(
-                  height: DashTouch.min,
+                  height: DashTouch.control,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(DashTouch.min / 2),
+                    borderRadius: BorderRadius.circular(DashTouch.control / 2),
                     border: Border.all(color: color, width: 1.5),
                   ),
                   child: Text(action.label, style: DashText.value(20, color: color)),

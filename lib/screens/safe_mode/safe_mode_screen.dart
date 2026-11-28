@@ -61,7 +61,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
           children: [
             Text(appName, style: DashText.mode(DashColors.bone, size: 40)),
             const SizedBox(height: 4),
-            Text('v$appVersion', key: const ValueKey('safe-version'), style: DashText.caption(16)),
+            Text('v$appVersion', key: const ValueKey('safe-version'), style: DashText.caption(18)),
             const SizedBox(height: 8),
             Text('Safe Mode', key: const ValueKey('safe-mode'), style: DashText.title(22, color: DashColors.warning)),
             if (pendingUpdate != 0) ...[
@@ -69,7 +69,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
               Text(
                 'This started after an update of OpenDash (build $pendingUpdate). If it keeps happening, use the stock dashboard and install an older build.',
                 key: const ValueKey('safe-update'),
-                style: DashText.caption(16, color: DashColors.bone),
+                style: DashText.caption(18, color: DashColors.bone),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -83,7 +83,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
                 const SizedBox(width: 40),
                 Text(soc == null ? '—' : '$soc%', style: DashText.value(44)),
                 const SizedBox(width: 8),
-                Text('battery', style: DashText.caption(16)),
+                Text('battery', style: DashText.caption(18)),
               ],
             ),
             const SizedBox(height: 40),
@@ -127,13 +127,13 @@ class _SafeUpdate extends ConsumerWidget {
     final Widget child = switch (ota.status) {
       OtaStatus.ready => PrimaryButton('Install OpenDash $v', key: const ValueKey('safe-update-install'), onTap: n.startInstall),
       OtaStatus.available => PrimaryButton('Download OpenDash $v', key: const ValueKey('safe-update-download'), onTap: n.startDownload),
-      OtaStatus.downloading => Text('Downloading OpenDash $v · ${ota.progress}%', style: DashText.caption(16, color: DashColors.bone)),
-      OtaStatus.installing => Text("Waiting for Android's installer", style: DashText.caption(16, color: DashColors.bone)),
+      OtaStatus.downloading => Text('Downloading OpenDash $v · ${ota.progress}%', style: DashText.caption(18, color: DashColors.bone)),
+      OtaStatus.installing => Text("Waiting for Android's installer", style: DashText.caption(18, color: DashColors.bone)),
       OtaStatus.upToDate || OtaStatus.failed => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (ota.status == OtaStatus.failed && ota.error.isNotEmpty) ...[
-              Text(ota.error, style: DashText.caption(15, color: DashColors.warning)),
+              Text(ota.error, style: DashText.caption(18, color: DashColors.warning)),
               const SizedBox(height: 8),
             ],
             PrimaryButton(ota.checking ? 'Checking…' : 'Check for updates',
@@ -151,7 +151,7 @@ class _SafeUpdate extends ConsumerWidget {
           onTap: () => ref.read(qrCardProvider.notifier).companionApp(from: 'safe_mode'),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            child: Text('Or update from your phone with the OpenDash Companion app', style: DashText.caption(14)),
+            child: Text('Or update from your phone with the OpenDash Companion app', style: DashText.caption(18)),
           ),
         ),
       ]),

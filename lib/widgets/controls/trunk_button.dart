@@ -106,7 +106,7 @@ class _TrunkButtonState extends ConsumerState<TrunkButton> {
                 children: [
                   Transform.scale(scale: 1.35, child: TrunkOpenIcon(color: accent)),
                   const SizedBox(height: 14),
-                  Text(widget.open ? 'OPEN' : 'TRUNK', style: DashText.mode(accent, size: 15)),
+                  Text(widget.open ? 'OPEN' : 'TRUNK', style: DashText.mode(accent, size: 18)),
                 ],
               ),
             ),

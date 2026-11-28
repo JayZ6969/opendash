@@ -72,7 +72,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
           const SizedBox(height: 6),
           Text(
             'From Ola. OpenDash never downloads or installs it.',
-            style: DashText.caption(16),
+            style: DashText.caption(18),
           ),
           const SizedBox(height: 16),
           if (fw.restored) ...[
@@ -106,7 +106,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
               fw.mode == FirmwareMode.off
                   ? 'Updates are not installed, and you are not asked.'
                   : 'You are told when Ola offers an update. Installing one happens in the stock dashboard.',
-              style: DashText.caption(16),
+              style: DashText.caption(18),
             ),
           ],
           const SizedBox(height: 8),
@@ -124,7 +124,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
               child: Text(
                 ['A controller\'s firmware version changed', ?firmwareDate(change.atMs)].join(' on '),
                 key: const ValueKey('fw-ecu-changed'),
-                style: DashText.caption(16),
+                style: DashText.caption(18),
               ),
             ),
           if (!fw.restored && fw.mode == FirmwareMode.ask) ...[
@@ -154,7 +154,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
                   children: [
                     Text(
                       'The stock dashboard\'s auto-download goes back to how OpenDash found it, and OpenDash stops keeping firmware updates off. OTA Shield\'s block, if it is on, stays until you turn it off in OTA Shield.',
-                      style: DashText.caption(16, color: DashColors.bone),
+                      style: DashText.caption(18, color: DashColors.bone),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -224,15 +224,15 @@ class _Offer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(notice.version.isEmpty ? 'Firmware update' : notice.version, style: DashText.title(22)),
-          if (size.isNotEmpty) Text(size, style: DashText.caption(16)),
+          if (size.isNotEmpty) Text(size, style: DashText.caption(18)),
           if (notice.kind == 'download_done')
-            Text('Downloaded, not installed', style: DashText.caption(16))
+            Text('Downloaded, not installed', style: DashText.caption(18))
           else if (notice.kind == 'install_failed')
-            Text('The last install failed', style: DashText.caption(16, color: DashColors.warning)),
-          if (why != null) Text(why, style: DashText.caption(16)),
+            Text('The last install failed', style: DashText.caption(18, color: DashColors.warning)),
+          if (why != null) Text(why, style: DashText.caption(18)),
           if (notice.notes.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('What Ola says is new', style: DashText.caption(14)),
+            Text('What Ola says is new', style: DashText.caption(18)),
             const SizedBox(height: 6),
             for (final note in notice.notes)
               Padding(
@@ -240,8 +240,8 @@ class _Offer extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('•  ', style: DashText.caption(16, color: DashColors.bone)),
-                    Expanded(child: Text(note, style: DashText.caption(16, color: DashColors.bone))),
+                    Text('•  ', style: DashText.caption(18, color: DashColors.bone)),
+                    Expanded(child: Text(note, style: DashText.caption(18, color: DashColors.bone))),
                   ],
                 ),
               ),
@@ -271,7 +271,7 @@ class FirmwareAckPage extends ConsumerWidget {
     final fw = ref.watch(firmwareProvider);
     final n = ref.read(firmwareProvider.notifier);
     final headUnit = ref.watch(vehicleProvider.select((v) => v.huVersion));
-    final body = DashText.caption(17, color: DashColors.bone);
+    final body = DashText.caption(18, color: DashColors.bone);
     return Column(
       key: const ValueKey('fw-ack'),
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -137,9 +137,15 @@ abstract class PlatformService {
   /// `SelfUpdate.check` in the Android code).
   Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag});
 
-  /// Posts the anonymous usage ping [body] to [url]; the HTTP status, or 0
-  /// for no answer.
-  Future<int> usagePing(String url, String body);
+  /// Posts the anonymous usage ping [ping] to [url], wrapped with a proof
+  /// of work solved here (`{"ping": ping, "n": proof}`); the HTTP status,
+  /// or 0 for no answer.
+  Future<int> usagePing(String url, String ping);
+
+  /// Posts [body] to [url] exactly as it is: a whole request the companion
+  /// built, proof included. Never wrapped or solved again, or the server
+  /// would see a different request. The HTTP status, or 0 for no answer.
+  Future<int> usagePingStaged(String url, String body);
 
   /// Downloads OpenDash's own update from [url]; the file's path, or null.
   /// [cancelDownload] with [selfUpdateFile] stops it.

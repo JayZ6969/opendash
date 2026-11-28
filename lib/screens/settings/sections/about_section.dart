@@ -52,13 +52,13 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             child: Text(appName, style: DashText.title(32)),
           ),
           const SizedBox(height: 6),
-          Text('v${BuildInfo.label}', key: const ValueKey('about-version'), style: DashText.caption(16)),
+          Text('v${BuildInfo.label}', key: const ValueKey('about-version'), style: DashText.caption(18)),
           const SizedBox(height: 16),
           SizedBox(
             width: 400,
             child: Text(
               'Open-source replacement dashboard for electric scooters',
-              style: DashText.caption(16),
+              style: DashText.caption(18),
               textAlign: TextAlign.center,
             ),
           ),
@@ -68,7 +68,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             child: Text(
               'Copyright © Abhijith Vijayan. Free software under the GNU GPL, version 3 or later, with no warranty.',
               key: const ValueKey('about-license'),
-              style: DashText.caption(14, color: DashColors.ash),
+              style: DashText.caption(18, color: DashColors.ash),
               textAlign: TextAlign.center,
             ),
           ),
@@ -79,19 +79,19 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             onTap: ref.read(licensesScreenOpenProvider.notifier).open,
           ),
           const SizedBox(height: 16),
-          Text('Compatible apps', style: DashText.caption(15, color: DashColors.ash)),
+          Text('Compatible apps', style: DashText.caption(18, color: DashColors.ash)),
           const SizedBox(height: 8),
           Text(
             'Android Auto via Open Headunit (AGPL-3.0)\n'
             'CarPlay via DiPlay (GPL-3.0)',
-            style: DashText.caption(14, color: DashColors.ash),
+            style: DashText.caption(18, color: DashColors.ash),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 40),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Built by ', style: DashText.caption(15)),
+              Text('Built by ', style: DashText.caption(18)),
               GestureDetector(
                 key: const ValueKey('about-author'),
                 behavior: HitTestBehavior.opaque,
@@ -105,10 +105,10 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                   ),
                   from: 'about',
                 ),
-                child: Text('abhijithvijayan', style: DashText.caption(15, color: DashColors.bone)),
+                child: Text('abhijithvijayan', style: DashText.caption(18, color: DashColors.bone)),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.favorite_rounded, size: 16, color: DashColors.critical),
+              Icon(Icons.favorite_rounded, size: 20, color: DashColors.critical),
             ],
           ),
           const SizedBox(height: 8),
@@ -125,7 +125,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
               ),
               from: 'about',
             ),
-            child: Text(repoUrl, style: DashText.caption(14)),
+            child: Text(repoUrl, style: DashText.caption(18)),
           ),
           const SizedBox(height: 14),
           GestureDetector(
@@ -139,7 +139,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                 children: [
                   BugIcon(color: DashColors.bone),
                   const SizedBox(width: 8),
-                  Text(ReportIssueButton.label, style: DashText.value(16)),
+                  Text(ReportIssueButton.label, style: DashText.value(18)),
                 ],
               ),
             ),

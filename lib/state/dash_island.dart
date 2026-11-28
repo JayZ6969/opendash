@@ -645,7 +645,8 @@ class DashIsland extends Notifier<IslandModel?> {
         'body': a.body,
       };
 
-  /// A new critical alert came up with a projection app in front. True when
+  /// A new critical alert came up with an app for the ride (phone
+  /// projection, Maps) in front. True when
   /// the island takes it: [orElse] then runs only if Kotlin has not
   /// confirmed, within [confirmWithin], that it drew the alert.
   bool hostCritical(Set<String> kinds, void Function(String reason) orElse) {
@@ -694,7 +695,7 @@ class DashIsland extends Notifier<IslandModel?> {
         final wasConfirmed = _shownSeq >= _criticalSeq;
         _shownSeq = seq;
         if (model == null) return;
-        if (ref.read(outsideAppProvider)?.projection ?? false) {
+        if (ref.read(outsideAppProvider)?.usableWhileRiding ?? false) {
           ref.read(promptSurfaceVisibleProvider.notifier).islandShown(true);
         }
         if (model.critical && !wasConfirmed && seq >= _criticalSeq) {

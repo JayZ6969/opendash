@@ -93,7 +93,7 @@ class _CellBarChartState extends State<CellBarChart> {
           child: Text(
             caption,
             key: const ValueKey('cell-chart-pick'),
-            style: DashText.caption(16, color: captionColor),
+            style: DashText.caption(18, color: captionColor),
           ),
         ),
       ],
@@ -190,7 +190,7 @@ class CellBarChartPainter extends CustomPainter {
           Paint()..color = DashColors.bone,
         );
       }
-      _label(canvas, '${cells[i].index}', Offset(r.center.dx, size.height - labelBand / 2), 16);
+      _label(canvas, '${cells[i].index}', Offset(r.center.dx, size.height - labelBand / 2), 18);
     }
     final avg = avgVoltage;
     if (avg != null) {
@@ -201,7 +201,7 @@ class CellBarChartPainter extends CustomPainter {
       for (var x = 0.0; x < size.width; x += 10) {
         canvas.drawLine(Offset(x, y), Offset((x + 5).clamp(0, size.width), y), dash);
       }
-      _label(canvas, 'avg ${avg.toStringAsFixed(3)} V', Offset(size.width, topPad / 2 - 2), 16, alignRight: true);
+      _label(canvas, 'avg ${avg.toStringAsFixed(3)} V', Offset(size.width, topPad / 2 - 2), 18, alignRight: true);
     }
   }
 
