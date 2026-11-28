@@ -14,6 +14,7 @@ import 'settings_state.dart';
 /// underneath them.
 final overlayTitleProvider = Provider<String?>((ref) {
   if (ref.watch(licensesScreenOpenProvider)) return 'Licenses';
+  if (ref.watch(touchTestOpenProvider)) return 'Touch test';
   if (ref.watch(otaScreenOpenProvider)) return 'Updates';
   if (ref.watch(btScreenOpenProvider)) return 'Bluetooth Devices';
   if (ref.watch(diagnosticsOpenProvider)) return 'Diagnostics';
@@ -37,6 +38,8 @@ final overlayToolbarVisibleProvider = Provider<bool>((ref) =>
 bool closeTopOverlay(WidgetRef ref) {
   if (ref.read(licensesScreenOpenProvider)) {
     ref.read(licensesScreenOpenProvider.notifier).close();
+  } else if (ref.read(touchTestOpenProvider)) {
+    ref.read(touchTestOpenProvider.notifier).close();
   } else if (ref.read(otaScreenOpenProvider)) {
     if (ref.read(otaProvider).status == OtaStatus.installing) return false;
     ref.read(otaScreenOpenProvider.notifier).close();

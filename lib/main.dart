@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/qr_card_dialog.dart';
+import 'screens/settings/touch_test_screen.dart';
+import 'state/touch_test.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -26,6 +28,7 @@ import 'screens/service/service_mode_screen.dart';
 import 'screens/settings/licenses_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/sleep/sleep_screen.dart';
+import 'state/passcode_gate.dart';
 import 'state/riding_lockout.dart';
 import 'services/frame_stats.dart';
 import 'services/analytics_health.dart';
@@ -365,6 +368,31 @@ void _logLockTouch(WidgetRef ref, PointerDownEvent e) {
   });
 }
 
+/// Every touch on the move, with where it landed: a `ui.tap` logs only the
+/// taps that found a control, so a finger that missed one on a bumpy road
+/// left no trace and no way to tell how far off it was. A touch with no
+/// `ui.tap` at the same moment is a miss, and its place says of what. Not
+/// while locked or with a passcode pad up: a place there is a digit.
+final _rideTouches = <int, Stroke>{};
+
+void _rideTouchDown(WidgetRef ref, PointerDownEvent e) {
+  if (!ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked || ref.read(passcodeGateProvider).open) return;
+  _rideTouches[e.pointer] = Stroke(e.localPosition, AnalyticsLogger.instance.monoMicros);
+}
+
+void _rideTouchUp(PointerEvent e, {bool cancelled = false}) {
+  final s = _rideTouches.remove(e.pointer);
+  if (s == null) return;
+  s.move(e.localPosition, AnalyticsLogger.instance.monoMicros);
+  logEvent('ui', 'ride_touch', {
+    'x': (s.down.dx / 8).round() * 8,
+    'y': (s.down.dy / 8).round() * 8,
+    'ms': s.ms,
+    'travel': s.travel.round(),
+    if (cancelled) 'cancelled': true,
+  });
+}
+
 void _logBlockedTouch() {
   final now = AnalyticsLogger.instance.monoMicros;
   if (_lastBlockedTouchMicros >= 0 && now - _lastBlockedTouchMicros < 1000000) return;
@@ -427,10 +455,16 @@ class DesignCanvas extends ConsumerWidget {
                 onPointerDown: (e) {
                   ref.read(vehicleProvider.notifier).markTouched();
                   _logLockTouch(ref, e);
+                  _rideTouchDown(ref, e);
                 },
                 // A drag or hold is still a touch a second later (stock
                 // counts every motion event).
-                onPointerMove: (_) => ref.read(vehicleProvider.notifier).markTouched(),
+                onPointerMove: (e) {
+                  ref.read(vehicleProvider.notifier).markTouched();
+                  _rideTouches[e.pointer]?.move(e.localPosition, AnalyticsLogger.instance.monoMicros);
+                },
+                onPointerUp: (e) => _rideTouchUp(e),
+                onPointerCancel: (e) => _rideTouchUp(e, cancelled: true),
                 child: const Material(
                   type: MaterialType.transparency,
                   child: ClipRect(child: _Root()),
@@ -622,6 +656,7 @@ class _Root extends ConsumerWidget {
           if (showChrome) ...[
             const SettingsScreen(),
             const LicensesScreen(),
+            const TouchTestScreen(),
             const OtaScreen(),
             const AppLauncherScreen(),
             const DiagnosticsScreen(),

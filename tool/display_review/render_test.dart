@@ -132,6 +132,17 @@ void main() {
       await shot('12-bluetooth');
       c.read(btScreenOpenProvider.notifier).close();
       await settle();
+      c.read(settingsScreenOpenProvider.notifier).open();
+      await settle();
+      c.read(touchTestOpenProvider.notifier).open();
+      await settle();
+      await shot('12b-touch-test');
+      await tester.tap(find.byKey(const ValueKey('touch-test-start')));
+      await settle();
+      await shot('12c-touch-test-taps');
+      c.read(touchTestOpenProvider.notifier).close();
+      c.read(settingsScreenOpenProvider.notifier).close();
+      await settle();
       c.read(themeProvider.notifier).setTheme(DashTheme.light);
       v.setCustomRideSetUp(true);
       await tester.pump(const Duration(seconds: 3));

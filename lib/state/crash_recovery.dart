@@ -90,6 +90,7 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
   void resetOverlays() {
     ref.read(settingsScreenOpenProvider.notifier).close();
     ref.read(licensesScreenOpenProvider.notifier).close();
+    ref.read(touchTestOpenProvider.notifier).close();
     ref.read(sohPopupOpenProvider.notifier).close();
     ref.read(chargeLimitPopupProvider.notifier).close();
     ref.read(tripResetProvider.notifier).cancel();

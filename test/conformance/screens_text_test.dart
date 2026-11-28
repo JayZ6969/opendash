@@ -24,6 +24,11 @@ final screens = <String, Future<void> Function(Dash d)>{
       d.container.read(diagnosticsOpenProvider.notifier).open();
     },
   'Bluetooth': (d) async => d.container.read(btScreenOpenProvider.notifier).open(),
+  'Touch test': (d) async {
+    d.container.read(settingsScreenOpenProvider.notifier).open();
+    await d.settle();
+    d.container.read(touchTestOpenProvider.notifier).open();
+  },
   'Charging': (d) async => d.vehicle.setCharging(true),
   'Locked': (d) async => d.vehicle.setLocked(true),
 };

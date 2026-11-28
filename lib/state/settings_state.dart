@@ -65,6 +65,7 @@ void closeAllOverlays(Ref ref, {required Object self, bool keepSettings = false}
   if (self != btScreenOpenProvider) ref.read(btScreenOpenProvider.notifier).close();
   if (self != otaScreenOpenProvider) ref.read(otaScreenOpenProvider.notifier).close();
   if (self != licensesScreenOpenProvider) ref.read(licensesScreenOpenProvider.notifier).close();
+  if (self != touchTestOpenProvider) ref.read(touchTestOpenProvider.notifier).close();
 }
 
 final settingsScreenOpenProvider =
@@ -162,6 +163,23 @@ class LicensesScreenOpen extends Notifier<bool> {
   void open() {
     if (_riding(ref)) return;
     closeAllOverlays(ref, self: licensesScreenOpenProvider, keepSettings: true);
+    state = true;
+  }
+  void close() => state = false;
+}
+
+final touchTestOpenProvider = NotifierProvider<TouchTestOpen, bool>(TouchTestOpen.new);
+
+class TouchTestOpen extends Notifier<bool> {
+  @override
+  bool build() {
+    autoCloseOverlay(ref, close);
+    return false;
+  }
+
+  void open() {
+    if (_riding(ref)) return;
+    closeAllOverlays(ref, self: touchTestOpenProvider, keepSettings: true);
     state = true;
   }
   void close() => state = false;
