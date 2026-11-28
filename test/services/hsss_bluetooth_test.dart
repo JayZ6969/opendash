@@ -123,6 +123,18 @@ void main() {
       expect(HsssBluetooth.decodeBondedDevices([...i32(1), ...i32(0)]), isEmpty, reason: 'null list');
     });
 
+    test('Android 13: each entry carries its length, and more after the address', () {
+      List<int> entry(String address) {
+        final body = [...str('android.bluetooth.BluetoothDevice'), ...str(address), ...i32(0), ...i32(1000), ...str('pkg')];
+        return [...i32(4), ...i32(body.length), ...body];
+      }
+
+      final two = [...i32(1), ...i32(1), ...i32(2), ...entry(phone), ...entry('11:22:33:44:55:66')];
+      expect(HsssBluetooth.decodeBondedDevices(two), [phone, '11:22:33:44:55:66']);
+      final cut = [...i32(1), ...i32(1), ...i32(1), ...i32(4), ...i32(4000), ...str('android.bluetooth.BluetoothDevice'), ...str(phone)];
+      expect(() => HsssBluetooth.decodeBondedDevices(cut), throwsA(isA<ParcelFormatException>()));
+    });
+
     test('a list entry that is not a BluetoothDevice is refused', () {
       final wrong = [...i32(1), ...i32(1), ...i32(1), ...i32(0), ...str('x')];
       expect(() => HsssBluetooth.decodeBondedDevices(wrong), throwsA(isA<ParcelFormatException>()));

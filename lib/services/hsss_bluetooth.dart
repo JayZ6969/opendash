@@ -140,7 +140,13 @@ abstract final class HsssBluetooth {
   /// whether the list is there, then `writeList` of `BluetoothDevice`:
   /// a count and, per device, VAL_PARCELABLE (4), the class name and the
   /// address. Returns the addresses.
+  ///
+  /// Android 13 (Gen 3) puts the entry's length in bytes after the 4, and
+  /// more after the address (its type, who asked): read as Android 10's,
+  /// every probe with a phone paired failed with "list entry 4" (11 of 22
+  /// in a rider's log, 2026-11-28) and the Bluetooth page stayed read-only.
   static List<String> decodeBondedDevices(List<int> reply) {
+    const device = 'android.bluetooth.BluetoothDevice';
     final r = ParcelReader(reply);
     if (r.readInt() == 0 || r.readInt() == 0) return const [];
     final count = r.readInt();
@@ -148,11 +154,24 @@ abstract final class HsssBluetooth {
     final out = <String>[];
     for (var i = 0; i < count; i++) {
       final type = r.readInt();
-      final name = r.readString();
-      if (type != 4 || name != 'android.bluetooth.BluetoothDevice') {
-        throw ParcelFormatException('list entry $type');
+      if (type != 4) throw ParcelFormatException('list entry $type');
+      final start = r.position;
+      String? name;
+      try {
+        name = r.readString();
+      } on ParcelFormatException {
+        name = null;
       }
+      if (name == device) {
+        out.add(r.readString() ?? '');
+        continue;
+      }
+      r.position = start;
+      final length = r.readInt();
+      final end = r.position + length;
+      if (length < 0 || r.readString() != device) throw ParcelFormatException('list entry $type');
       out.add(r.readString() ?? '');
+      r.position = end;
     }
     return out;
   }

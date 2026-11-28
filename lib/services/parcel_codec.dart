@@ -54,6 +54,12 @@ class ParcelReader {
 
   int get remaining => _data.lengthInBytes - _at;
 
+  int get position => _at;
+  set position(int at) {
+    if (at < 0 || at > _data.lengthInBytes) throw const ParcelFormatException('position out of range');
+    _at = at;
+  }
+
   int readInt() {
     if (remaining < 4) throw const ParcelFormatException('truncated int');
     final v = _data.getInt32(_at, Endian.little);
