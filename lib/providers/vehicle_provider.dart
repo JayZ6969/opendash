@@ -730,6 +730,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Timer? _customRideTimer;
   static const customRideDefaultGrace = Duration(seconds: 1);
 
+  /// The replay has come within 3 s of every unlock seen. One that came just
+  /// before the unlock was reported would never be counted, and My Mode
+  /// would stay lost with nothing in the log: after this long it is sent
+  /// from the values the scooter last reported.
+  static const customRideReplayGrace = Duration(seconds: 6);
+
   static const customRideKeys = {
     'CUSTOM_RIDE_MODE',
     'CUSTOM_RIDE_SPEED',
@@ -2258,7 +2264,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _customRideTimer?.cancel();
       return;
     }
-    if (unlocked) _customRideReplayed = {};
+    if (unlocked) {
+      _customRideReplayed = {};
+      _customRideTimer?.cancel();
+      _customRideTimer = Timer(customRideReplayGrace, _customRideNotReplayed);
+    }
     final seen = _customRideReplayed;
     if (seen == null) return;
     for (final k in customRideKeys) {
@@ -2280,14 +2290,24 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _customRideTimer = Timer(Duration(microseconds: wait > 0 ? wait : 0), _sendCustomRide);
   }
 
+  void _customRideNotReplayed() {
+    final seen = _customRideReplayed;
+    if (seen == null) return;
+    _customRideReplayed = null;
+    if (profile.customRideCommand == null) return;
+    logEvent('hhmis', 'custom_ride_no_replay', {'seen': seen.length});
+    _sendCustomRide();
+  }
+
   void _sendCustomRide() {
+    final cmd = profile.customRideCommand;
+    if (cmd == null) return;
     final json = customRideJson(state.customRide, sendsDefault: customRideSendsDefault);
-    if (json == null || state.locked || !state.provenStopped) {
-      logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked});
+    final listed = capabilities.sends(cmd);
+    if (json == null || state.locked || !state.provenStopped || !listed) {
+      logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked, 'listed': listed});
       return;
     }
-    final cmd = profile.customRideCommand;
-    if (cmd == null || !capabilities.sends(cmd)) return;
     _cmd('sendStringCmd', {'cmd': cmd, 'value': json});
   }
 
