@@ -42,6 +42,11 @@ class WidgetPanel extends ConsumerStatefulWidget {
   /// Every page's content starts this far in from the panel's left edge.
   static const contentInset = 40.0;
 
+  /// The battery ring, and the column under it. At 260 it ran 36 px into
+  /// the control panel handle's strip at the screen edge, and its right
+  /// side was drawn behind the chevron.
+  static const ringSize = 220.0;
+
   @override
   ConsumerState<WidgetPanel> createState() => _WidgetPanelState();
 }
@@ -169,7 +174,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
             // 20 px left of the ring above them.
             Positioned(
               left: WidgetPanel.contentInset,
-              right: 0,
+              right: WidgetPanel.width - WidgetPanel.contentInset - WidgetPanel.ringSize,
               bottom: 0,
               child: AnimatedOpacity(
                 opacity: navActive ? 0 : 1,
@@ -327,10 +332,16 @@ class BatteryPage extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BatteryRing(soc: soc, accent: accent, theme: theme),
+          BatteryRing(
+            key: const ValueKey('battery-ring'),
+            soc: soc,
+            accent: accent,
+            theme: theme,
+            diameter: WidgetPanel.ringSize,
+          ),
           const SizedBox(height: 24),
           SizedBox(
-            width: 260,
+            width: WidgetPanel.ringSize,
             child: Column(
               children: [
                 _RangeDisplay(range: range, useMiles: useMiles, theme: theme),
