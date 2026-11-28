@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract final class PrefsKeys {
   static const volume = 'volume';
   static const projectionMusicAsked = 'projectionMusicAsked';
+  static const appInstalledTag = 'appInstalledTag';
 
   /// The access prompt was shown once after this install; and, per access,
   /// `accessDeclined.<name>`: an optional one the rider left off.

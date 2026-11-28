@@ -220,7 +220,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         final newer =
             latest != null &&
             installed != null &&
-            !sameVersion(latest.version, installed.versionName);
+            !sameVersion(latest.version, installed.versionName) &&
+            _installedTag(app.id) != latest.version;
         logEvent('apps', 'update_check', {
           'id': app.id,
           'latest': latest?.version,
@@ -237,6 +238,19 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         logEvent('apps', 'update_check', {'id': app.id, 'error': e.toString()});
       }
     }
+  }
+
+  /// The release tag whose file is what is installed, where the name does
+  /// not say so: Android Auto's `4.10-beta2` installs as 4.1.0-beta2, and was
+  /// offered as an update to itself at every check (2026-11-27, downloaded
+  /// three times in a day).
+  final _tagInstalled = <String, String>{};
+  final _updatingFrom = <String, int>{};
+  String _installedTag(String id) =>
+      _tagInstalled[id] ?? PrefsService.getString('${PrefsKeys.appInstalledTag}.$id', '');
+  void _rememberInstalledTag(String id, String tag) {
+    _tagInstalled[id] = tag;
+    PrefsService.setString('${PrefsKeys.appInstalledTag}.$id', tag);
   }
 
   /// A release tag against an installed version name: `v0.29.3` is 0.29.3,
@@ -340,10 +354,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (file.versionCode <= installed.versionCode) {
       await platform.deleteFile(path);
       _newer.remove(app.id);
+      if (file.versionCode == installed.versionCode) _rememberInstalledTag(app.id, version);
       state = {...state, app.id: AppStatus.installed};
       toast.show('${app.name} is already up to date');
       return;
     }
+    _updatingFrom[app.id] = installed.versionCode;
     _updateFiles[app.id] = path;
     await _installFrom(app, path, update: true);
   }
@@ -741,8 +757,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       final newer = _newer[id];
       if (newer != null) {
         final now = await platform.installedInfo(app.package);
-        final updated = now != null && sameVersion(newer, now.versionName);
+        final from = _updatingFrom[id];
+        final updated =
+            now != null &&
+            (sameVersion(newer, now.versionName) || (from != null && now.versionCode > from));
         if (updated) {
+          _rememberInstalledTag(id, newer);
           _newer.remove(id);
           final file = _updateFiles.remove(id);
           if (file != null) await platform.deleteFile(file);

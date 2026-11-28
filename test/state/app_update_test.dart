@@ -260,6 +260,42 @@ void main() {
       });
     });
 
+    test('a tag that does not match the name it installs as is not offered again', () {
+      apps((async, c, platform) {
+        // 2026-11-27: Android Auto's tag 4.10-beta2 installs as 4.1.0-beta2.
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        update(async, c, platform,
+            ApkInfo(package: 'com.duckduckgo.mobile.android', versionCode: 530300, versionName: '5.303.0', signer: signer));
+        expect(toast(c), 'Browser is already up to date');
+        async.elapse(const Duration(minutes: 31));
+        refresh(async, c);
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.installed);
+        expect(logged('update_check').last['available'], isFalse);
+        offer(platform, '5.320.0');
+        async.elapse(const Duration(minutes: 31));
+        refresh(async, c);
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.updateAvailable, reason: 'a later release still is');
+      });
+    });
+
+    test('an update whose name does not match its tag still counts as in', () {
+      apps((async, c, platform) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        update(async, c, platform,
+            ApkInfo(package: 'com.duckduckgo.mobile.android', versionCode: 531000, versionName: '5.31.0', signer: signer));
+        platform.installedInfos[browser.package] =
+            ApkInfo(package: 'com.duckduckgo.mobile.android', versionCode: 531000, versionName: '5.31.0', signer: signer);
+        c.read(appManagerProvider.notifier).onResume();
+        async.elapse(const Duration(seconds: 2));
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.installed);
+        async.elapse(const Duration(minutes: 31));
+        refresh(async, c);
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.installed);
+      });
+    });
+
     test('not on the move', () {
       apps((async, c, platform) {
         offer(platform, '5.310.0');
