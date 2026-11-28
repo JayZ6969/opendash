@@ -51,6 +51,16 @@ class WidgetPanel extends ConsumerStatefulWidget {
   ConsumerState<WidgetPanel> createState() => _WidgetPanelState();
 }
 
+class _ContentClip extends CustomClipper<Rect> {
+  const _ContentClip();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(WidgetPanel.contentInset - 8, 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(_ContentClip oldClipper) => false;
+}
+
 class _WidgetPanelState extends ConsumerState<WidgetPanel> {
   static const _pageCycle = WidgetPage.count * 1000;
   final _controller = PageController(initialPage: _pageCycle);
@@ -142,7 +152,12 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                 onPointerUp: (e) => _logAttempt(e.position, cancelled: false),
                 onPointerCancel: (e) =>
                     _logAttempt(e.position, cancelled: true),
-                child: PageView.builder(
+                // A page sliding in crossed the 40 px to the left of the
+                // content, which is where the dial's "100" and "120" are:
+                // it was drawn over them for the length of the swipe.
+                child: ClipRect(
+                  clipper: const _ContentClip(),
+                  child: PageView.builder(
                   controller: _controller,
                   itemBuilder: (context, index) =>
                       switch (index % WidgetPage.count) {
@@ -166,6 +181,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                     });
                     ref.read(widgetPageProvider.notifier).set(visiblePage);
                   },
+                ),
                 ),
               ),
             ),
