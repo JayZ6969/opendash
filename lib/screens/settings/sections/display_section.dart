@@ -34,7 +34,12 @@ class DisplaySection extends ConsumerWidget {
         ToggleRow(
           key: const ValueKey('display-autoBrightness'),
           label: RidingFeature.autoBrightness.label,
-          caption: RidingFeature.autoBrightness.caption,
+          // With a working sensor there is nothing more to set: what it is
+          // doing is the caption. It used to follow the caption as a second
+          // grey line 16 px lower, two sentences that read as one broken one.
+          caption: autoBrightnessOn && sensorDrives
+              ? "Following this scooter's light sensor. Now $brightness%."
+              : RidingFeature.autoBrightness.caption,
           value: autoBrightnessOn,
           onChanged: (on) => ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, on),
         ),
@@ -46,9 +51,7 @@ class DisplaySection extends ConsumerWidget {
             onChanged: (x) => ref.read(brightnessProvider.notifier).set(x.round(), persist: false),
             onChangeEnd: (x) => ref.read(brightnessProvider.notifier).set(x.round()),
           )
-        else if (sensorDrives)
-          _BrightnessNote("Following this scooter's light sensor. Now $brightness%.")
-        else ...[
+        else if (!sensorDrives) ...[
           SliderRow(
             key: const ValueKey('auto-brightness-day'),
             label: 'Day brightness',
