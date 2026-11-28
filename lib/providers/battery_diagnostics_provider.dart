@@ -163,7 +163,7 @@ class BatteryDiagnosticsNotifier extends Notifier<BatteryDiagnostics> {
   }
 
   double _cellVoltage(int i) {
-    // Demo: one cell driven over the LG M50 max (red overvoltage).
+    // Demo: one cell driven well past full (red over-voltage).
     if (_overvoltage && i == 4) return 4.305;
     // A weak cell has more resistance than the rest: it sags further under
     // load (about 1.5 mV an amp here), which is what the warning watches.

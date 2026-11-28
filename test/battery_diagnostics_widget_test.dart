@@ -113,6 +113,7 @@ void main() {
       expect(find.descendant(of: k('diag-spread'), matching: find.text('${d.cellSpreadMv!.round()} mV')), findsOneWidget);
       expect(find.descendant(of: k('diag-avg'), matching: find.text('${d.cellAvgV!.toStringAsFixed(3)} V')), findsOneWidget);
       expect(find.descendant(of: k('diag-balance'), matching: find.text('Even')), findsOneWidget);
+      expect(tester.widget<Text>(k('diag-cells-summary')).data, 'Cells balanced · spread ${d.cellSpreadMv!.round()} mV');
       for (final id in ['diag-capacity', 'diag-spread', 'diag-avg', 'diag-balance']) {
         expect(tester.getSize(k(id)).height, greaterThanOrEqualTo(72), reason: id);
       }

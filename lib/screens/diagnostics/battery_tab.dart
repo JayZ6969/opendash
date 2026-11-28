@@ -16,9 +16,9 @@ import 'cell_bar_chart.dart';
 import 'diag_info.dart';
 import 'temp_heatmap.dart';
 
-/// The label, value and colour of the balance stat tile. An overvoltage cell
-/// (over the pack's own max) takes over the tile in red, since it matters more
-/// than the deviation-based even/uneven read.
+/// The label, value and colour of the balance stat tile. An over-voltage cell
+/// takes over the tile in red, since it matters more than the
+/// deviation-based even/uneven read.
 typedef BalanceTile = ({String label, String value, Color color});
 
 BalanceTile balanceTile(BatteryDiagnostics d) {
@@ -31,6 +31,32 @@ BalanceTile balanceTile(BatteryDiagnostics d) {
     value: d.balancingNeeded ? 'Uneven' : 'Even',
     color: d.balancingNeeded ? DashColors.warning : DashColors.eco,
   );
+}
+
+/// The cell figures in a sentence, for a rider who cannot tell whether
+/// 4.132 V and 5 mV are good. Null until a cell has reported. The pack is
+/// called uneven from the spread the battery page's advisory starts at;
+/// under load any pack spreads further, so it says which it is.
+({String text, Color color})? packSummary(BatteryDiagnostics d) {
+  final over = d.overCell;
+  if (over != null) {
+    return (text: 'Cell ${over.index} over-voltage · ${over.voltage.toStringAsFixed(3)} V', color: DashColors.critical);
+  }
+  final spread = d.cellSpreadMv;
+  if (spread == null) return null;
+  final mv = 'spread ${spread.round()} mV';
+  if (spread >= BatteryHealthNotifier.driftSpreadMv) {
+    final current = d.batteryCurrent;
+    final when = current == null
+        ? ''
+        : current.abs() <= BatteryHealthNotifier.restCurrentA
+            ? ' at rest'
+            : ' under load';
+    return (text: 'Cells uneven · $mv$when', color: DashColors.warning);
+  }
+  return d.balancingNeeded
+      ? (text: 'Cells slightly uneven · $mv', color: DashColors.warning)
+      : (text: 'Cells balanced · $mv', color: DashColors.eco);
 }
 
 /// What the companion dashboard shows on a laptop, on the scooter's own
@@ -221,7 +247,16 @@ class BatteryTab extends ConsumerWidget {
                   children: [
                     _Card(
                       title: 'Cell voltages',
-                      child: CellBarChart(cells: d.cells, avgVoltage: d.cellAvgV, balancingCells: d.balancingCells),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (packSummary(d) case final s?) ...[
+                            Text(s.text, key: const ValueKey('diag-cells-summary'), style: DashText.caption(DashType.floor, color: s.color)),
+                            const SizedBox(height: 8),
+                          ],
+                          CellBarChart(cells: d.cells, avgVoltage: d.cellAvgV, balancingCells: d.balancingCells),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: gap),
                     _Card(title: 'Pack electrical', child: _PackElectrical(d)),

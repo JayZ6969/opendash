@@ -53,9 +53,19 @@ class BatteryDiagnostics {
   /// Cells further than this from the average are uneven.
   static const balanceThresholdMv = 20.0;
 
-  /// The LG M50's datasheet max cell voltage (mV), used as the overvoltage
-  /// line when the BMS's own charge-end limit (0x653) has not arrived.
-  static const fallbackCellMaxMv = 4200.0;
+  /// How far past charge-end (0x653) a cell has to be before it is called
+  /// over-voltage. Charge-end is where charging stops (4130 mV on a Gen 1
+  /// pack), so a full, healthy pack sits on it and a few millivolts either
+  /// side: drawn as the limit, it painted an excellent pack red. No decoded
+  /// frame carries the BMS's own protection limit, so this margin is ours:
+  /// well clear of the [balanceThresholdMv] scatter of a full pack, and a
+  /// cell this far past where the charger stopped was not put there by a
+  /// normal charge.
+  static const overVoltageMarginMv = 50.0;
+
+  /// The over-voltage line (mV) until charge-end has arrived: above any
+  /// lithium-ion cell's full-charge voltage, whichever cell the pack uses.
+  static const fallbackOverVoltageMv = 4250.0;
 
   final List<CellReading> cells;
   final List<PackTemperature> temps;
@@ -108,10 +118,10 @@ class BatteryDiagnostics {
 
   static double _mv(double volts) => (volts * 10000).round() / 10;
 
-  /// Any cell above the pack's max cell voltage (0x653, else the M50 max).
+  /// Any cell past charge-end by more than [overVoltageMarginMv].
   bool get hasOvervoltage => cells.any((c) => c.state == CellState.over);
 
-  /// The highest-voltage cell over the max, or null when none is over. Names
+  /// The highest over-voltage cell, or null when none is over. Names
   /// the worst offender for the pack warning.
   CellReading? get overCell {
     CellReading? worst;
@@ -157,7 +167,7 @@ class BatteryDiagnostics {
       if (min == null || v < min) min = v;
       if (max == null || v > max) max = v;
     }
-    final overMv = (chargeEndCellMv?.toDouble() ?? fallbackCellMaxMv);
+    final overMv = chargeEndCellMv == null ? fallbackOverVoltageMv : chargeEndCellMv + overVoltageMarginMv;
     final cells = <CellReading>[];
     var uneven = false;
     for (var i = 0; i < cellVoltages.length; i++) {
@@ -168,9 +178,9 @@ class BatteryDiagnostics {
       }
       final dev = _mv(v - avg);
       if (dev > balanceThresholdMv || dev < -balanceThresholdMv) uneven = true;
-      // Overvoltage is absolute (over the pack's own max cell voltage) and
-      // wins over the deviation-relative high/low, so a pack that drifted high
-      // together still shows red rather than a reassuring "even".
+      // Over-voltage is absolute and wins over the deviation-relative
+      // high/low, so a pack that drifted high together still shows red
+      // rather than a reassuring "even".
       final state = _mv(v) > overMv
           ? CellState.over
           : dev > balanceThresholdMv

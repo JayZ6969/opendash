@@ -26,7 +26,7 @@ const diagInfo = <String, DiagInfo>{
   ),
   'avg': DiagInfo('The pack’s average cell voltage — roughly where every cell sits at this charge level.'),
   'balance': DiagInfo(
-    'Whether the cells are even. Flips to a red over-max callout if any cell climbs past the BMS’s charge-end voltage.',
+    'Whether the cells are even. Cells sitting at the voltage where charging stops are simply full. Flips to a red callout only if a cell climbs well past it.',
   ),
   'confidence': DiagInfo(
     'How much to trust the learned True range. It grows ~10% per ride logged and maxes out after about ten rides.',

@@ -2,7 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/battery_diagnostics.dart';
 import 'package:opendash/screens/diagnostics/battery_tab.dart';
 import 'package:opendash/screens/diagnostics/diag_info.dart';
+import 'package:opendash/state/battery_health_state.dart';
 import 'package:opendash/theme/colors.dart';
+
+/// The rider's pack: average 4.132 V, 5 mV spread, charge-end 4130 mV.
+final full = BatteryDiagnostics.compute(
+  cellVoltages: [for (var i = 0; i < 14; i++) 4.129 + (i % 6) * 0.001],
+  temps: const [],
+  chargeEndCellMv: 4130,
+);
 
 void main() {
   group('balance tile', () {
@@ -24,9 +32,49 @@ void main() {
       expect(t.label, contains('14'), reason: 'names the worst over cell');
       expect(t.value, contains('4.305'));
     });
+
+    test('a full pack at charge-end is even and green, never "over"', () {
+      final t = balanceTile(full);
+      expect((t.label, t.value, t.color), ('Balance', 'Even', DashColors.eco));
+    });
+  });
+
+  group('pack summary', () {
+    BatteryDiagnostics pack(List<double> cells, {double? current}) =>
+        BatteryDiagnostics.compute(cellVoltages: cells, temps: const [], chargeEndCellMv: 4130, batteryCurrent: current);
+
+    test('a balanced pack says so, with its spread', () {
+      expect(packSummary(full), (text: 'Cells balanced · spread 5 mV', color: DashColors.eco));
+    });
+
+    test('a cell past 20 mV from the rest is slightly uneven', () {
+      expect(packSummary(pack([...List.filled(13, 3.880), 3.920])),
+          (text: 'Cells slightly uneven · spread 40 mV', color: DashColors.warning));
+    });
+
+    test('from the advisory spread on, uneven: at rest or under load', () {
+      final cells = [...List.filled(13, 3.900), 3.900 - BatteryHealthNotifier.driftSpreadMv / 1000];
+      expect(packSummary(pack(cells, current: -2)), (text: 'Cells uneven · spread 60 mV at rest', color: DashColors.warning));
+      expect(packSummary(pack(cells, current: -40)),
+          (text: 'Cells uneven · spread 60 mV under load', color: DashColors.warning));
+      expect(packSummary(pack(cells))!.text, 'Cells uneven · spread 60 mV');
+    });
+
+    test('a true over-voltage is named in red', () {
+      expect(packSummary(pack([...List.filled(13, 4.100), 4.190])),
+          (text: 'Cell 14 over-voltage · 4.190 V', color: DashColors.critical));
+    });
+
+    test('nothing to say before any cell has reported', () {
+      expect(packSummary(pack(const [])), isNull);
+    });
   });
 
   group('diag info', () {
+    test('the balance text no longer calls charge-end a limit', () {
+      expect(infoFor('balance')!.description, isNot(contains('past the BMS’s charge-end')));
+      expect(infoFor('balance')!.description, contains('full'));
+    });
     test('confidence has a plain-language explanation', () {
       expect(infoFor('confidence')!.description, contains('True range'));
     });
