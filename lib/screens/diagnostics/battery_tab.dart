@@ -95,6 +95,8 @@ class BatteryTab extends ConsumerWidget {
     final useF = ref.watch(useFahrenheitProvider);
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
+      // The other tabs open on a section header, which stands 12 px down.
+      padding: const EdgeInsets.only(top: 12),
       physics: const ClampingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -193,7 +193,10 @@ class SliderRow extends StatelessWidget {
       child: SizedBox(
         width: DashTouch.min,
         height: DashTouch.min,
-        child: Center(
+        // The touch box is twice the circle. Centred in it, the circle
+        // stood 20 px inside the label and the value above it.
+        child: Align(
+          alignment: by < 0 ? Alignment.centerLeft : Alignment.centerRight,
           child: Container(
             width: 40,
             height: 40,

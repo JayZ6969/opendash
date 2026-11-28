@@ -146,6 +146,12 @@ class _Body extends ConsumerWidget {
               switchInCurve: Curves.linear,
               switchOutCurve: Curves.linear,
               transitionBuilder: DashMotion.fadeThrough,
+              // The default centres a page shorter than the space: Fault
+              // codes and Connections began 85 px lower than Battery.
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [...previous, ?current],
+              ),
               child: switch (tab) {
                 DiagTab.battery => const BatteryTab(key: ValueKey('battery')),
                 DiagTab.liveData => const _LiveData(key: ValueKey('live')),
@@ -358,6 +364,7 @@ class _FaultCodes extends ConsumerWidget {
     final history = ref.watch(faultHistoryProvider);
     final faults = ref.watch(activeFaultsProvider);
     return SingleChildScrollView(
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
