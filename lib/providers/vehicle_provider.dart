@@ -905,6 +905,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       lockState: 4,
       socSeen: false,
       rangeSeen: false,
+      speedSeen: false,
+      rpmSeen: false,
       motorTempSeen: false,
       batteryTempSeen: false,
       ambientKnown: false,
@@ -1167,6 +1169,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       next = next.copyWith(socSeen: true);
     if (!next.rangeSeen && delta['INT_VEHICLE_RANGE'] is num)
       next = next.copyWith(rangeSeen: true);
+    if (!next.speedSeen && delta['INT_VEHICLE_SPEED'] is num)
+      next = next.copyWith(speedSeen: true);
+    if (!next.rpmSeen && delta['INT_VEHICLE_MOTOR_RPM'] is num)
+      next = next.copyWith(rpmSeen: true);
     if (!next.motorTempSeen && delta['FLOAT_MOTOR_TEMPERATURE'] is num)
       next = next.copyWith(motorTempSeen: true);
     if (!next.batteryTempSeen && delta['FLOAT_BATTERY_EFF_TEMP'] is num)
@@ -1200,6 +1206,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
         delta.keys.any((k) => k is String && !k.startsWith('_'))) {
       next = next.copyWith(hhmisConnected: true);
     }
+    // What was heard on the last connection says nothing about this one.
+    if (state.hhmisConnected && !next.hhmisConnected)
+      next = next.copyWith(speedSeen: false, rpmSeen: false);
     if (delta['_unlocked'] == true) next = next.copyWith(lockState: 0);
     // Handle a BLE pairing prompt.
     // STR_PROXIMITY_BLE_PASSCODE arriving outside PARK or CHARGING at

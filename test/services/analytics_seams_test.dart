@@ -70,7 +70,7 @@ void main() {
         final c = ProviderContainer(overrides: [
           vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: events.stream, invoke: (m, a) async => throw StateError('unbound'))),
         ]);
-        (c.read(vehicleProvider.notifier) as AidlVehicleNotifier).onEvent({'_connected': true});
+        (c.read(vehicleProvider.notifier) as AidlVehicleNotifier).onEvent({'_connected': true, 'INT_VEHICLE_SPEED': 0});
         c.read(vehicleProvider.notifier).lockScooter();
         async.flushMicrotasks();
         final result = recent('hhmis', 'cmd_result').single['data'] as Map;

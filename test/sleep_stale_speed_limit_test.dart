@@ -26,7 +26,7 @@ void main() {
         vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: events.stream, invoke: (_, _) async => true)),
       ]);
       final n = c.read(vehicleProvider.notifier) as AidlVehicleNotifier;
-      n.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0});
+      n.onEvent({'_connected': true, 'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_STATE': 0});
       async.elapse(const Duration(seconds: 1));
       n.onLifecyclePause();
       // Data once a minute, as the locked scooter sends it.

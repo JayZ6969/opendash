@@ -585,6 +585,8 @@ class VehicleData {
     this.range = 180,
     this.socSeen = true,
     this.rangeSeen = true,
+    this.speedSeen = true,
+    this.rpmSeen = true,
     this.driveMode = DriveMode.normal,
     this.modesAvailable = 0,
     this.odometer = 0,
@@ -774,6 +776,12 @@ class VehicleData {
   /// leaves these true. Widgets read the `*Known` getters, not these.
   final bool socSeen;
   final bool rangeSeen;
+
+  /// False on the scooter until the key has arrived on this connection:
+  /// until then [speed] and [rpm] are the defaults above, and a default 0
+  /// is not a standstill ([speedUntrustedReason]). The mock leaves these true.
+  final bool speedSeen;
+  final bool rpmSeen;
   final DriveMode driveMode;
 
   /// HHMIS `INT_VEHICLE_MODE_AVAILABLE_STATUS`, the VCU's
@@ -1206,11 +1214,17 @@ class VehicleData {
       (rpm.abs() - speed * rpmPerKmh).abs() > rpmSpeedTolerance;
 
   /// Why [speed] can't be relied on (the `safety.untrusted_cancel` reason),
-  /// or null when it can. A frozen 0 looks exactly like a parked scooter.
+  /// or null when it can. A frozen 0 looks exactly like a parked scooter,
+  /// and so does a speed that was never sent. Not every build replays the
+  /// speed at bind (Gen 3 on 7.1.30 sends it only when it changes), so until
+  /// it has, a motor reported at rest is the proof: the rpm streams at about
+  /// 10 Hz on every build, parked or not.
   String? get speedUntrustedReason => !hhmisBacked
       ? null
       : !hhmisConnected
       ? 'disconnected'
+      : !speedSeen && !(rpmSeen && rpm == 0)
+      ? 'speed_never_reported'
       : hhmisStale || hhmisSilent
       ? 'stale'
       : speedRpmMismatch
@@ -1572,6 +1586,8 @@ class VehicleData {
     int? range,
     bool? socSeen,
     bool? rangeSeen,
+    bool? speedSeen,
+    bool? rpmSeen,
     DriveMode? driveMode,
     int? modesAvailable,
     int? odometer,
@@ -1757,6 +1773,8 @@ class VehicleData {
       range: range ?? this.range,
       socSeen: socSeen ?? this.socSeen,
       rangeSeen: rangeSeen ?? this.rangeSeen,
+      speedSeen: speedSeen ?? this.speedSeen,
+      rpmSeen: rpmSeen ?? this.rpmSeen,
       driveMode: driveMode ?? this.driveMode,
       modesAvailable: modesAvailable ?? this.modesAvailable,
       odometer: odometer ?? this.odometer,
@@ -1966,6 +1984,8 @@ class VehicleData {
     range,
     socSeen,
     rangeSeen,
+    speedSeen,
+    rpmSeen,
     driveMode,
     modesAvailable,
     odometer,
