@@ -46,13 +46,13 @@ class AppErrorNotifier extends Notifier<String?> {
   /// card is a chip while riding, but a tap that lands as the scooter moves
   /// off must not swap the dashboard for another one.
   void safeMode() {
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_safe_mode', 'Stop to use Safe Mode')) return;
+    if (_refusedMoving(ref, 'error_safe_mode', 'Stop to use Safe Mode')) return;
     dismiss();
     ref.read(crashRecoveryProvider.notifier).enterSafeMode();
   }
 
   Future<void> launchStock() async {
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_stock', 'Stop to open the stock dashboard')) return;
+    if (_refusedMoving(ref, 'error_stock', 'Stop to open the stock dashboard')) return;
     await ref.read(crashRecoveryProvider.notifier).launchStockApp();
   }
 
@@ -91,6 +91,16 @@ String? stackHead(StackTrace? stack, {int lines = 10}) {
   return stack.toString().split('\n').where((l) => l.trim().isNotEmpty).take(lines).join('\n');
 }
 
+/// The error card is the way out when the vehicle link itself is what
+/// broke: it and its actions are refused on a speed above zero, not on data
+/// that cannot prove a standstill (as the restart is). Refusing those too
+/// left a parked rider with a dead link a chip that would not open.
+bool _refusedMoving(Ref ref, String flow, String movingMessage) {
+  final v = ref.read(vehicleProvider);
+  if (v.speed == 0 && v.speedUntrustedReason != null) return false;
+  return refuseUnlessStopped(ref, v, flow, movingMessage);
+}
+
 final errorMinimizedProvider = NotifierProvider<ErrorMinimized, bool>(ErrorMinimized.new);
 
 /// While riding (or with no trustworthy speed), the full-screen error card collapses to a status-bar chip
@@ -112,7 +122,7 @@ class ErrorMinimized extends Notifier<bool> {
   }
 
   void expand() {
-    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'error_expand', 'Stop to see the error')) return;
+    if (_refusedMoving(ref, 'error_expand', 'Stop to see the error')) return;
     state = false;
   }
 }
