@@ -392,8 +392,8 @@ void main() {
 
     test('maps the manual and per-ride trip meters from metres to km', () {
       // Proven by raw-value capture on a ride: cmd 28
-      // (VOID_RESET_TRIPO_METER_B) zeroed `_BY_ALL_USERS` while
-      // `_BY_ALL_USERS` is stock's second meter, manually reset by cmd 28.
+      // (VOID_RESET_TRIPO_METER_B) zeroed `_BY_ALL_USERS`, stock's second
+      // meter, and left `_BY_INDIVIDUAL_USER` counting.
       expect(
         apply({'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS': '12345'}).tripMeter,
         closeTo(12.345, 1e-6),
@@ -405,7 +405,8 @@ void main() {
         'STR_VEHICLE_DISTANCE_COVERED': '128400',
       }, onUnknown: unknown.add);
       expect(out.tripMeter, base.tripMeter, reason: 'generic key is ignored');
-      // Stock's first meter counts this ride and returns to zero on lock.
+      // Stock's first meter counts up and is set back to zero by the
+      // scooter, not by us.
       final outA = applyHhmisUpdate(base, {
         'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER': '50000',
       }, onUnknown: unknown.add);
@@ -420,6 +421,24 @@ void main() {
         reason: 'the two meters reset independently',
       );
       expect(unknown, isEmpty);
+    });
+
+    test('the per-ride meter is kept within stock\'s 0..999999 m', () {
+      double ride(Object raw) => apply({
+        'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER': raw,
+      }).rideDistanceKm;
+      expect(ride('999999'), closeTo(999.999, 1e-9));
+      expect(ride('1000000'), closeTo(999.999, 1e-9));
+      expect(ride('4294967295'), closeTo(999.999, 1e-9));
+      expect(ride('-5'), 0);
+      expect(ride('12.5'), closeTo(0.0125, 1e-9));
+      expect(
+        applyHhmisUpdate(base.copyWith(rideDistanceKm: 3), {
+          'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER': 'garbage',
+        }).rideDistanceKm,
+        3,
+        reason: 'no number: the last value stays',
+      );
     });
 
     test('hyper charge times from INT_FC_BATTERY_* keys', () {

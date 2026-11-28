@@ -132,6 +132,14 @@ class PlatformPlugin private constructor(
                     activity.runOnUiThread { result.success(status) }
                 }.start()
             }
+            "usagePingStaged" -> {
+                val url = call.argument<String>("url")!!
+                val body = call.argument<String>("body")!!
+                Thread {
+                    val status = UsagePing.post(url, body)
+                    activity.runOnUiThread { result.success(status) }
+                }.start()
+            }
             "selfUpdateDownload" -> downloadDirect(call.arguments as String, SelfUpdate.APK_FILE, result)
             "downloadProgress" -> result.success(downloadProgress(call.arguments as String))
             "fileSha256" -> {

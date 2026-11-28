@@ -74,6 +74,16 @@ void main() {
       c.read(sessionProvider.notifier).sleep();
       expect(c.read(widgetPageProvider), 0);
     });
+
+    test('unlock does not reset: only the lock itself does', () {
+      final p = c.read(widgetPageProvider.notifier);
+      v.setLocked(true);
+      p.set(2);
+      v.setLocked(false);
+      expect(c.read(widgetPageProvider), 2);
+      v.setLocked(true);
+      expect(c.read(widgetPageProvider), 0);
+    });
   });
 
   group('gauge maths', () {

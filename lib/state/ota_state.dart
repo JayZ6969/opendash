@@ -18,10 +18,10 @@ import 'firmware_state.dart';
 import 'passcode_gate.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
+import 'scooter_capabilities.dart';
 import 'settings_state.dart';
 import 'toast_state.dart';
 import 'usage_ping.dart';
-import 'scooter_capabilities.dart';
 
 /// Where OpenDash's own update stands.
 enum OtaStatus { upToDate, available, downloading, ready, installing, failed }
@@ -278,6 +278,9 @@ class OtaNotifier extends Notifier<OtaData> {
       }
     });
     ref.listen(usagePingProvider, (_, _) => _publish());
+    // The companion sends the install's first ping only while this says
+    // it has not been counted: said again the moment it has.
+    ref.listen(usageCountedProvider, (_, _) => _publish());
     ref.listen(
       vehicleProvider.select(
         (v) => (v.vehicleType, v.moveOsVersion, v.hhmisBacked),

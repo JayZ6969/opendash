@@ -157,16 +157,20 @@ VehicleData _applyOne(
       final i = _int(raw);
       return i == null || i < 0 || i > 3 ? v : v.copyWith(modesAvailable: i);
     // The generic `STR_VEHICLE_DISTANCE_COVERED` does arrive (seen as "0")
-    // but is not a trip meter we use. Stock's first meter
-    // (`_BY_INDIVIDUAL_USER`, `Tripometer`) counts ride distance and resets
-    // to zero after lock; the second (`_BY_ALL_USERS`, `TripometerSecond`)
-    // is manually reset by cmd 28. Raw ride logs confirmed this behavior.
+    // but is not a trip meter we use. `_BY_ALL_USERS` (stock's
+    // `TripometerSecond`) is the one cmd 28 zeroes. `_BY_INDIVIDUAL_USER`
+    // (stock's `Tripometer`, kept within 0..999999 m there) counts up while
+    // riding and goes back to 0 by itself: in logs-20261123-0105 mostly
+    // with the scooter locked, but once from 6 m while charging, unlocked.
+    // What sets it back is not known; it is not "every lock" proven.
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS':
       final m = _num(raw);
       return m == null ? v : v.copyWith(tripMeter: m / 1000.0);
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER':
       final m = _num(raw);
-      return m == null ? v : v.copyWith(rideDistanceKm: m / 1000.0);
+      return m == null
+          ? v
+          : v.copyWith(rideDistanceKm: m.clamp(0, 999999) / 1000.0);
     case 'BOOL_LEFT_INDICATOR_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(turnLeft: b);

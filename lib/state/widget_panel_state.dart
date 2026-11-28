@@ -5,14 +5,10 @@ import '../services/analytics_logger.dart';
 import 'screen_state.dart';
 
 /// Which page the right-hand widget panel shows. Page 0 is the battery ring.
-/// Locking snaps back to it so the battery is what the rider sees first on
-/// the next unlock. The selection stays through parking, charging, and rides.
-///
-/// Stopping and setting off again is not such a transition. The vehicle
-/// state flips between ready and riding at every traffic light (118 times
-/// in one 90-minute ride), and each flip used to snap the panel
-/// back, mid-swipe included: on the move the pages would not stay put, and
-/// a swipe felt like it had not taken.
+/// Two things put it back there: the scooter locking, so the battery is
+/// what the rider sees first on the next unlock, and a change of session
+/// (the display going to sleep or waking). Nothing else does: the page
+/// stays through unlocking, setting off, stopping, parking and charging.
 final widgetPageProvider = NotifierProvider<WidgetPage, int>(WidgetPage.new);
 
 class WidgetPage extends Notifier<int> {

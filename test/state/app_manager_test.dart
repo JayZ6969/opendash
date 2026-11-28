@@ -490,6 +490,127 @@ void main() {
       });
     });
 
+    group('Maps is for the ride, like phone projection', () {
+      final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+      final browser = appCatalog.firstWhere((a) => a.id == 'browser');
+      List<Map> opened() => [
+        for (final e in AnalyticsLogger.instance.recent('apps', 'opened')) e['data']! as Map,
+      ];
+
+      test('the catalog says which apps are for the ride: projection always, Maps, nothing else', () {
+        expect(
+          {for (final a in appCatalog) if (a.usableWhileRiding) a.id},
+          {'android-auto', 'carplay', 'maps'},
+        );
+        expect(maps.projection, isFalse, reason: 'no phone behind it: no music access, no Bluetooth hand-over');
+        for (final a in appCatalog) {
+          if (a.projection) expect(a.usableWhileRiding, isTrue, reason: a.id);
+        }
+      });
+
+      test('it opens on the move and the log says it stays; any other app is refused there', () {
+        fakeAsync((async) {
+          setUp_();
+          AnalyticsLogger.instance.resetForTest();
+          final n = c.read(appManagerProvider.notifier);
+          final v = c.read(vehicleProvider.notifier);
+          v.setVehicleState(VehicleState.riding);
+          v.setSpeed(30);
+          n.launch(browser);
+          async.flushMicrotasks();
+          expect(c.read(mockAppProvider), isNull);
+          expect(c.read(toastProvider)?.message, 'Stop to open Browser');
+          n.launch(maps);
+          async.flushMicrotasks();
+          expect(c.read(mockAppProvider), maps);
+          expect(c.read(outsideAppProvider), maps);
+          expect(opened().single, {'id': 'maps', 'auto_return': false});
+          expect(AnalyticsLogger.instance.recent('apps', 'auto_return'), isEmpty);
+          expect(mockPlatform.broughtToFront, 0);
+        });
+      });
+
+      test('the log says an app that is not for the ride will be brought back', () {
+        fakeAsync((async) {
+          setUp_();
+          AnalyticsLogger.instance.resetForTest();
+          c.read(appManagerProvider.notifier).launch(browser);
+          async.flushMicrotasks();
+          expect(opened().single, {'id': 'browser', 'auto_return': true});
+        });
+      });
+
+      test('"Back to Maps" reopens it while moving', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          final v = c.read(vehicleProvider.notifier);
+          c.listen(projectionResumeProvider, (_, _) {});
+          n.launch(maps);
+          async.flushMicrotasks();
+          v.setVehicleState(VehicleState.riding);
+          v.setSpeed(30);
+          async.elapse(const Duration(seconds: 3));
+          expect(mockPlatform.broughtToFront, 0, reason: 'setting off leaves navigation in front');
+          n.returnFromIsland();
+          n.onResume();
+          async.flushMicrotasks();
+          expect(c.read(projectionResumeProvider), maps);
+          expect(c.read(mockAppProvider), isNull);
+          n.resumeProjection();
+          async.flushMicrotasks();
+          expect(c.read(mockAppProvider), maps, reason: 'the launch was refused: "Stop to open Maps"');
+          expect(c.read(outsideAppProvider), maps);
+          expect(c.read(projectionResumeProvider), isNull);
+        });
+      });
+
+      test('a red alert brings the dashboard back from Maps as from Android Auto, once per alert', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          final v = c.read(vehicleProvider.notifier);
+          c.listen(projectionResumeProvider, (_, _) {});
+          v.setVehicleState(VehicleState.riding);
+          v.setSpeed(30);
+          n.launch(maps);
+          async.flushMicrotasks();
+          v.setBattery(8);
+          async.flushMicrotasks();
+          expect(mockPlatform.broughtToFront, 0, reason: 'low battery is a warning, not an emergency');
+          v.setSideStand(true);
+          async.flushMicrotasks();
+          expect(mockPlatform.broughtToFront, 1);
+          expect(c.read(projectionResumeProvider), maps);
+          v.setSpeed(29);
+          async.flushMicrotasks();
+          expect(mockPlatform.broughtToFront, 1, reason: 'the same alert does not pull again');
+          n.resumeProjection();
+          async.flushMicrotasks();
+          expect(c.read(mockAppProvider), maps, reason: 'back to navigation while riding');
+          v.setFault(true);
+          async.flushMicrotasks();
+          expect(mockPlatform.broughtToFront, 2, reason: 'a new red alert does');
+        });
+      });
+
+      test('parking keeps the way back to Maps, where it ends the one to phone projection', () {
+        fakeAsync((async) {
+          setUp_();
+          c.listen(projectionResumeProvider, (_, _) {});
+          final v = c.read(vehicleProvider.notifier);
+          v.setVehicleState(VehicleState.riding);
+          c.read(projectionResumeProvider.notifier).offer(maps);
+          v.setSpeed(0);
+          v.setVehicleState(VehicleState.parked);
+          async.flushMicrotasks();
+          expect(c.read(projectionResumeProvider), maps);
+          v.setLocked(true);
+          expect(c.read(projectionResumeProvider), isNull);
+        });
+      });
+    });
+
     test('install of coming-soon app is a no-op', () {
       fakeAsync((async) {
         setUp_();

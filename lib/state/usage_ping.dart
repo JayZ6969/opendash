@@ -40,6 +40,10 @@ class UsagePing extends Notifier<bool> {
   /// A head unit can stay up for days: the week is looked at again.
   static const lookAgainAfter = Duration(hours: 6);
 
+  /// How long the companion is given between saying it is about to stage
+  /// a ping and staging it, before the scooter sends its own.
+  static const preparingFor = Duration(minutes: 10);
+
   /// Only from a real scooter, and only once the server exists.
   @visibleForTesting
   static bool Function() sendsHere = sendsOnRelease;
@@ -79,7 +83,7 @@ class UsagePing extends Notifier<bool> {
     final device = ref.read(platformServiceProvider).deviceInfo();
     return {
       'enabled': state,
-      'counted': PrefsService.getBool(PrefsKeys.usagePingCounted, false),
+      'counted': ref.read(usageCountedProvider),
       'url': usagePingUrl,
       'payload': usagePayload(
         week: '',
@@ -122,56 +126,100 @@ class UsagePing extends Notifier<bool> {
       _schedule(lookAgainAfter);
       return;
     }
-    final pending = await _platform.companionUsagePending();
-    if (!ref.mounted) return;
-    if (pending != null) {
-      var pendingCleared = false;
-      try {
-        final value = jsonDecode(pending);
-        if (value is Map && value['preparing'] == true) {
-          final created = value['created'] is int ? value['created'] as int : 0;
-          final age = TrustedClock.now().millisecondsSinceEpoch - created;
-          if (age >= 0 && age < const Duration(minutes: 10).inMilliseconds) {
-            _schedule(retryAfter);
-            return;
-          }
-        }
-        if (value is Map &&
-            value['body'] is String &&
-            value['week'] is String) {
-          final body = value['body'] as String;
-          final pendingWeek = value['week'] as String;
-          final status = value['accepted'] == true
-              ? 204
-              : await _platform.usagePing(usagePingUrl, body);
-          final ok = (status >= 200 && status < 300) || status == 409;
-          logEvent('usage', 'companion_handoff', {
-            'ok': ok,
-            'status': status,
-            'week': pendingWeek,
-          });
-          if (ok) {
-            PrefsService.setString(PrefsKeys.usagePingWeek, pendingWeek);
-            PrefsService.setBool(PrefsKeys.usagePingCounted, true);
-            await _platform.companionUsagePendingClear();
-            _schedule(lookAgainAfter);
-            return;
-          } else if (status != 400) {
-            _schedule(retryAfter);
-            return;
-          }
-          // A 400 means the server rejected the staged week/proof. It was
-          // not accepted, so discard it and build a fresh scooter-clock ping.
-          await _platform.companionUsagePendingClear();
-          pendingCleared = true;
-        }
-      } on FormatException {
-        // Ignore a damaged handoff and make the regular request below.
-      }
-      if (!pendingCleared) await _platform.companionUsagePendingClear();
+    _sending = true;
+    try {
+      // Turned off while the handoff was on its way: nothing of ours goes.
+      if (await _takeHandoff() || !state) return;
+      await _sendOwn(week);
+    } finally {
+      _sending = false;
     }
-    final counted = PrefsService.getBool(PrefsKeys.usagePingCounted, false);
-    final device = ref.read(platformServiceProvider).deviceInfo();
+  }
+
+  /// What the companion left in the inbox. True when there is nothing more
+  /// to send now: the handoff settled the week, a later look is scheduled,
+  /// or this notifier is gone.
+  Future<bool> _takeHandoff() async {
+    final pending = await _platform.companionUsagePending();
+    if (!ref.mounted) return true;
+    Object? value;
+    try {
+      value = pending == null ? null : jsonDecode(pending);
+    } on FormatException {
+      value = null;
+    }
+    if (value is Map &&
+        value['preparing'] == true &&
+        _preparingFresh(value['created'])) {
+      _schedule(retryAfter);
+      return true;
+    }
+    PrefsService.remove(PrefsKeys.usagePingPreparingSeen);
+    if (pending == null) return false;
+    final staged = stagedUsagePing(value);
+    if (staged == null) {
+      // Damaged, or a marker that outlived its wait: ours goes instead.
+      await _platform.companionUsagePendingClear();
+      return !ref.mounted;
+    }
+    // The staged body already carries its proof, and the server takes each
+    // proof once: it goes exactly as the phone built it, so a send the
+    // phone lost the answer to comes back 409 and not as a second install.
+    final status = staged.accepted
+        ? 204
+        : await _platform.usagePingStaged(usagePingUrl, staged.body);
+    if (!ref.mounted) return true;
+    final ok = (status >= 200 && status < 300) || status == 409;
+    logEvent('usage', 'companion_handoff', {
+      'ok': ok,
+      'status': status,
+      'posted': !staged.accepted,
+      'week': staged.week,
+    });
+    if (ok) {
+      PrefsService.setString(PrefsKeys.usagePingWeek, staged.week);
+      ref.read(usageCountedProvider.notifier).mark();
+      await _platform.companionUsagePendingClear();
+      if (ref.mounted) _schedule(lookAgainAfter);
+      return true;
+    }
+    // No answer, the server's own trouble, or too many from this address:
+    // the same body may still be taken later. Any other 4xx (a week the
+    // server no longer takes, a body it refuses) will never be: it is
+    // dropped and ours goes instead, so the marker cannot be retried for
+    // ever.
+    final refused =
+        status >= 400 && status < 500 && status != 408 && status != 429;
+    if (!refused) {
+      _schedule(retryAfter);
+      return true;
+    }
+    await _platform.companionUsagePendingClear();
+    return !ref.mounted;
+  }
+
+  /// Whether a `preparing` marker still holds our own ping back: for
+  /// [preparingFor] from its `created`. That is the phone's clock; when it
+  /// is ahead of ours the wait is counted from our first sight of the
+  /// marker instead (kept across a restart), so a phone with a fast clock
+  /// is waited for as long as any other and never longer.
+  bool _preparingFresh(Object? created) {
+    final now = TrustedClock.now().millisecondsSinceEpoch;
+    var since = created is int ? created : 0;
+    if (since > now) {
+      since = PrefsService.getInt(PrefsKeys.usagePingPreparingSeen, 0);
+      if (since == 0) {
+        since = now;
+        PrefsService.setInt(PrefsKeys.usagePingPreparingSeen, now);
+      }
+    }
+    final age = now - since;
+    return age >= 0 && age < preparingFor.inMilliseconds;
+  }
+
+  Future<void> _sendOwn(String week) async {
+    final counted = ref.read(usageCountedProvider);
+    final device = _platform.deviceInfo();
     final body = jsonEncode(
       usagePayload(
         week: week,
@@ -182,11 +230,7 @@ class UsagePing extends Notifier<bool> {
         device: device,
       ),
     );
-    _sending = true;
-    final status = await ref
-        .read(platformServiceProvider)
-        .usagePing(usagePingUrl, body);
-    _sending = false;
+    final status = await _platform.usagePing(usagePingUrl, body);
     if (!ref.mounted) return;
     // 409: the server already has this proof, from a send whose answer was lost.
     final ok = (status >= 200 && status < 300) || status == 409;
@@ -201,9 +245,55 @@ class UsagePing extends Notifier<bool> {
       return;
     }
     PrefsService.setString(PrefsKeys.usagePingWeek, week);
-    PrefsService.setBool(PrefsKeys.usagePingCounted, true);
+    ref.read(usageCountedProvider.notifier).mark();
     _schedule(lookAgainAfter);
   }
+}
+
+/// Whether this install has been counted once. A provider because
+/// `accepts.json` repeats it to the companion, which must hear when it
+/// changes (`OtaNotifier._publish`).
+final usageCountedProvider = NotifierProvider<UsageCounted, bool>(
+  UsageCounted.new,
+);
+
+class UsageCounted extends Notifier<bool> {
+  @override
+  bool build() => PrefsService.getBool(PrefsKeys.usagePingCounted, false);
+
+  void mark() {
+    PrefsService.setBool(PrefsKeys.usagePingCounted, true);
+    state = true;
+  }
+}
+
+/// The most the server reads of one request (`server/usage`, 413 above).
+const usagePingMaxBytes = 1024;
+
+final _weekShape = RegExp(r'^\d{4}-W\d{2}$');
+
+/// The ping the companion staged in `usage-pending.json`, or null for
+/// anything that is not one. The inbox is writable from an adb shell, so
+/// nothing is posted, logged or stored from it unread: `week` has the ISO
+/// week's shape, and `body` is a whole request as the server takes it, no
+/// longer than it reads and exactly `{"ping": <string>, "n": <integer>}`.
+@visibleForTesting
+({String body, String week, bool accepted})? stagedUsagePing(Object? value) {
+  if (value is! Map) return null;
+  final body = value['body'], week = value['week'];
+  if (body is! String || week is! String) return null;
+  if (!_weekShape.hasMatch(week)) return null;
+  if (utf8.encode(body).length > usagePingMaxBytes) return null;
+  Object? request;
+  try {
+    request = jsonDecode(body);
+  } on FormatException {
+    return null;
+  }
+  if (request is! Map || request.length != 2) return null;
+  final n = request['n'];
+  if (request['ping'] is! String || n is! int || n < 0) return null;
+  return (body: body, week: week, accepted: value['accepted'] == true);
 }
 
 /// Everything the ping says. Nothing that tells one rider or scooter from

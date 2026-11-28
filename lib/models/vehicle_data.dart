@@ -783,7 +783,9 @@ class VehicleData {
   final int odometerM;
   final double tripMeter;
 
-  /// HHMIS's `_BY_INDIVIDUAL_USER` counter, in km. It resets on scooter lock.
+  /// HHMIS's `_BY_INDIVIDUAL_USER` counter, in km, 0 to 999.999 as stock
+  /// keeps it. The scooter sets it back to 0 by itself, mostly while locked
+  /// (see `hhmis_mapping.dart`); OpenDash has no command that does.
   final double rideDistanceKm;
   final bool turnLeft;
   final bool turnRight;
