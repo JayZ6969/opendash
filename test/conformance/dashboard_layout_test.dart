@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 
@@ -39,6 +40,18 @@ const regions = [
   'nav-close',
   'nav-totals',
   'trip-reset',
+  'trip-this-ride',
+  'trip-today-km',
+  'trip-top',
+  'trip-avg',
+  'trip-energy',
+  'trip-regen',
+  'efficiency',
+  'mode-bar-eco',
+  'mode-bar-normal',
+  'mode-bar-sport',
+  'mode-bar-hyper',
+  'mode-bar-custom',
   'np-prev',
   'np-play',
   'np-next',
@@ -107,6 +120,12 @@ final scenes = <String, Scene>{
     d.vehicle.setFault(true);
     d.vehicle.setFaultCode('P0A1F');
     d.vehicle.setBattery(8);
+  },
+  'trip page, every row and My Mode': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setCustomRideSetUp(true);
+    d.vehicle.setEfficiency(38);
+    d.container.read(widgetPageProvider.notifier).set(2);
   },
   'control panel open': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);

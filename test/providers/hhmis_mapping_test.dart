@@ -375,6 +375,12 @@ void main() {
       });
     });
 
+    // Range service: regenerated charge times a per-variant km/Ah factor,
+    // sent as `regenInKm`. 2026-11-28: 2.484 Ah arrived as 4.9.
+    test('the day\'s regeneration is kilometres of range', () {
+      expect(apply({'STR_REGEN_GENERATED_DURING_THE_DAY': '4.9'}).regenRangeKm, 4.9);
+    });
+
     test('daily strings parse leniently', () {
       final v = apply({
         'STR_VEHICLE_TOP_SPEED': '72 km/h',

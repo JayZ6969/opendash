@@ -634,7 +634,7 @@ class VehicleData {
     this.mcuTempSeen = false,
     this.thermalLimits = const ThermalLimits(),
     this.liveInputs,
-    this.regenEnergy = 0,
+    this.regenRangeKm = 0,
     this.dailyDistance = 0,
     this.dailyTopSpeed = 0,
     this.dailyAvgSpeed = 0,
@@ -877,7 +877,9 @@ class VehicleData {
   /// Live rider inputs (throttle, brakes, handlebar switches) off CAN; null
   /// until those frames arrive. Surfaced on the Live Data diagnostics tab.
   final LiveInputs? liveInputs;
-  final double regenEnergy;
+  /// Range regenerated today, in km, as the scooter's range service works it
+  /// out (regenerated charge times a per-variant factor). Not an energy.
+  final double regenRangeKm;
   final int dailyDistance;
   final int dailyTopSpeed;
   final int dailyAvgSpeed;
@@ -1004,7 +1006,7 @@ class VehicleData {
   /// brightness slider without re-sending to HHMIS.
   final int? vehicleBrightness;
 
-  /// Wh/km for the current ride; 0 until there is data.
+  /// Wh/km for the day, as the scooter reports it; 0 until there is data.
   final double rideEfficiency;
 
   /// kWh consumed this ride.
@@ -1619,7 +1621,7 @@ class VehicleData {
     bool? mcuTempSeen,
     ThermalLimits? thermalLimits,
     LiveInputs? liveInputs,
-    double? regenEnergy,
+    double? regenRangeKm,
     int? dailyDistance,
     int? dailyTopSpeed,
     int? dailyAvgSpeed,
@@ -1805,7 +1807,7 @@ class VehicleData {
       mcuTempSeen: mcuTempSeen ?? this.mcuTempSeen,
       thermalLimits: thermalLimits ?? this.thermalLimits,
       liveInputs: liveInputs ?? this.liveInputs,
-      regenEnergy: regenEnergy ?? this.regenEnergy,
+      regenRangeKm: regenRangeKm ?? this.regenRangeKm,
       dailyDistance: dailyDistance ?? this.dailyDistance,
       dailyTopSpeed: dailyTopSpeed ?? this.dailyTopSpeed,
       dailyAvgSpeed: dailyAvgSpeed ?? this.dailyAvgSpeed,
@@ -1998,7 +2000,7 @@ class VehicleData {
     mcuTempSeen,
     thermalLimits,
     liveInputs,
-    regenEnergy, dailyDistance, dailyTopSpeed, dailyAvgSpeed,
+    regenRangeKm, dailyDistance, dailyTopSpeed, dailyAvgSpeed,
     ecoDistance, normalDistance, sportDistance, hyperDistance,
     isCharging, chargingState, minutesToFull, minutesTo80,
     safeToUnplug,

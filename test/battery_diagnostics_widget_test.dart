@@ -95,7 +95,7 @@ void main() {
       final battery = tester.getRect(find.text('BATTERY'));
       expect(speed.top, greaterThan(powertrain.bottom));
       expect(battery.top, greaterThan(speed.bottom));
-      for (final id in ['Speed', 'RPM', 'Power', 'Torque', 'Battery SoC', 'Battery Temp', 'Regen Energy', 'Range',
+      for (final id in ['Speed', 'RPM', 'Power', 'Torque', 'Battery SoC', 'Battery Temp', 'Regen Range', 'Range',
           'Drive Mode', 'Vehicle State', 'Lock State', 'Turn Left', 'Turn Right', 'High Beam', 'Side Stand', 'Trunk Open']) {
         expect(find.byKey(ValueKey('diag-$id'), skipOffstage: false), findsOneWidget, reason: id);
       }

@@ -359,7 +359,7 @@ void main() {
 
       await swipeLeft(tester);
       expect(k('trip-regen'), findsOneWidget);
-      expect(find.text('kWh regen'), findsOneWidget);
+      expect(find.text('km regen'), findsOneWidget);
     });
   });
 
