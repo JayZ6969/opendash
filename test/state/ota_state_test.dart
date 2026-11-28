@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
@@ -20,6 +21,7 @@ import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/prompt_surface.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/state/usage_ping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// OpenDash updating itself, against the mock platform's fake release
@@ -824,17 +826,50 @@ void main() {
 
     test('tells the phone whether it may send updates by itself', () {
       run((async, c, p, o, v) {
-        expect(published(p), containsPair('v', 1));
-        expect(published(p), containsPair('auto', true));
-        expect(published(p), containsPair('installed', 100));
-        expect(published(p), containsPair('skipped', 0));
-        expect((published(p)['usage'] as Map)['enabled'], isTrue);
+        // This file leaves the app: exactly these keys, and no others.
+        final first = published(p);
+        final usage = first.remove('usage') as Map;
+        expect(first, {
+          'v': 1,
+          'auto': true,
+          'installed': 100,
+          'skipped': 0,
+        });
+        expect(usage.keys.toSet(), {'enabled', 'counted', 'url', 'payload'});
+        expect(usage, containsPair('enabled', true));
+        expect(usage, containsPair('counted', false));
+        expect(usage, containsPair('url', usagePingUrl));
+        expect((usage['payload'] as Map).keys.toSet(), {
+          'v',
+          'week',
+          'new',
+          'app',
+          'build',
+          'gen',
+          'model',
+          'moveos',
+          'stock',
+          'android',
+          ...hardwareKeys,
+        });
         o.setAuto(false);
         expect(published(p)['auto'], false);
         o.check();
         async.flushMicrotasks();
         o.skip();
         expect(published(p)['skipped'], 120);
+        async.elapse(const Duration(seconds: 10));
+      });
+    });
+
+    test('tells the phone the install is counted as soon as it is', () {
+      run((async, c, p, o, v) {
+        expect((published(p)['usage'] as Map)['counted'], isFalse);
+        final before = p.published.length;
+        c.read(usageCountedProvider.notifier).mark();
+        async.flushMicrotasks();
+        expect(p.published, hasLength(before + 1));
+        expect((published(p)['usage'] as Map)['counted'], isTrue);
         async.elapse(const Duration(seconds: 10));
       });
     });
