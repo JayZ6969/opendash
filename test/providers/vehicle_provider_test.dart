@@ -2257,6 +2257,32 @@ void main() {
         });
       });
 
+      test('a replay that came before the unlock was reported is not lost: sent from what the scooter said, and logged', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          final h = _Harness(software: 'gen1-moveos5-5.0.2');
+          h.notifier.allowUnchecked();
+          void stream(Duration d) {
+            for (var t = Duration.zero; t < d; t += const Duration(milliseconds: 500)) {
+              h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+              async.elapse(const Duration(milliseconds: 500));
+            }
+          }
+
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.onEvent(replay);
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+          stream(const Duration(seconds: 5));
+          expect(sent(h), isEmpty);
+          stream(const Duration(seconds: 2));
+          expect(sent(h).single, contains('"enableCustomRideMode":"1"'));
+          expect(AnalyticsLogger.instance.recent('hhmis', 'custom_ride_no_replay').single['data'], {'seen': 0});
+          stream(const Duration(seconds: 10));
+          expect(sent(h), hasLength(1));
+          h.dispose();
+        });
+      });
+
       test('a build without the command sends nothing', () {
         fakeAsync((async) {
           AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
