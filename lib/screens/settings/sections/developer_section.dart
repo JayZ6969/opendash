@@ -1,3 +1,4 @@
+import '../../../state/settings_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -328,6 +329,16 @@ class _RawRecordingPanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SectionHeader('Touch'),
+        PrimaryButton(
+          'Touch test',
+          key: const ValueKey('dev-touch-test'),
+          onTap: () {
+            uiTap('dev-touch-test');
+            ref.read(touchTestOpenProvider.notifier).open();
+          },
+        ),
+        const SizedBox(height: 20),
         const SectionHeader('Raw recording'),
         PrimaryButton(
           r.active ? 'Stop recording (${r.secondsLeft} s left)' : 'Record raw data ($minutes min)',
