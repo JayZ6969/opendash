@@ -324,9 +324,9 @@ class DiagStatTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: DashText.caption(13))),
+              Expanded(child: Text(label, style: DashText.caption(16))),
               if (info != null)
-                Text('ⓘ', style: DashText.caption(13, color: DashColors.ash.withValues(alpha: 0.7))),
+                Text('ⓘ', style: DashText.caption(16, color: DashColors.ash.withValues(alpha: 0.7))),
             ],
           ),
           Expanded(
@@ -363,7 +363,7 @@ class _Card extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title.toUpperCase(), style: DashText.caption(13).copyWith(letterSpacing: 1.2)),
+          Text(title.toUpperCase(), style: DashText.caption(16).copyWith(letterSpacing: 1.2)),
           const SizedBox(height: 8),
           child,
         ],
@@ -406,8 +406,8 @@ class _RideHistoryTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final recent = segments.length > 10 ? segments.sublist(segments.length - 10) : segments;
     final reversed = recent.reversed.toList();
-    final hStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
-    final vStyle = DashText.caption(13, color: DashColors.bone);
+    final hStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
+    final vStyle = DashText.caption(16, color: DashColors.bone);
     return Column(
       children: [
         Row(
@@ -477,7 +477,7 @@ class _CellSpreadTrend extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            Text('${points.last.round()} mV', style: DashText.caption(13, color: DashColors.bone)),
+            Text('${points.last.round()} mV', style: DashText.caption(16, color: DashColors.bone)),
             if (trending) ...[
               const SizedBox(width: 6),
               Text('↑', style: DashText.value(14, color: DashColors.warning)),

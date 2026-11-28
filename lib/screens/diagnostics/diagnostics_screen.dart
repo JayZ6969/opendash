@@ -125,7 +125,7 @@ class _Body extends ConsumerWidget {
                   children: [
                     Icon(Icons.build_rounded, size: 18, color: DashColors.ash),
                     const SizedBox(width: 10),
-                    Text('Service Mode', style: DashText.caption(15, color: DashColors.ash)),
+                    Text('Service Mode', style: DashText.caption(17, color: DashColors.ash)),
                   ],
                 ),
               ),
@@ -172,15 +172,18 @@ class _Tab extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        child: SizedBox(
-          height: DashTouch.min,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: DashTouch.min,
+            minHeight: DashTouch.min,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(label, style: DashText.value(18, color: active ? DashColors.bone : DashColors.ash)),
+                child: Text(label, style: DashText.value(20, color: active ? DashColors.bone : DashColors.ash)),
               ),
               AnimatedContainer(
                 duration: DashMotion.fast,
@@ -322,8 +325,8 @@ class _ReadoutCard extends StatelessWidget {
       decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
       child: Stack(
         children: [
-          Positioned(left: 0, top: 0, child: Text(readout.label, style: DashText.caption(13))),
-          Positioned(right: 0, top: 0, child: Text(readout.unit, style: DashText.caption(13))),
+          Positioned(left: 0, top: 0, child: Text(readout.label, style: DashText.caption(16))),
+          Positioned(right: 0, top: 0, child: Text(readout.unit, style: DashText.caption(16))),
           Align(alignment: Alignment.bottomCenter, child: value),
         ],
       ),
@@ -369,7 +372,7 @@ class _FaultCodes extends ConsumerWidget {
                       // No invented code when the vehicle gave none.
                       Text(code.isEmpty ? 'Fault' : code, key: const ValueKey('diag-active-fault'), style: DashText.value(20)),
                       const SizedBox(width: 12),
-                      Text(code.isEmpty ? 'Active' : FaultHistoryNotifier.titleFor(code), style: DashText.caption(15)),
+                      Text(code.isEmpty ? 'Active' : FaultHistoryNotifier.titleFor(code), style: DashText.caption(17)),
                       const Spacer(),
                       _Badge('Active', DashColors.critical),
                     ]
@@ -393,8 +396,8 @@ class _FaultCodes extends ConsumerWidget {
                   children: [
                     Container(width: 4, height: 26, color: faultColor(f.severity)),
                     const SizedBox(width: 12),
-                    SizedBox(width: 72, child: Text(f.component, style: DashText.caption(13, color: DashColors.ash))),
-                    Expanded(child: Text(f.title, style: DashText.caption(15, color: DashColors.bone))),
+                    SizedBox(width: 72, child: Text(f.component, style: DashText.caption(16, color: DashColors.ash))),
+                    Expanded(child: Text(f.title, style: DashText.caption(17, color: DashColors.bone))),
                     _Badge(faultSeverityLabel(f.severity), faultColor(f.severity)),
                   ],
                 ),
@@ -403,7 +406,7 @@ class _FaultCodes extends ConsumerWidget {
           const SizedBox(height: 24),
           Text(
             'Read only. The list is what this dashboard has seen, not the vehicle\'s own fault memory.',
-            style: DashText.caption(13, color: DashColors.ash),
+            style: DashText.caption(16, color: DashColors.ash),
           ),
           const SizedBox(height: 16),
           const SectionHeader('History'),

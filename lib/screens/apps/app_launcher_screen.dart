@@ -132,7 +132,7 @@ class _BodyState extends ConsumerState<_Body> {
                     ? 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.'
                     : 'Not on Wi-Fi. Connect to Wi-Fi to install or update apps: downloads often fail on mobile data.',
                 key: const ValueKey('apps-wifi-hint'),
-                style: DashText.caption(16, color: wifi ? theme.ash : DashColors.warning),
+                style: DashText.caption(18, color: wifi ? theme.ash : DashColors.warning),
               ),
             ),
           ),
@@ -343,19 +343,19 @@ class _AppCardState extends ConsumerState<_AppCard> {
           // between them.
           child: Column(
             children: [
-              const SizedBox(height: 30),
+              const SizedBox(height: 20),
               AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 56),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Text(
                 app.name,
                 style: DashText.value(18, color: app.comingSoon ? theme.ash : theme.bone),
               ),
               // The app's own name, where the tile is named for what it does.
               if (app.appName.isNotEmpty && !app.comingSoon) ...[
-                const SizedBox(height: 2),
-                Text(app.appName, key: ValueKey('app-name-${app.id}'), style: DashText.caption(14, color: theme.ash)),
+                const SizedBox(height: 0),
+                Text(app.appName, key: ValueKey('app-name-${app.id}'), style: DashText.caption(16, color: theme.ash)),
               ],
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               _StatusLine(
                 status: status,
                 comingSoon: app.comingSoon,
@@ -365,7 +365,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
               ),
               if (app.requiresPhone != null && !app.comingSoon) ...[
                 const SizedBox(height: 2),
-                Text(app.requiresPhone!, style: DashText.caption(13, color: theme.ash)),
+                Text(app.requiresPhone!, style: DashText.caption(16, color: theme.ash)),
               ],
               const Spacer(),
               SizedBox(
@@ -385,7 +385,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                         : _ActionButton(
                             status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -408,11 +408,11 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (comingSoon) return Text('Coming soon', style: DashText.caption(14, color: DashColors.ash));
-    if (unverified) return Text('Unverified', style: DashText.caption(14, color: DashColors.warning));
+    if (comingSoon) return Text('Coming soon', style: DashText.caption(16, color: DashColors.ash));
+    if (unverified) return Text('Unverified', style: DashText.caption(16, color: DashColors.warning));
     if (shield case final running?) {
       return Text(running ? 'Blocking updates' : 'Not blocking',
-          key: const ValueKey('shield-tile-status'), style: DashText.caption(14, color: running ? DashColors.eco : DashColors.warning));
+          key: const ValueKey('shield-tile-status'), style: DashText.caption(16, color: running ? DashColors.eco : DashColors.warning));
     }
     final (label, color) = switch (status) {
       AppStatus.notInstalled => ('Not installed', DashColors.ash),
@@ -423,7 +423,7 @@ class _StatusLine extends StatelessWidget {
       AppStatus.installed => ('Installed', DashColors.eco),
       AppStatus.updateAvailable => (newerVersion == null ? 'Update available' : 'Update: $newerVersion', DashColors.warning),
     };
-    return Text(label, style: DashText.caption(14, color: color));
+    return Text(label, style: DashText.caption(16, color: color));
   }
 }
 

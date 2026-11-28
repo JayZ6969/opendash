@@ -140,8 +140,8 @@ class TempTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(reading.label, style: DashText.caption(13, color: Colors.white.withValues(alpha: 0.7)))),
-              if (info != null) Text('ⓘ', style: DashText.caption(13, color: Colors.white.withValues(alpha: 0.5))),
+              Expanded(child: Text(reading.label, style: DashText.caption(16, color: Colors.white.withValues(alpha: 0.7)))),
+              if (info != null) Text('ⓘ', style: DashText.caption(16, color: Colors.white.withValues(alpha: 0.5))),
             ],
           ),
           const Spacer(),
@@ -151,7 +151,7 @@ class TempTile extends StatelessWidget {
             children: [
               Text(t == null ? '—' : toDisplayTemp(t.round(), useFahrenheit).toString(), style: DashText.value(26, color: Colors.white)),
               const SizedBox(width: 3),
-              Text(tempUnit(useFahrenheit), style: DashText.caption(13, color: Colors.white.withValues(alpha: 0.7))),
+              Text(tempUnit(useFahrenheit), style: DashText.caption(16, color: Colors.white.withValues(alpha: 0.7))),
             ],
           ),
         ],
@@ -171,7 +171,7 @@ class _Legend extends StatelessWidget {
       width: width,
       child: Row(
         children: [
-          Text('${toDisplayTemp(tempStops.first.$1.round(), useFahrenheit)}°', style: DashText.caption(13)),
+          Text('${toDisplayTemp(tempStops.first.$1.round(), useFahrenheit)}°', style: DashText.caption(16)),
           const SizedBox(width: 8),
           Expanded(
             child: Container(
@@ -183,7 +183,7 @@ class _Legend extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text('${toDisplayTemp(tempStops.last.$1.round(), useFahrenheit)}°', style: DashText.caption(13)),
+          Text('${toDisplayTemp(tempStops.last.$1.round(), useFahrenheit)}°', style: DashText.caption(16)),
         ],
       ),
     );

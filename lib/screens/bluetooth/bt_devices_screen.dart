@@ -98,7 +98,7 @@ class _Body extends ConsumerWidget {
                               Text(
                                 'To pair, open Bluetooth on your phone and choose the scooter. '
                                 'The pairing code will appear here.',
-                                style: DashText.caption(16),
+                                style: DashText.caption(18),
                               ),
                             ],
                             const SettingsDivider(),
