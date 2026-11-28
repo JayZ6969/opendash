@@ -2350,8 +2350,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
 
   /// How long a save waits for `BOOL_CUSTOM_RIDE_MODE_RESPONSE`. The stock
-  /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s.
-  static const customRideAnswerWithin = Duration(seconds: 10);
+  /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s. 2026-11-28,
+  /// the first save from OpenDash (Gen 1 on 5.0.2, power 60 to 70): the
+  /// answer, true, came 8.9 s after the send, and the range the scooter
+  /// gives for the mode moved with it. The 10 s this was set to before
+  /// any scooter had answered would have called the next slow one silent.
+  static const customRideAnswerWithin = Duration(seconds: 30);
 
   Completer<bool>? _customRideAnswer;
 

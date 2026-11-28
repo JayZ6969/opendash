@@ -225,6 +225,24 @@ void main() {
       });
     });
 
+    // 2026-11-28, Gen 1 on 5.0.2: the scooter said yes 8.9 s after the save.
+    test('an answer that takes nine seconds is still the answer', () {
+      fakeAsync((async) {
+        final s = _Scooter(async, software: gen1);
+        bool? result = false;
+        var done = false;
+        s.notifier.saveCustomRide(topSpeedKmh: 60, powerPercent: 70, throttle: 2, regen: 1).then((r) {
+          result = r;
+          done = true;
+        });
+        s.stream(const Duration(seconds: 9));
+        expect(done, isFalse);
+        s.notifier.onEvent({'CUSTOM_RIDE_POWER_TORQUE': 70, 'BOOL_CUSTOM_RIDE_MODE_RESPONSE': true});
+        async.flushMicrotasks();
+        expect(result, isTrue);
+      });
+    });
+
     test('a refusal is a refusal, and silence is said to be silence', () {
       fakeAsync((async) {
         final s = _Scooter(async, software: gen1);
