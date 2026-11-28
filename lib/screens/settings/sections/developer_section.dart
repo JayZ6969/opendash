@@ -177,14 +177,6 @@ class _RecoveryPanel extends ConsumerWidget {
           onTap: panel.askRestartStock,
         ),
         _RecoveryCard(
-          id: 'density',
-          title: 'Reset display density',
-          caption: 'Removes a density override set over adb. The screen redraws.',
-          action: 'Reset',
-          enabled: !riding,
-          onTap: panel.resetDensity,
-        ),
-        _RecoveryCard(
           id: 'stop-stock',
           title: 'Stop stock dashboard',
           caption: 'Force-stops the Ola dashboard if it is still running behind OpenDash.',

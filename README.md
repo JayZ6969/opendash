@@ -201,13 +201,12 @@ cd opendash
 bash scripts/install.sh <scooter-ip> <folder-with-the-apk>
 ```
 
-The script installs the newest OpenDash APK in that folder, puts back the scooter's own display density, turns off the screensaver, makes OpenDash the home screen and starts it. Pass `--no-home` to install without making it the home screen.
+The script installs the newest OpenDash APK in that folder, turns off the screensaver, makes OpenDash the home screen and starts it. Pass `--no-home` to install without making it the home screen.
 
 <details>
 <summary>Installing by hand, without the script</summary>
 
 ```bash
-adb -s <scooter-ip>:5555 shell wm density reset
 adb -s <scooter-ip>:5555 shell settings put secure screensaver_enabled 0
 adb -s <scooter-ip>:5555 install -r -g opendash-<version>.apk
 adb -s <scooter-ip>:5555 shell cmd package set-home-activity in.abhijithvijayan.opendash/.MainActivity

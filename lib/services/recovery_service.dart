@@ -124,13 +124,6 @@ class RecoveryService {
         name: 'wake_and_disable_screensaver',
       );
 
-  /// Drops a `wm density` override (the deploy script sets 160), for when
-  /// one leaves the stock dashboard or another app laid out wrong.
-  Future<bool> resetDisplayDensity() => _run(
-        const ['wm density reset'],
-        name: 'reset_display_density',
-      );
-
   /// Reboots the head unit only (HVSM's `rebootSOM` path), for the
   /// Recovery panel; Restart scooter uses the HHMIS command. The
   /// intent is logged and flushed first: the reboot can cut the log write.

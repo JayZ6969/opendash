@@ -109,7 +109,6 @@ void main() {
   final actions = <String, (Future<bool> Function(RecoveryService), List<String>)>{
     'wake_and_disable_screensaver': ((s) => s.wakeAndDisableScreensaver(), [wake, screensaverOff]),
     'restart_stock_dashboard': ((s) => s.restartStockDashboard(), [forceStop, start]),
-    'reset_display_density': ((s) => s.resetDisplayDensity(), ['wm density reset']),
   };
 
   for (final MapEntry(key: name, value: (call, commands)) in actions.entries) {
@@ -157,9 +156,8 @@ void main() {
     await svc.launchStockDashboard();
     await svc.restartStockDashboard();
     await svc.wakeAndDisableScreensaver();
-    await svc.resetDisplayDensity();
     await svc.rebootHeadUnit(from: 'test');
-    expect(fake.executed.toSet(), {forceStop, start, wake, screensaverOff, 'wm density reset', 'reboot'});
+    expect(fake.executed.toSet(), {forceStop, start, wake, screensaverOff, 'reboot'});
     expect(fake.executed.any((c) => c.startsWith('pm ')), isFalse);
   });
 
