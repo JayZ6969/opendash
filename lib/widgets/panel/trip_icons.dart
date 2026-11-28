@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-enum TripGlyph { route, topSpeed, average, regen, energy }
+enum TripGlyph { route, topSpeed, average, energy, regen, efficiency }
 
 /// Drawn glyphs for the trip stats rows, so the widget panel carries no
 /// Material icons.
@@ -28,6 +28,24 @@ class _TripGlyphPainter extends CustomPainter {
     ..strokeWidth = 2.2
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
+
+  Path _bolt(double w, double h) => Path()
+    ..moveTo(w * 0.58, h * 0.06)
+    ..lineTo(w * 0.24, h * 0.56)
+    ..lineTo(w * 0.5, h * 0.56)
+    ..lineTo(w * 0.42, h * 0.94)
+    ..lineTo(w * 0.78, h * 0.42)
+    ..lineTo(w * 0.52, h * 0.42)
+    ..close();
+
+  void _scaled(Canvas c, Offset about, double scale, VoidCallback draw) {
+    c.save();
+    c.translate(about.dx, about.dy);
+    c.scale(scale);
+    c.translate(-about.dx, -about.dy);
+    draw();
+    c.restore();
+  }
 
   @override
   void paint(Canvas c, Size s) {
@@ -58,17 +76,29 @@ class _TripGlyphPainter extends CustomPainter {
           ..lineTo(w * 0.92, h * 0.26);
         c.drawPath(path, _stroke);
         c.drawLine(Offset(w * 0.08, h * 0.88), Offset(w * 0.92, h * 0.88), _stroke..strokeWidth = 1.6);
-      case TripGlyph.regen:
       case TripGlyph.energy:
-        final bolt = Path()
-          ..moveTo(w * 0.58, h * 0.06)
-          ..lineTo(w * 0.24, h * 0.56)
-          ..lineTo(w * 0.5, h * 0.56)
-          ..lineTo(w * 0.42, h * 0.94)
-          ..lineTo(w * 0.78, h * 0.42)
-          ..lineTo(w * 0.52, h * 0.42)
-          ..close();
-        c.drawPath(bolt, Paint()..color = color);
+        c.drawPath(_bolt(w, h), Paint()..color = color);
+      case TripGlyph.regen:
+        // A bolt inside an arrow that comes back round: charge returned.
+        const start = -math.pi * 0.3, sweep = math.pi * 1.5;
+        final centre = Offset(w / 2, h / 2);
+        final r = w * 0.43;
+        final ring = _stroke..strokeWidth = 1.8;
+        c.drawArc(Rect.fromCircle(center: centre, radius: r), start, sweep, false, ring);
+        const end = start + sweep;
+        final tip = centre + Offset(math.cos(end), math.sin(end)) * r;
+        for (final turn in [0.55, -0.55]) {
+          final back = end - math.pi / 2 + turn;
+          c.drawLine(tip, tip + Offset(math.cos(back), math.sin(back)) * (w * 0.24), ring);
+        }
+        _scaled(c, centre, 0.62, () => c.drawPath(_bolt(w, h), Paint()..color = color));
+      case TripGlyph.efficiency:
+        // A bolt over a measured stretch of road: energy per distance.
+        _scaled(c, Offset(w / 2, 0), 0.74, () => c.drawPath(_bolt(w, h), Paint()..color = color));
+        final road = _stroke..strokeWidth = 1.8;
+        c.drawLine(Offset(w * 0.1, h * 0.9), Offset(w * 0.9, h * 0.9), road);
+        c.drawLine(Offset(w * 0.1, h * 0.78), Offset(w * 0.1, h * 0.9), road);
+        c.drawLine(Offset(w * 0.9, h * 0.78), Offset(w * 0.9, h * 0.9), road);
     }
   }
 

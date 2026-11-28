@@ -92,7 +92,7 @@ class TripStatsPage extends ConsumerWidget {
           v.normalDistance,
           v.sportDistance,
           v.hyperDistance,
-          v.regenEnergy,
+          v.regenRangeKm,
           v.customRide,
         ),
       ),
@@ -113,7 +113,7 @@ class TripStatsPage extends ConsumerWidget {
       normalDistance: v.$5,
       sportDistance: v.$6,
       hyperDistance: v.$7,
-      regenEnergy: v.$8,
+      regenRangeKm: v.$8,
       energyUsed: energyUsed,
       customRide: v.$9,
     );
@@ -125,41 +125,37 @@ class TripStatsPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('Today', style: DashText.caption(18)),
+          Text('This ride', style: DashText.caption(18)),
           const SizedBox(height: 6),
           _StatRow(
             key: const ValueKey('trip-this-ride'),
             glyph: TripGlyph.route,
             value: toDisplayDistanceD(rideDistanceKm, useMiles),
             decimals: 1,
-            unit: '${distanceUnit(useMiles)} this ride',
+            unit: distanceUnit(useMiles),
           ),
+          const SizedBox(height: 14),
+          Text('Today', style: DashText.caption(18)),
           const SizedBox(height: 6),
           _StatRow(
+            key: const ValueKey('trip-today-km'),
             glyph: TripGlyph.route,
             value: toDisplayDistance(data.dailyDistance, useMiles).toDouble(),
             unit: distanceUnit(useMiles),
           ),
           const SizedBox(height: 6),
           _StatRow(
+            key: const ValueKey('trip-top'),
             glyph: TripGlyph.topSpeed,
             value: toDisplayDistance(data.dailyTopSpeed, useMiles).toDouble(),
             unit: '${speedUnit(useMiles)} top',
           ),
           const SizedBox(height: 6),
           _StatRow(
+            key: const ValueKey('trip-avg'),
             glyph: TripGlyph.average,
             value: toDisplayDistance(data.dailyAvgSpeed, useMiles).toDouble(),
             unit: '${speedUnit(useMiles)} avg',
-          ),
-          const SizedBox(height: 6),
-          _StatRow(
-            key: const ValueKey('trip-regen'),
-            glyph: TripGlyph.regen,
-            iconColor: DashColors.eco,
-            value: data.regenEnergy,
-            decimals: 2,
-            unit: 'kWh regen',
           ),
           const SizedBox(height: 6),
           _StatRow(
@@ -169,13 +165,22 @@ class TripStatsPage extends ConsumerWidget {
             decimals: 2,
             unit: 'kWh used',
           ),
+          const SizedBox(height: 6),
+          _StatRow(
+            key: const ValueKey('trip-regen'),
+            glyph: TripGlyph.regen,
+            iconColor: DashColors.eco,
+            value: toDisplayDistanceD(data.regenRangeKm, useMiles),
+            decimals: 1,
+            unit: '${distanceUnit(useMiles)} regen',
+          ),
           if (efficiency > 0) ...[
             const SizedBox(height: 6),
             _StatRow(
               key: const ValueKey('efficiency'),
-              glyph: TripGlyph.energy,
+              glyph: TripGlyph.efficiency,
               value: useMiles ? efficiency * kmPerMile : efficiency,
-              unit: 'Wh/${distanceUnit(useMiles)} this ride',
+              unit: 'Wh/${distanceUnit(useMiles)}',
             ),
           ],
           const SizedBox(height: 14),
@@ -211,7 +216,7 @@ class TripStatsPage extends ConsumerWidget {
                   SizedBox(
                     width: 72,
                     child: Text(
-                      '${groupThousands(toDisplayDistanceD(bar.km, useMiles).round())} ${distanceUnit(useMiles)}',
+                      '${_modeDistance(toDisplayDistanceD(bar.km, useMiles))} ${distanceUnit(useMiles)}',
                       style: DashText.caption(18, color: DashColors.bone),
                       textAlign: TextAlign.right,
                       maxLines: 1,
@@ -226,6 +231,11 @@ class TripStatsPage extends ConsumerWidget {
     );
   }
 }
+
+/// One decimal under 10, as stock draws every mode: whole numbers read a
+/// 0.2 km hop as nothing.
+String _modeDistance(double d) =>
+    d < 9.95 ? d.toStringAsFixed(1) : groupThousands(d.round());
 
 class _StatRow extends StatelessWidget {
   const _StatRow({

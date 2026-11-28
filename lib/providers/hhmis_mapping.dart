@@ -632,7 +632,7 @@ VehicleData _applyOne(
       return n == null ? v : v.copyWith(rideEfficiency: n);
     case 'STR_REGEN_GENERATED_DURING_THE_DAY':
       final n = _num(raw);
-      return n == null ? v : v.copyWith(regenEnergy: n);
+      return n == null ? v : v.copyWith(regenRangeKm: n);
     case 'INT_VEHICLE_VOLUME':
     case '_volume':
       final i = _int(raw);

@@ -199,7 +199,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    testWidgets('this ride\'s Wh/km is on the trip page, not the battery page, and hides at zero', (tester) async {
+    testWidgets('today\'s Wh/km is on the trip page, not the battery page, and hides at zero', (tester) async {
       await pumpApp(tester);
       v().setEfficiency(30);
       await settle(tester);
@@ -208,7 +208,7 @@ void main() {
       await settle(tester);
       expect(k('efficiency'), findsOneWidget);
       expect(find.descendant(of: k('efficiency'), matching: find.text('30')), findsOneWidget);
-      expect(find.text('Wh/km this ride'), findsOneWidget);
+      expect(find.text('Wh/km'), findsOneWidget);
       v().setEfficiency(0);
       await settle(tester);
       expect(k('efficiency'), findsNothing);

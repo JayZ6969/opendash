@@ -217,7 +217,7 @@ final readoutGroups = <(String, List<_Readout>)>[
   ('Battery', [
     _Readout('Battery SoC', '%', (v) => v.socKnown ? v.batterySoc : '—'),
     _Readout('Battery Temp', '°C', (v) => v.batteryTempKnown ? v.batteryTemp : '—'),
-    _Readout('Regen Energy', 'kWh', (v) => v.regenEnergy, decimals: 2),
+    _Readout('Regen Range', 'km', (v) => v.regenRangeKm, decimals: 1),
     _Readout('Range', 'km', (v) => v.rangeKnown ? v.range : '—'),
   ]),
   ('Vehicle', [

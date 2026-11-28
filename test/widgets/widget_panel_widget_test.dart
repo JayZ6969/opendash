@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/panel/rpm_gauge.dart';
+import 'package:opendash/widgets/panel/trip_icons.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
 
 void main() {
@@ -56,6 +57,75 @@ void main() {
     expect(tester.widget<RpmGauge>(find.byType(RpmGauge)).rpm, 3100);
   });
 
+  // 2026-11-28: the scooter's "range regenerated today" (4.9 km, as the Ola
+  // app showed it) was drawn as "kWh regen" beside "kWh used".
+  testWidgets('the trip page says which figures are this ride and which are today', (tester) async {
+    await pumpApp(tester);
+    container.read(widgetPageProvider.notifier).set(2);
+    container.read(vehicleProvider.notifier).state = container
+        .read(vehicleProvider)
+        .copyWith(
+          rideDistanceKm: 12.3,
+          dailyDistance: 18,
+          regenRangeKm: 4.94,
+          rideEfficiency: 30,
+          ecoDistance: 0.2,
+          normalDistance: 1.1,
+          sportDistance: 9.96,
+          hyperDistance: 12.6,
+        );
+    await settle(tester);
+
+    final order = [
+      find.text('This ride'),
+      k('trip-this-ride'),
+      find.text('Today'),
+      k('trip-today-km'),
+      k('trip-top'),
+      k('trip-avg'),
+      k('trip-energy'),
+      k('trip-regen'),
+      k('efficiency'),
+      find.text('By mode'),
+      k('mode-bar-eco'),
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(
+        tester.getRect(order[i]).top,
+        greaterThanOrEqualTo(tester.getRect(order[i - 1]).bottom),
+        reason: 'item $i sits under item ${i - 1}',
+      );
+    }
+    String unit(String id) => tester
+        .widgetList<Text>(find.descendant(of: k(id), matching: find.byType(Text)))
+        .last
+        .data!;
+    expect(unit('trip-this-ride'), 'km');
+    expect(unit('trip-today-km'), 'km');
+    expect(unit('trip-regen'), 'km regen');
+    expect(unit('efficiency'), 'Wh/km');
+    expect(
+      find.descendant(of: k('trip-regen'), matching: find.text('4.9')),
+      findsOneWidget,
+    );
+    TripGlyph glyph(String id) => tester
+        .widget<TripStatIcon>(
+          find.descendant(of: k(id), matching: find.byType(TripStatIcon)),
+        )
+        .glyph;
+    expect(
+      {glyph('trip-energy'), glyph('trip-regen'), glyph('efficiency')}.length,
+      3,
+      reason: 'used, regenerated and Wh/km each have a glyph of their own',
+    );
+
+    String modeKm(String mode) => unit('mode-bar-$mode');
+    expect(modeKm('eco'), '0.2 km');
+    expect(modeKm('normal'), '1.1 km');
+    expect(modeKm('sport'), '10 km');
+    expect(modeKm('hyper'), '13 km');
+  });
+
   testWidgets('widget pages wrap in both directions', (tester) async {
     await pumpApp(tester);
     expect(find.byType(WidgetPanel), findsOneWidget);
@@ -96,7 +166,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('By mode'), findsOneWidget);
-    expect(find.text('kWh regen'), findsOneWidget);
+    expect(find.text('km regen'), findsOneWidget);
     expect(k('mode-bar-hyper'), findsOneWidget);
 
     await swipeLeft(tester);

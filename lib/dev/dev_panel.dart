@@ -507,8 +507,8 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             ),
             Row(
               children: [
-                Expanded(child: Text('Regen energy', style: DashText.caption(18, color: _dark.bone))),
-                Text('${v.regenEnergy.toStringAsFixed(2)} kWh', style: DashText.value(18, color: _dark.bone)),
+                Expanded(child: Text('Regen range', style: DashText.caption(18, color: _dark.bone))),
+                Text('${v.regenRangeKm.toStringAsFixed(1)} km', style: DashText.value(18, color: _dark.bone)),
               ],
             ),
             const SizedBox(height: 8),

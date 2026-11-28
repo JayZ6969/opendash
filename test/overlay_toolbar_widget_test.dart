@@ -175,7 +175,7 @@ void main() {
       await pumpApp(tester);
       await swipeLeft(tester);
       await swipeLeft(tester);
-      expectCentered(tester, find.text('Today'), k('mode-bar-hyper'));
+      expectCentered(tester, find.text('This ride'), k('mode-bar-hyper'));
     });
   });
 

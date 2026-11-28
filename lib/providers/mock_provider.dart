@@ -1524,7 +1524,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         turnRight: turnRight,
         sideStand: sideStand,
         vehicleState: _stateFor(speedInt),
-        regenEnergy: state.regenEnergy + (power < 0 ? -power * dt / 3600 : 0),
+        regenRangeKm: state.regenRangeKm + (power < 0 && _demoEfficiency > 0 ? -power * dt / 3.6 / _demoEfficiency : 0),
         motorTemp: _demoMotorTemp.round(),
         batteryTemp: _demoBatteryTemp.round(),
         rideEfficiency: double.parse(_demoEfficiency.toStringAsFixed(1)),
