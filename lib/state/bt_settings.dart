@@ -450,9 +450,17 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
 /// The head unit: state from the adapter (`BluetoothBridge.kt`), commands
 /// through HSSS `IBluetoothSettings` and, for the calls setting, HPMS.
 /// Read-only, and saying so, until HSSS is bound, has answered the probe
-/// and holds our callbacks.
+/// and holds our callbacks, and while Android withholds Bluetooth from
+/// OpenDash.
 class HsssBtSettingsNotifier extends BtSettingsNotifier {
   static const notBound = "The scooter's Bluetooth service is not answering. Bluetooth is read-only";
+
+  /// Android 12 and later (the Gen 3 head unit): paired phones, names and
+  /// pairing events are the rider's to allow. An adb install allows them;
+  /// an update through Android's installer does not.
+  static const noAccess = 'Android has not given OpenDash access to Bluetooth. Bluetooth is read-only';
+  static const accessDenied = 'OpenDash was not given access to Bluetooth. Install it again from the companion app to allow it. '
+      'Bluetooth is read-only';
 
   /// How long after coming back to the front HSSS's receivers are
   /// registered again: stock's `onStop`, which unregisters them, runs after
@@ -471,6 +479,11 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   StreamSubscription<dynamic>? _sub;
   Timer? _reRegister;
   bool _ready = false;
+  bool _noAccess = false;
+  bool _accessDenied = false;
+  bool _asking = false;
+  bool _askDismissed = false;
+  bool _askedFromScreen = false;
   bool _adapterOn = false;
   bool _callsKnown = false;
   bool _skipPairFail = false;
@@ -487,6 +500,10 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
       _reRegister?.cancel();
     });
     watchSafety();
+    onRidingLockout(ref, _dismissAsk);
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) _dismissAsk();
+    });
     _sub = _bridge.events().listen(_onEvent, onError: (Object e) => logEvent('bt', 'channel_error', {'error': e.toString()}));
     final vehicle = ref.read(vehicleProvider.notifier);
     vehicle.phoneCallsHandler = _vehicleCalls;
@@ -517,9 +534,11 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     if (caller is Map) _callerName(caller['state'], caller['name']);
   }
 
+  String? get _readOnly => _noAccess ? (_accessDenied ? accessDenied : noAccess) : (_ready ? null : notBound);
+
   void _onUnbound() {
     _ready = false;
-    state = state.copyWith(readOnly: notBound);
+    state = state.copyWith(readOnly: _readOnly);
   }
 
   Future<void> _onBound() async {
@@ -527,7 +546,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     if (!answered) return;
     final ok = await _register();
     _ready = ok;
-    state = state.copyWith(readOnly: ok ? null : notBound);
+    state = state.copyWith(readOnly: _readOnly);
     if (ok) _afterAdapterChange();
     if (ok) _ensureProfiles('bound');
   }
@@ -647,11 +666,20 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
 
   void _applyAdapter(Map<Object?, Object?> a) {
     final before = state.connected?.address;
+    final noAccess = a['permission'] == false;
+    final granted = _noAccess && !noAccess;
+    if (noAccess != _noAccess) {
+      _noAccess = noAccess;
+      if (granted) _accessDenied = false;
+      logEvent('bt', 'access', {'granted': granted});
+    }
     _adapterOn = a['enabled'] == true;
     final scan = a['scanMode'] is int ? a['scanMode'] as int : HsssBluetooth.scanNone;
     final raw = a['devices'];
     state = state.copyWith(
-      on: _adapterOn && scan != HsssBluetooth.scanNone,
+      readOnly: _readOnly,
+      // Without access the scan mode cannot be read: not shown as off.
+      on: _adapterOn && (noAccess || scan != HsssBluetooth.scanNone),
       visible: _adapterOn && scan == HsssBluetooth.scanDiscoverable,
       name: a['name'] is String ? a['name'] as String : '',
       phones: [
@@ -664,6 +692,45 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     final now = state.connected?.address;
     if (now != null && now != before) _onPhoneConnected(now);
     _afterAdapterChange();
+    if (granted && _askedFromScreen) super.screenOpened();
+    if (granted) _askedFromScreen = false;
+  }
+
+  @override
+  void screenOpened() {
+    if (_noAccess) {
+      _askAccess();
+    } else {
+      super.screenOpened();
+    }
+  }
+
+  /// Android's own dialog, another app's window over the dashboard: only
+  /// from the Bluetooth screen, unlocked and stopped, and taken down again
+  /// if the scooter moves or locks under it. Android stops showing it after
+  /// two refusals and answers "no" itself.
+  Future<void> _askAccess() async {
+    if (_asking || ref.read(vehicleProvider).locked || ref.read(ridingLockoutProvider) || !ref.read(ownScreenVisibleProvider)) return;
+    _asking = true;
+    _askDismissed = false;
+    _askedFromScreen = true;
+    final granted = await _native('requestAccess');
+    _asking = false;
+    if (!ref.mounted) return;
+    logEvent('bt', 'access_ask', {'granted': granted, 'dismissed': _askDismissed});
+    if (granted) {
+      _native('refresh');
+    } else if (!_askDismissed) {
+      _accessDenied = true;
+      state = state.copyWith(readOnly: _readOnly);
+    }
+  }
+
+  void _dismissAsk() {
+    if (!_asking || _askDismissed) return;
+    _askDismissed = true;
+    _askedFromScreen = false;
+    _native('dismissAccess');
   }
 
   /// Switching Bluetooth on from a stopped adapter takes two steps: the

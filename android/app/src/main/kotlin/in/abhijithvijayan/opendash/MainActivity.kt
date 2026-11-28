@@ -1,8 +1,11 @@
 package `in`.abhijithvijayan.opendash
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -18,6 +21,40 @@ class MainActivity : FlutterActivity() {
         /// greeting, two of every toast, and an island fed "Data not live"
         /// and a lock countdown by a dashboard that had lost the vehicle.
         private var current: java.lang.ref.WeakReference<MainActivity>? = null
+
+        private const val REQUEST_BLUETOOTH = 0xB7
+    }
+
+    private var bluetoothAccessAsked: ((Boolean) -> Unit)? = null
+
+    /// Android's permission dialog for Bluetooth (Android 12 and later).
+    /// When to ask is Dart's (`HsssBtSettingsNotifier._askAccess`): the
+    /// dialog is another app's window over the dashboard.
+    fun requestBluetoothAccess(done: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 31) return done(true)
+        bluetoothAccessAsked?.invoke(false)
+        bluetoothAccessAsked = done
+        requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), REQUEST_BLUETOOTH)
+    }
+
+    /// The dialog sits above this activity in its task: asking for the
+    /// activity again, cleared to the top, ends it unanswered.
+    fun dismissBluetoothAccess() {
+        if (bluetoothAccessAsked == null) return
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_BLUETOOTH) return
+        val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        Analytics.log("bt", "access_result", mapOf("granted" to granted, "answered" to grantResults.isNotEmpty()))
+        if (granted) {
+            vehicle?.refreshBluetooth("access")
+            media?.refresh()
+        }
+        bluetoothAccessAsked?.invoke(granted)
+        bluetoothAccessAsked = null
     }
 
     private var retired = false
@@ -95,7 +132,7 @@ class MainActivity : FlutterActivity() {
         val channel = VehicleChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         vehicle = channel
         media = MediaBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, channel::bluetoothWitness)
-        bluetooth = BluetoothBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        bluetooth = BluetoothBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, this)
         DashIsland.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 

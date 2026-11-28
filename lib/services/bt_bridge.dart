@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (`{method, data}` → reply bytes, the method by its stock name),
 /// `hsssRegisterCallbacks`, `hsssRegisterReceivers`, `profileUpdateInt`
 /// (`{cmd, value}`, the value by its `ProfileManagerCmd` name),
-/// `removeBond` (address), `refresh`.
+/// `removeBond` (address), `refresh`, and for Android 12 and later
+/// `requestAccess` (Android's Bluetooth permission dialog → granted) and
+/// `dismissAccess`. A `state` with `permission: false` is one Android
+/// would not let the bridge read.
 class BtBridge {
   const BtBridge();
 
