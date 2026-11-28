@@ -37,6 +37,7 @@ const regions = [
   'dot-1',
   'dot-2',
   'ctl-handle',
+  'battery-ring',
   'nav-close',
   'nav-totals',
   'trip-reset',
@@ -148,7 +149,7 @@ void main() {
         expect(tester.takeException(), isNull);
         // The open control panel lies over the widget panel on purpose.
         final open = d.container.read(controlPanelOpenProvider);
-        expect(d.overlaps(open ? regions.where((r) => !r.startsWith('dot-') && !r.startsWith('range')) : regions), isEmpty);
+        expect(d.overlaps(open ? regions.where((r) => !r.startsWith('dot-') && !r.startsWith('range') && r != 'battery-ring') : regions), isEmpty);
         expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);
         expect(d.textUnder(DashType.floor), isEmpty);
         for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
