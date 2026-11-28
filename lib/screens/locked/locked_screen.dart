@@ -69,7 +69,15 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(vehicleProvider.select((v) => v.scooterAsleep))) return const AsleepLockView();
+    if (ref.watch(vehicleProvider.select((v) => v.scooterAsleep))) {
+      return ValueListenableBuilder<LockRest?>(
+        valueListenable: ref.read(vehicleProvider.notifier).lockRest,
+        builder: (context, rest, _) => AsleepLockView(
+          rest: rest,
+          onTouch: rest == null ? null : ref.read(vehicleProvider.notifier).keypadBack,
+        ),
+      );
+    }
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     // SOC 100 %, 180 km were shown before HHMIS
     // answered. '—' until the first real values arrive, after Continue
@@ -392,9 +400,16 @@ class _NotConnectedNote extends ConsumerWidget {
 
 /// The lock screen while the scooter sleeps ([VehicleData.scooterAsleep]).
 /// Black, as stock is: a PIN typed now would be answered "right" and unlock
-/// nothing. A touch shows how to get out for a few seconds.
+/// nothing. A touch shows how to get out for a few seconds; with [rest] set
+/// the display never went off and somebody may be standing at it, so it is
+/// said outright, a charge that has just finished is named as the reason,
+/// and a touch ([onTouch]) brings the keypad back: the rest is a reading of
+/// the power flag, and the rider may always try the passcode.
 class AsleepLockView extends StatefulWidget {
-  const AsleepLockView({super.key});
+  const AsleepLockView({super.key, this.rest, this.onTouch});
+
+  final LockRest? rest;
+  final VoidCallback? onTouch;
 
   static const hintFor = Duration(seconds: 4);
 
@@ -407,6 +422,8 @@ class _AsleepLockViewState extends State<AsleepLockView> {
   Timer? _hide;
 
   void _touch() {
+    final onTouch = widget.onTouch;
+    if (onTouch != null) return onTouch();
     if (!_hint) logEvent('ui', 'asleep_hint', {});
     setState(() => _hint = true);
     _hide?.cancel();
@@ -431,15 +448,21 @@ class _AsleepLockViewState extends State<AsleepLockView> {
         color: const Color(0xFF000000),
         child: Center(
           child: AnimatedOpacity(
-            opacity: _hint ? 0.6 : 0,
+            opacity: widget.rest != null ? 1 : _hint ? 0.6 : 0,
             duration: const Duration(milliseconds: 300),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Fixed greys: the black does not follow the theme, so neither can the text.
-                Text('The scooter is asleep', style: DashText.caption(26, color: const Color(0xFFD9D9D9))),
+                Text(
+                  widget.rest == LockRest.chargeDone ? 'Charging finished · the scooter is resting' : 'The scooter is asleep',
+                  style: DashText.caption(26, color: const Color(0xFFD9D9D9)),
+                ),
                 const SizedBox(height: 10),
-                Text('Wake it, then enter your passcode', style: DashText.caption(20, color: const Color(0xFF8A8A8A))),
+                Text(
+                  widget.onTouch == null ? 'Wake it, then enter your passcode' : 'Wake it, or touch to enter your passcode',
+                  style: DashText.caption(20, color: const Color(0xFF8A8A8A)),
+                ),
               ],
             ),
           ),

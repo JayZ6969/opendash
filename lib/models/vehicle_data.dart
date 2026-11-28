@@ -303,6 +303,11 @@ enum ChargingState {
   complete,
 }
 
+/// Why the lock screen rests with the display still on: the VCU is in
+/// standby and would act on no passcode. [chargeDone] when a charge had just
+/// finished, which is what puts a plugged-in scooter there.
+enum LockRest { standby, chargeDone }
+
 /// The charging substate HHMIS broadcasts via `INT_HMI_STATUSBAR_STATUS`
 /// (HVDP `HmiStatusBarStt`, of which HHMIS forwards only these four). Stock
 /// HHMIC reads it, so it is for the dashboard.

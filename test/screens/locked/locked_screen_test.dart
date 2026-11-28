@@ -5,12 +5,15 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/battery_health.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/screens/locked/keypad.dart';
 import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/battery_health_state.dart';
 import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/colors.dart';
+import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
 
 class _Vehicle extends VehicleNotifier {
@@ -80,6 +83,43 @@ void main() {
     await settle(tester);
     expect(k('lock-soc'), findsOneWidget);
   });
+
+  // 2026-11-28: the VCU in standby with the display still on. The keypad
+  // would take a PIN that unlocks nothing, so the rest view stands in, and
+  // says what to do without waiting for a touch.
+  for (final theme in [DashTheme.light, DashTheme.dark]) {
+    testWidgets('standby with the display on (${theme.name}): no keypad, the way out is on screen', (tester) async {
+      await pumpLocked(tester);
+      container.read(themeProvider.notifier).setTheme(theme);
+      await settle(tester);
+      v().lockRest.value = LockRest.standby;
+      v().put((d) => d.copyWith(scooterAsleep: true));
+      await settle(tester);
+      expect(k('lock-asleep'), findsOneWidget);
+      expect(find.byType(Keypad), findsNothing);
+      final title = find.text('The scooter is asleep');
+      final how = find.text('Wake it, or touch to enter your passcode');
+      expect(tester.widget<AnimatedOpacity>(find.ancestor(of: title, matching: find.byType(AnimatedOpacity))).opacity, 1);
+      for (final f in [title, how]) {
+        expect(tester.widget<Text>(f).style!.fontSize, greaterThanOrEqualTo(18));
+      }
+
+      v().lockRest.value = LockRest.chargeDone;
+      await settle(tester);
+      const done = 'Charging finished · the scooter is resting';
+      expect(find.text(done), findsOneWidget);
+      expect(how, findsOneWidget);
+      expect(tester.widget<Text>(find.text(done)).style!.fontSize, greaterThanOrEqualTo(18));
+
+      // Never a dead end: a touch brings the keypad back.
+      await tester.tap(k('lock-asleep'));
+      await settle(tester);
+      expect(k('lock-asleep'), findsNothing);
+      expect(find.byType(Keypad), findsOneWidget);
+      expect(container.read(vehicleProvider).scooterAsleep, isFalse);
+      expect(v().lockRest.value, isNull);
+    });
+  }
 
   group('lock-screen range', () {
     testWidgets('setting off: stock range, "km range"', (tester) async {

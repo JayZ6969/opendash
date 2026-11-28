@@ -95,7 +95,10 @@ class PasscodeNotifier extends Notifier<PasscodeState> {
   /// A right PIN unlocks within half a second. HHMIS also answers success
   /// when the VCU is asleep and never unlocks (about 3 s later, 2026-11-21
   /// and 2026-11-25): without this the pad stayed green and dead until a
-  /// restart, even after the scooter woke.
+  /// restart, even after the scooter woke. Where the power flag says so the
+  /// vehicle notifier calls that answer undelivered at once
+  /// ([VehicleNotifier.passcodeNotDelivered]); this is for a scooter that
+  /// does not report the flag.
   static const unlockWait = Duration(seconds: 5);
 
   Timer? _clearTimer;
@@ -240,7 +243,7 @@ class PasscodeNotifier extends Notifier<PasscodeState> {
     final (ok, remaining) = result;
     // The lock screen may have been dismissed while the vehicle was asked.
     if (state.enteredDigits.length < length) return;
-    if (remaining == VehicleNotifier.passcodeNoAnswer) {
+    if (remaining == VehicleNotifier.passcodeNoAnswer || remaining == VehicleNotifier.passcodeNotDelivered) {
       state = state.copyWith(enteredDigits: const [], lastResult: () => null);
       return;
     }
