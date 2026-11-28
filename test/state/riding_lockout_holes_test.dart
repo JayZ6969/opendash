@@ -145,14 +145,16 @@ void main() {
       });
     });
 
-    test('stays a chip on data that cannot prove a standstill', () {
-      withError((async, c, v, _) {
+    test('a dead vehicle link does not shut the way out: the chip opens and its actions work', () {
+      withError((async, c, v, platform) {
         v.stale(true);
         async.elapse(RidingLockout.grace);
         expect(c.read(errorMinimizedProvider), isTrue);
         c.read(errorMinimizedProvider.notifier).expand();
-        expect(c.read(errorMinimizedProvider), isTrue);
-        expect(toast(c), untrustedDataMessage);
+        expect(c.read(errorMinimizedProvider), isFalse);
+        c.read(appErrorProvider.notifier).launchStock();
+        async.flushMicrotasks();
+        expect(platform.launched, [stockDashboardPackage]);
       });
     });
 
