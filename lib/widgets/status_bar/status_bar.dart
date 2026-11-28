@@ -14,7 +14,6 @@ import '../../state/media_state.dart';
 import '../../state/firmware_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/riding_lockout.dart';
-import '../../state/screen_state.dart';
 import '../../state/apps_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
@@ -84,8 +83,6 @@ class StatusBar extends ConsumerWidget {
       ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange)),
     );
     final leftSwitchFailed = ref.watch(leftSwitchFailureProvider);
-    final noData = ref.watch(sessionProvider.select((s) => s.noData)) &&
-        !ref.watch(vehicleProvider.select((v) => v.hhmisConnected));
 
     return SizedBox(
       height: height,
@@ -155,10 +152,6 @@ class StatusBar extends ConsumerWidget {
                 if (leftSwitchFailed) ...[
                   const SizedBox(width: 22),
                   _Chip('left switch', icon: Icons.bolt_rounded),
-                ],
-                if (noData) ...[
-                  const SizedBox(width: 22),
-                  _Chip('No data', key: const ValueKey('status-no-data'), icon: Icons.link_off_rounded),
                 ],
                 if (errorMinimized) ...[
                   const SizedBox(width: 22),
@@ -337,7 +330,7 @@ class _CellWarningButton extends ConsumerWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip(this.label, {super.key, this.icon});
+  const _Chip(this.label, {this.icon});
   final String label;
   final IconData? icon;
 

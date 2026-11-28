@@ -294,7 +294,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'app_update',
       'Stop to update ${app.name}',
-      vouched: noDataVouched(ref),
     ))
       return;
     final platform = ref.read(platformServiceProvider);
@@ -808,7 +807,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'system_page',
       'Stop to open $name',
-      vouched: noDataVouched(ref),
     ))
       return;
     ref
@@ -853,7 +851,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'wifi_panel',
       'Stop to choose a Wi-Fi network',
-      vouched: noDataVouched(ref),
     ))
       return;
     final ok = await tracedPlatformCall(
@@ -1017,7 +1014,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
           ref.read(vehicleProvider),
           'app_launch',
           'Stop to open ${app.name}',
-          vouched: noDataVouched(ref),
         )) {
       return;
     }
