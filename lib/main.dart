@@ -62,7 +62,9 @@ import 'state/active_theme.dart';
 import 'state/theme_offer.dart';
 import 'state/whats_new.dart';
 import 'state/control_panel.dart';
-import 'themes/engine/theme_api.dart' show QuickControlsPull;
+import 'themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull;
+import 'state/strip_edge.dart';
+import 'widgets/controls/apps_swipe_zone.dart';
 import 'state/safety_watchdog.dart';
 import 'state/screen_state.dart';
 import 'widgets/controls/control_panel.dart';
@@ -520,12 +522,18 @@ class _ChromeState extends ConsumerState<_Chrome> {
   /// Stays mounted through the slide-out so the strip leaves the way it came.
   bool _toolbarMounted = false;
 
+  /// Where a pull on the strip started, for a pull from its right half.
+  double _pullFrom = 0;
+
   @override
   Widget build(BuildContext context) {
     final overlay = ref.watch(overlayToolbarVisibleProvider);
     final peek = ref.watch(statusBarPeekProvider);
     final collapsed = overlay && !peek;
     if (overlay) _toolbarMounted = true;
+    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    final bottom = ref.watch(stripAtBottomProvider);
+    final swipeUp = bottom && ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.swipeUp)));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -553,11 +561,13 @@ class _ChromeState extends ConsumerState<_Chrome> {
           child: _toolbarMounted ? const RepaintBoundary(child: OverlayToolbar()) : const SizedBox.shrink(),
         ),
         AnimatedPositioned(
+          // A move between the edges is a jump, never a slide across the dash.
+          key: ValueKey(bottom),
           duration: DashMotion.fast,
           curve: Curves.easeOut,
           left: 0,
           right: 0,
-          top: collapsed ? -StatusBar.height : 0,
+          top: bottom ? 768 - StatusBar.height : collapsed ? -StatusBar.height : 0,
           height: StatusBar.height,
           // Opaque so a peek covers the toolbar instead of blending with it.
           // A tap on the peeking bar keeps it for another three seconds.
@@ -565,16 +575,29 @@ class _ChromeState extends ConsumerState<_Chrome> {
             behavior: peek ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
             onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
             // A theme that pulls its quick controls from the top: a pull down
-            // anywhere on the strip. The strip's own cells still take taps.
-            onVerticalDragEnd: !collapsed && ref.watch(activeSkinProvider.select((t) => t.host.quickControls)) == QuickControlsPull.topPull
+            // anywhere on the strip, or on its right half. The strip's own
+            // cells still take taps.
+            onVerticalDragStart: pull == QuickControlsPull.topRightPull ? (d) => _pullFrom = d.localPosition.dx : null,
+            onVerticalDragEnd: !collapsed && !bottom && pull != QuickControlsPull.rightEdge
                 ? (d) {
+                    if (pull == QuickControlsPull.topRightPull && _pullFrom < 640) return;
                     if ((d.primaryVelocity ?? 0) > ControlPanel.swipeVelocity) {
-                      uiSwipe('ctl-pull', {'from': 'top'});
+                      uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
                       ref.read(controlPanelOpenProvider.notifier).open();
                     }
                   }
                 : null,
-            child: RepaintBoundary(child: ColoredBox(color: ref.watch(uiThemeProvider).ink, child: const StatusBar())),
+            child: RepaintBoundary(
+              child: ColoredBox(
+                color: ref.watch(uiThemeProvider).ink,
+                // At the bottom edge the swipe up into Apps starts on the
+                // strip itself; it takes only an upward drag, so the cells
+                // under it still take their taps.
+                child: swipeUp
+                    ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
+                    : StatusBar(arrows: !bottom),
+              ),
+            ),
           ),
         ),
       ],

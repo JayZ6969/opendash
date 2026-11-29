@@ -36,9 +36,13 @@ import '../../services/analytics_logger.dart';
 /// 72px strip across the top of every screen. Tell-tales on the left, clock
 /// in the centre, connectivity on the right.
 class StatusBar extends ConsumerWidget {
-  const StatusBar({super.key});
+  const StatusBar({super.key, this.arrows = true});
 
   static const height = 72.0;
+
+  /// False when the strip lies along the bottom: the turn signals stay in
+  /// the top corners ([TurnCorners]).
+  final bool arrows;
 
   // Apps and Settings sit with the connectivity icons, clear of the clock:
   // the left of the strip is the scooter's own tell-tales, which come and go.
@@ -47,9 +51,6 @@ class StatusBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final telltalesHere = ref.watch(activeSkinProvider.select((t) => t.host.telltales == TelltaleAnchor.inStatus));
-    final turnLeft = ref.watch(vehicleProvider.select((v) => v.turnLeft));
-    final turnRight = ref.watch(vehicleProvider.select((v) => v.turnRight));
-    final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
     final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
     final beamAuto = ref.watch(
@@ -92,8 +93,7 @@ class StatusBar extends ConsumerWidget {
       height: height,
       child: Stack(
         children: [
-          Positioned(left: 40, top: 16, child: TurnArrow(on: turnLeft || hazard, left: true, hazard: hazard)),
-          Positioned(right: 40, top: 16, child: TurnArrow(on: turnRight || hazard, left: false, hazard: hazard)),
+          if (arrows) const Positioned.fill(child: TurnCorners()),
           Positioned(
             left: 128,
             top: 0,
@@ -280,6 +280,34 @@ class StatusBar extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The turn signals, in the top corners of a 72 px band: in the status
+/// strip, or on their own at the top of the dashboard when the strip lies
+/// along the bottom.
+class TurnCorners extends ConsumerWidget {
+  const TurnCorners({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final turnLeft = ref.watch(vehicleProvider.select((v) => v.turnLeft));
+    final turnRight = ref.watch(vehicleProvider.select((v) => v.turnRight));
+    final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
+    return Stack(
+      children: [
+        Positioned(
+          left: 40,
+          top: 16,
+          child: TurnArrow(key: const ValueKey('turn-left'), on: turnLeft || hazard, left: true, hazard: hazard),
+        ),
+        Positioned(
+          right: 40,
+          top: 16,
+          child: TurnArrow(key: const ValueKey('turn-right'), on: turnRight || hazard, left: false, hazard: hazard),
+        ),
+      ],
     );
   }
 }

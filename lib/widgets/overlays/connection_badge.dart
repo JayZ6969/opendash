@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
 import '../../state/screen_state.dart';
+import '../../state/strip_edge.dart';
+import '../status_bar/status_bar.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
@@ -22,7 +24,8 @@ class ConnectionBadge extends ConsumerWidget {
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 22),
+          // Above a status strip at the bottom edge, not over its clock.
+          padding: EdgeInsets.only(bottom: ref.watch(stripAtBottomProvider) ? 22 + StatusBar.height : 22),
           child: AnimatedSwitcher(
             duration: DashMotion.normal,
             switchInCurve: DashMotion.valueCurve,

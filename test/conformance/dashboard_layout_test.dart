@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
@@ -10,6 +11,7 @@ import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvide
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../themes/host_test_themes.dart';
 import 'support.dart';
 
 /// What the dashboard puts on the glass, by key. Nothing in this list may
@@ -180,9 +182,21 @@ const apexTaps = {
   ...whatsNewTaps,
 };
 
+/// The host choices no registered theme uses (`test/themes/host_test_themes.dart`):
+/// Classic's parts, plus the turn signals, which a bottom strip leaves in the
+/// top corners, and the open top-right panel, which must clear the tell-tales,
+/// the strip and the banner.
+const bottomStripRegions = [...regions, 'turn-left', 'turn-right'];
+const topRightPullRegions = [...regions, 'turn-left', 'turn-right', 'ctl-surface'];
+
 /// Every registered theme has its lists here, or this test fails.
-final regionsFor = {'classic': regions, 'apex': apexRegions};
-final tapsFor = {'classic': taps, 'apex': apexTaps};
+final regionsFor = {
+  'classic': regions,
+  'apex': apexRegions,
+  'test-bottom-strip': bottomStripRegions,
+  'test-top-right-pull': topRightPullRegions,
+};
+final tapsFor = {'classic': taps, 'apex': apexTaps, 'test-bottom-strip': taps, 'test-top-right-pull': taps};
 
 typedef Scene = Future<void> Function(Dash d);
 
@@ -255,7 +269,25 @@ final scenes = <String, Scene>{
     d.vehicle.setVehicleState(VehicleState.ready);
     d.container.read(whatsNewListProvider.notifier).open(via: 'about');
   },
+  'control panel open under an alert, every tell-tale lit, turning': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setCruise(CruiseMode.standby);
+    d.vehicle.setHillHold(true);
+    d.vehicle.setApb(true);
+    d.vehicle.setRegenNotification(true);
+    d.vehicle.setBrakeWorn(true);
+    d.vehicle.setTakeMeHome(true);
+    d.vehicle.setAutoTurnOff(true);
+    d.vehicle.setTurnRight(true);
+    d.vehicle.setFault(true);
+    d.vehicle.setFaultCode('P0A1F');
+    d.container.read(controlPanelOpenProvider.notifier).open();
+  },
 };
+
+/// The themes conformance runs: every registered one, and a test theme for
+/// each host choice none of them uses yet.
+final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
   setUpAll(loadDashFonts);
@@ -267,14 +299,22 @@ void main() {
     }
   });
 
-  for (final theme in themeRegistry) {
+  for (final theme in conformanceThemes) {
     final regions = regionsFor[theme.id] ?? const <String>[];
     final taps = tapsFor[theme.id] ?? const {};
+    // The host test themes also run on a light palette: the strip and the
+    // panel are core's, drawn in whatever palette is up.
+    final palettes = theme.id.startsWith('test-') ? [theme.defaultNight, theme.defaultDay!] : [null];
+    for (final palette in palettes) {
     for (final profile in profiles) {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {
-        if (name == 'mode picker open' && theme.id == 'classic') continue;
-        testWidgets('${theme.id}: $name at ${profile.name}', (tester) async {
+        if (name == 'mode picker open' && theme.id != 'apex') continue;
+        testWidgets('${theme.id}: $name at ${profile.name}${palette == null ? '' : ' on ${palette.id}'}', (tester) async {
           final d = await Dash.boot(tester, profile, theme: theme);
+          if (palette != null) {
+            d.container.read(themeProvider.notifier).setTheme(palette.palette);
+            await d.settle();
+          }
           await scene(d);
           await d.settle();
           await tester.pump(const Duration(seconds: 2));
@@ -290,6 +330,7 @@ void main() {
           expect(
             d.overlaps(whatsNew.isNotEmpty ? whatsNew : regions.where((r) =>
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
+                !(!open && r == 'ctl-surface') &&
                 !(picker && r == 'apex-battery'))),
             isEmpty,
           );
@@ -303,6 +344,7 @@ void main() {
           }
         });
       }
+    }
     }
   }
 }

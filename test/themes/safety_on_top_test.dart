@@ -5,11 +5,17 @@ import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
 
 import '../conformance/support.dart';
+import 'host_test_themes.dart';
 
 /// Core's safety layers are drawn above every theme. With each theme: the
 /// layer is shown, and the speed under it stays readable (its centre clear,
 /// no more than a quarter of it covered).
-const speedKey = {'classic': 'speed-numeral', 'apex': 'apex-hero'};
+const speedKey = {
+  'classic': 'speed-numeral',
+  'apex': 'apex-hero',
+  'test-bottom-strip': 'speed-numeral',
+  'test-top-right-pull': 'speed-numeral',
+};
 
 void main() {
   setUpAll(loadDashFonts);
@@ -42,7 +48,7 @@ void main() {
     }
   });
 
-  for (final theme in themeRegistry) {
+  for (final theme in [...themeRegistry, ...hostTestThemes]) {
     for (final profile in profiles) {
       for (final MapEntry(key: name, value: (raise, find_)) in layers.entries) {
         testWidgets('${theme.id}: $name is shown over a ride, and the speed stays readable, at ${profile.name}', (tester) async {

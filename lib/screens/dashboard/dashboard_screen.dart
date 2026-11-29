@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/format_settings.dart';
+import '../../state/strip_edge.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -48,13 +49,17 @@ class DashboardScreen extends ConsumerWidget {
     final skin = ref.watch(activeSkinProvider);
     final palette = ref.watch(uiThemeProvider);
     final ground = skin.background(palette);
+    // With the strip at the bottom the swipe into Apps is on the strip
+    // (`main.dart`), and the top band keeps the turn signals and tell-tales.
+    final bottom = ref.watch(stripAtBottomProvider);
     return Stack(
       children: [
         // The canvas is already painted in the palette's ink.
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         Positioned.fill(child: _cluster(ref, skin, palette)),
-        if (skin.host.appsEntry.contains(AppsEntry.swipeUp)) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
+        if (skin.host.appsEntry.contains(AppsEntry.swipeUp) && !bottom) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         if (skin.host.nav == NavPlacement.bar) const NavBar(),
+        if (bottom) const Positioned(left: 0, right: 0, top: 0, height: StatusBar.height, child: RepaintBoundary(child: TurnCorners())),
         if (skin.host.telltales == TelltaleAnchor.belowStatus) Consumer(
           builder: (context, ref, _) {
             final shift =
@@ -64,8 +69,9 @@ class DashboardScreen extends ConsumerWidget {
               key: const ValueKey('telltale-strip-position'),
               duration: DashMotion.normal,
               curve: Curves.easeOutCubic,
-              left: 72,
-              top: StatusBar.height + shift,
+              // Beside the left turn signal, above the banner's band.
+              left: bottom ? 128 : 72,
+              top: bottom ? (StatusBar.height - TelltaleStrip.height) / 2 : StatusBar.height + shift,
               child: const RepaintBoundary(child: TelltaleStrip()),
             );
           },
