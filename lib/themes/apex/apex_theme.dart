@@ -113,7 +113,7 @@ class ApexTheme extends DashSkin {
         shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.sport),
         // In the open column right of the hero, under the band and above
         // the hero's caption.
-        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.sport),
+        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.sport, onCharging: true),
       );
 
   @override

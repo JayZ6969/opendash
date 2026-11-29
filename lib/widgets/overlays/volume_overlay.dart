@@ -40,10 +40,11 @@ class VolumeOverlay extends ConsumerWidget {
     // bar for it to sit on, and in the corner it looked lost: there it is
     // centred at the bottom.
     final onPage = ref.watch(overlayTitleProvider) != null;
-    // A theme's meter, on its dashboard only: a page and the charging
-    // screen keep the popup.
+    // A theme's meter, on its dashboard (and on its own charging face when
+    // it asks); pages and core's own charging screen keep the popup.
     final look = ref.watch(activeSkinProvider.select((t) => t.host.volume));
-    final dashboard = ref.watch(screenStateProvider.select((s) => s == ScreenState.parked || s == ScreenState.ready || s == ScreenState.riding));
+    final dashboard = ref.watch(screenStateProvider.select((s) =>
+        s == ScreenState.parked || s == ScreenState.ready || s == ScreenState.riding || (look.onCharging && s == ScreenState.charging)));
     final meterAt = look.style == VolumeStyle.meter && dashboard && !onPage ? look.at : null;
 
     return Stack(
