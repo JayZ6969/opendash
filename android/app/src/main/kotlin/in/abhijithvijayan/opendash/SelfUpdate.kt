@@ -23,7 +23,8 @@ import java.security.MessageDigest
 object SelfUpdate {
     const val RELEASE_FILE = "opendash-release.json"
     const val APK_FILE = "opendash-update.apk"
-    private const val NOTES_CAP = 1500
+    /// Dart picks the part for the rider (`riderNotes`); this only bounds the channel.
+    private const val NOTES_CAP = 8000
 
     /// How many of the newest releases the beta channel looks at. GitHub
     /// lists them newest first, so a full release newer than every beta is

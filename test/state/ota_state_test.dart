@@ -801,6 +801,30 @@ void main() {
     });
   });
 
+  group('riderNotes', () {
+    test('the marked part, without the markers or the rest', () {
+      expect(riderNotes('<!-- app -->\r\n- One\r\n- Two\r\n<!-- /app -->\r\n\n---\n## Detail\n- More'), '- One\n- Two');
+      expect(riderNotes('<!--app-->A<!--  /app  -->B'), 'A');
+    });
+
+    test('without markers, the text from the top, comments dropped, capped', () {
+      expect(riderNotes('Plain notes.\n<!-- for us -->\n- a'), 'Plain notes.\n\n- a');
+      final long = 'x' * (riderNotesCap + 500);
+      expect(riderNotes(long), hasLength(riderNotesCap));
+      expect(riderNotes('<!-- app -->$long<!-- /app -->'), hasLength(riderNotesCap));
+      expect(riderNotes(''), '');
+    });
+
+    test('a GitHub check keeps only the marked part', () {
+      final r = OtaRelease.fromCheck({
+        'release': jsonEncode({'version': '0.4.0', 'build': 40000, 'sha256': 'c0ffee'}),
+        'apk_url': 'https://example.invalid/a.apk',
+        'notes': 'Summary.\n<!-- app -->Short.<!-- /app -->\n## Long',
+      });
+      expect(r!.notes, 'Short.');
+    });
+  });
+
   group('sent from the phone', () {
     String copyOf(int build) => MockPlatformService.incomingCopyPathFor(build);
     const copy = '/cache/apks/opendash-incoming-130.apk';
@@ -809,12 +833,13 @@ void main() {
       String sha = 'c0ffee',
       String version = '0.3.0',
       bool manual = false,
+      String notes = 'Sent from the phone.',
     }) => jsonEncode({
       'version': version,
       'build': build,
       'apk': 'opendash-$version.apk',
       'sha256': sha,
-      'notes': 'Sent from the phone.',
+      'notes': notes,
       'published': '2026-11-30',
       if (manual) 'manual': true,
     });
@@ -825,12 +850,14 @@ void main() {
       String signer = MockPlatformService.ownSigner,
       bool manual = false,
       String version = '0.3.0',
+      String notes = 'Sent from the phone.',
     }) {
       p.incoming = sent(
         build: build,
         sha: sha,
         manual: manual,
         version: version,
+        notes: notes,
       );
       p.apkInfos[copyOf(build)] = ApkInfo(
         package: MockPlatformService.ownPackage,
@@ -893,6 +920,16 @@ void main() {
         expect((published(p)['usage'] as Map)['counted'], isTrue);
         async.elapse(const Duration(seconds: 10));
       });
+    });
+
+    test('the phone sends the whole text; the screen shows its marked part', () {
+      run(
+        before: (p) => stage(p, notes: '<!-- app -->\nShort.\n<!-- /app -->\n\n## Long\n\n- detail'),
+        (async, c, p, o, v) {
+          expect(s(c).release!.notes, 'Short.');
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
     });
 
     test(
