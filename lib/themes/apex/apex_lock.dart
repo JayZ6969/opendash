@@ -7,13 +7,14 @@ import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'apex_parts.dart';
+import 'apex_theme.dart';
 
 class ApexLockFace extends StatelessWidget {
   const ApexLockFace(this.kit, {super.key});
   final LockKit kit;
 
-  /// The orange of the slash and the tag, as the palette on screen has it.
-  static Color accentIn(DashPalette p) => p.sport;
+  /// Apex's own orange for the slash and the tag, never the SPORT accent.
+  static Color accentIn(DashPalette p) => ApexTheme.brandIn(p);
 
   @override
   Widget build(BuildContext context) {

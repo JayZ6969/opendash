@@ -152,6 +152,7 @@ void main() {
 
   clockTests();
   lastKnownTests();
+  brandTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -263,6 +264,49 @@ void lastKnownTests() {
       expect(t('apex-soc').style!.color, ash);
       expect(t('apex-range').data, '81');
       expect(t('apex-range').style!.color, ash);
+    });
+  });
+}
+
+/// H: Apex's lock, shade, Settings, volume meter and PIN slots wore the
+/// SPORT accent, so a rider's own SPORT colour recoloured them while the
+/// dash kept the brand orange.
+void brandTests() {
+  group("Apex's own orange is never the SPORT accent", () {
+    const green = Color(0xFF00FF00);
+    test('the brand role follows the palette, not a custom SPORT', () {
+      for (final s in apex.palettes) {
+        final custom = s.palette.withAccent('SPORT', green);
+        expect(PaletteRole.brand.of(custom), ApexTheme.brandIn(s.palette), reason: s.id);
+        expect(ApexTheme.brandIn(custom), ApexTheme.brandIn(s.palette), reason: s.id);
+      }
+      expect(PaletteRole.brand.of(ApexTheme.night), ApexTheme.brand);
+      expect(PaletteRole.brand.of(ApexTheme.day), ApexTheme.brandDay);
+    });
+
+    test('every Apex style that wore SPORT wears the brand', () {
+      final h = apex.host;
+      expect(h.lock.accent, PaletteRole.brand);
+      expect(h.settings.accent, PaletteRole.brand);
+      expect(h.settings.header, PaletteRole.brand);
+      expect(h.shade!.accent, PaletteRole.brand);
+      expect(h.volume.accent, PaletteRole.brand);
+    });
+
+    test('a palette without its own colour takes the live accent, else bone', () {
+      final p = classic.palettes.first.palette;
+      expect(p.brand, isNull);
+      expect(PaletteRole.brand.of(p, live: green), green);
+      expect(PaletteRole.brand.of(p), p.bone);
+    });
+
+    testWidgets('the lock face keeps the orange under a custom SPORT', (tester) async {
+      final c = await boot(tester, apex, unlock: false);
+      c.read(themeProvider.notifier).setTheme(ApexTheme.night.withAccent('SPORT', green));
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 6));
+      final tag = find.descendant(of: find.byKey(const ValueKey('lock-apex-tag')), matching: find.text('LOCKED'));
+      expect(tester.widget<Text>(tag).style!.color, ApexTheme.brand);
     });
   });
 }

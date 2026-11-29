@@ -151,7 +151,7 @@ class VolumeMeter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
     final live = ref.watch(accentProvider);
-    final accent = this.accent?.of(p) ?? live;
+    final accent = this.accent?.of(p, live: live) ?? live;
     final lit = (volume / 100 * segments).ceil().clamp(0, segments);
     void setFrom(double dy) => onLevel(((1 - dy / trackHeight) * 100).round().clamp(0, 100));
     return Container(

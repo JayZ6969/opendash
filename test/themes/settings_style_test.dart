@@ -104,7 +104,7 @@ void main() {
 
   // A role, not a colour: the light palette Apex gains gets its own orange.
   testWidgets('the style\'s colours follow the palette on screen', (tester) async {
-    DashColors.current = DashTheme.light;
+    DashColors.current = ApexTheme.day;
     var on = true;
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
@@ -114,7 +114,8 @@ void main() {
       ),
     ));
     final track = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer).first).decoration! as BoxDecoration;
-    expect(track.color, DashTheme.light.sport);
+    // Apex's own orange by day, not its SPORT accent.
+    expect(track.color, ApexTheme.brandDay);
     expect(track.borderRadius, BorderRadius.circular(4));
   });
 

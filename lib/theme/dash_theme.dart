@@ -28,6 +28,7 @@ class DashTheme {
     required this.parked,
     required this.critical,
     required this.warning,
+    this.brand,
   });
 
   final String name;
@@ -44,6 +45,11 @@ class DashTheme {
   final Color parked;
   final Color critical;
   final Color warning;
+
+  /// The theme's own colour, apart from every mode accent (`PaletteRole.brand`),
+  /// so a rider's custom SPORT accent never recolours it. Null in a palette
+  /// whose theme has none: the live accent stands in.
+  final Color? brand;
 
   static const dark = DashTheme(
     name: 'Dark',
@@ -272,6 +278,7 @@ class DashTheme {
     Color? parked,
     Color? critical,
     Color? warning,
+    Color? brand,
   }) =>
       DashTheme(
         name: name,
@@ -288,6 +295,7 @@ class DashTheme {
         parked: parked ?? this.parked,
         critical: critical ?? this.critical,
         warning: warning ?? this.warning,
+        brand: brand ?? this.brand,
       );
 
   static DashTheme lerp(DashTheme a, DashTheme b, double t) => DashTheme(
@@ -305,9 +313,10 @@ class DashTheme {
         parked: Color.lerp(a.parked, b.parked, t)!,
         critical: Color.lerp(a.critical, b.critical, t)!,
         warning: Color.lerp(a.warning, b.warning, t)!,
+        brand: a.brand == null || b.brand == null ? (t < 0.5 ? a.brand : b.brand) : Color.lerp(a.brand, b.brand, t),
       );
 
-  List<Object> get _f => [name, ink, inkLift, bone, ash, slate, eco, normal, sport, hyper, charging, parked, critical, warning];
+  List<Object?> get _f => [name, ink, inkLift, bone, ash, slate, eco, normal, sport, hyper, charging, parked, critical, warning, brand];
 
   @override
   bool operator ==(Object other) {

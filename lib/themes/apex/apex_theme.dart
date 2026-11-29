@@ -45,6 +45,7 @@ class ApexTheme extends DashSkin {
     parked: Color(0xFF8A8A8A),
     critical: Color(0xFFFF3B30),
     warning: Color(0xFFFFC53D),
+    brand: brand,
   );
 
   /// The same face by day: ink on light grey with white cells, each role
@@ -69,6 +70,7 @@ class ApexTheme extends DashSkin {
     parked: Color(0xFF6A6A6A),
     critical: Color(0xFFA80C24),
     warning: Color(0xFF7A5C00),
+    brand: brandDay,
   );
 
   /// Apex's own orange: the slash, the P, the band's upper segments. Its own
@@ -80,7 +82,8 @@ class ApexTheme extends DashSkin {
   /// that carries the titles and the P as text.
   static const brandDay = Color(0xFFA54700);
 
-  static Color brandIn(DashPalette p) => p.isLight ? brandDay : brand;
+  /// The palette's own (eased between night and day), else by its ground.
+  static Color brandIn(DashPalette p) => p.brand ?? (p.isLight ? brandDay : brand);
 
   @override
   List<PaletteSpec> get palettes => const [PaletteSpec('apex', night), PaletteSpec('apex-light', day)];
@@ -96,7 +99,7 @@ class ApexTheme extends DashSkin {
           slantedSlots: true,
           fontFamily: ApexType.family,
           faceLeft: ApexLayout.left,
-          accent: PaletteRole.sport,
+          accent: PaletteRole.brand,
           buttonRadius: 4,
           filledButtons: true,
           upperCase: true,
@@ -105,16 +108,16 @@ class ApexTheme extends DashSkin {
         settings: SettingsStyle(
           fontFamily: ApexType.family,
           upperCase: true,
-          accent: PaletteRole.sport,
-          header: PaletteRole.sport,
+          accent: PaletteRole.brand,
+          header: PaletteRole.brand,
           radius: 4,
           slanted: true,
           filled: true,
         ),
-        shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.sport),
+        shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.brand),
         // In the open column right of the hero, under the band and above
         // the hero's caption.
-        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.sport, onCharging: true),
+        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.brand, onCharging: true),
       );
 
   @override

@@ -331,9 +331,14 @@ enum PaletteRole {
   charging,
   parked,
   critical,
-  warning;
+  warning,
 
-  Color of(DashPalette p) => switch (this) {
+  /// The theme's own colour (`DashPalette.brand`), never a mode accent:
+  /// a rider's SPORT accent does not recolour it. Where the palette has
+  /// none, the live accent ([live]) or, without one, bone.
+  brand;
+
+  Color of(DashPalette p, {Color? live}) => switch (this) {
         ink => p.ink,
         inkLift => p.inkLift,
         bone => p.bone,
@@ -347,6 +352,7 @@ enum PaletteRole {
         parked => p.parked,
         critical => p.critical,
         warning => p.warning,
+        brand => p.brand ?? live ?? p.bone,
       };
 }
 
