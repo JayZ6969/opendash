@@ -57,7 +57,7 @@ class StatusBar extends ConsumerWidget {
       vehicleProvider.select((v) => v.trunkOpen && v.trunkStateKnown),
     );
     final time = ref.watch(vehicleProvider.select((v) => v.time));
-    final bars = ref.watch(vehicleProvider.select((v) => v.signalBars));
+    final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
     final btDot = ref.watch(vehicleProvider.select((v) => !v.btConnected
@@ -218,7 +218,7 @@ class StatusBar extends ConsumerWidget {
                   ),
                   const SizedBox(width: 4),
                 ],
-                SignalIcon(bars: bars),
+                SignalIcon(bars: bars, none: bars == 0),
                 const SizedBox(width: 8),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.
                 // Long-press: Settings → Connectivity.
@@ -253,11 +253,11 @@ class StatusBar extends ConsumerWidget {
                     child: Center(child: BluetoothIcon(on: bt, dot: btDot)),
                   ),
                 ),
-                // Nothing reports a GPS fix on the head
-                // unit (location permission), so no icon rather than a
+                // On the scooter only while MoveOS 5's location updates
+                // arrive (4.6.14 sends none): no icon rather than a
                 // constant "no fix".
-                if (!useAidlVehicle) GpsIcon(on: gps),
-                SizedBox(width: useAidlVehicle ? 3 : 4),
+                if (!useAidlVehicle || gps) GpsIcon(on: gps),
+                SizedBox(width: useAidlVehicle && !gps ? 3 : 4),
                 GestureDetector(
                   key: const ValueKey('status-bell'),
                   behavior: HitTestBehavior.opaque,

@@ -89,6 +89,7 @@ import 'widgets/status_bar/status_bar.dart';
 import 'theme/tokens.dart';
 import 'state/auto_brightness.dart';
 import 'state/bt_settings.dart';
+import 'state/last_known.dart';
 import 'widgets/overlays/phone_pairing_overlay.dart';
 
 const designSize = Size(1280, 768);
@@ -252,7 +253,10 @@ void _start() {
   _currentContainer = container;
   installErrorHandlers(container);
   installAnalyticsTransitions(container);
-  FrameStats(riding: () => container.read(ridingLockoutProvider)).start();
+  FrameStats(
+    moving: () => container.read(vehicleProvider).speed > 0,
+    lockout: () => container.read(ridingLockoutProvider),
+  ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
   container.read(accessProvider);
@@ -582,6 +586,8 @@ class _Root extends ConsumerWidget {
     if (useAidlVehicle) ref.listen(batteryDiagnosticsProvider, (_, _) {});
     // "kWh used" is integrated while riding, whether or not its page is up.
     if (useAidlVehicle) ref.listen(energyUsedProvider, (_, _) {});
+    // The last SoC, range and odometer are kept whichever screen is up.
+    if (useAidlVehicle) ref.listen(lastKnownProvider, (_, _) {});
     // A dialog route (the Diagnostics info cards) sits above this whole
     // stack, the lock screen and the safety overlays included.
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {

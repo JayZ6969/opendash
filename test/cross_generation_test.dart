@@ -505,12 +505,13 @@ void main() {
 
     test('an unknown string is logged by its length, never its text', () {
       run((async, b) {
-        b.events.add({'_connected': true, 'STR_LOCATION_UPDATE': '12.9716 77.5946', 'INT_BLE_CAPP_STATUS': 1});
+        // STR_LOCATION_UPDATE was the example until it was mapped.
+        b.events.add({'_connected': true, 'STR_SOME_FUTURE_KEY': '12.9716 77.5946', 'INT_BLE_CAPP_STATUS': 1});
         async.flushMicrotasks();
         final seen = {
           for (final e in AnalyticsLogger.instance.recent('hhmis', 'unknown_key_seen')) (e['data']! as Map)['key']: (e['data']! as Map)['value'],
         };
-        expect(seen['STR_LOCATION_UPDATE'], 'string(15)');
+        expect(seen['STR_SOME_FUTURE_KEY'], 'string(15)');
         expect(seen['INT_BLE_CAPP_STATUS'], 1);
       });
     });

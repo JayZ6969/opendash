@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
 import '../../state/format_settings.dart';
+import '../../state/last_known.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
@@ -21,9 +22,12 @@ class TripStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final odo = ref.watch(vehicleProvider.select((v) => v.odometer));
+    final staleOdo = ref.watch(staleOdometerProvider);
     final trip = ref.watch(vehicleProvider.select((v) => v.tripMeter));
     final media = ref.watch(vehicleProvider.select((v) => v.mediaVisible));
     final riding = ref.watch(ridingLockoutProvider);
+    // Not beside the media bar: it needs the room.
+    final hint = !riding && !media && ref.watch(tripHintProvider) && TripHint.neverReset(trip, odo);
     final theme = ref.watch(uiThemeProvider);
     final useMiles = ref.watch(useMilesProvider);
     final unit = distanceUnit(useMiles);
@@ -34,7 +38,13 @@ class TripStrip extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(width: 72),
-          _Reading(value: '${groupThousands(toDisplayDistance(odo, useMiles))} $unit', caption: 'odometer', theme: theme),
+          _Reading(
+            key: const ValueKey('odometer'),
+            value: '${groupThousands(toDisplayDistance(staleOdo ?? odo, useMiles))} $unit',
+            caption: 'odometer',
+            theme: theme,
+            stale: staleOdo != null,
+          ),
           const SizedBox(width: 56),
           _Reading(value: '${toDisplayDistanceD(trip, useMiles).toStringAsFixed(1)} $unit', caption: 'trip', theme: theme),
           if (!riding)
@@ -50,13 +60,34 @@ class TripStrip extends ConsumerWidget {
             ),
           const SizedBox(width: 24),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: AnimatedSwitcher(
-                duration: DashMotion.normal,
-                child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
-              ),
-            ),
+            child: hint
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: GestureDetector(
+                      key: const ValueKey('trip-hint'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: ref.read(tripHintProvider.notifier).tap,
+                      child: SizedBox(
+                        height: height,
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            'Trip has never been reset',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashText.caption(20, color: theme.ash),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: AnimatedSwitcher(
+                      duration: DashMotion.normal,
+                      child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
+                    ),
+                  ),
           ),
           const SizedBox(width: 72),
         ],
@@ -66,10 +97,13 @@ class TripStrip extends ConsumerWidget {
 }
 
 class _Reading extends StatelessWidget {
-  const _Reading({required this.value, required this.caption, required this.theme});
+  const _Reading({super.key, required this.value, required this.caption, required this.theme, this.stale = false});
   final String value;
   final String caption;
   final DashTheme theme;
+
+  /// The last value seen, not a live one: dimmed.
+  final bool stale;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +111,7 @@ class _Reading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(value, style: DashText.value(30, color: theme.bone)),
+        Text(value, style: DashText.value(30, color: stale ? theme.ash : theme.bone)),
         const SizedBox(width: 10),
         Text(caption, style: DashText.caption(20, color: theme.ash)),
       ],

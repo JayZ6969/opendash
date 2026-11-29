@@ -202,6 +202,8 @@ class AnalyticsHeartbeat {
       'hhmis_up': v.hhmisConnected,
       'wifi': v.wifiConnected,
       'signal': v.signalBars,
+      'signal_shown': v.shownSignalBars,
+      'mobile': v.mobileValidated,
       'grpc_dump': ctx['grpc_dump'] == true,
       'free_ram_mb': ctx['free_ram_mb'],
     };

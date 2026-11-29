@@ -178,4 +178,60 @@ void main() {
       expect((rides('end').single['data'] as Map)['why'], 'restart');
     });
   });
+  // Audit 2026-11-29: a distance summed from the shown speed read 14 to
+  // 17 % over the trip meter on every scooter (64.07 against 55.46 km).
+  group('ride.end distance comes from a meter', () {
+    Map end() => rides('end').single['data'] as Map;
+
+    void finish(FakeAsync async, VehicleNotifier v) {
+      v.setSpeed(0);
+      v.setVehicleState(VehicleState.parked);
+      async.elapse(const Duration(seconds: 30));
+    }
+
+    test('the CAN odometer in metres, when both ends have it', () {
+      withTracker((async, v) {
+        v.state = v.state.copyWith(odometerM: 12408200, tripMeter: 10);
+        rideOff(async, v);
+        async.elapse(const Duration(seconds: 90));
+        v.state = v.state.copyWith(odometerM: 12409050, tripMeter: 10.9);
+        finish(async, v);
+        expect(end()['distance_km'], 0.85);
+        expect(end()['distance_source'], 'can_odometer');
+      });
+    });
+
+    test('else the trip meter', () {
+      withTracker((async, v) {
+        v.state = v.state.copyWith(tripMeter: 10);
+        rideOff(async, v);
+        async.elapse(const Duration(seconds: 90));
+        v.state = v.state.copyWith(tripMeter: 10.87);
+        finish(async, v);
+        expect(end()['distance_km'], 0.87);
+        expect(end()['distance_source'], 'trip_meter');
+      });
+    });
+
+    test('else the odometer in whole km (the trip meter was reset on the way)', () {
+      withTracker((async, v) {
+        v.state = v.state.copyWith(tripMeter: 10, odometer: 500);
+        rideOff(async, v);
+        v.state = v.state.copyWith(tripMeter: 0.4, odometer: 502);
+        finish(async, v);
+        expect(end()['distance_km'], 2.0);
+        expect(end()['distance_source'], 'odometer');
+      });
+    });
+
+    test('and the shown speed only when no meter moved, said as such', () {
+      withTracker((async, v) {
+        rideOff(async, v);
+        async.elapse(const Duration(seconds: 90));
+        finish(async, v);
+        expect(end()['distance_km'], 1.0, reason: '100 s at 10 m/s');
+        expect(end()['distance_source'], 'speed');
+      });
+    });
+  });
 }

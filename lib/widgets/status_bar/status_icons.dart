@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../../theme/colors.dart';
 
@@ -11,12 +12,22 @@ Color _tone(bool on) => on ? DashColors.bone : DashColors.ash.withValues(alpha: 
 Color _faint(Color c) => c.withValues(alpha: 0.3);
 
 class SignalIcon extends StatelessWidget {
-  const SignalIcon({super.key, required this.bars});
+  const SignalIcon({super.key, required this.bars, this.none = false});
   final int bars;
 
+  /// No mobile network at all: the crossed-out bars, not the faint ones
+  /// that mean a weak signal.
+  final bool none;
+
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(26, 20), painter: _SignalPainter(bars));
+  Widget build(BuildContext context) => none
+      ? SizedBox(
+          key: const ValueKey('signal-none'),
+          width: 26,
+          height: 20,
+          child: Icon(Icons.signal_cellular_off_rounded, size: 20, color: DashColors.ash),
+        )
+      : CustomPaint(size: const Size(26, 20), painter: _SignalPainter(bars));
 }
 
 class _SignalPainter extends CustomPainter {

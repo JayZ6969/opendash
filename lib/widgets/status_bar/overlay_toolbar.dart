@@ -44,7 +44,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     final title = _title;
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
-    final bars = ref.watch(vehicleProvider.select((v) => v.signalBars));
+    final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     final installing = ref.watch(otaProvider.select((o) => o.status == OtaStatus.installing));
     // Change passcode is a sub-screen of settings; this is its only back arrow.
@@ -95,7 +95,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                       children: [
                         Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(18, color: theme.ash)),
                         const SizedBox(width: 16),
-                        SignalIcon(bars: bars),
+                        SignalIcon(bars: bars, none: bars == 0),
                         const SizedBox(width: 8),
                         WifiIcon(on: wifi),
                         const SizedBox(width: 16),

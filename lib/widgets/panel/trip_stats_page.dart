@@ -77,6 +77,18 @@ Map<DriveMode, double> modeBarFractions(VehicleData v) {
   return {for (final e in km.entries) e.key: max <= 0 ? 0.0 : e.value / max};
 }
 
+/// Wh/km for the day, 0 for "no row". The scooter's own figure when it
+/// sends one. Both Gen 3 scooters of the 2026-11-29 audit (7.1.30, 7.1.90)
+/// send it only as a 3-character zero, so there it is OpenDash's "kWh used"
+/// over today's distance, once that distance is worth dividing by. Ours is
+/// gross: everything that left the pack, with regen not taken off, so it
+/// reads higher than a net figure would.
+double shownEfficiency({required double scooter, required double kwhToday, required double todayKm}) {
+  if (scooter > 0) return scooter;
+  if (todayKm < 1 || kwhToday <= 0) return 0;
+  return kwhToday * 1000 / todayKm;
+}
+
 class TripStatsPage extends ConsumerWidget {
   const TripStatsPage({super.key});
 
@@ -98,8 +110,10 @@ class TripStatsPage extends ConsumerWidget {
       ),
     );
     final energyUsed = ref.watch(energyUsedProvider);
-    final efficiency = ref.watch(
-      vehicleProvider.select((v) => v.rideEfficiency),
+    final efficiency = shownEfficiency(
+      scooter: ref.watch(vehicleProvider.select((v) => v.rideEfficiency)),
+      kwhToday: energyUsed,
+      todayKm: v.$1,
     );
     final rideDistanceKm = ref.watch(
       vehicleProvider.select((v) => v.rideDistanceKm),
@@ -140,7 +154,8 @@ class TripStatsPage extends ConsumerWidget {
           _StatRow(
             key: const ValueKey('trip-today-km'),
             glyph: TripGlyph.route,
-            value: toDisplayDistance(data.dailyDistance, useMiles).toDouble(),
+            value: toDisplayDistanceD(data.dailyDistance, useMiles),
+            decimals: toDisplayDistanceD(data.dailyDistance, useMiles) < 99.95 ? 1 : 0,
             unit: distanceUnit(useMiles),
           ),
           const SizedBox(height: 6),

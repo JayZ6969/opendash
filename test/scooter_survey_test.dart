@@ -36,6 +36,16 @@ void main() {
     expect(v['_hhmis'], 'string|1|||4.6.14');
   });
 
+  // On the Gen 3 with 7.1.90 it is 8 to 10 characters long and no log
+  // says what they are (audit 2026-11-29).
+  test('today\'s distance is written as text: its shape is not known on every scooter', () {
+    final s = ScooterSurvey();
+    s.note({'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER': '12.8', 'STR_LOCATION_UPDATE': '12.97,77.59'});
+    s.emit('test');
+    expect(values()['STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER'], 'string|1|||12.8');
+    expect(values()['STR_LOCATION_UPDATE'], 'string|1|||', reason: 'the position stays private');
+  });
+
   test('nothing that names the rider or the scooter is written', () {
     final s = ScooterSurvey(isText: (k) => k == '_hwInfo_1');
     const secrets = ['MB8XYZ1234567890A', '8991000012345678901', 'Asha', 'Asha phone', '+919812345678', 'AA:BB:CC:DD:EE:FF', '4321'];

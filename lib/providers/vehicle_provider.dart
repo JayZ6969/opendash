@@ -454,6 +454,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // not say whether Wi-Fi was up or what the mobile signal was.
     '_wifi': 'wifi_change',
     '_signal': 'signal_change',
+    '_mobile': 'mobile_change',
     // Capture raw indicator transitions so a ride with working
     // switches can settle whether BOOL_*_INDICATOR_STATUS follows the
     // handlebar steady-on (= animate locally) or the blink itself (=
@@ -748,6 +749,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _touched = false;
   final Map<String, num> _tripRaw = {};
 
+  /// The scooter has been seen off the charger in this process, so a
+  /// charge that begins now began now.
+  bool _seenNotCharging = false;
+  bool _intSocSeen = false;
+
+  /// STR_LOCATION_UPDATE came every second or two on MoveOS 5 while the
+  /// scooter was awake (survey counts, audit 2026-11-29); a fix with no
+  /// update for this long is no longer shown.
+  static const gpsFreshFor = Duration(seconds: 10);
+  Timer? _gpsFresh;
+
   /// The first batch after a cold bind
   /// can carry `BOOL_HEAD_UNIT_POWER_FLAG = false`; stock HHMIC ignores
   /// that initial false, otherwise the pin pad goes dead.
@@ -820,6 +832,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     ref.onDispose(() {
       _sub?.cancel();
       _passcodeTimer?.cancel();
+      _gpsFresh?.cancel();
       _passcodeChangeTimer?.cancel();
       _unknownTimer?.cancel();
       _lockTimer?.cancel();
@@ -1170,6 +1183,39 @@ class AidlVehicleNotifier extends VehicleNotifier {
         'state': rawState ?? prevRawState,
       });
       next = next.copyWith(lockState: 4);
+    }
+    // "Charge started" was set by the mock alone and read "—" on every
+    // scooter (audit 2026-11-29). A charge already running when the first
+    // data lands began at a time nobody saw: "before 14:32" is all that is
+    // true of it, and the app's own start time would be a claim.
+    if ((delta.containsKey('INT_VEHICLE_STATE') ||
+            delta.containsKey('INT_CHARGE_STATUS')) &&
+        !next.isCharging) {
+      _seenNotCharging = true;
+    }
+    if (next.isCharging != state.isCharging) {
+      next = next.copyWith(
+        chargeStartTime: !next.isCharging || !TrustedClock.trusted
+            ? ''
+            : _seenNotCharging
+            ? now()
+            : 'before ${now()}',
+      );
+    }
+    if (delta.containsKey('STR_LOCATION_UPDATE')) {
+      _gpsFresh?.cancel();
+      if (next.gpsFix) {
+        _gpsFresh = Timer(gpsFreshFor, () {
+          if (ref.mounted) state = state.copyWith(gpsFix: false);
+        });
+      }
+    }
+    // The raw float can come alone for most of an hour after a restart
+    // (audit 2026-11-29); its floor until the integer arrives.
+    if (delta['INT_BATTERY_SOC'] is num) {
+      _intSocSeen = true;
+    } else if (!_intSocSeen && delta['FLOAT_BATTERY_OVERALL_SOC'] is num) {
+      next = next.copyWith(batterySoc: next.rawBatterySoc.floor(), socSeen: true);
     }
     if (!next.socSeen && delta['INT_BATTERY_SOC'] is num)
       next = next.copyWith(socSeen: true);

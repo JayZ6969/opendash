@@ -9,6 +9,7 @@ import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/panel/rpm_gauge.dart';
 import 'package:opendash/widgets/panel/trip_icons.dart';
+import 'package:opendash/widgets/panel/trip_stats_page.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
 
 void main() {
@@ -55,6 +56,35 @@ void main() {
     expect(container.read(vehicleProvider).rpm, 31);
     expect(tester.widget<Text>(k('rpm-value')).data, '3,100');
     expect(tester.widget<RpmGauge>(find.byType(RpmGauge)).rpm, 3100);
+  });
+
+  // Audit 2026-11-29: stock sends one decimal and it was rounded away.
+  testWidgets('today\'s distance shows one decimal under 100 km', (tester) async {
+    await pumpApp(tester);
+    container.read(widgetPageProvider.notifier).set(2);
+    v().state = container.read(vehicleProvider).copyWith(dailyDistance: 12.8);
+    await settle(tester);
+    expect(find.descendant(of: k('trip-today-km'), matching: find.text('12.8')), findsOneWidget);
+    v().state = container.read(vehicleProvider).copyWith(dailyDistance: 123.4);
+    await settle(tester);
+    expect(find.descendant(of: k('trip-today-km'), matching: find.text('123')), findsOneWidget);
+  });
+
+  // Audit 2026-11-29: both Gen 3 scooters send the day's efficiency as a
+  // 3-character zero, and the row never showed.
+  test('Wh/km: the scooter\'s figure when it sends one, else ours over a day of 1 km or more', () {
+    expect(shownEfficiency(scooter: 42.5, kwhToday: 0.9, todayKm: 18.4), 42.5);
+    expect(shownEfficiency(scooter: 0, kwhToday: 0.39, todayKm: 7.8), closeTo(50, 1e-9));
+    expect(shownEfficiency(scooter: 0, kwhToday: 0.39, todayKm: 0.9), 0, reason: 'too short to mean anything');
+    expect(shownEfficiency(scooter: 0, kwhToday: 0, todayKm: 7.8), 0);
+  });
+
+  testWidgets('the Wh/km row shows on a scooter that sends no efficiency', (tester) async {
+    await pumpApp(tester);
+    container.read(widgetPageProvider.notifier).set(2);
+    v().state = container.read(vehicleProvider).copyWith(rideEfficiency: 0, energyUsed: 0.39, dailyDistance: 7.8);
+    await settle(tester);
+    expect(find.descendant(of: k('efficiency'), matching: find.text('50')), findsOneWidget);
   });
 
   // 2026-11-28: the scooter's "range regenerated today" (4.9 km, as the Ola

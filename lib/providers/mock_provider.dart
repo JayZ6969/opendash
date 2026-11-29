@@ -973,6 +973,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
     state = state.copyWith(rideEfficiency: whPerKm.clamp(0, 100).toDouble());
   }
 
+  void setOdometer(int km) => state = state.copyWith(odometer: km);
+  void setTrip(double km) => state = state.copyWith(tripMeter: km);
   void setHillHold(bool on) => state = state.copyWith(hillHoldActive: on);
   void setApb(bool on) => state = state.copyWith(apbActive: on);
   // The telltale is driven by regenNotification. The

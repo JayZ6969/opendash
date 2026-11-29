@@ -41,6 +41,7 @@ const regions = [
   'nav-close',
   'nav-totals',
   'trip-reset',
+  'trip-hint',
   'trip-this-ride',
   'trip-today-km',
   'trip-top',
@@ -66,6 +67,7 @@ const taps = {
   'status-bt': (DashTouch.control, DashTouch.control),
   'status-bell': (DashTouch.control, DashTouch.control),
   'trip-reset': (DashTouch.min, DashTouch.control),
+  'trip-hint': (DashTouch.min, DashTouch.control),
   'nav-close': (DashTouch.min, DashTouch.control),
   'np-prev': (DashTouch.min, DashTouch.control),
   'np-play': (DashTouch.control, DashTouch.control),
@@ -127,6 +129,12 @@ final scenes = <String, Scene>{
     d.vehicle.setCustomRideSetUp(true);
     d.vehicle.setEfficiency(38);
     d.container.read(widgetPageProvider.notifier).set(2);
+  },
+  'parked, a trip meter never reset': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setMediaPlaying(false);
+    d.vehicle.setOdometer(188234);
+    d.vehicle.setTrip(188230.2);
   },
   'control panel open': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);

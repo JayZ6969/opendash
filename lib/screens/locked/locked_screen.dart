@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/crash_recovery.dart';
+import '../../state/last_known.dart';
 import '../../state/format_settings.dart';
 import '../../state/passcode_state.dart';
 import '../../state/range_readout.dart';
@@ -81,12 +82,16 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     // SOC 100 %, 180 km were shown before HHMIS
     // answered. '—' until the first real values arrive, after Continue
-    // without vehicle data, and while the data is stale.
+    // without vehicle data, and while the data is stale, unless an earlier
+    // session saw some: those show dimmed.
     final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
+    // The last values seen, dimmed, while the live ones have not come.
+    final staleSoc = ref.watch(staleSocProvider);
+    final staleRange = ref.watch(staleRangeProvider);
     // Same figure as the home battery page. No "Stock: N km" sub-line
     // here: the charging line sits 6 px under this row.
     final range = ref.watch(rangeReadoutProvider);
-    final rangeKm = range.shownKm;
+    final rangeKm = range.shownKm ?? staleRange;
     final limp = range.kind == RangeKind.limp;
     final useMiles = ref.watch(useMilesProvider);
     // Stock's passcode screen carries one charging line (the status-bar
@@ -139,13 +144,17 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(soc == null ? '—' : '$soc', key: const ValueKey('lock-soc'), style: DashText.value(44)),
+              Text(
+                '${soc ?? staleSoc ?? '—'}',
+                key: const ValueKey('lock-soc'),
+                style: DashText.value(44, color: soc == null && staleSoc != null ? DashColors.ash : DashColors.bone),
+              ),
               Text('%', style: DashText.caption(22)),
               const SizedBox(width: 24),
               Text(
                 rangeKm == null ? '—' : '${toDisplayDistance(rangeKm, useMiles)}',
                 key: const ValueKey('lock-range'),
-                style: DashText.value(44, color: limp ? DashColors.critical : range.approx ? DashColors.ash : DashColors.bone),
+                style: DashText.value(44, color: limp ? DashColors.critical : range.approx || range.km == null ? DashColors.ash : DashColors.bone),
               ),
               const SizedBox(width: 6),
               Text(

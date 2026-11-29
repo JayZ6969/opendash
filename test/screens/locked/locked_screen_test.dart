@@ -9,12 +9,18 @@ import 'package:opendash/screens/locked/keypad.dart';
 import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/battery_health_state.dart';
 import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/last_known.dart';
 import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
+
+class _Seen extends LastKnownNotifier {
+  @override
+  LastKnown build() => const LastKnown(soc: 66, rangeKm: 81, odometer: 1234);
+}
 
 class _Vehicle extends VehicleNotifier {
   void put(VehicleData Function(VehicleData v) f) => state = f(state);
@@ -235,6 +241,39 @@ void main() {
       await settle(tester);
       expect(text(tester, 'lock-soc'), '${container.read(vehicleProvider).batterySoc}');
       expect(text(tester, 'lock-range'), '—', reason: 'range has still not arrived');
+    });
+  });
+
+  // Audit 2026-11-29: "—" for 45 and 66 minutes after a restart while the
+  // scooter slept. The last values seen stand in, dimmed.
+  group('last values seen', () {
+    Future<void> pumpWithSeen(WidgetTester tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [vehicleProvider.overrideWith(_Vehicle.new), lastKnownProvider.overrideWith(_Seen.new)],
+        child: const OpenDashApp(),
+      ));
+      await tester.pump();
+      container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('lock screen shows them dimmed until live data lands', (tester) async {
+      await pumpWithSeen(tester);
+      setTrueRange(false);
+      v().put((s) => s.copyWith(socSeen: false, rangeSeen: false, batterySoc: 40, range: 50));
+      await settle(tester);
+      expect(text(tester, 'lock-soc'), '66');
+      expect(color(tester, 'lock-soc'), DashColors.ash);
+      expect(text(tester, 'lock-range'), '81');
+      expect(color(tester, 'lock-range'), DashColors.ash);
+      expect(container.read(vehicleProvider).socKnown, isFalse, reason: 'shown, never a reading');
+      v().put((s) => s.copyWith(socSeen: true, rangeSeen: true));
+      await settle(tester);
+      expect(text(tester, 'lock-soc'), '40');
+      expect(color(tester, 'lock-soc'), DashColors.bone);
+      expect(text(tester, 'lock-range'), '50');
+      expect(color(tester, 'lock-range'), DashColors.bone);
     });
   });
 }

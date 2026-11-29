@@ -107,6 +107,8 @@ void main() {
       expect(apply({'_signal': 3}).signalBars, 3);
       expect(apply({'_signal': 9}).signalBars, 4);
       expect(apply({'_signal': 'x'}).signalBars, 0);
+      expect(apply({'_mobile': true}).mobileValidated, isTrue);
+      expect(apply({'_mobile': false}, const VehicleData(mobileValidated: true)).mobileValidated, isFalse);
       expect(apply({'_ip': '192.168.4.20'}).ipAddress, '192.168.4.20');
       expect(apply({'_ip': ''}, const VehicleData(ipAddress: '10.0.0.2')).ipAddress, '');
       expect(apply({'_btName': 'bluebird'}).scooterBtName, 'bluebird');
@@ -390,6 +392,40 @@ void main() {
       expect(tester.widget<SignalIcon>(find.byType(SignalIcon)).bars, 0);
       await send(tester, {'_signal': 3});
       expect(tester.widget<SignalIcon>(find.byType(SignalIcon)).bars, 3);
+    });
+
+    // Audit 2026-11-29: 0 bars in 14,452 of 25,547 heartbeats on the
+    // owner's scooter while a validated mobile network was up. Level 0 is
+    // "none or unknown", not "weak".
+    testWidgets('level 0 with a validated mobile network shows one bar; with none, the no-network glyph', (tester) async {
+      await pump(tester, const StatusBar(), live: true, stack: true);
+      expect(find.byKey(const ValueKey('signal-none')), findsOneWidget);
+      await send(tester, {'_signal': 0, '_mobile': true});
+      expect(find.byKey(const ValueKey('signal-none')), findsNothing);
+      expect(tester.widget<SignalIcon>(find.byType(SignalIcon)).bars, 1);
+      await send(tester, {'_signal': 2});
+      expect(tester.widget<SignalIcon>(find.byType(SignalIcon)).bars, 2);
+      await send(tester, {'_signal': 0, '_mobile': false});
+      expect(find.byKey(const ValueKey('signal-none')), findsOneWidget);
+    });
+
+    test('the shown bars and the raw level', () {
+      expect(const VehicleData(signalBars: 0, mobileValidated: true).shownSignalBars, 1);
+      expect(const VehicleData(signalBars: 0, mobileValidated: false).shownSignalBars, 0);
+      expect(const VehicleData(signalBars: 3, mobileValidated: false).shownSignalBars, 3);
+      expect(const VehicleData(signalBars: 0, mobileValidated: false).noMobileNetwork, isTrue);
+      expect(const VehicleData(signalBars: 1, mobileValidated: false).noMobileNetwork, isFalse);
+    });
+
+    testWidgets('head unit: the GPS icon shows while location updates come, not the position', (tester) async {
+      await pump(tester, const StatusBar(), live: true, stack: true);
+      expect(find.byType(GpsIcon), findsNothing);
+      await send(tester, {'STR_LOCATION_UPDATE': '12.9716 77.5946'});
+      expect(find.byType(GpsIcon), findsOneWidget);
+      expect(find.textContaining('77.59'), findsNothing);
+      await tester.pump(AidlVehicleNotifier.gpsFreshFor);
+      await tester.pump();
+      expect(find.byType(GpsIcon), findsNothing);
     });
 
     testWidgets('mock keeps the GPS icon', (tester) async {

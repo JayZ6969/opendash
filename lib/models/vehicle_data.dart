@@ -713,6 +713,7 @@ class VehicleData {
     this.vehicleType,
     this.scooterBtName = 'S1Pro-2408',
     this.signalBars = 3,
+    this.mobileValidated = false,
     this.wifiConnected = true,
     this.gpsFix = true,
     this.hasNotification = false,
@@ -918,7 +919,7 @@ class VehicleData {
   /// Range regenerated today, in km, as the scooter's range service works it
   /// out (regenerated charge times a per-variant factor). Not an energy.
   final double regenRangeKm;
-  final int dailyDistance;
+  final double dailyDistance;
   final int dailyTopSpeed;
   final int dailyAvgSpeed;
   final double ecoDistance;
@@ -1001,7 +1002,19 @@ class VehicleData {
   final int? vehicleType;
   final String scooterBtName;
 
+  /// Android's 0-4 level as it came: 0 is "none or unknown", not "weak".
   final int signalBars;
+
+  /// A mobile network Android has validated is up (`SystemStatus.kt`).
+  final bool mobileValidated;
+
+  /// The bars the status bar draws: at least one while a validated mobile
+  /// network is up, whatever the level says (audit 2026-11-29: 0 in 14,452
+  /// of 25,547 heartbeats with mobile data working).
+  int get shownSignalBars => signalBars == 0 && mobileValidated ? 1 : signalBars;
+
+  /// No mobile network at all, drawn apart from a weak one.
+  bool get noMobileNetwork => shownSignalBars == 0;
   final bool wifiConnected;
   final bool gpsFix;
   final bool hasNotification;
@@ -1690,7 +1703,7 @@ class VehicleData {
     ThermalLimits? thermalLimits,
     LiveInputs? liveInputs,
     double? regenRangeKm,
-    int? dailyDistance,
+    double? dailyDistance,
     int? dailyTopSpeed,
     int? dailyAvgSpeed,
     double? ecoDistance,
@@ -1737,6 +1750,7 @@ class VehicleData {
     int? vehicleType,
     String? scooterBtName,
     int? signalBars,
+    bool? mobileValidated,
     bool? wifiConnected,
     bool? gpsFix,
     bool? hasNotification,
@@ -1926,6 +1940,7 @@ class VehicleData {
       vehicleType: vehicleType ?? this.vehicleType,
       scooterBtName: scooterBtName ?? this.scooterBtName,
       signalBars: signalBars ?? this.signalBars,
+      mobileValidated: mobileValidated ?? this.mobileValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
       gpsFix: gpsFix ?? this.gpsFix,
       hasNotification: hasNotification ?? this.hasNotification,
@@ -2095,7 +2110,7 @@ class VehicleData {
     albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
     callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
     btBondedDevices, profileUserName, vehicleType,
-    signalBars, wifiConnected, gpsFix, hasNotification, hhmisConnected,
+    signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,
     rideEfficiency, energyUsed, navTotalDistance, navTotalTime,

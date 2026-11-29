@@ -111,6 +111,10 @@ VehicleData _availableInt(VehicleData v, Object? raw, String feature) {
   return _available(v, i == null ? null : i == 1, feature);
 }
 
+/// More than any scooter covers in a day; a larger "today" is another unit
+/// or another shape, not a distance to show.
+const _maxDayKm = 2000;
+
 final _leadingNumber = RegExp(r'-?\d+(\.\d+)?');
 
 /// "72 km/h" -> 72.0; anything without a number -> null.
@@ -141,8 +145,11 @@ VehicleData _applyOne(
       final r = _int(raw);
       return r == null ? v : v.copyWith(range: r);
     case 'INT_VEHICLE_ODO':
+      // It never goes down, so a lower value is not the odometer: 0 came
+      // after a real value in 6 sessions on three scooters, mostly asleep
+      // or locked, and the strip read "0 km" (audit 2026-11-29).
       final o = _int(raw);
-      return o == null ? v : v.copyWith(odometer: o);
+      return o == null || o < v.odometer ? v : v.copyWith(odometer: o);
     case 'INT_VEHICLE_MOTOR_RPM':
       // Hundreds of rpm (HHMIS divides by 100 before
       // sending; HHMIC hands the same number to Kanzi). Kept raw here and
@@ -164,8 +171,9 @@ VehicleData _applyOne(
     // with the scooter locked, but once from 6 m while charging, unlocked.
     // What sets it back is not known; it is not "every lock" proven.
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS':
+      // -6 m arrived once (audit 2026-11-29) and showed as "-0.0 km".
       final m = _num(raw);
-      return m == null ? v : v.copyWith(tripMeter: m / 1000.0);
+      return m == null ? v : v.copyWith(tripMeter: m < 0 ? 0 : m / 1000.0);
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER':
       final m = _num(raw);
       return m == null
@@ -611,10 +619,15 @@ VehicleData _applyOne(
       return n == null ? v : v.copyWith(dailyAvgSpeed: n.round());
     // Stock HHMIC reads the *_WITH_METER
     // variant which carries one decimal; the plain key truncated to
-    // whole km, so a 12.8 km day read 12.
+    // whole km, so a 12.8 km day read 12. On the Gen 3 with 7.1.90 the
+    // string is 8 to 10 characters, a shape no log has shown yet (audit
+    // 2026-11-29): `ScooterSurvey` records its text, and anything that is
+    // not a day's kilometres leaves the last value standing.
     case 'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER':
       final n = _num(raw);
-      return n == null ? v : v.copyWith(dailyDistance: n.round());
+      return n == null || n < 0 || n > _maxDayKm
+          ? v
+          : v.copyWith(dailyDistance: n);
     case 'STR_VEHICLE_DISTANCE_COVERED_IN_ECO_MODE_FOR_THE_DAY':
       final n = _num(raw);
       return n == null ? v : v.copyWith(ecoDistance: n);
@@ -657,6 +670,14 @@ VehicleData _applyOne(
     case '_signal':
       final i = _int(raw);
       return i == null ? v : v.copyWith(signalBars: i.clamp(0, 4));
+    // MoveOS 5: "lat lon", "0 0" once expired (session 44, L2-7). Only
+    // whether it is a fix is kept; the position goes nowhere.
+    case 'STR_LOCATION_UPDATE':
+      final p = _string(raw)?.trim().split(RegExp(r'\s+')).map(double.tryParse).toList();
+      return v.copyWith(gpsFix: p != null && p.length == 2 && !p.contains(null) && (p[0] != 0 || p[1] != 0));
+    case '_mobile':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(mobileValidated: b);
     case '_ip':
       final s = _string(raw);
       return s == null ? v : v.copyWith(ipAddress: s);

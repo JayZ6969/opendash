@@ -28,8 +28,16 @@ class ScooterSurvey {
   static const _locked = 0;
 
   /// Model, mode and version strings: needed, and the same on every
-  /// scooter of a model.
-  static const _textKeys = {'STR_VEHICLE_DRIVE_MODE', '_moveOs', '_vsw', '_vdp', '_hhmis'};
+  /// scooter of a model. And today's distance, whose shape on 7.1.90 (8 to
+  /// 10 characters) no log has shown: a distance names nobody.
+  static const _textKeys = {
+    'STR_VEHICLE_DRIVE_MODE',
+    '_moveOs',
+    '_vsw',
+    '_vdp',
+    '_hhmis',
+    'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER',
+  };
 
   static final _private = RegExp(
     r'VIN|ICCID|IMEI|IMSI|MAC|NAME|NUMBER|ADDRESS|PASSCODE|PIN|LAT|LON|LOCATION|GEO|NAVI|CALL|CONTACT|MESSAGE|MEDIA|SONG|ARTIST|ALBUM|TITLE|SSID|_ip$|_bt[A-Z]',

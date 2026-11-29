@@ -391,9 +391,32 @@ void main() {
       });
       expect(v.dailyTopSpeed, 72);
       expect(v.dailyAvgSpeed, 34);
-      expect(v.dailyDistance, 18);
+      expect(v.dailyDistance, 18.4);
       expect(v.rideEfficiency, closeTo(42.5, 0.001));
       expect(v.ecoDistance, 0);
+    });
+
+    // Audit 2026-11-29, six scooters' logs.
+    test('today\'s distance keeps its decimal, and a value that cannot be read keeps the last', () {
+      const key = 'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER';
+      final v = apply({key: '12.8'});
+      expect(v.dailyDistance, 12.8);
+      expect(apply({key: 'garbage'}, v).dailyDistance, 12.8);
+      expect(apply({key: ''}, v).dailyDistance, 12.8);
+      expect(apply({key: '-3.0'}, v).dailyDistance, 12.8);
+      expect(apply({key: '1234567.89'}, v).dailyDistance, 12.8, reason: 'not a day\'s riding: the 7.1.90 shape is not known');
+      expect(apply({key: '0.0'}, v).dailyDistance, 0, reason: 'a new day');
+    });
+
+    test('the trip meter is never below zero (-0.006 km arrived once)', () {
+      expect(apply({'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS': '-6'}).tripMeter, 0);
+    });
+
+    test('the odometer never goes down: a 0 after a real value is ignored', () {
+      final v = apply({'INT_VEHICLE_ODO': 3003});
+      expect(apply({'INT_VEHICLE_ODO': 0}, v).odometer, 3003);
+      expect(apply({'INT_VEHICLE_ODO': 2990}, v).odometer, 3003);
+      expect(apply({'INT_VEHICLE_ODO': 3004}, v).odometer, 3004);
     });
 
     test('maps the manual and per-ride trip meters from metres to km', () {
