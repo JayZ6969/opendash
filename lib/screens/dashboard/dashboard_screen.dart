@@ -27,6 +27,19 @@ import '../../widgets/status_bar/status_bar.dart';
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
+  /// A theme that throws here hands over to Classic (`ThemeFailure`); one
+  /// that throws deeper, while building or painting, is caught by the error
+  /// handler the same way.
+  Widget _cluster(WidgetRef ref, DashSkin skin, DashPalette palette) {
+    try {
+      return skin.buildCluster(CoreKit(palette));
+    } catch (e) {
+      if (skin.id == 'classic') rethrow;
+      Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
+      return const SizedBox.shrink();
+    }
+  }
+
   /// Classic's boot-button row; the charging screen puts its own there.
   static const trunkTop = ClassicLayout.trunkTop;
 
@@ -39,7 +52,7 @@ class DashboardScreen extends ConsumerWidget {
       children: [
         // The canvas is already painted in the palette's ink.
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
-        Positioned.fill(child: skin.buildCluster(CoreKit(palette))),
+        Positioned.fill(child: _cluster(ref, skin, palette)),
         const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         const NavBar(),
         Consumer(

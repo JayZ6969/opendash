@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'active_theme.dart';
+
 import 'crash_recovery.dart';
 import 'riding_lockout.dart';
 import '../providers/mock_provider.dart';
@@ -76,6 +78,7 @@ void installErrorHandlers(ProviderContainer container) {
       'context': details.context?.toDescription(),
       'library': details.library,
     });
+    if (claimThemeFailure(container, details.exception, details.stack)) return;
     Future.microtask(() => container.read(appErrorProvider.notifier).report(details.exception, details.stack));
   };
   PlatformDispatcher.instance.onError = (error, stack) {
