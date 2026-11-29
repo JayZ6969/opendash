@@ -1,0 +1,289 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/shortcut_key.dart';
+import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/theme/tokens.dart';
+import 'package:opendash/theme/typography.dart';
+import 'package:opendash/themes/apex/apex_theme.dart';
+import 'package:opendash/themes/classic/classic_theme.dart';
+import 'package:opendash/themes/engine/core_kit.dart' show shortcutGate;
+import 'package:opendash/themes/engine/theme_api.dart';
+
+import 'conformance/support.dart';
+
+Finder k(String key) => find.byKey(ValueKey(key));
+
+CatalogApp app(String id) => appCatalog.firstWhere((a) => a.id == id);
+
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+Future<ProviderContainer> boot(WidgetTester tester, DashSkin theme, {List<String> installed = const [], String? choose}) async {
+  tester.view.physicalSize = const Size(1280, 768);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final platform = MockPlatformService();
+  for (final id in installed) {
+    platform.setInstalled(app(id).package);
+  }
+  await tester.pumpWidget(ProviderScope(
+    overrides: [chosenSkinProvider.overrideWithValue(theme), platformServiceProvider.overrideWithValue(platform)],
+    child: const OpenDashApp(),
+  ));
+  final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+  await tester.pump(const Duration(seconds: 3));
+  c.read(vehicleProvider.notifier).setLocked(false);
+  await tester.pump(const Duration(seconds: 6));
+  await c.read(appManagerProvider.notifier).refresh();
+  if (choose != null) c.read(shortcutChoiceProvider.notifier).choose(choose);
+  c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+  await settle(tester);
+  return c;
+}
+
+Future<void> ride(WidgetTester tester, ProviderContainer c, int speed) async {
+  c.read(vehicleProvider.notifier)
+    ..setVehicleState(VehicleState.ready)
+    ..setSideStand(false)
+    ..setSpeed(speed);
+  await settle(tester);
+}
+
+double opacity(WidgetTester tester) =>
+    tester.widget<AnimatedOpacity>(find.descendant(of: k('shortcut-key'), matching: find.byType(AnimatedOpacity)).first).opacity;
+
+String? toast(ProviderContainer c) => c.read(toastProvider)?.message;
+
+Rect rect(WidgetTester tester, String key) => tester.getRect(k(key));
+
+void main() {
+  setUpAll(loadDashFonts);
+  setUp(() {
+    AnalyticsLogger.instance.resetForTest();
+    StockMissing.resetForTest();
+  });
+
+  group('the gate', () {
+    final maps = app('maps'), browser = app('browser'), carplay = app('carplay');
+    test('installed, at a stop: opens', () {
+      expect(shortcutGate(browser, installed: true, riding: false, locked: false), (enabled: true, refusal: null));
+    });
+    test('an app for the ride opens on the move; anything else waits, with the reason', () {
+      expect(shortcutGate(carplay, installed: true, riding: true, locked: false).enabled, isTrue);
+      expect(shortcutGate(maps, installed: true, riding: true, locked: false).enabled, isTrue);
+      expect(shortcutGate(browser, installed: true, riding: true, locked: false), (enabled: false, refusal: 'Browser opens when the scooter is stopped'));
+    });
+    test('not installed: offered at a stop, refused on the move with the reason', () {
+      expect(shortcutGate(carplay, installed: false, riding: false, locked: false).enabled, isTrue);
+      expect(shortcutGate(carplay, installed: false, riding: true, locked: false),
+          (enabled: false, refusal: "CarPlay isn't installed. Get it from Apps when stopped"));
+    });
+    test('locked: nothing, installed or not, stopped or not', () {
+      for (final installed in [true, false]) {
+        for (final riding in [true, false]) {
+          expect(shortcutGate(maps, installed: installed, riding: riding, locked: true).enabled, isFalse);
+        }
+      }
+    });
+  });
+
+  final themes = <DashSkin>[const ApexTheme(), const ClassicTheme()];
+  for (final theme in themes) {
+    final apex = theme.id == 'apex';
+    // Apex writes its keys in capitals; Classic in its own words.
+    String name(CatalogApp a) => apex ? a.chipName.toUpperCase() : a.chipName;
+    Finder label(String text) => find.descendant(of: k('shortcut-key'), matching: find.text(text));
+
+    group('${theme.id}: the shortcut key', () {
+      testWidgets('the chosen app, installed: its name, and a tap opens it', (tester) async {
+        final c = await boot(tester, theme, installed: ['carplay', 'maps'], choose: 'carplay');
+        expect(label(name(app('carplay'))), findsOneWidget);
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(mockAppProvider)?.id, 'carplay');
+        expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], allOf(containsPair('target', 'shortcut-key'), containsPair('id', 'carplay')));
+      });
+
+      testWidgets('every choice, installed or not, is written whole at the riding size', (tester) async {
+        final c = await boot(tester, theme, installed: [for (final a in shortcutChoices) a.id]);
+        for (final installed in [true, false]) {
+          if (!installed) {
+            for (final a in shortcutChoices) {
+              (c.read(platformServiceProvider) as MockPlatformService).setInstalled(a.package, installed: false);
+            }
+            await c.read(appManagerProvider.notifier).refresh();
+          }
+          for (final a in shortcutChoices) {
+            c.read(shortcutChoiceProvider.notifier).choose(a.id);
+            await settle(tester);
+            final texts = find.descendant(of: k('shortcut-key'), matching: find.byType(Text));
+            expect(texts, findsWidgets);
+            for (final e in texts.evaluate()) {
+              final t = e.widget as Text;
+              expect((e.renderObject! as RenderParagraph).didExceedMaxLines, isFalse, reason: '${a.id} ${t.data}');
+              expect(t.style!.fontSize, greaterThanOrEqualTo(DashType.ridingLabel), reason: '${a.id} ${t.data}');
+            }
+          }
+        }
+      });
+
+      testWidgets('never chosen, only CarPlay installed: CarPlay', (tester) async {
+        await boot(tester, theme, installed: ['carplay']);
+        expect(label(name(app('carplay'))), findsOneWidget);
+      });
+
+      testWidgets('not installed, at a stop: GET and the name, whole; Apps opens on its tile', (tester) async {
+        final c = await boot(tester, theme, choose: 'browser');
+        final texts = apex ? [label('GET BROWSER')] : [label('Get'), label('Browser')];
+        for (final t in texts) {
+          expect(t, findsOneWidget);
+          expect(tester.renderObject<RenderParagraph>(t).didExceedMaxLines, isFalse);
+          expect(tester.widget<Text>(t).style!.fontSize, greaterThanOrEqualTo(DashType.ridingLabel));
+        }
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(mockAppProvider), isNull);
+        expect(toast(c), isNull);
+        expect(c.read(appLauncherOpenProvider), isTrue);
+        expect(k('app-focus-browser'), findsOneWidget);
+        expect(AnalyticsLogger.instance.recent('apps', 'get_offered').last['data'], allOf(containsPair('id', 'browser'), containsPair('from', 'shortcut_key')));
+      });
+
+      testWidgets('not installed, on the move: dimmed, the reason, Apps stays shut', (tester) async {
+        final c = await boot(tester, theme, choose: 'carplay');
+        await ride(tester, c, 30);
+        expect(opacity(tester), lessThan(1));
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(appLauncherOpenProvider), isFalse);
+        expect(c.read(mockAppProvider), isNull);
+        expect(toast(c), "CarPlay isn't installed. Get it from Apps when stopped");
+      });
+
+      testWidgets('an app not for the ride, on the move: dimmed, refused with the reason, no launch', (tester) async {
+        final c = await boot(tester, theme, installed: ['browser'], choose: 'browser');
+        await ride(tester, c, 30);
+        expect(opacity(tester), lessThan(1));
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(mockAppProvider), isNull);
+        expect(toast(c), 'Browser opens when the scooter is stopped');
+        expect(AnalyticsLogger.instance.recent('apps', 'launch_refused').last['data'],
+            allOf(containsPair('id', 'browser'), containsPair('reason', 'riding'), containsPair('from', 'shortcut_key')));
+      });
+
+      testWidgets('an app for the ride, on the move: live', (tester) async {
+        final c = await boot(tester, theme, installed: ['maps'], choose: 'maps');
+        await ride(tester, c, 30);
+        expect(opacity(tester), 1);
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(mockAppProvider)?.id, 'maps');
+      });
+
+      testWidgets('None: no key', (tester) async {
+        final c = await boot(tester, theme, installed: ['maps']);
+        expect(k('shortcut-key'), findsOneWidget);
+        c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
+        await settle(tester);
+        expect(k('shortcut-key'), findsNothing);
+      });
+
+      testWidgets('the way back to an app stays its own', (tester) async {
+        final c = await boot(tester, theme, installed: ['maps', 'carplay'], choose: 'maps');
+        c.read(projectionResumeProvider.notifier).offer(app('carplay'));
+        await settle(tester);
+        final back = apex ? 'apps-key' : 'resume-projection';
+        expect(rect(tester, back).overlaps(rect(tester, 'shortcut-key')), isFalse);
+        expect(label(name(app('maps'))), findsOneWidget);
+        await tester.tap(k(back));
+        await settle(tester);
+        expect(c.read(mockAppProvider)?.id, 'carplay');
+      });
+    });
+  }
+
+  group('Settings → Display', () {
+    testWidgets('Shortcut key: every choice with whether it is installed, and None; a tap chooses', (tester) async {
+      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      c.read(settingsScreenOpenProvider.notifier).open();
+      await settle(tester);
+      await tester.tap(k('section-display'));
+      await settle(tester);
+      await tester.ensureVisible(k('shortcut-key-choice'));
+      await settle(tester);
+      Finder chip(String text) => find.descendant(of: k('shortcut-key-choice'), matching: find.text(text));
+      for (final t in ['Android Auto (not installed)', 'CarPlay (not installed)', 'Maps', 'Browser (not installed)', 'NewPipe (not installed)', 'None']) {
+        expect(chip(t), findsOneWidget, reason: t);
+      }
+      await tester.tap(chip('CarPlay (not installed)'));
+      await settle(tester);
+      expect(c.read(shortcutChoiceProvider), 'carplay');
+      expect(c.read(shortcutAppProvider)?.id, 'carplay');
+      await tester.tap(chip('None'));
+      await settle(tester);
+      expect(c.read(shortcutAppProvider), isNull);
+    });
+  });
+
+  group('Apex bottom row', () {
+    testWidgets('with the key: media, the shortcut, APPS, SETTINGS, TRUNK across the row', (tester) async {
+      await boot(tester, const ApexTheme(), installed: ['maps']);
+      final keys = ['shortcut-key', 'apps-key', 'settings-key', 'dash-trunk'];
+      expect(rect(tester, 'apex-media').left, ApexLayout.left);
+      expect(rect(tester, 'dash-trunk').right, ApexLayout.right + ApexLayout.rightWidth);
+      var x = rect(tester, 'apex-media').right;
+      for (final key in keys) {
+        final r = rect(tester, key);
+        expect(r.left, x + 10, reason: key);
+        expect(r.height, ApexLayout.rowHeight, reason: key);
+        expect(r.width, greaterThanOrEqualTo(DashTouch.min), reason: key);
+        x = r.right;
+      }
+      expect(rect(tester, 'shortcut-key').width, 200);
+      expect(rect(tester, 'apex-media').width, 520);
+    });
+
+    testWidgets('None: the media tab takes the room, the other keys keep their size', (tester) async {
+      final c = await boot(tester, const ApexTheme(), installed: ['maps']);
+      final apps = rect(tester, 'apps-key').size, settings = rect(tester, 'settings-key').size, trunk = rect(tester, 'dash-trunk').size;
+      c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
+      await settle(tester);
+      expect(rect(tester, 'apex-media').width, 730);
+      expect(rect(tester, 'apps-key').left, rect(tester, 'apex-media').right + 10);
+      expect(rect(tester, 'dash-trunk').right, ApexLayout.right + ApexLayout.rightWidth);
+      expect([rect(tester, 'apps-key').size, rect(tester, 'settings-key').size, rect(tester, 'dash-trunk').size], [apps, settings, trunk]);
+    });
+  });
+
+  group('Classic placement', () {
+    testWidgets('beside the trunk under the ladder, clear of the dial; it stays put on the move', (tester) async {
+      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      final key = rect(tester, 'shortcut-key');
+      final trunk = rect(tester, 'dash-trunk');
+      expect(key, const Rect.fromLTWH(ClassicLayout.shortcutLeft, ClassicLayout.trunkTop, 88, 96));
+      expect(key.left, trunk.right + 12);
+      expect(key.top, trunk.top);
+      expect(key.right, lessThanOrEqualTo(ClassicLayout.dialLeft));
+      c.read(vehicleProvider.notifier).setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+      await ride(tester, c, 40);
+      expect(k('dash-trunk'), findsNothing);
+      expect(rect(tester, 'shortcut-key'), key);
+      expect(rect(tester, 'nav-bar').overlaps(key), isFalse);
+    });
+  });
+}

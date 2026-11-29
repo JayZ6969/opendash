@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
+import 'package:opendash/themes/engine/core_kit.dart' show classicShortcutSize;
 import 'package:opendash/themes/registry.dart';
+import 'package:opendash/widgets/controls/trunk_button.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
 import 'package:opendash/widgets/indicators/mode_ladder.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
@@ -13,6 +15,9 @@ void main() {
     expect(ClassicLayout.ladderBottom, ModeLadder.bottom);
     expect(ClassicLayout.panelLeft, WidgetPanel.left);
     expect(ClassicLayout.panelTop, WidgetPanel.top);
+    expect(ClassicLayout.shortcutLeft, ClassicLayout.leftColumn + TrunkButton.width + 12);
+    expect(ClassicLayout.shortcutLeft + classicShortcutSize.width, ClassicLayout.dialLeft);
+    expect(classicShortcutSize.height, TrunkButton.height);
   });
 
   test('Classic is first in the registry, and its palettes are the old built-ins in order', () {

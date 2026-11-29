@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/screens/apps/app_launcher_screen.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -79,8 +80,9 @@ void main() {
     // OTA Shield is not offered while it is not installed.
     expect(find.text('OTA Shield'), findsNothing);
     expect(find.text('Not installed'), findsNWidgets(7));
+    // On Apps: the dashboard's shortcut key under it says Maps as well.
     for (final name in ['Browser', 'Maps', 'NewPipe', 'File Manager']) {
-      expect(find.text(name), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppLauncherScreen), matching: find.text(name)), findsOneWidget);
     }
   });
 

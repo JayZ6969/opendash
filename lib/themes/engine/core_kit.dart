@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
+import '../../screens/apps/app_icons.dart';
 import '../../state/apps_state.dart';
+import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
@@ -116,15 +118,22 @@ class CoreKit implements ClusterKit {
   Widget tripReset(Widget Function(BuildContext, bool) draw) => _TripReset(draw: draw);
 
   @override
-  Widget mapsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) =>
-      _LabelKey(id: 'maps-key', label: 'MAPS', icon: Icons.map_rounded, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.maps);
+  Widget shortcutKey(Widget Function(BuildContext, Widget?) place, {Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
+    placed.add('shortcut');
+    return Consumer(
+      builder: (context, ref, _) {
+        final app = ref.watch(shortcutAppProvider);
+        return place(context, app == null ? null : _ShortcutKey(app: app, size: _floor(size), style: style ?? const ControlStyle()));
+      },
+    );
+  }
   @override
   Widget settingsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) => _LabelKey(
-      id: 'settings-key', label: 'SETTINGS', icon: Icons.tune_rounded, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
+      id: 'settings-key', label: 'Settings', icon: Icons.tune_rounded, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
   @override
   Widget trunkKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
     placed.add('trunk');
-    return _LabelKey(id: 'dash-trunk', label: 'TRUNK', icon: null, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
+    return _LabelKey(id: 'dash-trunk', label: 'Trunk', icon: null, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
   }
 
   @override
@@ -716,7 +725,7 @@ class _TripReset extends ConsumerWidget {
   }
 }
 
-enum _KeyKind { maps, settings, trunk }
+enum _KeyKind { settings, trunk }
 
 class _LabelKey extends ConsumerWidget {
   const _LabelKey({required this.id, required this.label, required this.icon, required this.size, required this.style, required this.kind});
@@ -732,69 +741,80 @@ class _LabelKey extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final (locked, trunkKnown, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkStateKnown, v.trunkOpen && v.trunkStateKnown)));
-    final maps = appCatalog.firstWhere((a) => a.id == 'maps');
-    // Known before the tap: not installed, the key is the way to get it.
-    final mapsThere = kind == _KeyKind.maps && ref.watch(appManagerProvider.select((m) => m[maps.id]?.present ?? false));
-    // Maps follows the catalog (`usableWhileRiding`: it stays up on the
-    // move, as Classic's entry does); getting it waits for a stop, as
-    // installs do. Settings waits for a stop as the strip's gear
-    // does (Settings refuses on the move itself). The trunk never on the
-    // move, and only once the latch is known (the command is refused on the
-    // move in core as well).
+    // Settings waits for a stop as the strip's gear does (Settings refuses
+    // on the move itself). The trunk never on the move, and only once the
+    // latch is known (the command is refused on the move in core as well).
     final (enabled, refusal) = switch (kind) {
-      _KeyKind.maps when mapsThere => (!locked && (maps.usableWhileRiding || !riding), 'Maps opens when the scooter is stopped'),
-      _KeyKind.maps => (!riding && !locked, "${maps.name} isn't installed. Get it from Apps when stopped"),
       // Settings is no rider's business on the move: the key goes inert and
       // dim, with no toast to read (Classic's gear is not there at all).
       _KeyKind.settings => (!riding && !locked, null),
       _KeyKind.trunk => (!riding && trunkKnown, riding ? 'The trunk opens when the scooter is stopped' : null),
     };
-    final shown = kind == _KeyKind.trunk && trunkOpen
-        ? 'OPEN'
-        : kind == _KeyKind.maps && !mapsThere
-            ? 'GET $label'
-            : label;
-    final glyph = kind == _KeyKind.maps && !mapsThere ? Icons.download_rounded : icon;
-    final fg = style.foreground ?? p.bone;
+    final open = kind == _KeyKind.trunk && trunkOpen;
     return GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        uiTap(id, {'allowed': enabled, if (kind == _KeyKind.maps) 'installed': mapsThere});
+        uiTap(id, {'allowed': enabled});
         if (!enabled) {
           if (refusal != null) ref.read(toastProvider.notifier).show(refusal);
           return;
         }
         switch (kind) {
-          case _KeyKind.maps when mapsThere:
-            ref.read(appManagerProvider.notifier).launch(maps);
-          case _KeyKind.maps:
-            ref.read(appManagerProvider.notifier).offerInstall(maps, from: 'maps_key');
           case _KeyKind.settings:
             ref.read(settingsScreenOpenProvider.notifier).open();
           case _KeyKind.trunk:
             ref.read(vehicleProvider.notifier).toggleTrunk();
         }
       },
-      child: AnimatedOpacity(
-        opacity: enabled ? 1 : 0.35,
-        duration: DashMotion.fast,
-        child: Container(
-          width: size.width,
-          height: size.height,
-          decoration: BoxDecoration(
-            color: kind == _KeyKind.trunk && trunkOpen ? p.warning.withValues(alpha: 0.2) : (style.fill ?? p.inkLift),
-            borderRadius: BorderRadius.circular(style.radius),
-            border: style.border == null ? null : Border.all(color: style.border!, width: 2),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (glyph != null) ...[Icon(glyph, size: 28, color: fg), const SizedBox(width: 8)],
-              Flexible(
-                child: Text(
-                shown,
+      child: _KeyFace(
+        enabled: enabled,
+        size: size,
+        style: style,
+        fill: open ? p.warning.withValues(alpha: 0.2) : null,
+        foreground: open ? p.warning : null,
+        glyph: icon == null ? null : (color) => Icon(icon, size: 28, color: color),
+        label: open ? 'Open' : label,
+      ),
+    );
+  }
+}
+
+/// A labelled key in the theme's [ControlStyle]: a glyph, then the label on
+/// one line.
+class _KeyFace extends ConsumerWidget {
+  const _KeyFace({required this.enabled, required this.size, required this.style, required this.glyph, required this.label, this.fill, this.foreground});
+  final bool enabled;
+  final Size size;
+  final ControlStyle style;
+  final Widget Function(Color)? glyph;
+  final String label;
+  final Color? fill;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final fg = foreground ?? style.foreground ?? p.bone;
+    return AnimatedOpacity(
+      opacity: enabled ? 1 : 0.35,
+      duration: DashMotion.fast,
+      child: Container(
+        width: size.width,
+        height: size.height,
+        decoration: BoxDecoration(
+          color: fill ?? style.fill ?? p.inkLift,
+          borderRadius: BorderRadius.circular(style.radius),
+          border: style.border == null ? null : Border.all(color: style.border!, width: 2),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (glyph != null) ...[glyph!(fg), const SizedBox(width: 8)],
+            Flexible(
+              child: Text(
+                style.upperCase ? label.toUpperCase() : label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -802,12 +822,107 @@ class _LabelKey extends ConsumerWidget {
                   fontSize: style.labelSize,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 2,
-                  color: kind == _KeyKind.trunk && trunkOpen ? p.warning : fg,
+                  color: fg,
                 ),
               ),
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether the shortcut key may act now, and what the rider is told when it
+/// may not. An app for the ride (`usableWhileRiding`: phone projection,
+/// Maps) opens on the move, as from Apps; anything else waits for a stop.
+/// Not installed, the key is the way to get it, which waits for a stop as
+/// installs do. Nothing while locked.
+({bool enabled, String? refusal}) shortcutGate(CatalogApp app, {required bool installed, required bool riding, required bool locked}) {
+  if (locked) return (enabled: false, refusal: null);
+  if (!installed) {
+    return riding ? (enabled: false, refusal: "${app.name} isn't installed. Get it from Apps when stopped") : (enabled: true, refusal: null);
+  }
+  if (riding && !app.usableWhileRiding) return (enabled: false, refusal: '${app.name} opens when the scooter is stopped');
+  return (enabled: true, refusal: null);
+}
+
+/// Classic's shortcut key, the trunk's size less 40 px of width.
+const classicShortcutSize = Size(88, 96);
+
+/// The rider's shortcut: the gate, the log and the tap, around a theme's
+/// labelled key or Classic's.
+class _ShortcutKey extends ConsumerWidget {
+  const _ShortcutKey({required this.app, required this.size, this.style, this.classic = false});
+  final CatalogApp app;
+  final Size size;
+  final ControlStyle? style;
+  final bool classic;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final riding = ref.watch(ridingLockoutProvider);
+    final locked = ref.watch(vehicleProvider.select((v) => v.locked));
+    // Known before the tap: not installed, the key is the way to get it.
+    final installed = ref.watch(appManagerProvider.select((m) => m[app.id]?.present ?? false));
+    final (:enabled, :refusal) = shortcutGate(app, installed: installed, riding: riding, locked: locked);
+    return GestureDetector(
+      key: const ValueKey('shortcut-key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        uiTap('shortcut-key', {'id': app.id, 'allowed': enabled, 'installed': installed});
+        if (!enabled) {
+          if (installed) logEvent('apps', 'launch_refused', {'id': app.id, 'reason': locked ? 'locked' : 'riding', 'from': 'shortcut_key'});
+          if (refusal != null) ref.read(toastProvider.notifier).show(refusal);
+          return;
+        }
+        final apps = ref.read(appManagerProvider.notifier);
+        installed ? apps.launch(app) : apps.offerInstall(app, from: 'shortcut_key');
+      },
+      child: classic
+          ? _ClassicShortcutFace(app: app, installed: installed, enabled: enabled, size: size)
+          : _KeyFace(
+              enabled: enabled,
+              size: size,
+              style: style!,
+              glyph: (color) => installed ? AppIcon(appId: app.id, color: color, size: 28) : Icon(Icons.download_rounded, size: 28, color: color),
+              label: installed ? app.chipName : 'Get ${app.chipName}',
+            ),
+    );
+  }
+}
+
+/// Classic's shortcut, a pair with the trunk beside it: the app's mark over
+/// its name, or "Get" over the name while it is not installed.
+class _ClassicShortcutFace extends ConsumerWidget {
+  const _ClassicShortcutFace({required this.app, required this.installed, required this.enabled, required this.size});
+  final CatalogApp app;
+  final bool installed;
+  final bool enabled;
+  final Size size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    return AnimatedOpacity(
+      opacity: enabled ? 1 : 0.35,
+      duration: DashMotion.fast,
+      child: Container(
+        width: size.width,
+        height: size.height,
+        decoration: BoxDecoration(
+          color: theme.slate.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(DashRadius.button),
+          border: Border.all(color: theme.slate, width: 1.5),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            installed ? AppIcon(appId: app.id, color: theme.bone, size: 32) : Icon(Icons.download_rounded, size: 26, color: theme.bone),
+            SizedBox(height: installed ? 8 : 2),
+            if (!installed) Text('Get', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.ash)),
+            Text(app.chipName, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.bone)),
+          ],
         ),
       ),
     );
@@ -1019,6 +1134,16 @@ class _ClassicParts implements ClassicParts {
           // sight, for the next stop.
           final hidden = resume == null || (!resume.usableWhileRiding && ref.watch(ridingLockoutProvider));
           return hidden ? const SizedBox.shrink() : RepaintBoundary(child: ResumeProjectionChip(name: resume.chipName));
+        },
+      );
+
+  @override
+  Widget shortcutKey() => Consumer(
+        builder: (context, ref, _) {
+          final app = ref.watch(shortcutAppProvider);
+          return app == null
+              ? const SizedBox.shrink()
+              : RepaintBoundary(child: _ShortcutKey(app: app, size: classicShortcutSize, classic: true));
         },
       );
 

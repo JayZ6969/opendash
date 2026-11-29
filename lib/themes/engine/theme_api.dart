@@ -550,7 +550,12 @@ abstract class ClusterKit {
   /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
   /// the way back to a projection app when one can be resumed.
   Widget appsKey({Size size, ControlStyle? style});
-  Widget mapsKey({Size size, ControlStyle? style});
+
+  /// The app the rider chose in Settings → Display, opened with one tap
+  /// ("GET MAPS" while it is not installed: Apps on its tile at a stop).
+  /// [place] lays the key out, and is given null when the rider chose none,
+  /// so the theme closes up the room.
+  Widget shortcutKey(Widget Function(BuildContext context, Widget? key) place, {Size size, ControlStyle? style});
   Widget settingsKey({Size size, ControlStyle? style});
   Widget trunkKey({Size size, ControlStyle? style});
 
@@ -596,7 +601,7 @@ enum RowShape { rounded, slanted }
 /// How a core control is drawn. Colours only from the theme's palette; the
 /// control keeps its own size floor, gating and logging.
 class ControlStyle {
-  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24});
+  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24, this.upperCase = true});
   final Color? fill;
   final Color? foreground;
   final double radius;
@@ -605,6 +610,9 @@ class ControlStyle {
   /// A bundled family for the key's label; null keeps Archivo.
   final String? fontFamily;
   final double labelSize;
+
+  /// The label in capitals ("SETTINGS", "GET MAPS").
+  final bool upperCase;
 }
 
 
@@ -616,6 +624,10 @@ abstract class ClassicParts {
   Widget modeLadder();
   Widget trunk();
   Widget resumeProjection();
+
+  /// The rider's shortcut key in Classic's look, beside the trunk; nothing
+  /// when they chose none.
+  Widget shortcutKey();
   Widget widgetPages();
   Widget tripStrip();
 }

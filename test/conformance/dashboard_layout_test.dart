@@ -48,6 +48,7 @@ const regions = [
   'alert-banner',
   'mode-ladder',
   'dash-trunk',
+  'shortcut-key',
   'resume-projection',
   'speed-numeral',
   'speed-unit',
@@ -166,6 +167,7 @@ const taps = {
   'dot-1': (PageDots.besideHandle, DashTouch.min),
   'dot-2': (PageDots.besideHandle, DashTouch.min),
   'dash-trunk': (DashTouch.min, DashTouch.min),
+  'shortcut-key': (DashTouch.min, DashTouch.min),
   // A fifth row under an alert banner: see ModeLadder.rowHeightFor.
   'mode-row-normal': (DashTouch.min, 54.0),
   // Under an alert banner the panel drops to its compact keys.
@@ -260,7 +262,7 @@ const apexRegions = [
   'np-prev',
   'np-play',
   'np-next',
-  'maps-key',
+  'shortcut-key',
   'apps-key',
   'settings-key',
   'dash-trunk',
@@ -277,7 +279,7 @@ const apexTaps = {
   'np-prev': (DashTouch.min, DashTouch.min),
   'np-play': (DashTouch.min, DashTouch.min),
   'np-next': (DashTouch.min, DashTouch.min),
-  'maps-key': (DashTouch.min, DashTouch.min),
+  'shortcut-key': (DashTouch.min, DashTouch.min),
   'apps-key': (DashTouch.min, DashTouch.min),
   'settings-key': (DashTouch.min, DashTouch.min),
   'dash-trunk': (DashTouch.min, DashTouch.min),

@@ -39,6 +39,10 @@ abstract final class PrefsKeys {
   /// guide card (`ThemeMoved`); empty once told, or when nothing moved.
   static const themeMoved = 'theme.moved';
   static const use24h = 'use24h';
+
+  /// The dashboard's shortcut key: a catalog app id, or `none`. Unset
+  /// until the rider chooses (`lib/state/shortcut_key.dart`).
+  static const shortcutKey = 'shortcutKey';
   static const useMiles = 'useMiles';
   static const useFahrenheit = 'useFahrenheit';
   static const lockDate = 'lockDate';

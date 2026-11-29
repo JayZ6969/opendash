@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/active_theme.dart';
+import '../../../state/apps_state.dart';
+import '../../../state/shortcut_key.dart';
 import '../../../state/theme_offer.dart';
 
 import '../../../providers/mock_provider.dart';
@@ -97,6 +99,10 @@ class DisplaySection extends ConsumerWidget {
               ),
             ),
           ),
+        const SizedBox(height: 24),
+        // With the theme: what sits on the dashboard is chosen here.
+        const SectionHeader('Shortcut key'),
+        const _ShortcutChoice(),
         const SizedBox(height: 24),
         // Above the styles, because it decides how they are offered: one
         // choice, or one for the day and one for the night.
@@ -244,6 +250,48 @@ class DisplaySection extends ConsumerWidget {
     );
   }
 }
+
+/// The app on the dashboard's shortcut key, each choice saying whether it is
+/// on the head unit; one that is not may still be chosen (the key offers to
+/// get it).
+class _ShortcutChoice extends ConsumerWidget {
+  const _ShortcutChoice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shown = ref.watch(shortcutAppProvider);
+    final status = ref.watch(appManagerProvider);
+    final skin = ref.watch(activeSkinProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ChipRow<String>(
+          key: const ValueKey('shortcut-key-choice'),
+          options: [for (final a in shortcutChoices) a.id, shortcutNone],
+          value: shown?.id ?? shortcutNone,
+          label: (id) {
+            if (id == shortcutNone) return 'None';
+            final a = shortcutChoices.firstWhere((a) => a.id == id);
+            return (status[id]?.present ?? false) ? a.name : '${a.name} (not installed)';
+          },
+          onSelected: ref.read(shortcutChoiceProvider.notifier).choose,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Text(
+            'One tap on the dashboard, ${skin.id == 'classic' ? 'beside the trunk' : 'in the bottom row'}. '
+            '${_andList([for (final a in shortcutChoices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped.',
+            key: const ValueKey('shortcut-key-description'),
+            style: DashText.caption(18, color: DashColors.ash),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _andList(List<String> names) =>
+    names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 class _BrightnessNote extends StatelessWidget {
   const _BrightnessNote(this.text);

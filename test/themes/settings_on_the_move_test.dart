@@ -111,9 +111,9 @@ void main() {
       expect(c.read(toastProvider)?.message, 'Apps open when the scooter is stopped');
     });
 
-    testWidgets('MAPS', (tester) async {
+    testWidgets('the shortcut, GET MAPS', (tester) async {
       await boot(tester, apex);
-      expect(opacity(tester, 'maps-key'), lessThan(1));
+      expect(opacity(tester, 'shortcut-key'), lessThan(1));
     });
   });
 }
