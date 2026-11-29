@@ -19,6 +19,10 @@ class ControlPanelOpen extends Notifier<bool> {
   @override
   bool build() {
     ref.listen(screenStateProvider, (_, _) => state = false);
+    // Open at a stop and then ridden off: closed at the first movement, not
+    // when the scooter's riding state follows. A pull on the move still
+    // opens the strip, as the lockout is already on then.
+    onRidingLockout(ref, () => state = false);
     return false;
   }
 
