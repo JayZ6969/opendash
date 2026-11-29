@@ -41,11 +41,19 @@ void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  test('an install that ran before knows only Classic; a fresh one has seen them all', () async {
+  test('every install, fresh or updated, knows only Classic: a fresh one meets Apex too', () async {
     await prefs({PrefsKeys.usagePingCounted: true});
     expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
     await prefs({});
-    expect(PrefsService.getString(PrefsKeys.themeSeen, ''), themeRegistry.map((t) => t.id).join(','));
+    expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
+  });
+
+  testWidgets('a fresh install gets the card at its first calm stop, after setup', (tester) async {
+    await prefs({});
+    final c = await boot(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(themeOfferProvider), 'apex');
+    expect(card, findsOneWidget);
   });
 
   testWidgets('not on the lock screen, not on the move; at a stop once, and Not now is final', (tester) async {

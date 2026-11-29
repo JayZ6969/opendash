@@ -14,17 +14,14 @@ import 'whats_new.dart';
 final themeOfferProvider = NotifierProvider<ThemeOffer, String?>(ThemeOffer.new);
 
 class ThemeOffer extends Notifier<String?> {
-  /// Once per start, before anything of this run is stored: an install that
-  /// has run before (it was counted, welcomed, or has a stored look) knows
-  /// only Classic, so a theme an update brings is new to it; a fresh install
-  /// has seen them all (no card: the themes are in Settings → Display).
+  /// Once per start, before anything of this run is stored: every install
+  /// knows only Classic, so a theme it has not been shown gets its card at
+  /// the first calm stop. A fresh install once got none, on the idea that
+  /// the themes are in Settings → Display; a fresh install then never met
+  /// Apex (owner's install, 2026-11-30: setup, then nothing).
   static void decideSeen() {
     if (PrefsService.has(PrefsKeys.themeSeen)) return;
-    final ranBefore = PrefsService.getBool(PrefsKeys.usagePingCounted, false) ||
-        PrefsService.getBool(PrefsKeys.accessWelcomed, false) ||
-        PrefsService.has(PrefsKeys.theme) ||
-        PrefsService.has(PrefsKeys.themeChoice);
-    PrefsService.setString(PrefsKeys.themeSeen, ranBefore ? 'classic' : themeRegistry.map((t) => t.id).join(','));
+    PrefsService.setString(PrefsKeys.themeSeen, classicTheme.id);
   }
 
   @override
