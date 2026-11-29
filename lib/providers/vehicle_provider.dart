@@ -8,6 +8,7 @@ import '../constants.dart';
 import '../models/scooter_model.dart';
 import '../models/vehicle_data.dart';
 import '../models/connection_health.dart';
+import '../models/version_text.dart';
 import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
@@ -894,8 +895,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       PrefsService.getString(PrefsKeys.customRide, ''),
     );
     _customRideSaved = savedCustom.encodeConfig();
+    final soh = PrefsService.getString(PrefsKeys.packSoh, '').split('|');
     return VehicleData(
       featureAvailable: knownFeatures,
+      batteryHealthKnown: soh.length == 2,
+      batteryHealthGood: soh.first != '1',
+      batteryHealthReportedMs: soh.length == 2 ? int.tryParse(soh[1]) ?? 0 : 0,
       customRide: savedCustom,
       smartHeadlight: _smartHeadlightPaused
           ? SmartHeadlight.paused
@@ -925,7 +930,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       hbcVersion: '',
       huVersion: '',
       bleVersion: '',
-      vin: '',
+      vin: PrefsService.getString(PrefsKeys.vin, ''),
+      vehicleType: switch (PrefsService.getInt(PrefsKeys.vehicleType, -1)) { -1 => null, final t => t },
       iccid: '',
       wifiMac: '',
       ipAddress: '',
@@ -1194,8 +1200,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _customRideSaved = customCfg;
       PrefsService.setString(PrefsKeys.customRide, customCfg);
     }
+    final degraded = delta['BOOL_PACK_SOH_STAT'];
+    if (degraded is bool) {
+      final at = TrustedClock.trusted ? TrustedClock.now().millisecondsSinceEpoch : 0;
+      next = next.copyWith(batteryHealthReportedMs: at);
+      PrefsService.setString(PrefsKeys.packSoh, '${degraded ? 1 : 0}|$at');
+    }
     final connected = delta['_connected'];
     if (connected is bool) next = next.copyWith(hhmisConnected: connected);
+    if (next.vehicleType case final t? when t != state.vehicleType) PrefsService.setInt(PrefsKeys.vehicleType, t);
     if (delta.containsKey('INT_PROFILE_VEHICLE_TYPE'))
       _checkScooter(next.vehicleType);
     final moveOs = delta['_moveOs'];
@@ -1346,6 +1359,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
           onFirmwareVersion?.call('$id', value);
       }
     }
+    if (next.vin != state.vin) PrefsService.setString(PrefsKeys.vin, next.vin);
+    final abs = delta['STR_ABS_VERSION'];
+    if (abs is String) next = next.copyWith(absVersion: _versions.add('abs', abs));
     final escl = delta['INT_VEHICLE_ESCL_STATUS'];
     if (escl is int && escl != prevEscl) _esclChangedMicros = AnalyticsLogger.instance.monoMicros;
     // A pending lock also resolves when HHMIS reports
@@ -3071,10 +3087,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
   }
 
+  final _versions = VersionTally();
+
   /// HHMIS TX 2 `onUpdateHardwareInfo(int id, String value)`. Ids from the
   /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN.
   /// 0x14-0x16 are bootloaders the UI doesn't surface.
   VehicleData _applyHardwareInfo(VehicleData v, int id, String value) {
+    if (id != 4 && id != 6) value = _versions.add('$id', value);
     switch (id) {
       case 0:
         return v.copyWith(bcmVersion: value);
@@ -3085,7 +3104,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       case 3:
         return v.copyWith(huVersion: value);
       case 4:
-        return v.copyWith(hbcVersion: value);
+        return v.copyWith(hbcVersion: _versions.addHandlebar('$id', value));
       case 5:
         return v.copyWith(mcuVersion: value);
       case 6:

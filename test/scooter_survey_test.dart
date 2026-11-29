@@ -64,6 +64,24 @@ void main() {
     expect(v['_hwInfo_1'], 'string|1|||BMS 2.1.7', reason: 'ECU software versions are kept');
   });
 
+  test('a private string says whether it was empty, never what it was', () {
+    final s = ScooterSurvey();
+    s.note({'_wifiMac': '', '_ip': '10.1.1.105', '_btName': 'Asha phone', 'STR_PROFILE_SCOOTER_NAME': '', 'STR_NAVI_LOCATION': 'MG Road'});
+    s.note({'STR_PROFILE_SCOOTER_NAME': 'bluebird', '_wifiMac': '', 'FLOAT_NAVI_LATITUDE': 12.9716});
+    s.emit('test');
+    final text = jsonEncode(AnalyticsLogger.instance.recent('survey', 'values'));
+    for (final secret in ['10.1.1', 'Asha', 'bluebird', 'MG Road', '12.97', 'len']) {
+      expect(text.contains(secret), isFalse, reason: secret);
+    }
+    final v = values();
+    expect(v['_wifiMac'], 'string|2|||empty:true');
+    expect(v['_ip'], 'string|1|||empty:false');
+    expect(v['_btName'], 'string|1|||empty:false');
+    expect(v['STR_PROFILE_SCOOTER_NAME'], 'string|2|||empty:true,empty:false');
+    expect(v['STR_NAVI_LOCATION'], 'string|1|||empty:false');
+    expect(v['FLOAT_NAVI_LATITUDE'], 'double|1|||', reason: 'a private number is still only its type and count');
+  });
+
   test('a value that keeps changing does not grow the log', () {
     final s = ScooterSurvey();
     for (var i = 0; i < 500; i++) {

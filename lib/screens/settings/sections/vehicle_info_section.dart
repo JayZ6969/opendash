@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/vehicle_data.dart';
+import '../../../models/version_text.dart';
 import '../../../providers/mock_provider.dart';
+import '../../../providers/stock_profile.dart';
 import '../../../services/analytics_logger.dart';
+import '../../../state/scooter_capabilities.dart';
 import '../../../state/scooter_restart.dart';
 import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
@@ -23,9 +26,9 @@ class VehicleInfoSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Firmware'),
-        // A version with no source on this build has no row.
-        for (final (k, value) in v.firmwareVersions)
-          if (value.isNotEmpty) KeyValueRow(k, value),
+        // A version with no source on this build, or only zeroes, has no row.
+        for (final (k, value) in v.versionRows(StockProfile.of(ref.watch(scooterCapabilitiesProvider).software).osVersionLabel))
+          if (!versionAbsent(value)) KeyValueRow(k, value),
         const SettingsDivider(),
         const SectionHeader('Vehicle'),
         if (v.vin.isNotEmpty) MaskedValueRow('VIN', v.vin, field: 'vin'),
@@ -54,7 +57,7 @@ class VehicleInfoSection extends ConsumerWidget {
                 SizedBox(width: 220, child: Text('Battery SOH', style: DashText.caption(20))),
                 Builder(builder: (_) {
                   final good = v.batteryHealthKnown ? v.batteryHealthGood : null;
-                  return Text(healthLabel(good), key: const ValueKey('soh-status'), style: DashText.value(20, color: healthColor(good)));
+                  return Text(healthSummary(good, v.batteryHealthReportedMs), key: const ValueKey('soh-status'), style: DashText.value(20, color: healthColor(good)));
                 }),
                 const SizedBox(width: 10),
                 Icon(Icons.info_outline_rounded, size: 20, color: DashColors.ash),

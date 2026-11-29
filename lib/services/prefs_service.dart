@@ -73,6 +73,16 @@ abstract final class PrefsKeys {
 
   static String ridingFeature(String name) => 'riding_$name';
 
+  /// The pack health flag as the scooter last reported it, with when:
+  /// `<1 degraded, 0 good>|<epoch ms, 0 when the clock was not trusted>`.
+  static const packSoh = 'packSoh';
+
+  /// The VIN and model number as the scooter last reported them. The stock
+  /// service pushes them once, and a session that binds after that never
+  /// gets them; shown until the scooter sends its own. Never logged.
+  static const vin = 'scooterVin';
+  static const vehicleType = 'scooterVehicleType';
+
   /// The last `featureAvailable` map the vehicle reported, as JSON.
   static const featureAvailable = 'featureAvailable';
 

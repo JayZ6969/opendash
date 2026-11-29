@@ -117,19 +117,17 @@ void main() {
       });
     });
 
-    test('battery health is a flag with a description, not a percentage', () {
+    test('battery health is a flag, not a percentage', () {
       withApp((async, c, v) {
         expect(c.read(vehicleProvider).batteryHealthGood, isTrue);
-        expect(c.read(vehicleProvider).batterySohDescription, isEmpty);
         v.setBatteryHealth(false);
         expect(c.read(vehicleProvider).batteryHealthGood, isFalse);
-        expect(c.read(vehicleProvider).batterySohDescription, isNotEmpty);
       });
     });
 
     test('firmware, identity and network values live on VehicleData', () {
       const v = VehicleData();
-      expect(v.firmwareVersions.map((e) => e.$1), ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Dashboard', 'Body Control Module', 'Battery Management', 'Motor Controller', 'Hub Controller', 'Head Unit', 'Bluetooth']);
+      expect(v.firmwareVersions.map((e) => e.$1), ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Dashboard', 'Body Control Module', 'Battery Management', 'Motor Controller', 'Handlebar Controller', 'Head Unit', 'Bluetooth', 'ABS']);
       expect(v.moveOsVersion, '4.6.0');
       expect(v.vin, 'OLA•••••••2408');
       expect(v.wifiMac, 'AA:BB:CC:DD:EE:FF');
@@ -264,6 +262,10 @@ void main() {
       await settle(tester);
       final data = container.read(vehicleProvider);
       for (final (label, value) in data.firmwareVersions) {
+        if (value.isEmpty) {
+          expect(find.text(label), findsNothing);
+          continue;
+        }
         expect(find.text(label), findsOneWidget);
         expect(find.text(value), findsWidgets);
       }

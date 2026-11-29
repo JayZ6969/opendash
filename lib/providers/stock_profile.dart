@@ -47,6 +47,9 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+  /// What Settings calls the version Android reports for the scooter's
+  /// software (`_moveOs`).
+  String get osVersionLabel => 'MoveOS';
 }
 
 /// The limits the stock dashboard holds the custom ride mode to. Nothing
@@ -212,6 +215,11 @@ class Service7Profile extends MoveOs5Profile {
   /// rider's choice; 5.0.2 writes a literal 0.
   @override
   bool get customRideSendsDefault => true;
+
+  /// A Gen 3 sold as MoveOS 5 reports 7.1.16 or 7.1.7 there (logs read
+  /// 2026-11-29): its own build number, not a MoveOS version.
+  @override
+  String get osVersionLabel => 'Software';
 
   /// 7.1.30 handles the power boost toggle again, as 4.6.14 did
   /// (`IClientServiceInterfaceBuilder` case 49, `BOOL_APB_TOGGLE_STAT`).

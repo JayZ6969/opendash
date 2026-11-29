@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/scooter_model.dart';
 import '../providers/mock_provider.dart';
+import 'scooter_capabilities.dart';
 import 'toast_state.dart';
 
 class UserProfile {
@@ -51,7 +52,7 @@ class ProfileNotifier extends Notifier<UserProfile> {
     return UserProfile(
       name: name,
       scooterName: scooter,
-      vehicleModel: ScooterModel.label(type),
+      vehicleModel: ScooterModel.label(type, ref.watch(scooterCapabilitiesProvider).software),
       registrationNumber: '',
       purchaseDate: '',
       isPrimary: false,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../providers/hhmis_mapping.dart';
+import 'version_text.dart';
 import '../state/scooter_capabilities.dart';
 
 /// The largest values this scooter has itself reported, kept across
@@ -743,7 +744,7 @@ class VehicleData {
     this.customerSupportNumber = '080-33113311',
     this.batteryHealthGood = true,
     this.batteryHealthKnown = false,
-    this.batterySohDescription = '',
+    this.batteryHealthReportedMs = 0,
     this.moveOsVersion = '4.6.0',
     this.vswVersion = '4.6.0.0',
     this.vdpVersion = '2.1.3',
@@ -754,6 +755,7 @@ class VehicleData {
     this.hbcVersion = '1.3.2',
     this.huVersion = '1.0.0',
     this.bleVersion = '2.0.1',
+    this.absVersion = '',
     this.vin = 'OLA•••••••2408',
     this.iccid = '8991••••••••0042',
     this.wifiMac = 'AA:BB:CC:DD:EE:FF',
@@ -1074,7 +1076,11 @@ class VehicleData {
   /// BOOL_PACK_SOH_STAT drives this; until it
   /// arrives, batteryHealthGood is unknown. Was defaulting to Good.
   final bool batteryHealthKnown;
-  final String batterySohDescription;
+
+  /// When the scooter last said so (it says it only on a change: once in
+  /// 20 sessions on the owner's scooter, logs read 2026-11-29), kept
+  /// across restarts. 0: no date, the clock could not be trusted then.
+  final int batteryHealthReportedMs;
 
   final String moveOsVersion;
   final String vswVersion;
@@ -1086,6 +1092,9 @@ class VehicleData {
   final String hbcVersion;
   final String huVersion;
   final String bleVersion;
+
+  /// The ABS controller's version (`STR_ABS_VERSION`, sent by a Gen 3).
+  final String absVersion;
   final String vin;
   final String iccid;
   final String wifiMac;
@@ -1301,17 +1310,25 @@ class VehicleData {
   bool get _motorTempAsleep => motorTemp == 0 && !vehicleState.motorOn;
 
   /// Labelled for riders, not the ECU glossary.
-  List<(String, String)> get firmwareVersions => [
-    ('MoveOS', moveOsVersion),
+  List<(String, String)> get firmwareVersions => versionRows('MoveOS');
+
+  /// [firmwareVersions], with the scooter's software version under
+  /// [osLabel] (`StockProfile.osVersionLabel`).
+  List<(String, String)> versionRows(String osLabel) => [
+    (osLabel, moveOsVersion),
     ('Vehicle Software', vswVersion),
     ('Vehicle Data Protocol', vdpVersion),
     ('Dashboard', hmiVersion),
     ('Body Control Module', bcmVersion),
     ('Battery Management', bmsVersion),
     ('Motor Controller', mcuVersion),
-    ('Hub Controller', hbcVersion),
+    ...switch (handlebarSides(hbcVersion)) {
+      (final left, final right) => [('Left Handlebar', left), ('Right Handlebar', right)],
+      null => [('Handlebar Controller', hbcVersion)],
+    },
     ('Head Unit', huVersion),
     ('Bluetooth', bleVersion),
+    ('ABS', absVersion),
   ];
 
   bool get hasAlbumArt => albumArt.isNotEmpty;
@@ -1751,7 +1768,7 @@ class VehicleData {
     String? customerSupportNumber,
     bool? batteryHealthGood,
     bool? batteryHealthKnown,
-    String? batterySohDescription,
+    int? batteryHealthReportedMs,
     String? moveOsVersion,
     String? vswVersion,
     String? vdpVersion,
@@ -1762,6 +1779,7 @@ class VehicleData {
     String? hbcVersion,
     String? huVersion,
     String? bleVersion,
+    String? absVersion,
     String? vin,
     String? iccid,
     String? wifiMac,
@@ -1946,8 +1964,8 @@ class VehicleData {
           customerSupportNumber ?? this.customerSupportNumber,
       batteryHealthGood: batteryHealthGood ?? this.batteryHealthGood,
       batteryHealthKnown: batteryHealthKnown ?? this.batteryHealthKnown,
-      batterySohDescription:
-          batterySohDescription ?? this.batterySohDescription,
+      batteryHealthReportedMs:
+          batteryHealthReportedMs ?? this.batteryHealthReportedMs,
       moveOsVersion: moveOsVersion ?? this.moveOsVersion,
       vswVersion: vswVersion ?? this.vswVersion,
       vdpVersion: vdpVersion ?? this.vdpVersion,
@@ -1958,6 +1976,7 @@ class VehicleData {
       hbcVersion: hbcVersion ?? this.hbcVersion,
       huVersion: huVersion ?? this.huVersion,
       bleVersion: bleVersion ?? this.bleVersion,
+      absVersion: absVersion ?? this.absVersion,
       vin: vin ?? this.vin,
       iccid: iccid ?? this.iccid,
       wifiMac: wifiMac ?? this.wifiMac,
@@ -2087,7 +2106,7 @@ class VehicleData {
     rejectCallAllowed,
     rejectCallText, messageSentPopup, customerSupportNumber,
     batteryHealthGood,
-    batterySohDescription,
+    batteryHealthReportedMs,
     moveOsVersion,
     vswVersion,
     vdpVersion,
@@ -2098,6 +2117,7 @@ class VehicleData {
     hbcVersion,
     huVersion,
     bleVersion,
+    absVersion,
     vin,
     iccid,
     wifiMac, ipAddress, btMac, rawBatterySoc,

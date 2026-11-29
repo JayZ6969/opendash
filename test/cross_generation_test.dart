@@ -136,9 +136,9 @@ void main() {
 
   group('a scooter nobody has checked', () {
     test('the model is named only when it is known', () {
-      expect(ScooterModel.label(3), 'S1 Pro');
-      expect(ScooterModel.label(8), 'Not checked (type 8)');
-      expect(ScooterModel.label(null), '');
+      expect(ScooterModel.label(3, null), 'S1 Pro');
+      expect(ScooterModel.label(8, null), 'Type 8');
+      expect(ScooterModel.label(null, null), '');
     });
 
     test('the dialog says which part is unchecked', () {

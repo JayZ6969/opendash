@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/version_text.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/firmware_state.dart';
@@ -282,7 +283,7 @@ class FirmwareAckPage extends ConsumerWidget {
         const SizedBox(height: 14),
         Text(FirmwareAck.before, style: body),
         const SizedBox(height: 8),
-        for (final (lead, rest) in FirmwareAck.points(headUnit.isEmpty ? 'unknown' : headUnit))
+        for (final (lead, rest) in FirmwareAck.points(versionAbsent(headUnit) ? 'unknown' : headUnit))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(
