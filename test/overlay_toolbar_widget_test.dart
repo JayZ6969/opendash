@@ -141,41 +141,43 @@ void main() {
       }
     }
 
-    /// Top gap above [first] against the gap between [last] and the dots
-    /// reserve, in the test window's scaled frame.
-    void expectCentered(WidgetTester tester, Finder first, Finder last) {
+    /// [first] inside the panel and [last] ending on the dots' reserve, in
+    /// the test window's scaled frame: every page ends where the dots begin,
+    /// so they sit the same distance under each.
+    void expectEndsAtDots(WidgetTester tester, Finder first, Finder last) {
       final panel = tester.getRect(find.byType(WidgetPanel));
       final scale = panel.height / WidgetPanel.height;
       final reserved = panel.bottom - WidgetPanel.dotsReserve * scale;
-      final topGap = tester.getRect(first).top - panel.top;
-      final bottomGap = reserved - tester.getRect(last).bottom;
-      expect(topGap, greaterThan(0));
-      expect(bottomGap, greaterThan(0));
-      expect((topGap - bottomGap).abs(), lessThan(12 * scale), reason: 'top gap $topGap vs bottom gap $bottomGap');
+      expect(tester.getRect(first).top - panel.top, greaterThan(0));
+      expect(tester.getRect(last).bottom, closeTo(reserved, scale), reason: 'ends on the dots');
       final dots = tester.getRect(find.byType(PageDots));
       expect((panel.bottom - dots.bottom).abs(), lessThan(2), reason: 'dots stay pinned to the bottom');
     }
 
-    testWidgets('battery page centres the ring and its stats as one group', (tester) async {
+    testWidgets('battery page ends its ring and stats at the dots', (tester) async {
       await pumpApp(tester);
-      expectCentered(tester, find.byType(BatteryRing), k('range-caption'));
+      expectEndsAtDots(tester, find.byType(BatteryRing), k('range-caption'));
       final ring = tester.getRect(find.byType(BatteryRing));
       final range = tester.getRect(k('range-caption'));
       expect(range.top, greaterThan(ring.bottom), reason: 'stats follow the ring');
     });
 
-    testWidgets('performance page is centred', (tester) async {
+    testWidgets('performance page ends at the dots', (tester) async {
       await pumpApp(tester);
       await swipeLeft(tester);
-      // Motor gauge label at the top, the last temp row (BMS) at the bottom.
-      expectCentered(tester, find.text('Motor'), k('bms-temp'));
+      // Motor gauge label at the top, the last temperature at the bottom.
+      expectEndsAtDots(tester, find.text('Motor'), k('battery-temp'));
     });
 
-    testWidgets('trip stats page is centred', (tester) async {
+    testWidgets('trip stats page ends at the dots', (tester) async {
       await pumpApp(tester);
       await swipeLeft(tester);
       await swipeLeft(tester);
-      expectCentered(tester, find.text('This ride'), k('mode-bar-hyper'));
+      expectEndsAtDots(
+        tester,
+        find.text('This ride'),
+        find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('mode-bar-')).last,
+      );
     });
   });
 

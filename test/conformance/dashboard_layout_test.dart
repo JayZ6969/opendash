@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -6,8 +9,11 @@ import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
+import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
 import 'package:opendash/themes/registry.dart';
+import 'package:opendash/widgets/gauges/battery_ring.dart';
+import 'package:opendash/widgets/gauges/speed_dial.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
@@ -264,6 +270,68 @@ void main() {
     for (final t in themeRegistry) {
       expect(regionsFor, contains(t.id));
       expect(tapsFor, contains(t.id));
+    }
+  });
+
+  // Classic's widget pages, beside the dial's "100" and in front of the
+  // control panel's handle. 2026-11-29: their content began 14 px from the
+  // "100" and ran to 4 px from the handle's strip.
+  group('classic widget pages', () {
+    // The mode ladder's widest word ("NORMAL", active) stands 28.5 px from
+    // the "20" on the dial's other side: the pages keep the same air.
+    const numeralGap = 28.0;
+    const handleGap = 8.0;
+    // Measured once the real typeface is loaded.
+    double numeralRight() => [
+      for (final v in [0, 20, 40, 60, 80, 100, 120])
+        () {
+          final tp = TextPainter(text: TextSpan(text: '$v', style: DashText.scale), textDirection: TextDirection.ltr)
+            ..layout();
+          return ClassicLayout.dialLeft + scaleNumeralCenter(v.toDouble(), tp.size).dx + tp.width / 2;
+        }(),
+        ].reduce(math.max);
+
+    for (final profile in profiles) {
+      for (final riding in [false, true]) {
+        testWidgets('${riding ? 'riding' : 'parked'} at ${profile.name}: room for the dial, the handle and the dots',
+            (tester) async {
+          final d = await Dash.boot(tester, profile, theme: classicTheme);
+          d.vehicle.setVehicleState(VehicleState.ready);
+          d.vehicle.setCustomRideSetUp(true);
+          d.vehicle.setEfficiency(38);
+          d.vehicle.setBatteryTemp(52);
+          if (riding) {
+            d.vehicle.setSideStand(false);
+            d.vehicle.setSpeed(52);
+          }
+          await d.settle();
+          final numerals = numeralRight();
+          final handle = d.rect('ctl-handle')!;
+          final dots = d.rect('dot-0')!;
+          final bottoms = <double>[];
+          for (final page in [0, 1, 2]) {
+            d.container.read(widgetPageProvider.notifier).set(page);
+            await tester.pump(const Duration(seconds: 1));
+            await d.settle();
+            final drawn = [
+              ...d.drawnUnder(find.byKey(ValueKey('wp-$page')), except: find.byType(BatteryRing)),
+              // The ring's box keeps room for its glow; the stroke is what is seen.
+              if (page == 0) d.rect('battery-ring')!.deflate(12),
+            ];
+            expect(drawn, isNotEmpty);
+            for (final r in drawn) {
+              expect(r.left, greaterThanOrEqualTo(numerals + numeralGap - 0.5), reason: 'page $page $r beside the dial');
+              expect(r.right, lessThanOrEqualTo(handle.left - handleGap + 0.5), reason: 'page $page $r before the handle');
+              expect(r.bottom, lessThanOrEqualTo(dots.top + 0.5), reason: 'page $page $r above the dots');
+            }
+            bottoms.add(drawn.map((r) => r.bottom).reduce(math.max));
+          }
+          // The dots stay put, and every page ends the same way above them.
+          for (final b in bottoms) {
+            expect(b, closeTo(dots.top, 1), reason: 'page ends $bottoms');
+          }
+        });
+      }
     }
   });
 

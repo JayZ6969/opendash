@@ -134,10 +134,10 @@ class TripStatsPage extends ConsumerWidget {
     final bars = modeBars(data);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 0, 40, WidgetPanel.dotsReserve),
+      padding: WidgetPanel.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Text('This ride', style: DashText.caption(18)),
           const SizedBox(height: 6),
@@ -201,41 +201,42 @@ class TripStatsPage extends ConsumerWidget {
           const SizedBox(height: 14),
           Text('By mode', style: DashText.caption(18)),
           const SizedBox(height: 8),
-          for (final bar in bars)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                key: ValueKey('mode-bar-${bar.key}'),
-                children: [
-                  SizedBox(
-                    width: 80,
-                    child: Text(
-                      bar.label,
-                      style: DashText.caption(18, color: bar.color),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                    ),
+          // Label, bar and distance in the 200 px column, with "6 804 km"
+          // whole: the bar gave up 12 px and its gap 6.
+          for (final (i, bar) in bars.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              key: ValueKey('mode-bar-${bar.key}'),
+              children: [
+                SizedBox(
+                  width: 80,
+                  child: Text(
+                    bar.label,
+                    style: DashText.caption(18, color: bar.color),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
                   ),
-                  const SizedBox(width: 14),
-                  DataBar(
-                    fraction: bar.fraction,
-                    color: bar.color,
-                    width: 36,
+                ),
+                const SizedBox(width: 8),
+                DataBar(
+                  fraction: bar.fraction,
+                  color: bar.color,
+                  width: 24,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_modeDistance(toDisplayDistanceD(bar.km, useMiles))} ${distanceUnit(useMiles)}',
+                    style: DashText.caption(18, color: DashColors.bone),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    softWrap: false,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${_modeDistance(toDisplayDistanceD(bar.km, useMiles))} ${distanceUnit(useMiles)}',
-                      style: DashText.caption(18, color: DashColors.bone),
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ],
         ],
       ),
     );

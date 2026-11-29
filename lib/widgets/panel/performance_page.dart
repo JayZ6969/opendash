@@ -67,10 +67,10 @@ class PerformancePage extends ConsumerWidget {
         tempKnown ? tempColor(motorTemp, warn: limits.motorWarn - adv, danger: limits.motorError) : DashColors.ash;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(40, 0, 40, WidgetPanel.dotsReserve),
+      padding: WidgetPanel.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,15 +82,18 @@ class PerformancePage extends ConsumerWidget {
                   children: [
                     RpmGauge(rpm: rpm, accent: accent, max: rpmMaxFor(peaks.rpm * VehicleData.rpmUnit)),
                     const SizedBox(height: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(rpmText(rpm), key: const ValueKey('rpm-value'), style: DashText.value(32)),
-                        const SizedBox(width: 6),
-                        Text('rpm', style: DashText.caption(18)),
-                      ],
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(rpmText(rpm), key: const ValueKey('rpm-value'), style: DashText.value(32)),
+                          const SizedBox(width: 6),
+                          Text('rpm', style: DashText.caption(18)),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -108,6 +111,7 @@ class PerformancePage extends ConsumerWidget {
             child: DataBar(
               fraction: powerFraction(power, maxPower: maxPower, maxRegen: maxRegen),
               color: accent,
+              width: WidgetPanel.contentWidth,
               centerZero: true,
             ),
           ),
@@ -117,74 +121,33 @@ class PerformancePage extends ConsumerWidget {
             value: torque,
             unit: 'Nm',
             valueSize: 28,
-            child: DataBar(fraction: torque / torqueMaxFor(peaks.torque), color: accent),
+            child: DataBar(fraction: torque / torqueMaxFor(peaks.torque), color: accent, width: WidgetPanel.contentWidth),
           ),
-          const SizedBox(height: 10),
-          // Four temperatures as a 2x2 grid. The MCU (controller) leads — it
-          // heats fastest and is the usual derate trigger. Each label turns to
-          // "… hot" and red over the limit (no room for a separate badge).
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: DataCard(
-                  key: const ValueKey('mcu-temp'),
-                  label: mcuTint == DashColors.ash ? 'MCU temp' : 'MCU hot',
-                  labelColor: mcuTint == DashColors.ash ? null : mcuTint,
-                  value: toDisplayTemp(mcuTemp, useF).toDouble(),
-                  known: mcuTempKnown,
-                  unit: tempUnit(useF),
-                  valueSize: 20,
-                  valueColor: mcuTint == DashColors.ash ? null : mcuTint,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: DataCard(
-                  key: const ValueKey('motor-temp'),
-                  label: tempTint == DashColors.ash ? 'Motor temp' : 'Motor hot',
-                  labelColor: tempTint == DashColors.ash ? null : tempTint,
-                  value: toDisplayTemp(motorTemp, useF).toDouble(),
-                  known: tempKnown,
-                  unit: tempUnit(useF),
-                  valueSize: 20,
-                  valueColor: tempTint == DashColors.ash ? null : tempTint,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The BMS power electronics (PDU, CAN 0x1A8).
-              Expanded(
-                child: DataCard(
-                  key: const ValueKey('bms-temp'),
-                  label: pduTint == DashColors.ash ? 'BMS temp' : 'BMS hot',
-                  labelColor: pduTint == DashColors.ash ? null : pduTint,
-                  value: toDisplayTemp(pduTemp, useF).toDouble(),
-                  known: pduTempKnown,
-                  unit: tempUnit(useF),
-                  valueSize: 20,
-                  valueColor: pduTint == DashColors.ash ? null : pduTint,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: DataCard(
-                  key: const ValueKey('battery-temp'),
-                  label: batteryTint == DashColors.ash ? 'Battery temp' : 'Battery hot',
-                  labelColor: batteryTint == DashColors.ash ? null : batteryTint,
-                  value: toDisplayTemp(batteryTemp, useF).toDouble(),
-                  known: batteryTempKnown,
-                  unit: tempUnit(useF),
-                  valueSize: 20,
-                  valueColor: batteryTint == DashColors.ash ? null : batteryTint,
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 12),
+          // Four temperatures, one to a row: side by side in the 200 px
+          // column, "Battery temp" did not fit its half at 18 px. The MCU
+          // (controller) leads: it heats fastest and is the usual derate
+          // trigger. A label turns to "… hot" and its colour over the limit.
+          for (final (i, (key, name, value, known, tint)) in [
+            ('mcu-temp', 'MCU', mcuTemp, mcuTempKnown, mcuTint),
+            ('motor-temp', 'Motor', motorTemp, tempKnown, tempTint),
+            // The BMS power electronics (PDU, CAN 0x1A8).
+            ('bms-temp', 'BMS', pduTemp, pduTempKnown, pduTint),
+            ('battery-temp', 'Battery', batteryTemp, batteryTempKnown, batteryTint),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            DataCard(
+              key: ValueKey(key),
+              horizontal: true,
+              label: tint == DashColors.ash ? '$name temp' : '$name hot',
+              labelColor: tint == DashColors.ash ? null : tint,
+              value: toDisplayTemp(value, useF).toDouble(),
+              known: known,
+              unit: tempUnit(useF),
+              valueSize: 20,
+              valueColor: tint == DashColors.ash ? null : tint,
+            ),
+          ],
         ],
       ),
     );
