@@ -14,7 +14,8 @@ import 'analytics_logger.dart';
 ///
 /// Nothing that names the rider or the scooter is kept. A string's text
 /// is recorded only for the keys in [_textKeys]; every other string is its
-/// length. Keys matching [_private] give no value at all.
+/// length. Keys matching [_private] give no value, only whether a string
+/// was empty.
 class ScooterSurvey {
   ScooterSurvey({this.isText});
 
@@ -188,8 +189,9 @@ class _KeyShape {
     } else if (!type.split('/').contains(t)) {
       type = '$type/$t';
     }
-    if (private) return;
-    final shown = shownValue(value, text: text);
+    // Whether a name or an address came at all is worth knowing; what it
+    // was never is.
+    final shown = private ? (value is String ? 'empty:${value.isEmpty}' : null) : shownValue(value, text: text);
     if (shown is num) {
       if (min == null || shown < min!) min = shown;
       if (max == null || shown > max!) max = shown;
