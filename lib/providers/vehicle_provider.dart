@@ -750,6 +750,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// The scooter has been seen off the charger in this process, so a
   /// charge that begins now began now.
   bool _seenNotCharging = false;
+  bool _intSocSeen = false;
 
   /// The first batch after a cold bind
   /// can carry `BOOL_HEAD_UNIT_POWER_FLAG = false`; stock HHMIC ignores
@@ -1186,6 +1187,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
             ? now()
             : 'before ${now()}',
       );
+    }
+    // The raw float can come alone for most of an hour after a restart
+    // (audit 2026-11-29); its floor until the integer arrives.
+    if (delta['INT_BATTERY_SOC'] is num) {
+      _intSocSeen = true;
+    } else if (!_intSocSeen && delta['FLOAT_BATTERY_OVERALL_SOC'] is num) {
+      next = next.copyWith(batterySoc: next.rawBatterySoc.floor(), socSeen: true);
     }
     if (!next.socSeen && delta['INT_BATTERY_SOC'] is num)
       next = next.copyWith(socSeen: true);
