@@ -5,6 +5,7 @@ import 'package:opendash/models/battery_diagnostics.dart';
 import 'package:opendash/providers/battery_diagnostics_provider.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/diagnostics/battery_tab.dart';
+import 'package:opendash/state/charge_energy_state.dart';
 
 class _Fixed extends BatteryDiagnosticsNotifier {
   _Fixed(this.d);
@@ -19,12 +20,15 @@ void main() {
   Finder k(String id) => find.byKey(ValueKey(id));
   bool has(Finder of, String text) => find.descendant(of: of, matching: find.textContaining(text)).evaluate().isNotEmpty;
 
-  Future<void> pumpTab(WidgetTester tester, BatteryDiagnostics d) async {
+  Future<void> pumpTab(WidgetTester tester, BatteryDiagnostics d, {bool measured = true}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: [batteryDiagnosticsProvider.overrideWith(() => _Fixed(d))],
+      overrides: [
+        batteryDiagnosticsProvider.overrideWith(() => _Fixed(d)),
+        if (!measured) measuredCapacityProvider.overrideWithValue(null),
+      ],
       child: const MaterialApp(home: Scaffold(body: BatteryTab())),
     ));
     container = ProviderScope.containerOf(tester.element(find.byType(BatteryTab)));
@@ -44,6 +48,27 @@ void main() {
         cellsInSeries: usableKwh == null ? null : 14,
         cellsInParallel: usableKwh == null ? null : 16,
       );
+
+  group('capacity tile', () {
+    testWidgets('the battery\'s own figure is the design capacity, and says so', (tester) async {
+      await pumpTab(tester, pack(usableKwh: 3.53), measured: false);
+      expect(has(k('diag-capacity'), 'Design capacity  ·  14S16P'), isTrue);
+      expect(has(k('diag-capacity'), '3.53 kWh'), isTrue);
+      expect(find.textContaining('Capacity (BMS)'), findsNothing);
+      await tester.tap(k('diag-capacity'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('does not change as the pack ages'), findsOneWidget);
+    });
+
+    testWidgets('a measured capacity takes its place', (tester) async {
+      await pumpTab(tester, pack(usableKwh: 3.53));
+      expect(has(k('diag-capacity'), 'Capacity (measured)  ·  14S16P'), isTrue);
+      expect(has(k('diag-capacity'), '3.53'), isFalse);
+      await tester.tap(k('diag-capacity'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('measured over your own charges'), findsOneWidget);
+    });
+  });
 
   group('charge cycles tile', () {
     // The mock: 12,408 km, 180 km of range.

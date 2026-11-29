@@ -72,15 +72,17 @@ class BatteryTab extends ConsumerWidget {
     final soh = d.soh;
     final spread = d.cellSpreadMv;
     final measuredKwh = ref.watch(measuredCapacityProvider);
-    // The real capacity: measured over charges if we have them, else the
-    // BMS's own usable-energy figure (0x651 x 0x653). The SoH, which reads
-    // 100 on a worn pack, is no longer the headline.
+    // The capacity measured over charges is the only figure here that
+    // follows the pack's condition. 2026-11-29: the BMS's own (0x651 x
+    // 0x653) read the same 3.53 kWh on every Gen 1 pack in the logs of six
+    // scooters, one with a weak cell among them, and its SoH byte read 100
+    // on all six: that is what the pack was built to hold, and is named so.
     final capacityKwh = measuredKwh ?? d.usableKwh;
-    final capacityLabel = measuredKwh != null
-        ? 'Capacity (measured)'
+    final (capacityLabel, capacityInfo) = measuredKwh != null
+        ? ('Capacity (measured)', 'capacity')
         : d.usableKwh != null
-            ? 'Capacity (BMS)'
-            : 'State of health';
+            ? ('Design capacity', 'design-capacity')
+            : ('State of health', 'soh');
     final layout = d.cellsInSeries != null && d.cellsInParallel != null
         ? '  ·  ${d.cellsInSeries}S${d.cellsInParallel}P'
         : '';
@@ -111,7 +113,7 @@ class BatteryTab extends ConsumerWidget {
             children: [
               Expanded(
                 child: DiagStatTile(
-                  key: const ValueKey('diag-capacity'), infoId: 'capacity',
+                  key: const ValueKey('diag-capacity'), infoId: capacityInfo,
                   label: capacityLabel + layout,
                   value: capacityKwh != null
                       ? '${capacityKwh.toStringAsFixed(2)} kWh'
