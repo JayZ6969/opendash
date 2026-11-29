@@ -721,7 +721,7 @@ class VehicleData {
     this.customerSupportNumber = '080-33113311',
     this.batteryHealthGood = true,
     this.batteryHealthKnown = false,
-    this.batterySohDescription = '',
+    this.batteryHealthReportedMs = 0,
     this.moveOsVersion = '4.6.0',
     this.vswVersion = '4.6.0.0',
     this.vdpVersion = '2.1.3',
@@ -1052,7 +1052,11 @@ class VehicleData {
   /// BOOL_PACK_SOH_STAT drives this; until it
   /// arrives, batteryHealthGood is unknown. Was defaulting to Good.
   final bool batteryHealthKnown;
-  final String batterySohDescription;
+
+  /// When the scooter last said so (it says it only on a change: once in
+  /// 20 sessions on the owner's scooter, logs read 2026-11-29), kept
+  /// across restarts. 0: no date, the clock could not be trusted then.
+  final int batteryHealthReportedMs;
 
   final String moveOsVersion;
   final String vswVersion;
@@ -1723,7 +1727,7 @@ class VehicleData {
     String? customerSupportNumber,
     bool? batteryHealthGood,
     bool? batteryHealthKnown,
-    String? batterySohDescription,
+    int? batteryHealthReportedMs,
     String? moveOsVersion,
     String? vswVersion,
     String? vdpVersion,
@@ -1918,8 +1922,8 @@ class VehicleData {
           customerSupportNumber ?? this.customerSupportNumber,
       batteryHealthGood: batteryHealthGood ?? this.batteryHealthGood,
       batteryHealthKnown: batteryHealthKnown ?? this.batteryHealthKnown,
-      batterySohDescription:
-          batterySohDescription ?? this.batterySohDescription,
+      batteryHealthReportedMs:
+          batteryHealthReportedMs ?? this.batteryHealthReportedMs,
       moveOsVersion: moveOsVersion ?? this.moveOsVersion,
       vswVersion: vswVersion ?? this.vswVersion,
       vdpVersion: vdpVersion ?? this.vdpVersion,
@@ -2059,7 +2063,7 @@ class VehicleData {
     rejectCallAllowed,
     rejectCallText, messageSentPopup, customerSupportNumber,
     batteryHealthGood,
-    batterySohDescription,
+    batteryHealthReportedMs,
     moveOsVersion,
     vswVersion,
     vdpVersion,

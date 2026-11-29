@@ -922,9 +922,6 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setBatteryHealth(bool good) => state = state.copyWith(
     batteryHealthGood: good,
     batteryHealthKnown: true,
-    batterySohDescription: good
-        ? ''
-        : 'Capacity below 80% of new. Service recommended.',
   );
   void setCruise(CruiseMode mode) {
     final activating =

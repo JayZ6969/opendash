@@ -1,0 +1,137 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/providers/vehicle_provider.dart';
+import 'package:opendash/screens/settings/sections/vehicle_info_section.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/services/trusted_clock.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/widgets/overlays/soh_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'helpers/stock.dart';
+
+/// What Settings says about the scooter itself, against what six real
+/// scooters sent (logs read 2026-11-29): values that come once, never, as
+/// zeroes, or garbled.
+void main() {
+  late ProviderContainer container;
+  Finder k(String id) => find.byKey(ValueKey(id));
+
+  setUp(() {
+    AnalyticsLogger.instance.resetForTest();
+    TrustedClock.resetForTest();
+  });
+  tearDown(() {
+    debugUseAidlVehicle = null;
+    PrefsService.resetForTest();
+    TrustedClock.resetForTest();
+  });
+
+  Future<void> prefs([Map<String, Object> saved = const {}]) async {
+    SharedPreferences.setMockInitialValues(saved);
+    await PrefsService.init();
+  }
+
+  AidlVehicleNotifier scooterNotifier(String software) =>
+      AidlVehicleNotifier(identity: stockIdentity(software), events: const Stream.empty(), invoke: (_, _) async => true);
+
+  ProviderContainer scooter([String software = 'gen1-moveos4-4.6.14']) =>
+      ProviderContainer(overrides: [vehicleProvider.overrideWith(() => scooterNotifier(software))]);
+
+  AidlVehicleNotifier live(ProviderContainer c) => c.read(vehicleProvider.notifier) as AidlVehicleNotifier;
+
+  Future<void> send(WidgetTester tester, Map<String, Object?> batch) async {
+    live(container).onEvent(batch);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  /// The head unit's variant of one Settings page, fed through [send].
+  Future<void> pump(WidgetTester tester, Widget child, {String software = 'gen1-moveos4-4.6.14'}) async {
+    debugUseAidlVehicle = true;
+    tester.view.physicalSize = const Size(1280, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [vehicleProvider.overrideWith(() => scooterNotifier(software))],
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(children: [SingleChildScrollView(child: child), const SohDialog()]),
+      ),
+    ));
+    container = ProviderScope.containerOf(tester.element(find.byType(SingleChildScrollView)));
+    await send(tester, {'_unlocked': true, 'INT_VEHICLE_SPEED': 0});
+  }
+
+  String logText() => jsonEncode([
+        for (final cat in const ['hhmis', 'vehicle', 'survey', 'fw', 'ui'])
+          ...AnalyticsLogger.instance.recent(cat),
+      ]);
+
+  group('battery health is sent only when it changes', () {
+    test('the last report and its date outlive a restart', () async {
+      await prefs();
+      TrustedClock.wall = () => DateTime(2026, 11, 26, 18, 30);
+      final first = scooter();
+      expect(first.read(vehicleProvider).batteryHealthKnown, isFalse);
+      live(first).onEvent({'BOOL_PACK_SOH_STAT': true});
+      first.dispose();
+
+      TrustedClock.wall = () => DateTime(2026, 11, 29, 9);
+      final next = scooter();
+      final v = next.read(vehicleProvider);
+      expect(v.batteryHealthKnown, isTrue);
+      expect(v.batteryHealthGood, isFalse);
+      expect(healthSummary(false, v.batteryHealthReportedMs), 'Degraded · reported 26 Nov');
+
+      live(next).onEvent({'BOOL_PACK_SOH_STAT': false});
+      final later = next.read(vehicleProvider);
+      expect(healthSummary(later.batteryHealthGood, later.batteryHealthReportedMs), 'Good · reported 29 Nov');
+      next.dispose();
+    });
+
+    test('a report under a clock that cannot be right keeps the value and no date', () async {
+      await prefs();
+      // Before the firmware build date: the head unit before the network.
+      TrustedClock.configure(firmwareBuildMs: DateTime(2026, 6).millisecondsSinceEpoch, elapsedRealtimeMs: 0);
+      TrustedClock.wall = () => DateTime(2026, 1, 3);
+      final c = scooter();
+      live(c).onEvent({'BOOL_PACK_SOH_STAT': true});
+      c.dispose();
+      final v = scooter().read(vehicleProvider);
+      expect(v.batteryHealthKnown, isTrue);
+      expect(healthSummary(v.batteryHealthGood, v.batteryHealthReportedMs), 'Degraded');
+    });
+
+    test('a report from another year says which', () {
+      TrustedClock.wall = () => DateTime(2027, 1, 4);
+      expect(healthSummary(true, DateTime(2026, 11, 26).millisecondsSinceEpoch), 'Good · reported 26 Nov 2026');
+    });
+
+    testWidgets('never reported is said in words, on the row and in the popup', (tester) async {
+      await pump(tester, const VehicleInfoSection());
+      expect(tester.widget<Text>(k('soh-status')).data, 'Not reported by the scooter');
+      container.read(sohPopupOpenProvider.notifier).open();
+      await tester.pump();
+      expect(tester.widget<Text>(k('soh-value')).data, 'Not reported by the scooter');
+      expect(find.text('—'), findsNothing);
+      expect(find.descendant(of: k('soh-popup'), matching: find.textContaining(RegExp(r'^\d+ ?%'))), findsNothing);
+    });
+
+    testWidgets('the popup says what the scooter reported and when', (tester) async {
+      TrustedClock.wall = () => DateTime(2026, 11, 26, 18, 30);
+      await pump(tester, const VehicleInfoSection());
+      await send(tester, {'BOOL_PACK_SOH_STAT': true});
+      expect(tester.widget<Text>(k('soh-status')).data, 'Degraded · reported 26 Nov');
+      container.read(sohPopupOpenProvider.notifier).open();
+      await tester.pump();
+      expect(tester.widget<Text>(k('soh-value')).data, 'Degraded');
+      expect(tester.widget<Text>(k('soh-description')).data, contains('26 Nov'));
+      expect(find.descendant(of: k('soh-popup'), matching: find.textContaining(RegExp(r'^\d+ ?%'))), findsNothing);
+    });
+  });
+}

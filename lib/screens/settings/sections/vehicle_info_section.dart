@@ -54,7 +54,7 @@ class VehicleInfoSection extends ConsumerWidget {
                 SizedBox(width: 220, child: Text('Battery SOH', style: DashText.caption(20))),
                 Builder(builder: (_) {
                   final good = v.batteryHealthKnown ? v.batteryHealthGood : null;
-                  return Text(healthLabel(good), key: const ValueKey('soh-status'), style: DashText.value(20, color: healthColor(good)));
+                  return Text(healthSummary(good, v.batteryHealthReportedMs), key: const ValueKey('soh-status'), style: DashText.value(20, color: healthColor(good)));
                 }),
                 const SizedBox(width: 10),
                 Icon(Icons.info_outline_rounded, size: 20, color: DashColors.ash),

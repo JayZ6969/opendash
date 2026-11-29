@@ -117,13 +117,11 @@ void main() {
       });
     });
 
-    test('battery health is a flag with a description, not a percentage', () {
+    test('battery health is a flag, not a percentage', () {
       withApp((async, c, v) {
         expect(c.read(vehicleProvider).batteryHealthGood, isTrue);
-        expect(c.read(vehicleProvider).batterySohDescription, isEmpty);
         v.setBatteryHealth(false);
         expect(c.read(vehicleProvider).batteryHealthGood, isFalse);
-        expect(c.read(vehicleProvider).batterySohDescription, isNotEmpty);
       });
     });
 

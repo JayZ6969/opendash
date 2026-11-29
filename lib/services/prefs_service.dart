@@ -73,6 +73,10 @@ abstract final class PrefsKeys {
 
   static String ridingFeature(String name) => 'riding_$name';
 
+  /// The pack health flag as the scooter last reported it, with when:
+  /// `<1 degraded, 0 good>|<epoch ms, 0 when the clock was not trusted>`.
+  static const packSoh = 'packSoh';
+
   /// The last `featureAvailable` map the vehicle reported, as JSON.
   static const featureAvailable = 'featureAvailable';
 

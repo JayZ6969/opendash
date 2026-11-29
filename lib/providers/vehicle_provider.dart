@@ -894,8 +894,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
       PrefsService.getString(PrefsKeys.customRide, ''),
     );
     _customRideSaved = savedCustom.encodeConfig();
+    final soh = PrefsService.getString(PrefsKeys.packSoh, '').split('|');
     return VehicleData(
       featureAvailable: knownFeatures,
+      batteryHealthKnown: soh.length == 2,
+      batteryHealthGood: soh.first != '1',
+      batteryHealthReportedMs: soh.length == 2 ? int.tryParse(soh[1]) ?? 0 : 0,
       customRide: savedCustom,
       smartHeadlight: _smartHeadlightPaused
           ? SmartHeadlight.paused
@@ -1193,6 +1197,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (customCfg != _customRideSaved) {
       _customRideSaved = customCfg;
       PrefsService.setString(PrefsKeys.customRide, customCfg);
+    }
+    final degraded = delta['BOOL_PACK_SOH_STAT'];
+    if (degraded is bool) {
+      final at = TrustedClock.trusted ? TrustedClock.now().millisecondsSinceEpoch : 0;
+      next = next.copyWith(batteryHealthReportedMs: at);
+      PrefsService.setString(PrefsKeys.packSoh, '${degraded ? 1 : 0}|$at');
     }
     final connected = delta['_connected'];
     if (connected is bool) next = next.copyWith(hhmisConnected: connected);
