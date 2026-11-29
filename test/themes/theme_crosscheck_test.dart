@@ -12,7 +12,9 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/theme/colors.dart';
 import 'package:opendash/util/format.dart';
+import 'package:opendash/widgets/panel/trip_stats_page.dart' show modeBars;
 import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/state/last_known.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
@@ -153,6 +155,7 @@ void main() {
   clockTests();
   lastKnownTests();
   brandTests();
+  navAndMyModeTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -308,6 +311,26 @@ void brandTests() {
       final tag = find.descendant(of: find.byKey(const ValueKey('lock-apex-tag')), matching: find.text('LOCKED'));
       expect(tester.widget<Text>(tag).style!.color, ApexTheme.brand);
     });
+  });
+}
+
+/// F: Apex labelled the time left on the route "ETA" (it is a duration) and
+/// dropped the distance left. G: Classic's trip page drew My Mode in bone.
+void navAndMyModeTests() {
+  testWidgets('Apex: the route left as Classic says it, distance · time', (tester) async {
+    final c = await boot(tester, apex);
+    c.read(vehicleProvider.notifier).setNavDirection('Turn left onto 4th Cross', distance: '200 m');
+    await settle(tester);
+    final v = c.read(vehicleProvider);
+    expect(text('apex-nav-totals'), '${v.navTotalDistance} · ${v.navTotalTime}');
+    expect(find.text('ETA'), findsNothing);
+    expect(c.read(navViewProvider).totals, '${v.navTotalDistance} · ${v.navTotalTime}');
+  });
+
+  test("Classic's by-mode bars draw My Mode in its own colour", () {
+    final v = const VehicleData().copyWith(customRide: const CustomRideMode(name: 'MyRide', enabled: true, todayKm: 3));
+    final custom = modeBars(v).singleWhere((b) => b.key == 'custom');
+    expect(custom.color, DashColors.current.custom);
   });
 }
 

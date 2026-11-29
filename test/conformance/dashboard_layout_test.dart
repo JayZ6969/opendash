@@ -240,6 +240,7 @@ const apexRegions = [
   'apex-history-4',
   'trip-reset',
   'nav-close',
+  'apex-nav-totals',
   'np-prev',
   'np-play',
   'np-next',

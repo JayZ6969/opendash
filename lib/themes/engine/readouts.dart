@@ -151,18 +151,28 @@ class RideView {
 }
 
 class NavView {
-  const NavView({required this.active, required this.instruction, required this.distance, required this.eta, required this.total});
+  const NavView({required this.active, required this.instruction, required this.distance, required this.time, required this.total});
   final bool active;
   final String instruction;
+
+  /// To the next turn.
   final String distance;
-  final String eta;
+
+  /// How long the rest of the route takes ("23 min"): a duration, not an
+  /// arrival time. Empty while the phone has not sent it.
+  final String time;
+
+  /// How far the rest of the route is ("7.6 km"); empty while not sent.
   final String total;
+
+  /// The route left as Classic's bar says it: "7.6 km · 23 min".
+  String get totals => [total, time].where((s) => s.isNotEmpty).join(' · ');
 
   @override
   bool operator ==(Object other) =>
-      other is NavView && other.active == active && other.instruction == instruction && other.distance == distance && other.eta == eta && other.total == total;
+      other is NavView && other.active == active && other.instruction == instruction && other.distance == distance && other.time == time && other.total == total;
   @override
-  int get hashCode => Object.hash(active, instruction, distance, eta, total);
+  int get hashCode => Object.hash(active, instruction, distance, time, total);
 }
 
 class MediaView {

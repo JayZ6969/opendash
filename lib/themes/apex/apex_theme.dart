@@ -443,16 +443,10 @@ class _NavCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(n.instruction, maxLines: 2, overflow: TextOverflow.ellipsis, style: ApexType.style(28, p.bone))),
-          if (n.eta.isNotEmpty) ...[
+          // The route left, distance and time, as Classic's bar says it.
+          if (n.totals.isNotEmpty) ...[
             const SizedBox(width: 10),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('ETA', style: ApexType.style(20, p.ash, spacing: 2)),
-                Text(n.eta, style: ApexType.style(30, p.bone)),
-              ],
-            ),
+            Text(n.totals, key: const ValueKey('apex-nav-totals'), maxLines: 1, style: ApexType.style(28, p.ash, spacing: 1)),
           ],
           kit.navClose(size: const Size(80, ApexLayout.cardHeight)),
         ],

@@ -282,7 +282,7 @@ final rideViewProvider = Provider<RideView>((ref) {
 
 final navViewProvider = Provider<NavView>((ref) {
   final n = ref.watch(vehicleProvider.select((v) => (v.navActive, v.nextTurnDirection, v.distanceToTurn, v.navTotalTime, v.navTotalDistance)));
-  return NavView(active: n.$1, instruction: n.$2, distance: n.$3, eta: n.$4, total: n.$5);
+  return NavView(active: n.$1, instruction: n.$2, distance: n.$3, time: n.$4, total: n.$5);
 });
 
 final mediaViewProvider = Provider<MediaView>((ref) {
