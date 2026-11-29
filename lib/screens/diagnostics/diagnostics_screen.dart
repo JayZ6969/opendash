@@ -80,16 +80,16 @@ class _Body extends ConsumerWidget {
       color: DashColors.ink,
       child: Stack(
         children: [
+          // Each tab's padding is its share of the gap, so the labels stand
+          // one gap apart and the first lines up with the page under it.
           Positioned(
-            left: 72,
+            left: toolbar ? DashSpace.gutter - _Tab.pad : DashSpace.gutter,
             top: DashSpace.overlayTop + inset,
             child: Row(
               children: [
-                if (!toolbar) ...[
+                if (!toolbar)
                   BackArrow(key: const ValueKey('diag-back'), onTap: ref.read(diagnosticsOpenProvider.notifier).close),
-                  const SizedBox(width: 16),
-                ],
-                for (final t in DiagTab.values) ...[
+                for (final t in DiagTab.values)
                   _Tab(
                     key: ValueKey('diag-tab-${t.name}'),
                     label: t.label,
@@ -99,8 +99,6 @@ class _Body extends ConsumerWidget {
                       ref.read(diagTabProvider.notifier).set(t);
                     },
                   ),
-                  const SizedBox(width: 32),
-                ],
               ],
             ),
           ),
@@ -173,6 +171,10 @@ class _Tab extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
 
+  /// Touch room on each side of the label: half the 32 px between labels,
+  /// and enough to make the shortest ("Battery", 63 px) an 80 px target.
+  static const pad = 16.0;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -181,25 +183,29 @@ class _Tab extends StatelessWidget {
           onTap();
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: DashTouch.min,
-            minHeight: DashTouch.control,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(label, style: DashText.value(20, color: active ? DashColors.bone : DashColors.ash)),
+          constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pad),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(label, style: DashText.value(20, color: active ? DashColors.bone : DashColors.ash)),
+                  ),
+                  AnimatedContainer(
+                    duration: DashMotion.fast,
+                    height: 2,
+                    width: active ? 48 : 0,
+                    color: DashColors.bone,
+                  ),
+                ],
               ),
-              AnimatedContainer(
-                duration: DashMotion.fast,
-                height: 2,
-                width: active ? 48 : 0,
-                color: DashColors.bone,
-              ),
-            ],
+            ),
           ),
         ),
       );
@@ -289,8 +295,10 @@ class _LiveData extends ConsumerWidget {
   const _LiveData({super.key});
 
   static const columns = 4;
-  static const spacing = 12.0;
-  static const cardHeight = 78.0;
+  static const spacing = BatteryTab.gap;
+
+  /// The Battery tab's tile height, so a readout is one size on every tab.
+  static const cardHeight = 72.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -320,7 +328,7 @@ class _LiveData extends ConsumerWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: BatteryTab.gap),
               ],
             ],
           ),
@@ -370,7 +378,7 @@ class _ReadoutCard extends StatelessWidget {
       value = Text('$raw', style: DashText.value(22));
     }
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
       child: Stack(
         children: [
@@ -433,10 +441,10 @@ class _FaultCodes extends ConsumerWidget {
                     ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: BatteryTab.gap),
           _EcuFaultRead(),
           if (faults.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: BatteryTab.gap),
             SectionHeader('Live status bits · CAN (${faults.length})'),
             for (final f in faults)
               SizedBox(
@@ -453,12 +461,13 @@ class _FaultCodes extends ConsumerWidget {
                 ),
               ),
           ],
-          const SizedBox(height: 24),
+          // A paragraph of its own: the gap and a header's 12.
+          const SizedBox(height: BatteryTab.gap * 2),
           Text(
             'Read only. The list is what this dashboard has seen, not the vehicle\'s own fault memory.',
             style: DashText.caption(18, color: DashColors.ash),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: BatteryTab.gap),
           const SectionHeader('History'),
           if (history.isEmpty)
             Text(
@@ -523,7 +532,6 @@ class _EcuFaultRead extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
         if (dtc.error != null)
           Text('Read failed: ${dtc.error}', style: DashText.caption(18, color: DashColors.critical)),
         for (final ecu in DtcEcu.values)
