@@ -32,7 +32,7 @@ const releaseNotes = <String, ReleaseNotes>{
         showMe: ShowMe.diagnosticsBattery),
     ReleaseNote('my-mode', 'My Mode stays set, and the DIY ride mode can be set from OpenDash.',
         showMe: ShowMe.settingsRiding),
-    ReleaseNote('connectivity', 'Quick controls add Wi-Fi, Bluetooth and brightness; Bluetooth phones work on Gen 3.',
+    ReleaseNote('connectivity', 'Wi-Fi shows its name, quick controls add Wi-Fi and brightness, Gen 3 Bluetooth works.',
         showMe: ShowMe.settingsConnectivity),
     ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.'),
     ReleaseNote('fixes', 'Fixed: a trunk shown open when shut, cell colours, battery health and more.',
