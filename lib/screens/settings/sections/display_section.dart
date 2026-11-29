@@ -9,6 +9,8 @@ import '../../../theme/typography.dart';
 import '../widgets.dart';
 import '../../../theme/tokens.dart';
 import 'theme_picker.dart';
+import '../../../state/theme_state.dart';
+import '../../../theme/dash_theme.dart';
 import '../../../state/auto_brightness.dart';
 import '../../../state/riding_settings.dart';
 
@@ -22,6 +24,8 @@ class DisplaySection extends ConsumerWidget {
     final levels = ref.watch(autoBrightnessProvider);
     final sensorDrives = ref.watch(vehicleProvider.select((v) => v.ambientReading != null));
     final auto = ref.watch(autoDarkModeProvider);
+    final chosen = ref.watch(themeProvider);
+    final styles = ref.watch(dayNightStylesProvider);
     final use24 = ref.watch(use24HourProvider);
     final dateOrder = ref.watch(dateOrderProvider);
     final useMiles = ref.watch(useMilesProvider);
@@ -72,11 +76,10 @@ class DisplaySection extends ConsumerWidget {
         ],
         const SettingsDivider(),
         const SectionHeader('Theme'),
-        const ThemeCards(),
+        const ThemeList(),
         const SizedBox(height: 24),
-        const SectionHeader('Custom accents'),
-        const AccentPicker(),
-        const SizedBox(height: 24),
+        // Above the styles, because it decides how they are offered: one
+        // choice, or one for the day and one for the night.
         const SectionHeader('Auto theme'),
         ChipRow<AutoThemeMode>(
           key: const ValueKey('auto-theme-mode'),
@@ -89,13 +92,9 @@ class DisplaySection extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
             switch (auto.mode) {
-              AutoThemeMode.off => 'The theme you pick stays until you change it.',
-              AutoThemeMode.timeBased =>
-                'At "Light after" the dash switches to the last light theme you picked, at "Dark after" to the last dark one. '
-                    'A theme you pick yourself stays until the next switch.',
-              AutoThemeMode.ambientSensor =>
-                "The scooter's light sensor decides: the last light theme you picked in daylight, the last dark one when it gets dark. "
-                    'A theme you pick yourself stays until the light changes.',
+              AutoThemeMode.off => 'The style you pick stays until you change it.',
+              AutoThemeMode.timeBased => 'The day style from "Light after", the night style from "Dark after".',
+              AutoThemeMode.ambientSensor => "The scooter's light sensor decides: the day style in daylight, the night style when it gets dark.",
             },
             key: const ValueKey('auto-theme-description'),
             style: DashText.caption(18, color: DashColors.ash),
@@ -137,6 +136,41 @@ class DisplaySection extends ConsumerWidget {
                   ),
                 ),
         ),
+        const SizedBox(height: 24),
+        if (auto.mode == AutoThemeMode.off) ...[
+          const SectionHeader('Style'),
+          StyleCards(
+            key: const ValueKey('styles-all'),
+            styles: DashTheme.builtIn,
+            selected: chosen.name,
+            onPick: ref.read(themeProvider.notifier).setTheme,
+          ),
+        ] else ...[
+          const SectionHeader('Day style'),
+          StyleCards(
+            key: const ValueKey('styles-day'),
+            styles: [for (final t in DashTheme.builtIn) if (t.isLight) t],
+            selected: styles.day.name,
+            onScreen: chosen.isLight ? chosen.name : null,
+            onPick: ref.read(dayNightStylesProvider.notifier).setDay,
+          ),
+          const SizedBox(height: 24),
+          const SectionHeader('Night style'),
+          StyleCards(
+            key: const ValueKey('styles-night'),
+            styles: [for (final t in DashTheme.builtIn) if (!t.isLight) t],
+            selected: styles.night.name,
+            onScreen: chosen.isLight ? null : chosen.name,
+            onPick: ref.read(dayNightStylesProvider.notifier).setNight,
+          ),
+        ],
+        const SizedBox(height: 24),
+        const SectionHeader('Custom accents'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text('For the style on screen now.', style: DashText.caption(18, color: DashColors.ash)),
+        ),
+        const AccentPicker(),
         // Set once and left alone, so they sit under the theme, which the
         // rider comes here to change.
         const SettingsDivider(),

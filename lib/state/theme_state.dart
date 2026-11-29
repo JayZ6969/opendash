@@ -65,7 +65,7 @@ class ThemeNotifier extends Notifier<DashTheme> {
     state = theme;
     PrefsService.setString(PrefsKeys.theme, theme.name);
     PrefsService.remove(PrefsKeys.customAccent);
-    ref.read(toastProvider.notifier).show('Theme: ${theme.name}');
+    ref.read(toastProvider.notifier).show('Style: ${theme.name}');
   }
 
   void setAccent(String mode, Color color) {
@@ -100,7 +100,7 @@ final shownThemeProvider = Provider<DashTheme>((ref) {
   final chosen = ref.watch(themeProvider);
   if (!chosen.isLight) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
-  return charging ? DashTheme.dark : chosen;
+  return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
 });
 
 final uiThemeProvider = NotifierProvider<UiThemeNotifier, DashTheme>(UiThemeNotifier.new);
@@ -143,20 +143,73 @@ class UiThemeNotifier extends Notifier<DashTheme> {
   }
 }
 
+/// The style the dash wears by day (a light one) and by night (a dark
+/// one). Auto theme switches between the two; the rider picks either at
+/// any time, and one picked for the other half of the day waits for its
+/// turn. A style put on screen any other way (by hand with auto theme
+/// off, or from the dev panel) becomes its side's choice, as before.
+final dayNightStylesProvider =
+    NotifierProvider<DayNightStyles, ({DashTheme day, DashTheme night})>(DayNightStyles.new);
+
+class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
+  static DashTheme? _named(String name, {required bool light}) =>
+      DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == name && t.isLight == light, orElse: () => null);
+
+  @override
+  ({DashTheme day, DashTheme night}) build() {
+    final current = ref.read(themeProvider);
+    var day = _named(PrefsService.getString(PrefsKeys.themeLastLight, ''), light: true) ?? DashTheme.light;
+    var night = _named(PrefsService.getString(PrefsKeys.themeLastDark, ''), light: false) ?? DashTheme.dark;
+    if (current.isLight) {
+      day = current;
+      PrefsService.setString(PrefsKeys.themeLastLight, current.name);
+    } else {
+      night = current;
+      PrefsService.setString(PrefsKeys.themeLastDark, current.name);
+    }
+    ref.listen(themeProvider, (_, t) => _remember(t));
+    return (day: day, night: night);
+  }
+
+  void _remember(DashTheme t) {
+    if (t.isLight) {
+      PrefsService.setString(PrefsKeys.themeLastLight, t.name);
+      state = (day: t, night: state.night);
+    } else {
+      PrefsService.setString(PrefsKeys.themeLastDark, t.name);
+      state = (day: state.day, night: t);
+    }
+  }
+
+  /// The day style. On screen at once if it is day on the dash now;
+  /// otherwise kept for the next switch to day.
+  void setDay(DashTheme t) => _set(t, light: true);
+
+  void setNight(DashTheme t) => _set(t, light: false);
+
+  void _set(DashTheme t, {required bool light}) {
+    if (t.isLight != light) return;
+    if (ref.read(themeProvider).isLight == light) {
+      ref.read(themeProvider.notifier).setTheme(t);
+      return;
+    }
+    logSettingsChange(light ? 'theme.day' : 'theme.night', (light ? state.day : state.night).name, t.name);
+    _remember(t);
+    ref.read(toastProvider.notifier).show('${light ? 'Day' : 'Night'} style: ${t.name}');
+  }
+}
+
 final autoThemeProvider = NotifierProvider<AutoThemeScheduler, bool>(AutoThemeScheduler.new);
 
-/// Switches to the rider's last light theme during the auto dark mode's
-/// light hours (or when the ambient sensor reads bright) and back to their
-/// last dark theme otherwise, so a chosen variant on either side (not just
-/// stock Light / Dark) survives the switch.
+/// Switches to the rider's day style during the auto dark mode's light
+/// hours (or when the ambient sensor reads bright) and to their night style
+/// otherwise ([dayNightStylesProvider]).
 /// Re-evaluates on every vehicle clock tick, on every ambient reading and
 /// whenever the schedule changes, but switches the theme only when its
 /// decision changes: a theme the rider picks holds until the next sunrise
 /// or sunset, as automatic appearance does on phones. A change to the auto
 /// setting itself applies at once. State is "currently light".
 class AutoThemeScheduler extends Notifier<bool> {
-  DashTheme _lastDark = DashTheme.dark;
-  DashTheme _lastLight = DashTheme.light;
   bool? _decided;
 
   /// When the saved decision was made, until the first evaluation after a
@@ -171,35 +224,15 @@ class AutoThemeScheduler extends Notifier<bool> {
 
   @override
   bool build() {
-    final current = ref.read(themeProvider);
-    final lastDarkName = PrefsService.getString(PrefsKeys.themeLastDark, '');
-    _lastDark = DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == lastDarkName && !t.isLight, orElse: () => null) ??
-        DashTheme.dark;
-    final lastLightName = PrefsService.getString(PrefsKeys.themeLastLight, '');
-    _lastLight = DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == lastLightName && t.isLight, orElse: () => null) ??
-        DashTheme.light;
-    if (current.isLight) {
-      _lastLight = current;
-      PrefsService.setString(PrefsKeys.themeLastLight, current.name);
-    } else {
-      _lastDark = current;
-      PrefsService.setString(PrefsKeys.themeLastDark, current.name);
-    }
+    // Built now, so a style the rider puts on screen before the first
+    // switch is already remembered as its side's.
+    ref.read(dayNightStylesProvider);
     final saved = PrefsService.getString(PrefsKeys.autoThemeDecision, '').split('|');
     final savedAt = saved.length == 2 ? int.tryParse(saved[1]) : null;
     if (savedAt != null && (saved[0] == 'light' || saved[0] == 'dark')) {
       _decided = saved[0] == 'light';
       _decidedAt = DateTime.fromMillisecondsSinceEpoch(savedAt);
     }
-    ref.listen(themeProvider, (_, t) {
-      if (t.isLight) {
-        _lastLight = t;
-        PrefsService.setString(PrefsKeys.themeLastLight, t.name);
-      } else {
-        _lastDark = t;
-        PrefsService.setString(PrefsKeys.themeLastDark, t.name);
-      }
-    });
     ref.listen(autoDarkModeProvider, (_, _) => _evaluate(force: true));
     ref.listen(vehicleProvider.select((v) => v.time), (_, _) => _evaluate());
     ref.listen(vehicleProvider.select((v) => v.ambientReading), (_, _) => _evaluate());
@@ -299,10 +332,11 @@ class AutoThemeScheduler extends Notifier<bool> {
     _decided = light;
     PrefsService.setString(PrefsKeys.autoThemeDecision, '${light ? 'light' : 'dark'}|${clock().millisecondsSinceEpoch}');
     final current = ref.read(themeProvider);
+    final styles = ref.read(dayNightStylesProvider);
     if (light && !current.isLight) {
-      ref.read(themeProvider.notifier).setTheme(_lastLight);
+      ref.read(themeProvider.notifier).setTheme(styles.day);
     } else if (!light && current.isLight) {
-      ref.read(themeProvider.notifier).setTheme(_lastDark);
+      ref.read(themeProvider.notifier).setTheme(styles.night);
     }
   }
 }

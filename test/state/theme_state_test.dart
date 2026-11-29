@@ -199,6 +199,38 @@ void main() {
       expect(c.read(themeProvider), DashTheme.ember, reason: 'off through the next morning: the schedule decides');
     });
 
+    test('a day style picked at night waits for the morning, and the night stays as it is', () {
+      c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+      expect(c.read(themeProvider), DashTheme.ember, reason: 'still night');
+      expect(c.read(dayNightStylesProvider).day, DashTheme.glacierLight);
+      s().evaluate(at(7));
+      expect(c.read(themeProvider), DashTheme.glacierLight);
+    });
+
+    test('a night style picked at night is on screen at once', () {
+      c.read(dayNightStylesProvider.notifier).setNight(DashTheme.midnight);
+      expect(c.read(themeProvider), DashTheme.midnight);
+      s().evaluate(at(7));
+      s().evaluate(at(22));
+      expect(c.read(themeProvider), DashTheme.midnight);
+    });
+
+    test('a light style is never a night style, nor a dark one a day style', () {
+      c.read(dayNightStylesProvider.notifier).setNight(DashTheme.light);
+      c.read(dayNightStylesProvider.notifier).setDay(DashTheme.dark);
+      expect(c.read(dayNightStylesProvider).night, DashTheme.ember);
+      expect(c.read(dayNightStylesProvider).day, DashTheme.light);
+    });
+
+    test('both choices survive a restart', () async {
+      c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+      c.read(dayNightStylesProvider.notifier).setNight(DashTheme.carbonGt);
+      c.dispose();
+      c = ProviderContainer();
+      expect(c.read(dayNightStylesProvider).day, DashTheme.glacierLight);
+      expect(c.read(dayNightStylesProvider).night, DashTheme.carbonGt);
+    });
+
     test('switch times between two moments', () {
       const mode = AutoDarkMode();
       final night = DateTime(2026, 1, 1, 22);
