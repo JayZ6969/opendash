@@ -20,7 +20,7 @@ void main() {
       [for (final e in AnalyticsLogger.instance.recent('app', 'frames')) e['data']! as Map];
 
   test('a window is summed up when it is flushed: count, slow frames, worst and p95 times', () {
-    final stats = FrameStats(riding: () => false);
+    final stats = FrameStats(moving: () => false, lockout: () => false);
     stats.onTimings([
       for (var i = 0; i < 18; i++) _frame(buildMs: 4, rasterMs: 5),
       _frame(buildMs: 12, rasterMs: 9),
@@ -34,25 +34,38 @@ void main() {
     expect(f['build_max_ms'], 30.0);
     expect(f['build_p95_ms'], 12.0);
     expect(f['raster_max_ms'], 9.0);
-    expect(f['riding'], isFalse);
+    expect(f['moving'], isFalse);
+    expect(f['lockout'], isFalse);
   });
 
-  test('a window that saw the riding lockout at any point is marked riding, and the next one starts clean', () {
-    var riding = true;
-    final stats = FrameStats(riding: () => riding);
+  test('a window that moved at any point is marked moving, and the next one starts clean', () {
+    var moving = true;
+    final stats = FrameStats(moving: () => moving, lockout: () => false);
     stats.onTimings([_frame(buildMs: 5, rasterMs: 5)]);
-    riding = false;
-    stats.onTimings([_frame(buildMs: 5, rasterMs: 5)]);
-    stats.flush();
-    expect(frames().single['riding'], isTrue);
+    moving = false;
     stats.onTimings([_frame(buildMs: 5, rasterMs: 5)]);
     stats.flush();
-    expect(frames().last['riding'], isFalse);
+    expect(frames().single['moving'], isTrue);
+    stats.onTimings([_frame(buildMs: 5, rasterMs: 5)]);
+    stats.flush();
+    expect(frames().last['moving'], isFalse);
     expect(frames().last['n'], 1);
   });
 
+  // 266 reports on a Gen 3 said `riding: true` locked and parked: the flag
+  // was the riding lockout, which also trips on a speed that is not trusted.
+  test('the riding lockout standing still is lockout, not moving', () {
+    final stats = FrameStats(moving: () => false, lockout: () => true);
+    stats.onTimings([_frame(buildMs: 5, rasterMs: 5)]);
+    stats.flush();
+    final f = frames().single;
+    expect(f['moving'], isFalse);
+    expect(f['lockout'], isTrue);
+    expect(f.containsKey('riding'), isFalse);
+  });
+
   test('nothing is logged for a screen that drew nothing', () {
-    FrameStats(riding: () => false).flush();
+    FrameStats(moving: () => false, lockout: () => false).flush();
     expect(frames(), isEmpty);
   });
 }

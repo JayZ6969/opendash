@@ -10,19 +10,24 @@ import 'analytics_logger.dart';
 /// No timer of its own: a window closes on the first frame after it has run
 /// out, so a screen that is not drawing logs nothing.
 class FrameStats {
-  FrameStats({required this.riding, this.window = const Duration(seconds: 10)});
+  FrameStats({required this.moving, required this.lockout, this.window = const Duration(seconds: 10)});
 
   /// A frame that takes longer than this missed its 60 Hz slot.
   static const budgetMicros = 16667;
 
-  final bool Function() riding;
+  /// Speed above zero, and the riding lockout, apart: the lockout also
+  /// trips on a speed that is not trusted, and as the one `riding` flag it
+  /// marked 266 windows of a locked, parked Gen 3 (audit 2026-11-29).
+  final bool Function() moving;
+  final bool Function() lockout;
   final Duration window;
   final _build = <int>[];
   final _raster = <int>[];
   final _vsync = <int>[];
   int _slow = 0;
   int _startedMicros = 0;
-  bool _ridingSeen = false;
+  bool _movingSeen = false;
+  bool _lockoutSeen = false;
 
   void start() => SchedulerBinding.instance.addTimingsCallback(onTimings);
 
@@ -37,7 +42,8 @@ class FrameStats {
       _vsync.add(t.vsyncOverhead.inMicroseconds);
       if (build + raster > budgetMicros) _slow++;
     }
-    _ridingSeen = _ridingSeen || riding();
+    _movingSeen = _movingSeen || moving();
+    _lockoutSeen = _lockoutSeen || lockout();
     if (now - _startedMicros >= window.inMicroseconds) flush();
   }
 
@@ -55,13 +61,15 @@ class FrameStats {
       // bus stream and every channel call).
       'vsync_p95_ms': _ms(_p95(_vsync)),
       'vsync_max_ms': _ms(_vsync.reduce((a, b) => a > b ? a : b)),
-      'riding': _ridingSeen,
+      'moving': _movingSeen,
+      'lockout': _lockoutSeen,
     });
     _build.clear();
     _raster.clear();
     _vsync.clear();
     _slow = 0;
-    _ridingSeen = false;
+    _movingSeen = false;
+    _lockoutSeen = false;
   }
 
   static int _p95(List<int> values) {

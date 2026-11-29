@@ -252,7 +252,10 @@ void _start() {
   _currentContainer = container;
   installErrorHandlers(container);
   installAnalyticsTransitions(container);
-  FrameStats(riding: () => container.read(ridingLockoutProvider)).start();
+  FrameStats(
+    moving: () => container.read(vehicleProvider).speed > 0,
+    lockout: () => container.read(ridingLockoutProvider),
+  ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
   container.read(accessProvider);
