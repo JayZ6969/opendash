@@ -141,8 +141,11 @@ VehicleData _applyOne(
       final r = _int(raw);
       return r == null ? v : v.copyWith(range: r);
     case 'INT_VEHICLE_ODO':
+      // It never goes down, so a lower value is not the odometer: 0 came
+      // after a real value in 6 sessions on three scooters, mostly asleep
+      // or locked, and the strip read "0 km" (audit 2026-11-29).
       final o = _int(raw);
-      return o == null ? v : v.copyWith(odometer: o);
+      return o == null || o < v.odometer ? v : v.copyWith(odometer: o);
     case 'INT_VEHICLE_MOTOR_RPM':
       // Hundreds of rpm (HHMIS divides by 100 before
       // sending; HHMIC hands the same number to Kanzi). Kept raw here and
@@ -164,8 +167,9 @@ VehicleData _applyOne(
     // with the scooter locked, but once from 6 m while charging, unlocked.
     // What sets it back is not known; it is not "every lock" proven.
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS':
+      // -6 m arrived once (audit 2026-11-29) and showed as "-0.0 km".
       final m = _num(raw);
-      return m == null ? v : v.copyWith(tripMeter: m / 1000.0);
+      return m == null ? v : v.copyWith(tripMeter: m < 0 ? 0 : m / 1000.0);
     case 'STR_VEHICLE_DISTANCE_COVERED_BY_INDIVIDUAL_USER':
       final m = _num(raw);
       return m == null

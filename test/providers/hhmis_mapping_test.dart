@@ -396,6 +396,18 @@ void main() {
       expect(v.ecoDistance, 0);
     });
 
+    // Audit 2026-11-29, six scooters' logs.
+    test('the trip meter is never below zero (-0.006 km arrived once)', () {
+      expect(apply({'STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS': '-6'}).tripMeter, 0);
+    });
+
+    test('the odometer never goes down: a 0 after a real value is ignored', () {
+      final v = apply({'INT_VEHICLE_ODO': 3003});
+      expect(apply({'INT_VEHICLE_ODO': 0}, v).odometer, 3003);
+      expect(apply({'INT_VEHICLE_ODO': 2990}, v).odometer, 3003);
+      expect(apply({'INT_VEHICLE_ODO': 3004}, v).odometer, 3004);
+    });
+
     test('maps the manual and per-ride trip meters from metres to km', () {
       // Proven by raw-value capture on a ride: cmd 28
       // (VOID_RESET_TRIPO_METER_B) zeroed `_BY_ALL_USERS`, stock's second
