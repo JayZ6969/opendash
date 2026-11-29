@@ -278,8 +278,12 @@ enum VolumeStyle {
 /// full-screen page, the charging screen) it is core's popup. Its rules
 /// are core's: shown only to look at on the move, gone at a lock.
 class VolumeLook {
-  const VolumeLook({this.style = VolumeStyle.popup, this.at, this.fontFamily, this.accent});
+  const VolumeLook({this.style = VolumeStyle.popup, this.at, this.fontFamily, this.accent, this.onCharging = false});
   final VolumeStyle style;
+
+  /// The meter on the theme's own charging face as well, at the same place.
+  /// Only for a theme whose charging face keeps its dash's layout there.
+  final bool onCharging;
 
   /// The meter's top-left in design pixels.
   final Offset? at;

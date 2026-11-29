@@ -501,6 +501,15 @@ final scenes = <String, Scene>{
     await d.settle();
     d.container.read(volumeOverlayProvider.notifier).open();
   },
+  'volume meter while charging': (d) async {
+    d.vehicle
+      ..setBattery(100)
+      ..setCharging(true)
+      ..setMediaPlaying(true)
+      ..setVolume(60);
+    await d.settle();
+    d.container.read(volumeOverlayProvider.notifier).open();
+  },
   'volume meter on the move, at 108': (d) async {
     d.vehicle
       ..setVehicleState(VehicleState.ready)
@@ -522,6 +531,7 @@ final choiceOnly = <String, bool Function(DashSkin)>{
   'quick shade on the move under an alert': (t) => t.host.shade != null,
   'volume meter at a stop': (t) => t.host.volume.style == VolumeStyle.meter,
   'volume meter on the move, at 108': (t) => t.host.volume.style == VolumeStyle.meter,
+  'volume meter while charging': (t) => t.host.volume.onCharging,
 };
 
 /// The themes conformance runs: every registered one, and a test theme for
