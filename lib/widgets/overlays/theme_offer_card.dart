@@ -74,6 +74,8 @@ class ThemeOfferCard extends ConsumerWidget {
                   if (theme.credits != null) ...[
                     const SizedBox(height: 4),
                     Text('by ${theme.credits!.author} · ${theme.credits!.license}', style: DashText.caption(18, color: p.ash)),
+                    if (theme.credits!.note != null)
+                      Text(theme.credits!.note!.split('. ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: p.ash)),
                   ],
                   const SizedBox(height: 20),
                   Row(children: [

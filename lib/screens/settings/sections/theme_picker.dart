@@ -35,7 +35,7 @@ class ThemeList extends ConsumerWidget {
             key: ValueKey('theme-family-${t.id}'),
             label: t.name,
             tag: t.id == kept ? null : 'Try it',
-            credit: t.credits == null ? null : 'by ${t.credits!.author.split(' ').first} · ${t.credits!.license}',
+            credit: t.credits == null ? null : 'by ${t.credits!.author} · ${t.credits!.license}',
             selected: t.id == kept,
             ground: (t.id == kept ? palette : previewPaletteFor(t, palette)).ink,
             painter: previewFor(t, t.id == kept ? palette : previewPaletteFor(t, palette)),

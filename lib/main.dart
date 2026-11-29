@@ -183,12 +183,14 @@ Future<void> main() async {
   _start();
 }
 
-/// The bundled typefaces are not packages, so Flutter's NOTICES do not carry
-/// their licences; Settings → Licences lists them from here.
+/// The bundled typefaces and the Apex theme's MIT original are not
+/// packages, so Flutter's NOTICES do not carry their licences; Settings →
+/// Licences lists them from here.
 void registerFontLicenses() {
   for (final (family, path) in const [
     ('Archivo (font)', 'assets/fonts/OFL.txt'),
     ('Barlow Condensed (font, Apex theme)', 'assets/fonts/OFL-BarlowCondensed.txt'),
+    ('Apex theme', 'assets/licenses/apex-theme.txt'),
   ]) {
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString(path));

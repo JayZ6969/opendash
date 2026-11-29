@@ -1,7 +1,8 @@
 // Apex: an orange-on-black race face. The look is Apex, a theme by
-// Hrishikesh (Samarth Technologies) for another Ola dash project, MIT
-// licensed; ported to Flutter by hrishiuttekar (feat/apex-layout) and from
-// there onto OpenDash's theme engine.
+// Hrishikesh (Samarth Technologies) for another Ola dash project, released
+// under the MIT License. This Flutter port, by hrishiuttekar, came to
+// OpenDash as a pull request and is part of OpenDash, under its GPL-3.0;
+// the MIT original is credited in Settings > Licences.
 import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
@@ -21,9 +22,9 @@ class ApexTheme extends DashSkin {
 
   @override
   ThemeCredits get credits => const ThemeCredits(
-        author: 'Hrishikesh (Samarth Technologies)',
-        license: 'MIT',
-        note: 'Flutter port by hrishiuttekar. Barlow Condensed by The Barlow Project Authors, SIL Open Font License 1.1.',
+        author: 'hrishiuttekar',
+        license: 'GPL-3.0',
+        note: 'After Apex by Hrishikesh (Samarth Technologies), MIT. Barlow Condensed by The Barlow Project Authors, SIL Open Font License 1.1.',
       );
 
   /// Matte black with hot safety orange. HYPER is a hot magenta: Apex's
