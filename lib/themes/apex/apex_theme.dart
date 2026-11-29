@@ -4,6 +4,7 @@
 // OpenDash as a pull request and is part of OpenDash, under its GPL-3.0;
 // the MIT original is credited in Settings > Licences.
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'apex_charging.dart';
@@ -408,7 +409,20 @@ class _StatsCard extends StatelessWidget {
         height: ApexLayout.cardHeight,
         child: Row(
           children: [
-            cell(kit.tripReset(Align(alignment: Alignment.centerLeft, child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)))),
+            cell(kit.tripReset((context, atStop) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)),
+                      // A reset is offered at a stop only, as on Classic's strip.
+                      if (atStop) ...[
+                        const SizedBox(width: 8),
+                        Icon(Icons.refresh_rounded, key: const ValueKey('apex-trip-reset-mark'), size: 28, color: ApexTheme.brandIn(p)),
+                      ],
+                    ],
+                  ),
+                ))),
             cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p)),
             cell(ApexReadout(label: 'MOTOR ${r.tempUnit}', value: r.motor ?? '—', color: levelColor(r.motorLevel, p, p.bone), palette: p)),
             cell(ApexReadout(label: 'PACK ${r.tempUnit}', value: r.pack ?? '—', color: levelColor(r.packLevel, p, p.bone), palette: p)),

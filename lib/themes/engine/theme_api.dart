@@ -538,8 +538,10 @@ abstract class ClusterKit {
   /// least `DashTouch.min` tall; [size] is the room the theme gives it.
   Widget modePicker({required Size size, RowShape shape, ControlStyle? style});
 
-  /// [child] resets the trip on a tap at a stop (core's confirmation).
-  Widget tripReset(Widget child);
+  /// The trip, drawn by the theme; a tap at a stop resets it (core's
+  /// confirmation). [atStop] says when a reset is offered, so the theme
+  /// shows its mark then and only then, as Classic's strip does.
+  Widget tripReset(Widget Function(BuildContext, bool atStop) draw);
 
   /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
   /// the way back to a projection app when one can be resumed.

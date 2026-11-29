@@ -113,7 +113,7 @@ class CoreKit implements ClusterKit {
       _ModePicker(size: size, shape: shape, style: style ?? const ControlStyle());
 
   @override
-  Widget tripReset(Widget child) => _TripReset(child: child);
+  Widget tripReset(Widget Function(BuildContext, bool) draw) => _TripReset(draw: draw);
 
   @override
   Widget mapsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) =>
@@ -697,8 +697,8 @@ class _RowPainter extends CustomPainter {
 
 /// Resets the trip only at a stop, through core's confirmation.
 class _TripReset extends ConsumerWidget {
-  const _TripReset({required this.child});
-  final Widget child;
+  const _TripReset({required this.draw});
+  final Widget Function(BuildContext, bool) draw;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -711,7 +711,7 @@ class _TripReset extends ConsumerWidget {
         if (riding) return;
         ref.read(tripResetProvider.notifier).open();
       },
-      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: child),
+      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: draw(context, !riding)),
     );
   }
 }

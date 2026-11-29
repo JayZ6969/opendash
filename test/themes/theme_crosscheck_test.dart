@@ -10,6 +10,7 @@ import 'package:opendash/widgets/debug/bookmark_gesture.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/settings_state.dart' show tripResetProvider;
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
@@ -161,6 +162,7 @@ void main() {
   thresholdTests();
   classicChargingTests();
   classicLockTests();
+  tripResetTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -494,6 +496,26 @@ void classicLockTests() {
       final lit = [for (final e in segments.evaluate()) ((e.widget as Container).decoration! as BoxDecoration).color].where((x) => x != p.slate);
       expect(lit, everyElement(p.ash));
     });
+  });
+}
+
+/// J: Apex's TRIP reset had no sign it could be tapped, and on the move a
+/// tap was silently dropped; Classic's shows its mark at a stop only.
+void tripResetTests() {
+  testWidgets('Apex: the reset mark at a stop, none on the move', (tester) async {
+    final c = await boot(tester, apex);
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('apex-trip-reset-mark')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trip-reset')));
+    await settle(tester);
+    expect(c.read(tripResetProvider), isTrue);
+    c.read(tripResetProvider.notifier).cancel();
+    c.read(vehicleProvider.notifier)
+      ..setSideStand(false)
+      ..setSpeed(30);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('apex-trip-reset-mark')), findsNothing);
   });
 }
 
