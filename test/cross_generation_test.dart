@@ -225,6 +225,21 @@ void main() {
       });
     });
 
+    test('the builds and model numbers the installed base proved are not asked about', () {
+      for (final (build, type) in [('gen1-moveos5-5.0.2', 1), ('gen2-moveos5-5.0.4', 6), ('gen3-moveos5-7.1.30', 25)]) {
+        run((async, b) {
+          b.events.add({'_connected': true, '_contract': stockContract(build), 'INT_PROFILE_VEHICLE_TYPE': type});
+          async.flushMicrotasks();
+          expect(b.n.unchecked.value, isNull, reason: '$build, type $type');
+        });
+      }
+      run((async, b) {
+        b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2'), 'INT_PROFILE_VEHICLE_TYPE': 8});
+        async.flushMicrotasks();
+        expect(b.n.unchecked.value?.vehicleType, 8, reason: 'a model number nobody has reported is still asked about');
+      });
+    });
+
     test('the same software, unreadable, is still the checked one by its version', () {
       run((async, b) {
         b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos4-4.6.14', source: StockIdentity.sourceFixture)});
@@ -235,7 +250,7 @@ void main() {
 
     test('MoveOS 5: recognised, never ridden, so the rider is asked; then commands go by name', () {
       run((async, b) {
-        b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2')});
+        b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
         async.flushMicrotasks();
         expect(b.n.unchecked.value, const UncheckedScooter(serviceVersion: '5.0.2', source: 'read', known: 'gen1-moveos5-5.0.2'));
         b.calls.clear();
@@ -295,12 +310,12 @@ void main() {
 
     test('"Not now" hides the dialog and keeps the commands held', () {
       run((async, b) {
-        b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2')});
+        b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
         async.flushMicrotasks();
         b.n.dismissUnchecked();
         b.calls.clear();
         b.n.debugSend('sendIntCmd', mode);
-        b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2')});
+        b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
         async.flushMicrotasks();
         expect(b.n.unchecked.value, isNull);
         expect(b.calls, isEmpty);
@@ -468,7 +483,7 @@ void main() {
         async.flushMicrotasks();
         expect(lastToast(), 'Still reading the scooter\'s software. Try again in a moment');
 
-        b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2')});
+        b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
         async.flushMicrotasks();
         b.n.dismissUnchecked();
         expect(b.n.unchecked.value, isNull);
@@ -589,10 +604,10 @@ void main() {
       expect(r.stdout, isNot(contains('BOOL_TOUCH_STATUS: 2')), reason: 'entries before the new one did not move');
     }, skip: !python);
 
-    test('the recorded MoveOS 5 lists pass, and are not called checked', () {
+    test('the recorded MoveOS 5 lists pass, and are called checked', () {
       final r = Process.runSync('python3', [script, fake(recorded('gen1-moveos5-5.0.2')).path]);
       expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
-      expect(r.stdout, contains('(NOT checked)'));
+      expect(r.stdout, contains('(checked: OpenDash has run on this build)'));
       expect(r.stdout, isNot(contains('This was a copy of the lists')), reason: 'recorded from the 5.0.2 service itself');
       expect(recorded('gen1-moveos5-5.0.2')['package'], 'com.android.hmiserverapp');
       expect(recorded('gen1-moveos5-5.0.2')['states'], contains('UNKNOWN'), reason: 'the dashboard\'s copy left it out');
@@ -637,11 +652,15 @@ void main() {
       expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     }, skip: !python);
 
-    test('only the build OpenDash has been ridden on is marked checked', () {
+    test('the builds ridden on, by the owner and by riders, are marked checked', () {
       expect(recorded('gen1-moveos4-4.6.14')['checked'], isTrue);
       expect(recorded('gen1-moveos4-4.6.14')['package'], 'com.android.hmiserverapp', reason: 'from the service itself');
-      expect(recorded('gen1-moveos5-5.0.2')['checked'], isFalse);
-      expect(recorded('gen3-moveos5-7.1.30')['checked'], isFalse);
+      // Trusted by the owner on 2026-11-30 from the installed base (about
+      // 290 scooters on 5.0.2, 200 on Gen 2's 5.0.4, Gen 3 on 7.1.30, ridden
+      // without trouble); a build nobody recorded is still asked about.
+      expect(recorded('gen1-moveos5-5.0.2')['checked'], isTrue);
+      expect(recorded('gen2-moveos5-5.0.4')['checked'], isTrue);
+      expect(recorded('gen3-moveos5-7.1.30')['checked'], isTrue);
     });
 
     test('every recorded build says which scooter generation and MoveOS it came from', () {

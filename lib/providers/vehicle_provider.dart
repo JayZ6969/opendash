@@ -622,7 +622,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         !allowed.contains(identity.key);
     final newType =
         vehicleType != null &&
-        ScooterModel.nameFor(vehicleType) == null &&
+        !ScooterModel.trusted.contains(vehicleType) &&
         !allowed.contains('type:$vehicleType');
     if (newService != _commandsHeld) {
       logEvent('hhmis', newService ? 'contract_unchecked' : 'contract_ok', {

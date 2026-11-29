@@ -240,7 +240,7 @@ object StockFixtures {
             name = "gen1-moveos5-5.0.2",
             version = "5.0.2",
             source = "fixture",
-            checked = false,
+            checked = true,
             fallbackFor = "5.",
             recordedDigest = "58743670fed0a2207e906fa69c57ddbe736073488d1a40a6d183e5930bd7e212",
             commands = listOf(
@@ -426,7 +426,7 @@ object StockFixtures {
             name = "gen2-moveos5-5.0.4",
             version = "5.0.4",
             source = "fixture",
-            checked = false,
+            checked = true,
             fallbackFor = "",
             recordedDigest = "58743670fed0a2207e906fa69c57ddbe736073488d1a40a6d183e5930bd7e212",
             commands = listOf(
@@ -612,7 +612,7 @@ object StockFixtures {
             name = "gen3-moveos5-7.1.30",
             version = "7.1.30",
             source = "fixture",
-            checked = false,
+            checked = true,
             fallbackFor = "7.",
             recordedDigest = "c3656c348cfae4491c4d71a7d6dce7335a9a312595e136e6a71b25aa4055e4e2",
             commands = listOf(

@@ -10,6 +10,12 @@ abstract final class ScooterModel {
   /// The model's name, or null for a number nobody has checked.
   static String? nameFor(int? type) => _names[type];
 
+  /// Model numbers OpenDash runs on without asking first: the installed
+  /// base on 2026-11-30 (about 620 scooters) reported 1, 2, 3, 5 and 6 on
+  /// Gen 1 and Gen 2, and 24, 25 and 26 on Gen 3, ridden without trouble.
+  /// Trust, not a name: what each is sold as is still not known.
+  static const trusted = {1, 2, 3, 5, 6, 24, 25, 26};
+
   static final _generation = RegExp(r'^gen(\d+)-');
 
   /// For Settings: never a guess. A number with no name here is shown as
