@@ -46,6 +46,7 @@ class BottomStripTheme extends DashSkin {
           ),
           Positioned(left: ClassicLayout.leftColumn, bottom: 768 - ClassicLayout.ladderBottom + lift, child: kit.classic.modeLadder()),
           Positioned(left: ClassicLayout.leftColumn, top: ClassicLayout.trunkTop - lift, child: kit.classic.trunk()),
+          Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop - lift, child: kit.classic.shortcutKey()),
           Positioned(left: ClassicLayout.leftColumn, top: ClassicLayout.trunkTop - lift + 100, child: kit.classic.resumeProjection()),
           Positioned(
             left: ClassicLayout.panelLeft,

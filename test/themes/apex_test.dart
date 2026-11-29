@@ -147,11 +147,11 @@ void main() {
     expect(c.read(vehicleProvider).mediaPlaying, isFalse);
   });
 
-  testWidgets('MAPS refuses on the move; APPS opens Apps at a stop', (tester) async {
+  testWidgets('the shortcut (GET MAPS) refuses on the move; APPS opens Apps at a stop', (tester) async {
     final c = await boot(tester);
     ride(c, 25);
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('maps-key')));
+    await tester.tap(find.byKey(const ValueKey('shortcut-key')));
     await settle(tester);
     expect(c.read(appLauncherOpenProvider), isFalse);
     ride(c, 0);

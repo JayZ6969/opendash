@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/screens/apps/app_launcher_screen.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -74,8 +75,9 @@ void main() {
     expect(container.read(appLauncherOpenProvider), isTrue);
     // Opens on what may stay open on the move.
     expect(container.read(appsSectionProvider), AppSection.ride);
+    // On Apps: the dashboard's shortcut key under it says Maps as well.
     for (final name in ['Android Auto', 'CarPlay', 'Maps']) {
-      expect(find.text(name), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppLauncherScreen), matching: find.text(name)), findsOneWidget);
     }
     expect(find.text('Browser'), findsNothing);
     expect(find.text('Coming soon'), findsNothing);

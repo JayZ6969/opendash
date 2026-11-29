@@ -478,12 +478,10 @@ class _NavCard extends StatelessWidget {
 }
 
 /// Now playing: track and artist over a progress line, and core's
-/// previous / play-pause / next.
+/// previous / play-pause / next. As wide as the row leaves it.
 class _MediaTab extends StatelessWidget {
   const _MediaTab(this.kit);
   final ClusterKit kit;
-
-  static const width = 540.0;
 
   @override
   Widget build(BuildContext context) {
@@ -491,7 +489,6 @@ class _MediaTab extends StatelessWidget {
     return ApexCell(
       key: const ValueKey('apex-media'),
       palette: p,
-      width: width,
       height: ApexLayout.rowHeight,
       padding: const EdgeInsets.only(left: 18, right: 8),
       child: Row(
@@ -531,30 +528,41 @@ class _MediaTab extends StatelessWidget {
   }
 }
 
-/// Media, then MAPS, APPS, SETTINGS and the trunk: core's keys in Apex's
-/// cut, the same on the ride and on the charger.
+/// Media, then the rider's shortcut, APPS, SETTINGS and the trunk: core's
+/// keys in Apex's cut, the same on the ride and on the charger. With no
+/// shortcut chosen the media tab takes its room; the other keys keep their
+/// size and place from the right.
 class ApexBottomRow extends StatelessWidget {
   const ApexBottomRow(this.kit, {super.key});
   final ClusterKit kit;
+
+  static const width = ApexLayout.right + ApexLayout.rightWidth - ApexLayout.left;
+
+  /// "GET BROWSER", the longest, with its glyph.
+  static const shortcutWidth = 200.0;
 
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
     final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26);
-    return Row(
-      children: [
-        _MediaTab(kit),
-        const SizedBox(width: 10),
-        kit.mapsKey(
-            size: const Size(150, ApexLayout.rowHeight),
-            style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brandIn(p), radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brandIn(p))),
-        const SizedBox(width: 10),
-        kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
-        const SizedBox(width: 10),
-        kit.settingsKey(size: const Size(170, ApexLayout.rowHeight), style: key),
-        const SizedBox(width: 10),
-        kit.trunkKey(size: const Size(150, ApexLayout.rowHeight), style: key),
-      ],
+    return SizedBox(
+      width: width,
+      child: kit.shortcutKey(
+        size: const Size(shortcutWidth, ApexLayout.rowHeight),
+        style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brandIn(p), radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brandIn(p)),
+        (context, shortcut) => Row(
+          children: [
+            Expanded(child: _MediaTab(kit)),
+            if (shortcut != null) ...[const SizedBox(width: 10), shortcut],
+            const SizedBox(width: 10),
+            kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
+            const SizedBox(width: 10),
+            kit.settingsKey(size: const Size(170, ApexLayout.rowHeight), style: key),
+            const SizedBox(width: 10),
+            kit.trunkKey(size: const Size(120, ApexLayout.rowHeight), style: key),
+          ],
+        ),
+      ),
     );
   }
 }

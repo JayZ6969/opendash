@@ -63,17 +63,17 @@ void main() {
     StockMissing.resetForTest();
   });
 
-  group('Apex MAPS key', () {
+  group('Apex shortcut key, Maps by default', () {
     testWidgets('Maps not installed: GET MAPS, whole, and at a stop Apps opens on its tile', (tester) async {
       final platform = MockPlatformService();
       final c = await boot(tester, const ApexTheme(), platform);
       c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
       await settle(tester);
-      final label = find.descendant(of: k('maps-key'), matching: find.text('GET MAPS'));
+      final label = find.descendant(of: k('shortcut-key'), matching: find.text('GET MAPS'));
       expect(label, findsOneWidget);
       expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
       expect(tester.widget<Text>(label).style!.fontSize, greaterThanOrEqualTo(DashType.ridingLabel));
-      await tester.tap(k('maps-key'));
+      await tester.tap(k('shortcut-key'));
       await settle(tester);
       expect(platform.launched, isEmpty);
       expect(toast(c), isNull);
@@ -86,7 +86,7 @@ void main() {
       final c = await boot(tester, const ApexTheme(), platform);
       ride(c, 30);
       await settle(tester);
-      await tester.tap(k('maps-key'));
+      await tester.tap(k('shortcut-key'));
       await settle(tester);
       expect(c.read(appLauncherOpenProvider), isFalse);
       expect(platform.launched, isEmpty);
@@ -99,9 +99,9 @@ void main() {
       await c.read(appManagerProvider.notifier).refresh();
       ride(c, 30);
       await settle(tester);
-      expect(find.descendant(of: k('maps-key'), matching: find.text('MAPS')), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(find.descendant(of: k('maps-key'), matching: find.byType(AnimatedOpacity))).opacity, 1);
-      await tester.tap(k('maps-key'));
+      expect(find.descendant(of: k('shortcut-key'), matching: find.text('MAPS')), findsOneWidget);
+      expect(tester.widget<AnimatedOpacity>(find.descendant(of: k('shortcut-key'), matching: find.byType(AnimatedOpacity))).opacity, 1);
+      await tester.tap(k('shortcut-key'));
       await settle(tester);
       expect(c.read(mockAppProvider)?.id, 'maps');
     });
@@ -115,7 +115,7 @@ void main() {
       await c.read(appManagerProvider.notifier).onResume();
       await settle(tester);
       expect(find.text('GET MAPS'), findsNothing);
-      expect(find.descendant(of: k('maps-key'), matching: find.text('MAPS')), findsOneWidget);
+      expect(find.descendant(of: k('shortcut-key'), matching: find.text('MAPS')), findsOneWidget);
     });
   });
 
