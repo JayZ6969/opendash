@@ -211,7 +211,7 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
               _Stat(
                 key: const ValueKey('charge-energy'),
                 value: '${energy.currentKwh.toStringAsFixed(2)} kWh',
-                caption: 'energy used',
+                caption: 'energy added',
                 size: 26,
               ),
               const SizedBox(height: 16),
