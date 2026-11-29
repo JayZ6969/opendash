@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
+import '../../state/theme_trial.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../themes/registry.dart';
@@ -70,7 +71,7 @@ class ThemeOfferCard extends ConsumerWidget {
                 children: [
                   Text('New theme: ${theme.name}', style: DashText.value(30, color: p.bone)),
                   const SizedBox(height: 6),
-                  Text('Try it for 15 seconds. Your dash stays as it is unless you keep it.', style: DashText.caption(20, color: p.ash)),
+                  Text('Try it for ${ThemeTrialNotifier.length} seconds. Your dash stays as it is unless you keep it.', style: DashText.caption(20, color: p.ash)),
                   if (theme.credits != null) ...[
                     const SizedBox(height: 4),
                     Text('by ${theme.credits!.author} · ${theme.credits!.license}', style: DashText.caption(18, color: p.ash)),

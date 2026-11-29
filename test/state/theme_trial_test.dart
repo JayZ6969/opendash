@@ -42,7 +42,8 @@ void main() {
   });
   tearDown(PrefsService.resetForTest);
 
-  testWidgets('no answer goes back after 15 s, and nothing was stored', (tester) async {
+  testWidgets('no answer goes back after 30 s, and nothing was stored', (tester) async {
+    expect(ThemeTrialNotifier.length, 30);
     final c = await boot(tester);
     c.read(themeProvider.notifier).setTheme(DashTheme.ember);
     expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isTrue);
@@ -50,13 +51,67 @@ void main() {
     expect(c.read(activeSkinProvider).id, 'apex');
     expect(c.read(shownThemeProvider), ApexTheme.night);
     expect(find.byKey(const ValueKey('theme-trial-bar')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 14));
+    await tester.pump(const Duration(seconds: 29));
     expect(c.read(activeSkinProvider).id, 'apex');
+    expect(find.text('Going back in 1 s'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(c.read(activeSkinProvider).id, 'classic');
     expect(c.read(shownThemeProvider), DashTheme.ember);
     expect(storedTheme(), 'classic');
     expect(lastReverted(), {'theme': 'apex', 'reason': 'timeout'});
+  });
+
+  group('the bar drains as a timer', () {
+    final progress = find.byKey(const ValueKey('theme-trial-progress'));
+    double left(WidgetTester tester) => tester.widget<FractionallySizedBox>(progress).widthFactor!;
+
+    testWidgets('smoothly, between the seconds, and with the seconds still shown', (tester) async {
+      final c = await boot(tester);
+      c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+      await tester.pump();
+      expect(left(tester), closeTo(1, 0.01));
+      expect(find.text('Going back in 30 s'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 7500));
+      expect(left(tester), closeTo(0.75, 0.01));
+      await tester.pump(const Duration(milliseconds: 7500));
+      expect(left(tester), closeTo(0.5, 0.01));
+      expect(find.text('Going back in 15 s'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 14500));
+      expect(left(tester), closeTo(1 / 60, 0.01));
+    });
+
+    for (final (end, how) in [
+      ('kept', (WidgetTester t, ProviderContainer c) => t.tap(find.byKey(const ValueKey('theme-trial-keep')))),
+      ('sent back', (WidgetTester t, ProviderContainer c) => t.tap(find.byKey(const ValueKey('theme-trial-back')))),
+      ('ended by a lock', (WidgetTester t, ProviderContainer c) async => c.read(vehicleProvider.notifier).setLocked(true)),
+      ('ended on the move', (WidgetTester t, ProviderContainer c) async => c.read(vehicleProvider.notifier)
+        ..setSideStand(false)
+        ..setSpeed(4)),
+    ]) {
+      testWidgets('and stops when $end', (tester) async {
+        final c = await boot(tester);
+        c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+        await tester.pump(const Duration(seconds: 5));
+        final before = left(tester);
+        expect(before, lessThan(1));
+        await how(tester, c);
+        await tester.pump();
+        expect(c.read(themeTrialProvider), isNull);
+        expect(progress, findsNothing);
+        // A new trial starts full, not where the last one stopped.
+        if (end == 'ended on the move') {
+          c.read(vehicleProvider.notifier).setSpeed(0);
+          c.read(vehicleProvider.notifier).setSideStand(true);
+        } else if (end == 'ended by a lock') {
+          c.read(vehicleProvider.notifier).setLocked(false);
+        }
+        await tester.pump(const Duration(seconds: 6));
+        final again = end == 'kept' ? 'classic' : 'apex';
+        expect(c.read(themeTrialProvider.notifier).start(again, source: 'test'), isTrue, reason: end);
+        await tester.pump();
+        expect(left(tester), closeTo(1, 0.01));
+      });
+    }
   });
 
   testWidgets('setting off goes back at once', (tester) async {
