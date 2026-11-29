@@ -222,6 +222,11 @@ object DashIsland {
     /// [BackgroundTouch] told the vehicle the rider is there.
     fun present() = send("present", emptyMap())
 
+    /// The island's Back service came or went. Android connects it seconds
+    /// after OpenDash starts, after Dart has first looked (seen on the
+    /// emulator: +6.7 s), so Dart is told and looks again.
+    fun backService(connected: Boolean) = main.post { send("back_service", mapOf("connected" to connected)) }
+
     private fun send(method: String, args: Map<String, Any?>) {
         try {
             channel?.invokeMethod(method, args)

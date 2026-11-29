@@ -104,6 +104,20 @@ class AccessNotifier extends Notifier<AccessView> {
   static bool debugAskAfterUnlock = true;
 
   bool _homeAsked = false;
+  bool _backAsked = false;
+  bool? _backWanted;
+  static const backOffScope = 'back-off';
+
+  /// The rider had the island's Back on. Kept, because Android switches the
+  /// service off whenever OpenDash is force-stopped: the companion app does
+  /// that to restart it, install, hand over a theme and pull a report.
+  bool get backWanted => _backWanted ??= PrefsService.getBool(PrefsKeys.islandBackWanted, false);
+  void _setBackWanted(bool on) {
+    if (backWanted == on) return;
+    _backWanted = on;
+    on ? PrefsService.setBool(PrefsKeys.islandBackWanted, true) : PrefsService.remove(PrefsKeys.islandBackWanted);
+    logEvent('access', 'back_wanted', {'on': on});
+  }
 
   @override
   AccessView build() {
@@ -143,6 +157,7 @@ class AccessNotifier extends Notifier<AccessView> {
       } catch (_) {}
     }
     state = state.copyWith(granted: next);
+    if (next[Access.back] == true) _setBackWanted(true);
   }
 
   static String _declinedKey(Access a) => '${PrefsKeys.accessDeclined}.${a.name}';
@@ -244,6 +259,11 @@ class AccessNotifier extends Notifier<AccessView> {
     } else if (!_homeAsked && state.granted[Access.home] == false) {
       _homeAsked = true;
       ask(title: 'OpenDash is not the home app', accesses: const [Access.home], all: true);
+    } else if (!_backAsked && backWanted && state.granted[Access.back] == false) {
+      // Android dropped it, most likely at a force-stop: one tap puts it
+      // back. "Not now" holds until the next start, as for the home app.
+      _backAsked = true;
+      ask(title: "The island's Back button went off", accesses: const [Access.back], all: true, scope: backOffScope);
     }
   }
 
@@ -255,6 +275,8 @@ class AccessNotifier extends Notifier<AccessView> {
     final request = state.request;
     if (request == null || state.busy) return;
     _skipped = {for (final a in skip) if (!request.required.contains(a)) a};
+    // Switched off where it was asked back: the rider does not want it.
+    if (request.scope == backOffScope && _skipped.contains(Access.back)) _setBackWanted(false);
     state = state.copyWith(busy: true);
     final p = _platform;
     final asked = <Access>{};

@@ -18,6 +18,11 @@ abstract final class PrefsKeys {
   /// The rider has opened the island's panel once: its "Tap for more" hint
   /// is not shown again.
   static const islandOpened = 'island.opened';
+
+  /// The island's Back was on once: Android drops an accessibility service
+  /// when its app is force-stopped (the companion app does that), so it is
+  /// asked about again at start while this holds.
+  static const islandBackWanted = 'island.backWanted';
   static const brightness = 'brightness';
 
   /// Auto brightness: the rider's usual level by day and by night.
