@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/models/scooter_model.dart';
+import 'package:opendash/models/version_text.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/screens/settings/sections/profile_section.dart';
@@ -161,6 +162,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pump(tester, const ProfileSection(), software: 'gen3-moveos5-7.1.30');
       expect(find.text('Gen 3 · type 24'), findsOneWidget);
+    });
+  });
+
+  group('a version of only zeroes is not a version', () {
+    test('empty, zeroes and separators are absent; anything else is not', () {
+      for (final v in ['', '0.00.00', '0.0.0.0', '0', ' 0-0 ']) {
+        expect(versionAbsent(v), isTrue, reason: v);
+      }
+      for (final v in ['9.0.4', '0.0.1', 'v0.0', '2.2.4.1']) {
+        expect(versionAbsent(v), isFalse, reason: v);
+      }
+    });
+
+    testWidgets('the Gen 3 head unit\'s "0.00.00" gets no row', (tester) async {
+      await pump(tester, const VehicleInfoSection(), software: 'gen3-moveos5-7.1.30');
+      await send(tester, {'_hwInfo_3': '0.00.00', '_hwInfo_1': '0.0.0.0', '_hwInfo_5': '3.1.0'});
+      expect(find.text('Head Unit'), findsNothing);
+      expect(find.text('0.00.00'), findsNothing);
+      expect(find.text('Battery Management'), findsNothing);
+      expect(find.text('Motor Controller'), findsOneWidget);
+      expect(find.text('3.1.0'), findsOneWidget);
     });
   });
 

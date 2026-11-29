@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/vehicle_data.dart';
+import '../../../models/version_text.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
 import '../../../state/scooter_restart.dart';
@@ -23,9 +24,9 @@ class VehicleInfoSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Firmware'),
-        // A version with no source on this build has no row.
+        // A version with no source on this build, or only zeroes, has no row.
         for (final (k, value) in v.firmwareVersions)
-          if (value.isNotEmpty) KeyValueRow(k, value),
+          if (!versionAbsent(value)) KeyValueRow(k, value),
         const SettingsDivider(),
         const SectionHeader('Vehicle'),
         if (v.vin.isNotEmpty) MaskedValueRow('VIN', v.vin, field: 'vin'),
