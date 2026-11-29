@@ -83,7 +83,7 @@ class ClassicTheme extends DashSkin {
           // bar, and the trunk beside it. It stays put when the trunk hides
           // on the move (the trunk is last); with no shortcut chosen, the
           // trunk takes the column.
-          Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop, child: kit.classic.leftKeys(gap: ClassicLayout.trunkLeft - ClassicLayout.shortcutLeft - 88)),
+          Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop, child: kit.classic.leftKeys(gap: ClassicLayout.trunkLeft - ClassicLayout.shortcutLeft - ClassicLayout.keyWidth)),
           // The way back to a projection app. Below the boot button, in the
           // open space above the trip strip, so it does not move when the
           // boot button hides on the move.
@@ -117,13 +117,15 @@ abstract final class ClassicLayout {
   /// to a projection app, or to What's new.
   static const resumeTop = trunkTop + 120;
 
-  /// The shortcut key (88 wide) in the ladder's column, 140 px clear of
-  /// the dial.
+  /// The shortcut key and the trunk are twins, this wide: the two and the
+  /// 12 px between them fill the column to the dial's box.
+  static const keyWidth = 108.0;
+
+  /// The shortcut key in the ladder's column, 120 px clear of the dial.
   static const shortcutLeft = leftColumn;
 
-  /// 12 px right of the shortcut key; the trunk is 128 wide, so it ends at
-  /// the dial's box.
-  static const trunkLeft = shortcutLeft + 88 + 12;
+  /// 12 px right of the shortcut key, ending at the dial's box.
+  static const trunkLeft = shortcutLeft + keyWidth + 12;
 
   static const panelLeft = 960.0;
   static const panelTop = 100.0;

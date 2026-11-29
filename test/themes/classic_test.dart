@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
@@ -18,7 +20,8 @@ void main() {
     expect(ClassicLayout.shortcutLeft, ClassicLayout.leftColumn);
     expect(ClassicLayout.trunkLeft, ClassicLayout.shortcutLeft + classicShortcutSize.width + 12);
     expect(ClassicLayout.trunkLeft + TrunkButton.width, ClassicLayout.dialLeft);
-    expect(classicShortcutSize.height, TrunkButton.height);
+    expect(classicShortcutSize, const Size(TrunkButton.width, TrunkButton.height));
+    expect(ClassicLayout.keyWidth, TrunkButton.width);
   });
 
   test('Classic is first in the registry, and its palettes are the old built-ins in order', () {

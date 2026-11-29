@@ -288,16 +288,17 @@ void main() {
 
     // On the move the trunk hides, and a key beside it floated alone 12 px
     // from the dial's box. In the ladder's column it is the outermost left
-    // target, nearest the left thumb, and 140 px clear of the dial.
+    // target, nearest the left thumb, and 120 px clear of the dial.
     testWidgets('in the ladder\'s column, the trunk inward beside it; it stays put on the move', (tester) async {
       final c = await boot(tester, const ClassicTheme(), installed: ['maps'], choose: 'maps');
       final key = rect(tester, 'shortcut-key');
       final trunk = rect(tester, 'dash-trunk');
-      expect(key, const Rect.fromLTWH(72, ClassicLayout.trunkTop, 88, 96));
-      expect(trunk, const Rect.fromLTWH(172, ClassicLayout.trunkTop, 128, 96));
+      expect(key, const Rect.fromLTWH(72, ClassicLayout.trunkTop, 108, 96));
+      expect(trunk, const Rect.fromLTWH(192, ClassicLayout.trunkTop, 108, 96));
       expect(trunk.left, key.right + 12);
       expect(key.left, ClassicLayout.leftColumn, reason: 'left-aligned with the mode ladder rows');
-      expect(ClassicLayout.dialLeft - key.right, 140);
+      expect(ClassicLayout.dialLeft - key.right, 120);
+      expect(key.size, trunk.size, reason: 'twins');
       expect(trunk.right, lessThanOrEqualTo(ClassicLayout.dialLeft));
       c.read(vehicleProvider.notifier).setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
       await ride(tester, c, 40);

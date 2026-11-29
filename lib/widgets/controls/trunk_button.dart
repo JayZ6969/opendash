@@ -53,7 +53,8 @@ class TrunkButton extends ConsumerStatefulWidget {
   final bool enabled;
   final VoidCallback onTap;
 
-  static const width = 128.0;
+  /// Classic's shortcut key is the same size, so the two read as a pair.
+  static const width = 108.0;
   static const height = 96.0;
 
   @override
@@ -104,9 +105,11 @@ class _TrunkButtonState extends ConsumerState<TrunkButton> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Transform.scale(scale: 1.35, child: TrunkOpenIcon(color: accent)),
-                  const SizedBox(height: 14),
-                  Text(widget.open ? 'OPEN' : 'TRUNK', style: DashText.mode(accent, size: 18)),
+                  // The shortcut key's 32 px mark and gap, so the two labels
+                  // share a line.
+                  SizedBox(height: 32, child: Center(child: Transform.scale(scale: 1.35, child: TrunkOpenIcon(color: accent)))),
+                  const SizedBox(height: 10),
+                  Text(widget.open ? 'Open' : 'Trunk', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: accent)),
                 ],
               ),
             ),

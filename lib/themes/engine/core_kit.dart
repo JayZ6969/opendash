@@ -871,8 +871,8 @@ class _KeyFace extends ConsumerWidget {
   return (enabled: true, refusal: null);
 }
 
-/// Classic's shortcut key, the trunk's size less 40 px of width.
-const classicShortcutSize = Size(88, 96);
+/// Classic's shortcut key, the trunk's twin.
+const classicShortcutSize = Size(TrunkButton.width, TrunkButton.height);
 
 /// The rider's shortcut: the gate, the log and the tap, around a theme's
 /// labelled key or Classic's.
@@ -916,8 +916,9 @@ class _ShortcutKey extends ConsumerWidget {
   }
 }
 
-/// Classic's shortcut, a pair with the trunk beside it: the app's mark over
-/// its name, or "Get" over the name while it is not installed.
+/// Classic's shortcut, the trunk's twin beside it: the app's mark over its
+/// name in the trunk's type, or "Get" over the name while it is not
+/// installed.
 class _ClassicShortcutFace extends ConsumerWidget {
   const _ClassicShortcutFace({required this.app, required this.installed, required this.enabled, required this.size});
   final CatalogApp app;
@@ -943,7 +944,7 @@ class _ClassicShortcutFace extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             installed ? AppIcon(appId: app.id, color: theme.bone, size: 32) : Icon(Icons.download_rounded, size: 26, color: theme.bone),
-            SizedBox(height: installed ? 8 : 2),
+            SizedBox(height: installed ? 10 : 2),
             if (!installed) Text('Get', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.ash)),
             Text(app.chipName, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.bone)),
           ],

@@ -1,4 +1,3 @@
-import 'trunk_button.dart';
 import '../../services/analytics_logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,10 +27,10 @@ class ResumeProjectionChip extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => ref.read(appManagerProvider.notifier).resumeProjection(),
         child: Container(
-          // As wide as the boot button under it, so the two read as one
-          // column: "Back to CarPlay" spelled out was half as wide again.
+          // "Back to CarPlay" spelled out was half as wide again; at 128
+          // the name keeps 20 px.
           height: 60,
-          width: TrunkButton.width,
+          width: 128,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: DashColors.inkLift,
