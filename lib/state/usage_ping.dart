@@ -34,6 +34,10 @@ class UsagePing extends Notifier<bool> {
   /// the clock is set: nothing is sent while waiting, so it costs nothing.
   static const waitAfter = Duration(minutes: 1);
 
+  /// How many [waitAfter]s a ping waits for the vehicle type.
+  static const typeWaits = 5;
+  int _typeWaits = 0;
+
   /// After a send that failed.
   static const retryAfter = Duration(minutes: 30);
 
@@ -118,6 +122,15 @@ class UsagePing extends Notifier<bool> {
     if (!TrustedClock.trusted ||
         !ref.read(vehicleProvider).hhmisBacked ||
         !stockKnown) {
+      _schedule(waitAfter);
+      return;
+    }
+    // The vehicle type arrives some time after the service answers; a ping
+    // sent first went without its model (53 of 461 installs to
+    // 2026-11-29). Waited for, a few minutes at most: a scooter that never
+    // says is still counted.
+    if (ref.read(vehicleProvider).vehicleType == null && _typeWaits < typeWaits) {
+      _typeWaits++;
       _schedule(waitAfter);
       return;
     }
@@ -313,7 +326,7 @@ Map<String, Object?> usagePayload({
     'new': isNew,
     'app': appVersion,
     'build': BuildInfo.number ?? 0,
-    'gen': generationOf(software?.name ?? '').replaceFirst('Gen ', ''),
+    'gen': generationFor(software, android: android, screen: hardwareFacts(device)['screen'] ?? '', vehicleType: known ? v.vehicleType : null),
     'model': !known || v.vehicleType == null
         ? ''
         : ScooterModel.nameFor(v.vehicleType) ?? 'type ${v.vehicleType}',
@@ -321,6 +334,28 @@ Map<String, Object?> usagePayload({
     'stock': software?.version ?? '',
     'android': android,
     ...hardwareFacts(device),
+  };
+}
+
+/// The scooter's generation, as a digit: from the recorded build when
+/// there is one, otherwise from what the head unit is. Until 2026-11-29 a
+/// build nobody had recorded sent '' (53 of 461 installs: every Gen 3 on
+/// 7.1.88 or 7.1.90, and the MoveOS 4.7 and 4.6.12 scooters). Gen 3 is
+/// known from its own software: the Gen 3 decompile (Session 49) has all
+/// its services at 7.1.x and vehicle types 24, 25 and 26, two Gen 3 rider
+/// logs reported 24 and 25, and only Gen 3 runs Android 13. On Android 10
+/// the panel tells Gen 1 (1280x768) from Gen 2 (800x480), as in the install
+/// reports.
+String generationFor(StockIdentity? software, {required String android, required String screen, int? vehicleType}) {
+  final recorded = generationOf(software?.name ?? '').replaceFirst('Gen ', '');
+  if (recorded.isNotEmpty) return recorded;
+  final version = software?.version ?? '';
+  if (version.isEmpty) return '';
+  if (const {24, 25, 26}.contains(vehicleType) || version.startsWith('7.') || android == '13') return '3';
+  return switch (screen) {
+    '1280x768' => '1',
+    '800x480' => '2',
+    _ => '',
   };
 }
 
