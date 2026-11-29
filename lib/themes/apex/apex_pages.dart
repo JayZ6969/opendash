@@ -87,9 +87,9 @@ class _BatteryPage extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(r.value == null ? '—' : '${r.value}',
-                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx || r.seen ? p.ash : p.bone))),
+                      key: const ValueKey('apex-range'), style: ApexType.style(56, levelColor(r.level, p, r.approx || r.seen ? p.ash : p.bone))),
                   const SizedBox(width: 8),
-                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
+                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, levelColor(r.level, p, p.ash), spacing: 2)),
                 ],
               ))),
         ],

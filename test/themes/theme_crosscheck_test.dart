@@ -15,6 +15,7 @@ import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/util/format.dart';
 import 'package:opendash/widgets/panel/trip_stats_page.dart' show modeBars;
+import 'package:opendash/widgets/status_bar/status_icons.dart' show ThermometerIcon;
 import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/state/last_known.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
@@ -156,6 +157,7 @@ void main() {
   lastKnownTests();
   brandTests();
   navAndMyModeTests();
+  thresholdTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -331,6 +333,67 @@ void navAndMyModeTests() {
     final v = const VehicleData().copyWith(customRide: const CustomRideMode(name: 'MyRide', enabled: true, todayKm: 3));
     final custom = modeBars(v).singleWhere((b) => b.key == 'custom');
     expect(custom.color, DashColors.current.custom);
+  });
+}
+
+/// I: the strip's thermometer used fixed 40 / 50 °C while the pages use the
+/// scooter's own limits; limp range was amber on the dash and red on the
+/// lock screen.
+void thresholdTests() {
+  group("one set of thresholds", () {
+    Color? thermometer(WidgetTester tester) {
+      final f = find.descendant(of: find.byKey(const ValueKey('status-temp')), matching: find.byType(ThermometerIcon));
+      return f.evaluate().isEmpty ? null : tester.widget<ThermometerIcon>(f).color;
+    }
+
+    testWidgets("the strip's thermometer follows the scooter's cell limits", (tester) async {
+      final c = await boot(tester, classic);
+      final n = c.read(vehicleProvider.notifier);
+      final p = c.read(uiThemeProvider);
+      const limits = ThermalLimits();
+      const warnAt = 55 - VehicleData.thermalAdvance;
+      expect(limits.cellWarn, 55);
+      n.setBatteryTemp(warnAt);
+      await settle(tester);
+      expect(thermometer(tester), isNull, reason: 'at the pre-derate point, not past it');
+      n.setBatteryTemp(warnAt + 1);
+      await settle(tester);
+      expect(thermometer(tester), p.warning);
+      n.setBatteryTemp(limits.cellError + 1);
+      await settle(tester);
+      expect(thermometer(tester), p.critical);
+      // A scooter with lower limits warns sooner.
+      n.state = n.state.copyWith(thermalLimits: const ThermalLimits(cellWarn: 45, cellError: 50), batteryTemp: 41);
+      await settle(tester);
+      expect(thermometer(tester), p.warning);
+    });
+
+    test('limp range is critical wherever it is drawn, as the limp mode alert', () {
+      const r = RangeView(value: 12, unit: 'KM', approx: false, limp: true);
+      expect(r.level, Level.critical);
+      expect(const RangeView(value: 12, unit: 'KM', approx: false, limp: false).level, Level.normal);
+    });
+
+    for (final theme in [classic, apex]) {
+      testWidgets('${theme.id}: limp range in the critical colour on the dash and the lock screen', (tester) async {
+        final c = await boot(tester, theme);
+        c.read(vehicleProvider.notifier).setLimpMode(true);
+        await settle(tester);
+        final p = c.read(uiThemeProvider);
+        Color? colorOf(String key) {
+          final f = find.byKey(ValueKey(key));
+          if (f.evaluate().isEmpty) return null;
+          final w = f.evaluate().single.widget;
+          if (w is Text) return w.style!.color;
+          return tester.widget<Text>(find.descendant(of: f, matching: find.byType(Text)).first).style!.color;
+        }
+
+        expect(colorOf(theme.id == 'apex' ? 'apex-range' : 'range-limp'), p.critical);
+        c.read(vehicleProvider.notifier).setLocked(true);
+        await tester.pump(const Duration(seconds: 6));
+        expect(colorOf('lock-range'), c.read(uiThemeProvider).critical);
+      });
+    }
   });
 }
 

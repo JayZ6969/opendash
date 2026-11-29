@@ -133,13 +133,18 @@ void main() {
     expect(k('wifi-scan'), findsOneWidget);
   });
 
+  // The scooter's own cell limits (default 55 / 62), as the pages: amber
+  // past the pre-derate point (55 - 9), red past the error point.
   testWidgets('status bar: temperature icon thresholds', (tester) async {
     await pumpApp(tester);
     expect(k('status-temp'), findsNothing);
-    v().setBatteryTemp(45);
+    v().setBatteryTemp(46);
+    await settle(tester);
+    expect(k('status-temp'), findsNothing);
+    v().setBatteryTemp(47);
     await settle(tester);
     expect(tester.widget<ThermometerIcon>(find.byType(ThermometerIcon)).color, DashColors.warning);
-    v().setBatteryTemp(55);
+    v().setBatteryTemp(63);
     await settle(tester);
     expect(tester.widget<ThermometerIcon>(find.byType(ThermometerIcon)).color, DashColors.critical);
   });

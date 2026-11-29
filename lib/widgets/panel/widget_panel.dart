@@ -696,8 +696,9 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
     final limp = range.kind == RangeKind.limp;
     final valueStyle = DashText.value(
       52,
+      // Critical, as the limp mode alert and the lock screen.
       color: limp
-          ? theme.warning
+          ? theme.critical
           : range.approx || stale != null
           ? theme.ash
           : theme.bone,
@@ -746,7 +747,7 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
             key: const ValueKey('range-caption'),
             style: DashText.caption(
               18,
-              color: limp ? theme.warning : theme.ash,
+              color: limp ? theme.critical : theme.ash,
             ),
           ),
           // Drawn into the empty space under the caption without taking

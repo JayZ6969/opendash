@@ -79,7 +79,13 @@ class StatusBar extends ConsumerWidget {
     final errorMinimized = ref.watch(errorMinimizedProvider);
     final badge = ref.watch(bellProvider);
     final theme = ref.watch(uiThemeProvider);
-    final batteryTemp = ref.watch(vehicleProvider.select((v) => v.batteryTemp));
+    // The pack's own limits, as the pages read them: past the pre-derate
+    // point in warning, past the scooter's error point in critical.
+    final packHeat = ref.watch(vehicleProvider.select((v) => v.batteryTemp > v.thermalLimits.cellError
+        ? theme.critical
+        : v.batteryTemp > v.thermalLimits.cellWarn - VehicleData.thermalAdvance
+            ? theme.warning
+            : null));
     final serviceDue = ref.watch(vehicleProvider.select((v) => v.serviceIndicator && VehicleData.serviceIndicatorVerified));
     final gps = ref.watch(vehicleProvider.select((v) => v.gpsFix));
     final cellWarning = ref.watch(cellWarningProvider);
@@ -124,12 +130,12 @@ class StatusBar extends ConsumerWidget {
                     background: theme.ink,
                   ),
                 ],
-                if (batteryTemp > 40) ...[
+                if (packHeat != null) ...[
                   const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-temp'),
                     width: 24,
-                    child: Center(child: ThermometerIcon(color: batteryTemp > 50 ? theme.critical : theme.warning)),
+                    child: Center(child: ThermometerIcon(color: packHeat)),
                   ),
                 ],
                 if (serviceDue) ...[

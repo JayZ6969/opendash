@@ -102,6 +102,11 @@ class RangeView {
   /// [value] is the last one seen, not a reading: draw it dimmed.
   final bool seen;
 
+  /// Limp range is critical wherever it is drawn: the scooter's limp mode
+  /// is a critical alert ("Pull over when safe"), and the dash and the lock
+  /// screen said it in two colours.
+  Level get level => limp ? Level.critical : Level.normal;
+
   @override
   bool operator ==(Object other) =>
       other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp && other.seen == seen;
@@ -490,6 +495,9 @@ class LockView {
   /// Approximate or last seen: drawn dimmed.
   final bool rangeDim;
   final bool limp;
+
+  /// As [RangeView.level]: critical in limp mode.
+  Level get rangeLevel => limp ? Level.critical : Level.normal;
   final String unit;
 
   /// The charger's line ("Charging", "Not charging", ...), null off the charger.
