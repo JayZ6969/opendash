@@ -119,14 +119,15 @@ class OtaRelease {
 }
 
 const riderNotesCap = 1500;
-final _riderNotes = RegExp(r'<!--\s*app\s*-->(.*?)<!--\s*/app\s*-->', dotAll: true);
+final _riderNotes = RegExp(r'^(?:.*?<!--\s*app\s*-->)?(.*?)<!--\s*/app\s*-->', dotAll: true);
 final _comment = RegExp(r'<!--.*?-->', dotAll: true);
 
 /// The part of a release's text written for the scooter's update screen:
-/// what is between `<!-- app -->` and `<!-- /app -->`, which GitHub does
-/// not show as markers, so the release page reads as one text. Without the
-/// markers, the text from the top, as before. Builds before 0.4.0 read
-/// only the first [riderNotesCap] letters, so the marked part goes first.
+/// what is before `<!-- /app -->` (from `<!-- app -->` where there is one),
+/// markers GitHub does not show, so the release page reads as one text.
+/// Without them, the text from the top, as before. Builds before 0.4.0 show
+/// the first [riderNotesCap] letters as they are, so the part goes first,
+/// with no opening marker for them to show.
 String riderNotes(String body) {
   final text = body.replaceAll('\r\n', '\n');
   final marked = _riderNotes.firstMatch(text)?.group(1);

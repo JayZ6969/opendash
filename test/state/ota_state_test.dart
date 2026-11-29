@@ -820,6 +820,7 @@ void main() {
     test('the marked part, without the markers or the rest', () {
       expect(riderNotes('<!-- app -->\r\n- One\r\n- Two\r\n<!-- /app -->\r\n\n---\n## Detail\n- More'), '- One\n- Two');
       expect(riderNotes('<!--app-->A<!--  /app  -->B'), 'A');
+      expect(riderNotes('Summary.\n- One\n<!-- /app -->\n## Detail'), 'Summary.\n- One');
     });
 
     test('without markers, the text from the top, comments dropped, capped', () {
