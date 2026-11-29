@@ -111,6 +111,10 @@ VehicleData _availableInt(VehicleData v, Object? raw, String feature) {
   return _available(v, i == null ? null : i == 1, feature);
 }
 
+/// More than any scooter covers in a day; a larger "today" is another unit
+/// or another shape, not a distance to show.
+const _maxDayKm = 2000;
+
 final _leadingNumber = RegExp(r'-?\d+(\.\d+)?');
 
 /// "72 km/h" -> 72.0; anything without a number -> null.
@@ -615,10 +619,15 @@ VehicleData _applyOne(
       return n == null ? v : v.copyWith(dailyAvgSpeed: n.round());
     // Stock HHMIC reads the *_WITH_METER
     // variant which carries one decimal; the plain key truncated to
-    // whole km, so a 12.8 km day read 12.
+    // whole km, so a 12.8 km day read 12. On the Gen 3 with 7.1.90 the
+    // string is 8 to 10 characters, a shape no log has shown yet (audit
+    // 2026-11-29): `ScooterSurvey` records its text, and anything that is
+    // not a day's kilometres leaves the last value standing.
     case 'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER':
       final n = _num(raw);
-      return n == null ? v : v.copyWith(dailyDistance: n.round());
+      return n == null || n < 0 || n > _maxDayKm
+          ? v
+          : v.copyWith(dailyDistance: n);
     case 'STR_VEHICLE_DISTANCE_COVERED_IN_ECO_MODE_FOR_THE_DAY':
       final n = _num(raw);
       return n == null ? v : v.copyWith(ecoDistance: n);

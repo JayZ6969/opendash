@@ -140,7 +140,8 @@ class TripStatsPage extends ConsumerWidget {
           _StatRow(
             key: const ValueKey('trip-today-km'),
             glyph: TripGlyph.route,
-            value: toDisplayDistance(data.dailyDistance, useMiles).toDouble(),
+            value: toDisplayDistanceD(data.dailyDistance, useMiles),
+            decimals: toDisplayDistanceD(data.dailyDistance, useMiles) < 99.95 ? 1 : 0,
             unit: distanceUnit(useMiles),
           ),
           const SizedBox(height: 6),

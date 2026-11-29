@@ -894,7 +894,7 @@ class VehicleData {
   /// Range regenerated today, in km, as the scooter's range service works it
   /// out (regenerated charge times a per-variant factor). Not an energy.
   final double regenRangeKm;
-  final int dailyDistance;
+  final double dailyDistance;
   final int dailyTopSpeed;
   final int dailyAvgSpeed;
   final double ecoDistance;
@@ -1645,7 +1645,7 @@ class VehicleData {
     ThermalLimits? thermalLimits,
     LiveInputs? liveInputs,
     double? regenRangeKm,
-    int? dailyDistance,
+    double? dailyDistance,
     int? dailyTopSpeed,
     int? dailyAvgSpeed,
     double? ecoDistance,

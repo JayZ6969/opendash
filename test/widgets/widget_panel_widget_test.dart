@@ -57,6 +57,18 @@ void main() {
     expect(tester.widget<RpmGauge>(find.byType(RpmGauge)).rpm, 3100);
   });
 
+  // Audit 2026-11-29: stock sends one decimal and it was rounded away.
+  testWidgets('today\'s distance shows one decimal under 100 km', (tester) async {
+    await pumpApp(tester);
+    container.read(widgetPageProvider.notifier).set(2);
+    v().state = container.read(vehicleProvider).copyWith(dailyDistance: 12.8);
+    await settle(tester);
+    expect(find.descendant(of: k('trip-today-km'), matching: find.text('12.8')), findsOneWidget);
+    v().state = container.read(vehicleProvider).copyWith(dailyDistance: 123.4);
+    await settle(tester);
+    expect(find.descendant(of: k('trip-today-km'), matching: find.text('123')), findsOneWidget);
+  });
+
   // 2026-11-28: the scooter's "range regenerated today" (4.9 km, as the Ola
   // app showed it) was drawn as "kWh regen" beside "kWh used".
   testWidgets('the trip page says which figures are this ride and which are today', (tester) async {
