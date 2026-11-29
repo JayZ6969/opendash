@@ -363,6 +363,41 @@ class TripResetPopup extends Notifier<bool> {
     state = false;
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'trip_reset', 'Stop to reset the trip')) return;
     ref.read(vehicleProvider.notifier).resetTrip();
+    ref.read(tripHintProvider.notifier).done();
+  }
+}
+
+final tripHintProvider = NotifierProvider<TripHint, bool>(TripHint.new);
+
+/// "Trip has never been reset", beside the trip reset button. On scooters
+/// whose trip meter was never reset the home strip's "trip" was within a
+/// few km of the odometer (audit 2026-11-29). True while it may still show;
+/// once the rider has tapped it or reset the trip it never comes back.
+class TripHint extends Notifier<bool> {
+  /// Below this the trip and odometer of a new scooter are both small and
+  /// say nothing.
+  static const minKm = 100.0;
+
+  /// The odometer can be ahead of a never-reset trip by the factory and
+  /// delivery kilometres.
+  static const withinKm = 10.0;
+
+  static bool neverReset(double tripKm, int odometerKm) =>
+      tripKm >= minKm && odometerKm - tripKm <= withinKm;
+
+  @override
+  bool build() => !PrefsService.getBool(PrefsKeys.tripHintDone, false);
+
+  void tap() {
+    uiTap('trip-hint');
+    done();
+    ref.read(tripResetProvider.notifier).open();
+  }
+
+  void done() {
+    if (!state) return;
+    state = false;
+    PrefsService.setBool(PrefsKeys.tripHintDone, true);
   }
 }
 

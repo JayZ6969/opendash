@@ -140,6 +140,9 @@ abstract final class PrefsKeys {
 
   /// Settings → Developer → "Bus log": on until it is turned off.
   static const busLog = 'busLog';
+
+  /// The "Trip has never been reset" hint has been tapped, or the trip reset.
+  static const tripHintDone = 'tripHintDone';
 }
 
 /// Thin static wrapper so notifiers can read settings synchronously in

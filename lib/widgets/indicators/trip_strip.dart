@@ -26,6 +26,8 @@ class TripStrip extends ConsumerWidget {
     final trip = ref.watch(vehicleProvider.select((v) => v.tripMeter));
     final media = ref.watch(vehicleProvider.select((v) => v.mediaVisible));
     final riding = ref.watch(ridingLockoutProvider);
+    // Not beside the media bar: it needs the room.
+    final hint = !riding && !media && ref.watch(tripHintProvider) && TripHint.neverReset(trip, odo);
     final theme = ref.watch(uiThemeProvider);
     final useMiles = ref.watch(useMilesProvider);
     final unit = distanceUnit(useMiles);
@@ -58,13 +60,34 @@ class TripStrip extends ConsumerWidget {
             ),
           const SizedBox(width: 24),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: AnimatedSwitcher(
-                duration: DashMotion.normal,
-                child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
-              ),
-            ),
+            child: hint
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: GestureDetector(
+                      key: const ValueKey('trip-hint'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: ref.read(tripHintProvider.notifier).tap,
+                      child: SizedBox(
+                        height: height,
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            'Trip has never been reset',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DashText.caption(20, color: theme.ash),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: AnimatedSwitcher(
+                      duration: DashMotion.normal,
+                      child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
+                    ),
+                  ),
           ),
           const SizedBox(width: 72),
         ],
