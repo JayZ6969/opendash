@@ -58,7 +58,7 @@ void main() {
       final size = tester.getSize(k('dash-trunk'));
       expect(size.width, greaterThanOrEqualTo(72));
       expect(size.height, greaterThanOrEqualTo(72));
-      expect(find.descendant(of: k('dash-trunk'), matching: find.text('TRUNK')), findsOneWidget);
+      expect(find.descendant(of: k('dash-trunk'), matching: find.text('Trunk')), findsOneWidget);
       expect(find.descendant(of: find.byType(StatusBar), matching: find.byType(TrunkOpenIcon)), findsNothing);
       await tester.tap(k('dash-trunk'));
       await settle(tester);

@@ -316,7 +316,7 @@ void main() {
     testWidgets('the trunk label sits under its icon', (tester) async {
       await pumpApp(tester);
       final icon = tester.getRect(find.descendant(of: k('dash-trunk'), matching: find.byType(TrunkOpenIcon)));
-      final label = tester.getRect(find.descendant(of: k('dash-trunk'), matching: find.text('TRUNK')));
+      final label = tester.getRect(find.descendant(of: k('dash-trunk'), matching: find.text('Trunk')));
       expect(label.top, greaterThanOrEqualTo(icon.bottom));
       expect((label.center.dx - icon.center.dx).abs(), lessThan(1));
       final size = tester.getSize(k('dash-trunk'));
