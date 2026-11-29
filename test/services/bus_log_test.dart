@@ -182,4 +182,109 @@ void main() {
       expect(key['689'], '0000000000000000', reason: 'keyframe masks the VIN too');
     });
   });
+
+  group('diagnostic replies and text on the bus', () {
+    // A made-up VIN, as another tool on the bus would read it: UDS
+    // ReadDataByIdentifier 0x22 F190 on 0x786, answered over ISO-TP on 0x7B0.
+    final vin = ascii.encode('XQFAKEVIN12345678');
+    final reply = [0x62, 0xF1, 0x90, ...vin]; // 20 bytes
+    final ff = [0x10, reply.length, ...reply.sublist(0, 6)];
+    final cf1 = [0x21, ...reply.sublist(6, 13)];
+    final cf2 = [0x22, ...reply.sublist(13, 20)];
+    // OpenDash's own fault read: ReadDTCInformation 0x19 answered with 0x59.
+    final dtcFf = [0x10, 0x0B, 0x59, 0x02, 0x09, 0x13, 0x0E, 0xF0];
+    final dtcCf = [0x21, 0x08, 0xA1, 0xB2, 0xC3, 0x08, 0x00, 0x00];
+    String hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    final vinHex = hex(vin.sublist(3, 9)); // any six bytes in a row of it
+
+    void feedVinThenDtc() {
+      log.frame(frame(0x786, [0x03, 0x22, 0xF1, 0x90, 0, 0, 0, 0]));
+      log.frame(frame(0x7B0, ff));
+      log.frame(frame(0x786, [0x30, 0, 0x14, 0, 0, 0, 0, 0]));
+      log.frame(frame(0x7B0, cf1));
+      log.frame(frame(0x7B0, cf2));
+      log.frame(frame(0x7B1, dtcFf));
+      log.frame(frame(0x7B1, dtcCf));
+    }
+
+    test('a VIN reply keeps only its ISO-TP header and service id: body, keyframe and burst', () {
+      run((async) {
+        log.start(header: const {});
+        feedVinThenDtc();
+        log.trigger('command');
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+        log.frame(frame(0x120, [9, 0, 0, 0, 0, 0, 0, 0])); // brings the keyframe
+        final all = [...log.memory, ...log.burstMemory.values.expand((l) => l)];
+        expect(all.any((l) => l.contains(vinHex)), isFalse, reason: 'no VIN bytes anywhere');
+        final body = rows(log.memory).where((r) => r['f'] == '7b0').map((r) => r['d']).toList();
+        expect(body, ['1014620000000000', '2100000000000000', '2200000000000000']);
+        final key = rows(log.memory).lastWhere((r) => r.containsKey('key'))['key'] as Map<String, dynamic>;
+        expect(key['7b0'], '2200000000000000');
+        final burst = rows(log.burstMemory.values.single).where((r) => r['f'] == '7b0').map((r) => r['d']).toList();
+        expect(burst, body);
+        expect(rows(log.memory).first['pii_masked_uds'], isNotNull, reason: 'the header says diagnostic replies are masked');
+      });
+    });
+
+    test('a fault-code reply, a negative reply and the request stay readable', () {
+      run((async) {
+        log.start(header: const {});
+        feedVinThenDtc();
+        log.frame(frame(0x7B4, [0x03, 0x7F, 0x19, 0x31, 0, 0, 0, 0]));
+        final r = rows(log.memory);
+        expect(r.where((e) => e['f'] == '7b1').map((e) => e['d']), [hex(dtcFf), hex(dtcCf)]);
+        expect(r.firstWhere((e) => e['f'] == '7b4')['d'], '037f193100000000');
+        expect(r.firstWhere((e) => e['f'] == '786')['d'], '0322f19000000000');
+      });
+    });
+
+    test('a single-frame identification reply, a write of an identifier and a stray continuation are masked', () {
+      run((async) {
+        log.start(header: const {});
+        log.frame(frame(0x7E8, [0x07, 0x62, 0xF1, 0x8C, 0x51, 0x52, 0x53, 0x54]));
+        log.frame(frame(0x786, [0x10, 0x14, 0x2E, 0xF1, 0x90, 0x58, 0x51, 0x46]));
+        log.frame(frame(0x7B3, [0x23, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57]));
+        final r = rows(log.memory);
+        expect(r.firstWhere((e) => e['f'] == '7e8')['d'], '0762000000000000');
+        expect(r.firstWhere((e) => e['f'] == '786')['d'], '10142e0000000000');
+        expect(r.firstWhere((e) => e['f'] == '7b3')['d'], '2300000000000000', reason: 'no first frame seen: masked');
+      });
+    });
+
+    test('free text is masked and its id named once; telemetry is untouched', () {
+      run((async) {
+        log.start(header: const {});
+        log.frame(frame(0x65c, [0x01, ...ascii.encode('Call fr')])); // the stock notification frame
+        log.frame(frame(0x4C7, ascii.encode('Hi there'))); // text on an id nobody knows
+        log.frame(frame(0x4C7, [0x02, 0x6F, 0x6B, 0, 0, 0, 0, 0])); // the rest of it
+        log.frame(frame(0x4C7, ascii.encode('See you ')));
+        log.frame(frame(0x150, ascii.encode('ABCDEFGH'))); // bus voltage and SOH, numeric
+        log.frame(frame(0x2C1, [for (final mv in [3901, 3890, 3640, 3905]) ...[mv & 255, mv >> 8]]));
+        log.frame(frame(0x4C3, [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0]));
+        log.frame(frame(0x6bc, [0x54, 0, 0, 0, 0, 0, 0, 0]));
+        log.frame(frame(0x1A5, List.filled(8, 0xAB)));
+        log.trigger('command');
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+        final all = [...log.memory, ...log.burstMemory.values.expand((l) => l)];
+        for (final t in ['Call fr', 'Hi there', 'See you']) {
+          expect(all.any((l) => l.contains(hex(ascii.encode(t).sublist(1, 6)))), isFalse, reason: t);
+        }
+        final r = rows(log.memory);
+        expect(r.where((e) => e['f'] == '4c7').every((e) => e['d'] == '0000000000000000'), isTrue);
+        expect(r.first['pii_text_ids'], isEmpty, reason: 'none known when the file began');
+        expect(r.skip(1).where((e) => e.containsKey('pii_text_ids')).map((e) => e['pii_text_ids']), [
+          ['4c7']
+        ], reason: 'named once');
+        expect(r.first['pii_masked'], contains('65c'));
+        expect(r.firstWhere((e) => e['f'] == '150')['d'], hex(ascii.encode('ABCDEFGH')));
+        expect(r.firstWhere((e) => e['f'] == '2c1')['d'], '3d0f320f380e410f');
+        expect(r.firstWhere((e) => e['f'] == '4c3')['d'], '123456789abcdef0');
+        expect(r.firstWhere((e) => e['f'] == '6bc')['d'], '5400000000000000');
+        expect(r.firstWhere((e) => e['f'] == '1a5')['d'], 'abababababababab');
+        expect(rows(log.burstMemory.values.single).first['pii_text_ids'], ['4c7']);
+      });
+    });
+  });
 }

@@ -54,12 +54,12 @@ void main() {
   test('frames and updates are written with their time, under a warning', () {
     final rec = RawRecorder.instance;
     rec.start(header: {'version': '1.0.0'});
-    rec.frame(frame(0x7E8, [0x4D, 0x42, 0x38, 0x58, 0x59, 0x5A, 0x31, 0x32]));
+    rec.frame(frame(0x4C2, [0x4D, 0x42, 0x38, 0x58, 0x59, 0x5A, 0x31, 0x32]));
     rec.batch({'INT_VEHICLE_SPEED': 40, 'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
     final l = lines();
     expect(l[0]['raw_recording'], 1);
     expect(l[0]['warning'], contains('share only with someone you trust'));
-    expect(l[1], containsPair('f', '7e8'));
+    expect(l[1], containsPair('f', '4c2'));
     expect(l[1], containsPair('d', '4d423858595a3132'));
     expect(l[1]['t'], isA<int>());
     expect(l[2]['b'], {'INT_VEHICLE_SPEED': 40, 'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
@@ -88,6 +88,26 @@ void main() {
     expect(lines().firstWhere((l) => l['f'] == '689')['d'], '0000000000000000');
     expect(lines().firstWhere((l) => l['f'] == '696')['d'], '0000000000000000');
     expect(lines().firstWhere((l) => l['f'] == '1a5')['d'], 'abababababababab', reason: 'ordinary payload untouched');
+  });
+
+  test('a VIN reply on a diagnostic id is masked past its ISO-TP header; a fault-code reply is not', () {
+    final rec = RawRecorder.instance;
+    rec.start(header: const {});
+    final vin = ascii.encode('XQFAKEVIN12345678');
+    final reply = [0x62, 0xF1, 0x90, ...vin];
+    rec.frame(frame(0x7B0, [0x10, reply.length, ...reply.sublist(0, 6)]));
+    rec.frame(frame(0x7B0, [0x21, ...reply.sublist(6, 13)]));
+    rec.frame(frame(0x7B0, [0x22, ...reply.sublist(13, 20)]));
+    rec.frame(frame(0x7B1, [0x10, 0x0B, 0x59, 0x02, 0x09, 0x13, 0x0E, 0xF0]));
+    rec.frame(frame(0x7B1, [0x21, 0x08, 0xA1, 0xB2, 0xC3, 0x08, 0x00, 0x00]));
+    rec.frame(frame(0x4C7, ascii.encode('Hi there')));
+    final text = rec.memory.join();
+    expect(text.contains('46414b4556'), isFalse, reason: 'no VIN bytes');
+    expect(lines().where((l) => l['f'] == '7b0').map((l) => l['d']), ['1014620000000000', '2100000000000000', '2200000000000000']);
+    expect(lines().where((l) => l['f'] == '7b1').map((l) => l['d']), ['100b590209130ef0', '2108a1b2c3080000']);
+    expect(lines().first['pii_masked_uds'], isNotNull);
+    expect(lines().firstWhere((l) => l['f'] == '4c7')['d'], '0000000000000000');
+    expect(lines().skip(1).firstWhere((l) => l.containsKey('pii_text_ids'))['pii_text_ids'], ['4c7']);
   });
 
   test('a recording reads the whole bus, ends by the clock and hands the stream back', () {
@@ -175,8 +195,8 @@ void main() {
       for (var i = 0; i < 30; i++) {
         // Cells under an id OpenDash does not know, as another pack might send them.
         rec.frame(frame(0x2C1, [for (final mv in [3901 + i, 3890, 3640 - i, 3905]) ...[mv & 255, mv >> 8]]));
-        rec.frame(frame(0x7E8, ascii.encode('MB8XYZ12')));
-        rec.frame(frame(0x7E9, [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0]));
+        rec.frame(frame(0x4C2, ascii.encode('MB8XYZ12')));
+        rec.frame(frame(0x4C3, [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0]));
         rec.frame(frame(0x1A5, [for (final mv in [3900, 3910 + i, 3640, 3905]) ...[mv & 255, mv >> 8]]));
         rec.batch({'INT_VEHICLE_SPEED': 30 + i});
       }
@@ -192,8 +212,8 @@ void main() {
       final out = r.stdout as String;
       expect(out, contains('120 frames on 4 ids, 30 updates'));
       expect(out.split('\n').firstWhere((l) => l.startsWith('0x2c1')), contains('cell voltages?'));
-      expect(out.split('\n').firstWhere((l) => l.startsWith('0x7e8')), contains('TEXT'));
-      expect(out.split('\n').firstWhere((l) => l.startsWith('0x7e9')), contains('never changed'));
+      expect(out.split('\n').firstWhere((l) => l.startsWith('0x4c2')), contains('TEXT'));
+      expect(out.split('\n').firstWhere((l) => l.startsWith('0x4c3')), contains('never changed'));
       expect(out, contains('frames OpenDash reads that never came'));
     }, skip: !python);
 

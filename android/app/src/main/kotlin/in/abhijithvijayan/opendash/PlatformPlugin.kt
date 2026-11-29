@@ -575,7 +575,7 @@ class PlatformPlugin private constructor(
                 Analytics.log("platform", "apk_download", mapOf("ok" to true, "bytes" to outFile.length()))
                 outFile.absolutePath
             } catch (e: Exception) {
-                Analytics.log("platform", "apk_download", mapOf("ok" to false, "error" to e.toString()))
+                Analytics.log("platform", "apk_download", mapOf("ok" to false, "error" to LogText.error(e)))
                 null
             }
             activity.runOnUiThread { result.success(path) }
@@ -785,7 +785,7 @@ class PlatformPlugin private constructor(
                     }
                 }
             } catch (e: Exception) {
-                Analytics.log("platform", "latest_release", mapOf("ok" to false, "error" to e.toString()))
+                Analytics.log("platform", "latest_release", mapOf("ok" to false, "error" to LogText.error(e)))
                 null
             }
             activity.runOnUiThread { result.success(listed) }
@@ -804,7 +804,7 @@ class PlatformPlugin private constructor(
             val found = try {
                 checkNetworks()
             } catch (e: Exception) {
-                Analytics.log("net", "check_error", mapOf("error" to e.toString()))
+                Analytics.log("net", "check_error", mapOf("error" to LogText.error(e)))
                 emptyList()
             }
             activity.runOnUiThread { result.success(found) }
@@ -837,7 +837,7 @@ class PlatformPlugin private constructor(
                         fallback["ok"] = true
                     } catch (e: Exception) {
                         fallback["ok"] = false
-                        fallback["error"] = (e.cause ?: e).let { c -> c.javaClass.simpleName + (c.message?.let { ": " + it.take(80) } ?: "") }
+                        fallback["error"] = LogText.error(e.cause ?: e, 80)
                     }
                     fallback["took_ms"] = android.os.SystemClock.elapsedRealtime() - t
                     // Port 853 is what Android's own Private DNS setting would
@@ -897,7 +897,7 @@ class PlatformPlugin private constructor(
             row["https_ms"] = now() - t
             row["stage"] = "done"
         } catch (e: Exception) {
-            row["error"] = e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")
+            row["error"] = LogText.error(e, 80)
             row["failed_ms"] = now() - t
         }
     }

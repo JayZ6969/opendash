@@ -60,7 +60,7 @@ class ConnectionCheck extends Notifier<({bool running, List<String>? lines})> {
       logEvent('net', 'check', {'wifi': v.wifiConnected, 'signal': v.signalBars, 'networks': LogPrivacy.networks(networks)});
       lines = describe(networks);
     } catch (e) {
-      logEvent('net', 'check', {'error': e.toString()});
+      logEvent('net', 'check', {'error': LogPrivacy.error(e)});
       if (!ref.mounted) return;
       lines = ['The check could not be run on this platform.'];
     }

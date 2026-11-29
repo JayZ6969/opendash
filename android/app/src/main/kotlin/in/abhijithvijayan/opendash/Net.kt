@@ -87,7 +87,7 @@ object Net {
                     }
                 } catch (e: Exception) {
                     cloudflareFailedAt = SystemClock.elapsedRealtime()
-                    why = e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")
+                    why = LogText.error(e, 80)
                 }
             }
             val started = SystemClock.elapsedRealtime()
@@ -101,7 +101,7 @@ object Net {
             } catch (e: Exception) {
                 Analytics.log("net", "dns", mapOf(
                     "via" to "network", "ok" to false, "host" to hostname, "cloudflare" to why,
-                    "error" to e.toString().take(120), "took_ms" to SystemClock.elapsedRealtime() - started,
+                    "error" to LogText.error(e), "took_ms" to SystemClock.elapsedRealtime() - started,
                 ))
                 throw UnknownHostException(hostname).apply { initCause(e) }
             }
