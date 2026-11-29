@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/build_info.dart';
 import '../../../constants.dart';
+import '../../../models/release_notes.dart';
 import '../../../state/crash_recovery.dart';
 import '../../../state/passcode_gate.dart';
 import '../../../state/settings_state.dart';
+import '../../../state/whats_new.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
@@ -73,6 +75,14 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             ),
           ),
           const SizedBox(height: 22),
+          if (notesFor(appVersion) case final notes?) ...[
+            PrimaryButton(
+              "What's new in ${notes.version}",
+              key: const ValueKey('about-whats-new'),
+              onTap: () => ref.read(whatsNewListProvider.notifier).open(via: 'about'),
+            ),
+            const SizedBox(height: 12),
+          ],
           PrimaryButton(
             'Open Source Licenses',
             key: const ValueKey('about-licenses'),
