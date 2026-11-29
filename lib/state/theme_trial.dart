@@ -28,7 +28,8 @@ class ThemeTrial {
 final themeTrialProvider = NotifierProvider<ThemeTrialNotifier, ThemeTrial?>(ThemeTrialNotifier.new);
 
 class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
-  static const length = 15;
+  // 15 s was too short to look round the dash, open the shade and check a page.
+  static const length = 30;
   Timer? _tick;
 
   @override

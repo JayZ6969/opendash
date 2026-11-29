@@ -1,12 +1,23 @@
 /// Where a line's "Show me" goes.
 enum ShowMe { tryTheme, tripPage, diagnosticsBattery, settingsRiding, settingsConnectivity, settingsVehicleInfo }
 
+/// What a line is, shown as a tag of its own colour before it.
+enum NoteKind {
+  added('NEW'),
+  improved('IMPROVED'),
+  fixed('FIXED');
+
+  const NoteKind(this.word);
+  final String word;
+}
+
 class ReleaseNote {
-  const ReleaseNote(this.id, this.text, {this.showMe, this.theme});
+  const ReleaseNote(this.id, this.text, {required this.kind, this.showMe, this.theme});
 
   /// Logged with `whats_new.action`; stable across text edits.
   final String id;
   final String text;
+  final NoteKind kind;
   final ShowMe? showMe;
 
   /// For [ShowMe.tryTheme]: the registered theme id.
@@ -24,19 +35,20 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.4.0-beta.1': ReleaseNotes('0.4.0-beta.1', [
-    ReleaseNote('themes', 'New: themes. Try Apex, light by day and dark at night, before you keep it.',
-        showMe: ShowMe.tryTheme, theme: 'apex'),
+    ReleaseNote('themes', 'Themes. Try Apex, light by day and dark at night, before you keep it.',
+        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'apex'),
     ReleaseNote('trip', 'Trip page: regen shown as km of range, and This ride and Today kept apart.',
-        showMe: ShowMe.tripPage),
+        kind: NoteKind.improved, showMe: ShowMe.tripPage),
     ReleaseNote('true-range', "True Range learns from the scooter's own range for each mode.",
-        showMe: ShowMe.diagnosticsBattery),
+        kind: NoteKind.improved, showMe: ShowMe.diagnosticsBattery),
     ReleaseNote('my-mode', 'My Mode stays set, and the DIY ride mode can be set from OpenDash.',
-        showMe: ShowMe.settingsRiding),
+        kind: NoteKind.improved, showMe: ShowMe.settingsRiding),
     ReleaseNote('connectivity', 'Wi-Fi shows its name, quick controls add Wi-Fi and brightness, Gen 3 Bluetooth works.',
-        showMe: ShowMe.settingsConnectivity),
-    ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.'),
-    ReleaseNote('fixes', 'Fixed: a trunk shown open when shut, cell colours, battery health and more.',
-        showMe: ShowMe.settingsVehicleInfo),
+        kind: NoteKind.improved, showMe: ShowMe.settingsConnectivity),
+    ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.',
+        kind: NoteKind.fixed),
+    ReleaseNote('fixes', 'A trunk shown open when shut, cell colours, battery health and more.',
+        kind: NoteKind.fixed, showMe: ShowMe.settingsVehicleInfo),
   ]),
 };
 

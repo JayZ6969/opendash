@@ -171,6 +171,23 @@ void main() {
     expect(AnalyticsLogger.instance.recent('theme', 'trial').last['data'], containsPair('source', 'whats_new'));
   });
 
+  testWidgets('each line wears its kind as a word, and the card counts them', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    final items = notesFor(appVersion)!.items;
+    int count(NoteKind k) => items.where((n) => n.kind == k).length;
+    for (final k in NoteKind.values) {
+      if (count(k) == 0) continue;
+      expect(find.descendant(of: card, matching: find.text('${count(k)} ${k.word}')), findsOneWidget, reason: k.word);
+    }
+    c.read(whatsNewListProvider.notifier).open(via: 'about');
+    await tester.pump();
+    for (final (i, n) in items.indexed) {
+      final tag = find.byKey(ValueKey('whats-new-kind-$i'));
+      expect(find.descendant(of: tag, matching: find.text(n.kind.word)), findsOneWidget, reason: n.id);
+    }
+  });
+
   testWidgets('a Show me opens its place: Settings section, Diagnostics tab', (tester) async {
     await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
     final c = await boot(tester);

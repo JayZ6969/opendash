@@ -75,6 +75,14 @@ abstract final class DashColors {
   }
 }
 
+/// The colour of the mode the rider is in, also at a stop where the dash
+/// itself goes parked grey: what an offer or a timer over the dash wears.
+final modeAccentProvider = Provider<Color>((ref) {
+  final (mode, custom) = ref.watch(vehicleProvider.select((v) => (v.driveMode, v.customRideActive)));
+  final p = ref.watch(uiThemeProvider);
+  return custom ? p.custom : p.accentFor(mode);
+});
+
 /// The live mode accent, from the eased theme so theme switches blend.
 final accentProvider = Provider<Color>((ref) {
   // Only these fields move the accent; the whole VehicleData changes at
