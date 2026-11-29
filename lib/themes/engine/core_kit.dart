@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
 import '../../state/apps_state.dart';
+import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
@@ -153,6 +154,9 @@ class CoreKit implements ClusterKit {
 
   @override
   Widget chargeLimitKey(Widget child) => _ChargeLimitKey(child: child);
+
+  @override
+  Widget volumeKey(Widget child) => _VolumeKey(child: child);
 }
 
 // ---------------------------------------------------------------- readouts
@@ -497,6 +501,23 @@ class _ChargeLimitKey extends ConsumerWidget {
   }
 }
 
+/// Opens core's volume overlay, which refuses on the move and while locked.
+class _VolumeKey extends ConsumerWidget {
+  const _VolumeKey({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
+        key: const ValueKey('volume-key'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          uiTap('volume-key', {'allowed': !ref.read(ridingLockoutProvider)});
+          ref.read(volumeOverlayProvider.notifier).open();
+        },
+        child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.min), child: child),
+      );
+}
+
 /// Core's mode picker is open. Never outlives the stop it was opened at.
 final modePickerOpenProvider = NotifierProvider<ModePickerOpen, bool>(ModePickerOpen.new);
 
@@ -692,11 +713,13 @@ class _LabelKey extends ConsumerWidget {
     final riding = ref.watch(ridingLockoutProvider);
     final (locked, trunkKnown, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkStateKnown, v.trunkOpen && v.trunkStateKnown)));
     // Maps is not phone projection: moving off returns to the dash, so it
-    // opens only at a stop. The trunk never on the move, and only once the
-    // latch is known (the command is refused on the move in core as well).
+    // opens only at a stop. Settings waits for a stop as the strip's gear
+    // does (Settings refuses on the move itself). The trunk never on the
+    // move, and only once the latch is known (the command is refused on the
+    // move in core as well).
     final (enabled, refusal) = switch (kind) {
       _KeyKind.maps => (!riding && !locked, 'Maps opens when the scooter is stopped'),
-      _KeyKind.settings => (true, null),
+      _KeyKind.settings => (!riding && !locked, 'Settings opens when the scooter is stopped'),
       _KeyKind.trunk => (!riding && trunkKnown, riding ? 'The trunk opens when the scooter is stopped' : null),
     };
     final shown = kind == _KeyKind.trunk && trunkOpen ? 'OPEN' : label;
@@ -830,18 +853,27 @@ class _AppsKey extends ConsumerWidget {
     final resume = ref.watch(projectionResumeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final back = resume != null && (resume.usableWhileRiding || !riding);
+    final locked = ref.watch(vehicleProvider.select((v) => v.locked));
+    // Apps waits for a stop, as the launcher itself does; the way back to an
+    // app for the ride does not.
+    final enabled = back || (!riding && !locked);
     return GestureDetector(
       key: const ValueKey('apps-key'),
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        uiTap('apps-key', {'resume': back});
+        uiTap('apps-key', {'resume': back, 'allowed': enabled});
         if (back) {
           ref.read(appManagerProvider.notifier).resumeProjection();
+        } else if (!enabled) {
+          if (riding) ref.read(toastProvider.notifier).show('Apps open when the scooter is stopped');
         } else {
           ref.read(appLauncherOpenProvider.notifier).open();
         }
       },
-      child: Container(
+      child: AnimatedOpacity(
+        opacity: enabled ? 1 : 0.35,
+        duration: DashMotion.fast,
+        child: Container(
         width: size.width,
         height: size.height,
         decoration: BoxDecoration(
@@ -862,6 +894,7 @@ class _AppsKey extends ConsumerWidget {
                   Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),
                 ],
               ]),
+        ),
       ),
     );
   }

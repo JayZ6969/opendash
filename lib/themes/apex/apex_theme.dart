@@ -110,6 +110,10 @@ class ApexTheme extends DashSkin {
           slanted: true,
           filled: true,
         ),
+        shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.sport),
+        // In the open column right of the hero, under the band and above
+        // the hero's caption.
+        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.sport),
       );
 
   @override
@@ -459,7 +463,8 @@ class _MediaTab extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: kit.media((context, m) => Column(
+            // A tap on the track opens core's volume, as the art tile did.
+            child: kit.volumeKey(kit.media((context, m) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -478,7 +483,7 @@ class _MediaTab extends StatelessWidget {
                       ),
                     ),
                   ],
-                )),
+                ))),
           ),
           const SizedBox(width: 12),
           kit.mediaTransport(

@@ -23,6 +23,7 @@ import '../indicators/trip_strip.dart';
 import '../overlays/alert_overlay.dart';
 import '../status_bar/status_bar.dart';
 import '../status_bar/status_icons.dart';
+import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/auto_brightness.dart';
@@ -56,31 +57,6 @@ class ControlPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(controlPanelOpenProvider);
-    final riding = ref.watch(ridingLockoutProvider);
-    final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
-    final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
-    final headlamp = highBeam || lowBeam;
-    final smartHeadlight = ref.watch(
-      vehicleProvider.select((v) => v.smartHeadlight),
-    );
-    // The VCU is holding the lamp: a tap pauses it rather than fights it.
-    final beamAuto = headlamp && smartHeadlight == SmartHeadlight.auto;
-    final brightness = ref.watch(brightnessProvider);
-    final autoBrightness =
-        ref.watch(
-          ridingSettingsProvider.select(
-            (s) => s.isOn(RidingFeature.autoBrightness),
-          ),
-        ) &&
-        ref.watch(autoBrightnessProvider.select((a) => a.boost == null));
-    final armed = ref.watch(lockConfirmProvider);
-    final locking = ref.watch(lockingProvider);
-    final canRestart = ref.watch(vehicleProvider.select(restartAvailable));
-    final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
-    final hazardAvailable = ref.watch(
-      scooterCapabilitiesProvider.select((c) => c.hazard),
-    );
-    final n = ref.read(vehicleProvider.notifier);
     final panel = ref.read(controlPanelOpenProvider.notifier);
     // An alert banner takes the top of the panel's band, so the panel moves
     // under it and uses secondary-size buttons without captions so every button
@@ -88,145 +64,13 @@ class ControlPanel extends ConsumerWidget {
     final shift = ref.watch(alertBannerShiftProvider);
     final compact = shift > 0;
     final size = compact ? compactButtonSize : buttonSize;
-
-    final groups = <List<Widget>>[
-      if (!charging) ...[
-        [
-          // The scooter says when it has no hazard function
-          // (BOOL_HAZARD_LIGHT_FEATURE_AVAILABLE); unknown counts as present.
-          if (hazardAvailable)
-            ControlButton(
-              key: const ValueKey('ctl-hazard'),
-              size: size,
-              active: hazard,
-              activeColor: DashColors.warning,
-              caption: compact ? null : 'HAZ',
-              onTap: () {
-                uiTap('ctl-hazard');
-                n.toggleHazard();
-              },
-              child: const Icon(Icons.warning_amber_rounded, size: 42),
-            ),
-          // High beam only, while the headlamp is lit. The DRL switch it
-          // also was before riding never moved the lamp (on Gen 1 and on
-          // MoveOS 5), and the indicators are the handlebar's.
-          if (headlamp)
-            ControlButton(
-              key: const ValueKey('ctl-beam'),
-              size: size,
-              active: true,
-              activeColor: highBeam ? DashColors.normal : DashColors.eco,
-              caption: compact
-                  ? null
-                  : (beamAuto
-                        ? 'AUTO'
-                        : highBeam
-                        ? 'HIGH'
-                        : 'LOW'),
-              captionColor: beamAuto ? DashColors.bone : null,
-              onTap: () {
-                uiTap('ctl-beam', {'smart': smartHeadlight.name});
-                n.toggleHighBeam();
-              },
-              onLongPress: smartHeadlight == SmartHeadlight.paused
-                  ? () {
-                      uiLongPress('ctl-beam');
-                      n.resumeSmartHeadlight();
-                    }
-                  : null,
-              child: BeamIcon(high: highBeam, on: true, color: DashColors.ink),
-            ),
-        ],
-      ],
-      [
-        // Lit from medium up, so a glance tells low from the rest.
-        ControlButton(
-          key: const ValueKey('ctl-brightness'),
-          size: size,
-          active: brightness >= 60,
-          activeColor: DashColors.warning,
-          caption: compact
-              ? null
-              : autoBrightness
-              ? 'AUTO'
-              : brightnessLabel(brightness).toUpperCase(),
-          onTap: () {
-            uiTap('ctl-brightness');
-            ref.read(brightnessProvider.notifier).cyclePreset();
-          },
-          onLongPress: riding
-              ? null
-              : () {
-                  uiLongPress('ctl-brightness');
-                  ref
-                      .read(settingsSectionProvider.notifier)
-                      .set(SettingsSection.display);
-                  ref.read(settingsScreenOpenProvider.notifier).open();
-                },
-          child: SunIcon(
-            color: brightness >= 60 ? DashColors.ink : DashColors.ash,
-            size: 30,
-          ),
-        ),
-        // The dashboard pill is the trunk control; the panel's slot goes to
-        // settings, which is otherwise hidden behind the toolbar.
-        if (!riding) ...[
-          ControlButton(
-            key: const ValueKey('ctl-settings'),
-            size: size,
-            active: false,
-            activeColor: DashColors.bone,
-            caption: compact ? null : 'SET',
-            onTap: () {
-              uiTap('ctl-settings');
-              panel.close();
-              ref.read(settingsScreenOpenProvider.notifier).open();
-            },
-            child: GearIcon(color: DashColors.ash, size: 30),
-          ),
-          if (showLock)
-            ControlButton(
-              key: const ValueKey('ctl-lock'),
-              size: size,
-              active: false,
-              activeColor: DashColors.critical,
-              armed: armed,
-              enabled: !locking,
-              caption: compact ? null : (armed ? 'LOCK?' : 'LOCK'),
-              captionColor: armed || locking ? DashColors.critical : null,
-              onTap: () {
-                uiTap('ctl-lock', {'armed': armed});
-                ref.read(lockConfirmProvider.notifier).tap();
-              },
-              child: LockGlyph(
-                armed: armed,
-                locking: locking,
-                ringSize: size - 14,
-              ),
-            ),
-          // Behind the passcode: a mis-tap here would reboot the head unit.
-          ControlButton(
-            key: const ValueKey('ctl-restart'),
-            size: size,
-            active: false,
-            activeColor: DashColors.bone,
-            enabled: canRestart,
-            caption: compact ? null : 'RESTART',
-            onTap: () {
-              uiTap('ctl-restart');
-              panel.close();
-              ref
-                  .read(scooterRestartProvider.notifier)
-                  .request('control_panel');
-            },
-            child: Icon(
-              Icons.restart_alt_rounded,
-              size: 30,
-              color: canRestart ? DashColors.ash : DashColors.slate,
-            ),
-          ),
-        ],
-      ],
+    final keys = quickKeys(ref, charging: charging, close: panel.close);
+    final shade = ref.watch(activeSkinProvider.select((t) => t.host.shade));
+    if (shade != null) {
+      return QuickShade(open: open, shift: shift, keys: [for (final g in keys) ...g], style: shade, onClose: panel.close);
+    }
+    final groups = [
+      for (final g in keys) [for (final k in g) k.button(size: size, compact: compact)],
     ];
     final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
     if (pull == QuickControlsPull.topPull) {
@@ -344,6 +188,202 @@ class ControlPanel extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// One of core's quick keys: what it shows and what a tap does. The edge
+/// panel, the band and the quick shade all draw these, so a rule changed
+/// here changes it everywhere.
+class QuickKey {
+  const QuickKey({
+    required this.id,
+    required this.caption,
+    required this.icon,
+    required this.onTap,
+    this.label,
+    this.active = false,
+    this.activeColor,
+    this.enabled = true,
+    this.armed = false,
+    this.captionColor,
+    this.onLongPress,
+  });
+
+  final String id;
+
+  /// Under a round key.
+  final String caption;
+
+  /// The word where a key has room for one (the shade); else [caption].
+  final String? label;
+  final Widget Function(Color fg) icon;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool active;
+  final Color? activeColor;
+  final bool enabled;
+  final bool armed;
+  final Color? captionColor;
+
+  String get word => label ?? caption;
+
+  /// The glyph's colour on a key drawn with the palette.
+  Color get foreground => !enabled ? DashColors.slate : (active ? DashColors.ink : DashColors.ash);
+
+  Widget button({required double size, required bool compact}) => ControlButton(
+        key: ValueKey(id),
+        size: size,
+        active: active,
+        activeColor: activeColor ?? DashColors.bone,
+        enabled: enabled,
+        armed: armed,
+        caption: compact ? null : caption,
+        captionColor: captionColor,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: icon(foreground),
+      );
+}
+
+/// The quick keys in their groups: the handlebar's stand-ins (hazard, beam),
+/// then the screen's (brightness; settings, lock and restart at a stop).
+List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required VoidCallback close}) {
+  final riding = ref.watch(ridingLockoutProvider);
+  final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
+  final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
+  final headlamp = highBeam || lowBeam;
+  final smartHeadlight = ref.watch(
+    vehicleProvider.select((v) => v.smartHeadlight),
+  );
+  // The VCU is holding the lamp: a tap pauses it rather than fights it.
+  final beamAuto = headlamp && smartHeadlight == SmartHeadlight.auto;
+  final brightness = ref.watch(brightnessProvider);
+  final autoBrightness =
+      ref.watch(
+        ridingSettingsProvider.select(
+          (s) => s.isOn(RidingFeature.autoBrightness),
+        ),
+      ) &&
+      ref.watch(autoBrightnessProvider.select((a) => a.boost == null));
+  final armed = ref.watch(lockConfirmProvider);
+  final locking = ref.watch(lockingProvider);
+  final canRestart = ref.watch(vehicleProvider.select(restartAvailable));
+  final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
+  final hazardAvailable = ref.watch(
+    scooterCapabilitiesProvider.select((c) => c.hazard),
+  );
+  final n = ref.read(vehicleProvider.notifier);
+  return [
+    if (!charging)
+      [
+        // The scooter says when it has no hazard function
+        // (BOOL_HAZARD_LIGHT_FEATURE_AVAILABLE); unknown counts as present.
+        if (hazardAvailable)
+          QuickKey(
+            id: 'ctl-hazard',
+            active: hazard,
+            activeColor: DashColors.warning,
+            caption: 'HAZ',
+            label: 'HAZARD',
+            onTap: () {
+              uiTap('ctl-hazard');
+              n.toggleHazard();
+            },
+            icon: (fg) => Icon(Icons.warning_amber_rounded, size: 42, color: fg),
+          ),
+        // High beam only, while the headlamp is lit. The DRL switch it
+        // also was before riding never moved the lamp (on Gen 1 and on
+        // MoveOS 5), and the indicators are the handlebar's.
+        if (headlamp)
+          QuickKey(
+            id: 'ctl-beam',
+            active: true,
+            activeColor: highBeam ? DashColors.normal : DashColors.eco,
+            caption: beamAuto
+                ? 'AUTO'
+                : highBeam
+                ? 'HIGH'
+                : 'LOW',
+            captionColor: beamAuto ? DashColors.bone : null,
+            onTap: () {
+              uiTap('ctl-beam', {'smart': smartHeadlight.name});
+              n.toggleHighBeam();
+            },
+            onLongPress: smartHeadlight == SmartHeadlight.paused
+                ? () {
+                    uiLongPress('ctl-beam');
+                    n.resumeSmartHeadlight();
+                  }
+                : null,
+            icon: (fg) => BeamIcon(high: highBeam, on: true, color: fg),
+          ),
+      ],
+    [
+      // Lit from medium up, so a glance tells low from the rest.
+      QuickKey(
+        id: 'ctl-brightness',
+        active: brightness >= 60,
+        activeColor: DashColors.warning,
+        caption: autoBrightness ? 'AUTO' : brightnessLabel(brightness).toUpperCase(),
+        onTap: () {
+          uiTap('ctl-brightness');
+          ref.read(brightnessProvider.notifier).cyclePreset();
+        },
+        onLongPress: riding
+            ? null
+            : () {
+                uiLongPress('ctl-brightness');
+                ref
+                    .read(settingsSectionProvider.notifier)
+                    .set(SettingsSection.display);
+                ref.read(settingsScreenOpenProvider.notifier).open();
+              },
+        icon: (fg) => SunIcon(color: fg, size: 30),
+      ),
+      // The dashboard pill is the trunk control; the panel's slot goes to
+      // settings, which is otherwise hidden behind the toolbar.
+      if (!riding) ...[
+        QuickKey(
+          id: 'ctl-settings',
+          caption: 'SET',
+          label: 'SETTINGS',
+          onTap: () {
+            uiTap('ctl-settings');
+            close();
+            ref.read(settingsScreenOpenProvider.notifier).open();
+          },
+          icon: (fg) => GearIcon(color: fg, size: 30),
+        ),
+        if (ControlPanel.showLock)
+          QuickKey(
+            id: 'ctl-lock',
+            activeColor: DashColors.critical,
+            armed: armed,
+            enabled: !locking,
+            caption: armed ? 'LOCK?' : 'LOCK',
+            captionColor: armed || locking ? DashColors.critical : null,
+            onTap: () {
+              uiTap('ctl-lock', {'armed': armed});
+              ref.read(lockConfirmProvider.notifier).tap();
+            },
+            icon: (fg) => LockGlyph(armed: armed, locking: locking, ringSize: ControlPanel.buttonSize - 14),
+          ),
+        // Behind the passcode: a mis-tap here would reboot the head unit.
+        QuickKey(
+          id: 'ctl-restart',
+          enabled: canRestart,
+          caption: 'RESTART',
+          onTap: () {
+            uiTap('ctl-restart');
+            close();
+            ref
+                .read(scooterRestartProvider.notifier)
+                .request('control_panel');
+          },
+          icon: (fg) => Icon(Icons.restart_alt_rounded, size: 30, color: fg),
+        ),
+      ],
+    ],
+  ];
 }
 
 /// The quick controls as a band dropped under the status strip, for a theme

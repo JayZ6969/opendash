@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/state/media_state.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
@@ -252,14 +254,59 @@ const apexTaps = {
 const bottomStripRegions = [...regions, 'turn-left', 'turn-right'];
 const topRightPullRegions = [...regions, 'turn-left', 'turn-right', 'ctl-surface'];
 
+/// Core's quick shade (`HostChoices.shade`). While it is open at a stop it
+/// lies over the cluster on purpose: then only these, the status strip and
+/// the banner are held apart.
+const shadeRegions = [
+  'ctl-hazard',
+  'ctl-beam',
+  'ctl-restart',
+  'ctl-brightness',
+  'shade-clock',
+  'shade-date',
+  'shade-battery',
+  'shade-wifi',
+  'shade-bt',
+  'shade-updates',
+  'shade-apps',
+  'shade-settings',
+  'shade-brightness-slider',
+  'shade-brightness-caption',
+  'shade-brightness-value',
+  'shade-auto',
+];
+
+const shadeTaps = {
+  'ctl-hazard': (DashTouch.min, DashTouch.min),
+  'ctl-beam': (DashTouch.min, DashTouch.min),
+  'ctl-restart': (DashTouch.min, DashTouch.min),
+  'ctl-brightness': (DashTouch.min, DashTouch.min),
+  'shade-wifi': (DashTouch.min, DashTouch.min),
+  'shade-bt': (DashTouch.min, DashTouch.min),
+  'shade-updates': (DashTouch.min, DashTouch.min),
+  'shade-apps': (DashTouch.min, DashTouch.min),
+  'shade-settings': (DashTouch.min, DashTouch.min),
+  'shade-brightness-slider': (DashTouch.min, DashTouch.min),
+  'shade-auto': (DashTouch.min, DashTouch.min),
+  'volume-meter-track': (DashTouch.min, DashTouch.min),
+};
+
+const apexWithShadeRegions = [...apexRegions, ...shadeRegions, 'volume-meter', 'volume-key'];
+final apexWithShadeTaps = {...apexTaps, ...shadeTaps, 'volume-key': (DashTouch.min, DashTouch.min)};
+
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
   'classic': regions,
-  'apex': apexRegions,
+  'apex': apexWithShadeRegions,
   'test-bottom-strip': bottomStripRegions,
   'test-top-right-pull': topRightPullRegions,
 };
-final tapsFor = {'classic': taps, 'apex': apexTaps, 'test-bottom-strip': taps, 'test-top-right-pull': taps};
+final tapsFor = {
+  'classic': taps,
+  'apex': apexWithShadeTaps,
+  'test-bottom-strip': taps,
+  'test-top-right-pull': taps,
+};
 
 typedef Scene = Future<void> Function(Dash d);
 
@@ -408,6 +455,73 @@ final scenes = <String, Scene>{
     d.vehicle.setCharging(true);
     await _page(d, 'apex-charge-panel-dot-2');
   },
+  'quick shade open at a stop': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.parked)
+      ..setLowBeam(true)
+      ..setBtConnected(true);
+    await d.settle();
+    d.container.read(controlPanelOpenProvider.notifier).open();
+  },
+  'quick shade open under an alert': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setHighBeam(true)
+      ..setFault(true)
+      ..setFaultCode('P0A1F');
+    await d.settle();
+    d.container.read(controlPanelOpenProvider.notifier).open();
+  },
+  'quick shade on the move': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setLowBeam(true)
+      ..setSideStand(false)
+      ..setSpeed(88)
+      ..setTurnLeft(true);
+    await d.settle();
+    d.container.read(controlPanelOpenProvider.notifier).open();
+  },
+  'quick shade on the move under an alert': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setLowBeam(true)
+      ..setSideStand(false)
+      ..setSpeed(52)
+      ..setFault(true)
+      ..setFaultCode('P0A1F');
+    await d.settle();
+    d.container.read(controlPanelOpenProvider.notifier).open();
+  },
+  'volume meter at a stop': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setMediaPlaying(true)
+      ..setVolume(60);
+    await d.settle();
+    d.container.read(volumeOverlayProvider.notifier).open();
+  },
+  'volume meter on the move, at 108': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(108)
+      ..setVolume(30);
+    await d.settle();
+    // Past the hold after a state change, as for the handlebar buttons.
+    await d.tester.pump(const Duration(seconds: 2));
+    d.container.read(volumeOverlayProvider.notifier).flash();
+  },
+};
+
+/// Scenes for a host choice: run on the themes that make it.
+final choiceOnly = <String, bool Function(DashSkin)>{
+  'quick shade open at a stop': (t) => t.host.shade != null,
+  'quick shade open under an alert': (t) => t.host.shade != null,
+  'quick shade on the move': (t) => t.host.shade != null,
+  'quick shade on the move under an alert': (t) => t.host.shade != null,
+  'volume meter at a stop': (t) => t.host.volume.style == VolumeStyle.meter,
+  'volume meter on the move, at 108': (t) => t.host.volume.style == VolumeStyle.meter,
 };
 
 /// The themes conformance runs: every registered one, and a test theme for
@@ -498,6 +612,7 @@ void main() {
     for (final profile in profiles) {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {
         if (themeOnly[name] case final only? when only != theme.id) continue;
+        if (choiceOnly[name] case final only? when !only(theme)) continue;
         testWidgets('${theme.id}: $name at ${profile.name}${palette == null ? '' : ' on ${palette.id}'}', (tester) async {
           final d = await Dash.boot(tester, profile, theme: theme);
           if (palette != null) {
@@ -508,6 +623,11 @@ void main() {
           await d.settle();
           await tester.pump(const Duration(seconds: 2));
           await d.settle();
+          // The volume goes after three idle seconds: shown again to be looked at.
+          if (name.startsWith('volume meter')) {
+            await scene(d);
+            await d.settle();
+          }
 
           expect(tester.takeException(), isNull);
           // The open control panel lies over the widget panel on purpose, and
@@ -516,8 +636,22 @@ void main() {
           final picker = d.container.read(modePickerOpenProvider);
           final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
           if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
+          // The shade at a stop lies over the cluster on purpose.
+          final shade = d.rect('quick-shade') != null;
+          if (name.startsWith('quick shade')) expect(d.rect(name.contains('move') ? 'quick-shade-strip' : 'quick-shade'), isNotNull);
+          if (name.startsWith('volume meter')) expect(d.rect('volume-meter'), isNotNull);
+          // So does the strip on the move, but never on the speed, the
+          // strip or the banner.
+          final strip = d.rect('quick-shade-strip')?.deflate(0.5);
+          bool underStrip(String r) =>
+              strip != null &&
+              !shadeRegions.contains(r) &&
+              !const {'apex-hero', 'speed-numeral', 'speed-unit', 'alert-banner'}.contains(r) &&
+              !r.startsWith('status-') &&
+              (d.rect(r)?.overlaps(strip) ?? false);
           expect(
-            d.overlaps(whatsNew.isNotEmpty ? whatsNew : regions.where((r) =>
+            d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || r == 'alert-banner') : regions.where((r) =>
+                !underStrip(r) &&
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
                 !(!open && r == 'ctl-surface') &&
                 !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
@@ -525,6 +659,16 @@ void main() {
           );
           expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);
           expect(d.textUnder(DashType.floor), isEmpty);
+          // Core's shade and meter are read on the dash: nothing in them under 20.
+          for (final id in ['quick-shade', 'quick-shade-strip', 'volume-meter']) {
+            for (final e in find.byKey(ValueKey(id)).evaluate()) {
+              final small = [
+                for (final p in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())
+                  if (((p.widget as RichText).text.style?.fontSize ?? 0) < DashType.ridingLabel) (p.widget as RichText).text.toPlainText(),
+              ];
+              expect(small, isEmpty, reason: id);
+            }
+          }
           for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
             final r = d.rect(id);
             if (r == null) continue;
