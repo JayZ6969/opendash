@@ -25,6 +25,10 @@ const DAY = 86400000;
 
 const LONG = /^[\w .()+-]{0,80}$/;
 
+// The theme in use, by the id it has in the app's own list (OpenDash 0.4 on):
+// a short lowercase name, never free text.
+const THEME = /^[a-z][a-z0-9-]{0,23}$/;
+
 function text(v, pattern = TEXT) {
   return typeof v === 'string' && pattern.test(v) ? v : null;
 }
@@ -82,6 +86,7 @@ export async function check(raw, now) {
     stock: text(b.stock),
     // Optional: apps before it was added don't send it.
     android: b.android === undefined ? '' : text(b.android),
+    theme: b.theme === undefined ? '' : text(b.theme, THEME),
     // The firmware build name runs long; the end is the most specific part.
     ...Object.fromEntries(HARDWARE.map((k) => [k, b[k] === undefined ? '' : text(b[k], k === 'fw' ? LONG : TEXT)])),
   };
@@ -104,7 +109,7 @@ async function ping(request, env) {
   // changed once, after forks had copied the old one.
   const via = text(env.VIA ?? '') ?? '';
   try {
-    const columns = ['week', 'new', 'app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', ...HARDWARE];
+    const columns = ['week', 'new', 'app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'theme', ...HARDWARE];
     await env.DB.prepare(
       `INSERT INTO pings (${columns.join(', ')}, country, proof, via) VALUES (${columns.map(() => '?').join(', ')}, ?, ?, ?)`,
     )
@@ -162,6 +167,7 @@ async function stats(request, env) {
       scooters: await all(
         `SELECT gen, model, moveos, stock, android, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY gen, model, moveos, stock, android ORDER BY n DESC`,
       ),
+      themes: await all(`SELECT theme, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY theme ORDER BY n DESC`),
       countries: await all(`SELECT country, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY country ORDER BY n DESC`),
       // legacy: the address in apps before 0.3.4, which forks copied.
       via: await all(`SELECT via, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY via ORDER BY n DESC`),

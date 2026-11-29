@@ -4,52 +4,58 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../state/active_theme.dart';
+import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
-import '../../../state/toast_state.dart';
+import '../../../state/theme_trial.dart';
+import '../../../themes/engine/theme_api.dart' show DashSkin;
+import '../../../themes/registry.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/dash_theme.dart';
 import '../../../theme/typography.dart';
 import '../../../theme/tokens.dart';
 
-/// The looks OpenDash offers. Classic is the only one yet; the next is
-/// named so riders know more are coming, and taps on it only say so.
+/// The themes OpenDash offers. The one kept is selected; tapping another
+/// tries it on the dash for a few seconds (`ThemeTrialNotifier`): nothing
+/// changes for good until the rider keeps it.
 class ThemeList extends ConsumerWidget {
   const ThemeList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final kept = ref.watch(storedThemeIdProvider);
     final palette = ref.watch(themeProvider);
     return Wrap(
       spacing: 14,
       runSpacing: 16,
       children: [
-        _Card(
-          key: const ValueKey('theme-family-classic'),
-          label: 'Classic',
-          selected: true,
-          ground: palette.ink,
-          painter: _PreviewPainter(palette),
-          onTap: () => HapticFeedback.selectionClick(),
-        ),
-        _Card(
-          key: const ValueKey('theme-family-apex'),
-          label: 'Apex',
-          tag: 'Coming soon',
-          selected: false,
-          dimmed: true,
-          ground: const Color(0xFF0A0A0A),
-          painter: _ApexPreviewPainter(),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            ref.read(toastProvider.notifier).show('Apex is coming in a later update');
-          },
-        ),
+        for (final t in themeRegistry)
+          _Card(
+            key: ValueKey('theme-family-${t.id}'),
+            label: t.name,
+            tag: t.id == kept ? null : 'Try it',
+            credit: t.credits == null ? null : 'by ${t.credits!.author.split(' ').first} · ${t.credits!.license}',
+            selected: t.id == kept,
+            ground: (t.id == kept ? palette : t.defaultNight.palette).ink,
+            painter: previewFor(t, t.id == kept ? palette : t.defaultNight.palette),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              if (t.id == kept) return;
+              if (ref.read(themeTrialProvider.notifier).start(t.id, source: 'picker')) {
+                // The trial is on the dash: show it.
+                ref.read(settingsScreenOpenProvider.notifier).close();
+              }
+            },
+          ),
       ],
     );
   }
 }
 
-/// The styles of the Classic theme, as cards with a miniature of the dial.
+/// A small true picture of [theme] in [p].
+CustomPainter previewFor(DashSkin theme, DashTheme p) => theme.id == 'apex' ? _ApexPreviewPainter(p) : _PreviewPainter(p);
+
+/// The palettes of the kept theme, as cards with a miniature of it.
 /// [styles] are the ones offered here; [selected] is the one this row
 /// stands for; [onScreen] marks the one the dash is wearing now.
 class StyleCards extends ConsumerWidget {
@@ -72,7 +78,7 @@ class StyleCards extends ConsumerWidget {
               tag: onScreen == t.name ? 'On screen' : null,
               selected: selected == t.name,
               ground: t.ink,
-              painter: _PreviewPainter(t),
+              painter: previewFor(ref.watch(activeSkinProvider), t),
               onTap: () {
                 HapticFeedback.lightImpact();
                 onPick(t);
@@ -91,13 +97,15 @@ class _Card extends StatelessWidget {
     required this.painter,
     required this.onTap,
     this.tag,
-    this.dimmed = false,
+    this.credit,
   });
+
+  /// Who made it and under which licence, in full in Settings → Licences.
+  final String? credit;
 
   final String label;
   final String? tag;
   final bool selected;
-  final bool dimmed;
   final Color ground;
   final CustomPainter painter;
   final VoidCallback onTap;
@@ -109,9 +117,7 @@ class _Card extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Opacity(
-              opacity: dimmed ? 0.55 : 1,
-              child: AnimatedContainer(
+            AnimatedContainer(
                 duration: DashMotion.fast,
                 width: 190,
                 height: 114,
@@ -125,7 +131,6 @@ class _Card extends StatelessWidget {
                 ),
                 child: CustomPaint(painter: painter),
               ),
-            ),
             const SizedBox(height: 8),
             SizedBox(
               width: 190,
@@ -145,31 +150,47 @@ class _Card extends StatelessWidget {
                   tag!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(18, color: dimmed ? DashColors.warning : DashColors.bone),
+                  style: DashText.caption(18, color: DashColors.bone),
                 ),
+              ),
+            if (credit != null)
+              SizedBox(
+                width: 190,
+                child: Text(credit!, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: DashColors.ash)),
               ),
           ],
         ),
       );
 }
 
-/// A hint of the coming theme: orange segments on black.
+/// Apex in miniature: the band, the big digits' block, the slanted badge.
 class _ApexPreviewPainter extends CustomPainter {
+  _ApexPreviewPainter(this.p);
+  final DashTheme p;
+
+  static const brand = Color(0xFFFF6600);
+
   @override
   void paint(Canvas canvas, Size size) {
-    const lit = Color(0xFFFF6600), unlit = Color(0xFF1F1F1F);
-    for (var i = 0; i < 12; i++) {
-      final r = Rect.fromLTWH(14 + i * 13.5, 18, 10, 16);
-      canvas.drawRect(r, Paint()..color = i < 8 ? lit : unlit);
+    for (var i = 0; i < 14; i++) {
+      canvas.drawRect(Rect.fromLTWH(12 + i * 12, 14, 8, 10), Paint()..color = i < 9 ? (i < 6 ? p.bone : brand) : p.slate);
     }
-    for (var i = 0; i < 8; i++) {
-      final r = Rect.fromLTWH(14 + i * 13.5, size.height - 30, 10, 12);
-      canvas.drawRect(r, Paint()..color = i < 6 ? lit : unlit);
+    canvas.drawRect(Rect.fromLTWH(30, 36, 50, 46), Paint()..color = p.bone);
+    canvas.drawRect(Rect.fromLTWH(12, 88, 96, 4), Paint()..color = brand);
+    final badge = Path()
+      ..moveTo(120, 36)
+      ..lineTo(178, 36)
+      ..lineTo(172, 54)
+      ..lineTo(114, 54)
+      ..close();
+    canvas.drawPath(badge, Paint()..color = p.normal);
+    for (var i = 0; i < 5; i++) {
+      canvas.drawRect(Rect.fromLTWH(116 + i * 12, 64, 8, 8), Paint()..color = i < 4 ? p.bone : p.slate);
     }
   }
 
   @override
-  bool shouldRepaint(_ApexPreviewPainter old) => false;
+  bool shouldRepaint(_ApexPreviewPainter old) => old.p != p;
 }
 
 class _PreviewPainter extends CustomPainter {

@@ -38,6 +38,8 @@ npx wrangler d1 create opendash-usage        # put the id in wrangler.toml
 npx wrangler d1 execute opendash-usage --remote --file schema.sql
 # An existing database made before the Android column:
 #   npx wrangler d1 execute opendash-usage --remote --file migrations-0002-android.sql
+# Each later migrations-000N-*.sql once, in order, before deploying the
+# Worker that writes its column (0005: the theme in use).
 npx wrangler secret put STATS_TOKEN          # any long random string
 npx wrangler deploy --var VIA:legacy
 ```

@@ -1,6 +1,5 @@
 import 'screen_state.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -14,6 +13,8 @@ import '../services/prefs_service.dart';
 import '../theme/colors.dart';
 import '../theme/dash_theme.dart';
 import 'settings_state.dart';
+import 'theme_choice.dart';
+import 'active_theme.dart';
 import 'toast_state.dart';
 import '../services/trusted_clock.dart';
 
@@ -37,34 +38,23 @@ class ThemeNotifier extends Notifier<DashTheme> {
   @override
   DashTheme build() => themeFromPrefs();
 
-  /// The built-in by saved name, with any saved accents laid over it.
+  /// The palette on screen, from the stored choice (migrated from the keys
+  /// before themes on the first start), with any saved accents over it.
   static DashTheme themeFromPrefs() {
-    final name = PrefsService.getString(PrefsKeys.theme, DashTheme.light.name);
-    var theme = DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == name, orElse: () => null) ?? DashTheme.light;
-    final raw = PrefsService.getString(PrefsKeys.customAccent, '');
-    if (raw.isEmpty) return theme;
-    try {
-      final json = jsonDecode(raw);
-      if (json is! Map) return theme;
-      for (final e in json.entries) {
-        final mode = e.key;
-        final argb = e.value;
-        if (mode is String && DashTheme.accentModes.contains(mode) && argb is int) {
-          theme = theme.withAccent(mode, Color(argb));
-        }
-      }
-    } on FormatException {
-      return theme;
-    }
-    return theme;
+    final choice = ThemeChoice.load();
+    if (PrefsService.getString(PrefsKeys.themeChoice, '').isEmpty) choice.save();
+    return choice.shownPalette;
   }
 
-  /// Switching themes drops any custom accents.
+  /// The palette of a theme just kept, already stored by the caller.
+  void show(DashTheme palette) => state = palette;
+
+  /// Switching palettes drops any custom accents.
   void setTheme(DashTheme theme) {
     logSettingsChange('theme', state.name, theme.name);
     state = theme;
-    PrefsService.setString(PrefsKeys.theme, theme.name);
-    PrefsService.remove(PrefsKeys.customAccent);
+    final choice = ThemeChoice.load();
+    choice.copyWith(palette: choice.idOf(theme), accents: const {}).save();
     ref.read(toastProvider.notifier).show('Style: ${theme.name}');
   }
 
@@ -75,18 +65,14 @@ class ThemeNotifier extends Notifier<DashTheme> {
     ref.read(toastProvider.notifier).show('$mode accent updated');
   }
 
-  /// Only the accents that differ from the built-in are stored.
+  /// Only the accents that differ from the palette are stored.
   void _saveAccents() {
-    final base = DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == state.name, orElse: () => null) ?? DashTheme.dark;
-    final accents = <String, int>{
+    final choice = ThemeChoice.load();
+    final base = choice.paletteFor(choice.idOf(state)) ?? DashTheme.dark;
+    choice.copyWith(accents: {
       for (final mode in DashTheme.accentModes)
         if (state.accentNamed(mode) != base.accentNamed(mode)) mode: state.accentNamed(mode).toARGB32(),
-    };
-    if (accents.isEmpty) {
-      PrefsService.remove(PrefsKeys.customAccent);
-    } else {
-      PrefsService.setString(PrefsKeys.customAccent, jsonEncode(accents));
-    }
+    }).save();
   }
 
   /// True when the active theme is the untouched built-in.
@@ -97,7 +83,12 @@ class ThemeNotifier extends Notifier<DashTheme> {
 /// at night in a garage: the charging screen is never a white panel, so a
 /// rider on a light theme gets the dark palette while it is up.
 final shownThemeProvider = Provider<DashTheme>((ref) {
-  final chosen = ref.watch(themeProvider);
+  // Always a palette of the theme on screen: one theme's palette never
+  // dresses another's cluster (a theme that failed hands Classic back its
+  // default).
+  final skin = ref.watch(activeSkinProvider);
+  var chosen = ref.watch(themeProvider);
+  if (!skin.palettes.any((p) => p.palette.name == chosen.name)) chosen = skin.defaultNight.palette;
   if (!chosen.isLight) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
   return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
@@ -152,31 +143,34 @@ final dayNightStylesProvider =
     NotifierProvider<DayNightStyles, ({DashTheme day, DashTheme night})>(DayNightStyles.new);
 
 class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
-  static DashTheme? _named(String name, {required bool light}) =>
-      DashTheme.builtIn.cast<DashTheme?>().firstWhere((t) => t!.name == name && t.isLight == light, orElse: () => null);
-
   @override
   ({DashTheme day, DashTheme night}) build() {
     final current = ref.read(themeProvider);
-    var day = _named(PrefsService.getString(PrefsKeys.themeLastLight, ''), light: true) ?? DashTheme.light;
-    var night = _named(PrefsService.getString(PrefsKeys.themeLastDark, ''), light: false) ?? DashTheme.dark;
+    final choice = ThemeChoice.load();
+    var night = choice.paletteFor(choice.night) ?? choice.skin.defaultNight.palette;
+    // A theme with no light palette has no day: it stays as it is.
+    var day = choice.paletteFor(choice.day) ?? choice.skin.defaultDay?.palette ?? night;
     if (current.isLight) {
       day = current;
-      PrefsService.setString(PrefsKeys.themeLastLight, current.name);
     } else {
       night = current;
-      PrefsService.setString(PrefsKeys.themeLastDark, current.name);
     }
+    _store(day: day, night: night);
     ref.listen(themeProvider, (_, t) => _remember(t));
     return (day: day, night: night);
   }
 
+  static void _store({DashTheme? day, DashTheme? night}) {
+    final choice = ThemeChoice.load();
+    choice.copyWith(day: day == null ? null : choice.idOf(day), night: night == null ? null : choice.idOf(night)).save();
+  }
+
   void _remember(DashTheme t) {
     if (t.isLight) {
-      PrefsService.setString(PrefsKeys.themeLastLight, t.name);
+      _store(day: t);
       state = (day: t, night: state.night);
     } else {
-      PrefsService.setString(PrefsKeys.themeLastDark, t.name);
+      _store(night: t);
       state = (day: state.day, night: t);
     }
   }
@@ -333,6 +327,8 @@ class AutoThemeScheduler extends Notifier<bool> {
     PrefsService.setString(PrefsKeys.autoThemeDecision, '${light ? 'light' : 'dark'}|${clock().millisecondsSinceEpoch}');
     final current = ref.read(themeProvider);
     final styles = ref.read(dayNightStylesProvider);
+    // A theme without a light palette does not switch by time of day.
+    if (styles.day == styles.night) return;
     if (light && !current.isLight) {
       ref.read(themeProvider.notifier).setTheme(styles.day);
     } else if (!light && current.isLight) {

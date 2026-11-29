@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
 
 /// The two panels in the install reports: Gen 1 at 1280×768 and density 236,
 /// Gen 2 and 3 at 800×480 and density 165. Both are 7 inch and 5:3.
@@ -25,9 +27,16 @@ class DisplayProfile {
 /// The real typeface: the test font draws every glyph as a square, and no
 /// layout measured with it says anything about the scooter.
 Future<void> loadDashFonts() async {
-  final bytes = File('assets/fonts/Archivo-Variable.ttf').readAsBytesSync();
-  final loader = FontLoader('Archivo')..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
-  await loader.load();
+  for (final (family, files) in const [
+    ('Archivo', ['Archivo-Variable.ttf']),
+    ('Barlow Condensed', ['BarlowCondensed-Regular.ttf', 'BarlowCondensed-SemiBold.ttf']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      loader.addFont(Future.value(ByteData.view(Uint8List.fromList(File('assets/fonts/$f').readAsBytesSync()).buffer)));
+    }
+    await loader.load();
+  }
 }
 
 class Dash {
@@ -38,11 +47,14 @@ class Dash {
 
   VehicleNotifier get vehicle => container.read(vehicleProvider.notifier);
 
-  static Future<Dash> boot(WidgetTester tester, DisplayProfile profile) async {
+  static Future<Dash> boot(WidgetTester tester, DisplayProfile profile, {DashSkin? theme}) async {
     tester.view.physicalSize = profile.pixels;
     tester.view.devicePixelRatio = profile.dpi / 160;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [if (theme != null) chosenSkinProvider.overrideWithValue(theme)],
+      child: const OpenDashApp(),
+    ));
     await tester.pump();
     final container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 3));

@@ -17,6 +17,9 @@ import '../../state/riding_lockout.dart';
 import '../../state/apps_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
+import '../../state/active_theme.dart';
+import '../../themes/engine/theme_api.dart' show TelltaleAnchor;
+import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
 import '../../theme/colors.dart';
@@ -43,6 +46,7 @@ class StatusBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final telltalesHere = ref.watch(activeSkinProvider.select((t) => t.host.telltales == TelltaleAnchor.inStatus));
     final turnLeft = ref.watch(vehicleProvider.select((v) => v.turnLeft));
     final turnRight = ref.watch(vehicleProvider.select((v) => v.turnRight));
     final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
@@ -171,7 +175,10 @@ class StatusBar extends ConsumerWidget {
             right: 0,
             top: 0,
             height: height,
-            child: Center(
+            // A theme may put the tell-tales here instead (`TelltaleAnchor`).
+            child: telltalesHere
+                ? const Center(child: RepaintBoundary(child: TelltaleStrip()))
+                : Center(
               child: GestureDetector(
                 key: const ValueKey('status-clock'),
                 behavior: HitTestBehavior.opaque,

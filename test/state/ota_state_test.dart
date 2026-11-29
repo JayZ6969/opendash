@@ -867,6 +867,7 @@ void main() {
           'moveos',
           'stock',
           'android',
+          'theme',
           ...hardwareKeys,
         });
         o.setAuto(false);

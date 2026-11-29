@@ -59,9 +59,11 @@ void main() {
           'moveos',
           'stock',
           'android',
+          'theme',
           ...hardwareKeys,
         });
         expect(p, containsPair('android', '10'));
+        expect(p, containsPair('theme', 'classic'));
         expect(p, containsPair('gen', '1'));
         expect(p, containsPair('model', 'S1 Pro'));
         expect(p, containsPair('build', 1612));

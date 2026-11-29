@@ -58,6 +58,10 @@ import 'state/greeting_state.dart';
 import 'state/media_state.dart';
 import 'state/overlay_state.dart';
 import 'state/theme_state.dart';
+import 'state/active_theme.dart';
+import 'state/theme_offer.dart';
+import 'state/control_panel.dart';
+import 'themes/engine/theme_api.dart' show QuickControlsPull;
 import 'state/safety_watchdog.dart';
 import 'state/screen_state.dart';
 import 'widgets/controls/control_panel.dart';
@@ -84,6 +88,8 @@ import 'widgets/overlays/toast_overlay.dart';
 import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
+import 'widgets/overlays/theme_trial_bar.dart';
+import 'widgets/overlays/theme_offer_card.dart';
 import 'widgets/status_bar/overlay_toolbar.dart';
 import 'widgets/status_bar/status_bar.dart';
 import 'theme/tokens.dart';
@@ -158,6 +164,8 @@ Future<void> main() async {
     }());
   }
   await PrefsService.init();
+  ThemeOffer.decideSeen();
+  registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -167,6 +175,19 @@ Future<void> main() async {
   ]);
   AppErrorNotifier.onRestart = _start;
   _start();
+}
+
+/// The bundled typefaces are not packages, so Flutter's NOTICES do not carry
+/// their licences; Settings → Licences lists them from here.
+void registerFontLicenses() {
+  for (final (family, path) in const [
+    ('Archivo (font)', 'assets/fonts/OFL.txt'),
+    ('Barlow Condensed (font, Apex theme)', 'assets/fonts/OFL-BarlowCondensed.txt'),
+  ]) {
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString(path));
+    });
+  }
 }
 
 /// Opens the JSONL log in the app's external files dir and writes the
@@ -540,6 +561,16 @@ class _ChromeState extends ConsumerState<_Chrome> {
           child: GestureDetector(
             behavior: peek ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
             onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
+            // A theme that pulls its quick controls from the top: a pull down
+            // anywhere on the strip. The strip's own cells still take taps.
+            onVerticalDragEnd: !collapsed && ref.watch(activeSkinProvider.select((t) => t.host.quickControls)) == QuickControlsPull.topPull
+                ? (d) {
+                    if ((d.primaryVelocity ?? 0) > ControlPanel.swipeVelocity) {
+                      uiSwipe('ctl-pull', {'from': 'top'});
+                      ref.read(controlPanelOpenProvider.notifier).open();
+                    }
+                  }
+                : null,
             child: RepaintBoundary(child: ColoredBox(color: ref.watch(uiThemeProvider).ink, child: const StatusBar())),
           ),
         ),
@@ -683,6 +714,13 @@ class _Root extends ConsumerWidget {
             const BtDevicesScreen(),
             if (showStatusBar) const _Chrome(),
             const AppPlaceholderScreen(),
+          ],
+          // Over the theme it is about, under every call, alert and safety
+          // layer below.
+          if (optional) ...[
+            const ThemeTrialBar(),
+            const ThemeOfferCard(),
+            const ThemeGuideCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),

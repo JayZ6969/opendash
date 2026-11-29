@@ -1,0 +1,182 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/themes/engine/core_kit.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
+
+import 'support.dart';
+
+/// A theme drawn over a ground it does not paint itself, which a rider's
+/// picture will one day be. Contrast is measured on the frame as drawn: for
+/// each protected region, every pixel the cluster changed against the ground
+/// pixel under it. The region's strongest content (the 95th percentile) has
+/// to clear the caption floor for text (4.5) or the gauge floor (3).
+class _Over extends DashSkin {
+  const _Over(this.base, this.ground, {this.paintsGround = false});
+  final bool paintsGround;
+  final DashSkin base;
+  final BackgroundSpec Function(DashPalette) ground;
+
+  @override
+  String get id => base.id;
+  @override
+  String get name => base.name;
+  @override
+  List<PaletteSpec> get palettes => base.palettes;
+  @override
+  List<ProtectedRegion> get protectedRegions => base.protectedRegions;
+  @override
+  BackgroundSpec background(DashPalette p) => ground(p);
+  @override
+  Widget buildCluster(ClusterKit kit) =>
+      paintsGround ? ColoredBox(color: kit.palette.ink, child: base.buildCluster(kit)) : base.buildCluster(kit);
+}
+
+double _lum(int r, int g, int b) {
+  double lin(int c) {
+    final s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+Future<Uint8List> _frame(WidgetTester tester, GlobalKey key) async {
+  late Uint8List out;
+  await tester.runAsync(() async {
+    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final img = await b.toImage();
+    out = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+  });
+  return out;
+}
+
+/// Each region's 95th-percentile contrast, cluster frame against ground frame.
+Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<ProtectedRegion> regions) => {
+      for (final r in regions)
+        r.id: () {
+          final c = <double>[];
+          for (var y = r.rect.top.floor(); y < r.rect.bottom.ceil().clamp(0, 768); y++) {
+            for (var x = r.rect.left.floor(); x < r.rect.right.ceil().clamp(0, 1280); x++) {
+              final o = (y * 1280 + x) * 4;
+              if (frame[o] == ground[o] && frame[o + 1] == ground[o + 1] && frame[o + 2] == ground[o + 2]) continue;
+              final a = _lum(frame[o], frame[o + 1], frame[o + 2]), b = _lum(ground[o], ground[o + 1], ground[o + 2]);
+              c.add((math.max(a, b) + 0.05) / (math.min(a, b) + 0.05));
+            }
+          }
+          if (c.isEmpty) return 0.0;
+          c.sort();
+          return c[(c.length * 0.95).floor().clamp(0, c.length - 1)];
+        }(),
+    };
+
+/// The riding frame of [theme] over [ground], and the ground alone.
+Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
+    {bool paintsGround = false}) async {
+  tester.view.physicalSize = const Size(1280, 768);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final key = GlobalKey();
+  final skin = _Over(theme, ground, paintsGround: paintsGround);
+  await tester.pumpWidget(RepaintBoundary(
+    key: key,
+    child: ProviderScope(overrides: [chosenSkinProvider.overrideWithValue(skin)], child: const OpenDashApp()),
+  ));
+  final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+  await tester.pump(const Duration(seconds: 3));
+  c.read(vehicleProvider.notifier).setLocked(false);
+  await tester.pump(const Duration(seconds: 6));
+  c.read(vehicleProvider.notifier)
+    ..setVehicleState(VehicleState.ready)
+    ..setSideStand(false)
+    ..setSpeed(52)
+    // Cruising at 52 draws power: a band of unlit segments is not what a
+    // rider reads.
+    ..setPower(4.5);
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pump(const Duration(seconds: 1));
+  final frame = await _frame(tester, key);
+  final palette = c.read(uiThemeProvider);
+  final shown = c.read(chosenSkinProvider);
+  await tester.pumpWidget(RepaintBoundary(
+    key: key,
+    child: SizedBox.fromSize(size: const Size(1280, 768), child: BackgroundLayer(shown.background(palette))),
+  ));
+  final bare = await _frame(tester, key);
+  return (frame, bare);
+}
+
+Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground) async {
+  final (frame, bare) = await frames(tester, theme, ground);
+  return regionContrast(frame, bare, theme.protectedRegions);
+}
+
+/// Regions under their floor on today's dash, kept as they are until the
+/// owner decides (docs/progress/theme-engine.md, open questions). On the move
+/// Classic draws the whole mode ladder at 40 % (`ModeLadder.readOnlyOpacity`),
+/// the current mode included: about 1.5:1.
+const knownPixelGaps = {'classic mode-ladder'};
+
+/// The share of the cluster's area (between the status bar and the bottom
+/// strip) where a magenta ground still shows.
+Future<double> groundShowing(WidgetTester tester, DashSkin theme, {bool paintsGround = false}) async {
+  const magenta = Color(0xFFFF00FF);
+  final (frame, _) = await frames(tester, theme, (_) => const BackgroundSpec.solid(magenta), paintsGround: paintsGround);
+  var seen = 0, total = 0;
+  for (var y = 80; y < 640; y += 16) {
+    for (var x = 0; x < 1280; x += 16) {
+      final o = (y * 1280 + x) * 4;
+      total++;
+      if (frame[o] == 0xFF && frame[o + 1] == 0 && frame[o + 2] == 0xFF) seen++;
+    }
+  }
+  return seen / total;
+}
+
+void main() {
+  setUpAll(loadDashFonts);
+
+  for (final theme in themeRegistry) {
+    testWidgets('${theme.id} stays readable over a gradient ground, measured on the frame', (tester) async {
+      final contrast = await measure(
+        tester,
+        theme,
+        (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      );
+      final low = {
+        for (final r in theme.protectedRegions)
+          if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) '${theme.id} ${r.id}',
+      };
+      expect(low, knownPixelGaps.where((g) => g.startsWith('${theme.id} ')).toSet(), reason: '$contrast');
+    });
+  }
+
+  for (final theme in themeRegistry) {
+    // The ground is core's to draw, so a rider's background can show
+    // through: a cluster that paints its own opaque ground would hide it.
+    testWidgets('${theme.id} leaves the ground showing', (tester) async {
+      expect(await groundShowing(tester, theme), greaterThan(0.25));
+    });
+  }
+
+  testWidgets('a cluster that paints its own ground is caught', (tester) async {
+    expect(await groundShowing(tester, themeRegistry.first, paintsGround: true), lessThan(0.05));
+  });
+
+  testWidgets('a ground as light as the text fails: the measurement can see it', (tester) async {
+    final theme = themeRegistry.first;
+    final contrast = await measure(tester, theme, (p) => BackgroundSpec.gradient([p.bone, p.bone]));
+    expect(theme.protectedRegions.where((r) => contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)), isNotEmpty, reason: '$contrast');
+  });
+}

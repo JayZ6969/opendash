@@ -17,6 +17,19 @@ abstract final class PrefsKeys {
   static const autoBrightnessNight = 'autoBrightnessNight';
   static const theme = 'theme';
   static const customAccent = 'customAccent';
+
+  /// The rider's theme, palettes and accents as one JSON value
+  /// (`ThemeChoice`). Replaces [theme], [customAccent], [themeLastLight] and
+  /// [themeLastDark], which are read once to migrate and then left alone.
+  static const themeChoice = 'theme.choice';
+
+  /// The registered theme ids the rider has been offered or has kept, comma
+  /// separated: a theme not in it is new to them (the card after an update).
+  static const themeSeen = 'theme.seen';
+
+  /// A theme was offered and the rider said "Not now": a dot on Settings →
+  /// Display until they open it.
+  static const themeDot = 'theme.dot';
   static const use24h = 'use24h';
   static const useMiles = 'useMiles';
   static const useFahrenheit = 'useFahrenheit';
@@ -168,6 +181,8 @@ class PrefsService {
   }
 
   static void resetForTest() => _prefs = null;
+
+  static bool has(String key) => _prefs?.containsKey(key) ?? false;
 
   static bool getBool(String key, bool fallback) => _prefs?.getBool(key) ?? fallback;
   static int getInt(String key, int fallback) => _prefs?.getInt(key) ?? fallback;

@@ -5,7 +5,8 @@ import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
-import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/theme/dash_theme.dart';
 
 void main() {
@@ -36,14 +37,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('Classic is the theme; the coming one only says it is coming', (tester) async {
+  testWidgets('Classic is kept; Apex is offered to try, with its credit, and trying it stores nothing', (tester) async {
     await open(tester);
     expect(k('theme-family-classic'), findsOneWidget);
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Try it'), findsOneWidget);
+    expect(find.text('by Hrishikesh · MIT'), findsOneWidget);
     final before = c.read(themeProvider);
     await tapCard(tester, 'theme-family-apex');
-    expect(c.read(toastProvider)?.message, 'Apex is coming in a later update');
+    expect(c.read(themeTrialProvider)?.to, 'apex');
+    expect(c.read(settingsScreenOpenProvider), isFalse, reason: 'the trial is shown on the dash');
     expect(c.read(themeProvider), before);
+    expect(c.read(storedThemeIdProvider), 'classic');
   });
 
   testWidgets('with auto theme on, a day style and a night style, each its own row', (tester) async {

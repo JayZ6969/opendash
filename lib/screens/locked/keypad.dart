@@ -7,6 +7,7 @@ import '../../services/analytics_logger.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
+import '../../themes/engine/theme_api.dart' show LockStyle, KeyShape;
 
 /// 3x4 keypad of 112px round keys. Keys press in and darken like a physical
 /// safe keypad. One key at a time: a tap within [debounce] of the last one,
@@ -18,11 +19,15 @@ class Keypad extends StatefulWidget {
     required this.onDigit,
     required this.onDelete,
     this.enabled = true,
+    this.style = const LockStyle(),
   });
 
   final ValueChanged<int> onDigit;
   final VoidCallback onDelete;
   final bool enabled;
+
+  /// The theme's look for the keys. Same keys, same rules, same timing.
+  final LockStyle style;
 
   static const keySize = 112.0;
   static const columnGap = 20.0;
@@ -129,6 +134,7 @@ class _KeypadState extends State<Keypad> {
         child: _Key(
           enabled: widget.enabled,
           flat: flat,
+          square: widget.style.keyShape == KeyShape.square,
           onDown: (down) => down ? _down.add(id) : _down.remove(id),
           onTap: () {
             // A tap that the debounce drops has its own event.
@@ -155,7 +161,9 @@ class _KeypadState extends State<Keypad> {
           ],
         );
 
-    Widget digit(int d) => _key(d, onTap: () => widget.onDigit(d), child: Text('$d', style: DashText.value(48)));
+    final family = widget.style.fontFamily;
+    final digitStyle = family == null ? DashText.value(48) : DashText.value(56).copyWith(fontFamily: family, fontVariations: const []);
+    Widget digit(int d) => _key(d, onTap: () => widget.onDigit(d), child: Text('$d', style: digitStyle));
 
     return AnimatedOpacity(
       opacity: enabled ? 1 : 0.3,
@@ -189,12 +197,13 @@ class _KeypadState extends State<Keypad> {
 }
 
 class _Key extends StatefulWidget {
-  const _Key({required this.child, required this.onTap, required this.onDown, required this.enabled, this.flat = false});
+  const _Key({required this.child, required this.onTap, required this.onDown, required this.enabled, this.flat = false, this.square = false});
   final Widget child;
   final VoidCallback onTap;
   final ValueChanged<bool> onDown;
   final bool enabled;
   final bool flat;
+  final bool square;
 
   @override
   State<_Key> createState() => _KeyState();
@@ -257,7 +266,8 @@ class _KeyState extends State<_Key> {
           width: Keypad.keySize,
           height: Keypad.keySize,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            shape: widget.square ? BoxShape.rectangle : BoxShape.circle,
+            borderRadius: widget.square ? BorderRadius.circular(4) : null,
             color: widget.flat
                 ? (_down ? DashColors.slate.withValues(alpha: 0.5) : Colors.transparent)
                 // A touch of slate in the key face keeps it visible on the
@@ -281,9 +291,13 @@ class PinDots extends StatefulWidget {
     required this.filled,
     required this.shakeTrigger,
     required this.color,
+    this.slanted = false,
   });
 
   final int filled;
+
+  /// Slanted slots in place of round dots (`LockStyle.slantedSlots`).
+  final bool slanted;
 
   /// Any change to this value replays the shake.
   final int shakeTrigger;
@@ -326,13 +340,16 @@ class _PinDotsState extends State<PinDots> with SingleTickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < PinDots.count; i++) ...[
-            if (i > 0) const SizedBox(width: 36),
+            if (i > 0) SizedBox(width: widget.slanted ? 20 : 36),
             AnimatedContainer(
+              transform: widget.slanted ? Matrix4.skewX(-0.3) : null,
+              transformAlignment: Alignment.center,
               duration: DashMotion.fast,
-              width: 24,
+              width: widget.slanted ? 40 : 24,
               height: 24,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: widget.slanted ? BoxShape.rectangle : BoxShape.circle,
+                borderRadius: widget.slanted ? BorderRadius.circular(4) : null,
                 color: i < widget.filled ? widget.color : Colors.transparent,
                 border: Border.all(
                   color: i < widget.filled ? widget.color : DashColors.slate,

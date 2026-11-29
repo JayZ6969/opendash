@@ -1,7 +1,7 @@
 name: opendash
 description: A custom instrument cluster for Ola electric scooters.
 publish_to: 'none'
-version: 0.3.10
+version: 0.4.0-beta.1
 
 environment:
   sdk: ^3.13.0
@@ -30,7 +30,16 @@ flutter:
   uses-material-design: true
   assets:
     - assets/diagnostics/fault_codes.json
+    - assets/fonts/OFL.txt
+    - assets/fonts/OFL-BarlowCondensed.txt
   fonts:
     - family: Archivo
       fonts:
         - asset: assets/fonts/Archivo-Variable.ttf
+    # The Apex theme's face (lib/themes/apex/), under the OFL.
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
+          weight: 600
