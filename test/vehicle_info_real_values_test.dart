@@ -254,6 +254,25 @@ void main() {
     });
   });
 
+  group('a Gen 3 sold as MoveOS 5 reports its software as 7.1.16', () {
+    testWidgets('that row is "Software" there', (tester) async {
+      await pump(tester, const VehicleInfoSection(), software: 'gen3-moveos5-7.1.30');
+      await send(tester, {'_moveOs': '7.1.16'});
+      expect(find.text('Software'), findsOneWidget);
+      expect(find.text('MoveOS'), findsNothing);
+      expect(find.text('7.1.16'), findsOneWidget);
+    });
+
+    testWidgets('and "MoveOS" on the builds that report MoveOS', (tester) async {
+      for (final software in ['gen1-moveos4-4.6.14', 'gen1-moveos5-5.0.2']) {
+        await pump(tester, const VehicleInfoSection(), software: software);
+        await send(tester, {'_moveOs': '5.0.2'});
+        expect(find.text('MoveOS'), findsOneWidget, reason: software);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
   group('battery health is sent only when it changes', () {
     test('the last report and its date outlive a restart', () async {
       await prefs();

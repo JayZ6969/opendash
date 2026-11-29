@@ -1279,8 +1279,12 @@ class VehicleData {
   bool get mcuTempKnown => mcuTempSeen;
 
   /// Labelled for riders, not the ECU glossary.
-  List<(String, String)> get firmwareVersions => [
-    ('MoveOS', moveOsVersion),
+  List<(String, String)> get firmwareVersions => versionRows('MoveOS');
+
+  /// [firmwareVersions], with the scooter's software version under
+  /// [osLabel] (`StockProfile.osVersionLabel`).
+  List<(String, String)> versionRows(String osLabel) => [
+    (osLabel, moveOsVersion),
     ('Vehicle Software', vswVersion),
     ('Vehicle Data Protocol', vdpVersion),
     ('Dashboard', hmiVersion),
