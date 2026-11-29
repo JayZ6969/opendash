@@ -31,7 +31,7 @@ void main() {
 
   group('choices', () {
     test('the apps that make sense as one tap: the ride apps first, nothing behind the passcode or built in', () {
-      expect([for (final a in shortcutChoices) a.id], ['android-auto', 'carplay', 'maps', 'browser', 'newpipe']);
+      expect([for (final a in shortcutChoices) a.id], ['android-auto', 'carplay', 'maps', 'brave', 'browser', 'newpipe', 'weather', 'localsend']);
       for (final a in shortcutChoices) {
         expect(a.passcode || a.systemApp || a.hiddenUnlessInstalled || a.comingSoon, isFalse, reason: a.id);
       }

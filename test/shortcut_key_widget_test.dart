@@ -227,10 +227,10 @@ void main() {
       await tester.ensureVisible(k('shortcut-key-choice'));
       await settle(tester);
       Finder chip(String text) => find.descendant(of: k('shortcut-key-choice'), matching: find.text(text));
-      for (final t in ['Android Auto (not installed)', 'CarPlay (not installed)', 'Maps', 'Browser (not installed)', 'NewPipe (not installed)', 'None']) {
+      for (final t in ['Android Auto, not installed', 'CarPlay, not installed', 'Maps', 'Browser (Brave), not installed', 'Browser (DuckDuckGo), not installed', 'NewPipe, not installed', 'None']) {
         expect(chip(t), findsOneWidget, reason: t);
       }
-      await tester.tap(chip('CarPlay (not installed)'));
+      await tester.tap(chip('CarPlay, not installed'));
       await settle(tester);
       expect(c.read(shortcutChoiceProvider), 'carplay');
       expect(c.read(shortcutAppProvider)?.id, 'carplay');

@@ -23,10 +23,9 @@ void main() {
     expect(compareVersions('0.4.0-beta.2', '0.4.0-beta.1'), greaterThan(0));
     expect(compareVersions('0.4.0-alpha.3', '0.4.0-beta.1'), lessThan(0));
     expect(compareVersions('0.4.1-beta.1', '0.4.0'), greaterThan(0));
-    expect(notesFor('0.4.0-beta.1')?.version, '0.4.0-beta.1');
-    expect(notesFor('0.4.0-beta.2')?.version, '0.4.0-beta.1');
-    expect(compareVersions(notesFor('0.4.0')!.version, '0.4.0-beta.1'), greaterThanOrEqualTo(0));
-    expect(notesFor('0.4.0-alpha.1'), isNull, reason: 'notes for a later beta are not shown on an earlier build');
+    expect(notesFor('0.4.0')?.version, '0.4.0');
+    expect(notesFor('0.4.1-beta.1')?.version, '0.4.0', reason: 'a later beta keeps the newest notes until it has its own');
+    expect(notesFor('0.4.0-beta.2'), isNull, reason: 'notes for the stable are not shown on a beta before it');
   });
 
   test('each list is short enough for a 7-inch screen', () {
@@ -46,7 +45,7 @@ void main() {
         expect(n.text, isNot(matches(RegExp(r'^(New|Improved|Fixed)\b', caseSensitive: false))), reason: n.text);
       }
     }
-    final kinds = {for (final n in releaseNotes['0.4.0-beta.1']!.items) n.id: n.kind};
+    final kinds = {for (final n in releaseNotes['0.4.0']!.items) n.id: n.kind};
     expect(kinds, {
       'themes': NoteKind.added,
       'trip': NoteKind.improved,
@@ -61,10 +60,10 @@ void main() {
 
   // A MoveOS 4 scooter has no DIY mode: the line, and its Show me, would lead nowhere.
   test('the My Mode line names DIY mode and is only for a scooter that has it', () {
-    final n = releaseNotes['0.4.0-beta.1']!.items.singleWhere((n) => n.id == 'my-mode');
+    final n = releaseNotes['0.4.0']!.items.singleWhere((n) => n.id == 'my-mode');
     expect(n.needs, NoteNeed.customRide);
     expect(n.text, contains('DIY'));
     expect(n.showMe, ShowMe.settingsRiding);
-    expect([for (final n in releaseNotes['0.4.0-beta.1']!.items) if (n.needs != null) n.id], ['my-mode']);
+    expect([for (final n in releaseNotes['0.4.0']!.items) if (n.needs != null) n.id], ['my-mode']);
   });
 }
