@@ -58,4 +58,13 @@ void main() {
     });
     expect({for (final k in NoteKind.values) k.word}, {'NEW', 'IMPROVED', 'FIXED'});
   });
+
+  // A MoveOS 4 scooter has no DIY mode: the line, and its Show me, would lead nowhere.
+  test('the My Mode line names DIY mode and is only for a scooter that has it', () {
+    final n = releaseNotes['0.4.0-beta.1']!.items.singleWhere((n) => n.id == 'my-mode');
+    expect(n.needs, NoteNeed.customRide);
+    expect(n.text, contains('DIY'));
+    expect(n.showMe, ShowMe.settingsRiding);
+    expect([for (final n in releaseNotes['0.4.0-beta.1']!.items) if (n.needs != null) n.id], ['my-mode']);
+  });
 }

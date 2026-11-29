@@ -11,8 +11,14 @@ enum NoteKind {
   final String word;
 }
 
+/// What a line needs of the scooter: one that lacks it is not told.
+enum NoteNeed {
+  /// The rider's own ride mode, DIY or My Mode (MoveOS 5 and later).
+  customRide,
+}
+
 class ReleaseNote {
-  const ReleaseNote(this.id, this.text, {required this.kind, this.showMe, this.theme});
+  const ReleaseNote(this.id, this.text, {required this.kind, this.showMe, this.theme, this.needs});
 
   /// Logged with `whats_new.action`; stable across text edits.
   final String id;
@@ -22,6 +28,8 @@ class ReleaseNote {
 
   /// For [ShowMe.tryTheme]: the registered theme id.
   final String? theme;
+
+  final NoteNeed? needs;
 }
 
 class ReleaseNotes {
@@ -41,8 +49,8 @@ const releaseNotes = <String, ReleaseNotes>{
         kind: NoteKind.improved, showMe: ShowMe.tripPage),
     ReleaseNote('true-range', "True Range learns from the scooter's own range for each mode.",
         kind: NoteKind.improved, showMe: ShowMe.diagnosticsBattery),
-    ReleaseNote('my-mode', 'My Mode stays set, and the DIY ride mode can be set from OpenDash.',
-        kind: NoteKind.improved, showMe: ShowMe.settingsRiding),
+    ReleaseNote('my-mode', 'DIY mode (My Mode): switch it on, set power, top speed, throttle and regen; it stays set.',
+        kind: NoteKind.improved, showMe: ShowMe.settingsRiding, needs: NoteNeed.customRide),
     ReleaseNote('connectivity', 'Pull down from the top for quick controls; Wi-Fi shows its name; Gen 3 Bluetooth works.',
         kind: NoteKind.improved, showMe: ShowMe.settingsConnectivity),
     ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.',

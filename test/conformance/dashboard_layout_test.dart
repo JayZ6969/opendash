@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
+import 'package:opendash/models/release_notes.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
@@ -79,6 +81,8 @@ const regions = [
   'np-next',
   ...edgeStopRegions,
   ...whatsNewRegions,
+  // On the dash with nothing over it: held apart from all of it.
+  'whats-new-return',
 ];
 
 /// The edge panel's column at a stop (`HostChoices.shade` with the right
@@ -111,6 +115,7 @@ const whatsNewRegions = [
   'whats-new-dismiss',
   'whats-new-open',
   'whats-new-heading',
+  'whats-new-left',
   'whats-new-close',
   'whats-new-line-0',
   'whats-new-line-1',
@@ -132,6 +137,7 @@ const whatsNewTaps = {
   'whats-new-dismiss': (DashTouch.min, DashTouch.min),
   'whats-new-open': (DashTouch.min, DashTouch.min),
   'whats-new-close': (DashTouch.min, DashTouch.min),
+  'whats-new-return': (DashTouch.min, DashTouch.control),
   'whats-new-show-0': (DashTouch.min, DashTouch.control),
   'whats-new-show-1': (DashTouch.min, DashTouch.control),
   'whats-new-show-2': (DashTouch.min, DashTouch.control),
@@ -259,6 +265,7 @@ const apexRegions = [
   'settings-key',
   'dash-trunk',
   ...whatsNewRegions,
+  'whats-new-return',
 ];
 
 const apexTaps = {
@@ -427,6 +434,13 @@ double wcag(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
+void _visitTwo(Dash d) {
+  final notes = notesFor(appVersion)!;
+  for (final id in ['true-range', 'fixes']) {
+    d.container.read(whatsNewVisitProvider.notifier).add(notes, id);
+  }
+}
+
 Future<void> _page(Dash d, String dot) async {
   await d.settle();
   await d.tester.tap(find.byKey(ValueKey(dot)));
@@ -510,6 +524,16 @@ final scenes = <String, Scene>{
   "what's new list": (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
     d.container.read(whatsNewListProvider.notifier).open(via: 'about');
+  },
+  "what's new list, two lines seen": (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    _visitTwo(d);
+    d.container.read(whatsNewListProvider.notifier).open(via: 'about');
+  },
+  // After a Show me, on the dash at a stop.
+  "the way back to what's new": (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    _visitTwo(d);
   },
   'control panel open under an alert, every tell-tale lit, turning': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
@@ -933,7 +957,7 @@ void main() {
   group("what's new, every Classic palette", () {
     for (final spec in classicTheme.palettes) {
       for (final profile in profiles) {
-        for (final name in ["what's new card after an update", "what's new list"]) {
+        for (final name in ["what's new card after an update", "what's new list", "what's new list, two lines seen", "the way back to what's new"]) {
           testWidgets('classic: $name at ${profile.name} on ${spec.id}', (tester) async {
             final d = await Dash.boot(tester, profile, theme: classicTheme);
             d.container.read(themeProvider.notifier).setTheme(spec.palette);
@@ -943,11 +967,11 @@ void main() {
             await tester.pump(const Duration(seconds: 2));
             await d.settle();
             expect(tester.takeException(), isNull);
-            final shown = whatsNewRegions.where((r) => d.rect(r) != null);
+            final shown = [...whatsNewRegions, 'whats-new-return'].where((r) => d.rect(r) != null);
             expect(shown, isNotEmpty);
             expect(d.overlaps(shown), isEmpty);
             expect(d.offCanvas(shown), isEmpty);
-            for (final id in ['whats-new-card', 'whats-new-list']) {
+            for (final id in ['whats-new-card', 'whats-new-list', 'whats-new-return']) {
               for (final e in find.byKey(ValueKey(id)).evaluate()) {
                 final small = [
                   for (final t in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())
@@ -1006,6 +1030,11 @@ void main() {
           final picker = d.container.read(modePickerOpenProvider);
           final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
           if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
+          if (name == "the way back to what's new") expect(d.rect('whats-new-return'), isNotNull);
+          if (name == "what's new list, two lines seen") {
+            expect(d.rect('whats-new-left'), isNotNull);
+            expect(find.text('Seen'), findsNWidgets(2));
+          }
           // The shade at a stop lies over the cluster on purpose.
           final shade = d.rect('quick-shade') != null;
           if (name.startsWith('quick shade')) expect(d.rect(name.contains('move') ? 'quick-shade-strip' : 'quick-shade'), isNotNull);

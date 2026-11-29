@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/release_notes.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/active_theme.dart';
-import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart';
 import '../../theme/colors.dart';
@@ -48,7 +47,7 @@ Widget _tag(DashTheme p, Key key, String word, Color fill, {double minWidth = 0}
 
 /// A key: the primary one filled with [accent], a Show me outlined in it.
 Widget _button(DashTheme p, Color accent, String id, String label, VoidCallback onTap,
-        {bool primary = false, bool outlined = false, double height = DashTouch.min}) =>
+        {bool primary = false, bool outlined = false, double height = DashTouch.min, IconData? icon}) =>
     GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
@@ -66,12 +65,19 @@ Widget _button(DashTheme p, Color accent, String id, String label, VoidCallback 
           borderRadius: BorderRadius.circular(DashRadius.card),
           border: outlined ? Border.all(color: accent, width: 2) : null,
         ),
-        child: Text(label, style: DashText.value(height < DashTouch.min ? 20 : 24, color: primary ? textOn(p, accent) : p.bone)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 24, color: p.bone), const SizedBox(width: 8)],
+            Text(label, style: DashText.value(height < DashTouch.min ? 20 : 24, color: primary ? textOn(p, accent) : p.bone)),
+          ],
+        ),
       ),
     );
 
-/// An update's notes: a card at a stop on the dash, and the list it opens
-/// (also opened from Settings → About).
+/// An update's notes: a card at a stop on the dash, the list it opens
+/// (also opened from Settings → About), and the way back to the list after
+/// a Show me.
 class WhatsNewOverlay extends ConsumerWidget {
   const WhatsNewOverlay({super.key});
 
@@ -79,6 +85,7 @@ class WhatsNewOverlay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(whatsNewListProvider);
     if (open != null) return _List(open);
+    if (ref.watch(whatsNewReturnProvider) case final visit?) return _Return(visit.notes);
     final card = ref.watch(whatsNewCardProvider);
     if (card == null) return const SizedBox.shrink();
     return _Card(card);
@@ -108,7 +115,7 @@ class _CardState extends ConsumerState<_Card> {
     final notes = ref.watch(whatsNewPendingProvider);
     if (notes == null) return const SizedBox.shrink();
     final accent = ref.watch(modeAccentProvider);
-    final lines = linesFor(notes, ref.watch(themeOfferProvider));
+    final lines = ref.watch(whatsNewLinesProvider(notes));
     return Positioned(
       left: 200,
       right: 200,
@@ -160,6 +167,34 @@ class _CardState extends ConsumerState<_Card> {
   }
 }
 
+/// "Back to What's new": one key at the top of the dash, where the
+/// calm-stop cards come up, so it is in one place on every theme: over the
+/// top of Classic's dial, above Apex's speed (held apart from it in
+/// `test/conformance`). It stays at each calm stop until the list is closed.
+class _Return extends ConsumerWidget {
+  const _Return(this.notes);
+  final ReleaseNotes notes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final accent = ref.watch(modeAccentProvider);
+    final left = ref.watch(whatsNewLeftProvider(notes));
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: 124,
+      child: Center(
+        child: IntrinsicWidth(
+          child: _button(p, accent, 'whats-new-return', left > 0 ? "Back to What's new · $left left" : "Back to What's new",
+              ref.read(whatsNewListProvider.notifier).reopen,
+              outlined: true, height: DashTouch.control),
+        ),
+      ),
+    );
+  }
+}
+
 class _List extends ConsumerWidget {
   const _List(this.notes);
   final ReleaseNotes notes;
@@ -169,9 +204,11 @@ class _List extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final accent = ref.watch(modeAccentProvider);
     final list = ref.read(whatsNewListProvider.notifier);
-    final lines = linesFor(notes, ref.watch(themeOfferProvider));
+    final lines = ref.watch(whatsNewLinesProvider(notes));
     final kept = ref.watch(storedThemeIdProvider);
     final skin = ref.watch(activeSkinProvider).id;
+    final visited = ref.watch(whatsNewVisitProvider)?.of(notes) ?? const <String>{};
+    final left = ref.watch(whatsNewLeftProvider(notes));
     return Positioned.fill(
       child: GestureDetector(
         // Taps outside the card are swallowed, not taken as a close.
@@ -200,6 +237,11 @@ class _List extends ConsumerWidget {
                         child: Text("What's new in ${notes.version}",
                             key: const ValueKey('whats-new-heading'), style: DashText.value(30, color: p.bone)),
                       ),
+                      if (visited.isNotEmpty) ...[
+                        Text(left > 0 ? '$left left' : 'All seen',
+                            key: const ValueKey('whats-new-left'), style: DashText.caption(22, color: p.ash)),
+                        const SizedBox(width: 24),
+                      ],
                       _button(p, accent, 'whats-new-close', 'Close', list.close, primary: true),
                     ],
                   ),
@@ -223,7 +265,12 @@ class _List extends ConsumerWidget {
                                     ),
                                     if (showMeLabel(n, kept: kept, skin: skin) case final label?) ...[
                                       const SizedBox(width: 16),
-                                      _button(p, accent, 'whats-new-show-$i', label, () => list.act(n), outlined: true, height: DashTouch.control),
+                                      // Opened already: a tick and a word, not a colour; it still goes there again.
+                                      if (visited.contains(n.id))
+                                        _button(p, accent, 'whats-new-show-$i', 'Seen', () => list.act(n),
+                                            height: DashTouch.control, icon: Icons.check_rounded)
+                                      else
+                                        _button(p, accent, 'whats-new-show-$i', label, () => list.act(n), outlined: true, height: DashTouch.control),
                                     ],
                                   ],
                                 ),

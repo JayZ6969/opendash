@@ -52,6 +52,14 @@ class ScooterCapabilities {
   /// Regen modes other than the default.
   bool get regenModes => fitted('regen') && sends(HhmisCmd.regenSettingsUpdate);
 
+  /// The rider's own ride mode (DIY, My Mode): software whose profile has
+  /// its command (MoveOS 5 and later) and lists it.
+  bool get customRide {
+    if (software == null) return true;
+    final cmd = StockProfile.of(software).customRideCommand;
+    return cmd != null && sends(cmd);
+  }
+
   /// The software has the low-speed "park assist" vehicle state (MoveOS 5).
   bool get parkAssist => software?.states.contains('PARK_ASSIST') ?? false;
 
