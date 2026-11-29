@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/version_text.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
+import '../../state/apps_state.dart';
 import '../../state/firmware_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
@@ -272,6 +273,7 @@ class FirmwareAckPage extends ConsumerWidget {
     final fw = ref.watch(firmwareProvider);
     final n = ref.read(firmwareProvider.notifier);
     final headUnit = ref.watch(vehicleProvider.select((v) => v.huVersion));
+    final stockMissing = ref.watch(stockMissingProvider);
     final body = DashText.caption(18, color: DashColors.bone);
     return Column(
       key: const ValueKey('fw-ack'),
@@ -307,6 +309,10 @@ class FirmwareAckPage extends ConsumerWidget {
             child: Text(FirmwareAck.blockOn, style: body),
           ),
         ],
+        if (stockMissing != null) ...[
+          const SizedBox(height: 6),
+          Text(StockMissing.text(stockMissing), key: const ValueKey('fw-ack-stock-missing'), style: body),
+        ],
         const SizedBox(height: 16),
         Row(
           children: [
@@ -319,7 +325,7 @@ class FirmwareAckPage extends ConsumerWidget {
               },
             ),
             const SizedBox(width: 12),
-            if (!fw.ackBlocked)
+            if (!fw.ackBlocked && stockMissing == null)
               PrimaryButton(
                 FirmwareAck.open,
                 key: const ValueKey('fw-ack-open'),

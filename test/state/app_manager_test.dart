@@ -20,8 +20,14 @@ void main() {
   late ProviderContainer c;
   late MockPlatformService mockPlatform;
 
-  void setUp_() {
+  /// [launchable]: the apps these tests open are installed.
+  void setUp_({bool launchable = false}) {
     mockPlatform = MockPlatformService();
+    if (launchable) {
+      for (final a in appCatalog.where((a) => a.downloadable)) {
+        mockPlatform.setInstalled(a.package);
+      }
+    }
     c = ProviderContainer(
       overrides: [platformServiceProvider.overrideWithValue(mockPlatform)],
     );
@@ -361,7 +367,7 @@ void main() {
 
       test('opening an app hands it to the island, not the pill; coming back clears it', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           final n = c.read(appManagerProvider.notifier);
           n.launch(autoApp);
           async.flushMicrotasks();
@@ -375,7 +381,7 @@ void main() {
 
       test('no overlay permission: asks for it first, opens the app on return', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           mockPlatform.overlayAllowed = false;
           final n = c.read(appManagerProvider.notifier);
           n.launch(autoApp);
@@ -392,7 +398,7 @@ void main() {
 
       test('still refused on return: the app stays closed', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           mockPlatform.overlayAllowed = false;
           final n = c.read(appManagerProvider.notifier);
           n.launch(autoApp);
@@ -405,7 +411,7 @@ void main() {
 
       test('Android Settings needs the passcode', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           c.listen(passcodeGateProvider, (_, _) {});
           c.read(appManagerProvider.notifier).launch(settingsApp);
           async.flushMicrotasks();
@@ -421,7 +427,7 @@ void main() {
 
       test('a red alert brings the dashboard back from Android Auto, once per alert, and offers the way back', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           final n = c.read(appManagerProvider.notifier);
           final v = c.read(vehicleProvider.notifier);
           c.listen(projectionResumeProvider, (_, _) {});
@@ -452,7 +458,7 @@ void main() {
 
       test('the way back clears when the ride is over', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           c.listen(projectionResumeProvider, (_, _) {});
           final v = c.read(vehicleProvider.notifier);
           v.setVehicleState(VehicleState.riding);
@@ -466,7 +472,7 @@ void main() {
 
       test('moving off brings the dashboard back, except from phone projection', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           c.listen(passcodeGateProvider, (_, _) {});
           final n = c.read(appManagerProvider.notifier);
           final v = c.read(vehicleProvider.notifier);
@@ -510,7 +516,7 @@ void main() {
 
       test('it opens on the move and the log says it stays; any other app is refused there', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           AnalyticsLogger.instance.resetForTest();
           final n = c.read(appManagerProvider.notifier);
           final v = c.read(vehicleProvider.notifier);
@@ -532,7 +538,7 @@ void main() {
 
       test('the log says an app that is not for the ride will be brought back', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           AnalyticsLogger.instance.resetForTest();
           c.read(appManagerProvider.notifier).launch(browser);
           async.flushMicrotasks();
@@ -542,7 +548,7 @@ void main() {
 
       test('"Back to Maps" reopens it while moving', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           final n = c.read(appManagerProvider.notifier);
           final v = c.read(vehicleProvider.notifier);
           c.listen(projectionResumeProvider, (_, _) {});
@@ -567,7 +573,7 @@ void main() {
 
       test('a red alert brings the dashboard back from Maps as from Android Auto, once per alert', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           final n = c.read(appManagerProvider.notifier);
           final v = c.read(vehicleProvider.notifier);
           c.listen(projectionResumeProvider, (_, _) {});
@@ -596,7 +602,7 @@ void main() {
 
       test('parking keeps the way back to Maps, where it ends the one to phone projection', () {
         fakeAsync((async) {
-          setUp_();
+          setUp_(launchable: true);
           c.listen(projectionResumeProvider, (_, _) {});
           final v = c.read(vehicleProvider.notifier);
           v.setVehicleState(VehicleState.riding);
@@ -806,7 +812,7 @@ void main() {
 
     test('mock launch shows placeholder and closes launcher', () {
       fakeAsync((async) {
-        setUp_();
+        setUp_(launchable: true);
         c.read(appLauncherOpenProvider.notifier).open();
         expect(c.read(appLauncherOpenProvider), isTrue);
         c.read(appManagerProvider.notifier).launch(autoApp);

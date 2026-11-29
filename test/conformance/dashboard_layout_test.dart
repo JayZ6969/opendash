@@ -384,6 +384,7 @@ final scenes = <String, Scene>{
     d.vehicle.setVehicleState(VehicleState.ready);
     d.vehicle.setSpeed(0);
   },
+
   'ready with My Mode': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
     d.vehicle.setCustomRideSetUp(true);

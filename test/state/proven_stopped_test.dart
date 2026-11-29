@@ -86,7 +86,7 @@ void main() {
   void live(void Function(FakeAsync async, ProviderContainer c, _Live v) body, {bool connected = true}) {
     fakeAsync((async) {
       final v = _Live(connected: connected);
-      final platform = MockPlatformService();
+      final platform = MockPlatformService()..setInstalled('com.andrerinas.headunitrevived');
       final c = ProviderContainer(overrides: [
         vehicleProvider.overrideWith(() => v),
         platformServiceProvider.overrideWithValue(platform),

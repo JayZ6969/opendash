@@ -712,32 +712,44 @@ class _LabelKey extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final (locked, trunkKnown, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkStateKnown, v.trunkOpen && v.trunkStateKnown)));
-    // Maps is not phone projection: moving off returns to the dash, so it
-    // opens only at a stop. Settings waits for a stop as the strip's gear
+    final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+    // Known before the tap: not installed, the key is the way to get it.
+    final mapsThere = kind == _KeyKind.maps && ref.watch(appManagerProvider.select((m) => m[maps.id]?.present ?? false));
+    // Maps follows the catalog (`usableWhileRiding`: it stays up on the
+    // move, as Classic's entry does); getting it waits for a stop, as
+    // installs do. Settings waits for a stop as the strip's gear
     // does (Settings refuses on the move itself). The trunk never on the
     // move, and only once the latch is known (the command is refused on the
     // move in core as well).
     final (enabled, refusal) = switch (kind) {
-      _KeyKind.maps => (!riding && !locked, 'Maps opens when the scooter is stopped'),
+      _KeyKind.maps when mapsThere => (!locked && (maps.usableWhileRiding || !riding), 'Maps opens when the scooter is stopped'),
+      _KeyKind.maps => (!riding && !locked, "${maps.name} isn't installed. Get it from Apps when stopped"),
       // Settings is no rider's business on the move: the key goes inert and
       // dim, with no toast to read (Classic's gear is not there at all).
       _KeyKind.settings => (!riding && !locked, null),
       _KeyKind.trunk => (!riding && trunkKnown, riding ? 'The trunk opens when the scooter is stopped' : null),
     };
-    final shown = kind == _KeyKind.trunk && trunkOpen ? 'OPEN' : label;
+    final shown = kind == _KeyKind.trunk && trunkOpen
+        ? 'OPEN'
+        : kind == _KeyKind.maps && !mapsThere
+            ? 'GET $label'
+            : label;
+    final glyph = kind == _KeyKind.maps && !mapsThere ? Icons.download_rounded : icon;
     final fg = style.foreground ?? p.bone;
     return GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        uiTap(id, {'allowed': enabled});
+        uiTap(id, {'allowed': enabled, if (kind == _KeyKind.maps) 'installed': mapsThere});
         if (!enabled) {
           if (refusal != null) ref.read(toastProvider.notifier).show(refusal);
           return;
         }
         switch (kind) {
+          case _KeyKind.maps when mapsThere:
+            ref.read(appManagerProvider.notifier).launch(maps);
           case _KeyKind.maps:
-            ref.read(appManagerProvider.notifier).launch(appCatalog.firstWhere((a) => a.id == 'maps'));
+            ref.read(appManagerProvider.notifier).offerInstall(maps, from: 'maps_key');
           case _KeyKind.settings:
             ref.read(settingsScreenOpenProvider.notifier).open();
           case _KeyKind.trunk:
@@ -759,7 +771,7 @@ class _LabelKey extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 28, color: fg), const SizedBox(width: 8)],
+              if (glyph != null) ...[Icon(glyph, size: 28, color: fg), const SizedBox(width: 8)],
               Flexible(
                 child: Text(
                 shown,

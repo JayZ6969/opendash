@@ -72,7 +72,7 @@ void main() {
   void live(void Function(FakeAsync async, ProviderContainer c, _Live v, MockPlatformService platform) body) {
     fakeAsync((async) {
       final v = _Live();
-      final platform = MockPlatformService();
+      final platform = MockPlatformService()..setInstalled('com.andrerinas.headunitrevived');
       final c = ProviderContainer(overrides: [
         vehicleProvider.overrideWith(() => v),
         platformServiceProvider.overrideWithValue(platform),
@@ -359,7 +359,7 @@ void main() {
         AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
         final events = StreamController<dynamic>();
         final calls = <String>[];
-        final platform = MockPlatformService();
+        final platform = MockPlatformService()..setInstalled('com.andrerinas.headunitrevived');
         final c = ProviderContainer(overrides: [
           vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), 
                 events: events.stream,

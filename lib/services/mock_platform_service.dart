@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../constants.dart';
 import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'platform_service.dart';
@@ -21,6 +22,16 @@ class MockPlatformService implements PlatformService {
 
   @override
   bool isInstalled(String packageName) => _installed.contains(packageName);
+
+  /// What [appState] answers for a package, over what [isInstalled] says.
+  /// The stock dashboard is there unless a test takes it away, as it is on
+  /// every scooter that has not had it removed.
+  final appStates = <String, String>{};
+
+  @override
+  Future<String> appState(String packageName) async =>
+      appStates[packageName] ??
+      (packageName == stockDashboardPackage || _installed.contains(packageName) ? 'ok' : 'uninstalled');
 
   @override
   Future<bool> launchApp(String packageName) async {

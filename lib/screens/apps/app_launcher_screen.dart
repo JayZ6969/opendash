@@ -107,6 +107,9 @@ class _BodyState extends ConsumerState<_Body> {
     final theme = ref.watch(uiThemeProvider);
     final statuses = ref.watch(appManagerProvider);
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    // Removed or turned off on this scooter: no tile that cannot open.
+    final stockGone = ref.watch(stockMissingProvider) != null;
+    final focus = ref.watch(appsFocusProvider);
 
     return GestureDetector(
       // A flick down puts the drawer away; taps on the tiles are not taken.
@@ -146,10 +149,12 @@ class _BodyState extends ConsumerState<_Body> {
                 spacing: 24,
                 runSpacing: 24,
                 children: [
-                  for (final app in appCatalog.where((a) => a.shownWith(statuses[a.id])))
+                  for (final app in appCatalog.where((a) =>
+                      a.shownWith(statuses[a.id]) && !(stockGone && a.id == CatalogApp.stockDashboardId)))
                     _AppCard(
                       key: ValueKey('app-${app.id}'),
                       app: app,
+                      focused: focus == app.id,
                       status: statuses[app.id] ?? AppStatus.notInstalled,
                       // Already downloaded and checked: nothing left to
                       // ask before the installer, which asks itself.
@@ -277,8 +282,11 @@ class _AppCard extends ConsumerStatefulWidget {
     this.onUpdate,
     this.onCancel,
     this.newerVersion,
+    this.focused = false,
   });
 
+  /// The tile Apps was opened on from the dashboard ("GET MAPS").
+  final bool focused;
   final CatalogApp app;
   final AppStatus status;
   final VoidCallback? onInstall;
@@ -328,6 +336,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
         scale: _down ? 0.97 : 1,
         duration: DashMotion.fast,
         child: AnimatedContainer(
+          key: widget.focused ? ValueKey('app-focus-${app.id}') : null,
           duration: DashMotion.fast,
           width: 220,
           height: 260,
@@ -335,8 +344,8 @@ class _AppCardState extends ConsumerState<_AppCard> {
             color: theme.inkLift,
             borderRadius: BorderRadius.circular(SettingsLook.of(context).radius ?? DashRadius.card),
             border: Border.all(
-              color: _down ? theme.bone.withValues(alpha: 0.3) : theme.slate,
-              width: 1.5,
+              color: widget.focused ? theme.bone : _down ? theme.bone.withValues(alpha: 0.3) : theme.slate,
+              width: widget.focused ? 3 : 1.5,
             ),
           ),
           // Icon and name from the top, the button from the bottom, so both

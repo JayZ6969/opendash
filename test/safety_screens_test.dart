@@ -390,7 +390,7 @@ void main() {
     late MockPlatformService platform;
 
     void start() {
-      platform = MockPlatformService();
+      platform = MockPlatformService()..setInstalled('com.andrerinas.headunitrevived');
       c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
       for (final p in [sessionProvider, toastProvider, appManagerProvider, mockAppProvider, safetyScreenProvider]) {
         c.listen(p, (_, _) {});

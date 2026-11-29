@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/screens/diagnostics/battery_tab.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/error_state.dart';
+import 'package:flutter/services.dart';
+import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -38,7 +41,41 @@ final screens = <String, Future<void> Function(Dash d)>{
   },
   'Charging': (d) async => d.vehicle.setCharging(true),
   'Locked': (d) async => d.vehicle.setLocked(true),
+  // The stock dashboard removed or turned off: the reason where its button was.
+  'Locked, unreachable, stock dashboard off': (d) async {
+    await _stockOff(d);
+    d.vehicle
+      ..setConnected(false)
+      ..setLocked(true);
+  },
+  'Safe Mode, stock dashboard off': (d) async {
+    await _stockOff(d);
+    d.container.read(crashRecoveryProvider.notifier).enterSafeMode();
+  },
+  'Error card, stock dashboard off': (d) async {
+    await _stockOff(d);
+    d.container.read(appErrorProvider.notifier).report(Exception('boom'));
+  },
+  'Settings, Developer, stock dashboard off': (d) async {
+    await _stockOff(d);
+    d.container.read(settingsScreenOpenProvider.notifier).open();
+    await d.settle();
+    d.container.read(settingsSectionProvider.notifier).set(SettingsSection.developer);
+  },
+  'Apps on its Maps tile': (d) async =>
+      d.container.read(appManagerProvider.notifier).offerInstall(appCatalog.firstWhere((a) => a.id == 'maps'), from: 'test'),
 };
+
+/// The platform channel answers that the stock dashboard is disabled (the
+/// tests run as Android, on the real channel).
+Future<void> _stockOff(Dash d) async {
+  const channel = MethodChannel('in.abhijithvijayan.opendash.platform');
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'appState' ? 'disabled' : null);
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  await d.container.read(stockMissingProvider.notifier).check();
+  expect(d.container.read(stockMissingProvider), 'disabled');
+}
 
 void main() {
   setUpAll(loadDashFonts);

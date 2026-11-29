@@ -33,6 +33,12 @@ abstract class PlatformService {
   // The reads Android answers at once are plain calls, not Futures: on
   // the scooter they go to Kotlin directly (pigeons/platform_reads.dart).
   bool isInstalled(String packageName);
+
+  /// Whether [packageName] can be opened: `ok`, or why not: `uninstalled`
+  /// (for this user too), `disabled` (`pm disable-user`, Android Settings)
+  /// or `no_launcher` (nothing in it to start). A package that is disabled
+  /// still answers [isInstalled].
+  Future<String> appState(String packageName);
   Future<bool> launchApp(String packageName);
 
   /// The system "default home app" chooser, so switching launchers is an

@@ -108,10 +108,11 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
 
   /// The stock dashboard opens through the apps-grid
   /// shell so the rider gets the return pill and OpenDash tracks the
-  /// outside app. The install-check happens first (so a missing stock
-  /// toasts "Stock dashboard not installed"); only a successful launch
+  /// outside app. Removed or turned off on this scooter, it is not tried
+  /// and the rider is told why (`stockRefused`); only a successful launch
   /// enters the apps-grid shell.
   Future<void> launchStockApp() async {
+    if (await stockRefused(ref, 'recovery')) return;
     final ok = await launchPackage(ref, stockPackage, missing: 'Stock dashboard not installed');
     if (ok) {
       RecoveryService.stockLaunches++;

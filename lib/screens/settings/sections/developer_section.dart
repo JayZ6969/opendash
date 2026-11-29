@@ -7,6 +7,7 @@ import '../../../services/analytics_logger.dart';
 import '../../../state/raw_recording_state.dart';
 import '../../../state/bus_log_state.dart';
 import '../../../state/analytics_settings.dart';
+import '../../../state/apps_state.dart';
 import '../../../state/connection_check.dart';
 import '../../../state/recovery_panel.dart';
 import '../../../state/riding_lockout.dart';
@@ -148,6 +149,10 @@ class _RecoveryPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final riding = ref.watch(ridingLockoutProvider);
     final panel = ref.read(recoveryPanelProvider.notifier);
+    // Removed or turned off on this scooter: nothing to open or restart.
+    // Stopping it stays: a no-op that does no harm.
+    final stockMissing = ref.watch(stockMissingProvider);
+    final stockReason = stockMissing == null ? null : StockMissing.text(stockMissing);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -171,9 +176,9 @@ class _RecoveryPanel extends ConsumerWidget {
         _RecoveryCard(
           id: 'restart-stock',
           title: 'Restart stock dashboard',
-          caption: 'Stops the Ola dashboard and starts it again, for when it comes up white or frozen.',
+          caption: stockReason ?? 'Stops the Ola dashboard and starts it again, for when it comes up white or frozen.',
           action: 'Restart',
-          enabled: !riding,
+          enabled: !riding && stockReason == null,
           onTap: panel.askRestartStock,
         ),
         _RecoveryCard(
@@ -187,9 +192,9 @@ class _RecoveryPanel extends ConsumerWidget {
         _RecoveryCard(
           id: 'open-stock',
           title: 'Open stock dashboard',
-          caption: 'Come back with "← OpenDash" at the top of the screen, or stock Settings → Reboot Scooter.',
+          caption: stockReason ?? 'Come back with "← OpenDash" at the top of the screen, or stock Settings → Reboot Scooter.',
           action: 'Open',
-          enabled: !riding,
+          enabled: !riding && stockReason == null,
           onTap: panel.openStock,
         ),
         const SizedBox(height: 4),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
+import '../../state/apps_state.dart';
 import '../../state/firmware_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -61,23 +62,26 @@ class FirmwareChangeDialog extends ConsumerWidget {
     final change = ref.watch(firmwareChangeNoticeProvider);
     if (change == null) return const SizedBox.shrink();
     final n = ref.read(firmwareProvider.notifier);
+    final stock = ref.watch(stockMissingProvider) == null;
     return Positioned.fill(
       key: const ValueKey('fw-changed'),
       child: ConfirmCard(
         width: 620,
         title: 'The scooter\'s software changed',
         body:
-            'The scooter\'s software changed from ${change.from} to ${change.to}. OpenDash has not been checked against it. If anything looks wrong, use the stock dashboard and check for an OpenDash update.',
+            'The scooter\'s software changed from ${change.from} to ${change.to}. OpenDash has not been checked against it. If anything looks wrong, ${stock ? 'use the stock dashboard and ' : ''}check for an OpenDash update.',
         primaryLabel: 'Keep using OpenDash',
         onPrimary: () {
           uiTap('fw-changed-keep');
           n.answerChange(stock: false);
         },
-        secondaryLabel: 'Open the stock dashboard',
-        onSecondary: () {
-          uiTap('fw-changed-stock');
-          n.answerChange(stock: true);
-        },
+        secondaryLabel: stock ? 'Open the stock dashboard' : null,
+        onSecondary: stock
+            ? () {
+                uiTap('fw-changed-stock');
+                n.answerChange(stock: true);
+              }
+            : null,
       ),
     );
   }
