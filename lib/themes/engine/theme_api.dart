@@ -125,6 +125,7 @@ class ImageBackground extends BackgroundSpec {
 /// here is built; an option no theme needs yet is not declared.
 class HostChoices {
   const HostChoices({
+    this.statusStrip = StripEdge.top,
     this.quickControls = QuickControlsPull.rightEdge,
     this.appsEntry = const {AppsEntry.swipeUp},
     this.telltales = TelltaleAnchor.belowStatus,
@@ -132,6 +133,7 @@ class HostChoices {
     this.lock = const LockStyle(),
   });
 
+  final StripEdge statusStrip;
   final QuickControlsPull quickControls;
   final Set<AppsEntry> appsEntry;
   final TelltaleAnchor telltales;
@@ -145,17 +147,40 @@ class HostChoices {
         // be covered while it is open, and a tell-tale is never covered.
         if (quickControls == QuickControlsPull.topPull && telltales == TelltaleAnchor.belowStatus)
           'quick controls pulled from the top would cover the tell-tales under the status strip',
+        // Nothing to pull from at the top, and the top corners are the turn
+        // signals'; a pull up from the bottom strip would fight the swipe
+        // into Apps that starts there.
+        if (statusStrip == StripEdge.bottom && quickControls != QuickControlsPull.rightEdge)
+          'quick controls pulled from the top need the status strip at the top',
+        if (statusStrip == StripEdge.bottom && telltales == TelltaleAnchor.inStatus)
+          'tell-tales in a bottom strip would sit at the edge furthest from the road',
       ];
 
   /// What a rider who knew [before] has to find again: the entries that moved.
   List<HostChange> changesFrom(HostChoices before) => [
+        if (statusStrip != before.statusStrip) HostChange.statusStrip,
         if (quickControls != before.quickControls) HostChange.quickControls,
         if (!setEquals(appsEntry, before.appsEntry)) HostChange.appsEntry,
         if (nav != before.nav) HostChange.nav,
       ];
 }
 
-enum HostChange { quickControls, appsEntry, nav }
+enum HostChange { statusStrip, quickControls, appsEntry, nav }
+
+/// Which edge of the dashboard core's 72 px status strip lies along (clock
+/// or tell-tales, connectivity, Apps and Settings on its right, vehicle
+/// warnings on its left). The dashboard only: charging, the lock screen and
+/// every full-screen page keep core's own layout, strip at the top.
+enum StripEdge {
+  top,
+
+  /// Along the bottom edge. The top 72 px stay core's: the turn signals in
+  /// the corners and the tell-tales from the left, where the rider looks.
+  /// The cluster lives between the two; the nav bar and the toast lane sit
+  /// right above the strip, the alert banner and call bar under the top
+  /// band as before. A swipe up into Apps starts on the strip itself.
+  bottom,
+}
 
 /// Where the quick controls (hazard, beam, brightness, settings, restart)
 /// are pulled from.
@@ -166,6 +191,11 @@ enum QuickControlsPull {
   /// A pull down from the status strip; the panel drops as a band over the
   /// top of the screen, clear of the middle.
   topPull,
+
+  /// A pull down on the right half of the status strip; the right edge's
+  /// panel drops right under the strip, clear of the right turn-signal
+  /// corner, and leaves the tell-tales on the left in view.
+  topRightPull,
 }
 
 enum AppsEntry {
@@ -228,8 +258,9 @@ abstract class ClusterKit {
   Widget nav(Widget Function(BuildContext, NavView) builder);
   Widget media(Widget Function(BuildContext, MediaView) builder);
 
-  /// How far core's alert banner and call bar reach below the status strip
-  /// (0 when neither is up). They are drawn above the cluster; a theme
+  /// How far core's alert banner and call bar reach below the top 72 px
+  /// (the status strip, or the turn-signal band over a bottom strip; 0 when
+  /// neither is up). They are drawn above the cluster; a theme
   /// moves or hides what would sit under them.
   Widget alertShift(Widget Function(BuildContext, double) builder);
 

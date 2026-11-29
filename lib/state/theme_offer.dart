@@ -135,8 +135,14 @@ class ThemeGuideNotifier extends Notifier<ThemeGuide?> {
 
 /// One line per moved entry, from where the theme puts it.
 String hintFor(HostChange c, HostChoices h) => switch (c) {
+      HostChange.statusStrip => switch (h.statusStrip) {
+          StripEdge.bottom =>
+            'Status bar: along the bottom edge, with the clock, Apps and Settings. Turn signals and tell-tales stay at the top.',
+          StripEdge.top => 'Status bar: back along the top edge.',
+        },
       HostChange.quickControls => switch (h.quickControls) {
           QuickControlsPull.topPull => 'Quick controls: pull down from the top bar.',
+          QuickControlsPull.topRightPull => 'Quick controls: pull down from the right half of the top bar.',
           QuickControlsPull.rightEdge => 'Quick controls: swipe in from the right edge, or tap its handle.',
         },
       HostChange.appsEntry => 'Apps: ${[

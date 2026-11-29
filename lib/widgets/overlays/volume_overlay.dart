@@ -6,6 +6,8 @@ import '../../providers/mock_provider.dart';
 import '../../state/media_state.dart';
 import '../../state/overlay_state.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/strip_edge.dart';
+import '../status_bar/status_bar.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
@@ -49,7 +51,8 @@ class VolumeOverlay extends ConsumerWidget {
         // trip strip (seen in Chrome).
         Positioned(
           left: onPage ? (1280 - popupWidth) / 2 : 1280 - (DashSpace.gutter + NowPlayingBar.controlsWidth + 12) - popupWidth,
-          top: 700,
+          // Above a status strip at the bottom edge, never over its keys.
+          top: ref.watch(stripAtBottomProvider) ? 700 - StatusBar.height : 700,
           child: AnimatedOpacity(
             opacity: open ? 1 : 0,
             duration: DashMotion.fast,

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/analytics_logger.dart';
 import '../../state/theme_trial.dart';
+import '../../state/strip_edge.dart';
 import '../../state/theme_state.dart';
+import '../status_bar/status_bar.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../themes/registry.dart';
@@ -44,7 +46,8 @@ class ThemeTrialBar extends ConsumerWidget {
     return Positioned(
       left: 160,
       right: 160,
-      bottom: 24,
+      // A theme on trial with its strip at the bottom shows the strip.
+      bottom: ref.watch(stripAtBottomProvider) ? 24 + StatusBar.height : 24,
       height: height,
       child: Container(
         key: const ValueKey('theme-trial-bar'),
