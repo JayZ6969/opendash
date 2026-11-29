@@ -63,11 +63,12 @@ void main() {
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0.3.9');
   });
 
-  testWidgets('a fresh install gets no card', (tester) async {
+  testWidgets('a fresh install gets no notes (nothing was updated), but the theme card', (tester) async {
     await prefs({});
     await boot(tester);
+    await tester.pump(const Duration(seconds: 1));
     expect(card, findsNothing);
-    expect(offerCard, findsNothing);
+    expect(offerCard, findsOneWidget);
   });
 
   testWidgets('a version already seen gets no card', (tester) async {
