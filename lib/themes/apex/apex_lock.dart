@@ -7,13 +7,14 @@ import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'apex_parts.dart';
+import 'apex_theme.dart';
 
 class ApexLockFace extends StatelessWidget {
   const ApexLockFace(this.kit, {super.key});
   final LockKit kit;
 
-  /// The orange of the slash and the tag, as the palette on screen has it.
-  static Color accentIn(DashPalette p) => p.sport;
+  /// Apex's own orange for the slash and the tag, never the SPORT accent.
+  static Color accentIn(DashPalette p) => ApexTheme.brandIn(p);
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +24,7 @@ class ApexLockFace extends StatelessWidget {
     return kit.view((context, v) {
       final fill = v.socSeen ? p.ash : levelColor(v.level, p, v.charge != null ? p.charging : p.bone);
       final lit = v.soc == null ? 0 : (v.soc! / 10).ceil().clamp(0, 10);
-      final rangeColor = v.limp ? p.critical : (v.rangeDim ? p.ash : p.bone);
+      final rangeColor = levelColor(v.rangeLevel, p, v.rangeDim ? p.ash : p.bone);
       final chargeColor = v.notCharging ? p.warning : p.charging;
       return Stack(
         children: [
@@ -75,7 +76,7 @@ class ApexLockFace extends StatelessWidget {
                   Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: ApexType.style(80, rangeColor)),
                   const SizedBox(width: 8),
                   Text('${v.unit} ${v.limp ? 'limp' : 'range'}'.toUpperCase(),
-                      key: const ValueKey('lock-range-caption'), style: ApexType.style(30, v.limp ? p.critical : p.ash, spacing: 2)),
+                      key: const ValueKey('lock-range-caption'), style: ApexType.style(30, levelColor(v.rangeLevel, p, p.ash), spacing: 2)),
                 ],
               ),
             ),

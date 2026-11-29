@@ -36,7 +36,8 @@ void main() {
     v().setCharging(true);
     await settle(tester);
     expect(find.text('energy added'), findsOneWidget);
-    expect(find.text('charging power'), findsOneWidget);
+    // No power until something goes in: "0.00 kW" read as a fault.
+    if (container.read(chargeEnergyProvider).chargingPowerKw <= 0) expect(find.text('charging power'), findsNothing);
     expect(find.descendant(of: k('charge-energy'), matching: find.text('0.00 kWh'), matchRoot: true), findsOneWidget);
     await tester.pump(const Duration(seconds: 60));
     await settle(tester);

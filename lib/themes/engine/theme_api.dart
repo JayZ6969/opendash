@@ -100,6 +100,10 @@ enum RegionKind {
 
   /// Arcs, segments, icons: 3:1.
   gauge,
+
+  /// Words in a mode's accent, 24 px and larger (a mode ladder): 3:1, the
+  /// floor every accent is held to on the ground.
+  accentText,
 }
 
 /// What core paints under the cluster.
@@ -145,6 +149,7 @@ class HostChoices {
     this.settings = const SettingsStyle(),
     this.shade,
     this.volume = const VolumeLook(),
+    this.badge,
   });
 
   final StripEdge statusStrip;
@@ -160,6 +165,10 @@ class HostChoices {
   /// quick shade from the top, or a column beside the edge panel's keys.
   final ShadeStyle? shade;
   final VolumeLook volume;
+
+  /// Where core's connection badge ("Reconnecting…") sits on the dashboard;
+  /// null keeps it at the bottom edge, as on every other screen.
+  final BadgePlace? badge;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
@@ -179,6 +188,7 @@ class HostChoices {
         // with no room beside its keys.
         if (shade != null && quickControls == QuickControlsPull.topRightPull) 'a quick shade has no room in the panel pulled from the top-right',
         ...volume._validate(),
+        ...?badge?._validate(),
       ];
 
   /// What a rider who knew [before] has to find again: the entries that moved.
@@ -314,6 +324,19 @@ class VolumeLook {
   }
 }
 
+/// Core's connection badge, a line of about 150 x 18, centred across the
+/// dashboard with its top at [top].
+class BadgePlace {
+  const BadgePlace({required this.top, this.onCharging = false});
+  final double top;
+
+  /// The same place on the theme's own charging face; core's charging
+  /// screen keeps the badge at the bottom edge.
+  final bool onCharging;
+
+  List<String> _validate() => [if (top < 72 || top > 768 - 40) 'the connection badge must lie on the dashboard, under the status strip'];
+}
+
 enum KeyShape { round, square }
 
 /// A colour of the palette by name, so a const style can say which to use
@@ -331,9 +354,14 @@ enum PaletteRole {
   charging,
   parked,
   critical,
-  warning;
+  warning,
 
-  Color of(DashPalette p) => switch (this) {
+  /// The theme's own colour (`DashPalette.brand`), never a mode accent:
+  /// a rider's SPORT accent does not recolour it. Where the palette has
+  /// none, the live accent ([live]) or, without one, bone.
+  brand;
+
+  Color of(DashPalette p, {Color? live}) => switch (this) {
         ink => p.ink,
         inkLift => p.inkLift,
         bone => p.bone,
@@ -347,6 +375,7 @@ enum PaletteRole {
         parked => p.parked,
         critical => p.critical,
         warning => p.warning,
+        brand => p.brand ?? live ?? p.bone,
       };
 }
 
@@ -478,6 +507,9 @@ abstract class ClusterKit {
   Widget mode(Widget Function(BuildContext, ModeView) builder);
   Widget battery(Widget Function(BuildContext, BatteryView) builder);
   Widget range(Widget Function(BuildContext, RangeView) builder);
+  /// The time, `--:--` until the clock is trusted. Carries the clock's
+  /// gestures, as the status strip's does: a triple tap bookmarks the log,
+  /// a long press says the version.
   Widget clock(Widget Function(BuildContext, String) builder);
   Widget ride(Widget Function(BuildContext, RideView) builder);
   Widget nav(Widget Function(BuildContext, NavView) builder);
@@ -510,8 +542,10 @@ abstract class ClusterKit {
   /// least `DashTouch.min` tall; [size] is the room the theme gives it.
   Widget modePicker({required Size size, RowShape shape, ControlStyle? style});
 
-  /// [child] resets the trip on a tap at a stop (core's confirmation).
-  Widget tripReset(Widget child);
+  /// The trip, drawn by the theme; a tap at a stop resets it (core's
+  /// confirmation). [atStop] says when a reset is offered, so the theme
+  /// shows its mark then and only then, as Classic's strip does.
+  Widget tripReset(Widget Function(BuildContext, bool atStop) draw);
 
   /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
   /// the way back to a projection app when one can be resumed.

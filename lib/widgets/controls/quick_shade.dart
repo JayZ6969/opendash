@@ -212,7 +212,7 @@ class _Full extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
     final live = ref.watch(accentProvider);
-    final accent = style.accent?.of(p) ?? live;
+    final accent = style.accent?.of(p, live: live) ?? live;
     final v = ref.watch(vehicleProvider.select((v) => (
           time: v.time,
           soc: v.socKnown ? v.batterySoc : null,
@@ -633,7 +633,7 @@ class ShadeEdgeColumn extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
     final live = ref.watch(accentProvider);
-    final accent = style.accent?.of(p) ?? live;
+    final accent = style.accent?.of(p, live: live) ?? live;
     final cards = shadeCards(ref, palette: p, onClose: onClose).where((c) => !const {'shade-apps', 'shade-settings'}.contains(c.id));
     final height = compact ? DashTouch.min : DashTouch.primary;
     final gap = compact ? 8.0 : 12.0;

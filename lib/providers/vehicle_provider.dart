@@ -3721,6 +3721,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void setDriveMode(DriveMode mode) => selectDriveMode(mode);
 
   @override
+  bool get selectsDriveMode => false;
+
+  @override
   bool get managesSmartHeadlightLocally => false;
 
   @override

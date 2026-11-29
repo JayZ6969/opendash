@@ -137,10 +137,10 @@ Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, Backgro
 }
 
 /// Regions under their floor on today's dash, kept as they are until the
-/// owner decides (docs/progress/theme-engine.md, open questions). On the move
-/// Classic draws the whole mode ladder at 40 % (`ModeLadder.readOnlyOpacity`),
-/// the current mode included: about 1.5:1.
-const knownPixelGaps = {'classic mode-ladder'};
+/// owner decides. None now: Classic's ladder on the move was drawn at 40 %,
+/// the current mode included (about 1.5:1); since 2026-11-30 the current
+/// row stays at full strength.
+const knownPixelGaps = <String>{};
 
 /// The share of the cluster's area (between the status bar and the bottom
 /// strip) where a magenta ground still shows.
@@ -245,7 +245,9 @@ void main() {
 
   testWidgets('a ground as light as the text fails: the measurement can see it', (tester) async {
     final theme = themeRegistry.first;
-    final contrast = await measure(tester, theme, (p) => BackgroundSpec.gradient([p.bone, p.bone]));
+    // Near the text's own colour: the same colour exactly would hide the
+    // text from the measurement (only changed pixels count).
+    final contrast = await measure(tester, theme, (p) => BackgroundSpec.gradient([Color.lerp(p.bone, p.ink, 0.15)!, Color.lerp(p.bone, p.ink, 0.15)!]));
     expect(theme.protectedRegions.where((r) => contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)), isNotEmpty, reason: '$contrast');
   });
 }

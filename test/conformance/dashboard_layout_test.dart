@@ -8,6 +8,8 @@ import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/screens/locked/keypad.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
@@ -17,6 +19,7 @@ import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvide
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
+import 'package:opendash/widgets/panel/widget_panel.dart' show PageDots;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
@@ -70,6 +73,7 @@ const regions = [
   'mode-bar-sport',
   'mode-bar-hyper',
   'mode-bar-custom',
+  'np-art',
   'np-prev',
   'np-play',
   'np-next',
@@ -147,12 +151,14 @@ const taps = {
   'trip-reset': (DashTouch.min, DashTouch.control),
   'trip-hint': (DashTouch.min, DashTouch.control),
   'nav-close': (DashTouch.min, DashTouch.control),
+  'np-art': (DashTouch.min, DashTouch.control),
   'np-prev': (DashTouch.min, DashTouch.control),
-  'np-play': (DashTouch.control, DashTouch.control),
+  'np-play': (DashTouch.min, DashTouch.control),
   'np-next': (DashTouch.min, DashTouch.control),
-  'dot-0': (60.0, DashTouch.min),
-  'dot-1': (60.0, DashTouch.min),
-  'dot-2': (60.0, DashTouch.min),
+  // 60 wide beside the right edge's handle (`PageDots.hitWidthFor`).
+  'dot-0': (PageDots.besideHandle, DashTouch.min),
+  'dot-1': (PageDots.besideHandle, DashTouch.min),
+  'dot-2': (PageDots.besideHandle, DashTouch.min),
   'dash-trunk': (DashTouch.min, DashTouch.min),
   // A fifth row under an alert banner: see ModeLadder.rowHeightFor.
   'mode-row-normal': (DashTouch.min, 54.0),
@@ -183,6 +189,8 @@ const apexRegions = [
   'status-cell-warning',
   'alert-banner',
   'apex-power',
+  'apex-power-label',
+  'apex-power-value',
   'apex-hero',
   'apex-caption',
   'apex-slash',
@@ -215,6 +223,8 @@ const apexRegions = [
   'apex-mode-custom',
   // The charging face.
   'apex-charge-band',
+  'apex-charge-status',
+  'apex-charge-rate',
   'apex-charge-badge',
   'apex-charge-80',
   'apex-charge-full',
@@ -240,6 +250,7 @@ const apexRegions = [
   'apex-history-4',
   'trip-reset',
   'nav-close',
+  'apex-nav-totals',
   'np-prev',
   'np-play',
   'np-next',
@@ -277,6 +288,30 @@ const apexTaps = {
   'charge-limit-key': (DashTouch.min, DashTouch.min),
 };
 
+/// Classic's charging screen (core's own, which every theme without a
+/// charging face of its own shows).
+const chargingRegions = [
+  'charge-label',
+  'charge-power',
+  'charge-range',
+  'charge-temp',
+  'charge-energy',
+  'charge-to-80',
+  'charge-to-full',
+  'charge-limit-edit',
+  'charge-history-toggle',
+  'range-eco',
+  'range-normal',
+  'range-sport',
+  'range-hyper',
+  'custom-range',
+];
+
+const chargingTaps = {
+  'charge-limit-edit': (DashTouch.min, DashTouch.min),
+  'charge-history-toggle': (DashTouch.min, DashTouch.control),
+};
+
 /// Classic: its cluster with the shade pulled from the top, and the turn
 /// signals in the strip's corners, which nothing of the shade may reach.
 final classicRegions = [
@@ -285,8 +320,17 @@ final classicRegions = [
   'turn-left',
   'turn-right',
   ...shadeRegions,
+  ...chargingRegions,
 ];
-final classicTaps = {...taps, ...shadeTaps};
+final classicTaps = {
+  ...taps,
+  ...shadeTaps,
+  ...chargingTaps,
+  // No handle at Classic's edge since its quick controls pull from the top.
+  'dot-0': (DashTouch.min, DashTouch.min),
+  'dot-1': (DashTouch.min, DashTouch.min),
+  'dot-2': (DashTouch.min, DashTouch.min),
+};
 
 /// Never under the shade, at a stop or on the move: the tell-tales, the turn
 /// signals and the banner.
@@ -392,9 +436,6 @@ Future<void> _page(Dash d, String dot) async {
 const themeOnly = {
   'Apex performance page, riding hot': 'apex',
   'Apex today page, every row and My Mode': 'apex',
-  'charging fast, hyper, limit set': 'apex',
-  'charging at home, 87 %': 'apex',
-  'charged': 'apex',
   'charging, range by mode with My Mode': 'apex',
   'charging, history page': 'apex',
   'mode picker open': 'apex',
@@ -600,6 +641,10 @@ final scenes = <String, Scene>{
 /// The shade from the top; the edge panel's column has its own group below.
 bool _pulledShade(DashSkin t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull;
 
+/// The charging scenes every registered theme runs: Apex on its own face,
+/// Classic on core's screen.
+const chargingScenes = {'charging fast, hyper, limit set', 'charging at home, 87 %', 'charged'};
+
 /// Scenes for a host choice: run on the themes that make it.
 final choiceOnly = <String, bool Function(DashSkin)>{
   'quick shade open at a stop': _pulledShade,
@@ -617,6 +662,7 @@ final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
   setUpAll(loadDashFonts);
+  noticesAndLock();
 
   test('every registered theme has its regions and taps listed', () {
     for (final t in themeRegistry) {
@@ -935,6 +981,8 @@ void main() {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {
         if (themeOnly[name] case final only? when only != theme.id) continue;
         if (choiceOnly[name] case final only? when !only(theme)) continue;
+        // Core's charging screen is Classic's: run on the registered themes.
+        if (chargingScenes.contains(name) && !themeRegistry.contains(theme)) continue;
         testWidgets('${theme.id}: $name at ${profile.name}${palette == null ? '' : ' on ${palette.id}'}', (tester) async {
           final d = await Dash.boot(tester, profile, theme: theme);
           if (palette != null) {
@@ -976,7 +1024,7 @@ void main() {
             d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || alwaysClear.contains(r)) : regions.where((r) =>
                 !underStrip(r) &&
                 !underEdgePanel(d, panel, r) &&
-                !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
+                !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r.startsWith('apex-power'))) &&
                 !(!open && r == 'ctl-surface') &&
                 !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
             isEmpty,
@@ -1004,4 +1052,124 @@ void main() {
     }
     }
   }
+}
+
+/// The lock screen, by key: no part of the face shares glass with another,
+/// nor with the badge, and the keys keep their floors.
+const lockRegions = [
+  'lock-time',
+  'lock-date',
+  'lock-soc',
+  'lock-range',
+  'lock-range-caption',
+  'lock-battery-bar',
+  'lock-charge-status',
+  'lock-emergency',
+  'lock-stock',
+  'lock-brightness',
+  'lock-version',
+  'lock-not-connected',
+  'connection-badge',
+];
+
+const lockTaps = {
+  'lock-emergency': (DashTouch.critical, DashTouch.critical),
+  'lock-stock': (DashTouch.min, DashTouch.min),
+  'lock-brightness': (DashTouch.min, DashTouch.min),
+};
+
+/// 2026-11-30 cross-check: core's "Reconnecting…" badge sat on Apex's MAPS
+/// key, a toast on Classic's time to full, and the lock screen and Classic's
+/// charging screen were in no touch check.
+void noticesAndLock() {
+  group('notices clear of what they would cover, and the lock screen', () {
+    for (final theme in themeRegistry) {
+      for (final profile in profiles) {
+        testWidgets('${theme.id}: the connection badge on the dash at ${profile.name}', (tester) async {
+          final d = await Dash.boot(tester, profile, theme: theme);
+          d.vehicle
+            ..setVehicleState(VehicleState.parked)
+            ..setConnected(false);
+          await d.settle();
+          expect(d.rect('connection-badge'), isNotNull);
+          expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
+          expect(d.offCanvas(['connection-badge']), isEmpty);
+          // With the nav bar and the media up.
+          d.vehicle
+            ..setVehicleState(VehicleState.ready)
+            ..setMediaPlaying(true)
+            ..setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+          await d.settle();
+          await tester.pump(const Duration(seconds: 4));
+          await d.settle();
+          expect(d.rect('connection-badge'), isNotNull);
+          expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
+        });
+
+        testWidgets('${theme.id}: the connection badge while charging at ${profile.name}', (tester) async {
+          final d = await Dash.boot(tester, profile, theme: theme);
+          d.vehicle
+            ..setBattery(42)
+            ..setCharging(true)
+            ..setHyperCharger(true)
+            ..setChargeLimit(80);
+          await d.settle();
+          d.vehicle.setConnected(false);
+          await d.settle();
+          expect(d.rect('connection-badge'), isNotNull);
+          expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
+        });
+
+        for (final connected in [true, false]) {
+          testWidgets('${theme.id}: the lock screen${connected ? '' : ', not connected'} at ${profile.name}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            d.vehicle.setCharging(true);
+            await d.settle();
+            d.vehicle.setLocked(true);
+            await tester.pump(const Duration(seconds: 6));
+            if (!connected) d.vehicle.setConnected(false);
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            expect(d.rect('lock-time'), isNotNull);
+            if (!connected) {
+              expect(d.rect('lock-stock'), isNotNull);
+              expect(d.rect('connection-badge'), isNotNull);
+            }
+            expect(d.overlaps(lockRegions), isEmpty);
+            expect(d.offCanvas(lockRegions), isEmpty);
+            expect(d.textUnder(DashType.floor), isEmpty);
+            // The face keeps 96 px clear of the keys.
+            final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+            final k = tester.getRect(find.byType(Keypad));
+            final keypad = Rect.fromLTRB(k.left * scale, k.top * scale, k.right * scale, k.bottom * scale);
+            for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
+              if (d.rect(r) case final rect?) expect(rect.right, lessThanOrEqualTo(keypad.left - LockStyle.keypadClearance + 0.5), reason: r);
+            }
+            for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
+              final r = d.rect(id);
+              if (r == null) continue;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+            }
+          });
+        }
+      }
+    }
+
+    for (final profile in profiles) {
+      testWidgets('classic: a toast clear of the charge times at ${profile.name}', (tester) async {
+        final d = await Dash.boot(tester, profile, theme: classicTheme);
+        d.vehicle
+          ..setBattery(42)
+          ..setCharging(true)
+          ..setHyperCharger(true);
+        await d.settle();
+        d.container.read(toastProvider.notifier).show('Bluetooth connected: a phone with a long name');
+        await d.settle();
+        expect(d.rect('toast'), isNotNull);
+        expect(d.rect('charge-to-full'), isNotNull);
+        expect(d.overlaps(['toast', ...chargingRegions]), isEmpty);
+      });
+    }
+  });
 }

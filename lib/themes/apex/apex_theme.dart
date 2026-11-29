@@ -4,6 +4,7 @@
 // OpenDash as a pull request and is part of OpenDash, under its GPL-3.0;
 // the MIT original is credited in Settings > Licences.
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'apex_charging.dart';
@@ -45,6 +46,7 @@ class ApexTheme extends DashSkin {
     parked: Color(0xFF8A8A8A),
     critical: Color(0xFFFF3B30),
     warning: Color(0xFFFFC53D),
+    brand: brand,
   );
 
   /// The same face by day: ink on light grey with white cells, each role
@@ -69,6 +71,7 @@ class ApexTheme extends DashSkin {
     parked: Color(0xFF6A6A6A),
     critical: Color(0xFFA80C24),
     warning: Color(0xFF7A5C00),
+    brand: brandDay,
   );
 
   /// Apex's own orange: the slash, the P, the band's upper segments. Its own
@@ -80,7 +83,8 @@ class ApexTheme extends DashSkin {
   /// that carries the titles and the P as text.
   static const brandDay = Color(0xFFA54700);
 
-  static Color brandIn(DashPalette p) => p.isLight ? brandDay : brand;
+  /// The palette's own (eased between night and day), else by its ground.
+  static Color brandIn(DashPalette p) => p.brand ?? (p.isLight ? brandDay : brand);
 
   @override
   List<PaletteSpec> get palettes => const [PaletteSpec('apex', night), PaletteSpec('apex-light', day)];
@@ -96,7 +100,7 @@ class ApexTheme extends DashSkin {
           slantedSlots: true,
           fontFamily: ApexType.family,
           faceLeft: ApexLayout.left,
-          accent: PaletteRole.sport,
+          accent: PaletteRole.brand,
           buttonRadius: 4,
           filledButtons: true,
           upperCase: true,
@@ -105,16 +109,19 @@ class ApexTheme extends DashSkin {
         settings: SettingsStyle(
           fontFamily: ApexType.family,
           upperCase: true,
-          accent: PaletteRole.sport,
-          header: PaletteRole.sport,
+          accent: PaletteRole.brand,
+          header: PaletteRole.brand,
           radius: 4,
           slanted: true,
           filled: true,
         ),
-        shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.sport),
+        shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.brand),
         // In the open column right of the hero, under the band and above
         // the hero's caption.
-        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.sport, onCharging: true),
+        volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.brand, onCharging: true),
+        // In the middle of the band's caption row: the bottom edge is the
+        // row of keys.
+        badge: BadgePlace(top: ApexLayout.bandTop + 54, onCharging: true),
       );
 
   @override
@@ -162,7 +169,20 @@ abstract final class ApexLayout {
   static const cardHeight = 100.0;
   static const rowTop = 648.0;
   static const rowHeight = 96.0;
+
+  /// The time, in the same place over every page of the right column, on
+  /// the ride and on the charger: the status strip's middle is the
+  /// tell-tales'.
+  static const clockTop = panelTop + 12;
+  static const clockRight = 1280 - right - rightWidth + 16;
 }
+
+/// The time over the right column's pages; it does not turn with them.
+Widget apexClock(ClusterKit kit) => Positioned(
+      top: ApexLayout.clockTop,
+      right: ApexLayout.clockRight,
+      child: kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(28, kit.palette.bone, spacing: 1))),
+    );
 
 class _ApexCluster extends StatelessWidget {
   const _ApexCluster(this.kit);
@@ -214,6 +234,7 @@ class _ApexCluster extends StatelessWidget {
           height: ApexLayout.panelHeight,
           child: apexRidePages(kit),
         ),
+        apexClock(kit),
         // Over the battery panel while open, as Apex's picker was.
         Positioned(
           left: ApexLayout.right,
@@ -247,10 +268,10 @@ class _PowerBand extends StatelessWidget {
         final p = kit.palette;
         final lit = (pw.fraction.abs() * _segments).round();
         return Column(
-          key: const ValueKey('apex-power'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SegmentBar(
+              key: const ValueKey('apex-power'),
               colors: [
                 for (var i = 0; i < _segments; i++)
                   i >= lit
@@ -272,7 +293,9 @@ class _PowerBand extends StatelessWidget {
               width: _bandWidth,
               child: Row(
                 children: [
-                  Expanded(child: Text(pw.regen ? 'REGEN' : 'PWR', style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2))),
+                  // Core's connection badge sits in the middle of this row.
+                  Text(pw.regen ? 'REGEN' : 'PWR', key: const ValueKey('apex-power-label'), style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2)),
+                  const Spacer(),
                   Text('${pw.kw.abs().toStringAsFixed(1)} KW', key: const ValueKey('apex-power-value'), style: ApexType.style(28, p.bone, spacing: 1)),
                 ],
               ),
@@ -386,8 +409,21 @@ class _StatsCard extends StatelessWidget {
         height: ApexLayout.cardHeight,
         child: Row(
           children: [
-            cell(kit.tripReset(Align(alignment: Alignment.centerLeft, child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)))),
-            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo, palette: p)),
+            cell(kit.tripReset((context, atStop) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)),
+                      // A reset is offered at a stop only, as on Classic's strip.
+                      if (atStop) ...[
+                        const SizedBox(width: 8),
+                        Icon(Icons.refresh_rounded, key: const ValueKey('apex-trip-reset-mark'), size: 28, color: ApexTheme.brandIn(p)),
+                      ],
+                    ],
+                  ),
+                ))),
+            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p)),
             cell(ApexReadout(label: 'MOTOR ${r.tempUnit}', value: r.motor ?? '—', color: levelColor(r.motorLevel, p, p.bone), palette: p)),
             cell(ApexReadout(label: 'PACK ${r.tempUnit}', value: r.pack ?? '—', color: levelColor(r.packLevel, p, p.bone), palette: p)),
           ],
@@ -426,16 +462,10 @@ class _NavCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(n.instruction, maxLines: 2, overflow: TextOverflow.ellipsis, style: ApexType.style(28, p.bone))),
-          if (n.eta.isNotEmpty) ...[
+          // The route left, distance and time, as Classic's bar says it.
+          if (n.totals.isNotEmpty) ...[
             const SizedBox(width: 10),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('ETA', style: ApexType.style(20, p.ash, spacing: 2)),
-                Text(n.eta, style: ApexType.style(30, p.bone)),
-              ],
-            ),
+            Text(n.totals, key: const ValueKey('apex-nav-totals'), maxLines: 1, style: ApexType.style(28, p.ash, spacing: 1)),
           ],
           kit.navClose(size: const Size(80, ApexLayout.cardHeight)),
         ],

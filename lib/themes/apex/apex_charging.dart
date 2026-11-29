@@ -88,6 +88,7 @@ class ApexChargingFace extends StatelessWidget {
               )),
         ),
         Positioned(left: ApexLayout.right, top: ApexLayout.panelTop, child: apexChargePages(kit)),
+        apexClock(kit),
         Positioned(left: ApexLayout.left, top: ApexLayout.rowTop, height: ApexLayout.rowHeight, child: ApexBottomRow(kit)),
       ],
     );
@@ -110,21 +111,27 @@ class _Band extends StatelessWidget {
       if (c.balancing) 'BALANCING CELLS',
     ].join(' · ');
     return Column(
-      key: const ValueKey('apex-charge-band'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SegmentBar(colors: [for (var i = 0; i < _segments; i++) i < lit ? fill : p.slate], segment: _segment, gap: _gap, height: 40),
+        SegmentBar(key: const ValueKey('apex-charge-band'), colors: [for (var i = 0; i < _segments; i++) i < lit ? fill : p.slate], segment: _segment, gap: _gap, height: 40),
         const SizedBox(height: 8),
         SizedBox(
           width: _bandWidth,
           child: Row(
             children: [
+              // Left of the middle, where core's connection badge sits.
               Expanded(
-                child: Text(status,
-                    key: const ValueKey('apex-charge-status'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ApexType.style(26, c.notCharging ? p.warning : fill, spacing: 2)),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: Text(status,
+                        key: const ValueKey('apex-charge-status'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ApexType.style(26, c.notCharging ? p.warning : fill, spacing: 2)),
+                  ),
+                ),
               ),
               if (c.rateKw != null) Text('${c.rateKw} KW', key: const ValueKey('apex-charge-rate'), style: ApexType.style(28, p.bone, spacing: 1)),
             ],

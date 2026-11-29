@@ -99,22 +99,16 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
 
   @override
   Widget build(BuildContext context) {
-    final v = ref.watch(vehicleProvider);
-    final energy = ref.watch(chargeEnergyProvider);
-    final useMiles = ref.watch(useMilesProvider);
-    final useF = ref.watch(useFahrenheitProvider);
-    final use24 = ref.watch(use24HourProvider);
-    // Rebuilt at least every minute: the vehicle clock is part of `v`.
-    final now = TrustedClock.wall();
-    final done = v.chargingComplete;
-    final cs = v.chargingState;
-    // A fast charger that is connected but
-    // idle shows as initializing and has no times (stock
-    // `setFcChargeIdleStatus` blanks them).
-    final stalled = cs == ChargingState.initializing || cs == ChargingState.notCharging || v.fcChargeIdle;
+    // What is shown is decided by core's charging rules, the same a theme's
+    // charging face reads (`chargingViewFor`).
+    final c = ref.watch(chargingViewProvider);
+    final range = ref.watch(rangeViewProvider);
+    final cs = ref.watch(vehicleProvider.select((v) => v.chargingState));
+    final p = ref.watch(uiThemeProvider);
+    final unit = distanceUnit(ref.watch(useMilesProvider));
+    final done = c.complete;
     final accent = DashColors.charging;
     _syncBreathing(cs);
-    final label = chargeLabel(v);
 
     return Stack(
       children: [
@@ -122,40 +116,42 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
           left: 0,
           right: 0,
           top: StatusBar.height,
-          child: ChargeStatusBar(fraction: v.socKnown ? v.batterySoc / 100 : 0, complete: done),
+          child: ChargeStatusBar(fraction: (c.soc ?? 0) / 100, complete: done),
         ),
         Positioned(
-          left: 640 - 230,
-          top: 110,
+          left: 640 - ringSize / 2,
+          top: 92,
           child: BatteryRing(
-            soc: v.socKnown ? v.batterySoc : null,
+            soc: c.soc,
             accent: accent,
-            diameter: 460,
+            diameter: ringSize,
             stroke: 14,
-            theme: ref.watch(uiThemeProvider),
+            theme: p,
             glowAnimation: _breathe,
             glowOf: () => done || cs == ChargingState.notCharging ? 1.0 : 0.7 + 0.9 * Curves.easeInOut.transform(_breathe.value),
-            valueStyle: DashText.speed.copyWith(fontSize: 150, letterSpacing: -4),
-            unitStyle: DashText.socUnit.copyWith(fontSize: 40),
+            valueStyle: DashText.speed.copyWith(fontSize: 136, letterSpacing: -4),
+            unitStyle: DashText.socUnit.copyWith(fontSize: 36),
           ),
         ),
+        // Under the ring and clear of the toast lane (from 636): a toast
+        // once covered the time to full.
         Positioned(
           left: 0,
           right: 0,
-          top: 584,
+          top: 500,
           child: Column(
             children: [
               Text(
-                label,
+                c.status,
                 key: const ValueKey('charge-label'),
-                style: DashText.mode(cs == ChargingState.notCharging ? DashColors.warning : accent, size: 24),
+                style: DashText.mode(c.notCharging ? DashColors.warning : accent, size: 24),
                 textAlign: TextAlign.center,
               ),
-              if (cs == ChargingState.notCharging) ...[
+              if (c.notCharging) ...[
                 const SizedBox(height: 6),
                 Text('Check charger connection', style: DashText.caption(18), textAlign: TextAlign.center),
               ],
-              if (energy.balancingActive && !stalled) ...[
+              if (c.balancing) ...[
                 const SizedBox(height: 6),
                 Text(
                   'Cell balancing in progress',
@@ -164,64 +160,67 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
                   textAlign: TextAlign.center,
                 ),
               ],
-              // The one thing the rider plugged in to find out sits with
-              // the status, under the ring, not in a column of equals.
-              if (!done) ...[
+              // The one thing the rider plugged in to find out sits with the
+              // status, under the ring: only while energy goes in and the
+              // clock can be right.
+              if (c.to80At != null || c.fullAt != null) ...[
                 const SizedBox(height: 14),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Past 80% HHMIS sends 0 minutes; the slot has nothing left to say.
-                    if (v.batterySoc < 80) ...[
+                    if (c.to80At != null) ...[
                       _Stat(
                         key: const ValueKey('charge-to-80'),
-                        value: stalled ? '—' : chargeEta(chargeMinutesTo80(v), now, use24Hour: use24),
-                        caption: v.isHyperCharger ? '80% at (hyper)' : v.isBoostCharger ? '80% at (boost)' : '80% at',
+                        value: c.to80At!,
+                        caption: switch (c.charger) {
+                          ChargerKind.hyper => '80% at (hyper)',
+                          ChargerKind.boost => '80% at (boost)',
+                          ChargerKind.standard => '80% at',
+                        },
                         size: 32,
                         centered: true,
                       ),
-                      const SizedBox(width: 56),
+                      if (c.fullAt != null) const SizedBox(width: 56),
                     ],
-                    _Stat(
-                      key: const ValueKey('charge-to-full'),
-                      value: stalled ? '—' : chargeEta(chargeMinutesToFull(v), now, use24Hour: use24),
-                      caption: '100% at',
-                      size: 32,
-                      centered: true,
-                    ),
+                    if (c.fullAt != null)
+                      _Stat(key: const ValueKey('charge-to-full'), value: c.fullAt!, caption: '100% at', size: 32, centered: true),
                   ],
                 ),
               ],
             ],
           ),
         ),
+        // Under an alert banner's reach (72 + 88) and above the trunk.
         Positioned(
           left: 80,
-          top: 196,
+          top: 168,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Stat(
-                key: const ValueKey('charge-power'),
-                value: stalled ? '—' : '${energy.chargingPowerKw.toStringAsFixed(2)} kW',
-                caption: 'charging power',
-              ),
-              const SizedBox(height: 30),
-              _Stat(
-                key: const ValueKey('charge-energy'),
-                value: '${energy.currentKwh.toStringAsFixed(2)} kWh',
-                caption: 'energy added',
-                size: 26,
+              // Only while something goes in: "0.00 kW" read as a fault.
+              if (c.rateKw != null) ...[
+                _Stat(valueKey: const ValueKey('charge-power'), value: '${c.rateKw} kW', caption: 'charging power'),
+                const SizedBox(height: 20),
+              ],
+              _RangeStat(range: range, palette: p),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Stat(
+                    valueKey: const ValueKey('charge-temp'),
+                    value: c.pack.text == null ? '—' : '${c.pack.text}°',
+                    caption: 'battery temp',
+                    size: 26,
+                    color: c.pack.text == null ? p.ash : levelColor(c.pack.level, p, p.bone),
+                  ),
+                  const SizedBox(width: 40),
+                  _Stat(valueKey: const ValueKey('charge-energy'), value: '${c.addedKwh} kWh', caption: 'energy added', size: 26),
+                ],
               ),
               const SizedBox(height: 16),
-              _Stat(
-                value: v.batteryTempKnown ? '${toDisplayTemp(v.batteryTemp, useF)}°' : '—',
-                caption: 'battery temp',
-                size: 26,
-              ),
-              const SizedBox(height: 16),
-              _Stat(value: v.chargeStartTime.isEmpty ? '—' : v.chargeStartTime, caption: 'charge started', size: 26),
+              _Stat(value: c.started ?? '—', caption: 'charge started', size: 26),
             ],
           ),
         ),
@@ -238,68 +237,29 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              for (final (mode, km) in [
-                (DriveMode.eco, v.rangeEco),
-                (DriveMode.normal, v.rangeNormal),
-                (DriveMode.sport, v.rangeSport),
-                (DriveMode.hyper, v.rangeHyper),
-              ])
-                // A mode this scooter does not have comes with no range.
-                if (km > 0 || mode == DriveMode.eco) ...[
+              for (final r in c.ranges) ...[
                 _ModeRange(
-                  label: mode.label,
-                  color: DashColors.forMode(mode),
-                  km: toDisplayDistance(km, useMiles),
-                  unit: distanceUnit(useMiles),
-                ),
-                const SizedBox(height: 22),
-              ],
-              // The rider's own mode (MoveOS 5), with its own range.
-              if ((v.customRide.enabled == true || v.customRideActive) && (v.customRide.rangeKm ?? 0) > 0) ...[
-                _ModeRange(
-                  key: const ValueKey('custom-range'),
-                  label: v.customRide.label.toUpperCase(),
-                  color: ref.watch(uiThemeProvider).custom,
-                  km: toDisplayDistance(v.customRide.rangeKm!, useMiles),
-                  unit: distanceUnit(useMiles),
+                  key: r.mode == null ? const ValueKey('custom-range') : ValueKey('range-${r.mode!.name}'),
+                  label: r.mode?.label ?? r.label,
+                  color: r.colorIn(p),
+                  km: r.value,
+                  unit: unit,
                 ),
                 const SizedBox(height: 22),
               ],
               _ChargeHistory(
-                history: energy.history,
+                history: ref.watch(chargeEnergyProvider.select((e) => e.history)),
                 open: _historyOpen,
                 onToggle: () => setState(() => _historyOpen = !_historyOpen),
               ),
               const SizedBox(height: 8),
-              // Stock arms the limit on a hyper or boost
-              // charger only; on a home charger it would promise a stop
-              // nothing enforces.
-              if (v.hyperCharging) Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Charge limit: ', style: DashText.caption(18)),
-                  Text(v.chargeLimit >= 100 ? 'none' : '${v.chargeLimit}%', key: const ValueKey('charge-limit'), style: DashText.value(18)),
-                  const SizedBox(width: 12),
-                  GestureDetector(
-                    key: const ValueKey('charge-limit-edit'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: ref.read(chargeLimitPopupProvider.notifier).open,
-                    child: SizedBox(
-                      height: DashTouch.control,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('edit', style: DashText.caption(18, color: DashColors.ash)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              // Stock arms the limit on a hyper or boost charger only; on a
+              // home charger it would promise a stop nothing enforces.
+              if (c.limit != null) _LimitKey(limit: c.limit!, onTap: ref.read(chargeLimitPopupProvider.notifier).open),
             ],
           ),
         ),
-        if (v.hyperCharging && ref.watch(chargeLimitPopupProvider)) ...[
+        if (c.limit != null && ref.watch(chargeLimitPopupProvider)) ...[
           Positioned.fill(
             child: GestureDetector(
               key: const ValueKey('charge-limit-backdrop'),
@@ -310,12 +270,88 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
           Positioned(
             right: 80,
             top: 440,
-            child: _ChargeLimitPopup(limit: v.chargeLimit),
+            child: _ChargeLimitPopup(limit: c.limit!),
           ),
         ],
       ],
     );
   }
+
+  static const ringSize = 396.0;
+}
+
+/// The range now, as the dashboard shows it: the last one seen or a rough
+/// one dimmed, limp range in the critical colour.
+class _RangeStat extends StatelessWidget {
+  const _RangeStat({required this.range, required this.palette});
+  final RangeView range;
+  final DashPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              range.value == null ? '—' : '${range.value}',
+              key: const ValueKey('charge-range'),
+              style: DashText.value(36, color: levelColor(range.level, p, range.approx || range.seen ? p.ash : p.bone)),
+            ),
+            const SizedBox(width: 6),
+            Text(range.unit.toLowerCase(), style: DashText.caption(20)),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(range.limp ? 'limp range' : 'range', style: DashText.caption(18, color: levelColor(range.level, p, p.ash))),
+      ],
+    );
+  }
+}
+
+/// The charge limit and the way to change it: one key, as wide and as tall
+/// as a tap needs.
+class _LimitKey extends StatelessWidget {
+  const _LimitKey({required this.limit, required this.onTap});
+  final int limit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: const ValueKey('charge-limit-edit'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.min),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: DashTouch.control,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                border: Border.all(color: DashColors.slate, width: 1.5),
+                borderRadius: BorderRadius.circular(DashRadius.button),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('Charge limit ', style: DashText.caption(20)),
+                  Text(limit >= 100 ? 'none' : '$limit%', key: const ValueKey('charge-limit'), style: DashText.value(24)),
+                  const SizedBox(width: 14),
+                  Text('Edit', style: DashText.caption(20, color: DashColors.bone)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// 4px strip under the status bar: slate track, charging fill, mint pulse
@@ -458,18 +494,20 @@ String chargeEta(int minutes, DateTime now, {required bool use24Hour}) {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({super.key, required this.value, required this.caption, this.size = 48, this.centered = false});
+  const _Stat({super.key, required this.value, required this.caption, this.size = 48, this.centered = false, this.valueKey, this.color});
   final String value;
   final String caption;
   final double size;
   final bool centered;
+  final Key? valueKey;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        Text(value, style: DashText.value(size)),
+        Text(value, key: valueKey, style: DashText.value(size, color: color)),
         const SizedBox(height: 2),
         Text(caption, style: DashText.caption(18)),
       ],
@@ -552,7 +590,7 @@ class _ModeRange extends StatelessWidget {
   const _ModeRange({super.key, required this.label, required this.color, required this.km, required this.unit});
   final String label;
   final Color color;
-  final int km;
+  final String km;
   final String unit;
 
   @override
@@ -566,7 +604,7 @@ class _ModeRange extends StatelessWidget {
         const SizedBox(width: 18),
         SizedBox(
           width: 72,
-          child: Text('$km', style: DashText.value(36), textAlign: TextAlign.right),
+          child: Text(km, style: DashText.value(36), textAlign: TextAlign.right),
         ),
         const SizedBox(width: 6),
         Text(unit, style: DashText.caption(18)),

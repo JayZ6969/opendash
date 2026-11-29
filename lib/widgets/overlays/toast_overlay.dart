@@ -47,7 +47,7 @@ class ToastOverlay extends ConsumerWidget {
               ),
               child: toast == null
                   ? const SizedBox.shrink()
-                  : ToastPill(key: ValueKey(toast.id), toast: toast),
+                  : KeyedSubtree(key: ValueKey(toast.id), child: ToastPill(key: const ValueKey('toast'), toast: toast)),
             ),
           ),
         ),

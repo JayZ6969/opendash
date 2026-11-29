@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
 import '../../state/apps_state.dart';
+import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
@@ -16,6 +17,7 @@ import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/resume_projection_chip.dart';
 import '../../widgets/controls/trunk_button.dart';
+import '../../widgets/debug/bookmark_gesture.dart';
 import '../../widgets/gauges/power_bar.dart';
 import '../../widgets/gauges/speed_dial.dart';
 import '../../widgets/indicators/mode_ladder.dart';
@@ -83,7 +85,8 @@ class CoreKit implements ClusterKit {
   @override
   Widget range(Widget Function(BuildContext, RangeView) builder) => _read('range', rangeViewProvider, builder);
   @override
-  Widget clock(Widget Function(BuildContext, String) builder) => _read('clock', vehicleProvider.select((v) => v.time), builder);
+  Widget clock(Widget Function(BuildContext, String) builder) =>
+      ClockGestures(child: _read('clock', vehicleProvider.select((v) => v.time), builder));
   @override
   Widget ride(Widget Function(BuildContext, RideView) builder) => _read('ride', rideViewProvider, builder);
   @override
@@ -110,7 +113,7 @@ class CoreKit implements ClusterKit {
       _ModePicker(size: size, shape: shape, style: style ?? const ControlStyle());
 
   @override
-  Widget tripReset(Widget child) => _TripReset(child: child);
+  Widget tripReset(Widget Function(BuildContext, bool) draw) => _TripReset(draw: draw);
 
   @override
   Widget mapsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) =>
@@ -173,26 +176,27 @@ final heroViewProvider = Provider<HeroView>((ref) {
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
       )));
   final unit = speedUnit(useMiles).toUpperCase();
-  // Reverse is a safety state and wins over everything.
+  // A number or letter that stopped arriving must not look live, as
+  // Classic's dial: a P, R or H from stale data is no more true than a speed.
+  if (v.stale) return HeroView(kind: HeroKind.speed, text: '—', unit: unit, stale: true, word: StateWord.noData, wordText: 'NO DATA');
+  // Reverse is a safety state and wins over everything else.
   if (v.reverse) return HeroView(kind: HeroKind.reverse, text: 'R', unit: unit, stale: false, word: StateWord.reverse, wordText: 'REVERSE');
   if (v.speed == 0 && v.state == VehicleState.parked) {
     return HeroView(kind: HeroKind.park, text: 'P', unit: unit, stale: false, word: StateWord.parked, wordText: 'PARKED');
   }
   if (v.speed == 0 && v.hold) return HeroView(kind: HeroKind.hold, text: 'H', unit: unit, stale: false, word: StateWord.hillHold, wordText: 'HILL HOLD');
   final (StateWord? word, String? text) = switch (v) {
-    _ when v.stale => (StateWord.noData, 'NO DATA'),
     _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
     (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _) =>
       (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
     _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
   };
-  // A number that stopped arriving must not look live.
   return HeroView(
     kind: HeroKind.speed,
-    text: v.stale ? '—' : '${toDisplayDistance(v.speed, useMiles)}',
+    text: '${toDisplayDistance(v.speed, useMiles)}',
     unit: unit,
-    stale: v.stale,
+    stale: false,
     word: word,
     wordText: text,
   );
@@ -223,22 +227,26 @@ final modeViewProvider = Provider<ModeView>((ref) {
   return ModeView(kind: ModeKind.drive, label: v.mode.label, mode: v.mode, changeable: changeable);
 });
 
+// The last values seen fill in, marked, while the live ones have not come
+// (`lib/state/last_known.dart`): presentation only, nothing decides on them.
 final batteryViewProvider = Provider<BatteryView>((ref) {
-  final (soc, charging) = ref.watch(vehicleProvider.select((v) => (v.socKnown ? v.batterySoc : null, v.isCharging)));
+  final (live, charging) = ref.watch(vehicleProvider.select((v) => (v.socKnown ? v.batterySoc : null, v.isCharging)));
+  final soc = live ?? ref.watch(staleSocProvider);
   // Stock's BATTERY_LOW is SOC <= 20, as `DashColors.batteryFill`.
   final level = soc == null || soc > 20 ? Level.normal : (soc < 10 ? Level.critical : Level.warning);
-  return BatteryView(soc: soc, level: level, charging: charging);
+  return BatteryView(soc: soc, level: level, charging: charging, seen: live == null && soc != null);
 });
 
 final rangeViewProvider = Provider<RangeView>((ref) {
   final r = ref.watch(rangeReadoutProvider);
   final useMiles = ref.watch(useMilesProvider);
-  final km = r.shownKm;
+  final km = r.shownKm ?? ref.watch(staleRangeProvider);
   return RangeView(
     value: km == null ? null : toDisplayDistance(km, useMiles),
     unit: distanceUnit(useMiles).toUpperCase(),
     approx: r.approx,
     limp: r.kind == RangeKind.limp,
+    seen: r.shownKm == null && km != null,
   );
 });
 
@@ -247,9 +255,10 @@ Level _tempLevel(int t, {required int warn, required int danger}) => t > danger 
 final rideViewProvider = Provider<RideView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final useF = ref.watch(useFahrenheitProvider);
+  final staleOdo = ref.watch(staleOdometerProvider);
   final v = ref.watch(vehicleProvider.select((v) => (
         trip: v.tripMeter,
-        odo: v.odometer,
+        odo: !v.hhmisBacked || v.odometer > 0 ? v.odometer : null,
         motor: v.motorTempKnown ? v.motorTemp : null,
         pack: v.batteryTempKnown ? v.batteryTemp : null,
         limits: v.thermalLimits,
@@ -257,7 +266,11 @@ final rideViewProvider = Provider<RideView>((ref) {
   const adv = VehicleData.thermalAdvance;
   return RideView(
     trip: toDisplayDistanceD(v.trip, useMiles).toStringAsFixed(1),
-    odo: groupThousands(toDisplayDistance(v.odo, useMiles)),
+    odo: switch (v.odo ?? staleOdo) {
+      null => null,
+      final km => groupThousands(toDisplayDistance(km, useMiles)),
+    },
+    odoSeen: v.odo == null && staleOdo != null,
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
     motor: v.motor == null ? null : '${toDisplayTemp(v.motor!, useF)}',
     motorLevel: v.motor == null ? Level.normal : _tempLevel(v.motor!, warn: v.limits.motorWarn - adv, danger: v.limits.motorError),
@@ -269,7 +282,7 @@ final rideViewProvider = Provider<RideView>((ref) {
 
 final navViewProvider = Provider<NavView>((ref) {
   final n = ref.watch(vehicleProvider.select((v) => (v.navActive, v.nextTurnDirection, v.distanceToTurn, v.navTotalTime, v.navTotalDistance)));
-  return NavView(active: n.$1, instruction: n.$2, distance: n.$3, eta: n.$4, total: n.$5);
+  return NavView(active: n.$1, instruction: n.$2, distance: n.$3, time: n.$4, total: n.$5);
 });
 
 final mediaViewProvider = Provider<MediaView>((ref) {
@@ -551,6 +564,13 @@ class _ModeBadge extends ConsumerWidget {
           uiTap('mode-badge', {'allowed': false, 'reason': 'riding'});
           return;
         }
+        // On a scooter the mode is on the handlebar: no picker whose every
+        // row could only say so, one toast as Classic's ladder gives.
+        if (!ref.read(vehicleProvider.notifier).selectsDriveMode) {
+          uiTap('mode-badge', {'allowed': false, 'reason': 'handlebar'});
+          if (m.kind != ModeKind.charging) ref.read(toastProvider.notifier).show('Mode is on the handlebar switch');
+          return;
+        }
         if (!m.changeable) {
           uiTap('mode-badge', {'allowed': false, 'reason': m.kind.name});
           if (m.kind != ModeKind.charging) {
@@ -677,8 +697,8 @@ class _RowPainter extends CustomPainter {
 
 /// Resets the trip only at a stop, through core's confirmation.
 class _TripReset extends ConsumerWidget {
-  const _TripReset({required this.child});
-  final Widget child;
+  const _TripReset({required this.draw});
+  final Widget Function(BuildContext, bool) draw;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -691,7 +711,7 @@ class _TripReset extends ConsumerWidget {
         if (riding) return;
         ref.read(tripResetProvider.notifier).open();
       },
-      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: child),
+      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: draw(context, !riding)),
     );
   }
 }

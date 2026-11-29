@@ -62,7 +62,8 @@ void main() {
     v().setChargerState(ChargingState.initializing);
     await settle(tester);
     expect(find.text('Initializing charger…'), findsOneWidget);
-    expect(find.text('—'), findsWidgets);
+    // Times only while energy goes in (core's charging rules).
+    expect(k('charge-to-full'), findsNothing);
     v().setChargerState(ChargingState.notCharging);
     await settle(tester);
     expect(find.text('Not charging'), findsOneWidget);
@@ -83,7 +84,7 @@ void main() {
     expect(eta().data, isNot('—'));
     v().setFcChargeIdle(true);
     await settle(tester);
-    expect(eta().data, '—');
+    expect(k('charge-to-full'), findsNothing);
     expect(find.text('Initializing charger…'), findsOneWidget);
   });
 
@@ -133,13 +134,18 @@ void main() {
     expect(k('wifi-scan'), findsOneWidget);
   });
 
+  // The scooter's own cell limits (default 55 / 62), as the pages: amber
+  // past the pre-derate point (55 - 9), red past the error point.
   testWidgets('status bar: temperature icon thresholds', (tester) async {
     await pumpApp(tester);
     expect(k('status-temp'), findsNothing);
-    v().setBatteryTemp(45);
+    v().setBatteryTemp(46);
+    await settle(tester);
+    expect(k('status-temp'), findsNothing);
+    v().setBatteryTemp(47);
     await settle(tester);
     expect(tester.widget<ThermometerIcon>(find.byType(ThermometerIcon)).color, DashColors.warning);
-    v().setBatteryTemp(55);
+    v().setBatteryTemp(63);
     await settle(tester);
     expect(tester.widget<ThermometerIcon>(find.byType(ThermometerIcon)).color, DashColors.critical);
   });

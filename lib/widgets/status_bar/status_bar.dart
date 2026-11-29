@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../constants.dart';
 import '../../models/battery_health.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
@@ -80,7 +79,13 @@ class StatusBar extends ConsumerWidget {
     final errorMinimized = ref.watch(errorMinimizedProvider);
     final badge = ref.watch(bellProvider);
     final theme = ref.watch(uiThemeProvider);
-    final batteryTemp = ref.watch(vehicleProvider.select((v) => v.batteryTemp));
+    // The pack's own limits, as the pages read them: past the pre-derate
+    // point in warning, past the scooter's error point in critical.
+    final packHeat = ref.watch(vehicleProvider.select((v) => v.batteryTemp > v.thermalLimits.cellError
+        ? theme.critical
+        : v.batteryTemp > v.thermalLimits.cellWarn - VehicleData.thermalAdvance
+            ? theme.warning
+            : null));
     final serviceDue = ref.watch(vehicleProvider.select((v) => v.serviceIndicator && VehicleData.serviceIndicatorVerified));
     final gps = ref.watch(vehicleProvider.select((v) => v.gpsFix));
     final cellWarning = ref.watch(cellWarningProvider);
@@ -125,12 +130,12 @@ class StatusBar extends ConsumerWidget {
                     background: theme.ink,
                   ),
                 ],
-                if (batteryTemp > 40) ...[
+                if (packHeat != null) ...[
                   const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-temp'),
                     width: 24,
-                    child: Center(child: ThermometerIcon(color: batteryTemp > 50 ? theme.critical : theme.warning)),
+                    child: Center(child: ThermometerIcon(color: packHeat)),
                   ),
                 ],
                 if (serviceDue) ...[
@@ -179,12 +184,8 @@ class StatusBar extends ConsumerWidget {
             child: telltalesHere
                 ? const Center(child: RepaintBoundary(child: TelltaleStrip()))
                 : Center(
-              child: GestureDetector(
+              child: ClockGestures(
                 key: const ValueKey('status-clock'),
-                behavior: HitTestBehavior.opaque,
-                // Triple-tap drops a `user.bookmark` into the analytics log.
-                onTap: ref.read(bookmarkProvider.notifier).tap,
-                onLongPress: () => ref.read(toastProvider.notifier).show('$appName v$appVersion'),
                 child: SizedBox(
                   height: height,
                   child: Center(

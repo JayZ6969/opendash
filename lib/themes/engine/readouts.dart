@@ -74,34 +74,51 @@ class ModeView {
 enum Level { normal, warning, critical }
 
 class BatteryView {
-  const BatteryView({required this.soc, required this.level, required this.charging});
+  const BatteryView({required this.soc, required this.level, required this.charging, this.seen = false});
+
+  /// Null until the scooter reports one, unless an earlier session saw one:
+  /// then that, with [seen] set.
   final int? soc;
   final Level level;
   final bool charging;
 
+  /// [soc] is the last one seen, not a reading: draw it dimmed.
+  final bool seen;
+
   @override
-  bool operator ==(Object other) => other is BatteryView && other.soc == soc && other.level == level && other.charging == charging;
+  bool operator ==(Object other) =>
+      other is BatteryView && other.soc == soc && other.level == level && other.charging == charging && other.seen == seen;
   @override
-  int get hashCode => Object.hash(soc, level, charging);
+  int get hashCode => Object.hash(soc, level, charging, seen);
 }
 
 class RangeView {
-  const RangeView({required this.value, required this.unit, required this.approx, required this.limp});
+  const RangeView({required this.value, required this.unit, required this.approx, required this.limp, this.seen = false});
   final int? value;
   final String unit;
   final bool approx;
   final bool limp;
 
+  /// [value] is the last one seen, not a reading: draw it dimmed.
+  final bool seen;
+
+  /// Limp range is critical wherever it is drawn: the scooter's limp mode
+  /// is a critical alert ("Pull over when safe"), and the dash and the lock
+  /// screen said it in two colours.
+  Level get level => limp ? Level.critical : Level.normal;
+
   @override
-  bool operator ==(Object other) => other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp;
+  bool operator ==(Object other) =>
+      other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp && other.seen == seen;
   @override
-  int get hashCode => Object.hash(value, unit, approx, limp);
+  int get hashCode => Object.hash(value, unit, approx, limp, seen);
 }
 
 class RideView {
   const RideView({
     required this.trip,
     required this.odo,
+    this.odoSeen = false,
     required this.distanceUnit,
     required this.motor,
     required this.motorLevel,
@@ -110,7 +127,11 @@ class RideView {
     required this.tempUnit,
   });
   final String trip;
-  final String odo;
+
+  /// Null before the first reading (a dash, never a false 0), unless an
+  /// earlier session saw one: then that, with [odoSeen] set, dimmed.
+  final String? odo;
+  final bool odoSeen;
   final String distanceUnit;
   final String? motor;
   final Level motorLevel;
@@ -123,6 +144,7 @@ class RideView {
       other is RideView &&
       other.trip == trip &&
       other.odo == odo &&
+      other.odoSeen == odoSeen &&
       other.distanceUnit == distanceUnit &&
       other.motor == motor &&
       other.motorLevel == motorLevel &&
@@ -130,22 +152,32 @@ class RideView {
       other.packLevel == packLevel &&
       other.tempUnit == tempUnit;
   @override
-  int get hashCode => Object.hash(trip, odo, distanceUnit, motor, motorLevel, pack, packLevel, tempUnit);
+  int get hashCode => Object.hash(trip, odo, odoSeen, distanceUnit, motor, motorLevel, pack, packLevel, tempUnit);
 }
 
 class NavView {
-  const NavView({required this.active, required this.instruction, required this.distance, required this.eta, required this.total});
+  const NavView({required this.active, required this.instruction, required this.distance, required this.time, required this.total});
   final bool active;
   final String instruction;
+
+  /// To the next turn.
   final String distance;
-  final String eta;
+
+  /// How long the rest of the route takes ("23 min"): a duration, not an
+  /// arrival time. Empty while the phone has not sent it.
+  final String time;
+
+  /// How far the rest of the route is ("7.6 km"); empty while not sent.
   final String total;
+
+  /// The route left as Classic's bar says it: "7.6 km · 23 min".
+  String get totals => [total, time].where((s) => s.isNotEmpty).join(' · ');
 
   @override
   bool operator ==(Object other) =>
-      other is NavView && other.active == active && other.instruction == instruction && other.distance == distance && other.eta == eta && other.total == total;
+      other is NavView && other.active == active && other.instruction == instruction && other.distance == distance && other.time == time && other.total == total;
   @override
-  int get hashCode => Object.hash(active, instruction, distance, eta, total);
+  int get hashCode => Object.hash(active, instruction, distance, time, total);
 }
 
 class MediaView {
@@ -463,6 +495,9 @@ class LockView {
   /// Approximate or last seen: drawn dimmed.
   final bool rangeDim;
   final bool limp;
+
+  /// As [RangeView.level]: critical in limp mode.
+  Level get rangeLevel => limp ? Level.critical : Level.normal;
   final String unit;
 
   /// The charger's line ("Charging", "Not charging", ...), null off the charger.

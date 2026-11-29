@@ -13,6 +13,8 @@ import '../../state/last_known.dart';
 import '../../state/range_readout.dart';
 import '../../state/theme_state.dart';
 import '../../state/widget_panel_state.dart';
+import '../../state/active_theme.dart';
+import '../../themes/engine/theme_api.dart' show QuickControlsPull;
 import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
@@ -132,6 +134,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
       }
     });
     final page = ref.watch(widgetPageProvider);
+    final dotWidth = PageDots.hitWidthFor(ref.watch(activeSkinProvider.select((t) => t.host.quickControls)));
     final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
     final dotsPage = locked && _controller.hasClients
@@ -199,9 +202,11 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
             ),
             // Centred under the pages' content column: centred on the panel
             // itself the dots were 20 px left of the ring above them.
+            // Centred on the content column, which is narrower than three
+            // full cells.
             Positioned(
-              left: WidgetPanel.contentInset,
-              width: WidgetPanel.contentWidth,
+              left: WidgetPanel.contentInset + WidgetPanel.contentWidth / 2 - WidgetPage.count * dotWidth / 2,
+              width: WidgetPage.count * dotWidth,
               bottom: 0,
               child: AnimatedOpacity(
                 opacity: navActive ? 0 : 1,
@@ -243,9 +248,13 @@ class PageDots extends ConsumerStatefulWidget {
   final int active;
 
   /// The 36 px cells these replaced were 4 mm of glass, and riders called
-  /// turning the page hard. No wider than this: three of them have to stay
-  /// clear of the control panel's handle at the panel's right edge.
-  static const hitWidth = 60.0;
+  /// turning the page hard. The full floor, as Apex's; 60 wide beside the
+  /// right edge's handle (a theme with `QuickControlsPull.rightEdge`), which
+  /// three wider cells would reach.
+  static const hitWidth = DashTouch.min;
+  static const besideHandle = 60.0;
+
+  static double hitWidthFor(QuickControlsPull pull) => pull == QuickControlsPull.rightEdge ? besideHandle : hitWidth;
   static const hitHeight = DashTouch.min;
 
   /// How far apart the dots are drawn; each sits toward the middle of its
@@ -265,7 +274,7 @@ class _PageDotsState extends ConsumerState<PageDots> {
   @override
   Widget build(BuildContext context) {
     final count = widget.count, active = widget.active;
-    const hitWidth = PageDots.hitWidth;
+    final hitWidth = PageDots.hitWidthFor(ref.watch(activeSkinProvider.select((t) => t.host.quickControls)));
     // The cells lie over the page view and take the pointer from it, so a
     // sideways drag that starts on them is handled here.
     return Row(
@@ -696,8 +705,9 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
     final limp = range.kind == RangeKind.limp;
     final valueStyle = DashText.value(
       52,
+      // Critical, as the limp mode alert and the lock screen.
       color: limp
-          ? theme.warning
+          ? theme.critical
           : range.approx || stale != null
           ? theme.ash
           : theme.bone,
@@ -746,7 +756,7 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
             key: const ValueKey('range-caption'),
             style: DashText.caption(
               18,
-              color: limp ? theme.warning : theme.ash,
+              color: limp ? theme.critical : theme.ash,
             ),
           ),
           // Drawn into the empty space under the caption without taking

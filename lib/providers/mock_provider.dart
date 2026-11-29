@@ -273,6 +273,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   @protected
   bool get managesSmartHeadlightLocally => true;
 
+  /// [selectDriveMode] really changes the mode. Only the mock's does: on a
+  /// scooter the mode is on the handlebar switch (HHMIS has no command for
+  /// it), so a picker there could only say so.
+  bool get selectsDriveMode => true;
+
   /// Smart headlight: low beam below 40% ambient while riding, unless auto
   /// headlight already forces it. Auto brightness is `autoBrightnessProvider`.
   void _applyAmbient() {
