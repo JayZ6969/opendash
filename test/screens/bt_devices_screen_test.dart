@@ -10,6 +10,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/bt_bridge.dart';
 import 'package:opendash/state/bt_settings.dart';
 import 'package:opendash/state/media_state.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
 
@@ -29,6 +30,16 @@ class _DeadBridge extends BtBridge {
   @override
   Future<Object?> invoke(String method, [Object? args]) async {
     calls.add(method);
+    return true;
+  }
+}
+
+/// A link that drops only when told to, as a real phone's does (3 s after
+/// the first tap, seen on a scooter).
+class _SlowLink extends BtSettingsNotifier {
+  @override
+  Future<bool> sendConnect(BtPhone phone, bool connect) async {
+    if (connect) return super.sendConnect(phone, connect);
     return true;
   }
 }
@@ -87,6 +98,41 @@ void main() {
     expect(container.read(vehicleProvider).btConnected, isFalse);
     expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], containsPair('target', 'bt-disconnect'));
     expect(AnalyticsLogger.instance.recent('bt', 'connect'), hasLength(2));
+  });
+
+  // 2026-11-30: Disconnect tapped three times in 2.1 s, nothing showed the
+  // first had taken; the link dropped 3 s later.
+  testWidgets('Disconnect says "Disconnecting…" until the link drops, and takes no second tap', (tester) async {
+    await pump(tester, overrides: [btSettingsProvider.overrideWith(_SlowLink.new)]);
+    final phone = container.read(btSettingsProvider).phones.first;
+    container.read(vehicleProvider.notifier).setBtConnected(true, name: phone.name);
+    await settle(tester);
+    expect(find.text('Disconnect'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(k('bt-connect-${phone.address}'));
+      await settle(tester);
+    }
+    expect(find.text('Disconnecting…'), findsOneWidget);
+    expect(AnalyticsLogger.instance.recent('bt', 'connect'), hasLength(1), reason: 'one request, not three');
+    await tester.pump(const Duration(seconds: 3));
+    container.read(vehicleProvider.notifier).setBtConnected(false);
+    await settle(tester);
+    expect(find.text('Disconnecting…'), findsNothing);
+    expect(find.text('Connect'), findsNWidgets(2));
+  });
+
+  testWidgets('a disconnect that never comes puts the key back and says so', (tester) async {
+    await pump(tester, overrides: [btSettingsProvider.overrideWith(_SlowLink.new)]);
+    final phone = container.read(btSettingsProvider).phones.first;
+    container.read(vehicleProvider.notifier).setBtConnected(true, name: phone.name);
+    await settle(tester);
+    await tester.tap(k('bt-connect-${phone.address}'));
+    await settle(tester);
+    expect(find.text('Disconnecting…'), findsOneWidget);
+    await tester.pump(BtSettingsNotifier.disconnectWithin + const Duration(seconds: 1));
+    await settle(tester);
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(container.read(toastProvider)?.message, "Couldn't disconnect. Try again");
   });
 
   testWidgets('Forget sits behind a confirmation', (tester) async {
