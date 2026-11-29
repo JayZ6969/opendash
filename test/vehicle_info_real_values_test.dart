@@ -218,6 +218,42 @@ void main() {
     });
   });
 
+  group('versions are resent all the time, some of them garbled', () {
+    test('the one seen most often this session is shown', () {
+      final t = VersionTally();
+      expect(t.add('2', '41.0.4'), '41.0.4');
+      expect(t.add('2', '9.0.4'), '41.0.4');
+      expect(t.add('2', '9.0.4'), '9.0.4');
+      expect(t.add('2', '9.136.15'), '9.0.4');
+      expect(t.add('2', '0.0.0'), '9.0.4');
+      expect(t.add('5', '3.1.0'), '3.1.0');
+    });
+
+    test('a flood of distinct garbage stops being counted', () {
+      final t = VersionTally();
+      t.add('2', '9.0.4');
+      t.add('2', '9.0.4');
+      for (var i = 0; i < 100; i++) {
+        t.add('2', '$i.1.1');
+        t.add('2', '$i.1.1');
+        t.add('2', '$i.1.1');
+      }
+      expect(t.add('2', '9.0.4'), isNot('9.0.4'), reason: 'a counted value with three beats two');
+      expect(t.add('2', '99.1.1'), isNot('99.1.1'), reason: 'never counted');
+    });
+
+    testWidgets('the Bluetooth row keeps the owner\'s 9.0.4 through the corrupt resends', (tester) async {
+      await pump(tester, const VehicleInfoSection());
+      for (final v in ['9.0.4', '9.0.4', '41.0.4', '9.0.4', '9.0.15', '9.136.15']) {
+        await send(tester, {'_hwInfo_2': v});
+      }
+      expect(find.text('9.0.4'), findsOneWidget);
+      for (final v in ['41.0.4', '9.0.15', '9.136.15']) {
+        expect(find.text(v), findsNothing);
+      }
+    });
+  });
+
   group('battery health is sent only when it changes', () {
     test('the last report and its date outlive a restart', () async {
       await prefs();

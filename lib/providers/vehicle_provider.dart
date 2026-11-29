@@ -3091,6 +3091,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN.
   /// 0x14-0x16 are bootloaders the UI doesn't surface.
   VehicleData _applyHardwareInfo(VehicleData v, int id, String value) {
+    if (id != 4 && id != 6) value = _versions.add('$id', value);
     switch (id) {
       case 0:
         return v.copyWith(bcmVersion: value);

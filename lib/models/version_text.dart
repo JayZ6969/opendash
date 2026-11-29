@@ -15,16 +15,28 @@ final _sides = RegExp(r'^L-\s*(\S*)\s+R-\s*(\S*)$');
   return m == null ? null : (m[1]!, m[2]!);
 }
 
-/// What each version has been this session. A version that is all
+/// The value each version has had most often this session. The scooter
+/// resends them all the time and some resends are corrupt: among 89,981
+/// Bluetooth versions on the owner's scooter, mostly 9.0.4, came 41.0.4,
+/// 9.0.15 and 9.136.15 (logs read 2026-11-29). A version that is all
 /// zeroes never displaces one that is not: the owner's scooter sends
 /// "L- 0.0.0.0 R- 2.2.4.1" and "L- 2.2.4.1 R- 2.2.4.1" in turn.
 class VersionTally {
-  final _last = <String, String>{};
+  /// Corrupt values are few; past this many a new one is not counted.
+  static const maxDistinct = 16;
 
-  /// Takes [value] for [key] and returns the one to show.
+  final _counts = <String, Map<String, int>>{};
+  final _leader = <String, String>{};
+
+  /// Counts [value] under [key] and returns the one to show.
   String add(String key, String value) {
-    if (versionAbsent(value)) return _last[key] ?? value;
-    return _last[key] = value;
+    final leader = _leader[key];
+    if (versionAbsent(value)) return leader ?? value;
+    final counts = _counts.putIfAbsent(key, () => {});
+    if (!counts.containsKey(value) && counts.length >= maxDistinct) return leader ?? value;
+    final n = counts[value] = (counts[value] ?? 0) + 1;
+    if (leader == null || n > counts[leader]!) return _leader[key] = value;
+    return leader;
   }
 
   /// [add] for each side of a handlebar version.
