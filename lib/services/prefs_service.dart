@@ -30,6 +30,10 @@ abstract final class PrefsKeys {
   /// A theme was offered and the rider said "Not now": a dot on Settings →
   /// Display until they open it.
   static const themeDot = 'theme.dot';
+
+  /// The newest app version whose What's new the rider has closed; "0" for
+  /// an install that ran before the notes existed.
+  static const whatsNewSeen = 'whatsNew.seen';
   static const use24h = 'use24h';
   static const useMiles = 'useMiles';
   static const useFahrenheit = 'useFahrenheit';

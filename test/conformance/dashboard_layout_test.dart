@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
 import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
@@ -59,7 +62,45 @@ const regions = [
   'np-prev',
   'np-play',
   'np-next',
+  ...whatsNewRegions,
 ];
+
+/// The What's new card and list: over the dash while parked, so with one up
+/// only these are held apart from each other.
+const whatsNewRegions = [
+  'whats-new-title',
+  'whats-new-dismiss',
+  'whats-new-open',
+  'whats-new-heading',
+  'whats-new-close',
+  'whats-new-line-0',
+  'whats-new-line-1',
+  'whats-new-line-2',
+  'whats-new-line-3',
+  'whats-new-line-4',
+  'whats-new-line-5',
+  'whats-new-line-6',
+  'whats-new-show-0',
+  'whats-new-show-1',
+  'whats-new-show-2',
+  'whats-new-show-3',
+  'whats-new-show-4',
+  'whats-new-show-5',
+  'whats-new-show-6',
+];
+
+const whatsNewTaps = {
+  'whats-new-dismiss': (DashTouch.min, DashTouch.min),
+  'whats-new-open': (DashTouch.min, DashTouch.min),
+  'whats-new-close': (DashTouch.min, DashTouch.min),
+  'whats-new-show-0': (DashTouch.min, DashTouch.control),
+  'whats-new-show-1': (DashTouch.min, DashTouch.control),
+  'whats-new-show-2': (DashTouch.min, DashTouch.control),
+  'whats-new-show-3': (DashTouch.min, DashTouch.control),
+  'whats-new-show-4': (DashTouch.min, DashTouch.control),
+  'whats-new-show-5': (DashTouch.min, DashTouch.control),
+  'whats-new-show-6': (DashTouch.min, DashTouch.control),
+};
 
 /// Taps, with the smallest each may be: wide, tall.
 const taps = {
@@ -84,6 +125,7 @@ const taps = {
   'ctl-hazard': (DashTouch.min, DashTouch.min),
   'ctl-beam': (DashTouch.min, DashTouch.min),
   'ctl-brightness': (DashTouch.min, DashTouch.min),
+  ...whatsNewTaps,
 };
 
 /// Apex's leaf keys (a card that holds a key is left out: a key inside its
@@ -115,6 +157,7 @@ const apexRegions = [
   'apps-key',
   'settings-key',
   'dash-trunk',
+  ...whatsNewRegions,
 ];
 
 const apexTaps = {
@@ -134,6 +177,7 @@ const apexTaps = {
   'ctl-hazard': (DashTouch.min, DashTouch.min),
   'ctl-beam': (DashTouch.min, DashTouch.min),
   'ctl-brightness': (DashTouch.min, DashTouch.min),
+  ...whatsNewTaps,
 };
 
 /// Every registered theme has its lists here, or this test fails.
@@ -200,6 +244,17 @@ final scenes = <String, Scene>{
     d.vehicle.setVehicleState(VehicleState.ready);
     d.container.read(controlPanelOpenProvider.notifier).open();
   },
+  "what's new card after an update": (d) async {
+    SharedPreferences.setMockInitialValues({PrefsKeys.whatsNewSeen: '0'});
+    await PrefsService.init();
+    addTearDown(PrefsService.resetForTest);
+    d.container.invalidate(whatsNewPendingProvider);
+    d.vehicle.setVehicleState(VehicleState.ready);
+  },
+  "what's new list": (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.container.read(whatsNewListProvider.notifier).open(via: 'about');
+  },
 };
 
 void main() {
@@ -230,8 +285,10 @@ void main() {
           // the open mode picker over the battery panel.
           final open = d.container.read(controlPanelOpenProvider);
           final picker = d.container.read(modePickerOpenProvider);
+          final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
+          if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
           expect(
-            d.overlaps(regions.where((r) =>
+            d.overlaps(whatsNew.isNotEmpty ? whatsNew : regions.where((r) =>
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
                 !(picker && r == 'apex-battery'))),
             isEmpty,

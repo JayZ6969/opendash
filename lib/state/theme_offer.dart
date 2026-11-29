@@ -10,6 +10,7 @@ import 'alert_state.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'theme_trial.dart';
+import 'whats_new.dart';
 
 /// A registered theme the rider has never been offered (`PrefsKeys.themeSeen`)
 /// and does not use. One card, once, per theme an update brings.
@@ -48,11 +49,11 @@ class ThemeOffer extends Notifier<String?> {
     state = null;
   }
 
-  void tryIt() {
+  void tryIt({String source = 'card'}) {
     final id = state;
     if (id == null) return;
     _answered(id, 'try');
-    ref.read(themeTrialProvider.notifier).start(id, source: 'card');
+    ref.read(themeTrialProvider.notifier).start(id, source: source);
   }
 
   /// Final for this theme; a dot on Settings → Display says where it is.
@@ -67,9 +68,10 @@ class ThemeOffer extends Notifier<String?> {
 
 /// The card may be up now: unlocked, proven stopped, nothing else asking
 /// for the rider's attention. Moving off hides it until the next stop.
+/// While an update's What's new is unread, that card is the offer.
 final themeOfferShownProvider = Provider<String?>((ref) {
   final id = ref.watch(themeOfferProvider);
-  if (id == null) return null;
+  if (id == null || ref.watch(whatsNewPendingProvider) != null) return null;
   if (ref.watch(themeTrialProvider) != null || ref.watch(themeGuideProvider) != null) return null;
   final calm = ref.watch(vehicleProvider.select((v) => !v.locked && v.provenStopped)) &&
       !ref.watch(ridingLockoutProvider) &&

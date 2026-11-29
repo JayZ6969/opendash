@@ -1,0 +1,208 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../constants.dart';
+import '../models/release_notes.dart';
+import '../providers/mock_provider.dart';
+import '../screens/diagnostics/diagnostics_screen.dart' show diagTabProvider, DiagTab;
+import '../services/analytics_logger.dart';
+import '../services/prefs_service.dart';
+import '../themes/registry.dart';
+import 'access_state.dart';
+import 'active_theme.dart';
+import 'alert_state.dart';
+import 'apps_state.dart';
+import 'crash_recovery.dart';
+import 'greeting_state.dart';
+import 'media_state.dart';
+import 'ota_state.dart';
+import 'passcode_gate.dart';
+import 'prompt_surface.dart';
+import 'riding_lockout.dart';
+import 'safety_screen.dart';
+import 'screen_state.dart';
+import 'settings_state.dart';
+import 'theme_offer.dart';
+import 'theme_trial.dart';
+import 'widget_panel_state.dart';
+
+/// The notes of an update the rider has not closed yet; null on a fresh
+/// install, and once closed (`PrefsKeys.whatsNewSeen`).
+///
+/// It carries a theme the update brought: while it is pending the theme
+/// card stays down, its themes line is the offer, and closing it answers
+/// the offer, so one update never asks twice in a row.
+final whatsNewPendingProvider = NotifierProvider<WhatsNew, ReleaseNotes?>(WhatsNew.new);
+
+class WhatsNew extends Notifier<ReleaseNotes?> {
+  /// Once per start, before anything of this run is stored: an install that
+  /// ran before has seen no notes ("0"); a fresh install has nothing to be
+  /// told and starts at this version.
+  static void decideSeen() {
+    if (PrefsService.has(PrefsKeys.whatsNewSeen)) return;
+    final ranBefore = PrefsService.getBool(PrefsKeys.usagePingCounted, false) ||
+        PrefsService.getBool(PrefsKeys.accessWelcomed, false) ||
+        PrefsService.has(PrefsKeys.theme) ||
+        PrefsService.has(PrefsKeys.themeChoice) ||
+        PrefsService.has(PrefsKeys.themeSeen);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, ranBefore ? '0' : appVersion);
+  }
+
+  @override
+  ReleaseNotes? build() {
+    if (!PrefsService.has(PrefsKeys.whatsNewSeen)) return null;
+    final notes = notesFor(appVersion);
+    if (notes == null) return null;
+    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, appVersion)) > 0 ? notes : null;
+  }
+
+  /// Closed, or a line acted on: stored, and a theme the update brought
+  /// that was not tried is answered "Not now" (its dot on Settings → Display).
+  bool _cardLogged = false;
+
+  /// Logged once a run, however often a ride hides it and a stop brings it back.
+  void cardShown() {
+    final notes = state;
+    if (notes == null || _cardLogged) return;
+    _cardLogged = true;
+    logEvent('whats_new', 'shown', {'version': notes.version, 'via': 'card'});
+  }
+
+  /// The card's own close, without opening the list.
+  void dismiss() {
+    final notes = state;
+    if (notes == null) return;
+    logEvent('whats_new', 'dismissed', {'version': notes.version, 'via': 'card'});
+    seen();
+  }
+
+  void seen() {
+    if (state == null) return;
+    PrefsService.setString(PrefsKeys.whatsNewSeen, appVersion);
+    state = null;
+    ref.read(themeOfferProvider.notifier).notNow();
+  }
+}
+
+/// The lines to show for [notes]: a theme on offer that the notes do not
+/// mention gets a line of its own at the top.
+List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered) => [
+      if (offered != null && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered))
+        ReleaseNote('theme-$offered', 'New theme: ${themeById(offered).name}. Try it for 15 seconds.',
+            showMe: ShowMe.tryTheme, theme: offered),
+      ...notes.items,
+    ];
+
+/// The label of a line's key, or null when it has nowhere to go on [skin]
+/// with [kept] as the rider's theme.
+String? showMeLabel(ReleaseNote n, {required String kept, required String skin}) => switch (n.showMe) {
+      null => null,
+      ShowMe.tryTheme => kept == n.theme ? 'Show me' : 'Try ${themeById(n.theme!).name}',
+      // The page is Classic's widget panel; another theme draws its own.
+      ShowMe.tripPage => skin == classicTheme.id ? 'Show me' : null,
+      _ => 'Show me',
+    };
+
+/// The card at a stop: an update's notes not yet closed, the dash on our own
+/// screen with nothing else open, unlocked, proven stopped, and nothing
+/// asking for the rider's attention.
+final whatsNewCardProvider = Provider<ReleaseNotes?>((ref) {
+  final notes = ref.watch(whatsNewPendingProvider);
+  if (notes == null || ref.watch(whatsNewListProvider) != null) return null;
+  final home = switch (ref.watch(screenStateProvider)) {
+        ScreenState.parked || ScreenState.ready => true,
+        _ => false,
+      } &&
+      !ref.watch(settingsScreenOpenProvider) &&
+      !ref.watch(appLauncherOpenProvider) &&
+      !ref.watch(diagnosticsOpenProvider) &&
+      !ref.watch(btScreenOpenProvider) &&
+      !ref.watch(otaScreenOpenProvider);
+  final calm = ref.watch(vehicleProvider.select((v) => !v.locked && v.provenStopped)) &&
+      !ref.watch(ridingLockoutProvider) &&
+      ref.watch(ownScreenVisibleProvider) &&
+      ref.watch(visibleAlertsProvider.select((a) => a.isEmpty)) &&
+      ref.watch(safetyScreenProvider.select((s) => s.screen == null)) &&
+      ref.watch(themeTrialProvider) == null &&
+      ref.watch(themeGuideProvider) == null &&
+      ref.watch(greetingProvider) == null &&
+      ref.watch(accessProvider.select((a) => a.request == null)) &&
+      !ref.watch(passcodeGateProvider.select((g) => g.open));
+  return home && calm ? notes : null;
+});
+
+/// The list, open from the card or from Settings → About. It closes at a
+/// lock, on the move, with our screen gone or a new session, and those
+/// closes leave it unseen, so the card comes back at the next stop.
+final whatsNewListProvider = NotifierProvider<WhatsNewList, ReleaseNotes?>(WhatsNewList.new);
+
+class WhatsNewList extends Notifier<ReleaseNotes?> {
+  @override
+  ReleaseNotes? build() {
+    autoCloseOverlay(ref, _drop);
+    onOwnScreenLost(ref, _drop);
+    return null;
+  }
+
+  void _drop() => state = null;
+
+  void open({required String via}) {
+    final notes = ref.read(whatsNewPendingProvider) ?? notesFor(appVersion);
+    if (notes == null || ridingOrLocked(ref) || !ref.read(ownScreenVisibleProvider)) return;
+    logEvent('whats_new', 'shown', {'version': notes.version, 'via': via});
+    state = notes;
+  }
+
+  /// Closed by the rider: seen.
+  void close() {
+    final notes = state;
+    if (notes == null) return;
+    logEvent('whats_new', 'dismissed', {'version': notes.version, 'via': 'list'});
+    state = null;
+    ref.read(whatsNewPendingProvider.notifier).seen();
+  }
+
+  void act(ReleaseNote n) {
+    final notes = state;
+    if (notes == null || ridingOrLocked(ref)) return;
+    logEvent('whats_new', 'action', {'version': notes.version, 'item': n.id});
+    state = null;
+    switch (n.showMe) {
+      case ShowMe.tryTheme:
+        _home();
+        final offer = ref.read(themeOfferProvider.notifier);
+        if (ref.read(themeOfferProvider) == n.theme) {
+          offer.tryIt(source: 'whats_new');
+        } else if (ref.read(storedThemeIdProvider) == n.theme) {
+          _settings(SettingsSection.display);
+        } else {
+          ref.read(themeTrialProvider.notifier).start(n.theme!, source: 'whats_new');
+        }
+      case ShowMe.tripPage:
+        _home();
+        ref.read(widgetPageProvider.notifier).set(2);
+      case ShowMe.diagnosticsBattery:
+        ref.read(diagTabProvider.notifier).set(DiagTab.battery);
+        ref.read(diagnosticsOpenProvider.notifier).open();
+      case ShowMe.settingsRiding:
+        _settings(SettingsSection.riding);
+      case ShowMe.settingsConnectivity:
+        _settings(SettingsSection.connectivity);
+      case ShowMe.settingsVehicleInfo:
+        _settings(SettingsSection.vehicleInfo);
+      case null:
+        break;
+    }
+    ref.read(whatsNewPendingProvider.notifier).seen();
+  }
+
+  void _home() {
+    ref.read(settingsScreenOpenProvider.notifier).close();
+    ref.read(diagnosticsOpenProvider.notifier).close();
+  }
+
+  void _settings(SettingsSection s) {
+    ref.read(diagnosticsOpenProvider.notifier).close();
+    ref.read(settingsScreenOpenProvider.notifier).open();
+    ref.read(settingsSectionProvider.notifier).set(s);
+  }
+}
