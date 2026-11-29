@@ -37,6 +37,14 @@ void main() {
     expect(unknown, isNot(contains('Generation:')));
   });
 
+  test('a Gen 3 version line is called Software, as in Settings', () {
+    const v = VehicleData(hhmisBacked: true, vehicleType: 24, moveOsVersion: '7.1.16');
+    const software = StockIdentity(version: '7.1.30', source: StockIdentity.sourceRead, name: 'gen3-moveos5-hhmis-7.1.30');
+    final body = Uri.parse(reportIssueUrlFor(v, software)).queryParameters['body']!;
+    expect(body, contains('Software: 7.1.16'));
+    expect(body, isNot(contains('MoveOS: 7.1.16')));
+  });
+
   test('the generation comes from a recorded build name only', () {
     expect(generationOf('gen3-moveos5-hhmis-7.1.30'), 'Gen 3');
     expect(generationOf(''), '');
