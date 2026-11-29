@@ -45,7 +45,7 @@ class ClassicTheme extends DashSkin {
   @override
   List<ProtectedRegion> get protectedRegions => const [
         ProtectedRegion('speed', Rect.fromLTWH(ClassicLayout.dialLeft, ClassicLayout.dialTop, 680, 560), kind: RegionKind.gauge),
-        ProtectedRegion('mode-ladder', Rect.fromLTWH(ClassicLayout.leftColumn, 120, 200, 360)),
+        ProtectedRegion('mode-ladder', Rect.fromLTWH(ClassicLayout.leftColumn, 120, 200, 360), kind: RegionKind.accentText),
         ProtectedRegion('widget-pages', Rect.fromLTWH(ClassicLayout.panelLeft, ClassicLayout.panelTop, 300, 560)),
         ProtectedRegion('trip-strip', Rect.fromLTWH(0, 668, 1280, 100)),
       ];

@@ -100,6 +100,10 @@ enum RegionKind {
 
   /// Arcs, segments, icons: 3:1.
   gauge,
+
+  /// Words in a mode's accent, 24 px and larger (a mode ladder): 3:1, the
+  /// floor every accent is held to on the ground.
+  accentText,
 }
 
 /// What core paints under the cluster.

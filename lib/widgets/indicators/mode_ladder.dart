@@ -16,7 +16,8 @@ import 'telltale_strip.dart';
 
 /// Drive modes stacked like a gear indicator, HYPER at the top. Tapping a row
 /// requests that mode while stopped; on the move the ladder is read-only
-/// so a bumped row cannot change throttle response mid-corner. A mode the
+/// so a bumped row cannot change throttle response mid-corner, and only
+/// the current mode stays at full strength. A mode the
 /// VCU reports as unavailable is dimmed further and refuses the tap.
 class ModeLadder extends ConsumerWidget {
   const ModeLadder({super.key, this.rowHeight = maxRowHeight});
@@ -150,9 +151,12 @@ class ModeLadder extends ConsumerWidget {
         child: AnimatedOpacity(
           duration: DashMotion.normal,
           curve: Curves.easeOut,
+          // On the move the rows are read-only and stand back, but the mode
+          // the scooter is in stays at full strength: at 40 % it was about
+          // 1.5:1 on the ground.
           opacity: !available
               ? unavailableOpacity
-              : riding
+              : riding && !active
               ? readOnlyOpacity
               : 1.0,
           child: SizedBox(

@@ -16,6 +16,7 @@ import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/util/format.dart';
+import 'package:opendash/widgets/indicators/mode_ladder.dart';
 import 'package:opendash/widgets/panel/trip_stats_page.dart' show modeBars;
 import 'package:opendash/widgets/status_bar/status_icons.dart' show ThermometerIcon;
 import 'package:opendash/themes/apex/apex_theme.dart';
@@ -163,6 +164,7 @@ void main() {
   classicChargingTests();
   classicLockTests();
   tripResetTests();
+  ladderTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -516,6 +518,30 @@ void tripResetTests() {
       ..setSpeed(30);
     await settle(tester);
     expect(find.byKey(const ValueKey('apex-trip-reset-mark')), findsNothing);
+  });
+}
+
+/// Classic's ladder on the move: the current mode at full strength, the
+/// others at 40 % (`ModeLadder.readOnlyOpacity`), still untappable.
+void ladderTests() {
+  testWidgets("Classic: on the move the current mode's row stays at full strength", (tester) async {
+    final c = await boot(tester, classic);
+    c.read(vehicleProvider.notifier)
+      ..setVehicleState(VehicleState.ready)
+      ..setDriveMode(DriveMode.normal)
+      ..setSideStand(false)
+      ..setSpeed(40);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    double opacity(String mode) =>
+        tester.widget<AnimatedOpacity>(find.descendant(of: find.byKey(ValueKey('mode-row-$mode')), matching: find.byType(AnimatedOpacity)).first).opacity;
+    expect(opacity('normal'), 1.0);
+    for (final m in ['eco', 'sport', 'hyper']) {
+      expect(opacity(m), ModeLadder.readOnlyOpacity, reason: m);
+    }
+    await tester.tap(find.byKey(const ValueKey('mode-row-sport')), warnIfMissed: false);
+    await settle(tester);
+    expect(c.read(vehicleProvider).driveMode, DriveMode.normal, reason: 'still read-only on the move');
   });
 }
 
