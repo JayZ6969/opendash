@@ -1166,6 +1166,21 @@ class _ClassicParts implements ClassicParts {
       );
 
   @override
+  Widget leftKeys({double gap = 12}) => Consumer(
+        builder: (context, ref, _) {
+          final shortcut = ref.watch(shortcutAppProvider) != null;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (shortcut) ...[shortcutKey(), SizedBox(width: gap)],
+              trunk(),
+            ],
+          );
+        },
+      );
+
+  @override
   Widget shortcutKey() => Consumer(
         builder: (context, ref, _) {
           final app = ref.watch(shortcutAppProvider);
