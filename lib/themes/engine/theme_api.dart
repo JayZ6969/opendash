@@ -671,6 +671,10 @@ abstract class ClassicParts {
   /// The rider's shortcut key in Classic's look, beside the trunk; nothing
   /// when they chose none.
   Widget shortcutKey();
+
+  /// The shortcut key, then the trunk, [gap] apart, left aligned: with no
+  /// shortcut chosen the trunk takes the first place, so no hole is left.
+  Widget leftKeys({double gap = 12});
   Widget widgetPages();
   Widget tripStrip();
 }

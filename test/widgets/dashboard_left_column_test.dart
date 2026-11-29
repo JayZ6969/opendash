@@ -57,7 +57,7 @@ void main() {
     final volumeSlider = design(tester, k('volume-slider-target'));
 
     expect(boot.top, closeTo(492, 1), reason: 'the boot button sits in the evenly-spaced left column');
-    expect(boot.left, closeTo(172, 1), reason: 'inward, beside the shortcut key in the ladder\'s column');
+    expect(boot.left, closeTo(72, 1), reason: 'no shortcut chosen (Classic\'s default): the trunk takes the ladder\'s column, no hole');
     expect(chip.left, closeTo(72, 1), reason: 'in the ladder\'s column, under the shortcut key');
     expect(chip.top, greaterThanOrEqualTo(boot.bottom + 4), reason: 'below the boot button, in the open space (clear of the mode ladder above)');
     expect(chip.bottom, lessThanOrEqualTo(696), reason: 'clear of the trip strip');

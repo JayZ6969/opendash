@@ -78,12 +78,12 @@ class ClassicTheme extends DashSkin {
             child: kit.classic.stateWordmark(),
           ),
           Positioned(left: ClassicLayout.leftColumn, bottom: 768 - ClassicLayout.ladderBottom, child: kit.classic.modeLadder()),
-          Positioned(left: ClassicLayout.trunkLeft, top: ClassicLayout.trunkTop, child: kit.classic.trunk()),
           // The rider's shortcut, in the ladder's column under it: the
           // outermost left target, nearest the left thumb, above the nav
-          // bar. It stays put when the trunk hides on the move; beside the
-          // trunk it was left floating 12 px from the dial's box.
-          Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop, child: kit.classic.shortcutKey()),
+          // bar, and the trunk beside it. It stays put when the trunk hides
+          // on the move (the trunk is last); with no shortcut chosen, the
+          // trunk takes the column.
+          Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop, child: kit.classic.leftKeys(gap: ClassicLayout.trunkLeft - ClassicLayout.shortcutLeft - 88)),
           // The way back to a projection app. Below the boot button, in the
           // open space above the trip strip, so it does not move when the
           // boot button hides on the move.

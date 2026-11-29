@@ -275,6 +275,17 @@ void main() {
   });
 
   group('Classic placement', () {
+    testWidgets('no shortcut chosen: the trunk takes the ladder\'s column, no hole; choosing one puts it first', (tester) async {
+      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      expect(k('shortcut-key'), findsNothing);
+      expect(rect(tester, 'dash-trunk').left, ClassicLayout.leftColumn);
+      c.read(shortcutChoiceProvider.notifier).choose('maps');
+      await settle(tester);
+      expect(rect(tester, 'shortcut-key').left, ClassicLayout.shortcutLeft);
+      expect(rect(tester, 'dash-trunk').left, ClassicLayout.trunkLeft);
+    });
+
+
     // On the move the trunk hides, and a key beside it floated alone 12 px
     // from the dial's box. In the ladder's column it is the outermost left
     // target, nearest the left thumb, and 140 px clear of the dial.
