@@ -228,7 +228,8 @@ class ControlPanel extends ConsumerWidget {
         ],
       ],
     ];
-    if (ref.watch(activeSkinProvider.select((t) => t.host.quickControls)) == QuickControlsPull.topPull) {
+    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    if (pull == QuickControlsPull.topPull) {
       return _TopBand(open: open, shift: shift, size: size, groups: groups, onClose: panel.close);
     }
     // Two buttons per row: a single column of 80px keys with captions would
@@ -253,6 +254,9 @@ class ControlPanel extends ConsumerWidget {
           ),
         );
       }
+    }
+    if (pull == QuickControlsPull.topRightPull) {
+      return _TopBand(open: open, shift: shift, size: size, groups: groups, grid: children, onClose: panel.close);
     }
 
     return Stack(
@@ -348,12 +352,17 @@ class ControlPanel extends ConsumerWidget {
 /// Clear of the turn-signal corners, and as low as one row of keys, so the
 /// middle of the screen stays in view on the move.
 class _TopBand extends StatelessWidget {
-  const _TopBand({required this.open, required this.shift, required this.size, required this.groups, required this.onClose});
+  const _TopBand({required this.open, required this.shift, required this.size, required this.groups, this.grid, required this.onClose});
   final bool open;
   final double shift;
   final double size;
   final List<List<Widget>> groups;
   final VoidCallback onClose;
+
+  /// The right edge's rows of two keys, for a pull from the top-right
+  /// (`QuickControlsPull.topRightPull`): the panel hangs under the strip at
+  /// the right, clear of the right turn-signal corner, instead of a band.
+  final List<Widget>? grid;
 
   static const inset = 120.0;
   static const padding = 12.0;
@@ -393,6 +402,43 @@ class _TopBand extends StatelessWidget {
               child: ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15)),
             ),
           ),
+        if (grid case final grid?)
+          Positioned(
+            right: inset,
+            top: ControlPanel.top + shift,
+            width: ControlPanel.width,
+            // Clipped at its top: it slides out from under the strip and
+            // never over the banner above it.
+            child: ClipRect(
+              child: AnimatedSlide(
+                duration: DashMotion.normal,
+                curve: Curves.easeOutCubic,
+                offset: open ? Offset.zero : const Offset(0, -1),
+                child: IgnorePointer(
+                  ignoring: !open,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragEnd: closeOnSwipeUp,
+                    child: Container(
+                      key: const ValueKey('ctl-surface'),
+                      padding: const EdgeInsets.symmetric(vertical: 2 * padding),
+                      decoration: BoxDecoration(
+                        color: DashColors.inkLift,
+                        border: Border(
+                          left: BorderSide(color: DashColors.slate, width: 1.5),
+                          right: BorderSide(color: DashColors.slate, width: 1.5),
+                          bottom: BorderSide(color: DashColors.slate, width: 1.5),
+                        ),
+                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+                      ),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: grid),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
         AnimatedPositioned(
           duration: DashMotion.normal,
           curve: Curves.easeOutCubic,
