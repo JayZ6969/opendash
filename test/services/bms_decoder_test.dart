@@ -331,15 +331,21 @@ void main() {
     expect(BmsState.canIds, containsAll([0x180, 0x190]));
     // 0x180: Charging_Rate b32-39 = 45 (%).
     bms.feed(frame(0x180, [0, 0, 0, 0, 45, 0, 0, 0]));
-    // 0x190: Time_to_Full_chargeSC_00 b16-31 = 210 min (slow), Time_to_chargeFC_100 b48-63 = 95 min (fast).
-    bms.feed(frame(0x190, [0, 0, ...le16(210), 0, 0, ...le16(95)]));
+    // 0x190: SC (standard, home) to 80 b0 = 140, to full b16 = 210; FC (fast)
+    // to 80 b32 = 40, to full b48 = 95, as the stock service's own times ran
+    // on a home charge (2026-11-28 log).
+    bms.feed(frame(0x190, [...le16(140), ...le16(210), ...le16(40), ...le16(95)]));
     expect(bms.chargingRatePercent, 45);
     expect(bms.etaSlowToFullMin, 210);
     expect(bms.etaFastToFullMin, 95);
+    expect(bms.etaSlowTo80Min, 140);
+    expect(bms.etaFastTo80Min, 40);
     final d = bms.toDiagnostics();
     expect(d.chargingRatePercent, 45);
     expect(d.etaSlowToFullMin, 210);
     expect(d.etaFastToFullMin, 95);
+    expect(d.etaSlowTo80Min, 140);
+    expect(d.etaFastTo80Min, 40);
   });
 
   test('an all-zero 0x180 is not a charge rate', () {

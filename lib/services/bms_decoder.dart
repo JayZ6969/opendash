@@ -95,6 +95,8 @@ class BmsState {
   int? chargingRatePercent;
   int? etaSlowToFullMin;
   int? etaFastToFullMin;
+  int? etaSlowTo80Min;
+  int? etaFastTo80Min;
 
   // Live rider inputs (0x113 / 0x15B / 0x6AC / 0x6AD), null/false until seen.
   bool _liveInputsSeen = false;
@@ -359,7 +361,16 @@ class BmsState {
         final rate = extractSignal(data, 32, 8).round();
         chargingRatePercent = rate > 0 ? rate : null;
       case 0x190:
+        // Ola's names: Time_to_chargeSC_80 (b0), Time_to_Full_chargeSC_00
+        // (b16), Time_to_chargeFC_80 (b32), Time_to_chargeFC_100 (b48). SC
+        // is the standard (home) charger and FC the fast one: on a home
+        // charge (2026-11-28, Gen 1 on 5.0.2) b16 ran with the stock
+        // service's own time to full (105 to 87) and b48 with its fast
+        // charger one (176 to 141). The fast figure can be the longer:
+        // that is the scooter's estimate, as stock shows it.
+        etaSlowTo80Min = extractSignal(data, 0, 16).round();
         etaSlowToFullMin = extractSignal(data, 16, 16).round();
+        etaFastTo80Min = extractSignal(data, 32, 16).round();
         etaFastToFullMin = extractSignal(data, 48, 16).round();
       case 0x1A5:
         _cells(data, 0, 4);
@@ -432,5 +443,7 @@ class BmsState {
         chargingRatePercent: chargingRatePercent,
         etaSlowToFullMin: etaSlowToFullMin,
         etaFastToFullMin: etaFastToFullMin,
+        etaSlowTo80Min: etaSlowTo80Min,
+        etaFastTo80Min: etaFastTo80Min,
       );
 }
