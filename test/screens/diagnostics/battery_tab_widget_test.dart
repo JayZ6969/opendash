@@ -101,6 +101,15 @@ void main() {
       expect(has(k('diag-charge-rate'), '45%'), isTrue);
     });
 
+    testWidgets('times to full only while charging', (tester) async {
+      await pumpTab(tester, pack(rate: 0, etaFast: 31, etaSlow: 46));
+      expect(k('diag-eta-fast'), findsNothing, reason: 'an idle pack still estimates one');
+      expect(k('diag-eta-slow'), findsNothing);
+      container.read(vehicleProvider.notifier).setCharging(true);
+      await tester.pump();
+      expect(has(k('diag-eta-fast'), '31m'), isTrue);
+    });
+
     testWidgets('no row at all with no rate and no time to full', (tester) async {
       await pumpTab(tester, pack(rate: 0, etaFast: 0, etaSlow: 0));
       expect(k('diag-charge-rate'), findsNothing);
