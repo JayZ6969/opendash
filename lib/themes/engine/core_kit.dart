@@ -552,6 +552,13 @@ class _ModeBadge extends ConsumerWidget {
           uiTap('mode-badge', {'allowed': false, 'reason': 'riding'});
           return;
         }
+        // On a scooter the mode is on the handlebar: no picker whose every
+        // row could only say so, one toast as Classic's ladder gives.
+        if (!ref.read(vehicleProvider.notifier).selectsDriveMode) {
+          uiTap('mode-badge', {'allowed': false, 'reason': 'handlebar'});
+          if (m.kind != ModeKind.charging) ref.read(toastProvider.notifier).show('Mode is on the handlebar switch');
+          return;
+        }
         if (!m.changeable) {
           uiTap('mode-badge', {'allowed': false, 'reason': m.kind.name});
           if (m.kind != ModeKind.charging) {

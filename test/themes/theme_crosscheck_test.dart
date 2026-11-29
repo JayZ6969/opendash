@@ -8,11 +8,16 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
+import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
+import 'package:opendash/providers/vehicle_provider.dart';
+
 import '../conformance/support.dart';
+import '../helpers/stock.dart';
 
 final classic = themeRegistry.first;
 const apex = ApexTheme();
@@ -87,4 +92,62 @@ void main() {
       });
     }
   });
+
+  // B: on a scooter the mode is on the handlebar (HHMIS has no command for
+  // it), so Apex's badge opened a picker whose every row only said so.
+  group('the drive mode on a scooter', () {
+    test('only the mock can select a drive mode', () {
+      final c = ProviderContainer(overrides: [
+        vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: const Stream.empty(), invoke: (_, _) async => true)),
+      ]);
+      addTearDown(c.dispose);
+      expect(c.read(vehicleProvider.notifier).selectsDriveMode, isFalse);
+      final mock = ProviderContainer();
+      addTearDown(mock.dispose);
+      expect(mock.read(vehicleProvider.notifier).selectsDriveMode, isTrue);
+    });
+
+    for (final state in [VehicleState.ready, VehicleState.parked]) {
+      testWidgets('Apex: the badge says where the mode is, once, ${state.name}', (tester) async {
+        final c = await boot(tester, apex, overrides: [vehicleProvider.overrideWith(_Handlebar.new)]);
+        c.read(vehicleProvider.notifier).setVehicleState(state);
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('mode-badge')));
+        await tester.pump();
+        expect(c.read(modePickerOpenProvider), isFalse);
+        expect(c.read(toastProvider)?.message, 'Mode is on the handlebar switch');
+        await settle(tester);
+        expect(find.byKey(const ValueKey('mode-picker')), findsNothing);
+      });
+    }
+
+    testWidgets('Apex: still nothing on the move', (tester) async {
+      final c = await boot(tester, apex, overrides: [vehicleProvider.overrideWith(_Handlebar.new)]);
+      c.read(vehicleProvider.notifier)
+        ..setVehicleState(VehicleState.ready)
+        ..setSideStand(false)
+        ..setSpeed(30);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.tap(find.byKey(const ValueKey('mode-badge')));
+      await tester.pump();
+      expect(c.read(modePickerOpenProvider), isFalse);
+      expect(c.read(toastProvider), isNull);
+    });
+
+    testWidgets('the mock keeps its picker', (tester) async {
+      final c = await boot(tester, apex);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mode-badge')));
+      await settle(tester);
+      expect(c.read(modePickerOpenProvider), isTrue);
+    });
+  });
+}
+
+/// The mock, but with the mode on the handlebar as on a scooter.
+class _Handlebar extends VehicleNotifier {
+  @override
+  bool get selectsDriveMode => false;
 }
