@@ -194,6 +194,7 @@ class _PhoneRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final n = ref.read(btSettingsProvider.notifier);
+    final pending = ref.watch(btSettingsProvider.select((b) => b.disconnecting == phone.address));
     return SizedBox(
       key: ValueKey('bt-phone-${phone.address}'),
       height: 72,
@@ -210,7 +211,7 @@ class _PhoneRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(phone.label, style: DashText.value(20), maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (phone.connected) Text('Connected', style: DashText.caption(18, color: DashColors.eco)),
+                if (phone.connected) Text('Connected', style: DashText.caption(18, color: DashColors.eco), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -218,9 +219,9 @@ class _PhoneRow extends ConsumerWidget {
             const SizedBox(width: 12),
             _RowButton(
               key: ValueKey('bt-connect-${phone.address}'),
-              label: phone.connected ? 'Disconnect' : 'Connect',
+              label: pending ? 'Disconnecting…' : phone.connected ? 'Disconnect' : 'Connect',
               onTap: () {
-                uiTap(phone.connected ? 'bt-disconnect' : 'bt-connect');
+                uiTap(phone.connected ? 'bt-disconnect' : 'bt-connect', {if (pending) 'pending': true});
                 n.toggleConnection(phone.address);
               },
             ),

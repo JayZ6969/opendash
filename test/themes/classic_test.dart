@@ -15,8 +15,9 @@ void main() {
     expect(ClassicLayout.ladderBottom, ModeLadder.bottom);
     expect(ClassicLayout.panelLeft, WidgetPanel.left);
     expect(ClassicLayout.panelTop, WidgetPanel.top);
-    expect(ClassicLayout.shortcutLeft, ClassicLayout.leftColumn + TrunkButton.width + 12);
-    expect(ClassicLayout.shortcutLeft + classicShortcutSize.width, ClassicLayout.dialLeft);
+    expect(ClassicLayout.shortcutLeft, ClassicLayout.leftColumn);
+    expect(ClassicLayout.trunkLeft, ClassicLayout.shortcutLeft + classicShortcutSize.width + 12);
+    expect(ClassicLayout.trunkLeft + TrunkButton.width, ClassicLayout.dialLeft);
     expect(classicShortcutSize.height, TrunkButton.height);
   });
 

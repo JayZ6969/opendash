@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/sound_settings.dart';
 import 'package:opendash/state/sun_times.dart';
@@ -813,6 +814,65 @@ void main() {
           h.notifier.onLifecyclePause();
           async.elapse(const Duration(seconds: 2));
           expect(h.notifier.idleLockIn.value, isNull);
+        });
+      });
+    });
+
+    // 22:13:13 UTC, 2026-11-30: back from the installer, "Locking in 7 s" at
+    // once. The last touch on OpenDash's own screen was 53 s old; the island's
+    // touches had never reached this clock.
+    test('coming back to OpenDash starts the minute', () {
+      _onFakeClock((async, h) {
+        clock(async, () {
+          h.notifier.onEvent(unlockedParked);
+          h.notifier.markTouched();
+          async.elapse(const Duration(seconds: 2));
+          h.notifier.onLifecyclePause();
+          async.elapse(const Duration(seconds: 51));
+          h.notifier.onLifecycleResume();
+          async.elapse(const Duration(seconds: 2));
+          expect(h.notifier.idleLockIn.value, isNull, reason: 'the rider just came back');
+          expect(_events('safety', 'idle_lock_warning'), isEmpty);
+          async.elapse(after - warn - const Duration(seconds: 4));
+          expect(h.notifier.idleLockIn.value, isNull);
+          async.elapse(const Duration(seconds: 4));
+          expect(h.notifier.idleLockIn.value, isNotNull, reason: 'a minute after the return, less the warning');
+        });
+      });
+    });
+
+    test('a sign of the rider from the island (Kotlin\'s background touch) is on the same clock', () {
+      _onFakeClock((async, h) {
+        clock(async, () {
+          h.notifier.onEvent(unlockedParked);
+          h.notifier.markTouched();
+          async.elapse(const Duration(seconds: 40));
+          h.notifier.notePresent();
+          async.elapse(const Duration(seconds: 40));
+          expect(h.notifier.idleLockIn.value, isNull);
+          async.elapse(const Duration(seconds: 10));
+          expect(h.notifier.idleLockIn.value, isNotNull);
+        });
+      });
+    });
+
+    test('while an installer OpenDash opened waits on the rider, the rider is present: no countdown, the vehicle told "in use"', () {
+      _onFakeClock((async, h) {
+        clock(async, () {
+          h.notifier.onEvent(unlockedParked);
+          h.notifier.markTouched();
+          async.elapse(const Duration(seconds: 1));
+          h.container.read(presenceHoldProvider.notifier).set('install:localsend', true);
+          async.elapse(after * 3);
+          expect(h.notifier.idleLockIn.value, isNull, reason: 'a rider reading the installer was locked mid-install');
+          expect(_events('safety', 'idle_lock_warning'), isEmpty);
+          expect(h.touches.last, isTrue);
+          h.container.read(presenceHoldProvider.notifier).set('install:localsend', false);
+          async.elapse(after - warn - const Duration(seconds: 3));
+          expect(h.notifier.idleLockIn.value, isNull, reason: 'the minute starts when the installer is answered');
+          async.elapse(const Duration(seconds: 5));
+          expect(h.notifier.idleLockIn.value, isNotNull);
+          expect(h.touches.last, isFalse);
         });
       });
     });

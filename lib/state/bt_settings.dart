@@ -48,6 +48,7 @@ class BtSettings {
     this.callsConsent = false,
     this.consentOpen = false,
     this.forgetAddress = '',
+    this.disconnecting = '',
   });
 
   /// Stock's Bluetooth toggle: the adapter is up and phones may connect.
@@ -81,6 +82,10 @@ class BtSettings {
   /// The phone the Forget confirmation is up for; empty when it is not.
   final String forgetAddress;
 
+  /// The phone a disconnect was asked for and whose link has not dropped
+  /// yet; empty when none.
+  final String disconnecting;
+
   BtPhone? get connected {
     for (final p in phones) {
       if (p.connected) return p;
@@ -111,6 +116,7 @@ class BtSettings {
     bool? callsConsent,
     bool? consentOpen,
     String? forgetAddress,
+    String? disconnecting,
   }) =>
       BtSettings(
         on: on ?? this.on,
@@ -126,6 +132,7 @@ class BtSettings {
         callsConsent: callsConsent ?? this.callsConsent,
         consentOpen: consentOpen ?? this.consentOpen,
         forgetAddress: forgetAddress ?? this.forgetAddress,
+        disconnecting: disconnecting ?? this.disconnecting,
       );
 }
 
@@ -149,10 +156,14 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   /// Stock rejects a pairing request once six phones are paired.
   static const maxPhones = 6;
 
+  /// A disconnect not seen by then is taken as not done.
+  static const disconnectWithin = Duration(seconds: 10);
+
   static const mockPairingName = 'Pixel 8';
   static const mockPairingCode = '482917';
 
   Timer? _pairTimer;
+  Timer? _disconnectTimer;
   bool _attempt = false;
   final List<({String address, String name})> _mockPhones = [
     (address: '00:11:22:33:44:01', name: VehicleNotifier.mockDeviceName),
@@ -163,6 +174,7 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   BtSettings build() {
     ref.onDispose(() => _pairTimer?.cancel());
     watchSafety();
+    watchDisconnect();
     ref.listen(vehicleProvider.select((v) => (v.btConnected, v.btDeviceName, v.scooterBtName)), (_, _) {
       state = state.copyWith(name: ref.read(vehicleProvider).scooterBtName, phones: _mockList());
     });
@@ -181,6 +193,17 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
 
   /// A pairing prompt needs eyes and an answer: it goes when the scooter
   /// moves or locks, or when OpenDash is no longer what is on screen.
+  /// The pending disconnect ends when the phone's link drops.
+  @protected
+  void watchDisconnect() {
+    ref.onDispose(() => _disconnectTimer?.cancel());
+    listenSelf((_, next) {
+      if (next.disconnecting.isEmpty || next.phone(next.disconnecting)?.connected == true) return;
+      _disconnectTimer?.cancel();
+      state = next.copyWith(disconnecting: '');
+    });
+  }
+
   @protected
   void watchSafety() {
     onRidingLockout(ref, () => _drop('moving'));
@@ -274,6 +297,8 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   /// connected one. One phone at a time, as on stock.
   Future<void> toggleConnection(String address) async {
     final phone = state.phone(address);
+    // Already asked: the link takes seconds to drop.
+    if (state.disconnecting.isNotEmpty) return;
     if (phone == null || _refuse('bt_connect')) return;
     final other = state.connected;
     if (!phone.connected && other != null) {
@@ -281,9 +306,24 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
       return;
     }
     final connect = !phone.connected;
+    if (!connect) {
+      state = state.copyWith(disconnecting: address);
+      _disconnectTimer?.cancel();
+      _disconnectTimer = Timer(disconnectWithin, () {
+        if (!ref.mounted || state.disconnecting.isEmpty) return;
+        logEvent('bt', 'disconnect_timeout', {});
+        state = state.copyWith(disconnecting: '');
+        _toast("Couldn't disconnect. Try again", ToastType.warning);
+      });
+    }
     final ok = await sendConnect(phone, connect);
+    if (!ref.mounted) return;
     logEvent('bt', 'connect', {'connect': connect, 'ok': ok});
     if (!connect) ref.read(vehicleProvider.notifier).btSnapshot('disconnect');
+    if (!ok && !connect) {
+      _disconnectTimer?.cancel();
+      state = state.copyWith(disconnecting: '');
+    }
     if (!ok) {
       _toast(connect ? "Couldn't connect" : "Couldn't disconnect", ToastType.warning);
     } else if (connect) {
@@ -500,6 +540,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
       _reRegister?.cancel();
     });
     watchSafety();
+    watchDisconnect();
     onRidingLockout(ref, _dismissAsk);
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (locked) _dismissAsk();

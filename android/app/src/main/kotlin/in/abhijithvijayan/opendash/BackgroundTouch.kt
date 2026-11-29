@@ -45,6 +45,8 @@ object BackgroundTouch {
             if (on != lastSent) Analytics.log("hhmis", "touch_status", mapOf("on" to on, "background" to true))
             lastSent = on
             send?.invoke(on)
+            // Dart's idle-lock clock hears the same sign (one clock).
+            if (on) DashIsland.present()
         }
     }
 

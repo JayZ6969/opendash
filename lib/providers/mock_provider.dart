@@ -89,6 +89,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// has no vehicle to keep awake.
   void markTouched() {}
 
+  /// A sign of the rider heard elsewhere (the island); the mock has no
+  /// idle lock.
+  void notePresent() {}
+
   /// Diagnostics → Connections; only the HHMIS bridge has one.
   HhmisHealth? get health => null;
   void reattachNow() {}

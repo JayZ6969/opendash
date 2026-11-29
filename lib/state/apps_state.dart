@@ -15,6 +15,7 @@ import '../services/analytics_logger.dart';
 import '../services/recovery_service.dart';
 import 'dash_island.dart';
 import 'passcode_gate.dart';
+import 'presence_hold.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
@@ -532,6 +533,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// The system installer is up for these; the result is known on resume.
   final Set<String> _awaitingInstaller = {};
 
+  /// When the installer was opened for each, for `install_result`.
+  final Map<String, int> _installerOpenedAt = {};
+
+  /// The rider is reading an installer OpenDash opened: present for the
+  /// idle lock until it is answered.
+  void _holdForInstaller() =>
+      ref.read(presenceHoldProvider.notifier).set('install', _awaitingInstaller.isNotEmpty);
+
   Future<void> install(CatalogApp app) async {
     if (app.comingSoon) return;
     final current = state[app.id];
@@ -709,12 +718,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         _notOffered.remove(id);
         continue;
       }
-      await _installFrom(
+      // The rider tapped Install for it while another installer was up:
+      // the queue going on, not an installer opening by itself.
+      if (await _installFrom(
         appCatalog.firstWhere((a) => a.id == id),
         path,
         auto: true,
         quiet: true,
-      );
+      )) {
+        logEvent('apps', 'install_next', {'id': id, 'queued': true});
+      }
       return;
     }
   }
@@ -824,6 +837,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     // "‹ OpenDash" is the way back if the installer or its "unknown apps"
     // detour strands the rider.
     _awaitingInstaller.add(app.id);
+    _installerOpenedAt[app.id] = AnalyticsLogger.instance.monoMicros;
+    _holdForInstaller();
     _outside = _systemFlow('system-installer', 'Installer');
     // Where installing is instant (the mock). An update's package is
     // installed already: its answer is the version, read on the way back.
@@ -833,6 +848,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   Timer? _recheck;
 
+  /// OpenDash is no longer the resumed activity but not yet stopped. When
+  /// it launched what is now in front, the rider is with that, not gone:
+  /// Android stops OpenDash only once the new app settles (seconds later
+  /// for some), and a dialog over it never does.
+  void onInactive() {
+    if (_outside != null) ref.read(presenceHoldProvider.notifier).set('launched', true);
+  }
+
   /// The dashboard is back in front: from the permission screen, the system
   /// installer, or anything else. Picks up where an install left off and
   /// re-reads what is installed, so the button doesn't stay on "Install"
@@ -840,6 +863,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> onResume() async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
+    ref.read(presenceHoldProvider.notifier).set('launched', false);
     final outside = _outside;
     if (outside != null) {
       _outside = null;
@@ -896,6 +920,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         ok: (_) => true,
       );
       _awaitingInstaller.remove(id);
+      _holdForInstaller();
+      final openedAt = _installerOpenedAt.remove(id);
+      final heldMs = openedAt == null ? null : (AnalyticsLogger.instance.monoMicros - openedAt) ~/ 1000;
       // Not installed: backed out of, or still installing behind the
       // dashboard (setting off closes the installer's page, not the
       // install). The file is kept, so the tile offers it again, and what
@@ -921,6 +948,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
           ...state,
           id: updated ? AppStatus.installed : AppStatus.updateAvailable,
         };
+        logEvent('apps', 'install_result', {'id': id, 'installed': updated, 'held_ms': heldMs, 'update': true});
         if (updated) toast.show('${app.name} updated');
         continue;
       }
@@ -932,11 +960,15 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
             ? AppStatus.ready
             : AppStatus.notInstalled,
       };
+      logEvent('apps', 'install_result', {'id': id, 'installed': installed, 'held_ms': heldMs});
       if (installed) {
         final file = _downloaded.remove(id);
         if (file != null) await platform.deleteFile(file);
         toast.show('${app.name} installed');
       } else {
+        // Cancelled, or Android's installer gave up: either way the tile
+        // offers the same file again. It used to say nothing.
+        toast.show("${app.name} wasn't installed. Try again from Apps");
         _recheck?.cancel();
         _recheck = Timer(const Duration(seconds: 20), () {
           if (ref.mounted) unawaited(_refreshAll());

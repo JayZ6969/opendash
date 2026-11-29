@@ -13,6 +13,7 @@ import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
 import '../state/passcode_state.dart';
+import '../state/presence_hold.dart';
 import '../state/prompt_surface.dart';
 import '../state/riding_lockout.dart';
 import '../state/riding_settings.dart';
@@ -2669,6 +2670,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _updateIdleLock();
   }
 
+  /// A sign of the rider OpenDash's own screen did not see: the island's
+  /// background touch sender (`BackgroundTouch.kt`) said "in use". One
+  /// clock for the idle lock, whoever heard the rider.
+  @override
+  void notePresent() {
+    _awakeAtMicros = AnalyticsLogger.instance.monoMicros;
+    _updateIdleLock();
+  }
+
+  /// Something OpenDash opened over its own screen waits on the rider
+  /// ([presenceHoldProvider]).
+  bool get _presenceHeld => ref.read(presenceHoldProvider).isNotEmpty;
+
   @override
   HhmisHealth get health {
     final now = AnalyticsLogger.instance.monoMicros;
@@ -2740,7 +2754,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
         (_touched && v.speed <= 1) ||
         (v.mediaPlaying &&
             (v.vehicleState == VehicleState.parked || v.isCharging)) ||
-        v.btPairingCode.isNotEmpty;
+        v.btPairingCode.isNotEmpty ||
+        (_presenceHeld && v.speed <= 1);
     _touched = false;
     if (awake != _lastTouchSent)
       logEvent('hhmis', 'touch_status', {'on': awake});
@@ -2811,6 +2826,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // never ended in a lock (3 of 3), one with it down did 53 times of 68.
     final counting = idle && v.sideStand;
     final now = AnalyticsLogger.instance.monoMicros;
+    if (idle && _presenceHeld) _awakeAtMicros = now;
     // The vehicle counts from the last touch it heard of, the ones on the
     // passcode screen included; only an older one is replaced by "now".
     if (counting &&
@@ -2893,6 +2909,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (_resumed) return;
     _resumed = true;
     _resumedAtMicros = AnalyticsLogger.instance.monoMicros;
+    // The rider is here: touches on the island and on the app behind it
+    // never reached this clock, and a 53 s old one put "Locking in 7 s" up
+    // the moment the dashboard came back.
+    _awakeAtMicros = _resumedAtMicros!;
     logEvent('hhmis', 'lifecycle_resume', {
       'was_connected': _connectedAtMicros != null,
     });

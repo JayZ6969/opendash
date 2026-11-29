@@ -162,6 +162,11 @@ class DashIsland extends Notifier<IslandModel?> {
       }
     });
     void on(ProviderListenable<Object?> p) => ref.listen<Object?>(p, (_, _) => _sync('data'));
+    // Kotlin can report the cover before Dart has heard the launch answer.
+    ref.listen(outsideAppProvider, (_, _) => _applyCover());
+    ref.listen(ownScreenVisibleProvider, (_, shown) {
+      if (shown) _coverApplied = false;
+    });
     on(outsideAppProvider);
     on(islandPreviewProvider);
     on(ownScreenVisibleProvider);
@@ -365,6 +370,9 @@ class DashIsland extends Notifier<IslandModel?> {
       ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
       _bridge.hide(_hiddenReason);
       logEvent('island', 'state', {'from': was.state, 'to': 'hidden', 'cause': _hiddenReason});
+      // The rider tapped their way back: their touches here never reached
+      // the dashboard's idle-lock clock.
+      if (_hiddenReason == 'foreground') ref.read(vehicleProvider.notifier).notePresent();
       return;
     }
     if (next.sameContent(was)) return;
@@ -383,6 +391,38 @@ class DashIsland extends Notifier<IslandModel?> {
     }
     state = next;
     _bridge.set(next.toMap());
+  }
+
+  /// Kotlin: OpenDash is no longer the top resumed activity
+  /// (`MainActivity.onTopResumedActivityChanged`).
+  bool _covered = false;
+  bool _coverApplied = false;
+
+  /// Flutter hears that OpenDash is behind an app only at Activity.onStop,
+  /// and Android stops the old activity once the new one's main thread is
+  /// idle, or after 10 s: over Weather the island came 3.5-4 s late. Losing
+  /// the top is immediate; it counts here only when OpenDash itself just
+  /// opened what is in front ([outsideAppProvider]), so a system dialog
+  /// over the dashboard changes nothing. onStop stays the fallback.
+  void _applyCover() {
+    final app = ref.read(outsideAppProvider);
+    if (_covered && !_coverApplied && app != null && ref.read(ownScreenVisibleProvider)) {
+      _coverApplied = true;
+      logEvent('app', 'covered', {'by': app.id});
+      _screen(false);
+    } else if (!_covered && _coverApplied) {
+      _coverApplied = false;
+      _screen(true);
+    }
+  }
+
+  void _screen(bool shown) {
+    final vehicle = ref.read(vehicleProvider.notifier);
+    if (vehicle is AidlVehicleNotifier) {
+      shown ? vehicle.onLifecycleResume() : vehicle.onLifecyclePause();
+    } else {
+      ref.read(promptSurfaceVisibleProvider.notifier).screenShown(shown);
+    }
   }
 
   /// What Kotlin would have sent, from the Chrome preview.
@@ -704,6 +744,13 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'hidden' || 'stale':
         if (method == 'stale' && args['on'] != true) return;
         ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
+      case 'covered':
+        _covered = args['on'] == true;
+        _applyCover();
+      case 'present':
+        // Kotlin's background sender told the vehicle "in use"
+        // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
+        ref.read(vehicleProvider.notifier).notePresent();
       case 'touch':
         // A finger on the island that is not (yet) a tap: a drag, say.
         _present();
