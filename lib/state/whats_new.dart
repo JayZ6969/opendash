@@ -39,13 +39,20 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   /// told and starts at this version.
   static void decideSeen() {
     if (PrefsService.has(PrefsKeys.whatsNewSeen)) return;
-    final ranBefore = PrefsService.getBool(PrefsKeys.usagePingCounted, false) ||
-        PrefsService.getBool(PrefsKeys.accessWelcomed, false) ||
-        PrefsService.has(PrefsKeys.theme) ||
-        PrefsService.has(PrefsKeys.themeChoice) ||
-        PrefsService.has(PrefsKeys.themeSeen);
-    PrefsService.setString(PrefsKeys.whatsNewSeen, ranBefore ? '0' : appVersion);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, _ranBefore() ? '0' : appVersion);
   }
+
+  /// A fresh install's first start: nothing decided yet and no sign of an
+  /// earlier run (counted, welcomed, a look stored). Read before
+  /// [decideSeen] stores anything.
+  static bool firstStart() => !PrefsService.has(PrefsKeys.whatsNewSeen) && !_ranBefore();
+
+  static bool _ranBefore() =>
+      PrefsService.getBool(PrefsKeys.usagePingCounted, false) ||
+      PrefsService.getBool(PrefsKeys.accessWelcomed, false) ||
+      PrefsService.has(PrefsKeys.theme) ||
+      PrefsService.has(PrefsKeys.themeChoice) ||
+      PrefsService.has(PrefsKeys.themeSeen);
 
   @override
   ReleaseNotes? build() {

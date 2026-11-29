@@ -169,8 +169,9 @@ Future<void> main() async {
     }());
   }
   await PrefsService.init();
+  final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
-  ThemeOffer.decideSeen();
+  ThemeOffer.decideSeen(firstStart: firstStart);
   registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();

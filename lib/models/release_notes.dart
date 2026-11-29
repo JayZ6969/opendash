@@ -43,7 +43,7 @@ const releaseNotes = <String, ReleaseNotes>{
         kind: NoteKind.improved, showMe: ShowMe.diagnosticsBattery),
     ReleaseNote('my-mode', 'My Mode stays set, and the DIY ride mode can be set from OpenDash.',
         kind: NoteKind.improved, showMe: ShowMe.settingsRiding),
-    ReleaseNote('connectivity', 'Wi-Fi shows its name, quick controls add Wi-Fi and brightness, Gen 3 Bluetooth works.',
+    ReleaseNote('connectivity', 'Quick controls pull down from the top, with Wi-Fi and brightness. Gen 3 Bluetooth works.',
         kind: NoteKind.improved, showMe: ShowMe.settingsConnectivity),
     ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.',
         kind: NoteKind.fixed),

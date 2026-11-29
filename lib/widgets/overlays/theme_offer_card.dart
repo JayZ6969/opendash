@@ -94,13 +94,14 @@ class ThemeOfferCard extends ConsumerWidget {
   }
 }
 
-/// Where things are on the theme just kept, once, while stopped.
+/// Where things are on the theme just kept, once, while stopped; or, once
+/// after an update, what moved on the rider's own theme.
 class ThemeGuideCard extends ConsumerWidget {
   const ThemeGuideCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final guide = ref.watch(themeGuideProvider);
+    final guide = ref.watch(themeGuideProvider) ?? ref.watch(themeMovedShownProvider);
     if (guide == null) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     return Positioned(
@@ -119,7 +120,7 @@ class ThemeGuideCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Where things are on ${themeById(guide.theme).name}', style: DashText.value(28, color: p.bone)),
+            Text('${guide.moved ? 'Moved on' : 'Where things are on'} ${themeById(guide.theme).name}', style: DashText.value(28, color: p.bone)),
             const SizedBox(height: 14),
             for (final h in guide.hints)
               Padding(
@@ -129,7 +130,8 @@ class ThemeGuideCard extends ConsumerWidget {
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
-              child: _button(ref, 'theme-guide-done', 'Got it', ref.read(themeGuideProvider.notifier).close, primary: true),
+              child: _button(ref, 'theme-guide-done', 'Got it',
+                  guide.moved ? ref.read(themeMovedProvider.notifier).seen : ref.read(themeGuideProvider.notifier).close, primary: true),
             ),
           ],
         ),
