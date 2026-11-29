@@ -155,8 +155,9 @@ class HostChoices {
   final LockStyle lock;
   final SettingsStyle settings;
 
-  /// What a pull from the top drops: null, core's quick keys as one band;
-  /// a [ShadeStyle], core's quick shade.
+  /// Null: core's quick keys alone (one band from the top, or the edge
+  /// panel). A [ShadeStyle]: the cards and brightness with them, as core's
+  /// quick shade from the top, or a column beside the edge panel's keys.
   final ShadeStyle? shade;
   final VolumeLook volume;
 
@@ -175,7 +176,9 @@ class HostChoices {
           'quick controls pulled from the top need the status strip at the top',
         if (statusStrip == StripEdge.bottom && telltales == TelltaleAnchor.inStatus)
           'tell-tales in a bottom strip would sit at the edge furthest from the road',
-        if (shade != null && quickControls != QuickControlsPull.topPull) 'a quick shade drops from a pull down anywhere on the top strip',
+        // The top-right panel hangs under the strip, clear of the corner,
+        // with no room beside its keys.
+        if (shade != null && quickControls == QuickControlsPull.topRightPull) 'a quick shade has no room in the panel pulled from the top-right',
         ...volume._validate(),
       ];
 
@@ -246,13 +249,17 @@ enum NavPlacement {
   cluster,
 }
 
-/// Core's quick shade, for a pull from the top (`QuickControlsPull.topPull`).
-/// At a stop: the clock and date, core's quick keys (hazard, beam, restart),
+/// Core's quick shade. With a pull from the top (`QuickControlsPull.topPull`)
+/// at a stop: the clock and date, core's quick keys (hazard, beam, restart),
 /// cards into Wi-Fi, Bluetooth, Updates, Apps and Settings, and brightness
-/// with Auto. On the move: a strip of only what the ride allows (hazard,
-/// beam, a brightness step), clear of the middle of the screen. Keys, cards,
-/// gates and logging are core's; the theme sets the corners, the type and
-/// which of the palette's roles is the accent.
+/// with Auto; on the move a strip of only what the ride allows (hazard,
+/// beam, a brightness step), clear of the middle of the screen. With the
+/// right edge (`QuickControlsPull.rightEdge`) the edge panel keeps its round
+/// keys where they are and, at a stop only, grows a column to their left:
+/// Wi-Fi, Bluetooth and Updates, and brightness with Auto (Apps and Settings
+/// stay the swipe and the SET key). Keys, cards, gates and logging are
+/// core's; the theme sets the corners, the type and which of the palette's
+/// roles is the accent.
 class ShadeStyle {
   const ShadeStyle({this.radius = 16, this.fontFamily, this.accent});
   final double radius;
