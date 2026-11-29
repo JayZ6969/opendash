@@ -9,7 +9,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../theme/dash_theme.dart';
 
+export '../../models/vehicle_data.dart' show DriveMode;
 export '../../theme/dash_theme.dart' show DashTheme, DashPalette;
+export 'readouts.dart';
+
+import 'readouts.dart';
 
 /// A whole look, compiled into the app and listed in `themeRegistry`.
 abstract class DashSkin {
@@ -198,7 +202,8 @@ class LockStyle {
   final KeyShape keyShape;
   final bool slantedSlots;
 
-  /// A bundled family for the clock and the digits; null keeps Archivo.
+  /// A bundled family for the key digits; null keeps Archivo. The clock and
+  /// the rest of the lock screen keep core's type.
   final String? fontFamily;
 }
 
@@ -211,21 +216,74 @@ abstract class ClusterKit {
   /// Classic's own gauges and panels, as they have always been.
   ClassicParts get classic;
 
-  /// The way into Apps, for a theme with `AppsEntry.clusterKey`. At least
-  /// `DashTouch.min` (80) square; the theme sets its size above that and
-  /// its colours.
+  // Readouts. Each rebuilds on its own fields only: a 30 Hz speed change
+  // rebuilds the hero and nothing else.
+  Widget hero(Widget Function(BuildContext, HeroView) builder);
+  Widget power(Widget Function(BuildContext, PowerView) builder);
+  Widget mode(Widget Function(BuildContext, ModeView) builder);
+  Widget battery(Widget Function(BuildContext, BatteryView) builder);
+  Widget range(Widget Function(BuildContext, RangeView) builder);
+  Widget clock(Widget Function(BuildContext, String) builder);
+  Widget ride(Widget Function(BuildContext, RideView) builder);
+  Widget nav(Widget Function(BuildContext, NavView) builder);
+  Widget media(Widget Function(BuildContext, MediaView) builder);
+
+  /// How far core's alert banner and call bar reach below the status strip
+  /// (0 when neither is up). They are drawn above the cluster; a theme
+  /// moves or hides what would sit under them.
+  Widget alertShift(Widget Function(BuildContext, double) builder);
+
+  /// The live palette and the accent the dash wears now (mode, charging,
+  /// parked, reverse).
+  Widget look(Widget Function(BuildContext, DashPalette palette, Color accent) builder);
+
+  // Controls. Core's gesture, gate, log and size floor around what the
+  // theme draws or styles. None takes a callback from the theme.
+
+  /// The theme draws the badge; a tap opens core's mode picker where a mode
+  /// may change, and refuses with a reason where it may not.
+  Widget modeBadge(Widget Function(BuildContext, ModeView, bool pickerOpen) draw);
+
+  /// Core's mode picker, shown while the badge has it open. Rows are at
+  /// least `DashTouch.min` tall; [size] is the room the theme gives it.
+  Widget modePicker({required Size size, RowShape shape, ControlStyle? style});
+
+  /// [child] resets the trip on a tap at a stop (core's confirmation).
+  Widget tripReset(Widget child);
+
+  /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
+  /// the way back to a projection app when one can be resumed.
   Widget appsKey({Size size, ControlStyle? style});
+  Widget mapsKey({Size size, ControlStyle? style});
+  Widget settingsKey({Size size, ControlStyle? style});
+  Widget trunkKey({Size size, ControlStyle? style});
+
+  /// Previous, play / pause, next.
+  Widget mediaTransport({double keySize, ControlStyle? style, ControlStyle? primary});
+
+  /// Ends navigation, for a theme with `NavPlacement.cluster`.
+  Widget navClose({Size size, ControlStyle? style});
+
+  /// The turn's arrow, drawn by core from the instruction.
+  Widget turnArrow(String instruction, {double size, Color? color, Color? hole});
 }
+
+enum RowShape { rounded, slanted }
 
 /// How a core control is drawn. Colours only from the theme's palette; the
 /// control keeps its own size floor, gating and logging.
 class ControlStyle {
-  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border});
+  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24});
   final Color? fill;
   final Color? foreground;
   final double radius;
   final Color? border;
+
+  /// A bundled family for the key's label; null keeps Archivo.
+  final String? fontFamily;
+  final double labelSize;
 }
+
 
 /// Classic's parts. Core widgets: Classic places them, nothing more.
 abstract class ClassicParts {

@@ -35,9 +35,28 @@ void main() {
     });
   }
 
-  test('the theme API itself reaches no state, provider or service', () {
-    expect(importsOf(File('lib/themes/engine/theme_api.dart')),
-        unorderedEquals(['package:flutter/foundation.dart', 'package:flutter/widgets.dart', '../../theme/dash_theme.dart', '../../theme/dash_theme.dart']));
-    expect(importsOf(File('lib/theme/dash_theme.dart')), unorderedEquals(['dart:ui', '../models/vehicle_data.dart']));
+  test('the theme API names nothing but data and drawing', () {
+    // A theme can name only what these directives expose: a `show` keeps
+    // the rest of a file (vehicle_data reaches the HHMIS mapping) out of
+    // reach.
+    List<String> directives(String path) => [
+          for (final m in RegExp(r'''^\s*(?:import|export)\s+['"][^'"]+['"][^;]*;''', multiLine: true).allMatches(File(path).readAsStringSync()))
+            m.group(0)!.trim(),
+        ];
+    expect(directives('lib/themes/engine/theme_api.dart'), [
+      "import 'package:flutter/foundation.dart' show setEquals;",
+      "import 'package:flutter/widgets.dart';",
+      "import '../../theme/dash_theme.dart';",
+      "export '../../models/vehicle_data.dart' show DriveMode;",
+      "export '../../theme/dash_theme.dart' show DashTheme, DashPalette;",
+      "export 'readouts.dart';",
+      "import 'readouts.dart';",
+    ]);
+    expect(directives('lib/themes/engine/readouts.dart'), [
+      "import 'dart:ui' show Color;",
+      "import '../../models/vehicle_data.dart' show DriveMode;",
+      "import '../../theme/dash_theme.dart';",
+    ]);
+    expect(directives('lib/theme/dash_theme.dart'), ["import 'dart:ui';", "import '../models/vehicle_data.dart';"]);
   });
 }

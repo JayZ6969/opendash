@@ -19,6 +19,8 @@ import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/auto_brightness.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/themes/registry.dart';
 import 'package:opendash/services/trusted_clock.dart';
 
 /// Draws the app's screens on both panels in the install reports, as PNGs at
@@ -170,6 +172,107 @@ void main() {
       tester.view.reset();
     });
   }
+  _otherThemes();
+}
+
+/// Every theme after Classic, over the scenes that show what it draws:
+/// `<panel>-<theme>-NN-name.png`.
+void _otherThemes() {
+  for (final theme in themeRegistry.skip(1)) {
+    for (final p in const [('1280', Size(1280, 768), 236.0), ('800', Size(800, 480), 165.0)]) {
+      testWidgets('${theme.id} ${p.$1}', (tester) async {
+        await _fonts();
+        tester.view.physicalSize = p.$2;
+        tester.view.devicePixelRatio = p.$3 / 160;
+        final key = GlobalKey();
+        await tester.pumpWidget(RepaintBoundary(
+          key: key,
+          child: ProviderScope(overrides: [chosenSkinProvider.overrideWithValue(theme)], child: const OpenDashApp()),
+        ));
+        await tester.pump();
+        final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+        final v = c.read(vehicleProvider.notifier);
+        Future<void> settle([int ms = 600]) async {
+          await tester.pump();
+          await tester.pump(Duration(milliseconds: ms));
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+
+        Future<void> shot(String name) async {
+          await tester.pump();
+          final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            final img = await b.toImage(pixelRatio: p.$3 / 160);
+            final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+            File('$out/${p.$1}-${theme.id}-$name.png')
+              ..parent.createSync(recursive: true)
+              ..writeAsBytesSync(bytes!.buffer.asUint8List());
+          });
+          final ex = tester.takeException();
+          // ignore: avoid_print
+          if (ex != null) print('EXCEPTION ${theme.id} $name: $ex');
+        }
+
+        await tester.pump(const Duration(seconds: 3));
+        v.setLocked(false);
+        v.setVehicleState(VehicleState.parked);
+        v.setSpeed(0);
+        await tester.pump(const Duration(seconds: 6));
+        await settle();
+        await shot('01-parked');
+        v.setVehicleState(VehicleState.ready);
+        v.setMediaPlaying(true);
+        v.setBtConnected(true);
+        await settle();
+        await shot('02-ready-media');
+        await tester.tap(find.byKey(const ValueKey('mode-badge')));
+        await settle();
+        await shot('03-mode-picker');
+        await tester.tap(find.byKey(const ValueKey('mode-badge')));
+        await settle();
+        v.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+        v.setSideStand(false);
+        v.setSpeed(52);
+        v.setPower(4.5);
+        v.setTurnLeft(true);
+        v.setHighBeam(true);
+        await settle();
+        await shot('04-riding-nav');
+        v.setSpeed(108);
+        v.setPower(9.8);
+        await settle();
+        await shot('05-riding-fast');
+        v.setFault(true);
+        v.setFaultCode('P0A1F');
+        v.setBattery(8);
+        await settle(1500);
+        await shot('06-riding-fault-lowbatt');
+        v.setFault(false);
+        v.setBattery(82);
+        v.setTurnLeft(false);
+        v.setNavActive(false);
+        v.setSpeed(0);
+        v.setPower(0);
+        await tester.pump(const Duration(seconds: 6));
+        await settle();
+        c.read(controlPanelOpenProvider.notifier).open();
+        await settle();
+        await shot('07-quick-controls');
+        c.read(controlPanelOpenProvider.notifier).close();
+        await settle();
+        v.setCharging(true);
+        await settle();
+        await shot('08-charging');
+        v.setCharging(false);
+        v.setLocked(true);
+        await tester.pump(const Duration(seconds: 6));
+        await settle();
+        await shot('09-locked');
+        await tester.pumpWidget(const SizedBox.shrink());
+        tester.view.reset();
+      });
+    }
+  }
 }
 
 Future<void> _fonts() async {
@@ -179,6 +282,11 @@ Future<void> _fonts() async {
     await l.load();
   }
   await load('Archivo', 'assets/fonts/Archivo-Variable.ttf');
+  final barlow = FontLoader('Barlow Condensed');
+  for (final f in ['BarlowCondensed-Regular.ttf', 'BarlowCondensed-SemiBold.ttf']) {
+    barlow.addFont(Future.value(ByteData.view(Uint8List.fromList(File('assets/fonts/$f').readAsBytesSync()).buffer)));
+  }
+  await barlow.load();
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root != null) {
     final f = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');

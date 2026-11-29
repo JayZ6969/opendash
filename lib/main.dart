@@ -161,6 +161,7 @@ Future<void> main() async {
     }());
   }
   await PrefsService.init();
+  registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -170,6 +171,19 @@ Future<void> main() async {
   ]);
   AppErrorNotifier.onRestart = _start;
   _start();
+}
+
+/// The bundled typefaces are not packages, so Flutter's NOTICES do not carry
+/// their licences; Settings → Licences lists them from here.
+void registerFontLicenses() {
+  for (final (family, path) in const [
+    ('Archivo (font)', 'assets/fonts/OFL.txt'),
+    ('Barlow Condensed (font, Apex theme)', 'assets/fonts/OFL-BarlowCondensed.txt'),
+  ]) {
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString(path));
+    });
+  }
 }
 
 /// Opens the JSONL log in the app's external files dir and writes the

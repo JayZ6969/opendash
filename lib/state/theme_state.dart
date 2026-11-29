@@ -14,6 +14,7 @@ import '../theme/colors.dart';
 import '../theme/dash_theme.dart';
 import 'settings_state.dart';
 import 'theme_choice.dart';
+import 'active_theme.dart';
 import 'toast_state.dart';
 import '../services/trusted_clock.dart';
 
@@ -79,7 +80,12 @@ class ThemeNotifier extends Notifier<DashTheme> {
 /// at night in a garage: the charging screen is never a white panel, so a
 /// rider on a light theme gets the dark palette while it is up.
 final shownThemeProvider = Provider<DashTheme>((ref) {
-  final chosen = ref.watch(themeProvider);
+  // Always a palette of the theme on screen: one theme's palette never
+  // dresses another's cluster (a theme that failed hands Classic back its
+  // default).
+  final skin = ref.watch(activeSkinProvider);
+  var chosen = ref.watch(themeProvider);
+  if (!skin.palettes.any((p) => p.palette.name == chosen.name)) chosen = skin.defaultNight.palette;
   if (!chosen.isLight) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
   return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;

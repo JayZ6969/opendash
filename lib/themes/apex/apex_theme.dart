@@ -1,0 +1,500 @@
+// Apex: an orange-on-black race face. The look is Apex, a theme by
+// Hrishikesh (Samarth Technologies) for another Ola dash project, MIT
+// licensed; ported to Flutter by hrishiuttekar (feat/apex-layout) and from
+// there onto OpenDash's theme engine.
+import 'package:flutter/widgets.dart';
+
+import '../engine/theme_api.dart';
+import 'apex_parts.dart';
+
+class ApexTheme extends DashSkin {
+  const ApexTheme();
+
+  @override
+  String get id => 'apex';
+
+  @override
+  String get name => 'Apex';
+
+  @override
+  ThemeCredits get credits => const ThemeCredits(
+        author: 'Hrishikesh (Samarth Technologies)',
+        license: 'MIT',
+        note: 'Flutter port by hrishiuttekar. Barlow Condensed by The Barlow Project Authors, SIL Open Font License 1.1.',
+      );
+
+  /// Matte black with hot safety orange. HYPER is a hot magenta: Apex's
+  /// crimson was the fault red to a rider with tritanopia (ΔE 0.5).
+  /// CHARGING is Apex's regen cyan.
+  static const night = DashTheme(
+    name: 'Apex',
+    ink: Color(0xFF0A0A0A),
+    inkLift: Color(0xFF161616),
+    bone: Color(0xFFF2F2F2),
+    ash: Color(0xFF9A9A9A),
+    slate: Color(0xFF262626),
+    eco: Color(0xFF39D353),
+    normal: Color(0xFF5AA9FF),
+    sport: Color(0xFFFF6600),
+    hyper: Color(0xFFFF2EC4),
+    charging: Color(0xFF33C3F5),
+    parked: Color(0xFF8A8A8A),
+    critical: Color(0xFFFF3B30),
+    warning: Color(0xFFFFC53D),
+  );
+
+  /// Apex's own orange: the slash, the P, the band's upper segments. Its own
+  /// colour, not the SPORT accent, so a rider's SPORT accent never recolours
+  /// the face.
+  static const brand = Color(0xFFFF6600);
+
+  @override
+  List<PaletteSpec> get palettes => const [PaletteSpec('apex', night)];
+
+  @override
+  HostChoices get host => const HostChoices(
+        quickControls: QuickControlsPull.topPull,
+        appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
+        telltales: TelltaleAnchor.inStatus,
+        nav: NavPlacement.cluster,
+        lock: LockStyle(keyShape: KeyShape.square, slantedSlots: true, fontFamily: ApexType.family),
+      );
+
+  @override
+  List<ProtectedRegion> get protectedRegions => const [
+        ProtectedRegion('power', Rect.fromLTWH(ApexLayout.left, ApexLayout.bandTop, 1194, 76), kind: RegionKind.gauge),
+        ProtectedRegion('hero', Rect.fromLTWH(20, ApexLayout.heroTop, 620, ApexLayout.heroHeight)),
+        ProtectedRegion('mode', Rect.fromLTWH(ApexLayout.right, ApexLayout.badgeTop, ApexLayout.rightWidth, ApexLayout.badgeHeight)),
+        ProtectedRegion('battery', Rect.fromLTWH(ApexLayout.right, ApexLayout.panelTop, ApexLayout.rightWidth, ApexLayout.panelHeight)),
+        ProtectedRegion('card', Rect.fromLTWH(ApexLayout.left, ApexLayout.cardTop, ApexLayout.leftWidth, ApexLayout.cardHeight)),
+      ];
+
+  @override
+  Widget buildCluster(ClusterKit kit) => _ApexCluster(kit);
+}
+
+/// Positions on the 1280x768 canvas, under core's 72 px status strip.
+abstract final class ApexLayout {
+  static const left = 40.0;
+  static const leftWidth = 720.0;
+  static const right = 820.0;
+  static const rightWidth = 420.0;
+
+  /// Below the quick-controls band when it is pulled down (72 + 112), so the
+  /// band covers the power segments and never the speed.
+  static const bandTop = 84.0;
+  static const heroTop = 188.0;
+  static const heroHeight = 300.0;
+  static const badgeTop = 188.0;
+  static const badgeHeight = 96.0;
+  static const panelTop = 296.0;
+  static const panelHeight = 332.0;
+  static const slashTop = 502.0;
+  static const cardTop = 528.0;
+  static const cardHeight = 100.0;
+  static const rowTop = 648.0;
+  static const rowHeight = 96.0;
+}
+
+class _ApexCluster extends StatelessWidget {
+  const _ApexCluster(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26);
+    return Stack(
+      children: [
+        // Under an alert banner or a ringing call the band gives way: what
+        // the alert says matters more than the power reading.
+        Positioned(
+          left: ApexLayout.left,
+          top: ApexLayout.bandTop,
+          child: kit.alertShift((context, shift) => AnimatedOpacity(
+                opacity: shift > 0 ? 0 : 1,
+                duration: const Duration(milliseconds: 150),
+                child: RepaintBoundary(child: _PowerBand(kit)),
+              )),
+        ),
+        Positioned(left: 20, top: ApexLayout.heroTop, width: 620, height: ApexLayout.heroHeight, child: RepaintBoundary(child: _Hero(kit))),
+        Positioned(left: 652, top: ApexLayout.heroTop + 190, width: 160, child: RepaintBoundary(child: _HeroCaption(kit))),
+        Positioned(
+          left: ApexLayout.left,
+          top: ApexLayout.slashTop,
+          width: ApexLayout.leftWidth,
+          height: 14,
+          child: const Slant(key: ValueKey('apex-slash'), color: ApexTheme.brand),
+        ),
+        Positioned(
+          left: ApexLayout.left,
+          top: ApexLayout.cardTop,
+          width: ApexLayout.leftWidth,
+          height: ApexLayout.cardHeight,
+          child: RepaintBoundary(child: kit.nav((context, n) => apexSwitch(child: n.active ? _NavCard(kit, n) : _StatsCard(kit)))),
+        ),
+        Positioned(
+          left: ApexLayout.right,
+          top: ApexLayout.badgeTop,
+          width: ApexLayout.rightWidth,
+          height: ApexLayout.badgeHeight,
+          child: kit.modeBadge((context, m, open) => _Badge(m, open, p)),
+        ),
+        Positioned(
+          left: ApexLayout.right,
+          top: ApexLayout.panelTop,
+          width: ApexLayout.rightWidth,
+          height: ApexLayout.panelHeight,
+          child: RepaintBoundary(child: _BatteryPanel(kit)),
+        ),
+        // Over the battery panel while open, as Apex's picker was.
+        Positioned(
+          left: ApexLayout.right,
+          top: ApexLayout.panelTop,
+          child: kit.modePicker(
+            size: const Size(ApexLayout.rightWidth, ApexLayout.panelHeight),
+            shape: RowShape.slanted,
+            style: const ControlStyle(radius: 4, fontFamily: ApexType.family),
+          ),
+        ),
+        Positioned(
+          left: ApexLayout.left,
+          top: ApexLayout.rowTop,
+          height: ApexLayout.rowHeight,
+          child: Row(
+            children: [
+              _MediaTab(kit),
+              const SizedBox(width: 10),
+              kit.mapsKey(size: const Size(150, ApexLayout.rowHeight), style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brand, radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brand)),
+              const SizedBox(width: 10),
+              kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
+              const SizedBox(width: 10),
+              kit.settingsKey(size: const Size(170, ApexLayout.rowHeight), style: key),
+              const SizedBox(width: 10),
+              kit.trunkKey(size: const Size(150, ApexLayout.rowHeight), style: key),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _segments = 30;
+const _segment = 34.0;
+const _gap = 6.0;
+const _bandWidth = _segments * _segment + (_segments - 1) * _gap;
+
+/// Power out fills left to right: white, then orange, then red at the top of
+/// what this scooter has reported. Regen fills in the charging cyan under
+/// its own word, so the state never rests on colour alone.
+class _PowerBand extends StatelessWidget {
+  const _PowerBand(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) => kit.power((context, pw) {
+        final p = kit.palette;
+        final lit = (pw.fraction.abs() * _segments).round();
+        return Column(
+          key: const ValueKey('apex-power'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SegmentBar(
+              colors: [
+                for (var i = 0; i < _segments; i++)
+                  i >= lit
+                      ? p.slate
+                      : pw.fraction < 0
+                          ? p.charging
+                          : i >= 26
+                              ? p.critical
+                              : i >= 18
+                                  ? ApexTheme.brand
+                                  : p.bone,
+              ],
+              segment: _segment,
+              gap: _gap,
+              height: 40,
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: _bandWidth,
+              child: Row(
+                children: [
+                  Expanded(child: Text(pw.regen ? 'REGEN' : 'PWR', style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2))),
+                  Text('${pw.kw.abs().toStringAsFixed(1)} KW', key: const ValueKey('apex-power-value'), style: ApexType.style(28, p.bone, spacing: 1)),
+                ],
+              ),
+            ),
+          ],
+        );
+      });
+}
+
+/// The speed, or P, R, H. A new speed is drawn on the next frame: only the
+/// hero's kind cross-fades, never the number.
+class _Hero extends StatelessWidget {
+  const _Hero(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) => kit.hero((context, h) {
+        final p = kit.palette;
+        final color = switch (h.kind) {
+          HeroKind.reverse => p.warning,
+          HeroKind.park => ApexTheme.brand,
+          _ => h.stale ? p.ash : p.bone,
+        };
+        return apexSwitch(
+          rise: 0,
+          scale: 0.9,
+          alignment: Alignment.centerRight,
+          child: FittedBox(
+            key: ValueKey('apex-hero-${h.kind.name}'),
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(h.text, key: const ValueKey('apex-hero'), style: ApexType.style(300, color, spacing: -4)),
+          ),
+        );
+      });
+}
+
+class _HeroCaption extends StatelessWidget {
+  const _HeroCaption(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) => kit.look((context, p, accent) => kit.hero((context, h) {
+            final wordColor = switch (h.word) {
+              StateWord.reverse || StateWord.noData => p.warning,
+              StateWord.cruise => p.eco,
+              StateWord.parkAssist => p.normal,
+              StateWord.parked || null => p.ash,
+              StateWord.ready || StateWord.hillHold => accent,
+            };
+            return Column(
+              key: const ValueKey('apex-caption'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (h.kind == HeroKind.speed) Text(h.unit, style: ApexType.style(36, p.ash, spacing: 3)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 60,
+                  child: h.wordText == null
+                      ? null
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topLeft,
+                          child: Text(h.wordText!.replaceFirst(' ', '\n'), style: ApexType.style(28, wordColor, spacing: 3)),
+                        ),
+                ),
+              ],
+            );
+          }));
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.m, this.open, this.p);
+  final ModeView m;
+  final bool open;
+  final DashPalette p;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: m.colorIn(p)),
+        duration: const Duration(milliseconds: 250),
+        builder: (context, c, _) => Slant(
+          color: c ?? m.colorIn(p),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 48),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(m.label, key: const ValueKey('apex-mode-label'), style: ApexType.style(64, p.ink, spacing: 4)),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Battery and range, the ten segments, the time.
+class _BatteryPanel extends StatelessWidget {
+  const _BatteryPanel(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    return ApexCell(
+      key: const ValueKey('apex-battery'),
+      palette: p,
+      padding: const EdgeInsets.fromLTRB(28, 20, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          kit.battery((context, b) {
+            final fill = levelColor(b.level, p, b.charging ? p.charging : p.bone);
+            final lit = b.soc == null ? 0 : (b.soc! / 10).ceil().clamp(0, 10);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(b.soc == null ? '—' : '${b.soc}', key: const ValueKey('apex-soc'), style: ApexType.style(96, fill)),
+                    Text('%', style: ApexType.style(36, p.ash)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SegmentBar(colors: [for (var i = 0; i < 10; i++) i < lit ? fill : p.slate], segment: 31, gap: 6, height: 24),
+              ],
+            );
+          }),
+          kit.range((context, r) => Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(r.value == null ? '—' : '${r.value}',
+                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx ? p.ash : p.bone))),
+                  const SizedBox(width: 8),
+                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
+                ],
+              )),
+          kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(36, p.bone, spacing: 1))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Trip (a tap at a stop resets it), odometer, motor and pack temperatures.
+class _StatsCard extends StatelessWidget {
+  const _StatsCard(this.kit);
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    return kit.ride((context, r) {
+      Widget cell(Widget child) => Expanded(child: Align(alignment: Alignment.centerLeft, child: child));
+      return ApexCell(
+        key: const ValueKey('apex-stats'),
+        palette: p,
+        height: ApexLayout.cardHeight,
+        child: Row(
+          children: [
+            cell(kit.tripReset(Align(alignment: Alignment.centerLeft, child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)))),
+            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo, palette: p)),
+            cell(ApexReadout(label: 'MOTOR ${r.tempUnit}', value: r.motor ?? '—', color: levelColor(r.motorLevel, p, p.bone), palette: p)),
+            cell(ApexReadout(label: 'PACK ${r.tempUnit}', value: r.pack ?? '—', color: levelColor(r.packLevel, p, p.bone), palette: p)),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+/// The turn, right under the speed, while navigation runs.
+class _NavCard extends StatelessWidget {
+  const _NavCard(this.kit, this.n);
+  final ClusterKit kit;
+  final NavView n;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    return ApexCell(
+      key: const ValueKey('apex-nav'),
+      palette: p,
+      accent: ApexTheme.brand,
+      height: ApexLayout.cardHeight,
+      padding: const EdgeInsets.only(left: 16),
+      child: Row(
+        children: [
+          kit.turnArrow(n.instruction, size: 52, color: ApexTheme.brand, hole: p.inkLift),
+          const SizedBox(width: 14),
+          SizedBox(
+            width: 140,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(n.distance.isEmpty ? '—' : n.distance, key: const ValueKey('apex-nav-distance'), style: ApexType.style(48, ApexTheme.brand)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(n.instruction, maxLines: 2, overflow: TextOverflow.ellipsis, style: ApexType.style(28, p.bone))),
+          if (n.eta.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('ETA', style: ApexType.style(20, p.ash, spacing: 2)),
+                Text(n.eta, style: ApexType.style(30, p.bone)),
+              ],
+            ),
+          ],
+          kit.navClose(size: const Size(80, ApexLayout.cardHeight)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Now playing: track and artist over a progress line, and core's
+/// previous / play-pause / next.
+class _MediaTab extends StatelessWidget {
+  const _MediaTab(this.kit);
+  final ClusterKit kit;
+
+  static const width = 540.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    return ApexCell(
+      key: const ValueKey('apex-media'),
+      palette: p,
+      width: width,
+      height: ApexLayout.rowHeight,
+      padding: const EdgeInsets.only(left: 18, right: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: kit.media((context, m) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ApexType.style(28, m.hasTrack ? p.bone : p.ash)),
+                    const SizedBox(height: 4),
+                    Text(m.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ApexType.style(22, p.ash, bold: false)),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: SizedBox(
+                        height: 4,
+                        child: Stack(children: [
+                          Positioned.fill(child: ColoredBox(color: p.slate)),
+                          FractionallySizedBox(widthFactor: m.progress, child: const ColoredBox(color: ApexTheme.brand)),
+                        ]),
+                      ),
+                    ),
+                  ],
+                )),
+          ),
+          const SizedBox(width: 12),
+          kit.mediaTransport(
+            keySize: 80,
+            style: ControlStyle(fill: p.slate, foreground: p.bone, radius: 4),
+            primary: ControlStyle(fill: ApexTheme.brand, foreground: p.ink, radius: 4),
+          ),
+        ],
+      ),
+    );
+  }
+}

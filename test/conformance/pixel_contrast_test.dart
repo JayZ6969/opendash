@@ -100,7 +100,10 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
   c.read(vehicleProvider.notifier)
     ..setVehicleState(VehicleState.ready)
     ..setSideStand(false)
-    ..setSpeed(52);
+    ..setSpeed(52)
+    // Cruising at 52 draws power: a band of unlit segments is not what a
+    // rider reads.
+    ..setPower(4.5);
   await tester.pump(const Duration(seconds: 2));
   await tester.pump(const Duration(seconds: 1));
   final frame = await _frame(tester, key);

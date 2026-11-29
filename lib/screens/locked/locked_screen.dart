@@ -20,6 +20,7 @@ import '../../widgets/controls/control_panel.dart';
 import '../charging/charging_screen.dart';
 import 'emergency_sheet.dart';
 import 'keypad.dart';
+import '../../state/active_theme.dart';
 import '../../services/trusted_clock.dart';
 
 export '../../state/format_settings.dart' show formatDate;
@@ -104,6 +105,9 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
     final pass = ref.watch(passcodeProvider);
     final notifier = ref.read(passcodeProvider.notifier);
     final dateOrder = ref.watch(dateOrderProvider);
+    // The theme styles the keys; the passcode, its timing and its limits are
+    // core's.
+    final lockStyle = ref.watch(activeSkinProvider.select((t) => t.host.lock));
     _syncCountdown(pass.lockedOut);
 
     final dotColor = switch (pass.lastResult) {
@@ -230,6 +234,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                     filled: pass.enteredDigits.length,
                     shakeTrigger: pass.failures,
                     color: dotColor,
+                    slanted: lockStyle.slantedSlots,
                   ),
           ),
         ),
@@ -249,6 +254,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           left: LockedScreen.keypadRect.left,
           top: LockedScreen.keypadRect.top,
           child: Keypad(
+            style: lockStyle,
             enabled: !pass.lockedOut && pass.lastResult != PasscodeResult.success,
             onDigit: notifier.enterDigit,
             onDelete: notifier.deleteDigit,

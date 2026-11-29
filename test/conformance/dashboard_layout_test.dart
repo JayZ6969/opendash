@@ -4,6 +4,8 @@ import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
+import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
+import 'package:opendash/themes/registry.dart';
 
 import 'support.dart';
 
@@ -84,6 +86,60 @@ const taps = {
   'ctl-brightness': (DashTouch.min, DashTouch.min),
 };
 
+/// Apex's leaf keys (a card that holds a key is left out: a key inside its
+/// own card is not two things sharing glass).
+const apexRegions = [
+  'status-apps',
+  'status-settings',
+  'status-wifi',
+  'status-bt',
+  'status-bell',
+  'status-beam-auto',
+  'status-position-light',
+  'status-temp',
+  'status-service',
+  'status-cell-warning',
+  'alert-banner',
+  'apex-power',
+  'apex-hero',
+  'apex-caption',
+  'apex-slash',
+  'mode-badge',
+  'apex-battery',
+  'trip-reset',
+  'nav-close',
+  'np-prev',
+  'np-play',
+  'np-next',
+  'maps-key',
+  'apps-key',
+  'settings-key',
+  'dash-trunk',
+];
+
+const apexTaps = {
+  'status-apps': (DashTouch.control, DashTouch.control),
+  'status-settings': (DashTouch.control, DashTouch.control),
+  'mode-badge': (DashTouch.min, DashTouch.min),
+  'trip-reset': (DashTouch.min, DashTouch.control),
+  'nav-close': (DashTouch.min, DashTouch.min),
+  'np-prev': (DashTouch.min, DashTouch.min),
+  'np-play': (DashTouch.min, DashTouch.min),
+  'np-next': (DashTouch.min, DashTouch.min),
+  'maps-key': (DashTouch.min, DashTouch.min),
+  'apps-key': (DashTouch.min, DashTouch.min),
+  'settings-key': (DashTouch.min, DashTouch.min),
+  'dash-trunk': (DashTouch.min, DashTouch.min),
+  'mode-row-normal': (DashTouch.min, DashTouch.min),
+  'ctl-hazard': (DashTouch.min, DashTouch.min),
+  'ctl-beam': (DashTouch.min, DashTouch.min),
+  'ctl-brightness': (DashTouch.min, DashTouch.min),
+};
+
+/// Every registered theme has its lists here, or this test fails.
+final regionsFor = {'classic': regions, 'apex': apexRegions};
+final tapsFor = {'classic': taps, 'apex': apexTaps};
+
 typedef Scene = Future<void> Function(Dash d);
 
 final scenes = <String, Scene>{
@@ -136,6 +192,10 @@ final scenes = <String, Scene>{
     d.vehicle.setOdometer(188234);
     d.vehicle.setTrip(188230.2);
   },
+  'mode picker open': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.container.read(modePickerOpenProvider.notifier).toggle();
+  },
   'control panel open': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
     d.container.read(controlPanelOpenProvider.notifier).open();
@@ -145,28 +205,47 @@ final scenes = <String, Scene>{
 void main() {
   setUpAll(loadDashFonts);
 
-  for (final profile in profiles) {
-    for (final MapEntry(key: name, value: scene) in scenes.entries) {
-      testWidgets('$name at ${profile.name}', (tester) async {
-        final d = await Dash.boot(tester, profile);
-        await scene(d);
-        await d.settle();
-        await tester.pump(const Duration(seconds: 2));
-        await d.settle();
+  test('every registered theme has its regions and taps listed', () {
+    for (final t in themeRegistry) {
+      expect(regionsFor, contains(t.id));
+      expect(tapsFor, contains(t.id));
+    }
+  });
 
-        expect(tester.takeException(), isNull);
-        // The open control panel lies over the widget panel on purpose.
-        final open = d.container.read(controlPanelOpenProvider);
-        expect(d.overlaps(open ? regions.where((r) => !r.startsWith('dot-') && !r.startsWith('range') && r != 'battery-ring') : regions), isEmpty);
-        expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);
-        expect(d.textUnder(DashType.floor), isEmpty);
-        for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
-          final r = d.rect(id);
-          if (r == null) continue;
-          expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
-          expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
-        }
-      });
+  for (final theme in themeRegistry) {
+    final regions = regionsFor[theme.id] ?? const <String>[];
+    final taps = tapsFor[theme.id] ?? const {};
+    for (final profile in profiles) {
+      for (final MapEntry(key: name, value: scene) in scenes.entries) {
+        if (name == 'mode picker open' && theme.id == 'classic') continue;
+        testWidgets('${theme.id}: $name at ${profile.name}', (tester) async {
+          final d = await Dash.boot(tester, profile, theme: theme);
+          await scene(d);
+          await d.settle();
+          await tester.pump(const Duration(seconds: 2));
+          await d.settle();
+
+          expect(tester.takeException(), isNull);
+          // The open control panel lies over the widget panel on purpose, and
+          // the open mode picker over the battery panel.
+          final open = d.container.read(controlPanelOpenProvider);
+          final picker = d.container.read(modePickerOpenProvider);
+          expect(
+            d.overlaps(regions.where((r) =>
+                !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
+                !(picker && r == 'apex-battery'))),
+            isEmpty,
+          );
+          expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);
+          expect(d.textUnder(DashType.floor), isEmpty);
+          for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
+            final r = d.rect(id);
+            if (r == null) continue;
+            expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+            expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+          }
+        });
+      }
     }
   }
 }
