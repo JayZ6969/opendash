@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/theme_offer.dart';
@@ -13,7 +12,6 @@ import '../../state/recovery_panel.dart';
 import '../../state/riding_settings.dart';
 import '../../state/settings_state.dart';
 import '../../theme/colors.dart';
-import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../theme/tokens.dart';
@@ -26,7 +24,6 @@ import 'sections/profile_section.dart';
 import 'sections/riding_section.dart';
 import 'sections/sound_section.dart';
 import 'sections/vehicle_info_section.dart';
-import 'settings_look.dart';
 import 'widgets.dart';
 import '../../widgets/status_bar/status_icons.dart';
 import '../../services/analytics_logger.dart';

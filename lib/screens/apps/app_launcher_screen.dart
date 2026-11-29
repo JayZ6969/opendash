@@ -533,10 +533,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
 
 /// A short fact on a tile: "Recommended", "Needs an iPhone".
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, {super.key, required this.color, this.icon});
+  const _Tag(this.text, {super.key, required this.color});
   final String text;
   final Color color;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -552,7 +551,6 @@ class _Tag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 6)],
           Flexible(
             child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: color)),
           ),
