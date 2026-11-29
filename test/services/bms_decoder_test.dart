@@ -320,6 +320,15 @@ void main() {
     expect(d.etaFastToFullMin, 95);
   });
 
+  test('an all-zero 0x180 is not a charge rate', () {
+    final bms = BmsState();
+    bms.feed(frame(0x180, List.filled(8, 0)));
+    expect(bms.chargingRatePercent, isNull);
+    bms.feed(frame(0x180, [0, 0, 0, 0, 45, 0, 0, 0]));
+    bms.feed(frame(0x180, List.filled(8, 0)));
+    expect(bms.toDiagnostics().chargingRatePercent, isNull, reason: 'back to zero is no rate either');
+  });
+
   test('the cycle count comes from 0x6D8; 0x6DE, this charge\'s Wh, is not read as lifetime kWh', () {
     final bms = BmsState();
     expect(BmsState.canIds, contains(0x6D8));

@@ -90,7 +90,7 @@ class BmsState {
   /// 0x6D8 b0-15: the pack's charge-cycle count (BMS cloud telemetry).
   int? cycleCount;
 
-  /// 0x180 b32-39: charging rate (%). 0x190: minutes to a full charge on the
+  /// 0x180 b32-39: charging rate (%), null while it reads zero. 0x190: minutes to a full charge on the
   /// slow (b16-31) and fast (b48-63) chargers. Null until those frames arrive.
   int? chargingRatePercent;
   int? etaSlowToFullMin;
@@ -346,7 +346,11 @@ class BmsState {
         _liveInputsSeen = true;
         _motorFrequency = extractSignal(data, 0, 10);
       case 0x180:
-        chargingRatePercent = extractSignal(data, 32, 8).round();
+        // 2026-11-29: the frame was all zeros and never changed in the logs
+        // of six scooters (Gen 1 on 4.6.14 and 5.0.2, Gen 3 on 7.1.30 and
+        // 7.1.90), charging included, and the page showed "0%" in green.
+        final rate = extractSignal(data, 32, 8).round();
+        chargingRatePercent = rate > 0 ? rate : null;
       case 0x190:
         etaSlowToFullMin = extractSignal(data, 16, 16).round();
         etaFastToFullMin = extractSignal(data, 48, 16).round();

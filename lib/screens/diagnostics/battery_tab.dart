@@ -93,6 +93,7 @@ class BatteryTab extends ConsumerWidget {
     final health = ref.watch(batteryHealthProvider);
     final (packMin, packMax) = ref.watch(vehicleProvider.select((v) => (v.batteryMinTemp, v.batteryMaxTemp)));
     final useF = ref.watch(useFahrenheitProvider);
+    final chargeRate = chargeRateShown(d, charging: ref.watch(vehicleProvider.select((v) => v.isCharging)));
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
       // The other tabs open on a section header, which stands 12 px down.
@@ -163,40 +164,29 @@ class BatteryTab extends ConsumerWidget {
               ],
             ),
           ],
-          if (d.chargingRatePercent != null) ...[
+          if (chargeRate != null || etaLabel(d.etaFastToFullMin) != '—' || etaLabel(d.etaSlowToFullMin) != '—') ...[
             const SizedBox(height: gap),
-            Row(
-              children: [
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
-                    label: 'Charge rate',
-                    value: '${d.chargingRatePercent}%',
-                    color: DashColors.eco,
-                  ),
+            _tileRow([
+              if (chargeRate != null)
+                DiagStatTile(
+                  key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
+                  label: 'Charge rate',
+                  value: '$chargeRate%',
+                  color: DashColors.eco,
                 ),
-                const SizedBox(width: gap),
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-eta-fast'),
-                    label: 'To full (fast)',
-                    value: etaLabel(d.etaFastToFullMin),
-                    color: DashColors.bone,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-eta-slow'),
-                    label: 'To full (slow)',
-                    value: etaLabel(d.etaSlowToFullMin),
-                    color: DashColors.ash,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
+              DiagStatTile(
+                key: const ValueKey('diag-eta-fast'),
+                label: 'To full (fast)',
+                value: etaLabel(d.etaFastToFullMin),
+                color: DashColors.bone,
+              ),
+              DiagStatTile(
+                key: const ValueKey('diag-eta-slow'),
+                label: 'To full (slow)',
+                value: etaLabel(d.etaSlowToFullMin),
+                color: DashColors.ash,
+              ),
+            ]),
           ],
           if (trueRangeOn) ...[
             const SizedBox(height: gap),
@@ -305,6 +295,22 @@ class BatteryTab extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A row of stat tiles on the four-column grid, short rows padded out.
+Widget _tileRow(List<Widget> tiles) => Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: BatteryTab.gap),
+          Expanded(child: i < tiles.length ? tiles[i] : const SizedBox.shrink()),
+        ],
+      ],
+    );
+
+/// The charge rate worth showing: only while charging, and only above zero.
+int? chargeRateShown(BatteryDiagnostics d, {required bool charging}) {
+  final rate = d.chargingRatePercent;
+  return charging && rate != null && rate > 0 ? rate : null;
 }
 
 /// Minutes to "Xh Ym" (or "Ym" under an hour); "—" when unknown or zero.

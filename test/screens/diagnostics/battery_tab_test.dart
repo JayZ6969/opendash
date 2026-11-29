@@ -70,6 +70,17 @@ void main() {
     });
   });
 
+  group('charge rate', () {
+    BatteryDiagnostics rate(int? r) => BatteryDiagnostics.compute(cellVoltages: const [], temps: const [], chargingRatePercent: r);
+
+    test('is shown only while charging and above zero', () {
+      expect(chargeRateShown(rate(45), charging: true), 45);
+      expect(chargeRateShown(rate(45), charging: false), isNull);
+      expect(chargeRateShown(rate(0), charging: true), isNull);
+      expect(chargeRateShown(rate(null), charging: true), isNull);
+    });
+  });
+
   group('diag info', () {
     test('the balance text no longer calls charge-end a limit', () {
       expect(infoFor('balance')!.description, isNot(contains('past the BMS’s charge-end')));
