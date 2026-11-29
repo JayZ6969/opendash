@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/models/scooter_model.dart';
+import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/models/version_text.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
@@ -183,6 +184,37 @@ void main() {
       expect(find.text('Battery Management'), findsNothing);
       expect(find.text('Motor Controller'), findsOneWidget);
       expect(find.text('3.1.0'), findsOneWidget);
+    });
+  });
+
+  group('the handlebar controllers are two, sent as one string', () {
+    test('the stock string splits into its two sides', () {
+      expect(handlebarSides('L- 2.2.4.1 R- 2.2.4.1'), ('2.2.4.1', '2.2.4.1'));
+      expect(handlebarSides('L- 0.0.0.0 R- 2.2.4.1'), ('0.0.0.0', '2.2.4.1'));
+      expect(handlebarSides('1.3.2'), isNull);
+      expect(const VehicleData(hbcVersion: 'L- 1.0.0.2 R- 2.2.4.1').firmwareVersions,
+          containsAll([('Left Handlebar', '1.0.0.2'), ('Right Handlebar', '2.2.4.1')]));
+      expect(const VehicleData(hbcVersion: '1.3.2').firmwareVersions, contains(('Handlebar Controller', '1.3.2')));
+    });
+
+    testWidgets('a side reading zeroes has no row and never hides one that came before it', (tester) async {
+      await pump(tester, const VehicleInfoSection());
+      await send(tester, {'_hwInfo_4': 'L- 0.0.0.0 R- 2.2.4.1'});
+      expect(find.text('Left Handlebar'), findsNothing);
+      expect(find.text('Right Handlebar'), findsOneWidget);
+      await send(tester, {'_hwInfo_4': 'L- 2.2.4.1 R- 2.2.4.1'});
+      expect(find.text('Left Handlebar'), findsOneWidget);
+      // The flip the owner's scooter makes: the left goes back to zeroes.
+      await send(tester, {'_hwInfo_4': 'L- 0.0.0.0 R- 2.2.4.1'});
+      expect(find.text('Left Handlebar'), findsOneWidget);
+      expect(find.text('2.2.4.1'), findsNWidgets(2));
+      expect(find.text('Hub Controller'), findsNothing);
+    });
+
+    testWidgets('all zeroes on a Gen 3: no handlebar row at all', (tester) async {
+      await pump(tester, const VehicleInfoSection(), software: 'gen3-moveos5-7.1.30');
+      await send(tester, {'_hwInfo_4': 'L- 0.0.0.0 R- 0.0.0.0'});
+      expect(find.textContaining('Handlebar'), findsNothing);
     });
   });
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../providers/hhmis_mapping.dart';
+import 'version_text.dart';
 import '../state/scooter_capabilities.dart';
 
 /// The largest values this scooter has itself reported, kept across
@@ -1286,7 +1287,10 @@ class VehicleData {
     ('Body Control Module', bcmVersion),
     ('Battery Management', bmsVersion),
     ('Motor Controller', mcuVersion),
-    ('Hub Controller', hbcVersion),
+    ...switch (handlebarSides(hbcVersion)) {
+      (final left, final right) => [('Left Handlebar', left), ('Right Handlebar', right)],
+      null => [('Handlebar Controller', hbcVersion)],
+    },
     ('Head Unit', huVersion),
     ('Bluetooth', bleVersion),
   ];

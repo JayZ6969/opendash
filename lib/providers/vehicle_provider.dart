@@ -8,6 +8,7 @@ import '../constants.dart';
 import '../models/scooter_model.dart';
 import '../models/vehicle_data.dart';
 import '../models/connection_health.dart';
+import '../models/version_text.dart';
 import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
@@ -3084,6 +3085,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
   }
 
+  final _versions = VersionTally();
+
   /// HHMIS TX 2 `onUpdateHardwareInfo(int id, String value)`. Ids from the
   /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN.
   /// 0x14-0x16 are bootloaders the UI doesn't surface.
@@ -3098,7 +3101,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       case 3:
         return v.copyWith(huVersion: value);
       case 4:
-        return v.copyWith(hbcVersion: value);
+        return v.copyWith(hbcVersion: _versions.addHandlebar('$id', value));
       case 5:
         return v.copyWith(mcuVersion: value);
       case 6:
