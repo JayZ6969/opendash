@@ -165,6 +165,269 @@ class MediaView {
   int get hashCode => Object.hash(hasTrack, title, subtitle, playing, progress);
 }
 
+bool _same<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// A temperature in the rider's unit, null while unknown (a motor
+/// controller asleep reads exactly 0 with the motor off: unknown, not 0).
+class TempView {
+  const TempView(this.text, this.level);
+  final String? text;
+  final Level level;
+
+  @override
+  bool operator ==(Object other) => other is TempView && other.text == text && other.level == level;
+  @override
+  int get hashCode => Object.hash(text, level);
+}
+
+/// The motor, for a performance page. Power is [PowerView].
+class MotorView {
+  const MotorView({
+    required this.torque,
+    required this.torqueFraction,
+    required this.rpm,
+    required this.motor,
+    required this.controller,
+    required this.bms,
+    required this.pack,
+    required this.tempUnit,
+  });
+
+  /// Whole Nm.
+  final String torque;
+
+  /// 0..1 of the highest torque this scooter has reported (`VehicleData.peaks`).
+  final double torqueFraction;
+
+  /// Real rpm, "3,600".
+  final String rpm;
+  final TempView motor;
+
+  /// The motor controller (MCU).
+  final TempView controller;
+
+  /// The battery's power electronics (PDU).
+  final TempView bms;
+  final TempView pack;
+  final String tempUnit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MotorView &&
+      other.torque == torque &&
+      other.torqueFraction == torqueFraction &&
+      other.rpm == rpm &&
+      other.motor == motor &&
+      other.controller == controller &&
+      other.bms == bms &&
+      other.pack == pack &&
+      other.tempUnit == tempUnit;
+  @override
+  int get hashCode => Object.hash(torque, torqueFraction, rpm, motor, controller, bms, pack, tempUnit);
+}
+
+/// One drive mode's share of today's distance. [mode] is null for the
+/// rider's own mode (colour it `custom`).
+class ModeShare {
+  const ModeShare({required this.label, required this.mode, required this.distance, required this.fraction});
+  final String label;
+  final DriveMode? mode;
+  final String distance;
+
+  /// The longest = 1.
+  final double fraction;
+
+  Color colorIn(DashPalette p) => mode == null ? p.custom : p.accentFor(mode!);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ModeShare && other.label == label && other.mode == mode && other.distance == distance && other.fraction == fraction;
+  @override
+  int get hashCode => Object.hash(label, mode, distance, fraction);
+}
+
+/// The ride since the motor came on, and the scooter's own day counters.
+class TodayView {
+  const TodayView({
+    required this.rideDistance,
+    required this.distance,
+    required this.top,
+    required this.average,
+    required this.used,
+    required this.regen,
+    required this.efficiency,
+    required this.modes,
+    required this.distanceUnit,
+    required this.speedUnit,
+    required this.efficiencyUnit,
+  });
+
+  /// This ride, not today.
+  final String rideDistance;
+
+  /// Today's distance, top and average speed.
+  final String distance;
+  final String top;
+  final String average;
+
+  /// kWh drawn from the pack today.
+  final String used;
+
+  /// Distance regen gave back today.
+  final String regen;
+
+  /// Wh per distance unit; null while core has no figure.
+  final String? efficiency;
+  final List<ModeShare> modes;
+  final String distanceUnit;
+  final String speedUnit;
+  final String efficiencyUnit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TodayView &&
+      other.rideDistance == rideDistance &&
+      other.distance == distance &&
+      other.top == top &&
+      other.average == average &&
+      other.used == used &&
+      other.regen == regen &&
+      other.efficiency == efficiency &&
+      _same(other.modes, modes) &&
+      other.distanceUnit == distanceUnit &&
+      other.speedUnit == speedUnit &&
+      other.efficiencyUnit == efficiencyUnit;
+  @override
+  int get hashCode =>
+      Object.hash(rideDistance, distance, top, average, used, regen, efficiency, Object.hashAll(modes), distanceUnit, speedUnit, efficiencyUnit);
+}
+
+/// What a full battery is worth in one mode. [mode] is null for the
+/// rider's own mode.
+class ModeRange {
+  const ModeRange({required this.label, required this.mode, required this.value});
+  final String label;
+  final DriveMode? mode;
+  final String value;
+
+  Color colorIn(DashPalette p) => mode == null ? p.custom : p.accentFor(mode!);
+
+  @override
+  bool operator ==(Object other) => other is ModeRange && other.label == label && other.mode == mode && other.value == value;
+  @override
+  int get hashCode => Object.hash(label, mode, value);
+}
+
+enum ChargerKind { standard, boost, hyper }
+
+/// The charging screen, as core decides it.
+class ChargingView {
+  const ChargingView({
+    required this.soc,
+    required this.status,
+    required this.charging,
+    required this.complete,
+    required this.notCharging,
+    required this.balancing,
+    required this.charger,
+    required this.to80At,
+    required this.fullAt,
+    required this.rateKw,
+    required this.addedKwh,
+    required this.started,
+    required this.pack,
+    required this.tempUnit,
+    required this.limit,
+    required this.ranges,
+    required this.distanceUnit,
+  });
+
+  final int? soc;
+
+  /// Core's status line, as on the lock screen ("Hypercharging",
+  /// "Charging slowly", "Charged. Safe to unplug").
+  final String status;
+
+  /// Energy is going in: not complete, not waiting on the charger.
+  final bool charging;
+  final bool complete;
+
+  /// The charger is connected and nothing goes in: check the connection.
+  final bool notCharging;
+  final bool balancing;
+  final ChargerKind charger;
+
+  /// Clock times, only while [charging] and on a trusted clock; 80 % only
+  /// under 80 %.
+  final String? to80At;
+  final String? fullAt;
+
+  /// kW, only while [charging] and above 0.
+  final String? rateKw;
+
+  /// kWh in this session.
+  final String addedKwh;
+
+  /// When the session began; "before HH:MM" when OpenDash started mid-charge.
+  final String? started;
+  final TempView pack;
+  final String tempUnit;
+
+  /// The charge limit in %, only on a charger that stops at it
+  /// (hypercharging); 100 is none.
+  final int? limit;
+  final List<ModeRange> ranges;
+  final String distanceUnit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChargingView &&
+      other.soc == soc &&
+      other.status == status &&
+      other.charging == charging &&
+      other.complete == complete &&
+      other.notCharging == notCharging &&
+      other.balancing == balancing &&
+      other.charger == charger &&
+      other.to80At == to80At &&
+      other.fullAt == fullAt &&
+      other.rateKw == rateKw &&
+      other.addedKwh == addedKwh &&
+      other.started == started &&
+      other.pack == pack &&
+      other.tempUnit == tempUnit &&
+      other.limit == limit &&
+      _same(other.ranges, ranges) &&
+      other.distanceUnit == distanceUnit;
+  @override
+  int get hashCode => Object.hash(soc, status, charging, complete, notCharging, balancing, charger, to80At, fullAt, rateKw, addedKwh, started,
+      pack, tempUnit, limit, Object.hashAll(ranges), distanceUnit);
+}
+
+/// One past charging session.
+class ChargeRow {
+  const ChargeRow({required this.date, required this.from, required this.to, required this.kwh, required this.minutes});
+
+  /// "Nov 08".
+  final String date;
+  final int from;
+  final int to;
+  final String kwh;
+  final int minutes;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChargeRow && other.date == date && other.from == from && other.to == to && other.kwh == kwh && other.minutes == minutes;
+  @override
+  int get hashCode => Object.hash(date, from, to, kwh, minutes);
+}
+
 /// A colour for a [Level] in [p], with [normal] for the calm case.
 Color levelColor(Level l, DashPalette p, Color normal) => switch (l) {
       Level.normal => normal,
