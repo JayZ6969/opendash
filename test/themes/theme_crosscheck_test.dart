@@ -160,6 +160,7 @@ void main() {
   navAndMyModeTests();
   thresholdTests();
   classicChargingTests();
+  classicLockTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -445,6 +446,53 @@ void classicChargingTests() {
       await tester.tap(find.byKey(const ValueKey('charge-limit-edit')));
       await settle(tester);
       expect(find.byKey(const ValueKey('charge-limit-popup')), findsOneWidget);
+    });
+  });
+}
+
+/// Classic's lock face, after Apex's: the battery and the range large, over
+/// ten segments, in the room under the date that stood empty.
+void classicLockTests() {
+  group("Classic's lock face", () {
+    Future<ProviderContainer> locked(WidgetTester tester, {List overrides = const []}) async {
+      final c = await boot(tester, classic, unlock: false, overrides: overrides);
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 6));
+      return c;
+    }
+
+    testWidgets('the battery and the range large, over ten segments in the level colour', (tester) async {
+      final c = await locked(tester);
+      c.read(vehicleProvider.notifier).setBattery(42);
+      await tester.pump(const Duration(milliseconds: 700));
+      final soc = tester.widget<Text>(find.byKey(const ValueKey('lock-soc')));
+      expect(soc.data, '42');
+      expect(soc.style!.fontSize, greaterThanOrEqualTo(64));
+      expect(tester.widget<Text>(find.byKey(const ValueKey('lock-range'))).style!.fontSize, greaterThanOrEqualTo(64));
+      final bar = find.byKey(const ValueKey('lock-battery-bar'));
+      expect(bar, findsOneWidget);
+      final segments = find.descendant(of: bar, matching: find.byKey(const ValueKey('lock-segment')));
+      expect(segments, findsNWidgets(10));
+      final p = c.read(uiThemeProvider);
+      final colors = [for (final e in segments.evaluate()) ((e.widget as Container).decoration! as BoxDecoration).color];
+      expect(colors.where((x) => x == p.bone), hasLength(5), reason: '42 % lights five of ten');
+      expect(colors.where((x) => x == p.slate), hasLength(5));
+      // Under the date, above Emergency's target.
+      final date = tester.getRect(find.byKey(const ValueKey('lock-date')));
+      expect(tester.getRect(find.byKey(const ValueKey('lock-soc'))).top, greaterThan(date.bottom));
+      expect(tester.getRect(bar).bottom, lessThanOrEqualTo(LockStyle.faceBottom));
+    });
+
+    testWidgets('the last values seen are dimmed, bar and all', (tester) async {
+      final c = await locked(tester, overrides: [lastKnownProvider.overrideWith(_Seen.new)]);
+      stale(c, true);
+      await tester.pump(const Duration(milliseconds: 700));
+      final p = c.read(uiThemeProvider);
+      expect(text('lock-soc'), '66');
+      expect(tester.widget<Text>(find.byKey(const ValueKey('lock-soc'))).style!.color, p.ash);
+      final segments = find.descendant(of: find.byKey(const ValueKey('lock-battery-bar')), matching: find.byKey(const ValueKey('lock-segment')));
+      final lit = [for (final e in segments.evaluate()) ((e.widget as Container).decoration! as BoxDecoration).color].where((x) => x != p.slate);
+      expect(lit, everyElement(p.ash));
     });
   });
 }

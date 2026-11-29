@@ -9,23 +9,19 @@ import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
-import '../../state/last_known.dart';
 import '../../state/format_settings.dart';
 import '../../state/passcode_state.dart';
-import '../../state/range_readout.dart';
 import '../../state/settings_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/control_panel.dart';
-import '../charging/charging_screen.dart';
 import 'emergency_sheet.dart';
 import 'keypad.dart';
 import 'lock_kit.dart';
 import '../../state/theme_state.dart';
-import '../../themes/engine/theme_api.dart' show LockStyle;
+import '../../themes/engine/theme_api.dart' show LockStyle, levelColor;
 import '../../state/active_theme.dart';
-import '../../services/trusted_clock.dart';
 
 export '../../state/format_settings.dart' show formatDate;
 
@@ -87,31 +83,8 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
         ),
       );
     }
-    final time = ref.watch(vehicleProvider.select((v) => v.time));
-    // SOC 100 %, 180 km were shown before HHMIS
-    // answered. '—' until the first real values arrive, after Continue
-    // without vehicle data, and while the data is stale, unless an earlier
-    // session saw some: those show dimmed.
-    final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
-    // The last values seen, dimmed, while the live ones have not come.
-    final staleSoc = ref.watch(staleSocProvider);
-    final staleRange = ref.watch(staleRangeProvider);
-    // Same figure as the home battery page. No "Stock: N km" sub-line
-    // here: the charging line sits 6 px under this row.
-    final range = ref.watch(rangeReadoutProvider);
-    final rangeKm = range.shownKm ?? staleRange;
-    final limp = range.kind == RangeKind.limp;
-    final useMiles = ref.watch(useMilesProvider);
-    // Stock's passcode screen carries one charging line (the status-bar
-    // text, "CHARGING" / "NOT CHARGING" / ...); a locked scooter on the
-    // charger is the common case. At boot HHMIS reports only LOCK/PASSCODE
-    // and no charge status, so INT_CHARGE_MODE is what says it is plugged
-    // in (seen on a scooter: locked, 12 A into the pack, no line shown).
-    final charge = ref.watch(vehicleProvider.select(
-        (v) => v.isCharging || v.chargerCharging ? (chargeLabel(v), v.chargingState) : null));
     final pass = ref.watch(passcodeProvider);
     final notifier = ref.read(passcodeProvider.notifier);
-    final dateOrder = ref.watch(dateOrderProvider);
     // The theme styles the keys and may draw the face beside them; the
     // passcode, its timing and its limits, Emergency and the way out are
     // core's.
@@ -132,82 +105,8 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
       children: [
         if (face != null)
           Positioned.fromRect(rect: faceRect, child: KeyedSubtree(key: const ValueKey('lock-face'), child: face))
-        else ...[
-        Positioned(
-          left: 96,
-          top: 130,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The keypad starts at 760: at 640 a wide time ("12:59 AM")
-              // ended 24 px from the keys.
-              SizedBox(
-                width: 568,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(time, key: const ValueKey('lock-time'), style: DashText.speed.copyWith(fontSize: 150, letterSpacing: -4)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              // No date while the clock is unknown (the time reads --:--).
-              Text(widget.now == null && !TrustedClock.trusted ? '' : formatDate(widget.now ?? TrustedClock.wall(), order: dateOrder),
-                  key: const ValueKey('lock-date'), style: DashText.caption(26)),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 96,
-          top: 520,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '${soc ?? staleSoc ?? '—'}',
-                key: const ValueKey('lock-soc'),
-                style: DashText.value(44, color: soc == null && staleSoc != null ? DashColors.ash : DashColors.bone),
-              ),
-              Text('%', style: DashText.caption(22)),
-              const SizedBox(width: 24),
-              Text(
-                rangeKm == null ? '—' : '${toDisplayDistance(rangeKm, useMiles)}',
-                key: const ValueKey('lock-range'),
-                style: DashText.value(44, color: limp ? DashColors.critical : range.approx || range.km == null ? DashColors.ash : DashColors.bone),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '${distanceUnit(useMiles)} ${limp ? 'limp' : 'range'}',
-                key: const ValueKey('lock-range-caption'),
-                style: DashText.caption(22, color: limp ? DashColors.critical : DashColors.ash),
-              ),
-            ],
-          ),
-        ),
-        if (charge != null)
-          Positioned(
-            key: const ValueKey('lock-charge-status'),
-            left: 96,
-            top: 578,
-            child: Row(
-              children: [
-                Icon(
-                  Icons.bolt_rounded,
-                  size: 22,
-                  color: charge.$2 == ChargingState.notCharging ? DashColors.warning : DashColors.charging,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  charge.$1,
-                  style: DashText.caption(
-                    20,
-                    color: charge.$2 == ChargingState.notCharging ? DashColors.warning : DashColors.charging,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        else
+          Positioned.fromRect(rect: faceRect, child: _ClassicLockFace(now: widget.now)),
         // Emergency is a safety action: a 112 px target whatever is drawn,
         // on every lock screen, under no theme's face.
         Positioned(
@@ -559,6 +458,111 @@ class _AsleepLockViewState extends State<AsleepLockView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Classic's face: the time and date, then the battery and the range large
+/// over ten segments (after Apex's face, in Classic's type and corners),
+/// and the charger's line. Drawn from core's [LockView]: the last values
+/// seen dimmed until live ones come, no date while the clock is not
+/// trusted, never a name.
+class _ClassicLockFace extends ConsumerWidget {
+  const _ClassicLockFace({this.now});
+  final DateTime? now;
+
+  static const segments = 10;
+  static const segment = Size(50, 16);
+  static const gap = 6.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(lockViewProvider);
+    final p = ref.watch(uiThemeProvider);
+    final dateOrder = ref.watch(dateOrderProvider);
+    final date = now != null ? formatDate(now!, order: dateOrder) : v.date;
+    final fill = v.socSeen ? p.ash : levelColor(v.level, p, v.charge != null ? p.charging : p.bone);
+    final lit = v.soc == null ? 0 : (v.soc! / 10).ceil().clamp(0, segments);
+    final rangeColor = levelColor(v.rangeLevel, p, v.rangeDim ? p.ash : p.bone);
+    final chargeColor = v.notCharging ? p.warning : p.charging;
+    // Positions inside the face's room (LockStyle.faceRect: x 96, y 88).
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 42,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The face ends 96 px before the keys: a wide time ("12:59
+              // AM") once ended 24 px from them.
+              SizedBox(
+                width: LockStyle().faceRect.width - 12,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(v.time, key: const ValueKey('lock-time'), style: DashText.speed.copyWith(fontSize: 150, letterSpacing: -4)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // No date while the clock is unknown (the time reads --:--).
+              Text(date ?? '', key: const ValueKey('lock-date'), style: DashText.caption(26)),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 280,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(72, color: v.socSeen ? p.ash : p.bone)),
+              Text('%', style: DashText.caption(30)),
+              const SizedBox(width: 40),
+              Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: DashText.value(72, color: rangeColor)),
+              const SizedBox(width: 8),
+              Text(
+                '${v.unit} ${v.limp ? 'limp' : 'range'}',
+                key: const ValueKey('lock-range-caption'),
+                style: DashText.caption(26, color: levelColor(v.rangeLevel, p, p.ash)),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 384,
+          child: Row(
+            key: const ValueKey('lock-battery-bar'),
+            children: [
+              for (var i = 0; i < segments; i++)
+                Padding(
+                  padding: EdgeInsets.only(left: i == 0 ? 0 : gap),
+                  child: Container(
+                    key: const ValueKey('lock-segment'),
+                    width: segment.width,
+                    height: segment.height,
+                    decoration: BoxDecoration(color: i < lit ? fill : p.slate, borderRadius: BorderRadius.circular(4)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (v.charge != null)
+          Positioned(
+            key: const ValueKey('lock-charge-status'),
+            left: 0,
+            top: 426,
+            child: Row(
+              children: [
+                Icon(Icons.bolt_rounded, size: 24, color: chargeColor),
+                const SizedBox(width: 6),
+                Text(v.charge!, style: DashText.caption(22, color: chargeColor)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
