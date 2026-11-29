@@ -101,6 +101,11 @@ class PlatformPlugin private constructor(
             "openWifiPanel" ->
                 if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            "requestWifiNameAccess" -> (activity as? MainActivity)?.requestWifiNameAccess { result.success(it) } ?: result.success(false)
+            "dismissWifiNameAccess" -> {
+                (activity as? MainActivity)?.dismissWifiNameAccess()
+                result.success(true)
+            }
             "foregroundPackage" -> result.success(foregroundPackage())
             "hasNotificationAccess" -> result.success(hasNotificationAccess())
             "bringToFront" -> result.success(

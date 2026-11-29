@@ -54,37 +54,44 @@ class _SignalPainter extends CustomPainter {
 }
 
 class WifiIcon extends StatelessWidget {
-  const WifiIcon({super.key, required this.on});
+  const WifiIcon({super.key, required this.on, this.level});
   final bool on;
+
+  /// The signal, 0-4: the wedge and the two bands light from the foot up.
+  /// Null draws all three.
+  final int? level;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(26, 20), painter: _WifiPainter(on));
+      CustomPaint(size: const Size(26, 20), painter: _WifiPainter(on, level));
 }
 
 class _WifiPainter extends CustomPainter {
-  _WifiPainter(this.on);
+  _WifiPainter(this.on, this.level);
   final bool on;
+  final int? level;
 
   @override
   void paint(Canvas canvas, Size size) {
     // A quarter-circle fan: a wedge at the foot and two bands above it.
     final c = Offset(size.width / 2, size.height - 0.5);
     final color = on ? DashColors.bone : _faint(DashColors.bone);
+    final lit = level == null ? 3 : (level!.clamp(0, 4) * 3 + 3) ~/ 4;
+    Color part(int i) => i < lit ? color : _faint(DashColors.bone);
     const start = math.pi * 1.25;
     const sweep = math.pi * 0.5;
-    canvas.drawArc(Rect.fromCircle(center: c, radius: 5.2), start, sweep, true, Paint()..color = color);
-    final band = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.6;
-    for (final r in [9.6, 15.8]) {
+    canvas.drawArc(Rect.fromCircle(center: c, radius: 5.2), start, sweep, true, Paint()..color = part(0));
+    for (final (i, r) in [(1, 9.6), (2, 15.8)]) {
+      final band = Paint()
+        ..color = part(i)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.6;
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), start, sweep, false, band);
     }
   }
 
   @override
-  bool shouldRepaint(_WifiPainter old) => old.on != on;
+  bool shouldRepaint(_WifiPainter old) => old.on != on || old.level != level;
 }
 
 class BluetoothIcon extends StatelessWidget {

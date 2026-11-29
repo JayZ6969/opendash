@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/app_catalog.dart';
+import '../../../models/wifi_name.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
 import '../../../state/access_state.dart';
 import '../../../state/apps_state.dart';
 import '../../../state/riding_lockout.dart';
 import '../../../state/media_state.dart';
+import '../../../state/wifi_name_state.dart';
 import '../../../state/wifi_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
@@ -32,10 +34,11 @@ class ConnectivitySection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Wi-Fi'),
-        // An app on Android 10 can neither switch Wi-Fi
-        // (blocked from target 29) nor read the scan list or SSID (location
-        // permission), so the head unit shows the real link state and sends
-        // the rider to Android Settings for the rest.
+        // An app on Android 10 cannot switch Wi-Fi (blocked from target
+        // 29) and reads the connected network's name only with location
+        // allowed and on, so the head unit shows the link state, the name
+        // where Android gives it, and sends the rider to Android Settings
+        // for the rest.
         if (live) const _LiveWifi() else const _MockWifi(),
         const SizedBox(height: 8),
         PrimaryButton(
@@ -160,21 +163,60 @@ class _MockWifi extends ConsumerWidget {
   }
 }
 
-class _LiveWifi extends ConsumerWidget {
+class _LiveWifi extends ConsumerStatefulWidget {
   const _LiveWifi();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final on = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
-    return _StatusRow(key: const ValueKey('wifi-status'), label: 'Wi-Fi', on: on, text: on ? 'Online' : 'Not connected');
+  ConsumerState<_LiveWifi> createState() => _LiveWifiState();
+}
+
+class _LiveWifiState extends ConsumerState<_LiveWifi> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(wifiNameAccessProvider.notifier).screenOpened();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Also when the network comes up, or the reason is first heard, with
+    // the section already open.
+    ref.listen(vehicleProvider.select((v) => v.wifiConnected && v.wifiName.reason == WifiNameReason.permission), (_, need) {
+      if (need) ref.read(wifiNameAccessProvider.notifier).screenOpened();
+    });
+    final (on, name) = ref.watch(vehicleProvider.select((v) => (v.wifiConnected, v.wifiName)));
+    final refused = ref.watch(wifiNameAccessProvider);
+    final hint = !on
+        ? null
+        : switch (name.reason) {
+            WifiNameReason.permission when !refused => 'Allow location to show the network name',
+            WifiNameReason.locationOff => 'Turn on location to show the network name',
+            _ => null,
+          };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StatusRow(
+          key: const ValueKey('wifi-status'),
+          label: 'Wi-Fi',
+          on: on,
+          text: !on ? 'Not connected' : (name.known ? name.ssid : 'Online'),
+          icon: on && name.known && name.level != null ? WifiIcon(key: const ValueKey('wifi-signal'), on: true, level: name.level) : null,
+        ),
+        if (hint != null) Text(hint, key: const ValueKey('wifi-name-hint'), style: DashText.caption(18, color: DashColors.ash)),
+      ],
+    );
   }
 }
 
 class _StatusRow extends StatelessWidget {
-  const _StatusRow({super.key, required this.label, required this.on, required this.text});
+  const _StatusRow({super.key, required this.label, required this.on, required this.text, this.icon});
   final String label;
   final bool on;
   final String text;
+  final Widget? icon;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -185,6 +227,7 @@ class _StatusRow extends StatelessWidget {
             Expanded(
               child: Text(text, style: DashText.value(20, color: on ? null : DashColors.ash), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            if (icon != null) ...[icon!, const SizedBox(width: 12)],
             if (on) _Badge('Connected', DashColors.eco),
           ],
         ),

@@ -12,6 +12,10 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.location.LocationManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telephony.PhoneStateListener
@@ -52,7 +56,8 @@ internal fun anyPhoneLinked(): Boolean? = try {
 ///
 /// Not readable by a non-system app on Android 10, so never reported: the
 /// ICCID (READ_PRIVILEGED_PHONE_STATE), the adapter's Bluetooth MAC (always
-/// 02:00:00:00:00:00), the Wi-Fi SSID and scan list (location permission).
+/// 02:00:00:00:00:00) and the Wi-Fi scan list. The connected network's
+/// name needs the location permission and location on (`WifiName`).
 class SystemStatus(private val context: Context, private val onChange: (String, Any?) -> Unit) {
     private companion object {
         const val ACTION_A2DP_SINK_CONNECTION = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
@@ -93,7 +98,14 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             synchronized(wifiNetworks) { wifiNetworks.add(network) }
-            main.post { setWifi(true) }
+            main.post {
+                setWifi(true)
+                refreshWifiName()
+            }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            main.post { refreshWifiName() }
         }
 
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
@@ -114,6 +126,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
             main.post {
                 setWifi(any)
                 report("_ip", ip)
+                refreshWifiName()
             }
         }
     }
@@ -210,6 +223,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     fun start() {
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(request, networkCallback)
+        startWifiName()
         connectivity.registerNetworkCallback(
             NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR).build(),
             mobileCallback,
@@ -243,6 +257,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
         }
         connectivity.unregisterNetworkCallback(networkCallback)
         connectivity.unregisterNetworkCallback(mobileCallback)
+        stopWifiName()
         main.removeCallbacks(recheck)
         try {
             context.unregisterReceiver(btReceiver)
@@ -258,7 +273,94 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
 
     /// Main thread. The activity is in front again: whatever changed while
     /// the stock dashboard was up is read again.
-    fun refresh(trigger: String) = refreshBluetooth(trigger)
+    fun refresh(trigger: String) {
+        refreshBluetooth(trigger)
+        refreshWifiName()
+    }
+
+    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+
+    /// Android 12 and later: the connected network's `WifiInfo`, as the
+    /// callback that asks for location info hands it over. What it holds
+    /// is redacted to the access the app had when it was delivered, so the
+    /// callback is registered again when that access changes.
+    private val wifiInfos = HashMap<Network, WifiInfo?>()
+    private var wifiNameCallback: ConnectivityManager.NetworkCallback? = null
+    private var wifiNameAccess: String? = null
+
+    private val wifiNameReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshWifiName()
+    }
+
+    private fun startWifiName() {
+        ContextCompat.registerReceiver(context, wifiNameReceiver, IntentFilter().apply {
+            addAction(WifiManager.RSSI_CHANGED_ACTION)
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+        }, ContextCompat.RECEIVER_EXPORTED)
+        refreshWifiName()
+    }
+
+    private fun stopWifiName() {
+        wifiNameCallback?.let { unregister(it) }
+        wifiNameCallback = null
+        try {
+            context.unregisterReceiver(wifiNameReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    private fun unregister(callback: ConnectivityManager.NetworkCallback) = try {
+        connectivity.unregisterNetworkCallback(callback)
+    } catch (_: IllegalArgumentException) {
+    }
+
+    private fun registerWifiNameCallback() {
+        if (Build.VERSION.SDK_INT < 31) return
+        wifiNameCallback?.let { unregister(it) }
+        synchronized(wifiInfos) { wifiInfos.clear() }
+        val callback = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                synchronized(wifiInfos) { wifiInfos[network] = caps.transportInfo as? WifiInfo }
+                main.post { refreshWifiName() }
+            }
+
+            override fun onLost(network: Network) {
+                synchronized(wifiInfos) { wifiInfos.remove(network) }
+                main.post { refreshWifiName() }
+            }
+        }
+        wifiNameCallback = try {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
+                callback,
+            )
+            callback
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    /// Main thread. Without the permission or with location off the name
+    /// is left out and the reason given; a SecurityException is the same
+    /// as no name.
+    private fun refreshWifiName() {
+        val access = WifiName.reason(context)
+        if (access != wifiNameAccess) {
+            wifiNameAccess = access
+            registerWifiNameCallback()
+        }
+        val info: WifiInfo? = when {
+            !wifi -> null
+            Build.VERSION.SDK_INT >= 31 -> synchronized(wifiInfos) { wifiInfos.values.firstOrNull { it != null } }
+            else -> try {
+                @Suppress("DEPRECATION")
+                wifiManager?.connectionInfo
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+        report("_wifiSsid", WifiName.report(context, info))
+    }
 
     /// Main thread. `MediaBridge` saw [source] (`media`, `hfp`) appear or go.
     fun witness(source: String, on: Boolean) {
