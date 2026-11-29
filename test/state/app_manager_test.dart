@@ -137,6 +137,79 @@ void main() {
       });
     });
 
+    // 2026-11-30: LocalSend's installer closed after 3.0 s and 1.7 s, the
+    // tile went back to "Ready to install" and nothing was said.
+    group('back from the installer', () {
+      List<Map<Object?, Object?>> results() => [
+            for (final e in AnalyticsLogger.instance.recent('apps', 'install_result')) e['data']! as Map,
+          ];
+
+      test('not installed: logged, and the rider is told calmly', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(autoApp);
+          async.elapse(const Duration(seconds: 5));
+          async.elapse(const Duration(seconds: 3));
+          n.onResume();
+          async.flushMicrotasks();
+          expect(c.read(appManagerProvider)[autoApp.id], AppStatus.ready);
+          expect(c.read(toastProvider)!.message, "Android Auto wasn't installed. Try again from Apps");
+          expect(c.read(toastProvider)!.type, ToastType.info);
+          final r = results().single;
+          expect(r['id'], autoApp.id);
+          expect(r['installed'], isFalse);
+          expect(r['held_ms'], greaterThanOrEqualTo(3000));
+        });
+      });
+
+      test('installed: logged, and the toast says so', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(autoApp);
+          async.elapse(const Duration(seconds: 5));
+          mockPlatform.setInstalled(autoApp.package);
+          n.onResume();
+          async.flushMicrotasks();
+          expect(c.read(toastProvider)!.message, 'Android Auto installed');
+          expect(results().single, containsPair('installed', true));
+        });
+      });
+
+      test('an install asked for while another installer was up opens next, and is logged as the queue going on', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          setUp_();
+          final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+          final localsend = appCatalog.firstWhere((a) => a.id == 'localsend');
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          n.install(localsend);
+          async.elapse(const Duration(seconds: 10));
+          expect(mockPlatform.installs, 1);
+          expect(c.read(appManagerProvider)[localsend.id], AppStatus.ready);
+          mockPlatform.setInstalled(weather.package);
+          n.onResume();
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.installs, 2);
+          expect(
+            [for (final e in AnalyticsLogger.instance.recent('apps', 'install_next')) e['data']],
+            [
+              {'id': localsend.id, 'queued': true},
+            ],
+          );
+          n.onResume();
+          async.flushMicrotasks();
+          expect(mockPlatform.installs, 2, reason: 'once: after that only the rider\'s tap opens it');
+        });
+      });
+    });
+
     test('a download is deleted once the app is in, and kept while the installer was backed out of', () {
       fakeAsync((async) {
         setUp_();

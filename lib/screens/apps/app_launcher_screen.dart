@@ -241,7 +241,11 @@ class _BodyState extends ConsumerState<_Body> {
                           onInstall: app.comingSoon
                               ? null
                               : statuses[app.id] == AppStatus.ready
-                                  ? () => ref.read(appManagerProvider.notifier).install(app)
+                                  ? () {
+                                      // It went unlogged: a second install looked like one with no tap.
+                                      uiTap('app-install', {'id': app.id, 'ready': true});
+                                      ref.read(appManagerProvider.notifier).install(app);
+                                    }
                                   : () {
                                       uiTap('app-install', {'id': app.id});
                                       _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () => _confirm(app));
