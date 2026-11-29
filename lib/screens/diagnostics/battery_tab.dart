@@ -108,7 +108,13 @@ class BatteryTab extends ConsumerWidget {
       odometerKm: ref.watch(vehicleProvider.select((v) => v.odometer)),
       peakRangeKm: ref.watch(vehicleProvider.select((v) => v.peaks.rangeKm)),
     );
-    final chargeRate = chargeRateShown(d, charging: ref.watch(vehicleProvider.select((v) => v.isCharging)));
+    final charging = ref.watch(vehicleProvider.select((v) => v.isCharging));
+    final chargeRate = chargeRateShown(d, charging: charging);
+    // The BMS keeps estimating a time to full on an idle pack (31 and 46 min
+    // with no charger, 2026-11-29 logs): it only means something while
+    // charging.
+    final etaFast = charging ? etaLabel(d.etaFastToFullMin) : '—';
+    final etaSlow = charging ? etaLabel(d.etaSlowToFullMin) : '—';
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
       // The other tabs open on a section header, which stands 12 px down.
@@ -169,7 +175,7 @@ class BatteryTab extends ConsumerWidget {
               ),
             ]),
           ],
-          if (chargeRate != null || etaLabel(d.etaFastToFullMin) != '—' || etaLabel(d.etaSlowToFullMin) != '—') ...[
+          if (chargeRate != null || etaFast != '—' || etaSlow != '—') ...[
             const SizedBox(height: gap),
             _tileRow([
               if (chargeRate != null)
@@ -182,13 +188,13 @@ class BatteryTab extends ConsumerWidget {
               DiagStatTile(
                 key: const ValueKey('diag-eta-fast'),
                 label: 'To full (fast)',
-                value: etaLabel(d.etaFastToFullMin),
+                value: etaFast,
                 color: DashColors.bone,
               ),
               DiagStatTile(
                 key: const ValueKey('diag-eta-slow'),
                 label: 'To full (slow)',
-                value: etaLabel(d.etaSlowToFullMin),
+                value: etaSlow,
                 color: DashColors.ash,
               ),
             ]),
