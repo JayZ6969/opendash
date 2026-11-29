@@ -23,8 +23,9 @@ import '../../widgets/status_bar/status_bar.dart';
 
 /// The host frame of the riding and parked dashboard: core's background,
 /// the active theme's cluster, then the parts every theme shares (the Apps
-/// entry, the nav bar, the tell-tales), which core places from the theme's
-/// host choices. Every safety layer is above this, in `main.dart`.
+/// entry, the nav bar), which core places from the theme's host choices.
+/// The tell-tales are core's too, but drawn above the quick controls
+/// ([HostTelltales], `main.dart`). Every safety layer is above this.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -60,23 +61,34 @@ class DashboardScreen extends ConsumerWidget {
         if (skin.host.appsEntry.contains(AppsEntry.swipeUp) && !bottom) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         if (skin.host.nav == NavPlacement.bar) const NavBar(),
         if (bottom) const Positioned(left: 0, right: 0, top: 0, height: StatusBar.height, child: RepaintBoundary(child: TurnCorners())),
-        if (skin.host.telltales == TelltaleAnchor.belowStatus) Consumer(
-          builder: (context, ref, _) {
-            final shift =
-                ref.watch(alertBannerShiftProvider) +
-                ref.watch(callBarShiftProvider);
-            return AnimatedPositioned(
-              key: const ValueKey('telltale-strip-position'),
-              duration: DashMotion.normal,
-              curve: Curves.easeOutCubic,
-              // Beside the left turn signal, above the banner's band.
-              left: bottom ? 128 : 72,
-              top: bottom ? (StatusBar.height - TelltaleStrip.height) / 2 : StatusBar.height + shift,
-              child: const RepaintBoundary(child: TelltaleStrip()),
-            );
-          },
-        ),
       ],
+    );
+  }
+}
+
+/// The tell-tales of a theme that keeps them out of the status strip
+/// (`TelltaleAnchor.belowStatus`): under the strip and any banner, or in
+/// the top band when the strip is at the bottom. A layer of its own over
+/// the quick controls and their scrim, so an open band or shade, which
+/// hangs under this row, never covers or dims one.
+class HostTelltales extends ConsumerWidget {
+  const HostTelltales({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(activeSkinProvider.select((t) => t.host.telltales)) != TelltaleAnchor.belowStatus) {
+      return const SizedBox.shrink();
+    }
+    final bottom = ref.watch(stripAtBottomProvider);
+    final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
+    return AnimatedPositioned(
+      key: const ValueKey('telltale-strip-position'),
+      duration: DashMotion.normal,
+      curve: Curves.easeOutCubic,
+      // Beside the left turn signal, above the banner's band.
+      left: bottom ? 128 : 72,
+      top: bottom ? (StatusBar.height - TelltaleStrip.height) / 2 : StatusBar.height + shift,
+      child: const RepaintBoundary(child: TelltaleStrip()),
     );
   }
 }

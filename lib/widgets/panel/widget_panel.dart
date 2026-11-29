@@ -45,9 +45,10 @@ class WidgetPanel extends ConsumerStatefulWidget {
   /// "20" on the other side). At 40 it was 14.
   static const contentInset = 56.0;
 
-  /// Every page's content is this wide, so it ends 8 px before the control
-  /// panel handle's strip (1224) and about as far from the drawn handle as
-  /// it starts from the "100".
+  /// Every page's content is this wide, so it ends at 1216, 64 px from the
+  /// glass edge as the mode ladder starts 72 from the other. Where the edge
+  /// handle stood (1224) is left as air: wider pages would sit off the
+  /// dial's balance.
   static const contentWidth = 200.0;
 
   /// Padding that puts a page's content in its column, ending at the dots.
@@ -55,7 +56,7 @@ class WidgetPanel extends ConsumerStatefulWidget {
 
   /// The battery ring, centred on the content column. Its box keeps 12 px
   /// of room for the glow on each side, so the stroke spans the column
-  /// less 4 px a side; at 220 the box ran into the handle's strip.
+  /// less 4 px a side; at 220 the box ran past the column.
   static const ringSize = 216.0;
 
   @override

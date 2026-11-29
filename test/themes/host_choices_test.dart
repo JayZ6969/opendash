@@ -73,8 +73,12 @@ void main() {
     test('no way into Apps is refused', () {
       expect(const HostChoices(appsEntry: {}).validate(), ['no way into Apps']);
     });
-    test('a top pull over the tell-tales under the strip is refused', () {
-      expect(const HostChoices(quickControls: QuickControlsPull.topPull).validate(), hasLength(1));
+    // Core hangs the band or shade under the tell-tale row and draws the
+    // tell-tales above it, so a top pull never covers them (conformance
+    // lights every one, turning, under a banner, on the move).
+    test('a top pull goes with tell-tales under the strip or in it', () {
+      expect(const HostChoices(quickControls: QuickControlsPull.topPull).validate(), isEmpty);
+      expect(const HostChoices(quickControls: QuickControlsPull.topPull, shade: ShadeStyle()).validate(), isEmpty);
       expect(const HostChoices(quickControls: QuickControlsPull.topPull, telltales: TelltaleAnchor.inStatus).validate(), isEmpty);
     });
     test('what moved between two themes is exactly what differs', () {
@@ -142,10 +146,12 @@ void main() {
       expect(edge.changesFrom(const HostChoices()), [HostChange.quickControls]);
       expect(hintFor(HostChange.quickControls, edge), allOf(contains('Wi-Fi'), contains('right edge')));
       expect(hintFor(HostChange.quickControls, const HostChoices()), isNot(contains('Wi-Fi')));
-      // Classic and Apex both have the cards: what moved is the pull.
-      expect(hintFor(HostChange.quickControls, classicTheme.host), contains('right edge'));
+      expect(hintFor(HostChange.quickControls, const RightEdgeTheme().host), contains('right edge'));
+      // Classic and Apex both pull the shade from the top now: the pull did
+      // not move between them.
+      expect(hintFor(HostChange.quickControls, classicTheme.host), contains('pull down from the top'));
       expect(hintFor(HostChange.quickControls, themeById('apex').host), contains('top bar'));
-      expect(themeById('apex').host.changesFrom(classicTheme.host), contains(HostChange.quickControls));
+      expect(themeById('apex').host.changesFrom(classicTheme.host), isNot(contains(HostChange.quickControls)));
     });
 
     test('a volume meter needs a place on the dashboard, under the strip and on the glass', () {
@@ -168,9 +174,11 @@ void main() {
       expect(hintFor(HostChange.quickControls, band), isNot(contains('Wi-Fi')));
     });
 
-    test('Classic keeps its edge panel and its popup, now with the cards and brightness; Apex chooses the shade and the meter', () {
-      expect(classicTheme.host.quickControls, QuickControlsPull.rightEdge);
-      expect(classicTheme.host.shade, isNotNull);
+    test('Classic pulls the full shade from the top, in its own look, keeps its tell-tales under the strip and its popup; Apex chooses the shade and the meter', () {
+      expect(classicTheme.host.quickControls, QuickControlsPull.topPull);
+      expect(classicTheme.host.telltales, TelltaleAnchor.belowStatus);
+      final shade = classicTheme.host.shade!;
+      expect((shade.radius, shade.fontFamily, shade.accent), (16, null, null));
       expect(classicTheme.host.validate(), isEmpty);
       expect(classicTheme.host.volume.style, VolumeStyle.popup);
       final apex = themeById('apex').host;

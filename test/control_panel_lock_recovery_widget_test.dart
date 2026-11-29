@@ -18,6 +18,12 @@ import 'package:opendash/theme/colors.dart';
 import 'package:opendash/widgets/controls/control_panel.dart';
 import 'package:opendash/widgets/media/now_playing_bar.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
+import 'package:opendash/state/active_theme.dart';
+
+import 'themes/host_test_themes.dart';
+
+// The round-key edge panel: Classic's until its quick controls moved to the
+// top, an engine option now, run on a test theme that keeps it.
 
 void main() {
   // The lock button is hidden on the scooter for now; these keep it working for when it returns.
@@ -30,7 +36,7 @@ void main() {
 
   Future<void> boot(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
-      overrides: [platformServiceProvider.overrideWithValue(MockPlatformService())],
+      overrides: [platformServiceProvider.overrideWithValue(MockPlatformService()), chosenSkinProvider.overrideWithValue(const RightEdgeTheme())],
       child: const OpenDashApp(),
     ));
     await tester.pump();

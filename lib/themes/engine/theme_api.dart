@@ -165,10 +165,9 @@ class HostChoices {
   List<String> validate() => [
         ...lock.validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
-        // The band drops just under the status strip: tell-tales there would
-        // be covered while it is open, and a tell-tale is never covered.
-        if (quickControls == QuickControlsPull.topPull && telltales == TelltaleAnchor.belowStatus)
-          'quick controls pulled from the top would cover the tell-tales under the status strip',
+        // A top pull with the tell-tales under the strip is not refused: core
+        // hangs the band or shade under their row and draws them above it,
+        // so they are never covered (`ControlPanel.telltaleBand`).
         // Nothing to pull from at the top, and the top corners are the turn
         // signals'; a pull up from the bottom strip would fight the swipe
         // into Apps that starts there.
@@ -215,7 +214,8 @@ enum QuickControlsPull {
   rightEdge,
 
   /// A pull down from the status strip; the panel drops as a band over the
-  /// top of the screen, clear of the middle.
+  /// top of the screen, clear of the middle. With the tell-tales under the
+  /// strip it hangs under their row, and they stay drawn above it.
   topPull,
 
   /// A pull down on the right half of the status strip; the right edge's

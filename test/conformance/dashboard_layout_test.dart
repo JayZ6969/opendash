@@ -22,7 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../themes/host_test_themes.dart';
 import 'support.dart';
 
-/// What the dashboard puts on the glass, by key. Nothing in this list may
+/// What the dashboard puts on the glass, by key, with Classic's cluster and
+/// the right edge's panel (the host test themes'). Nothing in this list may
 /// share glass with anything else in it, in any scene, on either panel:
 /// 2026-11-28, a taller ladder ran its top row into the speed-limit sign and
 /// under the alert banner, and a taller nav bar cut the power readout.
@@ -276,6 +277,24 @@ const apexTaps = {
   'charge-limit-key': (DashTouch.min, DashTouch.min),
 };
 
+/// Classic: its cluster with the shade pulled from the top, and the turn
+/// signals in the strip's corners, which nothing of the shade may reach.
+final classicRegions = [
+  for (final r in regions)
+    if (r != 'ctl-handle' && !edgeStopRegions.contains(r)) r,
+  'turn-left',
+  'turn-right',
+  ...shadeRegions,
+];
+final classicTaps = {...taps, ...shadeTaps};
+
+/// Never under the shade, at a stop or on the move: the tell-tales, the turn
+/// signals and the banner.
+const alwaysClear = {'alert-banner', 'telltale-strip-position', 'turn-left', 'turn-right'};
+
+/// Never under the strip or the column on the move: those, and the speed.
+const neverCovered = {...alwaysClear, 'apex-hero', 'speed-numeral', 'speed-unit'};
+
 /// The host choices no registered theme uses (`test/themes/host_test_themes.dart`):
 /// Classic's parts, plus the turn signals, which a bottom strip leaves in the
 /// top corners, and the open top-right panel, which must clear the tell-tales,
@@ -343,16 +362,18 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
 
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
-  'classic': regions,
+  'classic': classicRegions,
   'apex': apexWithShadeRegions,
   'test-bottom-strip': bottomStripRegions,
   'test-top-right-pull': topRightPullRegions,
+  'test-right-edge': regions,
 };
 final tapsFor = {
-  'classic': taps,
+  'classic': classicTaps,
   'apex': apexWithShadeTaps,
   'test-bottom-strip': taps,
   'test-top-right-pull': taps,
+  'test-right-edge': taps,
 };
 
 typedef Scene = Future<void> Function(Dash d);
@@ -603,14 +624,16 @@ void main() {
     }
   });
 
-  // Classic's widget pages, beside the dial's "100" and in front of the
-  // control panel's handle. 2026-11-29: their content began 14 px from the
-  // "100" and ran to 4 px from the handle's strip.
+  // Classic's widget pages, beside the dial's "100" and clear of the glass
+  // edge. 2026-11-29: their content began 14 px from the "100" and ran to
+  // 4 px from the edge handle's strip. The handle has gone with the pull
+  // from the top; the pages keep their column, 64 px from the edge as the
+  // ladder is 72 from the other.
   group('classic widget pages', () {
     // The mode ladder's widest word ("NORMAL", active) stands 28.5 px from
     // the "20" on the dial's other side: the pages keep the same air.
     const numeralGap = 28.0;
-    const handleGap = 8.0;
+    const edgeGap = 64.0;
     // Measured once the real typeface is loaded.
     double numeralRight() => [
       for (final v in [0, 20, 40, 60, 80, 100, 120])
@@ -623,7 +646,7 @@ void main() {
 
     for (final profile in profiles) {
       for (final riding in [false, true]) {
-        testWidgets('${riding ? 'riding' : 'parked'} at ${profile.name}: room for the dial, the handle and the dots',
+        testWidgets('${riding ? 'riding' : 'parked'} at ${profile.name}: room for the dial, the edge and the dots',
             (tester) async {
           final d = await Dash.boot(tester, profile, theme: classicTheme);
           d.vehicle.setVehicleState(VehicleState.ready);
@@ -636,7 +659,7 @@ void main() {
           }
           await d.settle();
           final numerals = numeralRight();
-          final handle = d.rect('ctl-handle')!;
+          expect(d.rect('ctl-handle'), isNull);
           final dots = d.rect('dot-0')!;
           final bottoms = <double>[];
           for (final page in [0, 1, 2]) {
@@ -651,7 +674,7 @@ void main() {
             expect(drawn, isNotEmpty);
             for (final r in drawn) {
               expect(r.left, greaterThanOrEqualTo(numerals + numeralGap - 0.5), reason: 'page $page $r beside the dial');
-              expect(r.right, lessThanOrEqualTo(handle.left - handleGap + 0.5), reason: 'page $page $r before the handle');
+              expect(r.right, lessThanOrEqualTo(1280 - edgeGap + 0.5), reason: 'page $page $r clear of the edge');
               expect(r.bottom, lessThanOrEqualTo(dots.top + 0.5), reason: 'page $page $r above the dots');
             }
             bottoms.add(drawn.map((r) => r.bottom).reduce(math.max));
@@ -665,9 +688,9 @@ void main() {
     }
   });
 
-  // Classic's edge panel with its column at a stop, on every Classic
-  // palette (the main loop runs Classic on its default only).
-  group('classic edge panel, every palette', () {
+  // The edge panel with its column at a stop (Classic's until its quick
+  // controls moved to the top; a test theme now), on every Classic palette.
+  group('right-edge panel, every palette', () {
     final panelScenes = <String, Scene>{
       'open parked': (d) async {
         d.vehicle
@@ -709,8 +732,8 @@ void main() {
       });
       for (final profile in profiles) {
         for (final MapEntry(key: name, value: scene) in panelScenes.entries) {
-          testWidgets('classic: edge panel $name at ${profile.name} on ${spec.id}', (tester) async {
-            final d = await Dash.boot(tester, profile, theme: classicTheme);
+          testWidgets('right edge: edge panel $name at ${profile.name} on ${spec.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: const RightEdgeTheme());
             d.container.read(themeProvider.notifier).setTheme(spec.palette);
             await scene(d);
             await d.settle();
@@ -743,6 +766,109 @@ void main() {
               expect(small, isEmpty);
             }
             for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
+              final r = d.rect(id);
+              if (r == null) continue;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+            }
+          });
+        }
+      }
+    }
+  });
+
+  // Classic's shade pulled from the top, on every Classic palette and both
+  // panels. It hangs under the tell-tale row, which is drawn above it: no
+  // tell-tale, turn signal or banner is ever under it, nor the speed on the
+  // move.
+  group('classic quick shade, every palette', () {
+    void lightEverything(Dash d) => d.vehicle
+      ..setCruise(CruiseMode.standby)
+      ..setHillHold(true)
+      ..setApb(true)
+      ..setRegenNotification(true)
+      ..setTakeMeHome(true)
+      ..setAutoTurnOff(true);
+    final shadeScenes = <String, Scene>{
+      'open parked': (d) async {
+        d.vehicle
+          ..setVehicleState(VehicleState.parked)
+          ..setLowBeam(true)
+          ..setBtConnected(true);
+      },
+      'open parked under an alert, every tell-tale lit': (d) async {
+        lightEverything(d);
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setHighBeam(true)
+          ..setBrakeWorn(true)
+          ..setFault(true)
+          ..setFaultCode('P0A1F');
+      },
+      'open riding, every tell-tale lit, turning': (d) async {
+        lightEverything(d);
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setLowBeam(true)
+          ..setSideStand(false)
+          ..setSpeed(88)
+          ..setTurnRight(true);
+      },
+      'open riding under an alert, every tell-tale lit, turning': (d) async {
+        lightEverything(d);
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setLowBeam(true)
+          ..setSideStand(false)
+          ..setSpeed(52)
+          ..setTurnLeft(true)
+          ..setBrakeWorn(true)
+          ..setFault(true)
+          ..setFaultCode('P0A1F');
+      },
+    };
+    const telltaleKeys = ['tt-cruise', 'tt-hillHold', 'tt-apb', 'tt-regen', 'tt-brakeWorn', 'tt-takeMeHome', 'tt-autoTurnOff', 'tt-speedLimit'];
+    for (final spec in classicTheme.palettes) {
+      for (final profile in profiles) {
+        for (final MapEntry(key: name, value: scene) in shadeScenes.entries) {
+          testWidgets('classic: shade $name at ${profile.name} on ${spec.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: classicTheme);
+            d.container.read(themeProvider.notifier).setTheme(spec.palette);
+            await scene(d);
+            await d.settle();
+            await tester.pump(const Duration(seconds: 2));
+            d.container.read(controlPanelOpenProvider.notifier).open();
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            final riding = name.contains('riding');
+            expect(d.rect(riding ? 'quick-shade-strip' : 'quick-shade'), isNotNull);
+            if (name.contains('alert')) expect(d.rect('alert-banner'), isNotNull);
+            if (name.contains('every tell-tale')) {
+              final lit = [for (final t in telltaleKeys) if (d.rect(t) != null) t];
+              expect(lit.length, greaterThanOrEqualTo(6), reason: '$lit');
+              // Drawn above the shade: each still takes its own tap.
+              for (final t in lit) {
+                expect(find.byKey(ValueKey(t)).hitTestable(), findsOneWidget, reason: t);
+              }
+              final row = d.rect('telltale-strip-position')!;
+              for (final s in shadeRegions) {
+                if (d.rect(s) case final r?) expect(r.top, greaterThanOrEqualTo(row.bottom - 0.5), reason: '$s under the tell-tale row');
+              }
+            }
+            final held = {...alwaysClear, if (riding) ...neverCovered};
+            expect(d.overlaps(classicRegions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || held.contains(r))), isEmpty);
+            expect(d.offCanvas([...classicRegions, ...classicTaps.keys]), isEmpty);
+            expect(d.textUnder(DashType.floor), isEmpty);
+            for (final id in ['quick-shade', 'quick-shade-strip']) {
+              for (final e in find.byKey(ValueKey(id)).evaluate()) {
+                final small = [
+                  for (final t in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())
+                    if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.ridingLabel) (t.widget as RichText).text.toPlainText(),
+                ];
+                expect(small, isEmpty, reason: id);
+              }
+            }
+            for (final MapEntry(key: id, value: (w, h)) in classicTaps.entries) {
               final r = d.rect(id);
               if (r == null) continue;
               expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
@@ -842,11 +968,11 @@ void main() {
           bool underStrip(String r) =>
               strip != null &&
               !shadeRegions.contains(r) &&
-              !const {'apex-hero', 'speed-numeral', 'speed-unit', 'alert-banner'}.contains(r) &&
+              !neverCovered.contains(r) &&
               !r.startsWith('status-') &&
               (d.rect(r)?.overlaps(strip) ?? false);
           expect(
-            d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || r == 'alert-banner') : regions.where((r) =>
+            d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || alwaysClear.contains(r)) : regions.where((r) =>
                 !underStrip(r) &&
                 !underEdgePanel(d, panel, r) &&
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&

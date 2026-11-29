@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/active_theme.dart';
-import '../../themes/engine/theme_api.dart' show QuickControlsPull;
+import '../../themes/engine/theme_api.dart' show QuickControlsPull, StripEdge, TelltaleAnchor;
 
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
@@ -19,6 +19,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../gauges/arc_paint.dart';
 import '../indicators/beam_icon.dart';
+import '../indicators/telltale_strip.dart';
 import '../indicators/trip_strip.dart';
 import '../overlays/alert_overlay.dart';
 import '../status_bar/status_bar.dart';
@@ -67,14 +68,15 @@ class ControlPanel extends ConsumerWidget {
     final keys = quickKeys(ref, charging: charging, close: panel.close);
     final shade = ref.watch(activeSkinProvider.select((t) => t.host.shade));
     final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    final band = charging ? 0.0 : ref.watch(telltaleBandProvider);
     if (shade != null && pull == QuickControlsPull.topPull) {
-      return QuickShade(open: open, shift: shift, keys: [for (final g in keys) ...g], style: shade, onClose: panel.close);
+      return QuickShade(open: open, shift: shift, band: band, keys: [for (final g in keys) ...g], style: shade, onClose: panel.close);
     }
     final groups = [
       for (final g in keys) [for (final k in g) k.button(size: size, compact: compact)],
     ];
     if (pull == QuickControlsPull.topPull) {
-      return _TopBand(open: open, shift: shift, size: size, groups: groups, onClose: panel.close);
+      return _TopBand(open: open, shift: shift, band: band, size: size, groups: groups, onClose: panel.close);
     }
     // Two buttons per row: a single column of 80px keys with captions would
     // not fit the band.
@@ -207,6 +209,16 @@ class ControlPanel extends ConsumerWidget {
     );
   }
 }
+
+/// How far a pull from the top hangs below the strip (and any banner) on
+/// the dashboard: the tell-tale row, when the theme keeps it under the
+/// strip. The tell-tales are drawn above the controls (`main.dart`), so
+/// with this nothing of the band or the shade ever lies on one.
+final telltaleBandProvider = Provider<double>(
+  (ref) => ref.watch(activeSkinProvider.select((t) => t.host.telltales == TelltaleAnchor.belowStatus && t.host.statusStrip == StripEdge.top))
+      ? TelltaleStrip.height
+      : 0,
+);
 
 /// One of core's quick keys: what it shows and what a tap does. The edge
 /// panel, the band and the quick shade all draw these, so a rule changed
@@ -410,9 +422,12 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
 /// Clear of the turn-signal corners, and as low as one row of keys, so the
 /// middle of the screen stays in view on the move.
 class _TopBand extends StatelessWidget {
-  const _TopBand({required this.open, required this.shift, required this.size, required this.groups, this.grid, required this.onClose});
+  const _TopBand({required this.open, required this.shift, this.band = 0, required this.size, required this.groups, this.grid, required this.onClose});
   final bool open;
   final double shift;
+
+  /// The tell-tale row the keys hang under ([telltaleBandProvider]).
+  final double band;
   final double size;
   final List<List<Widget>> groups;
   final VoidCallback onClose;
@@ -444,7 +459,7 @@ class _TopBand extends StatelessWidget {
         keys.add(group[i]);
       }
     }
-    final height = size + 2 * padding;
+    final height = band + size + 2 * padding;
     void closeOnSwipeUp(DragEndDetails d) {
       if (d.primaryVelocity != null && d.primaryVelocity! < -ControlPanel.swipeVelocity) onClose();
     }
@@ -509,6 +524,7 @@ class _TopBand extends StatelessWidget {
             onVerticalDragEnd: closeOnSwipeUp,
             child: Container(
               key: const ValueKey('ctl-surface'),
+              padding: EdgeInsets.only(top: band),
               decoration: BoxDecoration(
                 color: DashColors.inkLift,
                 border: Border(bottom: BorderSide(color: DashColors.slate, width: 1.5)),

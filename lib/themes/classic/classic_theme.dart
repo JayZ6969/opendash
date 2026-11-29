@@ -29,11 +29,12 @@ class ClassicTheme extends DashSkin {
         PaletteSpec('glacier-light', DashTheme.glacierLight),
       ];
 
-  // The edge panel riders know, with the quick shade's Wi-Fi, Bluetooth and
-  // Updates cards and brightness slider beside its keys at a stop; the live
-  // accent, as the rest of Classic.
+  // Core's quick shade pulled down from the top, as Apex's (owner,
+  // 2026-11-30: one gesture to learn); in Archivo, rounded, the live accent,
+  // as the rest of Classic. The tell-tales keep their row under the strip,
+  // the clock its place: the shade hangs under that row.
   @override
-  HostChoices get host => const HostChoices(shade: ShadeStyle());
+  HostChoices get host => const HostChoices(quickControls: QuickControlsPull.topPull, shade: ShadeStyle());
 
   @override
   List<ProtectedRegion> get protectedRegions => const [

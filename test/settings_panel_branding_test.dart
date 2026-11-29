@@ -25,6 +25,12 @@ import 'package:opendash/widgets/controls/control_panel.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 import 'package:opendash/widgets/overlays/error_overlay.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
+import 'package:opendash/state/active_theme.dart';
+
+import 'themes/host_test_themes.dart';
+
+// The round-key edge panel: Classic's until its quick controls moved to the
+// top, an engine option now, run on a test theme that keeps it.
 
 void main() {
   late ProviderContainer container;
@@ -38,7 +44,7 @@ void main() {
 
   Future<void> boot(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
-      overrides: [platformServiceProvider.overrideWithValue(MockPlatformService())],
+      overrides: [platformServiceProvider.overrideWithValue(MockPlatformService()), chosenSkinProvider.overrideWithValue(const RightEdgeTheme())],
       child: const OpenDashApp(),
     ));
     await tester.pump();
