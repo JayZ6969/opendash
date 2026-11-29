@@ -105,7 +105,8 @@ DialMark? dialMarkFor(VehicleData v) {
   return null;
 }
 
-/// REVERSE in warning above everything, HILL HOLD or READY in the mode
+/// NO DATA in warning while the data is stale, then REVERSE in warning
+/// above everything, HILL HOLD or READY in the mode
 /// accent while the throttle is live, PARKED in ash otherwise, nothing once
 /// moving.
 /// Colour-blind riders get the word.
@@ -122,6 +123,7 @@ class StateWordmark extends ConsumerWidget {
         (v) => v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
       ),
     );
+    final stale = ref.watch(vehicleProvider.select((v) => v.hhmisStale));
     final reverse = ref.watch(vehicleProvider.select((v) => v.reverse));
     final parkAssist = ref.watch(vehicleProvider.select((v) => v.parkAssist));
     final held = ref.watch(
@@ -133,12 +135,15 @@ class StateWordmark extends ConsumerWidget {
     // Reverse is a safety state and wins; park assist (MoveOS 5 creep) shows
     // even while moving, so it is not gated on the stopped `state`; cruise
     // only runs while moving, so it never competes with READY/PARKED.
+    // Stale data says nothing live: the dial shows a dash, and the word says
+    // why rather than a PARKED or READY that may no longer be true.
     final (label, color, size) = switch ((
       cruiseAt,
       reverse,
       parkAssist,
       state,
     )) {
+      _ when stale => ('NO DATA', theme.warning, 20.0),
       (_, true, _, _) => ('REVERSE', theme.warning, 24.0),
       (_, _, true, _) => ('PARK ASSIST', theme.normal, 20.0),
       (final int set, _, _, _) => (
@@ -166,7 +171,9 @@ class StateWordmark extends ConsumerWidget {
               : Text(
                   label,
                   key: ValueKey(
-                    'wordmark-${reverse
+                    'wordmark-${stale
+                        ? 'NO_DATA'
+                        : reverse
                         ? 'REVERSE'
                         : parkAssist
                         ? 'PARK_ASSIST'

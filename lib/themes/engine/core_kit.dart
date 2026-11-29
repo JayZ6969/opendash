@@ -173,26 +173,27 @@ final heroViewProvider = Provider<HeroView>((ref) {
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
       )));
   final unit = speedUnit(useMiles).toUpperCase();
-  // Reverse is a safety state and wins over everything.
+  // A number or letter that stopped arriving must not look live, as
+  // Classic's dial: a P, R or H from stale data is no more true than a speed.
+  if (v.stale) return HeroView(kind: HeroKind.speed, text: '—', unit: unit, stale: true, word: StateWord.noData, wordText: 'NO DATA');
+  // Reverse is a safety state and wins over everything else.
   if (v.reverse) return HeroView(kind: HeroKind.reverse, text: 'R', unit: unit, stale: false, word: StateWord.reverse, wordText: 'REVERSE');
   if (v.speed == 0 && v.state == VehicleState.parked) {
     return HeroView(kind: HeroKind.park, text: 'P', unit: unit, stale: false, word: StateWord.parked, wordText: 'PARKED');
   }
   if (v.speed == 0 && v.hold) return HeroView(kind: HeroKind.hold, text: 'H', unit: unit, stale: false, word: StateWord.hillHold, wordText: 'HILL HOLD');
   final (StateWord? word, String? text) = switch (v) {
-    _ when v.stale => (StateWord.noData, 'NO DATA'),
     _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
     (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _) =>
       (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
     _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
   };
-  // A number that stopped arriving must not look live.
   return HeroView(
     kind: HeroKind.speed,
-    text: v.stale ? '—' : '${toDisplayDistance(v.speed, useMiles)}',
+    text: '${toDisplayDistance(v.speed, useMiles)}',
     unit: unit,
-    stale: v.stale,
+    stale: false,
     word: word,
     wordText: text,
   );
