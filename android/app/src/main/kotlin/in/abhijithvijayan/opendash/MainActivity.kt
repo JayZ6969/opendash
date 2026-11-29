@@ -23,6 +23,22 @@ class MainActivity : FlutterActivity() {
         private var current: java.lang.ref.WeakReference<MainActivity>? = null
 
         private const val REQUEST_BLUETOOTH = 0xB7
+        private const val REQUEST_WIFI_NAME = 0x5D
+    }
+
+    private var wifiNameAsked: ((Boolean) -> Unit)? = null
+
+    /// Android's location dialog, so it names the connected Wi-Fi network.
+    /// When to ask is Dart's (`WifiNameAccess`), as for Bluetooth.
+    fun requestWifiNameAccess(done: (Boolean) -> Unit) {
+        wifiNameAsked?.invoke(false)
+        wifiNameAsked = done
+        requestPermissions(WifiName.permissions(), REQUEST_WIFI_NAME)
+    }
+
+    fun dismissWifiNameAccess() {
+        if (wifiNameAsked == null) return
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
     private var bluetoothAccessAsked: ((Boolean) -> Unit)? = null
@@ -46,6 +62,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_WIFI_NAME) {
+            val granted = WifiName.granted(this)
+            Analytics.log("wifi", "access_result", mapOf("granted" to granted, "answered" to grantResults.isNotEmpty()))
+            if (granted) vehicle?.refreshBluetooth("wifi_access")
+            wifiNameAsked?.invoke(granted)
+            wifiNameAsked = null
+            return
+        }
         if (requestCode != REQUEST_BLUETOOTH) return
         val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
         Analytics.log("bt", "access_result", mapOf("granted" to granted, "answered" to grantResults.isNotEmpty()))

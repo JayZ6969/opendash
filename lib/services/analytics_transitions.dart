@@ -11,6 +11,7 @@ import '../state/screen_state.dart';
 import '../state/settings_state.dart';
 import '../state/wifi_state.dart';
 import 'analytics_logger.dart';
+import 'log_privacy.dart';
 
 /// Logs every state-machine, screen and modal transition from one place,
 /// by listening on the providers rather than patching each notifier, so a
@@ -44,6 +45,9 @@ void installAnalyticsTransitions(ProviderContainer c) {
     logEvent('state', 'side_stand', {'down': down, 'state': v.vehicleState.name, 'speed': v.speed, 'stand_sensor': standSensor()});
   });
   c.listen(vehicleProvider.select((v) => v.hhmisConnected), (_, up) => logEvent('state', 'hhmis_connected', {'up': up}));
+  c.listen(vehicleProvider.select((v) => (v.wifiName.known, v.wifiName.reason)), (_, _) {
+    logEvent('wifi', 'ssid_known', LogPrivacy.wifiName(c.read(vehicleProvider).wifiName));
+  });
 
   var booted = false;
   c.listen(screenStateProvider, (prev, next) {

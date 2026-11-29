@@ -1,3 +1,5 @@
+import '../models/wifi_name.dart';
+
 /// What a log line may say about the rider's network and whereabouts. A
 /// log is pulled and passed on, so nothing in it may single out a person, a
 /// household or a place. `ScooterSurvey.shown` is the rule for values
@@ -36,6 +38,11 @@ abstract final class LogPrivacy {
           else
             n,
       ];
+
+  /// The connected Wi-Fi network: whether Android named it and why not.
+  /// Never the name, nor its signal, which with a name would single out a
+  /// place.
+  static Map<String, Object?> wifiName(WifiName w) => {'known': w.known, 'reason': w.reason.wire};
 
   /// A sunrise or sunset as the scooter reports it (`yyyy-MM-dd HH:mm:ss`),
   /// to the quarter hour: the second it sets is a position.

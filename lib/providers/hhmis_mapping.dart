@@ -1,4 +1,5 @@
 import '../models/vehicle_data.dart';
+import '../models/wifi_name.dart';
 
 /// Folds one batch of HHMIS updates into [current]. Keys are `ServerCmd`
 /// names (or `_`-prefixed bridge keys, see `HhmisService.kt`), values are
@@ -681,6 +682,9 @@ VehicleData _applyOne(
     case '_ip':
       final s = _string(raw);
       return s == null ? v : v.copyWith(ipAddress: s);
+    case '_wifiSsid':
+      final w = WifiName.fromRaw(raw);
+      return w == null ? v : v.copyWith(wifiName: w);
     case '_btName':
       final s = _string(raw);
       return s == null || s.isEmpty ? v : v.copyWith(scooterBtName: s);

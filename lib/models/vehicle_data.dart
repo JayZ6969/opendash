@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../providers/hhmis_mapping.dart';
 import 'version_text.dart';
+import 'wifi_name.dart';
 import '../state/scooter_capabilities.dart';
 
 /// The largest values this scooter has itself reported, kept across
@@ -715,6 +716,7 @@ class VehicleData {
     this.signalBars = 3,
     this.mobileValidated = false,
     this.wifiConnected = true,
+    this.wifiName = const WifiName(),
     this.gpsFix = true,
     this.hasNotification = false,
     this.hhmisConnected = false,
@@ -1016,6 +1018,9 @@ class VehicleData {
   /// No mobile network at all, drawn apart from a weak one.
   bool get noMobileNetwork => shownSignalBars == 0;
   final bool wifiConnected;
+
+  /// The connected network's name and signal (Settings → Connectivity).
+  final WifiName wifiName;
   final bool gpsFix;
   final bool hasNotification;
   final bool hhmisConnected;
@@ -1752,6 +1757,7 @@ class VehicleData {
     int? signalBars,
     bool? mobileValidated,
     bool? wifiConnected,
+    WifiName? wifiName,
     bool? gpsFix,
     bool? hasNotification,
     bool? hhmisConnected,
@@ -1942,6 +1948,7 @@ class VehicleData {
       signalBars: signalBars ?? this.signalBars,
       mobileValidated: mobileValidated ?? this.mobileValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
+      wifiName: wifiName ?? this.wifiName,
       gpsFix: gpsFix ?? this.gpsFix,
       hasNotification: hasNotification ?? this.hasNotification,
       hhmisConnected: hhmisConnected ?? this.hhmisConnected,
@@ -2111,6 +2118,7 @@ class VehicleData {
     callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
     btBondedDevices, profileUserName, vehicleType,
     signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
+    wifiName,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,
     rideEfficiency, energyUsed, navTotalDistance, navTotalTime,
