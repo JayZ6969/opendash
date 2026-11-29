@@ -402,7 +402,12 @@ class _StockWayOut extends ConsumerWidget {
                   uiTap('lock-stock', {'connected': connected, 'unanswered': unanswered});
                   ref.read(crashRecoveryProvider.notifier).launchStockApp();
                 },
-                child: Container(
+                // Drawn 56 tall beside Emergency; the target is the floor.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: DashTouch.min),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Container(
                   height: 56,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   decoration: BoxDecoration(
@@ -412,6 +417,8 @@ class _StockWayOut extends ConsumerWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(_lockLabel(style, 'Stock Dashboard'), style: _lockButtonText(style, DashColors.bone)),
+                    ),
+                  ),
                 ),
               ),
             ],

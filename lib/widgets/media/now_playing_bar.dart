@@ -21,9 +21,13 @@ class NowPlayingBar extends ConsumerWidget {
   static const width = 500.0;
 
   /// Previous, play / pause, next: usable while riding, so each is a full
-  /// touch target (they were 44 px, under the 56 px floor, at first).
+  /// touch target (they were 44 px, under the 56 px floor, at first; play
+  /// was 64 until 2026-11-30, as Apex's are 80).
   static const skip = DashTouch.min;
-  static const play = 64.0;
+  static const play = DashTouch.min;
+
+  /// The art tile's target: the tile is 44, the cell around it 80 wide.
+  static const art = DashTouch.min;
   static const gap = 4.0;
   static const controlsWidth = skip * 2 + play + gap * 2;
 
@@ -68,7 +72,7 @@ class NowPlayingBar extends ConsumerWidget {
             child: Container(
               width: 44,
               height: 44,
-              margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+              margin: const EdgeInsets.symmetric(horizontal: (art - 44) / 2, vertical: 14),
               decoration: BoxDecoration(
                 color: hasArt ? accent.withValues(alpha: 0.3) : DashColors.slate,
                 borderRadius: BorderRadius.circular(DashRadius.chip),
@@ -89,7 +93,7 @@ class NowPlayingBar extends ConsumerWidget {
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: (math.min(box.maxWidth, width) - 56 - 22 - controlsWidth).clamp(0.0, 220.0),
+            width: (math.min(box.maxWidth, width) - art - 22 - controlsWidth).clamp(0.0, 220.0),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
               child: Column(

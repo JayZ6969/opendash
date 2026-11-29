@@ -13,6 +13,7 @@ import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/util/format.dart';
 import 'package:opendash/widgets/panel/trip_stats_page.dart' show modeBars;
 import 'package:opendash/widgets/status_bar/status_icons.dart' show ThermometerIcon;
@@ -158,6 +159,7 @@ void main() {
   brandTests();
   navAndMyModeTests();
   thresholdTests();
+  classicChargingTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -394,6 +396,56 @@ void thresholdTests() {
         expect(colorOf('lock-range'), c.read(uiThemeProvider).critical);
       });
     }
+  });
+}
+
+/// Classic's charging screen on core's charging rules (`chargingViewFor`),
+/// as Apex's face: the current range and the pack's heat in its level's
+/// colour, no "0.00 kW" while nothing goes in, and the limit a full key.
+void classicChargingTests() {
+  group("Classic's charging screen on core's rules", () {
+    Future<ProviderContainer> charging(WidgetTester tester) async {
+      final c = await boot(tester, classic);
+      c.read(vehicleProvider.notifier)
+        ..setBattery(42)
+        ..setCharging(true);
+      await settle(tester);
+      return c;
+    }
+
+    testWidgets('the current range, and the pack in its level colour', (tester) async {
+      final c = await charging(tester);
+      final r = c.read(rangeViewProvider);
+      expect(text('charge-range'), '${r.value}');
+      final n = c.read(vehicleProvider.notifier);
+      n.setBatteryTemp(const ThermalLimits().cellWarn - VehicleData.thermalAdvance + 2);
+      await settle(tester);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('charge-temp'))).style!.color, c.read(uiThemeProvider).warning);
+      expect(c.read(chargingViewProvider).pack.level, Level.warning);
+    });
+
+    testWidgets('no power while nothing goes in', (tester) async {
+      final c = await charging(tester);
+      c.read(vehicleProvider.notifier).setChargerState(ChargingState.initializing);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('charge-power')), findsNothing);
+      expect(find.textContaining(RegExp(r'kW$')), findsNothing);
+      expect(c.read(chargingViewProvider).rateKw, isNull);
+    });
+
+    testWidgets('the limit is a key of at least 80 px that opens core\'s popup', (tester) async {
+      final c = await charging(tester);
+      c.read(vehicleProvider.notifier)
+        ..setHyperCharger(true)
+        ..setChargeLimit(80);
+      await settle(tester);
+      final size = tester.getSize(find.byKey(const ValueKey('charge-limit-edit')));
+      expect(size.width, greaterThanOrEqualTo(DashTouch.min));
+      expect(size.height, greaterThanOrEqualTo(DashTouch.min));
+      await tester.tap(find.byKey(const ValueKey('charge-limit-edit')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('charge-limit-popup')), findsOneWidget);
+    });
   });
 }
 

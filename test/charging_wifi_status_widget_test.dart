@@ -62,7 +62,8 @@ void main() {
     v().setChargerState(ChargingState.initializing);
     await settle(tester);
     expect(find.text('Initializing charger…'), findsOneWidget);
-    expect(find.text('—'), findsWidgets);
+    // Times only while energy goes in (core's charging rules).
+    expect(k('charge-to-full'), findsNothing);
     v().setChargerState(ChargingState.notCharging);
     await settle(tester);
     expect(find.text('Not charging'), findsOneWidget);
@@ -83,7 +84,7 @@ void main() {
     expect(eta().data, isNot('—'));
     v().setFcChargeIdle(true);
     await settle(tester);
-    expect(eta().data, '—');
+    expect(k('charge-to-full'), findsNothing);
     expect(find.text('Initializing charger…'), findsOneWidget);
   });
 
