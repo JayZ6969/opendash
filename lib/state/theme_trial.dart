@@ -10,6 +10,7 @@ import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'safety_screen.dart';
 import 'theme_choice.dart';
+import 'theme_offer.dart';
 import 'theme_state.dart';
 import 'toast_state.dart';
 
@@ -80,6 +81,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     keepTheme(ref, s.to);
     logEvent('theme', 'kept', {'theme': s.to, 'from': s.from});
     state = null;
+    ref.read(themeGuideProvider.notifier).afterKeep(s.from, s.to);
   }
 
   void revert(String reason) {

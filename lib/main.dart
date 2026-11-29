@@ -59,6 +59,7 @@ import 'state/media_state.dart';
 import 'state/overlay_state.dart';
 import 'state/theme_state.dart';
 import 'state/active_theme.dart';
+import 'state/theme_offer.dart';
 import 'state/control_panel.dart';
 import 'themes/engine/theme_api.dart' show QuickControlsPull;
 import 'state/safety_watchdog.dart';
@@ -88,6 +89,7 @@ import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
 import 'widgets/overlays/theme_trial_bar.dart';
+import 'widgets/overlays/theme_offer_card.dart';
 import 'widgets/status_bar/overlay_toolbar.dart';
 import 'widgets/status_bar/status_bar.dart';
 import 'theme/tokens.dart';
@@ -162,6 +164,7 @@ Future<void> main() async {
     }());
   }
   await PrefsService.init();
+  ThemeOffer.decideSeen();
   registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
@@ -714,7 +717,11 @@ class _Root extends ConsumerWidget {
           ],
           // Over the theme it is about, under every call, alert and safety
           // layer below.
-          if (optional) const ThemeTrialBar(),
+          if (optional) ...[
+            const ThemeTrialBar(),
+            const ThemeOfferCard(),
+            const ThemeGuideCard(),
+          ],
           if (showChrome) ...[
             const ActiveCallBar(),
             const ConnectionBadge(),

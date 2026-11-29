@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/active_theme.dart';
+import '../../../state/theme_offer.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../state/format_settings.dart';
@@ -79,6 +80,25 @@ class DisplaySection extends ConsumerWidget {
         const SettingsDivider(),
         const SectionHeader('Theme'),
         const ThemeList(),
+        if (skin.id != 'classic')
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: GestureDetector(
+              key: const ValueKey('theme-guide-replay'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                ref.read(settingsScreenOpenProvider.notifier).close();
+                ref.read(themeGuideProvider.notifier).replay();
+              },
+              child: SizedBox(
+                height: DashTouch.row,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Show where things are on ${skin.name}', style: DashText.value(20, color: DashColors.bone)),
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: 24),
         // Above the styles, because it decides how they are offered: one
         // choice, or one for the day and one for the night.

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/theme_offer.dart';
+
 import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/firmware_state.dart';
@@ -66,6 +68,11 @@ class _Body extends ConsumerWidget {
     final updateAvailable = ref.watch(otaProvider.select((o) => o.bell));
     final firmwareNews = ref.watch(firmwareProvider.select((f) => f.bell));
     final shieldAlert = ref.watch(otaShieldAlertProvider.select((a) => a.bell));
+    final themeDot = ref.watch(themeDotProvider);
+    // The theme list is on the Display page: open, it has been seen.
+    if (themeDot && section == SettingsSection.display && !changeOpen) {
+      Future.microtask(ref.read(themeDotProvider.notifier).seen);
+    }
 
     return ColoredBox(
       key: const ValueKey('settings-body'),
@@ -88,6 +95,9 @@ class _Body extends ConsumerWidget {
                       key: ValueKey('section-${s.name}'),
                       label: s.label,
                       active: s == section && !changeOpen,
+                      // A theme offered and put off: here until it is looked at.
+                      badge: s == SettingsSection.display && themeDot,
+                      badgeKey: 'display-badge',
                       onTap: () {
                         uiTap('settings-nav', {'section': s.name});
                         ref.read(changePasscodeOpenProvider.notifier).close();
@@ -252,6 +262,7 @@ class _SidebarItem extends StatelessWidget {
     this.icon,
     this.glyph,
     this.badge = false,
+    this.badgeKey = 'updates-badge',
   });
   final String label;
   final bool active;
@@ -261,6 +272,7 @@ class _SidebarItem extends StatelessWidget {
   /// Drawn alternative to [icon], given the current label colour.
   final Widget Function(Color color)? glyph;
   final bool badge;
+  final String badgeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +311,7 @@ class _SidebarItem extends StatelessWidget {
             if (badge) ...[
               const SizedBox(width: 10),
               Container(
-                key: const ValueKey('updates-badge'),
+                key: ValueKey(badgeKey),
                 width: 6,
                 height: 6,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.eco),
