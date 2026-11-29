@@ -108,6 +108,13 @@ String? showMeLabel(ReleaseNote n, {required String kept, required String skin})
 final whatsNewCardProvider = Provider<ReleaseNotes?>((ref) {
   final notes = ref.watch(whatsNewPendingProvider);
   if (notes == null || ref.watch(whatsNewListProvider) != null) return null;
+  return ref.watch(homeCalmProvider) ? notes : null;
+});
+
+/// The dash on our own screen with nothing else open, unlocked, proven
+/// stopped, and nothing asking for the rider's attention: where a card
+/// about the app itself may come up.
+final homeCalmProvider = Provider<bool>((ref) {
   final home = switch (ref.watch(screenStateProvider)) {
         ScreenState.parked || ScreenState.ready => true,
         _ => false,
@@ -127,7 +134,7 @@ final whatsNewCardProvider = Provider<ReleaseNotes?>((ref) {
       ref.watch(greetingProvider) == null &&
       ref.watch(accessProvider.select((a) => a.request == null)) &&
       !ref.watch(passcodeGateProvider.select((g) => g.open));
-  return home && calm ? notes : null;
+  return home && calm;
 });
 
 /// The list, open from the card or from Settings → About. It closes at a
