@@ -352,7 +352,7 @@ void main() {
       await settle(tester);
       expect(motor().valueColor, DashColors.critical);
       final column = tester.widget<Column>(find.ancestor(of: k('motor-temp'), matching: find.byType(Column)).first);
-      expect(column.mainAxisAlignment, MainAxisAlignment.center);
+      expect(column.mainAxisAlignment, MainAxisAlignment.end, reason: 'every page ends at the dots');
       final bar = tester.widget<DataBar>(find.byType(DataBar).first);
       expect(bar.height, 12);
       expect(tester.getSize(find.byType(DataBar).first).height, 12);

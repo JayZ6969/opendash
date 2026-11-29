@@ -14,6 +14,7 @@ import '../../state/riding_lockout.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../settings/widgets.dart';
+import 'battery_tab.dart';
 
 /// Is the dashboard actually hearing the scooter? HHMIS (vehicle data), the
 /// CAN stream over gRPC, and the app itself, refreshed once a second while
@@ -96,7 +97,7 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
             _Line('Last vehicle message', hhmis.lastVehicleCommand == null ? '—' : '#${hhmis.lastVehicleCommand}', ok: null),
             _Line('Last popup', hhmis.lastPopupId == null ? '—' : 'id ${hhmis.lastPopupId}', ok: null),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: BatteryTab.gap),
           const SectionHeader('CAN bus (gRPC)'),
           if (grpc == null)
             const _Line('Source', 'Mock data', ok: null)
@@ -120,13 +121,14 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
                 ok: null,
               ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: BatteryTab.gap),
           const SectionHeader('App'),
           _Line('Build', BuildInfo.label, ok: null),
           _Line('Up for', _duration(AnalyticsLogger.instance.monoMicros), ok: null),
           _Line('Memory', _memory(), ok: null),
           _Line('Log file', _logSize(), ok: null),
-          const SizedBox(height: 20),
+          // Set apart like a section: the gap and a header's 12.
+          const SizedBox(height: BatteryTab.gap * 2),
           Row(
             children: [
               Opacity(

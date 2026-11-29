@@ -95,6 +95,24 @@ class Dash {
     return false;
   }
 
+  /// The text and the painted boxes under [of], in design pixels: what a
+  /// page draws, rather than the slots its layout gave it.
+  List<Rect> drawnUnder(Finder of, {Finder? except}) {
+    final skip = except == null ? const <RenderObject>{} : {for (final e in except.evaluate()) e.renderObject!};
+    bool skipped(RenderObject o) {
+      for (RenderObject? p = o; p != null; p = p.parent) {
+        if (skip.contains(p)) return true;
+      }
+      return false;
+    }
+
+    return [
+      for (final e in find.descendant(of: of, matching: find.byWidgetPredicate((w) => w is RichText || w is CustomPaint)).evaluate())
+        if (e.renderObject case final RenderBox box when box.hasSize && !box.size.isEmpty && !_hidden(box) && !skipped(box))
+          Rect.fromPoints(box.localToGlobal(Offset.zero) * _scale, box.localToGlobal(box.size.bottomRight(Offset.zero)) * _scale),
+    ];
+  }
+
   /// Every pair of [ids] on screen that share glass.
   List<String> overlaps(Iterable<String> ids) {
     final shown = {

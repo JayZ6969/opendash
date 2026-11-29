@@ -196,9 +196,9 @@ extension on _SpeedDialState {
 /// `radius + 26`, so this is a ~6px gap.
 const numeralInnerRadius = SpeedDial.radius + 32;
 
-/// Where the rightmost numeral's right edge may reach: the panel's content
-/// (its left at dial-x 700 once the panel is nudged right), not its
-/// background. The test keeps numerals clear of this.
+/// Where the rightmost numeral's right edge may reach: the widget pages'
+/// content starts at dial-x 716, and the 28 px between is held by
+/// `test/conformance/dashboard_layout_test.dart`.
 const numeralMaxRight = 700.0;
 
 /// Centre for a numeral of [textSize], placed so its box edge toward the

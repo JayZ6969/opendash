@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/screens/diagnostics/battery_tab.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 
 import 'support.dart';
@@ -48,5 +53,62 @@ void main() {
         expect(d.textUnder(DashType.floor), isEmpty);
       });
     }
+  }
+
+  // 2026-11-29: each tab took at least 80 px and was followed by 32, so the
+  // short "Battery" stood 49 px from "Live Data" and the others 32 apart.
+  for (final profile in profiles) {
+    testWidgets('Diagnostics tabs: one gap between labels, each a full target, at ${profile.name}', (tester) async {
+      final d = await Dash.boot(tester, profile);
+      d.container.read(diagnosticsOpenProvider.notifier).open();
+      await d.settle();
+      final boxes = [for (final t in DiagTab.values) d.rect('diag-tab-${t.name}')!];
+      final labels = [for (final t in DiagTab.values) d.drawnUnder(find.byKey(ValueKey('diag-tab-${t.name}'))).single];
+      expect(labels.first.left, closeTo(DashSpace.gutter, 0.5), reason: 'in line with the page under it');
+      for (var i = 0; i < boxes.length; i++) {
+        expect(boxes[i].width, greaterThanOrEqualTo(DashTouch.min - 0.5));
+        expect(boxes[i].height, greaterThanOrEqualTo(DashTouch.control - 0.5));
+        if (i == 0) continue;
+        expect(boxes[i].left, greaterThanOrEqualTo(boxes[i - 1].right - 0.5), reason: 'tabs share no glass');
+        expect(labels[i].left - labels[i - 1].right, closeTo(labels[1].left - labels[0].right, 0.5), reason: '$labels');
+      }
+    });
+  }
+
+  // The Battery tab's tiles and cards stand one gap apart, down and across,
+  // and tiles in a row are one height.
+  for (final profile in profiles) {
+    testWidgets('Diagnostics, battery: one gap between tiles and cards at ${profile.name}', (tester) async {
+      final d = await Dash.boot(tester, profile);
+      d.container.read(diagTabProvider.notifier).set(DiagTab.battery);
+      d.container.read(diagnosticsOpenProvider.notifier).open();
+      await d.settle();
+      await tester.pump(const Duration(seconds: 2));
+      await d.settle();
+      final page = find.byKey(const ValueKey('diag-battery'));
+      final blocks = [
+        for (final e in find.descendant(of: page, matching: find.byWidgetPredicate((w) {
+          final k = w.key;
+          return k is ValueKey<String> && (k.value.startsWith('diag-card-') || const {'diag-capacity', 'diag-spread', 'diag-avg', 'diag-balance', 'diag-cycles', 'diag-charge-rate', 'diag-eta-fast', 'diag-eta-slow', 'diag-true-range', 'diag-stock-range', 'diag-km-pct', 'diag-confidence'}.contains(k.value));
+        })).evaluate())
+          d.rect((e.widget.key! as ValueKey<String>).value)!,
+      ];
+      expect(blocks.length, greaterThan(8));
+      bool level(Rect a, Rect b) => a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      for (final b in blocks) {
+        // Whatever ends last above it, in any column: a short row of tiles
+        // leaves its grid's other cells empty.
+        final above = blocks.where((a) => a.bottom <= b.top + 0.5).map((a) => a.bottom);
+        if (above.isNotEmpty) {
+          expect(b.top - above.reduce(math.max), closeTo(BatteryTab.gap, 0.5), reason: 'over $b');
+        }
+        final left = blocks.where((a) => level(a, b) && a.right <= b.left + 0.5).toList();
+        if (left.isNotEmpty) {
+          final a = left.reduce((x, y) => x.right > y.right ? x : y);
+          expect(b.left - a.right, closeTo(BatteryTab.gap, 0.5), reason: 'beside $b');
+          if (b.height < 100) expect(b.height, closeTo(a.height, 0.5), reason: 'one height in a row');
+        }
+      }
+    });
   }
 }

@@ -71,6 +71,8 @@ BalanceTile balanceTile(BatteryDiagnostics d) {
 class BatteryTab extends ConsumerWidget {
   const BatteryTab({super.key});
 
+  /// The one gap on every Diagnostics tab: between tiles, across and down,
+  /// between cards, and ahead of a section's header (whose own 12 makes 24).
   static const gap = 12.0;
 
   @override
@@ -268,33 +270,32 @@ class BatteryTab extends ConsumerWidget {
               ),
               const SizedBox(width: gap),
               Expanded(
-                child: Column(
-                  children: [
-                    _Card(
-                      title: 'Temperatures',
-                      child: Column(
-                        children: [
-                          TempHeatmap(temps: heatmapTemps(d.temps, motorOn: motorOn), balancingTempC: d.balancingTemp, useFahrenheit: useF),
-                          const SizedBox(height: 8),
-                          // HHMIS's own coldest / hottest pack reading
-                          // (FLOAT_BATTERY_MIN_TEMP / MAX_TEMP); present
-                          // even when the CAN stream is not.
-                          _ValueRow(key: const ValueKey('diag-pack-min'), label: 'Pack min', value: _packTemp(packMin, useF)),
-                          _ValueRow(key: const ValueKey('diag-pack-max'), label: 'Pack max', value: _packTemp(packMax, useF)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: gap),
-                    if (health.snapshots.length >= 2)
-                      _Card(
-                        title: 'Cell spread trend',
-                        child: _CellSpreadTrend(snapshots: health.snapshots),
-                      ),
-                  ],
+                child: _Card(
+                  title: 'Temperatures',
+                  child: Column(
+                    children: [
+                      TempHeatmap(temps: heatmapTemps(d.temps, motorOn: motorOn), balancingTempC: d.balancingTemp, useFahrenheit: useF, spacing: gap),
+                      const SizedBox(height: 8),
+                      // HHMIS's own coldest / hottest pack reading
+                      // (FLOAT_BATTERY_MIN_TEMP / MAX_TEMP); present
+                      // even when the CAN stream is not.
+                      _ValueRow(key: const ValueKey('diag-pack-min'), label: 'Pack min', value: _packTemp(packMin, useF)),
+                      _ValueRow(key: const ValueKey('diag-pack-max'), label: 'Pack max', value: _packTemp(packMax, useF)),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
+          // Across the page, under both columns: in the right one it left
+          // the left one 180 px short.
+          if (health.snapshots.length >= 2) ...[
+            const SizedBox(height: gap),
+            _Card(
+              title: 'Cell spread trend',
+              child: _CellSpreadTrend(snapshots: health.snapshots),
+            ),
+          ],
           if (trueRangeOn && health.segments.isNotEmpty) ...[
             const SizedBox(height: gap),
             _Card(
@@ -435,6 +436,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: ValueKey('diag-card-${title.toLowerCase().replaceAll(' ', '-')}'),
       padding: const EdgeInsets.all(DashSpace.cardPad),
       decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
       child: Column(

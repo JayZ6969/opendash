@@ -93,7 +93,7 @@ class TempHeatmap extends StatelessWidget {
                       useFahrenheit: useFahrenheit),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: spacing),
             _Legend(key: const ValueKey('temp-legend'), width: constraints.maxWidth, useFahrenheit: useFahrenheit),
           ],
         );

@@ -35,18 +35,28 @@ class WidgetPanel extends ConsumerStatefulWidget {
   static const width = 300.0;
   static const height = 560.0;
 
-  /// Band at the bottom kept for the page dots; pages centre above it. The
-  /// dots' touch cells reach higher than this, over the foot of a page:
-  /// nothing on a page takes a touch.
-  static const dotsReserve = 48.0;
+  /// Band at the bottom kept for the page dots, as tall as their touch
+  /// cells, so no page reaches under one. Every page ends on its top edge:
+  /// the dots stay put and sit the same distance under each page.
+  static const dotsReserve = PageDots.hitHeight;
 
-  /// Every page's content starts this far in from the panel's left edge.
-  static const contentInset = 40.0;
+  /// Every page's content starts this far in from the panel's left edge:
+  /// 29.6 px clear of the dial's "100" (the mode ladder keeps 28.5 from the
+  /// "20" on the other side). At 40 it was 14.
+  static const contentInset = 56.0;
 
-  /// The battery ring, and the column under it. At 260 it ran 36 px into
-  /// the control panel handle's strip at the screen edge, and its right
-  /// side was drawn behind the chevron.
-  static const ringSize = 220.0;
+  /// Every page's content is this wide, so it ends 8 px before the control
+  /// panel handle's strip (1224) and about as far from the drawn handle as
+  /// it starts from the "100".
+  static const contentWidth = 200.0;
+
+  /// Padding that puts a page's content in its column, ending at the dots.
+  static const pagePadding = EdgeInsets.fromLTRB(contentInset, 0, width - contentInset - contentWidth, dotsReserve);
+
+  /// The battery ring, centred on the content column. Its box keeps 12 px
+  /// of room for the glow on each side, so the stroke spans the column
+  /// less 4 px a side; at 220 the box ran into the handle's strip.
+  static const ringSize = 216.0;
 
   @override
   ConsumerState<WidgetPanel> createState() => _WidgetPanelState();
@@ -186,12 +196,11 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                 ),
               ),
             ),
-            // Centred under the pages' content, which sits 40 px in from the
-            // panel's left edge: centred on the panel itself the dots were
-            // 20 px left of the ring above them.
+            // Centred under the pages' content column: centred on the panel
+            // itself the dots were 20 px left of the ring above them.
             Positioned(
               left: WidgetPanel.contentInset,
-              right: WidgetPanel.width - WidgetPanel.contentInset - WidgetPanel.ringSize,
+              width: WidgetPanel.contentWidth,
               bottom: 0,
               child: AnimatedOpacity(
                 opacity: navActive ? 0 : 1,
@@ -239,7 +248,8 @@ class PageDots extends ConsumerStatefulWidget {
   static const hitHeight = DashTouch.min;
 
   /// How far apart the dots are drawn; each sits toward the middle of its
-  /// cell so the three still read as one indicator.
+  /// cell so the three still read as one indicator. Drawn halfway down the
+  /// cell, so a tap aimed at a dot has as much cell below it as above.
   static const spacing = 48.0;
 
   @override
@@ -291,7 +301,7 @@ class _PageDotsState extends ConsumerState<PageDots> {
                   ((count - 1) / 2 - i) *
                       (hitWidth - PageDots.spacing) /
                       ((hitWidth - 10) / 2),
-                  0.5,
+                  0,
                 ),
                 child: AnimatedContainer(
                   duration: DashMotion.fast,
@@ -341,14 +351,15 @@ class BatteryPage extends ConsumerWidget {
             danger: limits.cellError,
           )
         : DashColors.ash;
-    // Ring and stats move as one group, centred above the dots.
+    // Ring and stats move as one group, ending at the dots like every page,
+    // centred on the content column.
     return Padding(
       padding: const EdgeInsets.only(
-        left: WidgetPanel.contentInset,
+        left: WidgetPanel.contentInset - (WidgetPanel.ringSize - WidgetPanel.contentWidth) / 2,
         bottom: WidgetPanel.dotsReserve,
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BatteryRing(
@@ -504,7 +515,9 @@ class DataCard extends StatelessWidget {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(child: labelWidget),
+          Flexible(
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: labelWidget),
+          ),
           const SizedBox(width: 12),
           valueRow,
         ],

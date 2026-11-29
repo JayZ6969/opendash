@@ -23,8 +23,9 @@ double rpmAngle(double rpm, [double max = rpmMax]) => deg(_startAngle + rpm.clam
 /// Sweep in radians of the fill for an rpm value.
 double rpmSweep(double rpm, [double max = rpmMax]) => deg(rpm.clamp(0, max) / max * _sweepAngle);
 
-/// 180x100 half dial in the speed dial's language: hairline track, glowing
-/// accent fill, ticks every 500, numerals every 1000 (in thousands).
+/// 200x100 half dial in the speed dial's language: hairline track, glowing
+/// accent fill, ticks every 500, numerals every 1000 (in thousands). Its "0"
+/// and "4" stand inside the 200: the widget pages' column.
 class RpmGauge extends StatelessWidget {
   const RpmGauge({super.key, required this.rpm, required this.accent, this.max = rpmMax});
 
@@ -35,9 +36,9 @@ class RpmGauge extends StatelessWidget {
   final int rpm;
   final Color accent;
 
-  static const size = Size(180, 100);
-  static const center = Offset(90, 92);
-  static const radius = 74.0;
+  static const size = Size(200, 100);
+  static const center = Offset(100, 92);
+  static const radius = 70.0;
 
   @override
   Widget build(BuildContext context) {
