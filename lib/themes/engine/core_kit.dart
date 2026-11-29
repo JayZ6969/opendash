@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +21,8 @@ import '../../widgets/indicators/trip_strip.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../widgets/panel/widget_panel.dart';
+import '../../widgets/status_bar/status_icons.dart' show AppsIcon;
+import '../../services/analytics_logger.dart';
 import 'theme_api.dart';
 
 /// Core's side of [ClusterKit]. Not exported to themes.
@@ -28,8 +32,53 @@ class CoreKit implements ClusterKit {
   @override
   final DashPalette palette;
 
+  /// The core controls this cluster placed, for the reachability checks.
+  final placed = <String>{};
+
   @override
-  ClassicParts get classic => const _ClassicParts();
+  ClassicParts get classic {
+    placed.add('classic');
+    return const _ClassicParts();
+  }
+
+  @override
+  Widget appsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
+    placed.add('appsKey');
+    return _AppsKey(size: Size(math.max(size.width, DashTouch.min), math.max(size.height, DashTouch.min)), style: style ?? const ControlStyle());
+  }
+}
+
+/// Opens Apps, as the status strip's key does; the launcher keeps its own
+/// rules for what may open on the move.
+class _AppsKey extends ConsumerWidget {
+  const _AppsKey({required this.size, required this.style});
+  final Size size;
+  final ControlStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final fg = style.foreground ?? p.bone;
+    return GestureDetector(
+      key: const ValueKey('apps-key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        uiTap('apps-key');
+        ref.read(appLauncherOpenProvider.notifier).open();
+      },
+      child: Container(
+        width: size.width,
+        height: size.height,
+        decoration: BoxDecoration(
+          color: style.fill ?? p.inkLift,
+          borderRadius: BorderRadius.circular(style.radius),
+          border: style.border == null ? null : Border.all(color: style.border!, width: 2),
+        ),
+        alignment: Alignment.center,
+        child: AppsIcon(size: 30, color: fg),
+      ),
+    );
+  }
 }
 
 class _ClassicParts implements ClassicParts {

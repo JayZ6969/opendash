@@ -37,7 +37,7 @@ void main() {
 
   test('the theme API itself reaches no state, provider or service', () {
     expect(importsOf(File('lib/themes/engine/theme_api.dart')),
-        unorderedEquals(['package:flutter/widgets.dart', '../../theme/dash_theme.dart', '../../theme/dash_theme.dart']));
+        unorderedEquals(['package:flutter/foundation.dart', 'package:flutter/widgets.dart', '../../theme/dash_theme.dart', '../../theme/dash_theme.dart']));
     expect(importsOf(File('lib/theme/dash_theme.dart')), unorderedEquals(['dart:ui', '../models/vehicle_data.dart']));
   });
 }

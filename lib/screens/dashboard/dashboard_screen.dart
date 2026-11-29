@@ -53,9 +53,9 @@ class DashboardScreen extends ConsumerWidget {
         // The canvas is already painted in the palette's ink.
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         Positioned.fill(child: _cluster(ref, skin, palette)),
-        const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
-        const NavBar(),
-        Consumer(
+        if (skin.host.appsEntry.contains(AppsEntry.swipeUp)) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
+        if (skin.host.nav == NavPlacement.bar) const NavBar(),
+        if (skin.host.telltales == TelltaleAnchor.belowStatus) Consumer(
           builder: (context, ref, _) {
             final shift =
                 ref.watch(alertBannerShiftProvider) +

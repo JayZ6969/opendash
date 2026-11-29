@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/active_theme.dart';
+import '../../themes/engine/theme_api.dart' show QuickControlsPull;
+
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/control_panel.dart';
@@ -225,6 +228,9 @@ class ControlPanel extends ConsumerWidget {
         ],
       ],
     ];
+    if (ref.watch(activeSkinProvider.select((t) => t.host.quickControls)) == QuickControlsPull.topPull) {
+      return _TopBand(open: open, shift: shift, size: size, groups: groups, onClose: panel.close);
+    }
     // Two buttons per row: a single column of 80px keys with captions would
     // not fit the band.
     final children = <Widget>[];
@@ -331,6 +337,84 @@ class ControlPanel extends ConsumerWidget {
               },
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The quick controls as a band dropped under the status strip, for a theme
+/// that pulls them from the top (`QuickControlsPull.topPull`). The pull
+/// itself is on the status strip (`main.dart`), which is drawn above this.
+/// Clear of the turn-signal corners, and as low as one row of keys, so the
+/// middle of the screen stays in view on the move.
+class _TopBand extends StatelessWidget {
+  const _TopBand({required this.open, required this.shift, required this.size, required this.groups, required this.onClose});
+  final bool open;
+  final double shift;
+  final double size;
+  final List<List<Widget>> groups;
+  final VoidCallback onClose;
+
+  static const inset = 120.0;
+  static const padding = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = <Widget>[];
+    for (final group in groups) {
+      if (group.isEmpty) continue;
+      if (keys.isNotEmpty) {
+        keys.add(Container(
+          key: const ValueKey('ctl-divider'),
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          width: 1,
+          height: size - 16,
+          color: DashColors.slate,
+        ));
+      }
+      for (var i = 0; i < group.length; i++) {
+        if (i > 0) keys.add(const SizedBox(width: ControlPanel.columnGap));
+        keys.add(group[i]);
+      }
+    }
+    final height = size + 2 * padding;
+    void closeOnSwipeUp(DragEndDetails d) {
+      if (d.primaryVelocity != null && d.primaryVelocity! < -ControlPanel.swipeVelocity) onClose();
+    }
+
+    return Stack(
+      children: [
+        if (open)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClose,
+              onVerticalDragEnd: closeOnSwipeUp,
+              child: ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15)),
+            ),
+          ),
+        AnimatedPositioned(
+          duration: DashMotion.normal,
+          curve: Curves.easeOutCubic,
+          left: inset,
+          right: inset,
+          top: open ? ControlPanel.top + shift : ControlPanel.top - height,
+          height: height,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragEnd: closeOnSwipeUp,
+            child: Container(
+              key: const ValueKey('ctl-surface'),
+              decoration: BoxDecoration(
+                color: DashColors.inkLift,
+                border: Border(bottom: BorderSide(color: DashColors.slate, width: 1.5)),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+              ),
+              alignment: Alignment.center,
+              child: open ? Row(mainAxisSize: MainAxisSize.min, children: keys) : const SizedBox.shrink(),
+            ),
+          ),
+        ),
       ],
     );
   }

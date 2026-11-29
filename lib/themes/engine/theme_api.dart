@@ -4,6 +4,7 @@
 /// or a notifier, so it cannot read past its model or send a command.
 library;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../theme/dash_theme.dart';
@@ -116,42 +117,77 @@ class ImageBackground extends BackgroundSpec {
 }
 
 /// Where core puts the parts every theme shares. Data, never code: core
-/// validates a set ([validate]) and refuses one that conflicts.
+/// validates a set ([validate]) and refuses one that conflicts. Every option
+/// here is built; an option no theme needs yet is not declared.
 class HostChoices {
   const HostChoices({
-    this.statusStrip = StripEdge.top,
     this.quickControls = QuickControlsPull.rightEdge,
     this.appsEntry = const {AppsEntry.swipeUp},
-    this.navBar = NavBarEdge.top,
+    this.telltales = TelltaleAnchor.belowStatus,
+    this.nav = NavPlacement.bar,
     this.lock = const LockStyle(),
   });
 
-  final StripEdge statusStrip;
   final QuickControlsPull quickControls;
   final Set<AppsEntry> appsEntry;
-  final NavBarEdge navBar;
+  final TelltaleAnchor telltales;
+  final NavPlacement nav;
   final LockStyle lock;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
         if (appsEntry.isEmpty) 'no way into Apps',
-        if (quickControls == QuickControlsPull.topPull && statusStrip == StripEdge.top && navBar == NavBarEdge.top)
-          'quick controls, status strip and nav bar all on the top edge',
-        if (appsEntry.contains(AppsEntry.swipeUp) && statusStrip == StripEdge.bottom) 'Apps swipe-up starts on the status strip',
-        if (appsEntry.contains(AppsEntry.swipeUp) && navBar == NavBarEdge.bottom) 'Apps swipe-up starts on the nav bar',
-        if (appsEntry.contains(AppsEntry.swipeSide) && quickControls == QuickControlsPull.rightEdge)
-          'Apps side swipe and quick controls both pull from the right edge',
-        if (quickControls == QuickControlsPull.rightEdge && navBar == NavBarEdge.right) 'quick controls pull over the nav bar',
+        // The band drops just under the status strip: tell-tales there would
+        // be covered while it is open, and a tell-tale is never covered.
+        if (quickControls == QuickControlsPull.topPull && telltales == TelltaleAnchor.belowStatus)
+          'quick controls pulled from the top would cover the tell-tales under the status strip',
+      ];
+
+  /// What a rider who knew [before] has to find again: the entries that moved.
+  List<HostChange> changesFrom(HostChoices before) => [
+        if (quickControls != before.quickControls) HostChange.quickControls,
+        if (!setEquals(appsEntry, before.appsEntry)) HostChange.appsEntry,
+        if (nav != before.nav) HostChange.nav,
       ];
 }
 
-enum StripEdge { top, bottom }
+enum HostChange { quickControls, appsEntry, nav }
 
-enum QuickControlsPull { rightEdge, topRightPull, topPull }
+/// Where the quick controls (hazard, beam, brightness, settings, restart)
+/// are pulled from.
+enum QuickControlsPull {
+  /// A handle on the right edge, the panel slides in from the right.
+  rightEdge,
 
-enum AppsEntry { swipeUp, swipeSide, clusterKey }
+  /// A pull down from the status strip; the panel drops as a band over the
+  /// top of the screen, clear of the middle.
+  topPull,
+}
 
-enum NavBarEdge { top, bottom, left, right }
+enum AppsEntry {
+  /// A swipe up from the bottom edge.
+  swipeUp,
+
+  /// A key the cluster places (`ClusterKit.appsKey`).
+  clusterKey,
+}
+
+enum TelltaleAnchor {
+  /// Under the status strip, from the left, as Classic.
+  belowStatus,
+
+  /// In the middle of the status strip, in the clock's place.
+  inStatus,
+}
+
+enum NavPlacement {
+  /// Core's bar above the bottom strip, as Classic.
+  bar,
+
+  /// The cluster draws the turn from the nav readout and places core's
+  /// close key.
+  cluster,
+}
 
 enum KeyShape { round, square }
 
@@ -174,6 +210,21 @@ abstract class ClusterKit {
 
   /// Classic's own gauges and panels, as they have always been.
   ClassicParts get classic;
+
+  /// The way into Apps, for a theme with `AppsEntry.clusterKey`. At least
+  /// `DashTouch.min` (80) square; the theme sets its size above that and
+  /// its colours.
+  Widget appsKey({Size size, ControlStyle? style});
+}
+
+/// How a core control is drawn. Colours only from the theme's palette; the
+/// control keeps its own size floor, gating and logging.
+class ControlStyle {
+  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border});
+  final Color? fill;
+  final Color? foreground;
+  final double radius;
+  final Color? border;
 }
 
 /// Classic's parts. Core widgets: Classic places them, nothing more.

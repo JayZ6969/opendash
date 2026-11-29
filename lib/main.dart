@@ -58,6 +58,9 @@ import 'state/greeting_state.dart';
 import 'state/media_state.dart';
 import 'state/overlay_state.dart';
 import 'state/theme_state.dart';
+import 'state/active_theme.dart';
+import 'state/control_panel.dart';
+import 'themes/engine/theme_api.dart' show QuickControlsPull;
 import 'state/safety_watchdog.dart';
 import 'state/screen_state.dart';
 import 'widgets/controls/control_panel.dart';
@@ -540,6 +543,16 @@ class _ChromeState extends ConsumerState<_Chrome> {
           child: GestureDetector(
             behavior: peek ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
             onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
+            // A theme that pulls its quick controls from the top: a pull down
+            // anywhere on the strip. The strip's own cells still take taps.
+            onVerticalDragEnd: !collapsed && ref.watch(activeSkinProvider.select((t) => t.host.quickControls)) == QuickControlsPull.topPull
+                ? (d) {
+                    if ((d.primaryVelocity ?? 0) > ControlPanel.swipeVelocity) {
+                      uiSwipe('ctl-pull', {'from': 'top'});
+                      ref.read(controlPanelOpenProvider.notifier).open();
+                    }
+                  }
+                : null,
             child: RepaintBoundary(child: ColoredBox(color: ref.watch(uiThemeProvider).ink, child: const StatusBar())),
           ),
         ),

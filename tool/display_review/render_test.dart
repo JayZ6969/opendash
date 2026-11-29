@@ -19,6 +19,7 @@ import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/auto_brightness.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/services/trusted_clock.dart';
 
 /// Draws the app's screens on both panels in the install reports, as PNGs at
 /// each panel's own resolution, for a look before a release:
@@ -30,6 +31,8 @@ const out = String.fromEnvironment('OUT', defaultValue: 'build/display-review');
 void main() {
   AccessNotifier.debugAskAfterUnlock = false;
   AutoThemeScheduler.clock = () => DateTime(2026, 1, 1, 12);
+  // One moment for every run, so two render sets compare pixel for pixel.
+  TrustedClock.wall = () => DateTime(2026, 1, 1, 12, 34);
   AutoBrightness.clock = () => DateTime(2026, 1, 1, 12);
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
   for (final p in const [('1280', Size(1280, 768), 236.0), ('800', Size(800, 480), 165.0)]) {
