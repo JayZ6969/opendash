@@ -37,8 +37,8 @@ class ThemeList extends ConsumerWidget {
             tag: t.id == kept ? null : 'Try it',
             credit: t.credits == null ? null : 'by ${t.credits!.author.split(' ').first} · ${t.credits!.license}',
             selected: t.id == kept,
-            ground: (t.id == kept ? palette : t.defaultNight.palette).ink,
-            painter: previewFor(t, t.id == kept ? palette : t.defaultNight.palette),
+            ground: (t.id == kept ? palette : previewPaletteFor(t, palette)).ink,
+            painter: previewFor(t, t.id == kept ? palette : previewPaletteFor(t, palette)),
             onTap: () {
               HapticFeedback.selectionClick();
               if (t.id == kept) return;
@@ -54,6 +54,12 @@ class ThemeList extends ConsumerWidget {
 }
 
 /// A small true picture of [theme] in [p].
+/// What [theme] would look like on the dash right now: its day palette while
+/// the dash shows a light one (auto theme by day, or a light palette the
+/// rider picked), else its night palette.
+DashTheme previewPaletteFor(DashSkin theme, DashTheme shown) =>
+    (shown.isLight ? theme.defaultDay ?? theme.defaultNight : theme.defaultNight).palette;
+
 CustomPainter previewFor(DashSkin theme, DashTheme p) => theme.id == 'apex' ? _ApexPreviewPainter(p) : _PreviewPainter(p);
 
 /// The palettes of the kept theme, as cards with a miniature of it.

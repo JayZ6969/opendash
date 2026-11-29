@@ -24,7 +24,7 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.4.0-beta.1': ReleaseNotes('0.4.0-beta.1', [
-    ReleaseNote('themes', 'New: themes. Try Apex for 15 seconds, and keep it only if you like it.',
+    ReleaseNote('themes', 'New: themes. Try Apex, light by day and dark at night, before you keep it.',
         showMe: ShowMe.tryTheme, theme: 'apex'),
     ReleaseNote('trip', 'Trip page: regen shown as km of range, and This ride and Today kept apart.',
         showMe: ShowMe.tripPage),
@@ -32,9 +32,10 @@ const releaseNotes = <String, ReleaseNotes>{
         showMe: ShowMe.diagnosticsBattery),
     ReleaseNote('my-mode', 'My Mode stays set, and the DIY ride mode can be set from OpenDash.',
         showMe: ShowMe.settingsRiding),
-    ReleaseNote('bluetooth', 'Bluetooth phones work on Gen 3 scooters.', showMe: ShowMe.settingsConnectivity),
+    ReleaseNote('connectivity', 'Wi-Fi shows its network name, and Bluetooth phones work on Gen 3.',
+        showMe: ShowMe.settingsConnectivity),
     ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.'),
-    ReleaseNote('fixes', 'Fixed: cell colours on a full pack, battery health, version rows and more.',
+    ReleaseNote('fixes', 'Fixed: a trunk shown open when shut, cell colours, battery health and more.',
         showMe: ShowMe.settingsVehicleInfo),
   ]),
 };
