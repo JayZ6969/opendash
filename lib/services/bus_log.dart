@@ -63,11 +63,17 @@ class BusLog {
   int _fileStartMicros = 0;
   int _lastKeyMicros = 0;
   bool _active = false;
+  bool _opening = false;
   Map<String, Object?> _header = const {};
   String Function() _stamp = () => '${AnalyticsLogger.instance.monoMicros ~/ 1000}';
 
   /// Last payload by id: 8 data bytes then the length.
   final _last = <int, Uint8List>{};
+
+  BusPrivacy _privacy = BusPrivacy();
+
+  /// The frame's data as it may be kept, after [_privacy].
+  final _out = Uint8List(8);
 
   Float64List? _ringT;
   Uint32List? _ringId;
@@ -96,6 +102,7 @@ class BusLog {
     if (stamp != null) _stamp = stamp;
     frames = changed = bursts = 0;
     _last.clear();
+    _privacy = BusPrivacy();
     memory.clear();
     burstMemory.clear();
     _ringT = Float64List(ringCapacity);
@@ -113,11 +120,20 @@ class BusLog {
     frames++;
     final id = (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
     final n = bytes[4] > 8 ? 8 : bytes[4];
-    // An identifier or passcode frame (VIN, MAC, serial): the payload is
-    // zeroed everywhere it is stored or written — ring (bursts), change
-    // detection, keyframes and this line — so it never reaches disk. The id,
-    // length and timing stay, and the header lists the masked ids.
-    final masked = piiFrameIds.contains(id);
+    // An identifier or passcode frame (VIN, MAC, serial), a diagnostic
+    // reply that can carry one, or free text: the payload (or all of it
+    // past the ISO-TP header) is zeroed everywhere it is stored or written —
+    // ring (bursts), change detection, keyframes and this line — so it never
+    // reaches disk. The id, length and timing stay, and the header says so.
+    final texts = _privacy.textIds.length;
+    final keep = _privacy.keep(id, bytes, 8);
+    final out = _out;
+    for (var k = 0; k < 8; k++) {
+      out[k] = k < keep ? bytes[8 + k] : 0;
+    }
+    if (_privacy.textIds.length != texts) {
+      _line('{"t":${(now - _fileStartMicros) ~/ 1000},"pii_text_ids":${jsonEncode(_privacy.textIds)}}');
+    }
 
     final i = _ringHead;
     _ringT![i] = now.toDouble();
@@ -125,7 +141,7 @@ class BusLog {
     _ringN![i] = n;
     final d = _ringD!;
     for (var k = 0; k < 8; k++) {
-      d[i * 8 + k] = masked ? 0 : bytes[8 + k];
+      d[i * 8 + k] = out[k];
     }
     _ringHead = (i + 1) % ringCapacity;
     if (_ringCount < ringCapacity) _ringCount++;
@@ -133,17 +149,17 @@ class BusLog {
     final prev = _last[id];
     var same = prev != null && prev[8] == n;
     for (var k = 0; same && k < 8; k++) {
-      if (prev![k] != (masked ? 0 : bytes[8 + k])) same = false;
+      if (prev![k] != out[k]) same = false;
     }
     if (!same) {
       final copy = prev ?? Uint8List(9);
       for (var k = 0; k < 8; k++) {
-        copy[k] = masked ? 0 : bytes[8 + k];
+        copy[k] = out[k];
       }
       copy[8] = n;
       _last[id] = copy;
       changed++;
-      _line('{"t":${(now - _fileStartMicros) ~/ 1000},"f":"${id.toRadixString(16)}","n":$n,"d":"${masked ? '0000000000000000' : _hex(bytes, 8, 8)}"}');
+      _line('{"t":${(now - _fileStartMicros) ~/ 1000},"f":"${id.toRadixString(16)}","n":$n,"d":"${_hex(out, 0, 8)}"}');
     }
     if (now - _lastKeyMicros >= keyframeEvery.inMicroseconds) _keyframe(now);
   }
@@ -191,6 +207,7 @@ class BusLog {
   }
 
   void _openFile() {
+    _opening = true;
     final now = AnalyticsLogger.instance.monoMicros;
     _fileStartMicros = now;
     _bytes = 0;
@@ -209,6 +226,7 @@ class BusLog {
     }
     _line(jsonEncode(_headerLine('bus_log', now, {'changed_only': true, 'keyframe_s': keyframeEvery.inSeconds})));
     _keyframe(now);
+    _opening = false;
   }
 
   Future<void> _closeFile() async {
@@ -223,10 +241,8 @@ class BusLog {
   Map<String, Object?> _headerLine(String kind, int startMicros, Map<String, Object?> extra) => {
         'raw_recording': 1,
         'kind': kind,
-        'warning': 'Raw bus data. Known identifier frames (VIN, MAC, serials, passcode) are masked '
-            'at capture; other unclassified frames may still carry identifiers, so share only with '
-            'someone you trust, or scrub it first (scripts/raw-recording.py --scrub).',
-        'pii_masked': [for (final id in piiFrameIds) id.toRadixString(16)],
+        'warning': piiWarning,
+        ..._privacy.header(),
         'log_mono_ms': startMicros ~/ 1000,
         ...extra,
         ..._header,
@@ -254,7 +270,9 @@ class BusLog {
     } else {
       sink.writeln(line);
     }
-    if (_bytes >= fileLimit && sink != null) {
+    // Not while a new file is being opened: its header and keyframe alone
+    // can pass a small limit, and rotating then would never end.
+    if (_bytes >= fileLimit && sink != null && !_opening) {
       _pendingCloses.add(_closeFile());
       _openFile();
     }
@@ -368,6 +386,7 @@ class BusLog {
     _dir = null;
     _path = null;
     _last.clear();
+    _privacy = BusPrivacy();
     memory.clear();
     burstMemory.clear();
     frames = changed = bursts = 0;

@@ -32,6 +32,7 @@ class RawRecorder {
   int frames = 0;
   int batches = 0;
   bool Function(String key)? _isText;
+  BusPrivacy _privacy = BusPrivacy();
 
   /// Tests: what would have been written, when there is no folder.
   final memory = <String>[];
@@ -47,6 +48,7 @@ class RawRecorder {
     _startMicros = AnalyticsLogger.instance.monoMicros;
     if (_startMicros == 0) _startMicros = 1;
     frames = batches = _bytes = 0;
+    _privacy = BusPrivacy();
     memory.clear();
     _path = null;
     if (directory != null) {
@@ -60,10 +62,8 @@ class RawRecorder {
     }
     _write({
       'raw_recording': 1,
-      'warning': 'Raw bus data. Known identifier frames (VIN, MAC, serials, passcode) are masked '
-          'at capture; other unclassified frames may still carry identifiers, so share only with '
-          'someone you trust, or scrub it first (scripts/raw-recording.py --scrub).',
-      'pii_masked': [for (final id in piiFrameIds) id.toRadixString(16)],
+      'warning': piiWarning,
+      ..._privacy.header(),
       ...header,
     });
   }
@@ -96,12 +96,16 @@ class RawRecorder {
     if (!active || full || bytes.length < 8) return;
     frames++;
     final id = (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
-    // Identifier/passcode frames (VIN, MAC, serials): zero the payload at
-    // capture so it never reaches disk; the id, length and timing stay.
-    final masked = piiFrameIds.contains(id);
+    // Identifier/passcode frames (VIN, MAC, serials), diagnostic replies
+    // that can carry one, and free text ([BusPrivacy]): zeroed at capture so
+    // they never reach disk; the id, length and timing stay.
+    final at = bytes.length >= 16 ? 8 : 5;
+    final texts = _privacy.textIds.length;
+    final keep = _privacy.keep(id, bytes, at);
+    if (_privacy.textIds.length != texts) _write({'t': _ms, 'pii_text_ids': _privacy.textIds});
     final data = StringBuffer();
-    for (var i = bytes.length >= 16 ? 8 : 5; i < bytes.length; i++) {
-      data.write(masked ? '00' : bytes[i].toRadixString(16).padLeft(2, '0'));
+    for (var i = at; i < bytes.length; i++) {
+      data.write(i - at < keep ? bytes[i].toRadixString(16).padLeft(2, '0') : '00');
     }
     _line('{"t":$_ms,"f":"${id.toRadixString(16)}","n":${bytes[4]},"d":"$data"}');
   }
@@ -136,6 +140,7 @@ class RawRecorder {
     _startMicros = 0;
     _path = null;
     frames = batches = _bytes = 0;
+    _privacy = BusPrivacy();
     memory.clear();
   }
 }
