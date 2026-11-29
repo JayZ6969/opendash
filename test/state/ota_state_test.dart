@@ -121,6 +121,7 @@ void main() {
           'status': 200,
           'newer': true,
           'auto': true,
+          'beta': false,
         });
         expect(log('available').single, {'version': '0.2.0', 'build': 120});
         async.elapse(const Duration(hours: 19));
@@ -330,6 +331,7 @@ void main() {
               'status': status,
               'newer': false,
               'auto': true,
+              'beta': false,
             });
             expect(s(c).checkedAtMs, isNull, reason: 'not an answered check');
             async.elapse(const Duration(hours: 5));
@@ -851,6 +853,7 @@ void main() {
           'auto': true,
           'installed': 100,
           'skipped': 0,
+          'beta': false,
         });
         expect(usage.keys.toSet(), {'enabled', 'counted', 'url', 'payload'});
         expect(usage, containsPair('enabled', true));
@@ -1076,6 +1079,201 @@ void main() {
         async.elapse(OtaNotifier.incomingEvery * 4);
         expect(p.incomingCopies, 1);
         expect(s(c).status, OtaStatus.failed);
+      });
+    });
+  });
+
+  group('the beta channel', () {
+    Map<String, Object?> rel(String version, int build, {bool pre = false, int minBuild = 0}) =>
+        MockPlatformService.fakeRelease(version: version, build: build, prerelease: pre, minBuild: minBuild);
+    OtaRelease r(String version, int build, {bool pre = false, int minBuild = 0}) => OtaRelease(
+          version: version,
+          build: build,
+          sha256: 'c0ffee',
+          apkUrl: 'https://example.invalid/$version.apk',
+          minBuild: minBuild,
+          prerelease: pre,
+        );
+    List<Map<String, Object?>> channelLog() => [
+          for (final e in AnalyticsLogger.instance.recent('selfupdate', 'channel'))
+            (e['data'] as Map).cast<String, Object?>(),
+        ];
+    List<Map<String, Object?>> handoffLog() => [
+          for (final e in AnalyticsLogger.instance.recent('selfupdate', 'channel_handoff'))
+            (e['data'] as Map).cast<String, Object?>(),
+        ];
+
+    test('stable takes only full releases; beta the newest build of all', () {
+      final all = [r('0.4.0-beta.2', 132, pre: true), r('0.3.0', 120), r('0.4.0-beta.1', 131, pre: true)];
+      expect(OtaNotifier.newest(all, beta: false, installed: 100)?.version, '0.3.0');
+      expect(OtaNotifier.newest(all, beta: true, installed: 100)?.version, '0.4.0-beta.2');
+      // A stable newer than every beta reaches a beta rider too.
+      final later = [r('0.4.0', 140), r('0.4.0-beta.2', 132, pre: true)];
+      expect(OtaNotifier.newest(later, beta: true, installed: 132)?.version, '0.4.0');
+      // Nothing at or below the installed build, and min_build holds.
+      expect(OtaNotifier.newest(all, beta: true, installed: 132), isNull);
+      expect(OtaNotifier.newest([r('0.4.0-beta.3', 133, pre: true, minBuild: 132)], beta: true, installed: 131), isNull);
+      expect(OtaNotifier.newest(all, beta: false, installed: 120), isNull);
+    });
+
+    test('off by default: the check asks for full releases and a pre-release is never offered', () {
+      run(before: (p) => p.release = rel('0.4.0-beta.1', 130, pre: true), (async, c, p, o, v) {
+        expect(s(c).beta, isFalse);
+        o.check();
+        async.flushMicrotasks();
+        expect(p.checkBeta.single, isFalse);
+        expect(s(c).status, OtaStatus.upToDate);
+        async.elapse(const Duration(seconds: 10));
+      });
+    });
+
+    test('on: remembered, logged, and the check offers the newest of betas and stables', () {
+      run(
+        before: (p) => p.releases = [rel('0.4.0-beta.1', 130, pre: true), rel('0.3.0', 120)],
+        (async, c, p, o, v) {
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.build, 120);
+          o.setBeta(true);
+          expect(s(c).beta, isTrue);
+          expect(PrefsService.getBool(PrefsKeys.updateBeta, false), isTrue);
+          expect(channelLog().single, {'beta': true, 'from': 'settings'});
+          expect(PrefsService.getString(PrefsKeys.updateEtag, ''), '', reason: 'the other list answered that ETag');
+          o.check();
+          async.flushMicrotasks();
+          expect(p.checkBeta.last, isTrue);
+          expect(p.checks.last, isEmpty);
+          expect(s(c).status, OtaStatus.available);
+          expect(s(c).release!.version, '0.4.0-beta.1');
+          expect(s(c).release!.prerelease, isTrue);
+          expect(log('check').last, containsPair('beta', true));
+          expect(log('available').last, {'version': '0.4.0-beta.1', 'build': 130});
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
+    test('a beta rider still gets a stable that is newer than their beta', () {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run(
+        before: (p) => p
+          ..installedBuild = 131
+          ..releases = [rel('0.4.0', 140), rel('0.4.0-beta.2', 132, pre: true), rel('0.4.0-beta.1', 131, pre: true)],
+        (async, c, p, o, v) {
+          expect(s(c).beta, isTrue);
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.version, '0.4.0');
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
+    test('switching off on a beta never downgrades: a lower stable is not offered, a higher one is', () {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run(
+        before: (p) {
+          p.installedBuild = 131;
+          p.releases = [rel('0.4.0-beta.2', 132, pre: true), rel('0.3.0', 120)];
+          p.release = rel('0.3.0', 120);
+        },
+        (async, c, p, o, v) {
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.version, '0.4.0-beta.2');
+          o.setBeta(false);
+          expect(s(c).status, OtaStatus.upToDate, reason: 'the beta that was offered is not offered off the channel');
+          expect(s(c).release, isNull);
+          expect(PrefsService.getString(PrefsKeys.updateFound, 'null'), 'null');
+          expect(channelLog().last, {'beta': false, 'from': 'settings'});
+          o.check();
+          async.flushMicrotasks();
+          expect(p.checkBeta.last, isFalse);
+          expect(s(c).status, OtaStatus.upToDate, reason: '0.3.0 is below the beta that runs');
+          p.release = rel('0.4.0', 140);
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.version, '0.4.0');
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
+    test('a beta found earlier is dropped at start when the channel is off', () {
+      PrefsService.setString(PrefsKeys.updateFound, jsonEncode(r('0.4.0-beta.1', 130, pre: true).toJson()));
+      run((async, c, p, o, v) {
+        expect(s(c).release, isNull);
+        expect(s(c).status, OtaStatus.upToDate);
+      });
+      expect(PrefsService.getString(PrefsKeys.updateFound, 'null'), 'null');
+      PrefsService.setString(PrefsKeys.updateFound, jsonEncode(r('0.4.0-beta.1', 130, pre: true).toJson()));
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run((async, c, p, o, v) {
+        expect(s(c).release!.prerelease, isTrue);
+        expect(s(c).status, OtaStatus.available);
+      });
+    });
+
+    test('the phone is told the channel', () {
+      run((async, c, p, o, v) {
+        expect(jsonDecode(p.published.last)['beta'], isFalse);
+        o.setBeta(true);
+        async.flushMicrotasks();
+        expect(jsonDecode(p.published.last)['beta'], isTrue);
+      });
+    });
+
+    group('picked in the companion', () {
+      String pending(bool beta) => jsonEncode({'v': 1, 'beta': beta, 'from': 'companion'});
+
+      test('applied at start, then removed', () {
+        run(before: (p) => p.channelPending = pending(true), (async, c, p, o, v) {
+          expect(s(c).beta, isTrue);
+          expect(PrefsService.getBool(PrefsKeys.updateBeta, false), isTrue);
+          expect(p.channelPending, isNull);
+          expect(p.channelPendingCleared, 1);
+          expect(channelLog().single, {'beta': true, 'from': 'companion'});
+          expect(handoffLog().single, {'beta': true, 'applied': true, 'reason': 'kept'});
+        });
+      });
+
+      test('found on a later look too', () {
+        run((async, c, p, o, v) {
+          p.channelPending = pending(true);
+          async.elapse(OtaNotifier.incomingEvery);
+          expect(s(c).beta, isTrue);
+          expect(p.channelPendingCleared, 1);
+        });
+      });
+
+      test('ignored when the rider changed the switch on the scooter in this run', () {
+        run((async, c, p, o, v) {
+          o.setBeta(true);
+          p.channelPending = pending(false);
+          async.elapse(OtaNotifier.incomingEvery);
+          expect(s(c).beta, isTrue);
+          expect(p.channelPendingCleared, 1);
+          expect(handoffLog().single, {'beta': false, 'applied': false, 'reason': 'rider_chose'});
+        });
+      });
+
+      for (final raw in ['{bad', '{"v":2,"beta":true}', '{"v":1,"beta":"yes"}']) {
+        test('unreadable ($raw): removed, nothing changed', () {
+          run(before: (p) => p.channelPending = raw, (async, c, p, o, v) {
+            expect(s(c).beta, isFalse);
+            expect(p.channelPendingCleared, 1);
+            expect(handoffLog().single, {'beta': null, 'applied': false, 'reason': 'unreadable'});
+            expect(channelLog(), isEmpty);
+          });
+        });
+      }
+
+      test('the same channel: nothing to change, still removed', () {
+        run(before: (p) => p.channelPending = pending(false), (async, c, p, o, v) {
+          expect(p.channelPendingCleared, 1);
+          expect(channelLog(), isEmpty);
+          expect(handoffLog().single, {'beta': false, 'applied': true, 'reason': 'kept'});
+        });
       });
     });
   });

@@ -29,4 +29,19 @@ class SelfUpdateRequestTest {
             assertEquals(setOf("User-Agent", "Accept"), r.headers.names())
         }
     }
+
+    /// The beta channel's request lists the newest releases: the same
+    /// headers, and a fixed page size as the only query.
+    @Test
+    fun theListHasOnlyAFixedPageSize() {
+        val r = SelfUpdate.listRequest("owner/repo", "W/\"abc\"")
+        assertEquals("GET", r.method)
+        assertEquals("https://api.github.com/repos/owner/repo/releases?per_page=${SelfUpdate.LIST_SIZE}", r.url.toString())
+        assertEquals(setOf("per_page"), r.url.queryParameterNames)
+        assertEquals(setOf("User-Agent", "Accept", "If-None-Match"), r.headers.names())
+        assertEquals("OpenDash", r.header("User-Agent"))
+        assertNull(r.header("Authorization"))
+        assertNull(r.body)
+        assertEquals(setOf("User-Agent", "Accept"), SelfUpdate.listRequest("owner/repo", null).headers.names())
+    }
 }

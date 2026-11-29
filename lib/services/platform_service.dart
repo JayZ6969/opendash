@@ -138,10 +138,11 @@ abstract class PlatformService {
 
   // ---- OpenDash updating itself (`lib/state/ota_state.dart`) ----
 
-  /// Asks GitHub for the newest full release of [repo]. `status` is the
-  /// HTTP status, or 0 for no answer; a 200 carries the release (see
-  /// `SelfUpdate.check` in the Android code).
-  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag});
+  /// Asks GitHub for the newest full release of [repo], or with [beta] for
+  /// its newest releases, pre-releases included. `status` is the HTTP
+  /// status, or 0 for no answer; a 200 carries the release, or with [beta]
+  /// `releases`, a list of them (see `SelfUpdate.check` in the Android code).
+  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag, bool beta = false});
 
   /// Posts the anonymous usage ping [ping] to [url], wrapped with a proof
   /// of work solved here (`{"ping": ping, "n": proof}`); the HTTP status,
@@ -199,6 +200,11 @@ abstract class PlatformService {
   Future<String?> companionThemePending();
 
   Future<void> companionThemePendingClear();
+
+  /// The update channel the rider picked in the companion app, as it left it.
+  Future<String?> companionChannelPending();
+
+  Future<void> companionChannelPendingClear();
 }
 
 /// Runs a platform call and logs `platform.call` with its outcome. The

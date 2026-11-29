@@ -75,7 +75,7 @@ OpenDash is only a screen. It shows what the scooter reports and asks the scoote
 - **Diagnostics**: live battery cells and temperatures, fault flags, stored trouble codes (read only, never cleared)
 - **Battery health**: state of health, measured capacity, weak-cell warning, a range learned from your own rides
 - **Apps**: an app launcher, phone projection apps, and a small "dash island" that keeps speed and warnings visible over another app
-- **Self-update**: checks this repository's releases and installs through Android's own installer, with its confirmation screen
+- **Self-update**: checks this repository's releases and installs through Android's own installer, with its confirmation screen. Turn on **Beta updates** in Settings → Updates to get test builds early (they may have bugs); a beta rider still gets every newer stable release, and turning it off never moves you back to an older build
 - **Recovery**: safe mode after repeated crashes, and a way back to the stock dashboard
 
 Some stock features are not there yet, and some are built but not yet proven on a scooter. See the [issues](https://github.com/abhijithvijayan/opendash/issues) for what is known.

@@ -19,6 +19,16 @@ void main() {
     expect(notesFor('99.0.0')?.version, releaseNotes.keys.reduce((a, b) => compareVersions(a, b) > 0 ? a : b));
   });
 
+  test('betas and stables share one order: a beta rider sees the notes of the beta they run, then the stable after', () {
+    expect(compareVersions('0.4.0-beta.2', '0.4.0-beta.1'), greaterThan(0));
+    expect(compareVersions('0.4.0-alpha.3', '0.4.0-beta.1'), lessThan(0));
+    expect(compareVersions('0.4.1-beta.1', '0.4.0'), greaterThan(0));
+    expect(notesFor('0.4.0-beta.1')?.version, '0.4.0-beta.1');
+    expect(notesFor('0.4.0-beta.2')?.version, '0.4.0-beta.1');
+    expect(compareVersions(notesFor('0.4.0')!.version, '0.4.0-beta.1'), greaterThanOrEqualTo(0));
+    expect(notesFor('0.4.0-alpha.1'), isNull, reason: 'notes for a later beta are not shown on an earlier build');
+  });
+
   test('each list is short enough for a 7-inch screen', () {
     for (final notes in releaseNotes.values) {
       expect(notes.items.length, inInclusiveRange(4, 7), reason: notes.version);

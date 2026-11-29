@@ -125,8 +125,9 @@ class PlatformPlugin private constructor(
             "selfUpdateCheck" -> {
                 val repo = call.argument<String>("repo")!!
                 val etag = call.argument<String>("etag")
+                val beta = call.argument<Boolean>("beta") == true
                 Thread {
-                    val answer = SelfUpdate.check(repo, etag)
+                    val answer = SelfUpdate.check(repo, etag, beta)
                     activity.runOnUiThread { result.success(answer) }
                 }.start()
             }
@@ -204,6 +205,14 @@ class PlatformPlugin private constructor(
             }.start()
             "companionThemePendingClear" -> Thread {
                 val ok = CompanionInbox.themePendingClear(activity.applicationContext)
+                activity.runOnUiThread { result.success(ok) }
+            }.start()
+            "companionChannelPending" -> Thread {
+                val json = CompanionInbox.channelPending(activity.applicationContext)
+                activity.runOnUiThread { result.success(json) }
+            }.start()
+            "companionChannelPendingClear" -> Thread {
+                val ok = CompanionInbox.channelPendingClear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
             "updateRecord" -> result.success(updateRecord())

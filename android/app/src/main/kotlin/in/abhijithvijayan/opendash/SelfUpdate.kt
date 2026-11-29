@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.SystemClock
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -24,6 +25,11 @@ object SelfUpdate {
     const val APK_FILE = "opendash-update.apk"
     private const val NOTES_CAP = 1500
 
+    /// How many of the newest releases the beta channel looks at. GitHub
+    /// lists them newest first, so a full release newer than every beta is
+    /// among them.
+    const val LIST_SIZE = 5
+
     /// The one request that asks whether a newer release exists. Exactly
     /// these headers, and nothing about the rider or the scooter: no token,
     /// no query, no version (`SelfUpdateRequestTest`). `releases/latest` is
@@ -37,39 +43,66 @@ object SelfUpdate {
         return b.build()
     }
 
-    /// `{status}` always; for a 200 also the release: `etag`, `tag`, `notes`
-    /// (plain text, capped), `url`, `published`, `release` (the text of
-    /// opendash-release.json), `apk_url`, `apk_size`. A status of 0 is "no
-    /// answer": no network, a timeout, anything thrown.
-    fun check(repo: String, etag: String?): Map<String, Any?> = try {
-        Net.quick.newCall(latestRequest(repo, etag)).execute().use { response ->
+    /// The beta channel's request: the [LIST_SIZE] newest releases,
+    /// pre-releases included. The same headers; the page size is the only
+    /// query, the same for everyone.
+    fun listRequest(repo: String, etag: String?): Request {
+        val b = Request.Builder()
+            .url("https://api.github.com/repos/$repo/releases?per_page=$LIST_SIZE")
+            .header("User-Agent", "OpenDash")
+            .header("Accept", "application/vnd.github+json")
+        if (!etag.isNullOrEmpty()) b.header("If-None-Match", etag)
+        return b.build()
+    }
+
+    /// `{status}` always; for a 200 also `etag` and the release: `tag`,
+    /// `prerelease`, `notes` (plain text, capped), `url`, `published`,
+    /// `release` (the text of opendash-release.json), `apk_url`, `apk_size`.
+    /// With [beta], `releases` instead: a list of those, drafts left out.
+    /// Which one to offer is Dart's. A status of 0 is "no answer": no
+    /// network, a timeout, anything thrown.
+    fun check(repo: String, etag: String?, beta: Boolean = false): Map<String, Any?> = try {
+        val request = if (beta) listRequest(repo, etag) else latestRequest(repo, etag)
+        Net.quick.newCall(request).execute().use { response ->
             if (response.code != 200) return@use mapOf<String, Any?>("status" to response.code)
-            val release = JSONObject(response.body!!.string())
-            val assets = release.optJSONArray("assets")
-            val byName = HashMap<String, JSONObject>()
-            if (assets != null) for (i in 0 until assets.length()) assets.getJSONObject(i).let { byName[it.optString("name")] = it }
-            val facts = byName[RELEASE_FILE]?.optString("browser_download_url").orEmpty()
-            val text = if (facts.isEmpty()) null else fetchText(facts)
-            val apkName = try {
-                JSONObject(text ?: "{}").optString("apk")
-            } catch (_: Exception) {
-                ""
+            val body = response.body!!.string()
+            if (beta) {
+                val list = JSONArray(body)
+                val releases = (0 until list.length())
+                    .map { list.getJSONObject(it) }
+                    .filter { !it.optBoolean("draft") }
+                    .map { describe(it) }
+                mapOf<String, Any?>("status" to 200, "etag" to response.header("ETag"), "releases" to releases)
+            } else {
+                mapOf<String, Any?>("status" to 200, "etag" to response.header("ETag")) + describe(JSONObject(body))
             }
-            val apk = byName[apkName]
-            mapOf<String, Any?>(
-                "status" to 200,
-                "etag" to response.header("ETag"),
-                "tag" to release.optString("tag_name"),
-                "notes" to release.optString("body").take(NOTES_CAP),
-                "url" to release.optString("html_url"),
-                "published" to release.optString("published_at"),
-                "release" to text,
-                "apk_url" to apk?.optString("browser_download_url"),
-                "apk_size" to apk?.optLong("size"),
-            )
         }
     } catch (e: Exception) {
         mapOf<String, Any?>("status" to 0, "error" to e.javaClass.simpleName)
+    }
+
+    private fun describe(release: JSONObject): Map<String, Any?> {
+        val assets = release.optJSONArray("assets")
+        val byName = HashMap<String, JSONObject>()
+        if (assets != null) for (i in 0 until assets.length()) assets.getJSONObject(i).let { byName[it.optString("name")] = it }
+        val facts = byName[RELEASE_FILE]?.optString("browser_download_url").orEmpty()
+        val text = if (facts.isEmpty()) null else fetchText(facts)
+        val apkName = try {
+            JSONObject(text ?: "{}").optString("apk")
+        } catch (_: Exception) {
+            ""
+        }
+        val apk = byName[apkName]
+        return mapOf(
+            "tag" to release.optString("tag_name"),
+            "prerelease" to release.optBoolean("prerelease"),
+            "notes" to release.optString("body").take(NOTES_CAP),
+            "url" to release.optString("html_url"),
+            "published" to release.optString("published_at"),
+            "release" to text,
+            "apk_url" to apk?.optString("browser_download_url"),
+            "apk_size" to apk?.optLong("size"),
+        )
     }
 
     private fun fetchText(url: String): String? =

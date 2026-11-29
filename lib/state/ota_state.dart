@@ -40,6 +40,7 @@ class OtaRelease {
     this.notes = '',
     this.url = '',
     this.published = '',
+    this.prerelease = false,
   });
 
   final String version;
@@ -54,6 +55,9 @@ class OtaRelease {
   final String url;
   final String published;
 
+  /// Marked a pre-release on GitHub: offered on the beta channel only.
+  final bool prerelease;
+
   Map<String, Object?> toJson() => {
     'version': version,
     'build': build,
@@ -64,6 +68,7 @@ class OtaRelease {
     'notes': notes,
     'url': url,
     'published': published,
+    'prerelease': prerelease,
   };
 
   static OtaRelease? fromJson(Object? m) {
@@ -87,6 +92,7 @@ class OtaRelease {
       notes: m['notes'] is String ? m['notes'] as String : '',
       url: m['url'] is String ? m['url'] as String : '',
       published: m['published'] is String ? m['published'] as String : '',
+      prerelease: m['prerelease'] == true,
     );
   }
 
@@ -106,6 +112,7 @@ class OtaRelease {
       'notes': answer['notes'],
       'url': answer['url'],
       'published': answer['published'],
+      'prerelease': answer['prerelease'],
     });
   }
 }
@@ -123,6 +130,7 @@ class OtaData {
     this.skippedBuild = 0,
     this.pendingBuild = 0,
     this.unreachable = false,
+    this.beta = false,
   });
 
   final OtaStatus status;
@@ -153,6 +161,9 @@ class OtaData {
   /// "up to date": nothing is known. Cleared by the next one that does.
   final bool unreachable;
 
+  /// The beta channel: pre-releases are offered too. Off by default.
+  final bool beta;
+
   String get versionName => release?.version ?? '';
 
   /// The bell and the dot on the Updates row: a release the rider has
@@ -178,6 +189,7 @@ class OtaData {
     int? skippedBuild,
     int? pendingBuild,
     bool? unreachable,
+    bool? beta,
   }) => OtaData(
     status: status ?? this.status,
     release: release != null ? release() : this.release,
@@ -190,6 +202,7 @@ class OtaData {
     skippedBuild: skippedBuild ?? this.skippedBuild,
     pendingBuild: pendingBuild ?? this.pendingBuild,
     unreachable: unreachable ?? this.unreachable,
+    beta: beta ?? this.beta,
   );
 }
 
@@ -245,6 +258,11 @@ class OtaNotifier extends Notifier<OtaData> {
   Timer? _answerTimer;
   Timer? _incomingTimer;
   bool _incomingBusy = false;
+  bool _channelBusy = false;
+
+  /// The rider changed the channel on the scooter during this run: a pick
+  /// from the companion app is older, and is not applied.
+  bool _riderChoseChannel = false;
   String? _path;
   int _installed = 0;
   String? _lastHeld;
@@ -262,6 +280,7 @@ class OtaNotifier extends Notifier<OtaData> {
     });
     _installed = BuildInfo.number ?? 0;
     final auto = PrefsService.getBool(PrefsKeys.updateAuto, true);
+    final beta = PrefsService.getBool(PrefsKeys.updateBeta, false);
     final checked = PrefsService.getInt(PrefsKeys.updateCheckedAt, 0);
     OtaRelease? found;
     try {
@@ -269,6 +288,10 @@ class OtaNotifier extends Notifier<OtaData> {
         jsonDecode(PrefsService.getString(PrefsKeys.updateFound, 'null')),
       );
     } on FormatException {
+      found = null;
+    }
+    if (found != null && found.prerelease && !beta) {
+      PrefsService.remove(PrefsKeys.updateFound);
       found = null;
     }
     if (auto) _autoTimer = Timer(bootDelay, () => check(auto: true));
@@ -309,6 +332,7 @@ class OtaNotifier extends Notifier<OtaData> {
     _incomingTimer = Timer.periodic(incomingEvery, (_) => checkIncoming());
     return OtaData(
       auto: auto,
+      beta: beta,
       checkedAtMs: checked == 0 ? null : checked,
       seenBuild: PrefsService.getInt(PrefsKeys.updateSeen, 0),
       skippedBuild: PrefsService.getInt(PrefsKeys.updateSkipped, 0),
@@ -323,6 +347,24 @@ class OtaNotifier extends Notifier<OtaData> {
 
   /// Whether [r] is an update for the build that is installed.
   bool _newer(OtaRelease r) => r.build > _installed && r.minBuild <= _installed;
+
+  /// The release to offer from [all]: on the stable channel only full
+  /// releases, on the beta channel any. The highest build above [installed]
+  /// that may install over it, so a beta rider still gets a stable that is
+  /// newer, and nobody is ever offered a build at or below the one running.
+  static OtaRelease? newest(
+    Iterable<OtaRelease> all, {
+    required bool beta,
+    required int installed,
+  }) {
+    OtaRelease? best;
+    for (final r in all) {
+      if (r.prerelease && !beta) continue;
+      if (r.build <= installed || r.minBuild > installed) continue;
+      if (best == null || r.build > best.build) best = r;
+    }
+    return best;
+  }
 
   // ---- at start: an update that was handed to the installer --------------
 
@@ -393,6 +435,30 @@ class OtaNotifier extends Notifier<OtaData> {
     if (on) _autoTimer = Timer(bootDelay, () => check(auto: true));
   }
 
+  /// The beta channel, from Settings or ([from] `companion`) the phone.
+  /// Switched off, a beta that was offered is offered no more, and nothing
+  /// is undone: the build that runs stays until a full release passes it.
+  void setBeta(bool on, {String from = 'settings'}) {
+    if (on == state.beta) return;
+    if (from == 'settings') _riderChoseChannel = true;
+    state = state.copyWith(beta: on);
+    PrefsService.setBool(PrefsKeys.updateBeta, on);
+    // The ETag belongs to the other channel's answer.
+    PrefsService.remove(PrefsKeys.updateEtag);
+    logEvent('selfupdate', 'channel', {'beta': on, 'from': from});
+    final found = state.release;
+    if (!on &&
+        found != null &&
+        found.prerelease &&
+        (state.status == OtaStatus.available ||
+            state.status == OtaStatus.ready ||
+            state.status == OtaStatus.failed)) {
+      _path = null;
+      _forget();
+    }
+    _publish();
+  }
+
   /// One request. [auto]: the automatic check, which keeps to the
   /// twenty-hour rule, says nothing and looks again every [autoEvery];
   /// otherwise the rider's "Check now".
@@ -442,6 +508,7 @@ class OtaNotifier extends Notifier<OtaData> {
         'newer': false,
         'auto': auto,
         'held': held,
+        'beta': state.beta,
       });
       if (!auto)
         _toast(
@@ -452,23 +519,43 @@ class OtaNotifier extends Notifier<OtaData> {
         );
       return;
     }
+    final beta = state.beta;
     state = state.copyWith(checking: true);
     Map<String, Object?> answer;
     try {
       answer = await _platform.selfUpdateCheck(
         releasesRepo,
         etag: PrefsService.getString(PrefsKeys.updateEtag, ''),
+        beta: beta,
       );
     } catch (_) {
       answer = const {'status': 0};
     }
     if (!ref.mounted) return;
+    // The channel changed while GitHub answered: the answer is the other's.
+    if (state.beta != beta) {
+      state = state.copyWith(checking: false);
+      return;
+    }
     final status = answer['status'] is int ? answer['status'] as int : 0;
     final answered = status == 200 || status == 304;
     var newer = state.status != OtaStatus.upToDate;
     if (status == 200) {
-      final release = OtaRelease.fromCheck(answer);
-      newer = release != null && _newer(release);
+      final list = answer['releases'];
+      final release = newest(
+        list is List
+            ? [
+                for (final m in list)
+                  if (m is Map)
+                    ?OtaRelease.fromCheck({
+                      for (final e in m.entries) '${e.key}': e.value,
+                    }),
+              ]
+            : [?OtaRelease.fromCheck(answer)],
+        beta: beta,
+        installed: _installed,
+      );
+      newer = release != null;
       if (answer['etag'] is String)
         PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
       if (newer) {
@@ -498,6 +585,7 @@ class OtaNotifier extends Notifier<OtaData> {
       'status': status,
       'newer': newer,
       'auto': auto,
+      'beta': beta,
     });
     int? at = state.checkedAtMs;
     if (answered) {
@@ -548,6 +636,7 @@ class OtaNotifier extends Notifier<OtaData> {
       'auto': state.auto,
       'installed': _installed,
       'skipped': state.skippedBuild,
+      'beta': state.beta,
       'usage': ref.read(usagePingProvider.notifier).companionConfig(),
     });
     _platform.companionPublish(json).catchError((_) {});
@@ -557,7 +646,9 @@ class OtaNotifier extends Notifier<OtaData> {
   /// front, and every [incomingEvery]. Trusts nothing it is handed: the same
   /// checks as a download of its own, on a private copy.
   Future<void> checkIncoming() async {
-    if (!ref.mounted || _incomingBusy || state.checking) return;
+    if (!ref.mounted) return;
+    unawaited(_takeChannel());
+    if (_incomingBusy || state.checking) return;
     if (state.status == OtaStatus.downloading ||
         state.status == OtaStatus.installing)
       return;
@@ -566,6 +657,44 @@ class OtaNotifier extends Notifier<OtaData> {
       await _takeIncoming();
     } finally {
       _incomingBusy = false;
+    }
+  }
+
+  /// The channel the rider picked in the companion phone app:
+  /// `companion/channel-pending.json`, `{"v":1,"beta":<bool>,"from":"companion"}`.
+  /// Read once and removed. The phone writes it as it starts OpenDash, so a
+  /// switch the rider changed here during this run came after, and wins.
+  /// Times are not compared: the head unit's clock boots at the firmware date.
+  Future<void> _takeChannel() async {
+    if (_channelBusy) return;
+    _channelBusy = true;
+    try {
+      final raw = await _platform.companionChannelPending();
+      if (raw == null || !ref.mounted) return;
+      await _platform.companionChannelPendingClear();
+      if (!ref.mounted) return;
+      Object? json;
+      try {
+        json = jsonDecode(raw);
+      } on FormatException {
+        json = null;
+      }
+      final beta = json is Map && json['v'] == 1 && json['beta'] is bool
+          ? json['beta'] as bool
+          : null;
+      void log(bool applied, String reason) => logEvent(
+        'selfupdate',
+        'channel_handoff',
+        {'beta': beta, 'applied': applied, 'reason': reason},
+      );
+      if (beta == null) return log(false, 'unreadable');
+      if (_riderChoseChannel) return log(false, 'rider_chose');
+      setBeta(beta, from: 'companion');
+      log(true, 'kept');
+    } catch (_) {
+      // Left for the next look.
+    } finally {
+      _channelBusy = false;
     }
   }
 

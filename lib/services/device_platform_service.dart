@@ -228,10 +228,12 @@ class DevicePlatformService implements PlatformService {
   Future<Map<String, Object?>> selfUpdateCheck(
     String repo, {
     String? etag,
+    bool beta = false,
   }) async => _typed(
     await _invoke<Map<Object?, Object?>>('selfUpdateCheck', {
       'repo': repo,
       'etag': etag,
+      'beta': beta,
     }),
   );
 
@@ -302,6 +304,14 @@ class DevicePlatformService implements PlatformService {
   @override
   Future<void> companionThemePendingClear() =>
       _invoke<bool>('companionThemePendingClear');
+
+  @override
+  Future<String?> companionChannelPending() =>
+      _invoke<String>('companionChannelPending');
+
+  @override
+  Future<void> companionChannelPendingClear() =>
+      _invoke<bool>('companionChannelPendingClear');
 
   @override
   Map<String, String> deviceInfo() {

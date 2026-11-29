@@ -156,6 +156,17 @@ void main() {
       expect(code(ci), contains('pull_request:'));
     });
 
+    // Riders on the stable channel see only full releases: an -alpha.N or
+    // -beta.N version is drafted as a pre-release, a plain one is not.
+    test('a beta or alpha is drafted as a pre-release, a stable as a full release', () {
+      final c = code(release);
+      final draft = c.substring(c.indexOf('Draft the release'));
+      expect(draft, contains(r'case "$VERSION" in *-*) PRE=--prerelease ;; *) PRE= ;; esac'));
+      expect(draft, contains(r'--draft $PRE'));
+      final script = File('scripts/release.sh').readAsStringSync();
+      expect(script, contains('--prerelease'));
+    });
+
     test('the release starts from a version tag or by hand, from the gated environment, and ends as a draft', () {
       final c = code(release);
       final triggers = c.substring(c.indexOf('\non:'), c.indexOf('\npermissions:'));

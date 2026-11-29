@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/screens/ota/ota_screen.dart';
+import 'package:opendash/screens/settings/widgets.dart' show DashSwitch;
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/build_info.dart';
@@ -203,6 +206,35 @@ void main() {
     await tester.tap(find.text('Only when I ask'));
     await settle(tester);
     expect(container.read(otaProvider).auto, isFalse);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('the beta caption says what the switch does, and what switching off on a beta means', () {
+    expect(betaUpdatesCaption(beta: true, version: '0.4.0'), 'Get test builds early. They may have bugs.');
+    expect(betaUpdatesCaption(beta: true, version: '0.4.0-beta.2'), 'Get test builds early. They may have bugs.');
+    expect(betaUpdatesCaption(beta: false, version: '0.4.0'), 'Get test builds early. They may have bugs.');
+    expect(betaUpdatesCaption(beta: false, version: '0.4.0-beta.2'),
+        "You'll move to the next stable release when it is newer than this beta");
+    expect(betaUpdatesCaption(beta: false, version: '0.4.0-alpha.1'),
+        "You'll move to the next stable release when it is newer than this beta");
+  });
+
+  testWidgets('"Beta updates" is off by default and switches the channel', (tester) async {
+    await pumpApp(tester);
+    await openUpdates(tester);
+    final row = k('ota-beta');
+    await tester.ensureVisible(row);
+    await settle(tester);
+    expect(find.descendant(of: row, matching: find.text('Beta updates')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text(betaUpdatesCaption(beta: false, version: appVersion))), findsOneWidget);
+    expect(container.read(otaProvider).beta, isFalse);
+    await tester.tap(find.descendant(of: row, matching: find.byType(DashSwitch)));
+    await settle(tester);
+    expect(container.read(otaProvider).beta, isTrue);
+    expect(find.descendant(of: row, matching: find.text('Get test builds early. They may have bugs.')), findsOneWidget);
+    await tester.tap(find.descendant(of: row, matching: find.byType(DashSwitch)));
+    await settle(tester);
+    expect(container.read(otaProvider).beta, isFalse);
     await tester.pump(const Duration(seconds: 5));
   });
 
