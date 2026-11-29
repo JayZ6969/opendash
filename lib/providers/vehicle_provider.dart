@@ -929,7 +929,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       hbcVersion: '',
       huVersion: '',
       bleVersion: '',
-      vin: '',
+      vin: PrefsService.getString(PrefsKeys.vin, ''),
+      vehicleType: switch (PrefsService.getInt(PrefsKeys.vehicleType, -1)) { -1 => null, final t => t },
       iccid: '',
       wifiMac: '',
       ipAddress: '',
@@ -1206,6 +1207,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final connected = delta['_connected'];
     if (connected is bool) next = next.copyWith(hhmisConnected: connected);
+    if (next.vehicleType case final t? when t != state.vehicleType) PrefsService.setInt(PrefsKeys.vehicleType, t);
     if (delta.containsKey('INT_PROFILE_VEHICLE_TYPE'))
       _checkScooter(next.vehicleType);
     final moveOs = delta['_moveOs'];
@@ -1356,6 +1358,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
           onFirmwareVersion?.call('$id', value);
       }
     }
+    if (next.vin != state.vin) PrefsService.setString(PrefsKeys.vin, next.vin);
     final escl = delta['INT_VEHICLE_ESCL_STATUS'];
     if (escl is int && escl != prevEscl) _esclChangedMicros = AnalyticsLogger.instance.monoMicros;
     // A pending lock also resolves when HHMIS reports

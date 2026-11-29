@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/screens/settings/sections/profile_section.dart';
 import 'package:opendash/screens/settings/sections/vehicle_info_section.dart';
+import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
@@ -124,6 +125,42 @@ void main() {
       await send(tester, {'INT_PROFILE_VEHICLE_TYPE': 24});
       expect(find.text('Gen 3 · type 24'), findsOneWidget);
       expect(find.textContaining('Not checked'), findsNothing);
+    });
+  });
+
+  group('the profile is pushed once; one Gen 3 missed it in 8 of 16 sessions', () {
+    const vin = 'MD9TEST0000012345';
+
+    test('the VIN and model number outlive a restart; an empty VIN never clears them', () async {
+      await prefs();
+      final first = scooter('gen3-moveos5-7.1.30');
+      live(first).onEvent({'_hwInfo_6': ''});
+      expect(first.read(vehicleProvider).vin, '');
+      live(first).onEvent({'_hwInfo_6': vin, 'INT_PROFILE_VEHICLE_TYPE': 24});
+      first.dispose();
+
+      final next = scooter('gen3-moveos5-7.1.30');
+      expect(next.read(vehicleProvider).vin, vin);
+      expect(next.read(vehicleProvider).vehicleType, 24);
+      live(next).onEvent({'_hwInfo_6': ''});
+      expect(next.read(vehicleProvider).vin, vin);
+      live(next).onEvent({'_hwInfo_6': 'MD9TEST0000054321', 'INT_PROFILE_VEHICLE_TYPE': 25});
+      next.dispose();
+
+      final third = scooter('gen3-moveos5-7.1.30');
+      expect(third.read(vehicleProvider).vin, 'MD9TEST0000054321');
+      expect(third.read(vehicleProvider).vehicleType, 25);
+      third.dispose();
+      expect(logText(), isNot(contains('MD9TEST')));
+    });
+
+    testWidgets('Settings shows the saved VIN and model before the scooter sends them', (tester) async {
+      await prefs({'scooterVin': vin, 'scooterVehicleType': 24});
+      await pump(tester, const VehicleInfoSection(), software: 'gen3-moveos5-7.1.30');
+      expect(find.text(MaskedValueRow.mask(vin)), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, const ProfileSection(), software: 'gen3-moveos5-7.1.30');
+      expect(find.text('Gen 3 · type 24'), findsOneWidget);
     });
   });
 
