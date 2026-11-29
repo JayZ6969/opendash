@@ -493,7 +493,7 @@ void main() {
 
     test('bringToFront is traced', () {
       fakeAsync((async) {
-        final platform = MockPlatformService();
+        final platform = MockPlatformService()..setInstalled('com.andrerinas.headunitrevived');
         final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
         for (final p in [sessionProvider, toastProvider, appManagerProvider, mockAppProvider]) {
           c.listen(p, (_, _) {});

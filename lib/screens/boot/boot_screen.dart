@@ -7,6 +7,7 @@ import '../../state/qr_card.dart';
 import '../../constants.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/boot_timeout.dart';
+import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -59,6 +60,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
   Widget build(BuildContext context) {
     final timeout = ref.watch(bootTimeoutProvider);
     final recovery = ref.read(crashRecoveryProvider.notifier);
+    final stockMissing = ref.watch(stockMissingProvider);
     // The splash crossfades out as soon as the service answers; the flash
     // runs through that fade.
     ref.listen(vehicleProvider.select((v) => v.hhmisConnected), (_, connected) {
@@ -157,11 +159,16 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.start,
                           children: [
-                            PrimaryButton('Launch Stock Dashboard',
-                                key: const ValueKey('boot-stock'), onTap: recovery.launchStockApp),
+                            if (stockMissing == null)
+                              PrimaryButton('Launch Stock Dashboard',
+                                  key: const ValueKey('boot-stock'), onTap: recovery.launchStockApp),
                             const ReportIssueButton(key: ValueKey('boot-report'), from: 'boot'),
                           ],
                         ),
+                        if (stockMissing != null) ...[
+                          const SizedBox(height: 12),
+                          Text(StockMissing.text(stockMissing), key: const ValueKey('boot-stock-missing'), style: DashText.caption(18)),
+                        ],
                       ],
                     ),
                   ),

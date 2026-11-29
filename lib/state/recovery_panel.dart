@@ -73,7 +73,7 @@ class RecoveryPanel extends Notifier<bool> {
   }
 
   void askRestartStock() {
-    if (ref.read(vehicleProvider).locked || !_allowed('restart-stock') || state) return;
+    if (ref.read(vehicleProvider).locked || ref.read(stockMissingProvider) != null || !_allowed('restart-stock') || state) return;
     logModalShow('recovery_restart_stock', reason: 'user');
     state = true;
   }

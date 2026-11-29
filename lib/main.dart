@@ -289,6 +289,9 @@ void _start() {
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
   container.read(accessProvider);
+  // Before a way out to the stock dashboard is drawn: removed or turned
+  // off, it is not offered.
+  container.read(stockMissingProvider);
   // The bus log is on by default; it keeps running unless turned off.
   if (useAidlVehicle) container.read(busLogProvider);
   _heartbeat?.stop();

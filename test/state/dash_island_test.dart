@@ -73,7 +73,7 @@ void main() {
   ) {
     fakeAsync((async) {
       final bridge = _Bridge();
-      final platform = MockPlatformService()..setInstalled(auto.package);
+      final platform = MockPlatformService()..setInstalled(auto.package)..setInstalled('app.organicmaps.web');
       final c = ProviderContainer(
         overrides: [
           platformServiceProvider.overrideWithValue(platform),

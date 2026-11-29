@@ -64,6 +64,11 @@ class DevicePlatformService implements PlatformService {
   bool isInstalled(String packageName) =>
       _read('isInstalled', (r) => r.isInstalled(packageName), false);
 
+  /// No answer is taken as `ok`: a way out is not hidden on a guess.
+  @override
+  Future<String> appState(String packageName) async =>
+      await _invoke<String>('appState', packageName) ?? 'ok';
+
   @override
   Future<bool> launchApp(String packageName) async {
     final result = await _invoke<bool>('launchApp', packageName);

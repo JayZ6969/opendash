@@ -21,7 +21,7 @@ void main() {
   void withApp(void Function(FakeAsync async, ProviderContainer c, VehicleNotifier v) body) {
     fakeAsync((async) {
       final c = ProviderContainer(
-        overrides: [platformServiceProvider.overrideWithValue(MockPlatformService())],
+        overrides: [platformServiceProvider.overrideWithValue(MockPlatformService()..setInstalled('com.andrerinas.headunitrevived'))],
       );
       for (final p in [
         sessionProvider, themeProvider, uiThemeProvider, toastProvider,

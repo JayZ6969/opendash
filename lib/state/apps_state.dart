@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../constants.dart';
 
 import '../services/log_privacy.dart';
 import '../models/app_catalog.dart';
@@ -32,14 +35,20 @@ class AppLauncherOpen extends Notifier<bool> {
     return false;
   }
 
-  void open() {
+  /// [focus]: the tile it opens on, for an app the dashboard offered that
+  /// is not installed.
+  void open({String? focus}) {
     final v = ref.read(vehicleProvider);
     if (ref.read(ridingLockoutProvider) || v.locked) return;
     closeAllOverlays(ref, self: appLauncherOpenProvider);
+    ref.read(appsFocusProvider.notifier).set(focus);
     state = true;
   }
 
-  void close() => state = false;
+  void close() {
+    state = false;
+    ref.read(appsFocusProvider.notifier).set(null);
+  }
 
   /// The swipe up from the dashboard's bottom edge. Refused as [open] is,
   /// riding or locked.
@@ -47,6 +56,72 @@ class AppLauncherOpen extends Notifier<bool> {
     open();
     uiSwipe('apps-swipe-up', {'opened': state});
   }
+}
+
+final appsFocusProvider = NotifierProvider<AppsFocus, String?>(AppsFocus.new);
+
+/// The tile Apps was opened on ("GET MAPS"), marked until Apps closes.
+class AppsFocus extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? id) => state = id;
+}
+
+final stockMissingProvider = NotifierProvider<StockMissing, String?>(StockMissing.new);
+
+/// Why the stock dashboard cannot be opened on this scooter: `uninstalled`,
+/// `disabled` (`pm disable-user`, or Android Settings) or `no_launcher`;
+/// null while it can, or before Android has answered. Its ways in are
+/// hidden then, with [text] in their place. OpenDash never turns it back on
+/// or reinstalls it: what is on the scooter is the rider's choice.
+class StockMissing extends Notifier<String?> {
+  static const reasons = {'uninstalled', 'disabled', 'no_launcher'};
+
+  /// `apps.stock_missing` is written once per run, not once per container.
+  static bool _logged = false;
+  @visibleForTesting
+  static void resetForTest() => _logged = false;
+
+  @override
+  String? build() {
+    unawaited(check());
+    return null;
+  }
+
+  /// Asks Android again; the answer, as [state] now holds it.
+  Future<String?> check() async {
+    final String answer;
+    try {
+      answer = await ref.read(platformServiceProvider).appState(stockDashboardPackage);
+    } catch (_) {
+      return ref.mounted ? state : null;
+    }
+    if (!ref.mounted) return null;
+    final reason = reasons.contains(answer) ? answer : null;
+    if (reason != null && !_logged) {
+      _logged = true;
+      logEvent('apps', 'stock_missing', {'reason': reason});
+    }
+    state = reason;
+    return reason;
+  }
+
+  static String text(String reason) => switch (reason) {
+    'disabled' => 'The stock dashboard is turned off on this scooter',
+    'uninstalled' => 'The stock dashboard is not on this scooter',
+    _ => "The stock dashboard can't be opened on this scooter",
+  };
+}
+
+/// Asks once more before the stock dashboard is opened; true (and the rider
+/// told why) when it is not there to open.
+Future<bool> stockRefused(Ref ref, String from) async {
+  final missing = await ref.read(stockMissingProvider.notifier).check();
+  if (missing == null || !ref.mounted) return false;
+  logEvent('apps', 'launch_refused', {'id': CatalogApp.stockDashboardId, 'reason': missing, 'from': from});
+  ref.read(toastProvider.notifier).show(StockMissing.text(missing));
+  return true;
 }
 
 final appManagerProvider =
@@ -120,6 +195,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         updated[key] = value;
     }
     state = updated;
+    _dropGoneWayBack();
     unawaited(_checkUpdates());
   }
 
@@ -364,7 +440,45 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     await _installFrom(app, path, update: true);
   }
 
-  Future<void> refresh() => _refreshAll();
+  Future<void> refresh() {
+    unawaited(ref.read(stockMissingProvider.notifier).check());
+    return _refreshAll();
+  }
+
+  /// What Android says now about [app], a download: the tile is put right
+  /// where it went stale (removed in Android Settings or over adb).
+  bool _installedNow(CatalogApp app) {
+    final there = ref.read(platformServiceProvider).isInstalled(app.package);
+    final status = state[app.id];
+    if (!there && (status?.present ?? false)) {
+      state = {...state, app.id: AppStatus.notInstalled};
+      _dropGoneWayBack();
+    } else if (there && (status == null || status == AppStatus.notInstalled)) {
+      state = {...state, app.id: AppStatus.installed};
+    }
+    return there;
+  }
+
+  /// No "Back to …" for an app that is no longer there.
+  void _dropGoneWayBack() {
+    final back = ref.read(projectionResumeProvider);
+    if (back != null && back.downloadable && state[back.id] == AppStatus.notInstalled) {
+      ref.read(projectionResumeProvider.notifier).clear();
+    }
+  }
+
+  /// [app] is not installed: Apps opens on its tile, where it can be
+  /// downloaded. At a stop only, as installs are; never a failed launch.
+  void offerInstall(CatalogApp app, {required String from}) {
+    final refused = refuseUnlessStopped(
+      ref,
+      ref.read(vehicleProvider),
+      'app_get',
+      "${app.name} isn't installed. Get it from Apps when stopped",
+    );
+    if (!refused) ref.read(appLauncherOpenProvider.notifier).open(focus: app.id);
+    logEvent('apps', 'get_offered', {'id': app.id, 'from': from, 'opened': ref.read(appLauncherOpenProvider)});
+  }
 
   /// APKs already downloaded this session: a second tap (after the
   /// permission detour, or a cancelled installer) installs the same file
@@ -793,6 +907,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         });
       }
     }
+    unawaited(ref.read(stockMissingProvider.notifier).check());
     await _refreshAll();
     await _offerNext();
   }
@@ -924,6 +1039,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(toastProvider.notifier).show('Coming soon');
       return;
     }
+    // Known before the tap where it can be: a launch that cannot work is
+    // not tried (a Maps the rider had uninstalled said "Couldn't launch").
+    if (app.downloadable && !_installedNow(app)) {
+      offerInstall(app, from: 'launch');
+      return;
+    }
     final platform = ref.read(platformServiceProvider);
     Future<bool> start() async {
       if (platform is MockPlatformService) {
@@ -952,13 +1073,15 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   /// The stock dashboard opens through the recovery shell, not a launch
   /// intent. [restart] force-stops it first (Recovery panel).
-  Future<void> openStock(CatalogApp stock, {bool restart = false}) =>
-      _openWithWayBack(
-        stock,
-        restart
-            ? recoveryService.restartStockDashboard
-            : recoveryService.launchStockDashboard,
-      );
+  Future<void> openStock(CatalogApp stock, {bool restart = false}) async {
+    if (await stockRefused(ref, restart ? 'restart' : 'open')) return;
+    await _openWithWayBack(
+      stock,
+      restart
+          ? recoveryService.restartStockDashboard
+          : recoveryService.launchStockDashboard,
+    );
+  }
 
   /// Recovery / service-mode launches do their own
   /// `platform.launchApp` so the install check / toast stays uniform;

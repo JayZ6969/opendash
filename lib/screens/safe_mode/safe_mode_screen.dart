@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/trusted_clock.dart';
+import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/ota_state.dart';
 import '../../state/qr_card.dart';
@@ -47,6 +48,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
     // Don't offer the boot button while locked.
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
     final n = ref.read(crashRecoveryProvider.notifier);
+    final stockMissing = ref.watch(stockMissingProvider);
     final pendingUpdate = ref.watch(otaProvider.select((o) => o.pendingBuild));
     // The head unit boots at the firmware build date until the network sets it.
     final time = TrustedClock.trusted
@@ -67,7 +69,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
             if (pendingUpdate != 0) ...[
               const SizedBox(height: 8),
               Text(
-                'This started after an update of OpenDash (build $pendingUpdate). If it keeps happening, use the stock dashboard and install an older build.',
+                'This started after an update of OpenDash (build $pendingUpdate). If it keeps happening, ${stockMissing == null ? 'use the stock dashboard and ' : ''}install an older build.',
                 key: const ValueKey('safe-update'),
                 style: DashText.caption(18, color: DashColors.bone),
                 textAlign: TextAlign.center,
@@ -91,10 +93,16 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PrimaryButton('Retry', key: const ValueKey('safe-retry'), onTap: n.retry),
-                const SizedBox(width: 16),
-                PrimaryButton('Stock Dashboard', key: const ValueKey('safe-stock'), onTap: n.launchStockApp),
+                if (stockMissing == null) ...[
+                  const SizedBox(width: 16),
+                  PrimaryButton('Stock Dashboard', key: const ValueKey('safe-stock'), onTap: n.launchStockApp),
+                ],
               ],
             ),
+            if (stockMissing != null) ...[
+              const SizedBox(height: 12),
+              Text(StockMissing.text(stockMissing), key: const ValueKey('safe-stock-missing'), style: DashText.caption(18)),
+            ],
             if (!locked) const _SafeUpdate(),
             if (!locked) ...[
               const SizedBox(height: 16),

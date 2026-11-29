@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants.dart';
+import '../../state/apps_state.dart';
 import '../../state/error_state.dart';
 import '../../providers/mock_provider.dart';
 import '../status_bar/status_icons.dart';
@@ -22,6 +23,7 @@ class ErrorOverlay extends ConsumerWidget {
     final n = ref.read(appErrorProvider.notifier);
     // Don't offer the boot button while locked.
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
+    final stockMissing = ref.watch(stockMissingProvider);
 
     return Positioned.fill(
       key: const ValueKey('error-overlay'),
@@ -57,7 +59,8 @@ class ErrorOverlay extends ConsumerWidget {
                         PrimaryButton('Retry', key: const ValueKey('error-retry'), onTap: n.retry),
                         const ReportIssueButton(key: ValueKey('error-report'), from: 'error'),
                         PrimaryButton('Safe Mode', key: const ValueKey('error-safe-mode'), onTap: n.safeMode),
-                        PrimaryButton('Launch Stock Dashboard', key: const ValueKey('error-stock'), onTap: n.launchStock),
+                        if (stockMissing == null)
+                          PrimaryButton('Launch Stock Dashboard', key: const ValueKey('error-stock'), onTap: n.launchStock),
                         if (!locked)
                           PrimaryButton(
                             'Open Trunk',
@@ -67,6 +70,10 @@ class ErrorOverlay extends ConsumerWidget {
                           ),
                       ],
                     ),
+                    if (stockMissing != null) ...[
+                      const SizedBox(height: 16),
+                      Text(StockMissing.text(stockMissing), key: const ValueKey('error-stock-missing'), style: DashText.caption(18)),
+                    ],
                   ],
                 ),
               ),

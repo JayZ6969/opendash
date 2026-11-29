@@ -123,6 +123,13 @@
         </intent>
         <package android:name="com.andrerinas.headunitrevived" />
         <package android:name="com.shihab.diplay" />
+        <!-- The rest of Apps' catalog: on Android 11 and later (a Gen 3
+             head unit) a package not named here reads as not installed. -->
+        <package android:name="com.duckduckgo.mobile.android" />
+        <package android:name="app.organicmaps.web" />
+        <package android:name="org.schabi.newpipe" />
+        <package android:name="me.zhanghai.android.files" />
+        <package android:name="com.termux" />
         <!-- OTA Shield: its status service is bound by name (Android 11+). -->
         <package android:name="com.hxmst.otablocker" />
         <!-- Stock software whose versions the log records (scooter survey). -->

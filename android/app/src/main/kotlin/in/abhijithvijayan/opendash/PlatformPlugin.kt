@@ -82,6 +82,7 @@ class PlatformPlugin private constructor(
         when (call.method) {
             "isInstalled" -> result.success(isInstalled(call.arguments as String))
             "launchApp" -> launchApp(call.arguments as String, result)
+            "appState" -> result.success(appState(call.arguments as String))
             "openHomeSettings" -> openHomeSettings(result)
             "isDefaultHome" -> result.success(isDefaultHome())
             "installApk" -> installApk(call.arguments as String, result)
@@ -310,7 +311,41 @@ class PlatformPlugin private constructor(
 
     override fun downloadProgress(filename: String): Long = progress[filename]?.get() ?: 0L
 
+    /// Whether [packageName] can be opened: "ok", "uninstalled" (gone, or
+    /// removed for this user with `pm uninstall --user 0`), "disabled"
+    /// (`pm disable-user`, Android Settings) or "no_launcher". A disabled
+    /// package still has a PackageInfo, so isInstalled says yes to it.
+    private fun appState(packageName: String): String {
+        val pm = activity.packageManager
+        val info = try {
+            pm.getApplicationInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return "uninstalled"
+        }
+        val setting = try {
+            pm.getApplicationEnabledSetting(packageName)
+        } catch (_: IllegalArgumentException) {
+            return "uninstalled"
+        }
+        if (!info.enabled || setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
+            setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
+            setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+        ) return "disabled"
+        return if (launchIntent(packageName) != null) "ok" else "no_launcher"
+    }
+
     private fun launchApp(packageName: String, result: MethodChannel.Result) {
+        val intent = launchIntent(packageName)
+        if (intent != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            result.success(true)
+        } else {
+            result.success(false)
+        }
+    }
+
+    private fun launchIntent(packageName: String): Intent? {
         val pm = activity.packageManager
         var intent = pm.getLaunchIntentForPackage(packageName)
         if (intent == null) {
@@ -327,13 +362,7 @@ class PlatformPlugin private constructor(
                 }
             }
         }
-        if (intent != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            activity.startActivity(intent)
-            result.success(true)
-        } else {
-            result.success(false)
-        }
+        return intent
     }
 
     // The system "default home" chooser: an explicit, reversible choice in

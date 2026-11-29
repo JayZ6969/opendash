@@ -7,6 +7,7 @@ import '../../constants.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
+import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/last_known.dart';
 import '../../state/format_settings.dart';
@@ -373,10 +374,21 @@ class _StockWayOut extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final connected = ref.watch(vehicleProvider.select((v) => v.hhmisConnected));
+    final missing = ref.watch(stockMissingProvider);
     return ValueListenableBuilder<bool>(
       valueListenable: ref.read(vehicleProvider.notifier).passcodeUnanswered,
       builder: (context, unanswered, _) {
         if (connected && !unanswered) return const SizedBox.shrink();
+        // Removed or turned off on this scooter: why there is no way out.
+        if (missing != null) {
+          return Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Text(StockMissing.text(missing), key: const ValueKey('lock-stock-missing'), style: DashText.caption(18)),
+            ),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(left: 16),
           child: Column(
