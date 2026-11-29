@@ -120,17 +120,19 @@ class _Band extends StatelessWidget {
           child: Row(
             children: [
               // Left of the middle, where core's connection badge sits.
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 500),
-                  child: Text(status,
-                      key: const ValueKey('apex-charge-status'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ApexType.style(26, c.notCharging ? p.warning : fill, spacing: 2)),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: Text(status,
+                        key: const ValueKey('apex-charge-status'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ApexType.style(26, c.notCharging ? p.warning : fill, spacing: 2)),
+                  ),
                 ),
               ),
-              const Spacer(),
               if (c.rateKw != null) Text('${c.rateKw} KW', key: const ValueKey('apex-charge-rate'), style: ApexType.style(28, p.bone, spacing: 1)),
             ],
           ),

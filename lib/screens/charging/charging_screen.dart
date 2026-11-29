@@ -331,6 +331,7 @@ class _LimitKey extends StatelessWidget {
             widthFactor: 1,
             child: Container(
               height: DashTouch.control,
+              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
                 border: Border.all(color: DashColors.slate, width: 1.5),
