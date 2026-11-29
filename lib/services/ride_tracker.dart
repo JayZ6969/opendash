@@ -23,10 +23,15 @@ class RideActive extends Notifier<bool> {
 /// that covers five stops reads as five rides. A ride starts once the
 /// scooter has covered [minDistanceM] since the motor came on: early
 /// logs were full of 47-49 s, 0.0 km "rides" from unparking and
-/// parking in place, and a throttle blip to 18 km/h moved it 10 m. The
-/// distance is the speed integrated every [pollEvery], so it does not hang
-/// on which HHMIS trip counter is mapped. The ride's clock, odometer and
-/// SOC are taken from the motor-on that led to it.
+/// parking in place, and a throttle blip to 18 km/h moved it 10 m. That
+/// start is judged on the speed integrated every [pollEvery], so it does
+/// not hang on which HHMIS trip counter is mapped. The ride's clock,
+/// odometer and SOC are taken from the motor-on that led to it.
+///
+/// The distance `ride.end` logs is a meter's, never that sum while a meter
+/// moved: summed from the shown speed it read 14 to 17 % over the trip
+/// meter on all six scooters of the 2026-11-29 audit (64.07 against
+/// 55.46 km). The speedometer shows what stock shows and is left alone.
 ///
 /// It ends once the motor has been off for [endAfter], long enough that a
 /// red light does not split a ride but folding the stand or plugging in
@@ -54,6 +59,7 @@ class RideTracker {
   int _startedMicros = 0;
   double _movedM = 0;
   int _odoStart = 0;
+  int _odoMStart = 0;
   double _tripStart = 0;
   int _socStart = 0;
   int _topSpeed = 0;
@@ -103,6 +109,7 @@ class RideTracker {
         _startedMicros = AnalyticsLogger.instance.monoMicros;
         _movedM = 0;
         _odoStart = v.odometer;
+        _odoMStart = v.odometerM;
         _tripStart = v.tripMeter;
         _socStart = v.batterySoc;
         _topSpeed = speed;
@@ -125,9 +132,7 @@ class RideTracker {
   void _poll() {
     final v = _container.read(vehicleProvider);
     _movedM += v.speed * pollEvery.inMilliseconds / 3600;
-    if (_movedM < minDistanceM) return;
-    _moveTimer?.cancel();
-    _moveTimer = null;
+    if (_inRide || _movedM < minDistanceM) return;
     _inRide = true;
     _rideSeq++;
     PrefsService.setInt(PrefsKeys.rideSeq, _rideSeq);
@@ -146,14 +151,16 @@ class RideTracker {
     if (why == 'motor_off' && v.vehicleState.motorOn) return;
     _inRide = false;
     final durationS = (AnalyticsLogger.instance.monoMicros - _startedMicros) ~/ 1000000;
-    final tripDelta = v.tripMeter - _tripStart;
-    final distance = tripDelta >= 0 && tripDelta < 1000 ? tripDelta : (v.odometer - _odoStart).toDouble();
+    _moveTimer?.cancel();
+    _moveTimer = null;
+    final (distance, source) = _distance(v);
     final avg = durationS > 0 && distance > 0 ? (distance / (durationS / 3600)).round() : null;
     logEvent('ride', 'end', {
       'ride_seq': _rideSeq,
       'why': why,
       'duration_s': durationS,
       'distance_km': double.parse(distance.toStringAsFixed(2)),
+      'distance_source': source,
       'soc_end': v.batterySoc,
       'top_speed': _topSpeed,
       'avg_speed': avg,
@@ -161,5 +168,16 @@ class RideTracker {
       'modal_count_by_name': Map<String, Object?>.from(_modals),
     });
     _container.read(rideActiveProvider.notifier).set(false);
+  }
+
+  /// Kilometres and where they came from: the CAN odometer in metres when
+  /// both ends have it, the trip meter, the odometer in whole km, and the
+  /// summed speed only when none of them moved.
+  (double, String) _distance(VehicleData v) {
+    if (_odoMStart > 0 && v.odometerM > _odoMStart) return ((v.odometerM - _odoMStart) / 1000, 'can_odometer');
+    final trip = v.tripMeter - _tripStart;
+    if (trip > 0 && trip < 1000) return (trip, 'trip_meter');
+    if (_odoStart > 0 && v.odometer > _odoStart) return ((v.odometer - _odoStart).toDouble(), 'odometer');
+    return (_movedM / 1000, 'speed');
   }
 }
