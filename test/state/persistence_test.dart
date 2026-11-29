@@ -108,8 +108,10 @@ void main() {
     expect(jsonDecode(p.getString('riding')!)['regenMode'], 'highway');
     expect(jsonDecode(p.getString('riding')!), isNot(contains('autoTurnOffMinutes')), reason: 'the unused duration is not written back');
     expect(p.getInt('brightness'), 70);
-    expect(p.getString('theme'), 'Midnight');
-    expect(jsonDecode(p.getString('customAccent')!), {'ECO': 0xFF123456});
+    // One value since themes; the keys before it are only read to migrate.
+    final choice = jsonDecode(p.getString('theme.choice')!);
+    expect(choice['palette'], 'midnight');
+    expect(choice['overrides']['accents'], {'ECO': 0xFF123456});
     expect(p.getBool('use24h'), isTrue);
     expect(p.getBool('useMiles'), isTrue);
     expect(p.getBool('useFahrenheit'), isTrue);
@@ -125,7 +127,7 @@ void main() {
     final c = ProviderContainer();
     expect(c.read(themeProvider).eco, const Color(0xFF123456));
     c.read(themeProvider.notifier).setTheme(DashTheme.light);
-    expect((await stored()).getString('customAccent'), isNull);
+    expect(jsonDecode((await stored()).getString('theme.choice')!)['overrides']['accents'], isEmpty);
     c.dispose();
   });
 

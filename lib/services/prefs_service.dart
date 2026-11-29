@@ -17,6 +17,11 @@ abstract final class PrefsKeys {
   static const autoBrightnessNight = 'autoBrightnessNight';
   static const theme = 'theme';
   static const customAccent = 'customAccent';
+
+  /// The rider's theme, palettes and accents as one JSON value
+  /// (`ThemeChoice`). Replaces [theme], [customAccent], [themeLastLight] and
+  /// [themeLastDark], which are read once to migrate and then left alone.
+  static const themeChoice = 'theme.choice';
   static const use24h = 'use24h';
   static const useMiles = 'useMiles';
   static const useFahrenheit = 'useFahrenheit';
