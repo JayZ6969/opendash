@@ -84,6 +84,16 @@ class RecoveryService {
     'music': 'cmd notification allow_listener $_package/$_package.ProjectionMediaListener',
     'front': 'appops set $_package GET_USAGE_STATS allow',
     'home': 'cmd package set-home-activity $_package/.MainActivity',
+    // Adds OpenDash's service to the list, never replaces it: another app's
+    // accessibility service may be on it. ${IFS} for spaces, as in
+    // dtcReadCommand. Not yet run on a scooter; Android's page is the
+    // fallback when it does not take.
+    'back': 'sh -c c=$_package/$_package.IslandBackService;'
+        's=\$(settings\${IFS}get\${IFS}secure\${IFS}enabled_accessibility_services);'
+        'n=\$c;[\${IFS}x\$s\${IFS}!=\${IFS}x\${IFS}-a\${IFS}x\$s\${IFS}!=\${IFS}xnull\${IFS}]&&n=\$s:\$c;'
+        'echo\${IFS}\$s|grep\${IFS}-q\${IFS}IslandBackService||'
+        'settings\${IFS}put\${IFS}secure\${IFS}enabled_accessibility_services\${IFS}\$n;'
+        'settings\${IFS}put\${IFS}secure\${IFS}accessibility_enabled\${IFS}1',
   };
 
   /// Switches on one of OpenDash's Android accesses, so the rider need not

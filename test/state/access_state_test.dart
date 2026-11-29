@@ -60,7 +60,8 @@ void main() {
         ..installAllowed = false
         ..notificationAccess = false
         ..usageAccess = false
-        ..defaultHome = false;
+        ..defaultHome = false
+        ..islandBackOn = false;
     }, (async, c, platform, n) {
       final request = view(c).request!;
       expect(request.title, 'Set up OpenDash');
@@ -70,7 +71,7 @@ void main() {
       async.flushMicrotasks();
       expect(view(c).request, isNull, reason: 'all granted: nothing left to show');
       expect(view(c).missing, isEmpty);
-      expect(AnalyticsLogger.instance.recent('access', 'grant'), hasLength(5));
+      expect(AnalyticsLogger.instance.recent('access', 'grant'), hasLength(Access.values.length));
     });
   });
 

@@ -386,6 +386,19 @@ class _PlatformReadsApiForNativeInterop implements PlatformReadsApiForNativeInte
   }
 
   @override
+  bool hasIslandBack() {
+    try {
+      if (_jniApi != null) {
+        return _jniApi.hasIslandBack();
+      } else {
+        throw Exception('No JNI or FFI api available');
+      }
+    } on JThrowable catch (e) {
+      throw _wrapJniException(e);
+    }
+  }
+
+  @override
   bool isInstalled(String packageName) {
     try {
       if (_jniApi != null) {

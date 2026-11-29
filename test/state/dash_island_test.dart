@@ -56,6 +56,11 @@ List<Map<Object?, Object?>> _logged(String cat, String evt) => [
   for (final e in AnalyticsLogger.instance.recent(cat, evt)) e['data']! as Map,
 ];
 
+Map<Object?, Object?>? _lockLine(Map<String, Object?> model) {
+  final sub = model['sub'] as Map<Object?, Object?>?;
+  return sub?['text'] == 'Tap for more' ? null : sub;
+}
+
 void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
 
@@ -471,8 +476,8 @@ void main() {
         open(async, c, auto);
         const after = AidlVehicleNotifier.idleLockAfter;
         const warn = AidlVehicleNotifier.idleLockWarning;
-        Map<Object?, Object?>? sub() =>
-            b.sets.last['sub'] as Map<Object?, Object?>?;
+        // The first-time "Tap for more" line is not the countdown.
+        Map<Object?, Object?>? sub() => _lockLine(b.sets.last);
         // Let the "which app is in front" reading settle, then one touch
         // to count from.
         async.elapse(const Duration(seconds: 5));
@@ -552,8 +557,8 @@ void main() {
         open(async, c, auto);
         async.elapse(const Duration(seconds: 5));
         b.emit('outside', {});
-        Map<Object?, Object?>? sub() =>
-            b.sets.last['sub'] as Map<Object?, Object?>?;
+        // The first-time "Tap for more" line is not the countdown.
+        Map<Object?, Object?>? sub() => _lockLine(b.sets.last);
         async.elapse(
           AidlVehicleNotifier.idleLockAfter + const Duration(seconds: 2),
         );
@@ -704,6 +709,118 @@ void main() {
         c.read(toastProvider.notifier).show('High beam on');
         expect(b.sets.last['state'], 'expanded');
         expect(b.sets.last['note'], 'High beam on');
+      });
+    });
+  });
+
+  group('switching apps and Back', () {
+    final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+    List<Object?> ids(Map<String, Object?> m) => [for (final x in m['apps']! as List) (x as Map)['id']];
+
+    test('the apps last opened from Apps are offered on the open panel, newest first, and a tap opens one', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        platform.frontPackage = auto.package;
+        open(async, c, maps);
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+        async.flushMicrotasks();
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 2));
+        b.emit('tap', {'id': 'row'});
+        final m = b.sets.last;
+        expect(ids(m), [maps.id], reason: 'Android Auto itself is in front; Maps was opened before it');
+        expect([for (final x in m['apps']! as List) (x as Map)['label']], [maps.chipName]);
+        b.emit('tap', {'id': 'app:${maps.id}'});
+        async.flushMicrotasks();
+        expect(c.read(outsideAppProvider)?.id, maps.id);
+        expect(c.read(appManagerProvider.notifier).recent.first, maps.id);
+      });
+    });
+
+    test('no more than three apps, and nothing behind the passcode or of Android\'s own', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        final settings = appCatalog.firstWhere((a) => a.id == CatalogApp.androidSettingsId);
+        expect(islandSwitchable(settings), isFalse);
+        expect(islandSwitchable(appCatalog.firstWhere((a) => a.id == 'terminal')), isFalse);
+        expect(islandSwitchable(maps), isTrue);
+        for (final id in ['newpipe', 'weather', 'brave']) {
+          platform.setInstalled(appCatalog.firstWhere((a) => a.id == id).package);
+        }
+        c.read(appManagerProvider.notifier).refresh();
+        async.flushMicrotasks();
+        for (final id in ['newpipe', 'weather', 'brave', 'maps']) {
+          open(async, c, appCatalog.firstWhere((a) => a.id == id));
+          c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+          async.flushMicrotasks();
+        }
+        platform.frontPackage = 'app.organicmaps.web';
+        open(async, c, maps);
+        async.elapse(const Duration(seconds: 2));
+        b.emit('tap', {'id': 'row'});
+        expect(ids(b.sets.last), ['brave', 'weather', 'newpipe']);
+        expect(ids(b.sets.last), hasLength(DashIsland.appsShown));
+      });
+    });
+
+    test('riding: no apps, no Back, and a tap on either is refused', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        open(async, c, maps);
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+        async.flushMicrotasks();
+        open(async, c, auto);
+        ride(v);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['apps'], isEmpty);
+        expect(b.sets.last['navBack'], isFalse);
+        b.emit('tap', {'id': 'app:${maps.id}'});
+        b.emit('tap', {'id': 'navBack'});
+        async.flushMicrotasks();
+        expect(c.read(outsideAppProvider)?.id, auto.id);
+        expect(platform.backs, 0);
+      });
+    });
+
+    test('Back presses Android\'s Back and keeps the panel open; without the service it is not offered', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        open(async, c, maps);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['navBack'], isTrue);
+        b.emit('tap', {'id': 'navBack'});
+        b.emit('tap', {'id': 'navBack'});
+        async.flushMicrotasks();
+        expect(platform.backs, 2);
+        expect(b.sets.last['state'], 'expanded');
+        expect(
+          AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']),
+          contains('island-android-back'),
+        );
+        platform.islandBackOn = false;
+        b.emit('outside', {});
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['navBack'], isFalse);
+        b.emit('tap', {'id': 'navBack'});
+        async.flushMicrotasks();
+        expect(platform.backs, 2);
+      });
+    });
+
+    test('until the rider has opened it once, a parked island says it opens; never on the move', () {
+      island((async, c, b, platform, v) {
+        ride(v);
+        open(async, c, auto);
+        expect(b.sets.last['sub'], isNull);
+        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
+        v.setSpeed(0);
+        v.setVehicleState(VehicleState.parked);
+        expect(b.sets.last['sub'], {'text': 'Tap for more'});
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['opens'], isFalse);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['sub'], isNull, reason: 'opened once: not told again');
       });
     });
   });

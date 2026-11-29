@@ -136,6 +136,16 @@ class DevicePlatformService implements PlatformService {
       _read('hasNotificationAccess', (r) => r.hasNotificationAccess(), false);
 
   @override
+  bool hasIslandBack() => _read('hasIslandBack', (r) => r.hasIslandBack(), false);
+
+  @override
+  Future<bool> openAccessibilitySettings() async =>
+      await _invoke<bool>('openAccessibilitySettings') ?? false;
+
+  @override
+  Future<bool> islandBack() async => await _invoke<bool>('islandBack') ?? false;
+
+  @override
   Future<bool> bringToFront() async =>
       await _invoke<bool>('bringToFront') ?? false;
 

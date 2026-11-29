@@ -84,6 +84,14 @@ abstract class PlatformService {
   /// Notification access is what lets the media bridge see the music a
   /// phone-projection app is playing.
   bool hasNotificationAccess();
+
+  /// OpenDash's accessibility service is connected: the island can press
+  /// Android's Back, which the head unit has no button for.
+  bool hasIslandBack();
+  Future<bool> openAccessibilitySettings();
+
+  /// Android's Back, for the app in front. False when the service is off.
+  Future<bool> islandBack();
   Future<bool> bringToFront();
 
   /// Downloads an APK to the app's cache. For a GitHub releases page,

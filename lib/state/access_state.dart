@@ -22,7 +22,11 @@ enum Access {
   install('Install apps', 'Lets Apps install and update the apps you choose.'),
   music('Music from CarPlay and Android Auto', 'Shows what the phone is playing on the dashboard.'),
   front('Which app is in front', 'Offers the way back when an app opens a page of its own, such as a settings screen.'),
-  home('Home app', 'OpenDash comes up by itself when the scooter starts.');
+  home('Home app', 'OpenDash comes up by itself when the scooter starts.'),
+  back(
+    'Back button on the island',
+    'The head unit has no Back button: this puts one on the island, to go back a page inside another app. Android lists it under Accessibility.',
+  );
 
   const Access(this.label, this.why);
 
@@ -132,6 +136,7 @@ class AccessNotifier extends Notifier<AccessView> {
       (Access.music, p.hasNotificationAccess),
       (Access.front, p.hasUsageAccess),
       (Access.home, p.isDefaultHome),
+      (Access.back, p.hasIslandBack),
     ]) {
       try {
         next[a] = read();
@@ -280,6 +285,7 @@ class AccessNotifier extends Notifier<AccessView> {
       Access.music => p.openNotificationAccessSettings,
       Access.front => p.openUsageAccessSettings,
       Access.home => p.openHomeSettings,
+      Access.back => p.openAccessibilitySettings,
     };
     logEvent('access', 'page', {'access': a.name});
     final ok = await ref.read(appManagerProvider.notifier).openAccessPage(a.name, a.label, open);

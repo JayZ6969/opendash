@@ -53,6 +53,10 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
           child: Center(
             child: Container(
               width: 680,
+              // Six accesses, each failed one with its own link, are taller
+              // than the screen (seen on the emulator at 1280x768): the
+              // list scrolls, the title and the buttons stay.
+              constraints: const BoxConstraints(maxHeight: 768 - 2 * DashSpace.dialogPad),
               padding: const EdgeInsets.all(DashSpace.dialogPad),
               decoration: BoxDecoration(
                 color: DashColors.inkLift,
@@ -72,39 +76,49 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                     style: DashText.caption(18, color: DashColors.ash),
                   ),
                   const SizedBox(height: 10),
-                  for (final a in request.accesses)
-                    if (view.has(a))
-                      _Allowed(a)
-                    else ...[
-                      ToggleRow(
-                        key: ValueKey('access-row-${a.name}'),
-                        label: a.label,
-                        caption: request.required.contains(a) ? '${a.why} Needed for this.' : a.why,
-                        value: !_skip.contains(a),
-                        // What the thing asked for needs stays on.
-                        onChanged: request.required.contains(a) || view.busy
-                            ? null
-                            : (v) => setState(() => v ? _skip.remove(a) : _skip.add(a)),
-                      ),
-                      // Only after Continue could not switch it on.
-                      if (view.failed.contains(a))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text("Couldn't be switched on from here.", style: DashText.caption(18, color: DashColors.warning)),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final a in request.accesses)
+                            if (view.has(a))
+                              _Allowed(a)
+                            else ...[
+                              ToggleRow(
+                                key: ValueKey('access-row-${a.name}'),
+                                label: a.label,
+                                caption: request.required.contains(a) ? '${a.why} Needed for this.' : a.why,
+                                value: !_skip.contains(a),
+                                // What the thing asked for needs stays on.
+                                onChanged: request.required.contains(a) || view.busy
+                                    ? null
+                                    : (v) => setState(() => v ? _skip.remove(a) : _skip.add(a)),
                               ),
-                              TextButtonLink(
-                                "Open Android's page",
-                                key: ValueKey('access-open-${a.name}'),
-                                color: DashColors.bone,
-                                onTap: () => access.openPage(a),
-                              ),
+                              // Only after Continue could not switch it on.
+                              if (view.failed.contains(a))
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text("Couldn't be switched on from here.", style: DashText.caption(18, color: DashColors.warning)),
+                                      ),
+                                      TextButtonLink(
+                                        "Open Android's page",
+                                        key: ValueKey('access-open-${a.name}'),
+                                        color: DashColors.bone,
+                                        onTap: () => access.openPage(a),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
