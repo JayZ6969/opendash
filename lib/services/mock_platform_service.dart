@@ -116,6 +116,25 @@ class MockPlatformService implements PlatformService {
   @override
   bool hasUsageAccess() => usageAccess;
 
+  bool islandBackOn = true;
+  int backs = 0;
+
+  @override
+  bool hasIslandBack() => islandBackOn;
+
+  @override
+  Future<bool> openAccessibilitySettings() async {
+    systemPages.add('accessibility');
+    return true;
+  }
+
+  @override
+  Future<bool> islandBack() async {
+    if (!islandBackOn) return false;
+    backs++;
+    return true;
+  }
+
   /// Plays the head unit's command service refusing every grant, so a test
   /// reaches Android's own pages.
   bool grantsRefused = false;
@@ -134,6 +153,8 @@ class MockPlatformService implements PlatformService {
         usageAccess = true;
       case 'home':
         defaultHome = true;
+      case 'back':
+        islandBackOn = true;
     }
     return true;
   }

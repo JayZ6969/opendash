@@ -10,6 +10,14 @@ abstract final class PrefsKeys {
   /// `accessDeclined.<name>`: an optional one the rider left off.
   static const accessWelcomed = 'accessWelcomed';
   static const accessDeclined = 'accessDeclined';
+
+  /// The apps opened from Apps that the island offers, newest first, comma
+  /// separated catalog ids.
+  static const islandRecentApps = 'island.recentApps';
+
+  /// The rider has opened the island's panel once: its "Tap for more" hint
+  /// is not shown again.
+  static const islandOpened = 'island.opened';
   static const brightness = 'brightness';
 
   /// Auto brightness: the rider's usual level by day and by night.

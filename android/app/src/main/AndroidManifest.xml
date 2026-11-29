@@ -85,6 +85,18 @@
             </intent-filter>
         </service>
         <!-- The answer of Android's installer to an update of OpenDash itself. -->
+        <service
+            android:name=".IslandBackService"
+            android:exported="true"
+            android:label="OpenDash: Back button on the island"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_back_service" />
+        </service>
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
         <receiver android:name=".PackageReplacedReceiver" android:exported="true">
             <intent-filter>
@@ -128,6 +140,9 @@
         <package android:name="com.duckduckgo.mobile.android" />
         <package android:name="app.organicmaps.web" />
         <package android:name="org.schabi.newpipe" />
+        <package android:name="com.brave.browser" />
+        <package android:name="org.breezyweather" />
+        <package android:name="org.localsend.localsend_app" />
         <package android:name="me.zhanghai.android.files" />
         <package android:name="com.termux" />
         <!-- OTA Shield: its status service is bound by name (Android 11+). -->

@@ -159,6 +159,8 @@ interface PlatformReadsApi {
   fun canInstallApks(): Boolean
   fun canDrawOverlays(): Boolean
   fun hasNotificationAccess(): Boolean
+  /** OpenDash's accessibility service (the island's Back) is connected. */
+  fun hasIslandBack(): Boolean
   fun isInstalled(packageName: String): Boolean
   fun isDefaultHome(): Boolean
   fun externalFilesDir(): String?
@@ -335,6 +337,16 @@ class PlatformReadsApiRegistrar private constructor(private val engineKey: Long)
     val pigeonVar_api = this.api ?: throw PlatformReadsError("unregistered-instance", "PlatformReadsApi has not been registered.")
     try {
       return pigeonVar_api.hasNotificationAccess()
+    } catch (e: PlatformReadsError) {
+      throw PlatformReadsError(e.code, e.message, PlatformReadsPigeonInteropCodec.encodeOrNull(e.details)).apply {
+        stackTrace = e.stackTrace
+      }
+    }
+  }
+  fun hasIslandBack(): Boolean {
+    val pigeonVar_api = this.api ?: throw PlatformReadsError("unregistered-instance", "PlatformReadsApi has not been registered.")
+    try {
+      return pigeonVar_api.hasIslandBack()
     } catch (e: PlatformReadsError) {
       throw PlatformReadsError(e.code, e.message, PlatformReadsPigeonInteropCodec.encodeOrNull(e.details)).apply {
         stackTrace = e.stackTrace

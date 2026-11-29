@@ -12,6 +12,7 @@ import '../providers/vehicle_provider.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
+import '../services/prefs_service.dart';
 import '../theme/colors.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
@@ -134,6 +135,10 @@ class DashIsland extends Notifier<IslandModel?> {
   static const confirmWithin = Duration(seconds: 1);
   static const keepAliveEvery = Duration(seconds: 1);
 
+  /// Apps on the open panel's bottom row, beside the way back and Back: at
+  /// three each button is still about 112 px wide on the 680 px panel.
+  static const appsShown = 3;
+
   late IslandBridge _bridge;
   int _seq = 0;
   int _shownSeq = -1;
@@ -149,6 +154,11 @@ class DashIsland extends Notifier<IslandModel?> {
   int? _volume;
   Timer? _volumeTimer;
   Set<AlertKey> _seen = {};
+
+  /// The rider has opened the panel at least once (kept in prefs): until
+  /// then a parked island says it opens.
+  bool? _opened;
+  bool get _openedOnce => _opened ??= PrefsService.getBool(PrefsKeys.islandOpened, false);
 
   @override
   IslandModel? build() {
@@ -595,7 +605,14 @@ class DashIsland extends Notifier<IslandModel?> {
                   ? {'text': 'Volume', 'bar': _volume! / 100}
                   : v.hillHoldActive
                       ? {'text': 'Hill hold'}
-                      : null,
+                      // Nothing on the closed island said it opens. Told
+                      // until the rider has opened it once, and never on
+                      // the move.
+                      : !moving && !_openedOnce
+                          ? {'text': 'Tap for more'}
+                          : null,
+      // A small handle on the closed island: a tap on the row opens it.
+      'opens': live && !_expanded && attention == null,
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
@@ -611,21 +628,46 @@ class DashIsland extends Notifier<IslandModel?> {
         {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
         if (!moving) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': v.trunkStateKnown && !v.trunkOpen},
       ],
-      // The app itself comes first when another screen is over it. From
-      // CarPlay's own setup the rider went into an Android settings page
-      // and the island, still up, offered OpenDash and Android
-      // Auto but no way back to CarPlay. With usage access that is known;
-      // without it, a projection app's entry is always there.
+      // Android's Back for the app in front: the head unit has no button
+      // for it. Stopped only, as the apps are, and only with OpenDash's
+      // accessibility service on (Access.back).
+      'navBack': !moving && _backReady(),
       'apps': [
-        if (!moving) ...[
-          if (_front == null ? app.projection : _elsewhere(app)) {'id': app.id, 'label': app.name},
-          for (final other in appCatalog)
-            if (other.projection && other.id != app.id && (ref.read(appManagerProvider)[other.id]?.present ?? false))
-              {'id': other.id, 'label': other.name},
-        ],
+        for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
     };
     return IslandModel(++_seq, content);
+  }
+
+  bool _backReady() {
+    try {
+      return ref.read(platformServiceProvider).hasIslandBack();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The apps the open panel offers, stopped only. The app itself comes
+  /// first when another screen is over it: from CarPlay's own setup the
+  /// rider went into an Android settings page and the island, still up,
+  /// offered OpenDash and Android Auto but no way back to CarPlay. With
+  /// usage access that is known; without it, a projection app's entry is
+  /// always there. Then the apps last opened from Apps (riders asked to
+  /// switch apps from the island), then the installed projection apps.
+  List<CatalogApp> _switchable(CatalogApp app) {
+    if (ref.read(ridingLockoutProvider)) return const [];
+    final status = ref.read(appManagerProvider);
+    final list = <CatalogApp>[if (_front == null ? app.projection : _elsewhere(app)) app];
+    final candidates = [
+      for (final id in ref.read(appManagerProvider.notifier).recent) ...appCatalog.where((a) => a.id == id),
+      ...appCatalog.where((a) => a.projection),
+    ];
+    for (final a in candidates) {
+      if (list.length >= appsShown) break;
+      if (a.id == app.id || list.contains(a) || !islandSwitchable(a) || !(status[a.id]?.present ?? false)) continue;
+      list.add(a);
+    }
+    return list;
   }
 
   Map<String, Object?>? _attention(VehicleData v) {
@@ -815,6 +857,12 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'back':
         uiTap('island-back');
         apps.returnFromIsland();
+      // The panel stays open: going back is often more than one page.
+      case 'navBack' when model.content['navBack'] == true && !ref.read(ridingLockoutProvider):
+        uiTap('island-android-back');
+        ref.read(platformServiceProvider).islandBack().then((ok) {
+          if (!ok) logEvent('island', 'android_back_failed', const {});
+        }).catchError((Object _) {});
       case 'att' when kind == 'auto_park_lock':
         uiTap('island-back', {'from': kind});
         apps.returnFromIsland();
@@ -834,9 +882,10 @@ class DashIsland extends Notifier<IslandModel?> {
         uiTap('island-call-reject');
         vehicle.rejectCall();
       default:
-        if (id.startsWith('app:') && !ref.read(ridingLockoutProvider)) {
-          final current = ref.read(outsideAppProvider)?.id;
-          final target = appCatalog.where((a) => a.id == id.substring(4) && (a.projection || a.id == current)).firstOrNull;
+        final current = ref.read(outsideAppProvider);
+        if (id.startsWith('app:') && current != null) {
+          // Only what the panel offers now: never on the move.
+          final target = _switchable(current).where((a) => a.id == id.substring(4)).firstOrNull;
           if (target == null) return;
           uiTap('island-app', {'id': target.id});
           _expanded = false;
@@ -847,6 +896,10 @@ class DashIsland extends Notifier<IslandModel?> {
 
   void _setExpanded(bool on, String cause) {
     _expanded = on;
+    if (on && !_openedOnce) {
+      _opened = true;
+      PrefsService.setBool(PrefsKeys.islandOpened, true);
+    }
     _collapse?.cancel();
     if (on) _armCollapse();
     _sync(cause);

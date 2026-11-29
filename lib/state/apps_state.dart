@@ -142,7 +142,27 @@ final appManagerProvider =
       AppManagerNotifier.new,
     );
 
+/// An app the island may offer and open over another app: one installed
+/// from Apps without the passcode, whose prompt would be on OpenDash's
+/// screen behind the app. Not Android's own screens or the stock dashboard.
+bool islandSwitchable(CatalogApp app) => app.downloadable && !app.passcode;
+
 class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
+  static const recentKept = 6;
+  List<String>? _recent;
+
+  /// The [islandSwitchable] apps opened from here, newest first.
+  List<String> get recent => _recent ??= [
+        for (final id in PrefsService.getString(PrefsKeys.islandRecentApps, '').split(','))
+          if (id.isNotEmpty) id,
+      ];
+
+  void _noteRecent(CatalogApp app) {
+    if (!islandSwitchable(app)) return;
+    _recent = [app.id, ...recent.where((id) => id != app.id)].take(recentKept).toList();
+    PrefsService.setString(PrefsKeys.islandRecentApps, _recent!.join(','));
+  }
+
   @override
   Map<String, AppStatus> build() {
     ref.onDispose(() => _recheck?.cancel());
@@ -1252,6 +1272,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       return;
     }
     _outside = app;
+    _noteRecent(app);
     ref.read(projectionResumeProvider.notifier).clear();
     logEvent('apps', 'opened', {
       'id': app.id,

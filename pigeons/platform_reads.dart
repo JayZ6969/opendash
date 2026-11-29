@@ -30,6 +30,9 @@ abstract class PlatformReadsApi {
   bool canInstallApks();
   bool canDrawOverlays();
   bool hasNotificationAccess();
+
+  /// OpenDash's accessibility service (the island's Back) is connected.
+  bool hasIslandBack();
   bool isInstalled(String packageName);
   bool isDefaultHome();
   String? externalFilesDir();

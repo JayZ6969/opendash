@@ -102,6 +102,8 @@ class PlatformPlugin private constructor(
             "openWifiPanel" ->
                 if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            "openAccessibilitySettings" -> openInOurTask(result, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "islandBack" -> result.success(IslandBackService.back())
             "requestWifiNameAccess" -> (activity as? MainActivity)?.requestWifiNameAccess { result.success(it) } ?: result.success(false)
             "dismissWifiNameAccess" -> {
                 (activity as? MainActivity)?.dismissWifiNameAccess()
@@ -330,6 +332,8 @@ class PlatformPlugin private constructor(
     override fun hasNotificationAccess(): Boolean =
         Settings.Secure.getString(activity.contentResolver, "enabled_notification_listeners")
             .orEmpty().split(":").any { it.startsWith(activity.packageName + "/") }
+
+    override fun hasIslandBack(): Boolean = IslandBackService.connected
 
     override fun downloadProgress(filename: String): Long = progress[filename]?.get() ?: 0L
 

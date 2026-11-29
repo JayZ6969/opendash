@@ -869,6 +869,34 @@ extension PlatformReadsApiRegistrar$$Methods on PlatformReadsApiRegistrar {
     ).boolean;
   }
 
+  static final _id_hasIslandBack = PlatformReadsApiRegistrar._class
+      .instanceMethodId(r'hasIslandBack', r'()Z');
+
+  static final _hasIslandBack =
+      jni$_.ProtectedJniExtensions.lookup<
+            jni$_.NativeFunction<
+              jni$_.JniResult Function(
+                jni$_.Pointer<jni$_.Void>,
+                jni$_.JMethodIDPtr,
+              )
+            >
+          >('globalEnv_CallBooleanMethod')
+          .asFunction<
+            jni$_.JniResult Function(
+              jni$_.Pointer<jni$_.Void>,
+              jni$_.JMethodIDPtr,
+            )
+          >();
+
+  /// from: `public fun hasIslandBack(): kotlin.Boolean`
+  core$_.bool hasIslandBack() {
+    final _$$selfRef = reference;
+    return _hasIslandBack(
+      _$$selfRef.nonNullPointer,
+      _id_hasIslandBack.pointer,
+    ).boolean;
+  }
+
   static final _id_isInstalled = PlatformReadsApiRegistrar._class
       .instanceMethodId(r'isInstalled', r'(Ljava/lang/String;)Z');
 

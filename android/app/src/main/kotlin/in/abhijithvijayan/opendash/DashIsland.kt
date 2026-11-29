@@ -702,6 +702,14 @@ object DashIsland {
                     boot(canvas, right + 20f, mid, warning)
                 }
             }
+            // A handle on the edge the panel opens from: the closed island
+            // gave no sign that a tap opens it.
+            if (bool("opens") && !stale && model["state"] == "collapsed") {
+                fill.color = alpha(bone, 0.28f)
+                val hy = if (snap[0] == 'b') y0 + 5f else y0 + ROW - 9f
+                tmp.set(x0 + w / 2 - 18f, hy, x0 + w / 2 + 18f, hy + 4f)
+                canvas.drawRoundRect(tmp, 2f, 2f, fill)
+            }
             val note = if (stale) "OpenDash not responding" else str("note")
             if (note.isNotEmpty()) {
                 val strong = stale || bool("noteStrong")
@@ -832,10 +840,32 @@ object DashIsland {
             }
 
             val apps = (model["apps"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
-            val weights = 1.3f + apps.size
-            val unit = (inner - gap * apps.size) / weights
+            val navBack = bool("navBack")
+            val extra = apps.size + if (navBack) 1 else 0
+            val weights = 1.3f + extra
+            val unit = (inner - gap * extra) / weights
             var x = x0 + 18f
             val top = y0 + 130f
+            // Android's Back, for the page in the app: a curved arrow, so it
+            // does not read as the way back to OpenDash beside it.
+            if (navBack) {
+                tmp.set(x, top, x + unit, top + 72f)
+                fill.color = alpha(bone, 0.09f)
+                canvas.drawRoundRect(tmp, 20f, 20f, fill)
+                stroke.strokeWidth = 1f
+                stroke.color = hair
+                canvas.drawRoundRect(tmp, 20f, 20f, stroke)
+                text.typeface = label
+                text.textSize = 22f
+                text.color = bone
+                val word = "Back"
+                val glyph = 22f
+                val left = tmp.centerX() - (glyph + 8f + text.measureText(word)) / 2
+                undo(canvas, left + glyph / 2, tmp.centerY(), glyph, bone)
+                canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)
+                hits.add(RectF(tmp) to "navBack")
+                x += unit + gap
+            }
             tmp.set(x, top, x + unit * 1.3f, top + 72f)
             fill.color = bone
             canvas.drawRoundRect(tmp, 20f, 20f, fill)
@@ -858,6 +888,25 @@ object DashIsland {
                 hits.add(RectF(tmp) to "app:${app["id"]}")
                 x += unit + gap
             }
+        }
+
+        /// A back arrow that turns over: Back inside the app.
+        private fun undo(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+            val r = size * 0.36f
+            stroke.color = color
+            stroke.strokeWidth = size * 0.11f
+            stroke.strokeCap = Paint.Cap.ROUND
+            stroke.strokeJoin = Paint.Join.ROUND
+            path.rewind()
+            path.moveTo(cx - r, cy - r * 0.6f)
+            path.lineTo(cx + r * 0.2f, cy - r * 0.6f)
+            path.arcTo(RectF(cx - r * 0.4f, cy - r * 0.6f, cx + r * 1.2f, cy + r), -90f, 180f)
+            path.lineTo(cx - r * 0.6f, cy + r)
+            path.moveTo(cx - r * 0.35f, cy - r * 1.05f)
+            path.lineTo(cx - r, cy - r * 0.6f)
+            path.lineTo(cx - r * 0.35f, cy - r * 0.15f)
+            canvas.drawPath(path, stroke)
+            stroke.strokeCap = Paint.Cap.BUTT
         }
 
         private fun arrow(canvas: Canvas, cx: Float, cy: Float, left: Boolean, color: Int) {

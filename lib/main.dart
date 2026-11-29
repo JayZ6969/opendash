@@ -30,6 +30,7 @@ import 'screens/settings/settings_screen.dart';
 import 'screens/settings/settings_look.dart';
 import 'screens/sleep/sleep_screen.dart';
 import 'state/passcode_gate.dart';
+import 'state/prompt_surface.dart';
 import 'state/riding_lockout.dart';
 import 'services/frame_stats.dart';
 import 'services/analytics_health.dart';
@@ -259,6 +260,9 @@ Future<void> _startAnalytics() async {
       _foreground = true;
       _aidlVehicle()?.onLifecycleResume();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecycleResume();
+      // The mock has no HHMIS link to say it: without this the island never
+      // came up in a mock build on an emulator.
+      if (!useAidlVehicle) _currentContainer?.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
       // Back from the system installer or the "Install unknown apps" screen.
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
@@ -267,6 +271,7 @@ Future<void> _startAnalytics() async {
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecyclePause();
+      if (!useAidlVehicle) _currentContainer?.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
     },
     onDetach: () {
       _heartbeat?.stop();
