@@ -187,21 +187,25 @@ class MockPlatformService implements PlatformService {
   /// GitHub cannot be reached.
   bool releasesUnreachable = false;
 
+  /// A project's whole release list, newest first, where a test needs more
+  /// than one release (a beta above the stable one); wins over [latest].
+  final releaseLists = <String, List<Release>>{};
+
   /// Unless a test says otherwise, the newest release is the one that is
   /// installed (or "mock" when nothing is), so nothing looks out of date.
   @override
-  Future<({String version, String asset})?> latestRelease(
+  Future<List<Release>?> appReleases(
     String url, {
     String asset = '',
+    int count = 15,
   }) async {
     if (releasesUnreachable) return null;
+    final list = releaseLists[url];
+    if (list != null) return list.take(count).toList();
     final set = latest[url];
-    if (set != null) return set;
     final app = appCatalog.where((a) => a.releaseUrl == url).firstOrNull;
-    return (
-      version: installedInfos[app?.package]?.versionName ?? 'mock',
-      asset: 'mock.apk',
-    );
+    final version = set?.version ?? installedInfos[app?.package]?.versionName ?? 'mock';
+    return [Release(version: version, title: version, prerelease: app?.previews ?? false, asset: set?.asset ?? 'mock.apk')];
   }
 
   /// Unless a test says otherwise, a catalog app's download is that app,

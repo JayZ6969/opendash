@@ -18,7 +18,7 @@ void main() {
     final platform = DevicePlatformService();
     expect(platform.isInstalled('a.b'), isFalse);
     expect(await platform.apkInfo('/x.apk'), isNull);
-    expect(await platform.latestRelease('https://github.com/a/b/releases'), isNull);
+    expect(await platform.appReleases('https://github.com/a/b/releases'), isNull);
     expect(await platform.downloadFile('https://github.com/a/b/releases', 'x.apk'), isNull);
     expect(await platform.networkCheck(), isEmpty);
     expect(platform.deviceInfo(), isEmpty);

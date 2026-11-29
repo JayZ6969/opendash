@@ -76,6 +76,7 @@ class _AppIconPainter extends CustomPainter {
         }
         canvas.drawCircle(c, w * 0.26, stroke);
         canvas.drawCircle(c, w * 0.09, stroke);
+      case 'brave':
       case 'browser':
         // A globe: outline, equator and one meridian.
         final c = Offset(w * 0.5, h * 0.5);

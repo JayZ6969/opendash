@@ -238,7 +238,12 @@ class PlatformPlugin private constructor(
             "otaShieldStatus" -> OtaShield.status(activity, result, call.arguments as? Boolean ?: true)
             "otaShieldActivate" -> OtaShield.activate(activity, result)
             "otaShieldDisableFailsafe" -> OtaShield.disableFailsafe(activity, result)
-            "latestRelease" -> latestRelease(call.argument<String>("url")!!, call.argument<String>("asset").orEmpty(), result)
+            "appReleases" -> appReleases(
+                call.argument<String>("url")!!,
+                call.argument<String>("asset").orEmpty(),
+                call.argument<Int>("count") ?: 15,
+                result,
+            )
             "externalFilesDir" -> result.success(externalFilesDir())
             "deviceInfo" -> result.success(deviceInfo())
             "analyticsReady" -> {
@@ -753,51 +758,37 @@ class PlatformPlugin private constructor(
         )
     }
 
-    /// The newest release of a GitHub project and the APK in it that the
-    /// catalog would download: `{version, asset}`, or null when there is
-    /// none or GitHub cannot be reached. Never downloads anything.
-    private fun latestRelease(url: String, asset: String, result: MethodChannel.Result) {
+    /// The newest [count] releases of a project, newest first, drafts left
+    /// out: `{version, title, prerelease, asset}`, where `asset` is the APK
+    /// [downloadFile] would fetch from it (null when it has none). Which of
+    /// them is offered (the stable channel, a title, an APK) is decided in
+    /// Dart (`CatalogApp.offered`). Null when GitHub cannot be reached. Never
+    /// downloads anything.
+    private fun appReleases(url: String, asset: String, count: Int, result: MethodChannel.Result) {
         Thread {
-            val found: Map<String, Any?>? = try {
+            val listed: List<Map<String, Any?>>? = try {
                 val api = releasesApi(url)
                 if (api == null) {
-                    null
+                    emptyList()
                 } else {
-                    newestWithApk(api, asset)?.let { (release, name) ->
-                        val version = release.optString("tag_name").trimStart('v', 'V', '.')
-                        apkAsset(release, asset)?.let { found[Triple(url, version, asset)] = it }
-                        mapOf("version" to version, "asset" to name)
+                    val all = JSONArray(githubJson(page(api, count)) ?: "[]")
+                    (0 until all.length()).map { all.getJSONObject(it) }.filter { !it.optBoolean("draft") }.map { r ->
+                        val version = r.optString("tag_name").trimStart('v', 'V', '.')
+                        apkAsset(r, asset)?.let { found[Triple(url, version, asset)] = it }
+                        mapOf(
+                            "version" to version,
+                            "title" to r.optString("name"),
+                            "prerelease" to r.optBoolean("prerelease"),
+                            "asset" to assetName(r, asset),
+                        )
                     }
                 }
             } catch (e: Exception) {
                 Analytics.log("platform", "latest_release", mapOf("ok" to false, "error" to e.toString()))
                 null
             }
-            activity.runOnUiThread { result.success(found) }
+            activity.runOnUiThread { result.success(listed) }
         }.start()
-    }
-
-    /// The newest release that actually carries the APK asked for. A
-    /// project's newest release sometimes has none (notes only, a source
-    /// tag, assets still uploading), so the search goes back through the
-    /// recent ones: the one GitHub calls latest first, then the other full
-    /// releases newest first, then pre-releases (all some projects publish).
-    private fun newestWithApk(api: String, asset: String): Pair<JSONObject, String>? {
-        val latest = githubJson("$api/latest")?.let { JSONObject(it) }
-        latest?.let { r -> assetName(r, asset)?.let { return r to it } }
-        val all = JSONArray(githubJson(page(api, 15)) ?: "[]")
-        val recent = (0 until all.length()).map { all.getJSONObject(it) }
-            .filter { !it.optBoolean("draft") && it.optString("tag_name") != latest?.optString("tag_name") }
-        var passed = if (latest == null) 0 else 1
-        for (r in recent.filter { !it.optBoolean("prerelease") } + recent.filter { it.optBoolean("prerelease") }) {
-            val name = assetName(r, asset)
-            if (name != null) {
-                if (passed > 0) Analytics.log("platform", "latest_release", mapOf("ok" to true, "passed_over" to passed))
-                return r to name
-            }
-            passed++
-        }
-        return null
     }
 
     /// What each network the head unit is on can reach of GitHub, a stage at

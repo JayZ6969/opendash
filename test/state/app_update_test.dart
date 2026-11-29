@@ -137,6 +137,27 @@ void main() {
       expect(AppManagerNotifier.sameVersion('v4.0.0-rc1', '4.0.0-beta2'), isFalse);
       expect(AppManagerNotifier.sameVersion('1.7.5', '1.7.5'), isTrue);
     });
+
+    test('only a newer release is an update: an older one would be a downgrade Android refuses', () {
+      expect(AppManagerNotifier.isNewer('5.310.0', '5.303.0'), isTrue);
+      expect(AppManagerNotifier.isNewer('5.303.0', '5.310.0'), isFalse);
+      expect(AppManagerNotifier.isNewer('4.0.0', '4.1.0-beta2'), isFalse,
+          reason: 'a rider on the beta, from before betas were left out, is not offered the older release');
+      expect(AppManagerNotifier.isNewer('4.1.0', '4.1.0-beta2'), isTrue);
+      expect(AppManagerNotifier.isNewer('1.100.59', '1.100.59'), isFalse);
+      expect(AppManagerNotifier.isNewer('2026.11.11-39-android', '2026.11.11-39-Web'), isFalse);
+      expect(AppManagerNotifier.isNewer('2026.11.11-39-android', '2026.09.29-32-Web'), isTrue);
+      expect(AppManagerNotifier.isNewer('0.2.22', '0.2.9'), isTrue, reason: 'numbers, not text');
+    });
+
+    test('a release older than what is installed is not offered', () {
+      apps((async, c, platform) {
+        offer(platform, '5.300.0');
+        refresh(async, c);
+        expect(c.read(appManagerProvider)[browser.id], AppStatus.installed);
+        expect(logged('update_check').single['available'], isFalse);
+      });
+    });
   });
 
   group('a build per processor type', () {

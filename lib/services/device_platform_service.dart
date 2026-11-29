@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'analytics_logger.dart';
 import 'platform_reads.g.dart';
+import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'platform_service.dart';
 
@@ -159,19 +160,27 @@ class DevicePlatformService implements PlatformService {
       _invoke<bool>('cancelDownload', filename);
 
   @override
-  Future<({String version, String asset})?> latestRelease(
+  Future<List<Release>?> appReleases(
     String url, {
     String asset = '',
+    int count = 15,
   }) async {
-    final m = await _invoke<Map<Object?, Object?>>('latestRelease', {
+    final list = await _invoke<List<Object?>>('appReleases', {
       'url': url,
       'asset': asset,
+      'count': count,
     });
-    final version = m?['version'] as String?;
-    final name = m?['asset'] as String?;
-    return version == null || name == null
+    return list == null
         ? null
-        : (version: version, asset: name);
+        : [
+            for (final r in list.cast<Map<Object?, Object?>>())
+              Release(
+                version: r['version'] as String? ?? '',
+                title: r['title'] as String? ?? '',
+                prerelease: r['prerelease'] == true,
+                asset: r['asset'] as String?,
+              ),
+          ];
   }
 
   @override

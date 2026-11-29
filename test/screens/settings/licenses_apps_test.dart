@@ -8,6 +8,7 @@ void main() {
     expect(listed.map((e) => e.$1), [
       'Headunit Revived (from Apps)',
       'DiPlay (from Apps)',
+      'Brave (from Apps)',
       'DuckDuckGo (from Apps)',
       'Organic Maps (from Apps)',
       'NewPipe (from Apps)',

@@ -831,8 +831,7 @@ class _FailDownloadPlatform extends MockPlatformService {
 
 class _SilentGitHubPlatform extends MockPlatformService {
   @override
-  Future<({String version, String asset})?> latestRelease(String url, {String asset = ''}) =>
-      Completer<({String version, String asset})?>().future;
+  Future<List<Release>?> appReleases(String url, {String asset = '', int count = 15}) => Completer<List<Release>?>().future;
 }
 
 class _FailInstallPlatform extends MockPlatformService {
