@@ -137,6 +137,7 @@ String hintFor(HostChange c, HostChoices h) => switch (c) {
           StripEdge.top => 'Status bar: back along the top edge.',
         },
       HostChange.quickControls => switch (h.quickControls) {
+          QuickControlsPull.topPull when h.shade != null => 'Quick controls, Wi-Fi, Bluetooth and Updates: pull down from the top bar.',
           QuickControlsPull.topPull => 'Quick controls: pull down from the top bar.',
           QuickControlsPull.topRightPull => 'Quick controls: pull down from the right half of the top bar.',
           QuickControlsPull.rightEdge => 'Quick controls: swipe in from the right edge, or tap its handle.',

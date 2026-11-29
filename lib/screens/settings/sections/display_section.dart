@@ -44,9 +44,7 @@ class DisplaySection extends ConsumerWidget {
           // With a working sensor there is nothing more to set: what it is
           // doing is the caption. It used to follow the caption as a second
           // grey line 16 px lower, two sentences that read as one broken one.
-          caption: autoBrightnessOn && sensorDrives
-              ? "Following this scooter's light sensor. Now $brightness%."
-              : RidingFeature.autoBrightness.caption,
+          caption: autoBrightnessCaption(on: autoBrightnessOn, sensor: sensorDrives, level: brightness),
           value: autoBrightnessOn,
           onChanged: (on) => ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, on),
         ),

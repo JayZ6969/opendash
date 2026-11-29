@@ -125,6 +125,44 @@ void main() {
       expect(hintFor(HostChange.quickControls, const HostChoices(quickControls: QuickControlsPull.topRightPull)), contains('right'));
     });
 
+    // A shade is what a pull from anywhere on the strip drops; the edge
+    // panel and the top-right panel have no room for its cards.
+    test('a shade of cards goes with a pull from the top only', () {
+      const shade = ShadeStyle();
+      expect(const HostChoices(quickControls: QuickControlsPull.topPull, telltales: TelltaleAnchor.inStatus, shade: shade).validate(), isEmpty);
+      const refusal = 'a quick shade drops from a pull down anywhere on the top strip';
+      expect(const HostChoices(shade: shade).validate(), [refusal]);
+      expect(const HostChoices(quickControls: QuickControlsPull.topRightPull, shade: shade).validate(), [refusal]);
+    });
+
+    test('a volume meter needs a place on the dashboard, under the strip and on the glass', () {
+      expect(const HostChoices(volume: VolumeLook()).validate(), isEmpty);
+      expect(const HostChoices(volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172))).validate(), isEmpty);
+      expect(const HostChoices(volume: VolumeLook(style: VolumeStyle.meter)).validate(), ['a volume meter needs its place on the dashboard']);
+      for (final at in const [Offset(676, 20), Offset(1200, 172), Offset(676, 600), Offset(-4, 172)]) {
+        expect(HostChoices(volume: VolumeLook(style: VolumeStyle.meter, at: at)).validate(),
+            ['the volume meter must lie on the dashboard, under the status strip'],
+            reason: '$at');
+      }
+    });
+
+    test('a shade where there was a band counts as moved quick controls; the volume look does not', () {
+      const band = HostChoices(quickControls: QuickControlsPull.topPull, telltales: TelltaleAnchor.inStatus);
+      const shade = HostChoices(quickControls: QuickControlsPull.topPull, telltales: TelltaleAnchor.inStatus, shade: ShadeStyle());
+      expect(shade.changesFrom(band), [HostChange.quickControls]);
+      expect(const HostChoices(volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172))).changesFrom(const HostChoices()), isEmpty);
+      expect(hintFor(HostChange.quickControls, shade), contains('Wi-Fi'));
+      expect(hintFor(HostChange.quickControls, band), isNot(contains('Wi-Fi')));
+    });
+
+    test('Classic keeps its edge panel and its popup; Apex chooses the shade and the meter', () {
+      expect(classicTheme.host.shade, isNull);
+      expect(classicTheme.host.volume.style, VolumeStyle.popup);
+      final apex = themeById('apex').host;
+      expect(apex.shade, isNotNull);
+      expect(apex.volume.style, VolumeStyle.meter);
+    });
+
     test('the test themes are valid', () {
       for (final t in hostTestThemes) {
         expect(t.host.validate(), isEmpty, reason: t.id);

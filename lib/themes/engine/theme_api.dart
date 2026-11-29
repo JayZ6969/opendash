@@ -143,6 +143,8 @@ class HostChoices {
     this.nav = NavPlacement.bar,
     this.lock = const LockStyle(),
     this.settings = const SettingsStyle(),
+    this.shade,
+    this.volume = const VolumeLook(),
   });
 
   final StripEdge statusStrip;
@@ -152,6 +154,11 @@ class HostChoices {
   final NavPlacement nav;
   final LockStyle lock;
   final SettingsStyle settings;
+
+  /// What a pull from the top drops: null, core's quick keys as one band;
+  /// a [ShadeStyle], core's quick shade.
+  final ShadeStyle? shade;
+  final VolumeLook volume;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
@@ -168,12 +175,14 @@ class HostChoices {
           'quick controls pulled from the top need the status strip at the top',
         if (statusStrip == StripEdge.bottom && telltales == TelltaleAnchor.inStatus)
           'tell-tales in a bottom strip would sit at the edge furthest from the road',
+        if (shade != null && quickControls != QuickControlsPull.topPull) 'a quick shade drops from a pull down anywhere on the top strip',
+        ...volume._validate(),
       ];
 
   /// What a rider who knew [before] has to find again: the entries that moved.
   List<HostChange> changesFrom(HostChoices before) => [
         if (statusStrip != before.statusStrip) HostChange.statusStrip,
-        if (quickControls != before.quickControls) HostChange.quickControls,
+        if (quickControls != before.quickControls || (shade == null) != (before.shade == null)) HostChange.quickControls,
         if (!setEquals(appsEntry, before.appsEntry)) HostChange.appsEntry,
         if (nav != before.nav) HostChange.nav,
       ];
@@ -235,6 +244,63 @@ enum NavPlacement {
   /// The cluster draws the turn from the nav readout and places core's
   /// close key.
   cluster,
+}
+
+/// Core's quick shade, for a pull from the top (`QuickControlsPull.topPull`).
+/// At a stop: the clock and date, core's quick keys (hazard, beam, restart),
+/// cards into Wi-Fi, Bluetooth, Updates, Apps and Settings, and brightness
+/// with Auto. On the move: a strip of only what the ride allows (hazard,
+/// beam, a brightness step), clear of the middle of the screen. Keys, cards,
+/// gates and logging are core's; the theme sets the corners, the type and
+/// which of the palette's roles is the accent.
+class ShadeStyle {
+  const ShadeStyle({this.radius = 16, this.fontFamily, this.accent});
+  final double radius;
+
+  /// A bundled family for labels and the clock; null keeps Archivo.
+  final String? fontFamily;
+
+  /// The shade's edge, a connected card's mark, the brightness track; null
+  /// keeps the live accent (the drive mode's).
+  final PaletteRole? accent;
+}
+
+enum VolumeStyle {
+  /// Core's slider over the now-playing bar.
+  popup,
+
+  /// An upright meter of ten segments at [VolumeLook.at] on the dashboard,
+  /// the level above it. A tap or drag on it sets the level.
+  meter,
+}
+
+/// How core's volume overlay looks on the dashboard. Everywhere else (a
+/// full-screen page, the charging screen) it is core's popup. Its rules
+/// are core's: shown only to look at on the move, gone at a lock.
+class VolumeLook {
+  const VolumeLook({this.style = VolumeStyle.popup, this.at, this.fontFamily, this.accent});
+  final VolumeStyle style;
+
+  /// The meter's top-left in design pixels.
+  final Offset? at;
+
+  /// A bundled family for the level; null keeps Archivo.
+  final String? fontFamily;
+
+  /// The meter's edge and lit segments; null keeps the live accent.
+  final PaletteRole? accent;
+
+  static const meterSize = Size(120, 196);
+
+  List<String> _validate() {
+    if (style != VolumeStyle.meter) return const [];
+    final at = this.at;
+    if (at == null) return const ['a volume meter needs its place on the dashboard'];
+    final r = at & meterSize;
+    return [
+      if (r.left < 0 || r.right > 1280 || r.top < 72 || r.bottom > 768) 'the volume meter must lie on the dashboard, under the status strip',
+    ];
+  }
 }
 
 enum KeyShape { round, square }
@@ -462,6 +528,10 @@ abstract class ClusterKit {
   /// [child] opens core's charge-limit popup, only on a charger that stops
   /// at the limit ([ChargingView.limit] not null).
   Widget chargeLimitKey(Widget child);
+
+  /// [child] opens core's volume overlay at a stop (refused on the move and
+  /// while locked, as everywhere).
+  Widget volumeKey(Widget child);
 }
 
 /// What a lock face gets from core.

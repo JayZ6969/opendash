@@ -6,7 +6,11 @@ import '../../providers/mock_provider.dart';
 import '../../state/media_state.dart';
 import '../../state/overlay_state.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/screen_state.dart';
 import '../../state/strip_edge.dart';
+import '../../state/active_theme.dart';
+import '../../state/theme_state.dart';
+import '../../themes/engine/theme_api.dart' show PaletteRole, VolumeStyle, VolumeLook;
 import '../status_bar/status_bar.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -36,6 +40,11 @@ class VolumeOverlay extends ConsumerWidget {
     // bar for it to sit on, and in the corner it looked lost: there it is
     // centred at the bottom.
     final onPage = ref.watch(overlayTitleProvider) != null;
+    // A theme's meter, on its dashboard only: a page and the charging
+    // screen keep the popup.
+    final look = ref.watch(activeSkinProvider.select((t) => t.host.volume));
+    final dashboard = ref.watch(screenStateProvider.select((s) => s == ScreenState.parked || s == ScreenState.ready || s == ScreenState.riding));
+    final meterAt = look.style == VolumeStyle.meter && dashboard && !onPage ? look.at : null;
 
     return Stack(
       children: [
@@ -43,6 +52,20 @@ class VolumeOverlay extends ConsumerWidget {
           Positioned.fill(
             child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: notifier.dismiss),
           ),
+        if (meterAt != null)
+          Positioned(
+            left: meterAt.dx,
+            top: meterAt.dy,
+            child: AnimatedOpacity(
+              opacity: open ? 1 : 0,
+              duration: DashMotion.fast,
+              child: IgnorePointer(
+                ignoring: !open || moving,
+                child: VolumeMeter(volume: volume, fontFamily: look.fontFamily, accent: look.accent, onLevel: notifier.setLevel),
+              ),
+            ),
+          )
+        else
         // Over the now-playing bar's title, beside its transport controls:
         // the bar turns into the volume for a few seconds, where the finger
         // that opened it (the album tile) already is. A popup of its own
@@ -104,6 +127,76 @@ class VolumeOverlay extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The volume as an upright meter: ten segments, the level above them, the
+/// speaker below. A tap or a drag on the segments sets the level, the top
+/// being 100. Ported from hrishiuttekar's Apex theme (MIT), in the
+/// palette's colours: the lit segments take the theme's accent role, else
+/// the live accent.
+class VolumeMeter extends ConsumerWidget {
+  const VolumeMeter({super.key, required this.volume, required this.onLevel, this.fontFamily, this.accent});
+  final int volume;
+  final ValueChanged<int> onLevel;
+  final String? fontFamily;
+  final PaletteRole? accent;
+
+  static const segments = 10;
+  static const trackHeight = 104.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final live = ref.watch(accentProvider);
+    final accent = this.accent?.of(p) ?? live;
+    final lit = (volume / 100 * segments).ceil().clamp(0, segments);
+    void setFrom(double dy) => onLevel(((1 - dy / trackHeight) * 100).round().clamp(0, 100));
+    return Container(
+      key: const ValueKey('volume-meter'),
+      width: VolumeLook.meterSize.width,
+      height: VolumeLook.meterSize.height,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: p.inkLift,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: accent, width: 2),
+      ),
+      child: Column(
+        children: [
+          Text('$volume',
+              key: const ValueKey('volume-meter-level'),
+              style: TextStyle(fontFamily: fontFamily ?? DashText.family, fontSize: 32, height: 1.1, fontWeight: FontWeight.w600, color: p.bone)),
+          const SizedBox(height: 4),
+          GestureDetector(
+            key: const ValueKey('volume-meter-track'),
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => setFrom(d.localPosition.dy),
+            onVerticalDragUpdate: (d) => setFrom(d.localPosition.dy),
+            child: SizedBox(
+              width: VolumeLook.meterSize.width - 4,
+              height: trackHeight,
+              child: Column(
+                children: [
+                  for (var i = segments - 1; i >= 0; i--)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 2),
+                        child: AnimatedContainer(
+                          duration: DashMotion.fast,
+                          decoration: BoxDecoration(color: i < lit ? accent : p.slate, borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Icon(volumeIconFor(volume), size: 26, color: p.ash),
+        ],
+      ),
     );
   }
 }
