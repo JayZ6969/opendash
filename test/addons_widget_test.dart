@@ -72,28 +72,50 @@ void main() {
     await tester.tap(k('status-apps'));
     await settle(tester);
     expect(container.read(appLauncherOpenProvider), isTrue);
-    expect(find.text('Android Auto'), findsOneWidget);
-    expect(find.text('CarPlay'), findsOneWidget);
-    expect(find.text('Terminal'), findsOneWidget);
-    expect(find.text('Coming soon'), findsNothing);
-    expect(find.text('Screen Mirror'), findsNothing);
-    // OTA Shield is not offered while it is not installed.
-    expect(find.text('OTA Shield'), findsNothing);
-    expect(find.text('Not installed'), findsNWidgets(8));
-    expect(find.text('Browser'), findsNWidgets(2));
-    for (final name in ['Brave', 'DuckDuckGo', 'Maps', 'NewPipe', 'File Manager']) {
+    // Opens on what may stay open on the move.
+    expect(container.read(appsSectionProvider), AppSection.ride);
+    for (final name in ['Android Auto', 'CarPlay', 'Maps']) {
       expect(find.text(name), findsOneWidget);
     }
-    // Every tile on the glass, with room for twelve: at five to a row an
-    // eleventh tile (OTA Shield kept by a rider who has it) fell off the
-    // bottom of the screen.
+    expect(find.text('Browser'), findsNothing);
+    expect(find.text('Coming soon'), findsNothing);
+    expect(find.text('Screen Mirror'), findsNothing);
+    // Every tile says what it is for, in words.
+    expect(k('app-description-carplay'), findsOneWidget);
+    expect(find.text('Needs an iPhone'), findsOneWidget);
     final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
-    final tiles = [for (final a in appCatalog.where((a) => a.id != CatalogApp.otaShieldId)) tester.getRect(k('app-${a.id}'))];
-    for (final t in tiles) {
-      expect(screen.contains(t.topLeft) && screen.contains(t.bottomRight - const Offset(0.5, 0.5)), isTrue, reason: '$t');
+    void onGlass(AppSection section) {
+      final tiles = [
+        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id])))
+          tester.getRect(k('app-${a.id}')),
+      ];
+      expect(tiles, isNotEmpty);
+      for (final t in tiles) {
+        expect(screen.contains(t.topLeft) && screen.contains(t.bottomRight - const Offset(0.5, 0.5)), isTrue, reason: '$section $t');
+      }
     }
-    expect(tiles.map((t) => t.top).toSet(), hasLength(2), reason: 'two rows');
-    expect(tiles.where((t) => t.top == tiles.first.top), hasLength(6), reason: 'six to a row: twelve fit');
+
+    onGlass(AppSection.ride);
+    await tester.tap(k('apps-section-parked'));
+    await settle(tester);
+    onGlass(AppSection.parked);
+    expect(find.text('Browser'), findsNWidgets(2));
+    for (final name in ['Brave', 'DuckDuckGo', 'NewPipe', 'Weather', 'Send Files']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(k('app-recommended-brave'), findsOneWidget, reason: 'the browser to pick');
+    expect(find.text('Not installed'), findsNWidgets(5));
+
+    await tester.tap(k('apps-section-advanced'));
+    await settle(tester);
+    onGlass(AppSection.advanced);
+    for (final name in ['File Manager', 'Terminal', 'Android Settings']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    // OTA Shield is not offered while it is not installed.
+    expect(find.text('OTA Shield'), findsNothing);
+    // The stock dashboard is a way out, not an app: its own link.
+    expect(k('app-${CatalogApp.stockDashboardId}'), findsOneWidget);
   });
 
   testWidgets('theme cards switch the theme and the dial follows', (tester) async {

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/screens/apps/app_launcher_screen.dart' show megabytes;
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
@@ -80,6 +81,8 @@ void main() {
     container.read(vehicleProvider.notifier).setWifi(false);
     await settle(tester);
     expect(hint(), startsWith('Not on Wi-Fi.'));
+    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await settle(tester);
     await tester.tap(k('app-browser'));
     await settle(tester);
     expect(find.textContaining('downloaded from GitHub'), findsOneWidget);
@@ -100,7 +103,7 @@ void main() {
     await openApps(tester);
     expect(appCatalog.firstWhere((a) => a.id == 'stock-dashboard').package, stockDashboardPackage);
     expect(container.read(appManagerProvider)['stock-dashboard'], AppStatus.installed);
-    expect(find.text('Stock Dashboard'), findsOneWidget);
+    expect(find.text('Ola dashboard'), findsOneWidget);
     await openStockDialog(tester);
     expect(find.text('Open stock'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
@@ -226,5 +229,48 @@ void main() {
     await tester.tap(k('access-open-front'));
     await settle(tester);
     expect(platform.systemPages, contains('usage_access'));
+  });
+
+  testWidgets('opened on an app from the dashboard, Apps shows its part', (tester) async {
+    await openApps(tester);
+    container.read(appLauncherOpenProvider.notifier).close();
+    await settle(tester);
+    container.read(appLauncherOpenProvider.notifier).open(focus: 'browser');
+    await settle(tester);
+    expect(container.read(appsSectionProvider), AppSection.parked);
+    expect(k('app-focus-browser'), findsOneWidget);
+    container.read(appLauncherOpenProvider.notifier).close();
+    await settle(tester);
+    container.read(appLauncherOpenProvider.notifier).open();
+    await settle(tester);
+    expect(container.read(appsSectionProvider), AppSection.ride, reason: 'opened plainly: the ride first');
+  });
+
+  testWidgets('the install dialog says how big the download is, and the install asks GitHub no more', (tester) async {
+    await openApps(tester);
+    final brave = appCatalog.firstWhere((a) => a.id == 'brave');
+    var asked = 0;
+    platform.releaseLists[brave.releaseUrl] = [
+      const Release(version: '1.102.48', title: 'Nightly v1.102.48', prerelease: false, asset: 'Bravearm64Universal.apk', size: 224406200),
+      const Release(version: '1.100.59', title: 'Release v1.100.59', prerelease: false, asset: 'Bravearm64Universal.apk', size: 213000000),
+    ];
+    platform.onReleases = () => asked++;
+    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await settle(tester);
+    await tester.tap(k('app-brave'));
+    await settle(tester);
+    expect(find.textContaining('The download is 213 MB.'), findsOneWidget, reason: 'the Release, not the nightly above it');
+    expect(asked, 1);
+    await tester.tap(find.text('Install').last);
+    await settle(tester);
+    expect(asked, 1, reason: 'the answer the dialog had is used again');
+    expect(platform.downloadedVersions.last, '1.100.59');
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+  });
+
+  test('sizes read as a rider reads them', () {
+    expect(megabytes(213000000), '213 MB');
+    expect(megabytes(9500000), '9.5 MB');
   });
 }

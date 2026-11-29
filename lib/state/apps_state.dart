@@ -42,6 +42,7 @@ class AppLauncherOpen extends Notifier<bool> {
     if (ref.read(ridingLockoutProvider) || v.locked) return;
     closeAllOverlays(ref, self: appLauncherOpenProvider);
     ref.read(appsFocusProvider.notifier).set(focus);
+    ref.read(appsSectionProvider.notifier).set(appCatalog.where((x) => x.id == focus).firstOrNull?.section ?? AppSection.ride);
     state = true;
   }
 
@@ -56,6 +57,17 @@ class AppLauncherOpen extends Notifier<bool> {
     open();
     uiSwipe('apps-swipe-up', {'opened': state});
   }
+}
+
+final appsSectionProvider = NotifierProvider<AppsSectionNotifier, AppSection>(AppsSectionNotifier.new);
+
+/// The part of Apps on show: for the ride when Apps opens, or the part of
+/// the tile it was opened on.
+class AppsSectionNotifier extends Notifier<AppSection> {
+  @override
+  AppSection build() => AppSection.ride;
+
+  void set(AppSection section) => state = section;
 }
 
 final appsFocusProvider = NotifierProvider<AppsFocus, String?>(AppsFocus.new);
@@ -222,11 +234,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   static const releaseAnswerWithin = Duration(seconds: 25);
 
   /// The newest release of [app] on its channel that carries its APK, or
-  /// null when there is none or GitHub does not answer in time.
-  Future<({String version, String asset})?> _newest(
-    CatalogApp app,
-    String asset,
-  ) async {
+  /// null when there is none or GitHub does not answer in time. One found
+  /// in the last few minutes is used again: the install dialog asks first,
+  /// for the download's size, and the install that follows needs no second
+  /// question to GitHub (60 an hour).
+  Future<Release?> _newest(CatalogApp app, String asset) async {
+    final now = AnalyticsLogger.instance.monoMicros;
+    final seen = _looked[app.id];
+    if (seen != null && seen.asset == asset && now - seen.at < lookupKeptFor.inMicroseconds) return seen.release;
     final listed = await ref
         .read(platformServiceProvider)
         .appReleases(app.releaseUrl, asset: asset, count: app.releasesToSearch)
@@ -235,8 +250,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final r = app.offered(listed);
     final passed = r == null ? listed.length : listed.indexOf(r);
     if (passed > 0) logEvent('apps', 'release_pick', {'id': app.id, 'picked': r?.version, 'passed_over': passed});
-    return r == null ? null : (version: r.version, asset: r.asset!);
+    if (r != null) _looked[app.id] = (release: r, asset: asset, at: now);
+    return r;
   }
+
+  final _looked = <String, ({Release release, String asset, int at})>{};
+  static const lookupKeptFor = Duration(minutes: 5);
+
+  /// The release an install of [app] would fetch, for the install dialog
+  /// (its size); null when GitHub does not say.
+  Future<Release?> lookup(CatalogApp app) async => _newest(app, app.assetFor(await _abis()));
 
   int? _networkLoggedAtMicros;
 

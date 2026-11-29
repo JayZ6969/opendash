@@ -70,6 +70,8 @@ void main() {
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
     expect(k('app-${CatalogApp.otaShieldId}'), findsNothing);
+    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await settle(tester);
     expect(k('app-browser'), findsOneWidget);
   });
 
@@ -81,6 +83,8 @@ void main() {
     expect(find.text('Open OTA Shield to activate'), findsOneWidget);
 
     container.read(appLauncherOpenProvider.notifier).open();
+    await settle(tester);
+    container.read(appsSectionProvider.notifier).set(AppSection.advanced);
     await settle(tester);
     expect(tester.widget<Text>(k('shield-tile-status')).data, 'Not blocking');
   });

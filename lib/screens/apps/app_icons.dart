@@ -107,6 +107,40 @@ class _AppIconPainter extends CustomPainter {
             ..close(),
           fill,
         );
+      case 'weather':
+        // A sun behind a cloud, the cloud cut out of it in a layer of its
+        // own (clearing straight onto the canvas would clear the tile).
+        canvas.saveLayer(Offset.zero & size, Paint());
+        final sun = Offset(w * 0.38, h * 0.36);
+        canvas.drawCircle(sun, w * 0.13, stroke);
+        for (var i = 0; i < 5; i++) {
+          final a = math.pi * (0.75 + i * 0.25);
+          canvas.drawLine(sun + Offset(math.cos(a), math.sin(a)) * w * 0.2, sun + Offset(math.cos(a), math.sin(a)) * w * 0.27, stroke);
+        }
+        final cloud = Path()
+          ..moveTo(w * 0.3, h * 0.78)
+          ..lineTo(w * 0.78, h * 0.78)
+          ..arcToPoint(Offset(w * 0.74, h * 0.56), radius: Radius.circular(w * 0.11), clockwise: false)
+          ..arcToPoint(Offset(w * 0.4, h * 0.56), radius: Radius.circular(w * 0.18), clockwise: false)
+          ..arcToPoint(Offset(w * 0.3, h * 0.78), radius: Radius.circular(w * 0.11), clockwise: false)
+          ..close();
+        canvas.drawPath(cloud, Paint()..color = const Color(0x00000000)..blendMode = BlendMode.clear);
+        canvas.drawPath(cloud, stroke);
+        canvas.restore();
+      case 'localsend':
+        // A phone, and an arrow out of it.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.12, h * 0.14, w * 0.36, h * 0.72), Radius.circular(w * 0.07)),
+          stroke,
+        );
+        canvas.drawLine(Offset(w * 0.56, h * 0.5), Offset(w * 0.9, h * 0.5), stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.76, h * 0.36)
+            ..lineTo(w * 0.9, h * 0.5)
+            ..lineTo(w * 0.76, h * 0.64),
+          stroke,
+        );
       case 'file-manager':
         final folder = Path()
           ..moveTo(w * 0.1, h * 0.28)

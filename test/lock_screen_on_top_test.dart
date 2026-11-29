@@ -71,6 +71,8 @@ void main() {
     await pumpUnlocked(tester);
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
+    container.read(appsSectionProvider.notifier).set(AppSection.advanced);
+    await settle(tester);
     await tester.ensureVisible(k('app-${shield.id}'));
     await tester.tap(k('app-${shield.id}'));
     await settle(tester);

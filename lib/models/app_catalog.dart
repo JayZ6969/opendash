@@ -1,5 +1,18 @@
 import '../constants.dart';
 
+/// Where a tile is on Apps, in words a rider without Android knowledge can
+/// follow: what may stay open on the move, what waits for a stop, and what
+/// is for people who know Android (behind the passcode).
+enum AppSection {
+  ride('For the ride', 'These stay open while you ride, with your speed at the top of the screen.'),
+  parked('When parked', 'These open when the scooter is stopped, and close when you ride off.'),
+  advanced('Advanced', 'For people who know Android. Each one asks for your passcode.');
+
+  const AppSection(this.label, this.explainer);
+  final String label;
+  final String explainer;
+}
+
 enum AppStatus {
   notInstalled,
 
@@ -41,7 +54,24 @@ class CatalogApp {
     this.previews = false,
     this.releaseTitle = '',
     this.releasesToSearch = 15,
+    this.recommended = false,
   }) : usableWhileRiding = usableWhileRiding || projection;
+
+  /// The one to pick where two tiles do the same thing (Brave over
+  /// DuckDuckGo, whose engine a head unit may not have).
+  final bool recommended;
+
+  /// Which part of Apps the tile is in, from what the app may do: for the
+  /// ride if it may stay open on the move, advanced if it needs the
+  /// passcode, otherwise for a stop. The stock dashboard has a link of its
+  /// own and is in none.
+  AppSection? get section => id == stockDashboardId
+      ? null
+      : usableWhileRiding
+          ? AppSection.ride
+          : passcode
+              ? AppSection.advanced
+              : AppSection.parked;
 
   /// The project publishes nothing but pre-releases (DiPlay's "public
   /// preview"), so one is what it offers. Everywhere else a pre-release is
@@ -169,7 +199,7 @@ class CatalogApp {
 }
 
 class Release {
-  const Release({required this.version, required this.title, required this.prerelease, this.asset});
+  const Release({required this.version, required this.title, required this.prerelease, this.asset, this.size});
 
   /// The tag without its `v` / `v.`.
   final String version;
@@ -178,6 +208,9 @@ class Release {
 
   /// The APK this app would be downloaded as; null when the release has none.
   final String? asset;
+
+  /// That APK's size in bytes, where GitHub says.
+  final int? size;
 }
 
 /// The numbers a version starts with, and its pre-release label if it has
@@ -206,28 +239,28 @@ const appCatalog = [
     name: 'Android Auto',
     shortName: 'Auto',
     package: 'com.andrerinas.headunitrevived',
-    description: 'Mirror Android Auto from your phone to the scooter display',
+    description: "Your Android phone's maps, music and calls on this screen",
     releaseUrl: 'https://github.com/andreknieriem/open-headunit/releases',
     signer: '615bc3c7a74839918d01517e49397f503a5473f89266af55a26d485c1e86155d',
     license: 'AGPL-3.0',
     appName: 'Headunit Revived',
-    requiresPhone: 'Android 10+ with Android Auto',
+    requiresPhone: 'Needs an Android phone',
     projection: true,
   ),
   CatalogApp(
     id: 'carplay',
     name: 'CarPlay',
     package: 'com.shihab.diplay',
-    description: 'Mirror Apple CarPlay from your iPhone to the scooter display',
+    description: "Your iPhone's maps, music and calls on this screen",
     releaseUrl: 'https://github.com/shihabal3amri/DiPlay/releases',
     signer: '87b38b12788dcb202a961215f2572e30ec2dc9d8ef4bc070d05f77e49291a363',
     license: 'GPL-3.0',
     appName: 'DiPlay',
-    requiresPhone: 'iPhone with CarPlay',
+    requiresPhone: 'Needs an iPhone',
     projection: true,
     previews: true,
   ),
-  // None of the seven below is phone projection. Moving off returns to the
+  // None of the nine below is phone projection. Moving off returns to the
   // dashboard as it does from Android Settings, from all but Maps.
   // Two browsers. Brave draws pages with its own engine; DuckDuckGo with
   // Android's WebView, which on a head unit nothing updates, and it has
@@ -243,7 +276,7 @@ const appCatalog = [
     name: 'Browser',
     appName: 'Brave',
     package: 'com.brave.browser',
-    description: 'A web browser with its own engine: works on any head unit',
+    description: 'Browse websites. Works on every scooter',
     releaseUrl: 'https://github.com/brave/brave-browser/releases',
     signer: '9c2db70513515fdbfbbc585b3edf3d7123d4dc67c94ffd306361c1d79bbf18ac',
     license: 'MPL-2.0',
@@ -251,13 +284,14 @@ const appCatalog = [
     abiAssets: {'arm64-v8a': r'Bravearm64Universal\.apk'},
     releaseTitle: r'^Release v',
     releasesToSearch: 100,
+    recommended: true,
   ),
   CatalogApp(
     id: 'browser',
     name: 'Browser',
     appName: 'DuckDuckGo',
     package: 'com.duckduckgo.mobile.android',
-    description: "A smaller private browser, using Android's own web engine",
+    description: 'Browse websites privately. Smaller, but may not open on every scooter',
     releaseUrl: 'https://github.com/duckduckgo/Android/releases',
     signer: 'bb7bb31c573c46a1da7fc5c528a6acf432108456feec50810c7f33694eb3d2d4',
     license: 'Apache-2.0',
@@ -266,7 +300,7 @@ const appCatalog = [
     id: 'maps',
     name: 'Maps',
     package: 'app.organicmaps.web',
-    description: 'Offline maps and navigation, no phone needed',
+    description: 'Maps and directions that work without the internet',
     releaseUrl: 'https://github.com/organicmaps/organicmaps/releases',
     signer: 'b9c7ae79a5a90270df08a132e536b9c666f5bef1f59b304fcecf8687865e4b5b',
     license: 'Apache-2.0',
@@ -283,6 +317,40 @@ const appCatalog = [
     license: 'GPL-3.0',
     asset: r'NewPipe_v[0-9.]+\.apk',
   ),
+  // Breezy Weather: forecasts and alerts from open sources, no Google
+  // services. Signer read on 2026-11-30 from 6.2.2 (`O=Breezy Weather`),
+  // the same on the arm64 and the universal APK. "standard" over
+  // "freenet", which leaves out the sources that are not free software.
+  CatalogApp(
+    id: 'weather',
+    name: 'Weather',
+    package: 'org.breezyweather',
+    description: 'The forecast and rain alerts for where you are',
+    releaseUrl: 'https://github.com/breezy-weather/breezy-weather/releases',
+    signer: '29d435f70aa9aec3c1faff7f7ffa6e15785088d87f06ecfcab9c3cc62dc269d8',
+    license: 'LGPL-3.0',
+    asset: r'breezy-weather-v[0-9.]+_standard\.apk',
+    abiAssets: {'arm64-v8a': r'breezy-weather-arm64-v8a-v[0-9.]+_standard\.apk'},
+    appName: 'Breezy Weather',
+  ),
+  // LocalSend: files from a phone over the same Wi-Fi, no cable, no
+  // account. No universal APK: the 32-bit one runs on any head unit, a
+  // 64-bit one gets its own. Signer read on 2026-11-30 from 1.19.0
+  // (`O=LocalSend`), the same on both.
+  CatalogApp(
+    id: 'localsend',
+    name: 'Send Files',
+    shortName: 'Send',
+    package: 'org.localsend.localsend_app',
+    description: 'Send music, photos and files from your phone over Wi-Fi',
+    releaseUrl: 'https://github.com/localsend/localsend/releases',
+    signer: '3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6',
+    license: 'Apache-2.0',
+    asset: r'LocalSend-[0-9.]+-android-arm32v7\.apk',
+    abiAssets: {'arm64-v8a': r'LocalSend-[0-9.]+-android-arm64v8\.apk'},
+    appName: 'LocalSend',
+    requiresPhone: 'Needs the phone app',
+  ),
   // Material Files over Amaze: the more starred of the two on GitHub
   // (9,490 against 6,469 when chosen). Behind the passcode, like Android
   // Settings: it reaches every file the head unit lets an app see.
@@ -291,7 +359,7 @@ const appCatalog = [
     name: 'File Manager',
     shortName: 'Files',
     package: 'me.zhanghai.android.files',
-    description: 'Browse files on the head unit',
+    description: 'See and manage the files stored on the scooter',
     releaseUrl: 'https://github.com/zhanghai/MaterialFiles/releases',
     signer: '873b9b60c77cf7f3cd5fae66d0fe112c4a86973e118ee8a29c346c4c673c97f0',
     license: 'GPL-3.0',
@@ -309,7 +377,7 @@ const appCatalog = [
     id: 'terminal',
     name: 'Terminal',
     package: 'com.termux',
-    description: 'A shell on the head unit',
+    description: 'A command line, for Android experts',
     releaseUrl: 'https://github.com/termux/termux-app/releases',
     signer: 'b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1',
     license: 'GPL-3.0',
@@ -329,7 +397,7 @@ const appCatalog = [
     name: 'OTA Shield',
     shortName: 'Shield',
     package: otaShieldPackage,
-    description: 'Keeps Ola firmware updates off the scooter',
+    description: 'Stops Ola software updates from being installed',
     releaseUrl: 'https://codeberg.org/pitzel/ota-shield/releases',
     signer: '4244c54f0d5e847d72d9dbbf0db00252040e1cb60806cc7a1f5cccf74fe05adb',
     license: 'GPL-3.0',

@@ -759,7 +759,7 @@ class PlatformPlugin private constructor(
     }
 
     /// The newest [count] releases of a project, newest first, drafts left
-    /// out: `{version, title, prerelease, asset}`, where `asset` is the APK
+    /// out: `{version, title, prerelease, asset, size}`, where `asset` is the APK
     /// [downloadFile] would fetch from it (null when it has none). Which of
     /// them is offered (the stable channel, a title, an APK) is decided in
     /// Dart (`CatalogApp.offered`). Null when GitHub cannot be reached. Never
@@ -780,6 +780,7 @@ class PlatformPlugin private constructor(
                             "title" to r.optString("name"),
                             "prerelease" to r.optBoolean("prerelease"),
                             "asset" to assetName(r, asset),
+                            "size" to pickAsset(r, asset)?.optLong("size")?.takeIf { it > 0 },
                         )
                     }
                 }

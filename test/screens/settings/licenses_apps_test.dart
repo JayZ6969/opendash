@@ -12,6 +12,8 @@ void main() {
       'DuckDuckGo (from Apps)',
       'Organic Maps (from Apps)',
       'NewPipe (from Apps)',
+      'Breezy Weather (from Apps)',
+      'LocalSend (from Apps)',
       'Material Files (from Apps)',
       'Termux (from Apps)',
       'OTA Shield (from Apps)',
