@@ -93,6 +93,16 @@ const edgeStopRegions = [
 /// only these are held apart from each other.
 const whatsNewRegions = [
   'whats-new-title',
+  'whats-new-count-added',
+  'whats-new-count-improved',
+  'whats-new-count-fixed',
+  'whats-new-kind-0',
+  'whats-new-kind-1',
+  'whats-new-kind-2',
+  'whats-new-kind-3',
+  'whats-new-kind-4',
+  'whats-new-kind-5',
+  'whats-new-kind-6',
   'whats-new-dismiss',
   'whats-new-open',
   'whats-new-heading',
@@ -733,6 +743,47 @@ void main() {
               expect(small, isEmpty);
             }
             for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
+              final r = d.rect(id);
+              if (r == null) continue;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+            }
+          });
+        }
+      }
+    }
+  });
+
+  // What's new wears the mode accent and a colour per kind of line: its
+  // card and list on every Classic palette (the main loop runs Classic on
+  // its default only), with nothing in them under 20.
+  group("what's new, every Classic palette", () {
+    for (final spec in classicTheme.palettes) {
+      for (final profile in profiles) {
+        for (final name in ["what's new card after an update", "what's new list"]) {
+          testWidgets('classic: $name at ${profile.name} on ${spec.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: classicTheme);
+            d.container.read(themeProvider.notifier).setTheme(spec.palette);
+            await d.settle();
+            await scenes[name]!(d);
+            await d.settle();
+            await tester.pump(const Duration(seconds: 2));
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            final shown = whatsNewRegions.where((r) => d.rect(r) != null);
+            expect(shown, isNotEmpty);
+            expect(d.overlaps(shown), isEmpty);
+            expect(d.offCanvas(shown), isEmpty);
+            for (final id in ['whats-new-card', 'whats-new-list']) {
+              for (final e in find.byKey(ValueKey(id)).evaluate()) {
+                final small = [
+                  for (final t in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())
+                    if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.ridingLabel) (t.widget as RichText).text.toPlainText(),
+                ];
+                expect(small, isEmpty, reason: id);
+              }
+            }
+            for (final MapEntry(key: id, value: (w, h)) in whatsNewTaps.entries) {
               final r = d.rect(id);
               if (r == null) continue;
               expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');

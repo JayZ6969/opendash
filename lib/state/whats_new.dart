@@ -87,8 +87,8 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
 /// mention gets a line of its own at the top.
 List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered) => [
       if (offered != null && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered))
-        ReleaseNote('theme-$offered', 'New theme: ${themeById(offered).name}. Try it for 15 seconds.',
-            showMe: ShowMe.tryTheme, theme: offered),
+        ReleaseNote('theme-$offered', 'Theme: ${themeById(offered).name}. Try it for ${ThemeTrialNotifier.length} seconds.',
+            kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: offered),
       ...notes.items,
     ];
 

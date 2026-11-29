@@ -2,8 +2,11 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/release_notes.dart';
+import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/registry.dart';
+import 'package:opendash/widgets/overlays/whats_new_card.dart';
 
 import '../support/color_vision.dart';
 
@@ -117,6 +120,31 @@ void main() {
       atLeast('idle mode names', Color.lerp(t.ink, t.ash, 0.8)!, t.ink, 3);
     });
   }
+
+  // What's new tags its lines NEW, IMPROVED and FIXED on a fill of their
+  // colour, and its keys and the trial's timer wear the mode accent: in
+  // every palette and every mode, the word reads on its fill as a caption
+  // does and the accent stands off the card as a gauge does.
+  test("what's new tags, its keys and the trial's timer read in every mode", () {
+    for (final (:id, palette: t) in palettes) {
+      for (final mode in [...DriveMode.values.map((m) => m.name), 'custom']) {
+        final accent = mode == 'custom' ? t.custom : t.accentFor(DriveMode.values.byName(mode));
+        final fills = {for (final k in NoteKind.values) k: noteKindColour(t, k, accent)};
+        final kinds = fills.keys.toList();
+        for (var i = 0; i < kinds.length; i++) {
+          for (var j = i + 1; j < kinds.length; j++) {
+            expect(ColorVision.typical.deltaE(fills[kinds[i]]!, fills[kinds[j]]!), greaterThanOrEqualTo(10),
+                reason: '$id $mode: ${kinds[i].word} and ${kinds[j].word} told apart');
+          }
+        }
+        for (final MapEntry(key: k, value: fill) in fills.entries) {
+          expect(contrast(textOn(t, fill), fill), greaterThanOrEqualTo(4.5), reason: '$id $mode ${k.word}');
+        }
+        expect(contrast(textOn(t, accent), accent), greaterThanOrEqualTo(4.5), reason: '$id $mode: a key filled with the accent');
+        expect(contrast(accent, t.inkLift), greaterThanOrEqualTo(3), reason: '$id $mode: the accent on a card');
+      }
+    }
+  });
 
   test('no mode accent can be taken for the fault red', () {
     for (final (:id, palette: t) in palettes) {

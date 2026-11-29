@@ -28,4 +28,24 @@ void main() {
       expect({for (final n in notes.items) n.id}, hasLength(notes.items.length), reason: notes.version);
     }
   });
+
+  // The tag says new, improved or fixed: the line does not say it again.
+  test('every line has a kind, and its text does not repeat it', () {
+    for (final notes in releaseNotes.values) {
+      for (final n in notes.items) {
+        expect(n.text, isNot(matches(RegExp(r'^(New|Improved|Fixed)\b', caseSensitive: false))), reason: n.text);
+      }
+    }
+    final kinds = {for (final n in releaseNotes['0.4.0-beta.1']!.items) n.id: n.kind};
+    expect(kinds, {
+      'themes': NoteKind.added,
+      'trip': NoteKind.improved,
+      'true-range': NoteKind.improved,
+      'my-mode': NoteKind.improved,
+      'connectivity': NoteKind.improved,
+      'lock-screen': NoteKind.fixed,
+      'fixes': NoteKind.fixed,
+    });
+    expect({for (final k in NoteKind.values) k.word}, {'NEW', 'IMPROVED', 'FIXED'});
+  });
 }
