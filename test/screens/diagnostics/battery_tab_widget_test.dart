@@ -37,12 +37,14 @@ void main() {
     await tester.pump();
   }
 
-  BatteryDiagnostics pack({int? rate, int? etaFast, int? etaSlow, int? cycles, double? usableKwh}) => BatteryDiagnostics.compute(
+  BatteryDiagnostics pack({int? rate, int? etaFast, int? etaSlow, int? fast80, int? slow80, int? cycles, double? usableKwh}) => BatteryDiagnostics.compute(
         cellVoltages: List.filled(14, 3.9),
         temps: const [],
         chargingRatePercent: rate,
         etaFastToFullMin: etaFast,
         etaSlowToFullMin: etaSlow,
+        etaFastTo80Min: fast80,
+        etaSlowTo80Min: slow80,
         cycleCount: cycles,
         usableKwh: usableKwh,
         cellsInSeries: usableKwh == null ? null : 14,
@@ -84,13 +86,29 @@ void main() {
   });
 
   group('charge rate row', () {
-    testWidgets('no rate tile for a zero rate; the times to full stay', (tester) async {
-      await pumpTab(tester, pack(rate: 0, etaFast: 95, etaSlow: 210));
-      container.read(vehicleProvider.notifier).setCharging(true);
+    testWidgets('no rate tile for a zero rate; the times for the charger plugged in stay', (tester) async {
+      await pumpTab(tester, pack(rate: 0, etaFast: 95, etaSlow: 210, fast80: 40, slow80: 140));
+      container.read(vehicleProvider.notifier)
+        ..setBattery(60)
+        ..setCharging(true);
       await tester.pump();
       expect(k('diag-charge-rate'), findsNothing);
-      expect(has(k('diag-eta-fast'), '1h 35m'), isTrue);
-      expect(has(k('diag-eta-slow'), '3h 30m'), isTrue);
+      expect(has(k('diag-eta-80'), '2h 20m'), isTrue, reason: 'a home charger: the slow estimates');
+      expect(has(k('diag-eta-full'), '3h 30m'), isTrue);
+      container.read(vehicleProvider.notifier).setHyperCharger(true);
+      await tester.pump();
+      expect(has(k('diag-eta-80'), '40m'), isTrue, reason: 'a hypercharger: the fast ones');
+      expect(has(k('diag-eta-full'), '1h 35m'), isTrue);
+    });
+
+    testWidgets('no time to 80 % once past it', (tester) async {
+      await pumpTab(tester, pack(rate: 0, etaFast: 95, etaSlow: 210, fast80: 0, slow80: 0));
+      container.read(vehicleProvider.notifier)
+        ..setBattery(86)
+        ..setCharging(true);
+      await tester.pump();
+      expect(k('diag-eta-80'), findsNothing);
+      expect(has(k('diag-eta-full'), '3h 30m'), isTrue);
     });
 
     testWidgets('the rate shows while charging and goes when the charger does', (tester) async {
@@ -101,20 +119,22 @@ void main() {
       expect(has(k('diag-charge-rate'), '45%'), isTrue);
     });
 
-    testWidgets('times to full only while charging', (tester) async {
-      await pumpTab(tester, pack(rate: 0, etaFast: 31, etaSlow: 46));
-      expect(k('diag-eta-fast'), findsNothing, reason: 'an idle pack still estimates one');
-      expect(k('diag-eta-slow'), findsNothing);
-      container.read(vehicleProvider.notifier).setCharging(true);
+    testWidgets('times only while charging', (tester) async {
+      await pumpTab(tester, pack(rate: 0, etaFast: 31, etaSlow: 46, slow80: 20));
+      expect(k('diag-eta-full'), findsNothing, reason: 'an idle pack still estimates one');
+      expect(k('diag-eta-80'), findsNothing);
+      container.read(vehicleProvider.notifier)
+        ..setBattery(60)
+        ..setCharging(true);
       await tester.pump();
-      expect(has(k('diag-eta-fast'), '31m'), isTrue);
+      expect(has(k('diag-eta-full'), '46m'), isTrue);
     });
 
-    testWidgets('no row at all with no rate and no time to full', (tester) async {
+    testWidgets('no row at all with no rate and no time', (tester) async {
       await pumpTab(tester, pack(rate: 0, etaFast: 0, etaSlow: 0));
       expect(k('diag-charge-rate'), findsNothing);
-      expect(k('diag-eta-fast'), findsNothing);
-      expect(k('diag-eta-slow'), findsNothing);
+      expect(k('diag-eta-full'), findsNothing);
+      expect(k('diag-eta-80'), findsNothing);
     });
   });
 }

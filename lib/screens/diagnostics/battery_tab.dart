@@ -115,8 +115,12 @@ class BatteryTab extends ConsumerWidget {
     // The BMS keeps estimating a time to full on an idle pack (31 and 46 min
     // with no charger, 2026-11-29 logs): it only means something while
     // charging.
-    final etaFast = charging ? etaLabel(d.etaFastToFullMin) : '—';
-    final etaSlow = charging ? etaLabel(d.etaSlowToFullMin) : '—';
+    // The BMS estimates both chargers at once; only the one plugged in is
+    // the rider's, and below 80 % its time to 80 % is the one stock shows.
+    final fast = ref.watch(vehicleProvider.select((v) => v.hyperCharging));
+    final below80 = ref.watch(vehicleProvider.select((v) => v.batterySoc < 80));
+    final to80 = charging && below80 ? etaLabel(fast ? d.etaFastTo80Min : d.etaSlowTo80Min) : '—';
+    final toFull = charging ? etaLabel(fast ? d.etaFastToFullMin : d.etaSlowToFullMin) : '—';
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
       // The other tabs open on a section header, which stands 12 px down.
@@ -177,7 +181,7 @@ class BatteryTab extends ConsumerWidget {
               ),
             ]),
           ],
-          if (chargeRate != null || etaFast != '—' || etaSlow != '—') ...[
+          if (chargeRate != null || to80 != '—' || toFull != '—') ...[
             const SizedBox(height: gap),
             _tileRow([
               if (chargeRate != null)
@@ -187,17 +191,18 @@ class BatteryTab extends ConsumerWidget {
                   value: '$chargeRate%',
                   color: DashColors.eco,
                 ),
+              if (to80 != '—')
+                DiagStatTile(
+                  key: const ValueKey('diag-eta-80'),
+                  label: 'To 80%',
+                  value: to80,
+                  color: DashColors.bone,
+                ),
               DiagStatTile(
-                key: const ValueKey('diag-eta-fast'),
-                label: 'To full (fast)',
-                value: etaFast,
+                key: const ValueKey('diag-eta-full'),
+                label: 'To full',
+                value: toFull,
                 color: DashColors.bone,
-              ),
-              DiagStatTile(
-                key: const ValueKey('diag-eta-slow'),
-                label: 'To full (slow)',
-                value: etaSlow,
-                color: DashColors.ash,
               ),
             ]),
           ],

@@ -48,6 +48,8 @@ class BatteryDiagnostics {
     this.chargingRatePercent,
     this.etaSlowToFullMin,
     this.etaFastToFullMin,
+    this.etaSlowTo80Min,
+    this.etaFastTo80Min,
   });
 
   /// Cells further than this from the average are uneven.
@@ -113,6 +115,8 @@ class BatteryDiagnostics {
   final int? chargingRatePercent;
   final int? etaSlowToFullMin;
   final int? etaFastToFullMin;
+  final int? etaSlowTo80Min;
+  final int? etaFastTo80Min;
 
   static bool _present(double v) => v.isFinite && v > 0;
 
@@ -159,6 +163,8 @@ class BatteryDiagnostics {
     int? chargingRatePercent,
     int? etaSlowToFullMin,
     int? etaFastToFullMin,
+    int? etaSlowTo80Min,
+    int? etaFastTo80Min,
   }) {
     final present = cellVoltages.where(_present).toList();
     final avg = present.isEmpty ? null : present.reduce((a, b) => a + b) / present.length;
@@ -215,6 +221,8 @@ class BatteryDiagnostics {
       chargingRatePercent: chargingRatePercent,
       etaSlowToFullMin: etaSlowToFullMin,
       etaFastToFullMin: etaFastToFullMin,
+      etaSlowTo80Min: etaSlowTo80Min,
+      etaFastTo80Min: etaFastTo80Min,
     );
   }
 }

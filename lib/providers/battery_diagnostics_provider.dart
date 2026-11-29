@@ -208,6 +208,8 @@ class BatteryDiagnosticsNotifier extends Notifier<BatteryDiagnostics> {
       chargingRatePercent: _charging ? 45 : null,
       etaSlowToFullMin: _charging ? 210 : null,
       etaFastToFullMin: _charging ? 95 : null,
+      etaSlowTo80Min: _charging ? 140 : null,
+      etaFastTo80Min: _charging ? 40 : null,
       // The BMS bleeds the cells sitting above the pack average.
       balancingCells: _balancing
           ? [
