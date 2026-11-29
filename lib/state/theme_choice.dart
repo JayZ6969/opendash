@@ -15,9 +15,14 @@ class ThemeChoice {
     required this.day,
     required this.night,
     this.accents = const {},
+    this.others = const {},
   });
 
   static const version = 1;
+
+  /// What the rider chose in each other theme they have kept before, by
+  /// theme id, so going back to one finds its palettes as they were.
+  final Map<String, Map<String, Object?>> others;
 
   final String theme;
 
@@ -38,7 +43,19 @@ class ThemeChoice {
         day: day ?? this.day,
         night: night ?? this.night,
         accents: accents ?? this.accents,
+        others: others,
       );
+
+  /// The choice with [themeId] on screen: its palettes as last kept, or its
+  /// defaults. This theme's own choice is kept under [others].
+  ThemeChoice switchTo(String themeId) {
+    if (themeId == theme) return this;
+    final mine = toJson()..remove('others');
+    final kept = {...others, theme: mine}..remove(themeId);
+    final back = others[themeId];
+    final target = (back == null ? null : fromJson({...back, 'v': version, 'theme': themeId})) ?? ThemeChoice.defaultsFor(themeById(themeId));
+    return ThemeChoice(theme: target.theme, palette: target.palette, day: target.day, night: target.night, accents: target.accents, others: kept);
+  }
 
   Map<String, Object?> toJson() => {
         'v': version,
@@ -47,6 +64,7 @@ class ThemeChoice {
         'day': day,
         'night': night,
         'overrides': {'accents': accents},
+        if (others.isNotEmpty) 'others': others,
       };
 
   /// A theme's defaults: its first dark palette on screen.
@@ -68,7 +86,13 @@ class ThemeChoice {
     final palette = json['palette'] is String && skin.palette(json['palette'] as String) != null ? json['palette'] as String : base.palette;
     final overrides = json['overrides'];
     final rawAccents = overrides is Map ? overrides['accents'] : null;
+    final others = json['others'];
     return ThemeChoice(
+      others: {
+        if (others is Map)
+          for (final e in others.entries)
+            if (e.key is String && e.value is Map) e.key as String: Map<String, Object?>.from(e.value as Map),
+      },
       theme: skin.id,
       palette: palette,
       day: known(json['day'], light: true) ?? base.day,

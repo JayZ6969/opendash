@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../state/active_theme.dart';
+
 import '../../../providers/mock_provider.dart';
 import '../../../state/format_settings.dart';
 import '../../../state/settings_state.dart';
@@ -10,7 +12,6 @@ import '../widgets.dart';
 import '../../../theme/tokens.dart';
 import 'theme_picker.dart';
 import '../../../state/theme_state.dart';
-import '../../../theme/dash_theme.dart';
 import '../../../state/auto_brightness.dart';
 import '../../../state/riding_settings.dart';
 
@@ -26,6 +27,7 @@ class DisplaySection extends ConsumerWidget {
     final auto = ref.watch(autoDarkModeProvider);
     final chosen = ref.watch(themeProvider);
     final styles = ref.watch(dayNightStylesProvider);
+    final skin = ref.watch(activeSkinProvider);
     final use24 = ref.watch(use24HourProvider);
     final dateOrder = ref.watch(dateOrderProvider);
     final useMiles = ref.watch(useMilesProvider);
@@ -137,11 +139,17 @@ class DisplaySection extends ConsumerWidget {
                 ),
         ),
         const SizedBox(height: 24),
-        if (auto.mode == AutoThemeMode.off) ...[
+        if (auto.mode == AutoThemeMode.off || !skin.hasDay) ...[
           const SectionHeader('Style'),
+          if (auto.mode != AutoThemeMode.off)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('${skin.name} has no day palette: it looks the same by day and by night.',
+                  key: const ValueKey('no-day-note'), style: DashText.caption(18, color: DashColors.ash)),
+            ),
           StyleCards(
             key: const ValueKey('styles-all'),
-            styles: DashTheme.builtIn,
+            styles: [for (final p in skin.palettes) p.palette],
             selected: chosen.name,
             onPick: ref.read(themeProvider.notifier).setTheme,
           ),
@@ -149,7 +157,7 @@ class DisplaySection extends ConsumerWidget {
           const SectionHeader('Day style'),
           StyleCards(
             key: const ValueKey('styles-day'),
-            styles: [for (final t in DashTheme.builtIn) if (t.isLight) t],
+            styles: [for (final p in skin.palettes) if (p.palette.isLight) p.palette],
             selected: styles.day.name,
             onScreen: chosen.isLight ? chosen.name : null,
             onPick: ref.read(dayNightStylesProvider.notifier).setDay,
@@ -158,7 +166,7 @@ class DisplaySection extends ConsumerWidget {
           const SectionHeader('Night style'),
           StyleCards(
             key: const ValueKey('styles-night'),
-            styles: [for (final t in DashTheme.builtIn) if (!t.isLight) t],
+            styles: [for (final p in skin.palettes) if (!p.palette.isLight) p.palette],
             selected: styles.night.name,
             onScreen: chosen.isLight ? null : chosen.name,
             onPick: ref.read(dayNightStylesProvider.notifier).setNight,

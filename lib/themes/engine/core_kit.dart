@@ -501,8 +501,11 @@ class _LabelKey extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[Icon(icon, size: 28, color: fg), const SizedBox(width: 8)],
-              Text(
+              Flexible(
+                child: Text(
                 shown,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: style.fontFamily ?? DashText.family,
                   fontSize: style.labelSize,
@@ -510,6 +513,7 @@ class _LabelKey extends ConsumerWidget {
                   letterSpacing: 2,
                   color: kind == _KeyKind.trunk && trunkOpen ? p.warning : fg,
                 ),
+              ),
               ),
             ],
           ),

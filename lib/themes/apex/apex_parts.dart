@@ -186,14 +186,19 @@ class ApexReadout extends StatelessWidget {
         children: [
           Text(label, style: ApexType.style(20, palette.ash, spacing: 2)),
           const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(value, style: ApexType.style(40, color ?? palette.bone)),
-              if (unit != null) ...[const SizedBox(width: 4), Text(unit!, style: ApexType.style(20, palette.ash))],
-            ],
+          // A long odometer in miles shrinks a little rather than spill.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(value, style: ApexType.style(40, color ?? palette.bone)),
+                if (unit != null) ...[const SizedBox(width: 4), Text(unit!, style: ApexType.style(20, palette.ash))],
+              ],
+            ),
           ),
         ],
       );

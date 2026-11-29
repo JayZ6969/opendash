@@ -46,6 +46,9 @@ class ThemeNotifier extends Notifier<DashTheme> {
     return choice.shownPalette;
   }
 
+  /// The palette of a theme just kept, already stored by the caller.
+  void show(DashTheme palette) => state = palette;
+
   /// Switching palettes drops any custom accents.
   void setTheme(DashTheme theme) {
     logSettingsChange('theme', state.name, theme.name);
@@ -144,8 +147,9 @@ class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
   ({DashTheme day, DashTheme night}) build() {
     final current = ref.read(themeProvider);
     final choice = ThemeChoice.load();
-    var day = choice.paletteFor(choice.day) ?? DashTheme.light;
-    var night = choice.paletteFor(choice.night) ?? DashTheme.dark;
+    var night = choice.paletteFor(choice.night) ?? choice.skin.defaultNight.palette;
+    // A theme with no light palette has no day: it stays as it is.
+    var day = choice.paletteFor(choice.day) ?? choice.skin.defaultDay?.palette ?? night;
     if (current.isLight) {
       day = current;
     } else {
@@ -323,6 +327,8 @@ class AutoThemeScheduler extends Notifier<bool> {
     PrefsService.setString(PrefsKeys.autoThemeDecision, '${light ? 'light' : 'dark'}|${clock().millisecondsSinceEpoch}');
     final current = ref.read(themeProvider);
     final styles = ref.read(dayNightStylesProvider);
+    // A theme without a light palette does not switch by time of day.
+    if (styles.day == styles.night) return;
     if (light && !current.isLight) {
       ref.read(themeProvider.notifier).setTheme(styles.day);
     } else if (!light && current.isLight) {

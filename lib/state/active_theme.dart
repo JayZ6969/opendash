@@ -4,10 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/analytics_logger.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
+import 'theme_choice.dart';
+import 'theme_trial.dart';
 import 'toast_state.dart';
 
-/// The theme the rider chose. Classic until the picker exists.
-final chosenSkinProvider = Provider<DashSkin>((ref) => classicTheme);
+/// The theme the rider has kept (`ThemeChoice.theme`).
+final storedThemeIdProvider = NotifierProvider<StoredThemeId, String>(StoredThemeId.new);
+
+class StoredThemeId extends Notifier<String> {
+  @override
+  String build() => ThemeChoice.load().theme;
+
+  void set(String id) => state = id;
+}
+
+/// The theme meant to be on screen: one on trial, else the kept one.
+final chosenSkinProvider = Provider<DashSkin>((ref) {
+  final trial = ref.watch(themeTrialProvider);
+  return themeById(trial?.to ?? ref.watch(storedThemeIdProvider));
+});
 
 /// The theme on screen: the chosen one, unless it failed this session.
 final activeSkinProvider = Provider<DashSkin>((ref) {

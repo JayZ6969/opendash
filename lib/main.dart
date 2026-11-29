@@ -87,6 +87,7 @@ import 'widgets/overlays/toast_overlay.dart';
 import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
+import 'widgets/overlays/theme_trial_bar.dart';
 import 'widgets/status_bar/overlay_toolbar.dart';
 import 'widgets/status_bar/status_bar.dart';
 import 'theme/tokens.dart';
@@ -711,6 +712,9 @@ class _Root extends ConsumerWidget {
             if (showStatusBar) const _Chrome(),
             const AppPlaceholderScreen(),
           ],
+          // Over the theme it is about, under every call, alert and safety
+          // layer below.
+          if (optional) const ThemeTrialBar(),
           if (showChrome) ...[
             const ActiveCallBar(),
             const ConnectionBadge(),

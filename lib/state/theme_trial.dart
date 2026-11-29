@@ -1,0 +1,105 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/mock_provider.dart';
+import '../services/analytics_logger.dart';
+import '../services/prefs_service.dart';
+import '../themes/engine/theme_api.dart';
+import '../themes/registry.dart';
+import 'active_theme.dart';
+import 'safety_screen.dart';
+import 'theme_choice.dart';
+import 'theme_state.dart';
+import 'toast_state.dart';
+
+/// A theme on screen for a few seconds before the rider keeps it. Nothing
+/// is stored until Keep; no answer, setting off, locking or a safety screen
+/// puts the kept theme back at once, so nobody rides away in a layout they
+/// did not choose.
+class ThemeTrial {
+  const ThemeTrial({required this.from, required this.to, required this.secondsLeft});
+  final String from;
+  final String to;
+  final int secondsLeft;
+}
+
+final themeTrialProvider = NotifierProvider<ThemeTrialNotifier, ThemeTrial?>(ThemeTrialNotifier.new);
+
+class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
+  static const length = 15;
+  Timer? _tick;
+
+  @override
+  ThemeTrial? build() {
+    ref.onDispose(() => _tick?.cancel());
+    ref.listen(vehicleProvider.select((v) => v.provenStopped), (_, stopped) {
+      if (!stopped) revert('moving');
+    });
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) revert('locked');
+    });
+    ref.listen(safetyScreenProvider.select((s) => s.screen), (_, s) {
+      if (s != null) revert('safety_screen');
+    });
+    return null;
+  }
+
+  /// Puts [themeId] on screen for [length] seconds. Refused unless the
+  /// scooter is unlocked and proven stopped.
+  bool start(String themeId, {required String source}) {
+    final v = ref.read(vehicleProvider);
+    final current = ref.read(storedThemeIdProvider);
+    if (themeId == (state?.to ?? current)) return false;
+    if (v.locked || !v.provenStopped) {
+      logEvent('theme', 'trial', {'theme': themeId, 'source': source, 'allowed': false});
+      ref.read(toastProvider.notifier).show('Stop to try a theme');
+      return false;
+    }
+    _tick?.cancel();
+    state = ThemeTrial(from: current, to: themeId, secondsLeft: length);
+    logEvent('theme', 'trial', {'theme': themeId, 'from': current, 'source': source});
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      final s = state;
+      if (s == null) return;
+      if (s.secondsLeft <= 1) {
+        revert('timeout');
+      } else {
+        state = ThemeTrial(from: s.from, to: s.to, secondsLeft: s.secondsLeft - 1);
+      }
+    });
+    return true;
+  }
+
+  /// The theme on trial becomes the rider's, with the palettes it had when
+  /// last kept, or its defaults.
+  void keep() {
+    final s = state;
+    if (s == null) return;
+    _tick?.cancel();
+    keepTheme(ref, s.to);
+    logEvent('theme', 'kept', {'theme': s.to, 'from': s.from});
+    state = null;
+  }
+
+  void revert(String reason) {
+    final s = state;
+    if (s == null) return;
+    _tick?.cancel();
+    logEvent('theme', 'reverted', {'theme': s.to, 'reason': reason});
+    state = null;
+  }
+}
+
+/// Stores [themeId] as the rider's theme and puts its palette on screen.
+void keepTheme(Ref ref, String themeId) {
+  final next = ThemeChoice.load().switchTo(themeId);
+  next.save();
+  PrefsService.setString(PrefsKeys.themeSeen, themeRegistry.map((t) => t.id).join(','));
+  ref.read(storedThemeIdProvider.notifier).set(themeId);
+  ref.read(themeProvider.notifier).show(next.shownPalette);
+  ref.invalidate(dayNightStylesProvider);
+}
+
+/// The host choices that moved between two themes, for the guide after Keep.
+List<HostChange> hostChanges(String from, String to) => themeById(to).host.changesFrom(themeById(from).host);
