@@ -19,6 +19,7 @@ import 'passcode_gate.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
+import 'scooter_capabilities.dart';
 import 'screen_state.dart';
 import 'settings_state.dart';
 import 'theme_offer.dart';
@@ -62,8 +63,6 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
     return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, appVersion)) > 0 ? notes : null;
   }
 
-  /// Closed, or a line acted on: stored, and a theme the update brought
-  /// that was not tried is answered "Not now" (its dot on Settings → Display).
   bool _cardLogged = false;
 
   /// Logged once a run, however often a ride hides it and a stop brings it back.
@@ -82,7 +81,10 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
     seen();
   }
 
+  /// Closed: stored, the way back dropped, and a theme the update brought
+  /// that was not tried is answered "Not now" (its dot on Settings → Display).
   void seen() {
+    ref.read(whatsNewVisitProvider.notifier).clear();
     if (state == null) return;
     PrefsService.setString(PrefsKeys.whatsNewSeen, appVersion);
     state = null;
@@ -91,13 +93,33 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
 }
 
 /// The lines to show for [notes]: a theme on offer that the notes do not
-/// mention gets a line of its own at the top.
-List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered) => [
+/// mention gets a line of its own at the top, and a line for something
+/// [scooter] lacks is left out.
+List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered, ScooterCapabilities scooter) => [
       if (offered != null && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered))
         ReleaseNote('theme-$offered', 'Theme: ${themeById(offered).name}. Try it for ${ThemeTrialNotifier.length} seconds.',
             kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: offered),
-      ...notes.items,
+      for (final n in notes.items)
+        if (switch (n.needs) {
+          null => true,
+          NoteNeed.customRide => scooter.customRide,
+        })
+          n,
     ];
+
+final whatsNewLinesProvider = Provider.family<List<ReleaseNote>, ReleaseNotes>(
+    (ref, notes) => linesFor(notes, ref.watch(themeOfferProvider), ref.watch(scooterCapabilitiesProvider)));
+
+/// Lines with somewhere to go on this theme that the rider has not opened.
+final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
+  final visit = ref.watch(whatsNewVisitProvider);
+  final kept = ref.watch(storedThemeIdProvider);
+  final skin = ref.watch(activeSkinProvider).id;
+  return ref
+      .watch(whatsNewLinesProvider(notes))
+      .where((n) => showMeLabel(n, kept: kept, skin: skin) != null && !(visit?.of(notes).contains(n.id) ?? false))
+      .length;
+});
 
 /// The label of a line's key, or null when it has nowhere to go on [skin]
 /// with [kept] as the rider's theme.
@@ -114,8 +136,39 @@ String? showMeLabel(ReleaseNote n, {required String kept, required String skin})
 /// asking for the rider's attention.
 final whatsNewCardProvider = Provider<ReleaseNotes?>((ref) {
   final notes = ref.watch(whatsNewPendingProvider);
-  if (notes == null || ref.watch(whatsNewListProvider) != null) return null;
+  if (notes == null || ref.watch(whatsNewListProvider) != null || ref.watch(whatsNewVisitProvider) != null) return null;
   return ref.watch(homeCalmProvider) ? notes : null;
+});
+
+/// The lines a Show me has opened from a list the rider has not closed:
+/// the list is left for a look and comes back, as a link in a list does.
+class WhatsNewVisit {
+  const WhatsNewVisit(this.notes, this.ids);
+  final ReleaseNotes notes;
+  final Set<String> ids;
+
+  Set<String> of(ReleaseNotes n) => identical(n, notes) ? ids : const {};
+}
+
+/// For this run only: a restart shows the card again, and the list from the top.
+final whatsNewVisitProvider = NotifierProvider<WhatsNewVisits, WhatsNewVisit?>(WhatsNewVisits.new);
+
+class WhatsNewVisits extends Notifier<WhatsNewVisit?> {
+  @override
+  WhatsNewVisit? build() => null;
+
+  void add(ReleaseNotes notes, String id) => state = WhatsNewVisit(notes, {...?state?.of(notes), id});
+
+  void clear() => state = null;
+}
+
+/// The way back to the list after a Show me: once the place it opened is
+/// closed or done with and the dash is calm, the same gate as the card's.
+/// A lock or a ride puts it off to the next calm stop.
+final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
+  final visit = ref.watch(whatsNewVisitProvider);
+  if (visit == null || ref.watch(whatsNewListProvider) != null) return null;
+  return ref.watch(homeCalmProvider) ? visit : null;
 });
 
 /// The dash on our own screen with nothing else open, unlocked, proven
@@ -159,14 +212,24 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
 
   void _drop() => state = null;
 
+  bool get _canOpen => !ridingOrLocked(ref) && ref.read(ownScreenVisibleProvider);
+
   void open({required String via}) {
-    final notes = ref.read(whatsNewPendingProvider) ?? notesFor(appVersion);
-    if (notes == null || ridingOrLocked(ref) || !ref.read(ownScreenVisibleProvider)) return;
+    final notes = ref.read(whatsNewVisitProvider)?.notes ?? ref.read(whatsNewPendingProvider) ?? notesFor(appVersion);
+    if (notes == null || !_canOpen) return;
     logEvent('whats_new', 'shown', {'version': notes.version, 'via': via});
     state = notes;
   }
 
-  /// Closed by the rider: seen.
+  /// Back from a Show me, where the rider left it.
+  void reopen() {
+    final notes = ref.read(whatsNewVisitProvider)?.notes;
+    if (notes == null || !_canOpen) return;
+    logEvent('whats_new', 'return', {'version': notes.version, 'left': ref.read(whatsNewLeftProvider(notes))});
+    state = notes;
+  }
+
+  /// Closed by the rider: seen, and no way back offered.
   void close() {
     final notes = state;
     if (notes == null) return;
@@ -175,10 +238,13 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
     ref.read(whatsNewPendingProvider.notifier).seen();
   }
 
+  /// A Show me: a detour, not a close. The line is marked, the notes stay
+  /// unseen, and [whatsNewReturnProvider] brings the rider back.
   void act(ReleaseNote n) {
     final notes = state;
     if (notes == null || ridingOrLocked(ref)) return;
     logEvent('whats_new', 'action', {'version': notes.version, 'item': n.id});
+    ref.read(whatsNewVisitProvider.notifier).add(notes, n.id);
     state = null;
     switch (n.showMe) {
       case ShowMe.tryTheme:
@@ -206,7 +272,6 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
       case null:
         break;
     }
-    ref.read(whatsNewPendingProvider.notifier).seen();
   }
 
   void _home() {

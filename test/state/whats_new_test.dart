@@ -16,6 +16,8 @@ import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/stock.dart';
+
 Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
@@ -35,10 +37,16 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async 
 final card = find.byKey(const ValueKey('whats-new-card'));
 final list = find.byKey(const ValueKey('whats-new-list'));
 final offerCard = find.byKey(const ValueKey('theme-offer-card'));
+final chip = find.byKey(const ValueKey('whats-new-return'));
 
 Map<String, Object?> last(String evt) => AnalyticsLogger.instance.recent('whats_new', evt).last['data']! as Map<String, Object?>;
 
 int indexOf(String id) => notesFor(appVersion)!.items.indexWhere((n) => n.id == id);
+
+/// The lines with somewhere to go (all of them on Classic) not yet visited.
+int leftAfter(Set<String> visited) => notesFor(appVersion)!.items.where((n) => n.showMe != null && !visited.contains(n.id)).length;
+
+Finder seenOn(String id) => find.descendant(of: find.byKey(ValueKey('whats-new-show-${indexOf(id)}')), matching: find.text('Seen'));
 
 void main() {
   /// As at start: what's new decides before the theme offer does.
@@ -167,10 +175,17 @@ void main() {
     expect(c.read(themeTrialProvider)?.to, 'apex');
     expect(list, findsNothing);
     expect(card, findsNothing);
+    expect(chip, findsNothing, reason: 'not over the trial');
     expect(last('action'), {'version': appVersion, 'item': 'themes'});
-    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0', reason: 'a Show me is a detour, not a close');
     expect(AnalyticsLogger.instance.recent('theme', 'offered').single['data'], {'theme': 'apex', 'answer': 'try'});
     expect(AnalyticsLogger.instance.recent('theme', 'trial').last['data'], containsPair('source', 'whats_new'));
+
+    // The trial ends: the way back is on the dash.
+    c.read(themeTrialProvider.notifier).revert('go_back');
+    await tester.pump();
+    expect(chip, findsOneWidget);
+    expect(card, findsNothing);
   });
 
   testWidgets('each line wears its kind as a word, and the card counts them', (tester) async {
@@ -207,6 +222,118 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(diagnosticsOpenProvider), isTrue);
     expect(c.read(diagTabProvider), DiagTab.battery);
+  });
+
+  testWidgets('a Show me is a detour: closing its place offers the way back, and the list keeps what was seen', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    await tester.tap(find.byKey(const ValueKey('whats-new-open')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('whats-new-left')), findsNothing, reason: 'nothing seen yet: no count');
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('fixes')}')));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(c.read(settingsScreenOpenProvider), isTrue);
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
+    expect(c.read(whatsNewPendingProvider), isNotNull);
+    expect(chip, findsNothing, reason: 'not over Settings');
+    expect(card, findsNothing);
+
+    c.read(settingsScreenOpenProvider.notifier).close();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(chip, findsOneWidget);
+    expect(card, findsNothing, reason: 'the way back, not the card again');
+    expect(find.descendant(of: chip, matching: find.text("Back to What's new · ${leftAfter({'fixes'})} left")), findsOneWidget);
+
+    await tester.tap(chip);
+    await tester.pump();
+    expect(list, findsOneWidget);
+    expect(chip, findsNothing);
+    expect(last('return'), {'version': appVersion, 'left': leftAfter({'fixes'})});
+    expect(seenOn('fixes'), findsOneWidget);
+    expect(seenOn('true-range'), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('whats-new-left'))).data, '${leftAfter({'fixes'})} left');
+
+    // A second line: Diagnostics this time, and back again.
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(c.read(diagnosticsOpenProvider), isTrue);
+    expect(chip, findsNothing);
+    c.read(diagnosticsOpenProvider.notifier).close();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(chip);
+    await tester.pump();
+    expect(seenOn('fixes'), findsOneWidget);
+    expect(seenOn('true-range'), findsOneWidget);
+    expect(last('return'), {'version': appVersion, 'left': leftAfter({'fixes', 'true-range'})});
+
+    // Close: seen, and the way back goes with it.
+    await tester.tap(find.byKey(const ValueKey('whats-new-close')));
+    await tester.pump();
+    expect(list, findsNothing);
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
+    expect(last('dismissed'), {'version': appVersion, 'via': 'list'});
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsNothing);
+    expect(card, findsNothing);
+    expect(c.read(whatsNewVisitProvider), isNull);
+  });
+
+  testWidgets('the way back waits for a calm stop: not on the move, not over the lock screen', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    c.read(whatsNewListProvider.notifier).open(via: 'card');
+    await tester.pump();
+    // The trip page is on the dash itself: the way back is there at once.
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(list, findsNothing);
+    expect(chip, findsOneWidget);
+
+    c.read(vehicleProvider.notifier)
+      ..setSideStand(false)
+      ..setSpeed(20);
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsNothing);
+    expect(c.read(whatsNewReturnProvider), isNull);
+    c.read(vehicleProvider.notifier).setSpeed(0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsOneWidget);
+
+    c.read(vehicleProvider.notifier).setLocked(true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsNothing);
+    c.read(whatsNewListProvider.notifier).reopen();
+    await tester.pump();
+    expect(list, findsNothing, reason: 'nothing over the lock screen');
+    c.read(vehicleProvider.notifier)
+      ..setLocked(false)
+      ..setVehicleState(VehicleState.ready);
+    await tester.pump(const Duration(seconds: 6));
+    expect(chip, findsOneWidget);
+    expect(card, findsNothing);
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
+  });
+
+  testWidgets('a line for something this scooter lacks is left out: DIY mode on MoveOS 4', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    final v = c.read(vehicleProvider.notifier);
+    final items = notesFor(appVersion)!.items;
+    final myMode = items.singleWhere((n) => n.id == 'my-mode').text;
+    final improved = items.where((n) => n.kind == NoteKind.improved).length;
+
+    v.software.value = stockIdentity('gen1-moveos4-4.6.14');
+    await tester.pump();
+    expect(find.descendant(of: card, matching: find.text('${improved - 1} IMPROVED')), findsOneWidget);
+    c.read(whatsNewListProvider.notifier).open(via: 'about');
+    await tester.pump();
+    expect(find.text(myMode), findsNothing);
+    expect(find.byKey(ValueKey('whats-new-line-${items.length - 1}')), findsNothing, reason: 'one line fewer');
+
+    v.software.value = stockIdentity('gen1-moveos5-5.0.2');
+    await tester.pump();
+    expect(find.text(myMode), findsOneWidget);
+    expect(find.byKey(ValueKey('whats-new-line-${items.length - 1}')), findsOneWidget);
   });
 
   testWidgets('Settings → About has a row that opens the same list, and Close keeps it seen', (tester) async {
