@@ -2,6 +2,10 @@ import 'dart:ui';
 
 import '../models/vehicle_data.dart';
 
+/// A palette: one colour set of a theme (`lib/themes/`). The class keeps
+/// its old name; new code says [DashPalette].
+typedef DashPalette = DashTheme;
+
 /// A full colour set. The built-ins are below; custom accents are applied
 /// with [copyWith] and keep the base theme's name.
 ///

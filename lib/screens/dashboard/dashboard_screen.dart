@@ -8,185 +8,38 @@ import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/controls/apps_swipe_zone.dart';
-import '../../widgets/controls/trunk_button.dart';
-import '../../state/apps_state.dart';
-import '../../state/riding_lockout.dart';
-import '../../widgets/controls/resume_projection_chip.dart';
-import '../../widgets/gauges/power_bar.dart';
-import '../../widgets/gauges/speed_dial.dart';
-import '../../widgets/indicators/mode_ladder.dart';
 import '../../widgets/indicators/telltale_strip.dart';
-import '../../widgets/indicators/trip_strip.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../widgets/overlays/nav_bar.dart';
-import '../../widgets/panel/widget_panel.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/gauges/speed_dial.dart' show DialMark;
+import '../../state/active_theme.dart';
+import '../../themes/classic/classic_theme.dart';
+import '../../themes/engine/core_kit.dart';
+import '../../themes/engine/theme_api.dart';
 import '../../widgets/status_bar/status_bar.dart';
 
+/// The host frame of the riding and parked dashboard: core's background,
+/// the active theme's cluster, then the parts every theme shares (the Apps
+/// entry, the nav bar, the tell-tales), which core places from the theme's
+/// host choices. Every safety layer is above this, in `main.dart`.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  /// Below the power bar, inside the dial's bottom opening.
-  static const wordmarkTop = 588.0;
-
-  /// Under the mode ladder, clear of the nav bar and the toast lane.
-  static const trunkTop = 492.0;
+  /// Classic's boot-button row; the charging screen puts its own there.
+  static const trunkTop = ClassicLayout.trunkTop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accent = ref.watch(accentProvider);
-    final theme = ref.watch(uiThemeProvider);
-    // Each gauge sits in its own layer, so a speed tick repaints the dial
-    // and nothing else on the head unit's GPU.
+    final skin = ref.watch(activeSkinProvider);
+    final palette = ref.watch(uiThemeProvider);
+    final ground = skin.background(palette);
     return Stack(
       children: [
-        Positioned(
-          left: 300,
-          top: 90,
-          child: RepaintBoundary(
-            child: Consumer(
-              builder: (context, ref, _) => SpeedDial(
-                speed: ref.watch(vehicleProvider.select((v) => v.speed)),
-                accent: accent,
-                theme: theme,
-                useMiles: ref.watch(useMilesProvider),
-                stale: ref.watch(vehicleProvider.select((v) => v.hhmisStale)),
-                mark: ref.watch(vehicleProvider.select(dialMarkFor)),
-                cruiseSet: ref.watch(
-                  vehicleProvider.select(
-                    (v) => v.cruiseMode == CruiseMode.active
-                        ? v.cruiseSetSpeed
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 300,
-          width: 680,
-          top: 90 + SpeedDial.center.dy + 118,
-          child: RepaintBoundary(
-            child: Center(
-              child: Consumer(
-                builder: (context, ref, _) => PowerBar(
-                  power: ref.watch(vehicleProvider.select((v) => v.power)),
-                  maxPower: ref.watch(vehicleProvider.select(powerBarMaxFor)),
-                  maxRegen: ref.watch(vehicleProvider.select(regenBarMaxFor)),
-                  accent: accent,
-                  theme: theme,
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 300,
-          width: 680,
-          top: wordmarkTop,
-          child: const RepaintBoundary(child: StateWordmark()),
-        ),
-        // The ladder only matters once the motor is live; a parked scooter
-        // shows the trunk button and nothing else in the left column.
-        Consumer(
-          builder: (context, ref, _) {
-            final hasCustomMode = ref.watch(
-              vehicleProvider.select(
-                (v) => v.customRide.enabled == true || v.customRideActive,
-              ),
-            );
-            final rowHeight = ModeLadder.rowHeightFor(
-              ModeLadder.rows.length + (hasCustomMode ? 1 : 0),
-              ref.watch(alertBannerShiftProvider) +
-                  ref.watch(callBarShiftProvider),
-            );
-            return AnimatedPositioned(
-              duration: DashMotion.normal,
-              curve: Curves.easeOutCubic,
-              left: 72,
-              bottom: 768 - ModeLadder.bottom,
-              child: Consumer(
-                builder: (context, ref, _) {
-                  // Not in reverse: the scooter is in none of these modes then,
-                  // and stock's single mode label reads REVERSE.
-                  final motorOn = ref.watch(
-                    vehicleProvider.select(
-                      (v) => v.vehicleState.motorOn && !v.reverse,
-                    ),
-                  );
-                  return AnimatedSwitcher(
-                    duration: DashMotion.normal,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeIn,
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween(
-                          begin: const Offset(-0.15, 0),
-                          end: Offset.zero,
-                        ).animate(anim),
-                        child: child,
-                      ),
-                    ),
-                    child: motorOn
-                        ? RepaintBoundary(
-                            key: const ValueKey('mode-ladder'),
-                            child: ModeLadder(rowHeight: rowHeight),
-                          )
-                        : const SizedBox.shrink(
-                            key: ValueKey('mode-ladder-off'),
-                          ),
-                  );
-                },
-              ),
-            );
-          },
-        ),
-        Positioned(
-          left: 72,
-          top: DashboardScreen.trunkTop,
-          child: const RepaintBoundary(child: DashboardTrunkButton()),
-        ),
-        // The way back to a projection app. Below the boot button, in the
-        // open space above the trip strip: above it there is no room — in
-        // ride mode at a standstill the mode ladder (down to y468), the boot
-        // button and this chip were all crowded into the same column.
-        // Its own place, so it does not move when the boot
-        // button hides on the move.
-        Positioned(
-          left: 72,
-          top: DashboardScreen.trunkTop + 120,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final resume = ref.watch(projectionResumeProvider);
-              // Only an app for the ride (phone projection, Maps) may open
-              // on the move: the way back to anything else waits, out of
-              // sight, for the next stop.
-              final hidden =
-                  resume == null ||
-                  (!resume.usableWhileRiding &&
-                      ref.watch(ridingLockoutProvider));
-              return hidden
-                  ? const SizedBox.shrink()
-                  : RepaintBoundary(
-                      child: ResumeProjectionChip(name: resume.chipName),
-                    );
-            },
-          ),
-        ),
-        const Positioned(
-          left: WidgetPanel.left,
-          top: WidgetPanel.top,
-          child: RepaintBoundary(child: WidgetPanel()),
-        ),
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: RepaintBoundary(child: TripStrip()),
-        ),
+        // The canvas is already painted in the palette's ink.
+        if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
+        Positioned.fill(child: skin.buildCluster(CoreKit(palette))),
         const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         const NavBar(),
         Consumer(
