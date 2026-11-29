@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
+import 'package:opendash/screens/settings/sections/profile_section.dart';
 import 'package:opendash/screens/settings/sections/vehicle_info_section.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
+import 'package:opendash/state/greeting_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/widgets/overlays/soh_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,6 +73,34 @@ void main() {
         for (final cat in const ['hhmis', 'vehicle', 'survey', 'fw', 'ui'])
           ...AnalyticsLogger.instance.recent(cat),
       ]);
+
+  group('the rider\'s name never came on any of six scooters', () {
+    testWidgets('no avatar stands over an empty name; the rest of the page stays', (tester) async {
+      await pump(tester, const ProfileSection());
+      expect(k('profile-live'), findsOneWidget);
+      expect(k('profile-avatar'), findsNothing);
+      expect(k('profile-name'), findsNothing);
+      await send(tester, {'STR_PROFILE_SCOOTER_NAME': 'bluebird', 'INT_PROFILE_VEHICLE_TYPE': 3});
+      expect(find.text('bluebird'), findsOneWidget);
+      expect(find.text('S1 Pro'), findsOneWidget);
+      expect(k('profile-avatar'), findsNothing);
+      await send(tester, {'STR_PROFILE_USER_NAME': 'Asha'});
+      expect(k('profile-avatar'), findsOneWidget);
+      expect(tester.widget<Text>(k('profile-name')).data, 'Asha');
+    });
+
+    test('the greeting has no name to wait for and no placeholder', () {
+      debugUseAidlVehicle = true;
+      final c = scooter();
+      c.read(greetingProvider.notifier).show(now: DateTime(2026, 11, 29, 19));
+      expect(c.read(greetingProvider), 'Good evening');
+      TrustedClock.configure(firmwareBuildMs: DateTime(2026, 6).millisecondsSinceEpoch, elapsedRealtimeMs: 0);
+      TrustedClock.wall = () => DateTime(2026, 1, 3);
+      c.read(greetingProvider.notifier).show();
+      expect(c.read(greetingProvider), 'Hello');
+      c.dispose();
+    });
+  });
 
   group('battery health is sent only when it changes', () {
     test('the last report and its date outlive a restart', () async {

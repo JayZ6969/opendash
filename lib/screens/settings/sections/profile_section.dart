@@ -80,21 +80,26 @@ class _LiveProfile extends StatelessWidget {
         key: const ValueKey('profile-live'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Column(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.slate),
-                  child: Icon(Icons.person_rounded, size: 36, color: DashColors.ash),
-                ),
-                const SizedBox(height: 12),
-                if (p.name.isNotEmpty) Text(p.name, key: const ValueKey('profile-name'), style: DashText.value(24)),
-              ],
+          // The name never came on any of six scooters (logs read
+          // 2026-11-29): an avatar over nothing reads as a broken page.
+          if (p.name.isNotEmpty) ...[
+            Center(
+              child: Column(
+                children: [
+                  Container(
+                    key: const ValueKey('profile-avatar'),
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.slate),
+                    child: Icon(Icons.person_rounded, size: 36, color: DashColors.ash),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(p.name, key: const ValueKey('profile-name'), style: DashText.value(24)),
+                ],
+              ),
             ),
-          ),
-          const SettingsDivider(),
+            const SettingsDivider(),
+          ],
           const SectionHeader('Vehicle'),
           if (p.scooterName.isNotEmpty) KeyValueRow('Scooter name', p.scooterName),
           if (p.vehicleModel.isNotEmpty) KeyValueRow('Model', p.vehicleModel),
