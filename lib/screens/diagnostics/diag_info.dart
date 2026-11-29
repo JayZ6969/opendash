@@ -35,7 +35,9 @@ const diagInfo = <String, DiagInfo>{
   ),
   'km-pct': DiagInfo('Distance per 1% of charge in the current mode, as True range has it.'),
   'true-range': DiagInfo('The scooter’s own range for the current mode, corrected by how far your rides went against what it predicted.'),
-  'cycles': DiagInfo('Lifetime charge cycles the BMS has counted — a measure of pack age.'),
+  'cycles': DiagInfo(
+    'Charge cycles as the battery counts them. Shown only when the count fits the distance ridden: on some scooters the battery sends another number here.',
+  ),
   'charge-rate': DiagInfo('How fast the pack is taking charge right now.'),
   'pdu-temp': DiagInfo(
     'The BMS power-electronics (PDU) temperature — runs hotter than the cells and has its own limit.',

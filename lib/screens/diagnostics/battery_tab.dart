@@ -93,6 +93,11 @@ class BatteryTab extends ConsumerWidget {
     final health = ref.watch(batteryHealthProvider);
     final (packMin, packMax) = ref.watch(vehicleProvider.select((v) => (v.batteryMinTemp, v.batteryMaxTemp)));
     final useF = ref.watch(useFahrenheitProvider);
+    final cycles = cycleCountShown(
+      d,
+      odometerKm: ref.watch(vehicleProvider.select((v) => v.odometer)),
+      peakRangeKm: ref.watch(vehicleProvider.select((v) => v.peaks.rangeKm)),
+    );
     final chargeRate = chargeRateShown(d, charging: ref.watch(vehicleProvider.select((v) => v.isCharging)));
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
@@ -143,26 +148,16 @@ class BatteryTab extends ConsumerWidget {
               ),
             ],
           ),
-          if (d.cycleCount != null) ...[
+          if (cycles != null) ...[
             const SizedBox(height: gap),
-            Row(
-              children: [
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-cycles'), infoId: 'cycles',
-                    label: 'Charge cycles',
-                    value: d.cycleCount == null ? '—' : '${d.cycleCount}',
-                    color: DashColors.bone,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
+            _tileRow([
+              DiagStatTile(
+                key: const ValueKey('diag-cycles'), infoId: 'cycles',
+                label: 'Charge cycles',
+                value: '$cycles',
+                color: DashColors.bone,
+              ),
+            ]),
           ],
           if (chargeRate != null || etaLabel(d.etaFastToFullMin) != '—' || etaLabel(d.etaSlowToFullMin) != '—') ...[
             const SizedBox(height: gap),
@@ -306,6 +301,29 @@ Widget _tileRow(List<Widget> tiles) => Row(
         ],
       ],
     );
+
+/// The cycle count, when the distance ridden allows it: a pack cannot
+/// have gone further per cycle than a full charge takes it. The bound is
+/// [cycleRangeFactor] times the longest range the scooter itself has
+/// reported (`ScooterPeaks.rangeKm`), and with no odometer, no range or
+/// a count of zero there is nothing to judge by and nothing is shown.
+///
+/// 2026-11-29, the logs of six scooters: 0x6D8 b0-15 read 25 on a Gen 1
+/// (4.6.14) with 33,680 km (1,347 km a cycle) and 76 on a Gen 1 (5.0.2)
+/// with 42,655 km (561), against 64 at 6,518 km (102) and 19 at 3,003 km
+/// (158) on two Gen 3. What the word counts on a Gen 1 is open: a third
+/// Gen 1 read 162 at 148 km, which this bound cannot tell from a pack
+/// moved from another scooter.
+int? cycleCountShown(BatteryDiagnostics d, {required int odometerKm, required int peakRangeKm}) {
+  final n = d.cycleCount;
+  if (n == null || n <= 0 || odometerKm <= 0 || peakRangeKm <= 0) return null;
+  return odometerKm / n > peakRangeKm * cycleRangeFactor ? null : n;
+}
+
+/// Twice the longest reported range: room for a peak learned below a full
+/// charge and for a count of partial cycles, and still under the least
+/// wrong Gen 1 figure (561 km a cycle, about three full ranges).
+const cycleRangeFactor = 2;
 
 /// The charge rate worth showing: only while charging, and only above zero.
 int? chargeRateShown(BatteryDiagnostics d, {required bool charging}) {

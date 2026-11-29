@@ -81,6 +81,34 @@ void main() {
     });
   });
 
+  group('charge cycles', () {
+    BatteryDiagnostics cycles(int? n) => BatteryDiagnostics.compute(cellVoltages: const [], temps: const [], cycleCount: n);
+    int? shown(int? n, int odometerKm, int peakRangeKm) =>
+        cycleCountShown(cycles(n), odometerKm: odometerKm, peakRangeKm: peakRangeKm);
+
+    test('a count the distance ridden allows is shown (Gen 3, 2026-11-29)', () {
+      expect(shown(64, 6518, 190), 64);
+      expect(shown(19, 3003, 190), 19);
+    });
+
+    test('a count that would mean several full ranges per charge is not (Gen 1, 2026-11-29)', () {
+      expect(shown(25, 33680, 180), isNull, reason: '1,347 km a cycle');
+      expect(shown(76, 42655, 180), isNull, reason: '561 km a cycle');
+    });
+
+    test('nothing is shown when it cannot be judged', () {
+      expect(shown(64, 0, 190), isNull, reason: 'no odometer yet');
+      expect(shown(64, 6518, 0), isNull, reason: 'no range reported yet');
+      expect(shown(0, 6518, 190), isNull);
+      expect(shown(null, 6518, 190), isNull);
+    });
+
+    test('the explanation does not promise a lifetime count', () {
+      expect(infoFor('cycles')!.description, isNot(contains('Lifetime')));
+      expect(infoFor('cycles')!.description, contains('distance'));
+    });
+  });
+
   group('diag info', () {
     test('the balance text no longer calls charge-end a limit', () {
       expect(infoFor('balance')!.description, isNot(contains('past the BMS’s charge-end')));

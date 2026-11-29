@@ -57,6 +57,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
       regenLimitW: next.regenPowerLimitW,
       rpm: next.rpm,
       torque: next.torque,
+      rangeKm: [
+        if (next.rangeKnown) next.range,
+        next.rangeEco,
+        next.rangeNormal,
+        next.rangeSport,
+        next.rangeHyper,
+        next.rangeEcoCan,
+      ].reduce(math.max),
     );
     if (!identical(seen, _peaksLoaded)) {
       _peaksLoaded = seen;
@@ -66,6 +74,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         'regen_w': seen.regenLimitW,
         'rpm': seen.rpm,
         'torque': seen.torque,
+        'range_km': seen.rangeKm,
       });
     }
     super.state = next.peaks == seen ? next : next.copyWith(peaks: seen);

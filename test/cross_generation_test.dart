@@ -39,6 +39,26 @@ void main() {
       expect(p.seen(dischargeLimitW: 0, regenLimitW: 0, rpm: -30, torque: double.nan).rpm, 30, reason: 'reverse counts by size');
     });
 
+    test('the longest range reported is kept, a sentinel is not, and an older save still reads', () {
+      var p = const ScooterPeaks().seen(dischargeLimitW: 0, regenLimitW: 0, rpm: 0, torque: 0, rangeKm: 142);
+      expect(p.rangeKm, 142);
+      expect(identical(p.seen(dischargeLimitW: 0, regenLimitW: 0, rpm: 0, torque: 0, rangeKm: 31), p), isTrue);
+      expect(identical(p.seen(dischargeLimitW: 0, regenLimitW: 0, rpm: 0, torque: 0, rangeKm: 65535), p), isTrue);
+      expect(ScooterPeaks.decode(p.encode()), p);
+      expect(ScooterPeaks.decode('2|12300|5200|37|58'),
+          const ScooterPeaks(dischargeLimitW: 12300, regenLimitW: 5200, rpm: 37, torque: 58), reason: 'saved before the range was kept');
+    });
+
+    test('a range the scooter has not sent yet is not learned', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final n = c.read(vehicleProvider.notifier);
+      n.state = const VehicleData(hhmisBacked: true, rangeSeen: false);
+      expect(c.read(vehicleProvider).peaks.rangeKm, 0, reason: 'the 180 is a default, not a reading');
+      n.state = n.state.copyWith(rangeEcoCan: 151);
+      expect(c.read(vehicleProvider).peaks.rangeKm, 151);
+    });
+
     test('survive a save and a damaged save', () {
       const p = ScooterPeaks(dischargeLimitW: 12300, regenLimitW: 5200, rpm: 37, torque: 58);
       expect(ScooterPeaks.decode(p.encode()), p);
@@ -62,7 +82,7 @@ void main() {
       addTearDown(c.dispose);
       final n = c.read(vehicleProvider.notifier);
       n.state = n.state.copyWith(dischargePowerLimitW: 12232, regenPowerLimitW: 5109, rpm: 36, torque: 57.5);
-      expect(c.read(vehicleProvider).peaks, const ScooterPeaks(dischargeLimitW: 12300, regenLimitW: 5200, rpm: 36, torque: 58));
+      expect(c.read(vehicleProvider).peaks, const ScooterPeaks(dischargeLimitW: 12300, regenLimitW: 5200, rpm: 36, torque: 58, rangeKm: 180));
       n.state = const VehicleData();
       expect(c.read(vehicleProvider).peaks.dischargeLimitW, 12300);
     });

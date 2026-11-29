@@ -28,6 +28,8 @@ void main() {
       child: const MaterialApp(home: Scaffold(body: BatteryTab())),
     ));
     container = ProviderScope.containerOf(tester.element(find.byType(BatteryTab)));
+    // The peaks are learned from a state as it is set, not from the first one built.
+    container.read(vehicleProvider.notifier).setLocked(false);
     await tester.pump();
   }
 
@@ -42,6 +44,19 @@ void main() {
         cellsInSeries: usableKwh == null ? null : 14,
         cellsInParallel: usableKwh == null ? null : 16,
       );
+
+  group('charge cycles tile', () {
+    // The mock: 12,408 km, 180 km of range.
+    testWidgets('shown when the odometer allows the count', (tester) async {
+      await pumpTab(tester, pack(cycles: 312));
+      expect(has(k('diag-cycles'), '312'), isTrue);
+    });
+
+    testWidgets('gone when it does not', (tester) async {
+      await pumpTab(tester, pack(cycles: 9));
+      expect(k('diag-cycles'), findsNothing, reason: '1,379 km a cycle');
+    });
+  });
 
   group('charge rate row', () {
     testWidgets('no rate tile for a zero rate; the times to full stay', (tester) async {

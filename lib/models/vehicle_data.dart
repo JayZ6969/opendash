@@ -12,6 +12,7 @@ class ScooterPeaks {
     this.regenLimitW = 0,
     this.rpm = 0,
     this.torque = 0,
+    this.rangeKm = 0,
   });
 
   /// Pack watts, rounded up to 100.
@@ -24,27 +25,40 @@ class ScooterPeaks {
   /// Whole Nm, rounded up.
   final int torque;
 
+  /// The longest range it has reported, in any mode: what a full charge
+  /// is good for by its own account.
+  final int rangeKm;
+
+  /// A range at or past this is a filler value (a word of ones is
+  /// 65,535), and one of those kept as the longest range would stay for
+  /// good.
+  static const rangeCeilingKm = 1000;
+
   /// Folds one reading in; returns this when nothing grew.
   ScooterPeaks seen({
     required int dischargeLimitW,
     required int regenLimitW,
     required int rpm,
     required double torque,
+    int rangeKm = 0,
   }) {
     final d = _up(dischargeLimitW, 100);
     final g = _up(regenLimitW, 100);
     final r = rpm.abs();
     final t = torque.isFinite ? torque.abs().ceil() : 0;
+    final km = rangeKm < rangeCeilingKm ? rangeKm : 0;
     if (d <= this.dischargeLimitW &&
         g <= this.regenLimitW &&
         r <= this.rpm &&
-        t <= this.torque)
+        t <= this.torque &&
+        km <= this.rangeKm)
       return this;
     return ScooterPeaks(
       dischargeLimitW: d > this.dischargeLimitW ? d : this.dischargeLimitW,
       regenLimitW: g > this.regenLimitW ? g : this.regenLimitW,
       rpm: r > this.rpm ? r : this.rpm,
       torque: t > this.torque ? t : this.torque,
+      rangeKm: km > this.rangeKm ? km : this.rangeKm,
     );
   }
 
@@ -62,19 +76,25 @@ class ScooterPeaks {
   /// profile keeps the same unit and only the schema needs tracking.
   static const _schema = 2;
 
-  String encode() => '$_schema|$dischargeLimitW|$regenLimitW|$rpm|$torque';
+  String encode() =>
+      '$_schema|$dischargeLimitW|$regenLimitW|$rpm|$torque|$rangeKm';
 
   static ScooterPeaks decode(String raw) {
     final p = raw.split('|').map(int.tryParse).toList();
     // A blob from before the schema (4 fields, no version) or from another
     // schema is dropped: re-learning takes one ride.
-    if (p.length != 5 || p[0] != _schema || p.any((x) => x == null || x < 0))
+    // The range came later, as a sixth field: a save without it keeps
+    // what it learned.
+    if ((p.length != 5 && p.length != 6) ||
+        p[0] != _schema ||
+        p.any((x) => x == null || x < 0))
       return const ScooterPeaks();
     return ScooterPeaks(
       dischargeLimitW: p[1]!,
       regenLimitW: p[2]!,
       rpm: p[3]!,
       torque: p[4]!,
+      rangeKm: p.length == 6 ? p[5]! : 0,
     );
   }
 
@@ -84,10 +104,12 @@ class ScooterPeaks {
       other.dischargeLimitW == dischargeLimitW &&
       other.regenLimitW == regenLimitW &&
       other.rpm == rpm &&
-      other.torque == torque;
+      other.torque == torque &&
+      other.rangeKm == rangeKm;
 
   @override
-  int get hashCode => Object.hash(dischargeLimitW, regenLimitW, rpm, torque);
+  int get hashCode =>
+      Object.hash(dischargeLimitW, regenLimitW, rpm, torque, rangeKm);
 }
 
 /// The rider's own ride mode (MoveOS 5: events 178 to 188). Set from the
