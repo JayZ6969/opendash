@@ -10,8 +10,23 @@ abstract final class ScooterModel {
   /// The model's name, or null for a number nobody has checked.
   static String? nameFor(int? type) => _names[type];
 
-  /// For Settings: never a guess.
-  static String label(int? type) => type == null ? '' : nameFor(type) ?? 'Not checked (type $type)';
+  static final _generation = RegExp(r'^gen(\d+)-');
+
+  /// For Settings: never a guess. A number with no name here is shown as
+  /// the number, with the generation of the recorded build the scooter's
+  /// own lists matched (`contracts/gen<G>-…`): 24 and 25 came from two
+  /// S1 Gen 3 scooters (services 7.1.30 and 7.1.90, logs read 2026-11-29)
+  /// and what they are sold as is not known. Whether OpenDash has been
+  /// ridden on the software is another matter (`UncheckedScooterDialog`).
+  static String label(int? type, StockIdentity? software) {
+    if (type == null) return '';
+    final name = nameFor(type);
+    if (name != null) return name;
+    // Only lists read from this scooter say which generation it is: a
+    // stand-in was picked by version, and two generations share versions.
+    final gen = software?.source == StockIdentity.sourceRead ? _generation.firstMatch(software!.name)?.group(1) : null;
+    return gen == null ? 'Type $type' : 'Gen $gen · type $type';
+  }
 }
 
 /// Which build of the stock vehicle service this scooter has, as Kotlin

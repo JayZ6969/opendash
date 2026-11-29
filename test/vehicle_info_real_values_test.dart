@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:opendash/models/scooter_model.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/screens/settings/sections/profile_section.dart';
@@ -99,6 +100,30 @@ void main() {
       c.read(greetingProvider.notifier).show();
       expect(c.read(greetingProvider), 'Hello');
       c.dispose();
+    });
+  });
+
+  group('a model number nobody has put a name to', () {
+    test('says the generation it was matched to and the number, never "not checked"', () {
+      expect(ScooterModel.label(3, stockIdentity()), 'S1 Pro');
+      expect(ScooterModel.label(24, stockIdentity('gen3-moveos5-7.1.30')), 'Gen 3 · type 24');
+      expect(ScooterModel.label(25, stockIdentity('gen3-moveos5-7.1.30')), 'Gen 3 · type 25');
+      expect(ScooterModel.label(null, stockIdentity('gen3-moveos5-7.1.30')), '');
+    });
+
+    test('with no recorded build to go by, the number alone', () {
+      expect(ScooterModel.label(24, null), 'Type 24');
+      expect(ScooterModel.label(24, const StockIdentity(version: '7.1.90', source: StockIdentity.sourceRead)), 'Type 24');
+      // A stand-in's name is not this scooter's generation.
+      final assumed = StockIdentity.fromEvent(stockContract('gen1-moveos4-4.6.14', source: StockIdentity.sourceAssumed));
+      expect(ScooterModel.label(24, assumed), 'Type 24');
+    });
+
+    testWidgets('Profile on a Gen 3', (tester) async {
+      await pump(tester, const ProfileSection(), software: 'gen3-moveos5-7.1.30');
+      await send(tester, {'INT_PROFILE_VEHICLE_TYPE': 24});
+      expect(find.text('Gen 3 · type 24'), findsOneWidget);
+      expect(find.textContaining('Not checked'), findsNothing);
     });
   });
 
