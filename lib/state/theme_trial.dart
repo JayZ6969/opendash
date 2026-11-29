@@ -93,9 +93,13 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
   }
 }
 
-/// Stores [themeId] as the rider's theme and puts its palette on screen.
+/// Stores [themeId] as the rider's theme and puts its palette on screen:
+/// its day palette while a light one is up, so a theme kept at noon is not
+/// dark until the next sunrise.
 void keepTheme(Ref ref, String themeId) {
-  final next = ThemeChoice.load().switchTo(themeId);
+  var next = ThemeChoice.load().switchTo(themeId);
+  final side = ref.read(themeProvider).isLight ? next.day : next.night;
+  if (side != null) next = next.copyWith(palette: side);
   next.save();
   PrefsService.setString(PrefsKeys.themeSeen, themeRegistry.map((t) => t.id).join(','));
   ref.read(storedThemeIdProvider.notifier).set(themeId);

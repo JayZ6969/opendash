@@ -48,6 +48,17 @@ const knownGaps = {
 };
 
 void main() {
+  // Light by day, the rider's dark theme at night (CLAUDE.md): a theme with
+  // no light palette stays dark at noon in sunlight.
+  test('every theme has a day palette and a night palette', () {
+    for (final theme in themeRegistry) {
+      expect(theme.defaultDay?.palette.isLight, isTrue, reason: theme.id);
+      expect(theme.defaultNight.palette.isLight, isFalse, reason: theme.id);
+      expect({for (final p in theme.palettes) p.palette.name}.length, theme.palettes.length,
+          reason: '${theme.id}: palettes are stored by name, so each needs its own');
+    }
+  });
+
   test('mode accents are told apart, and from the fault red, also with colour-vision deficiencies', () {
     final gaps = <String>{};
     for (final (:id, :palette) in palettes) {

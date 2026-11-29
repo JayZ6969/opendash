@@ -28,7 +28,7 @@ Widget apexRidePages(ClusterKit kit) {
   return kit.pages(
     id: 'apex-panel',
     size: const Size(ApexLayout.rightWidth, ApexLayout.panelHeight),
-    dot: (context, on) => ApexDot(active: on, on: ApexTheme.brand, off: p.slate),
+    dot: (context, on) => ApexDot(active: on, on: ApexTheme.brandIn(p), off: p.slate),
     children: [_BatteryPage(kit), _PerformancePage(kit), _TodayPage(kit)],
   );
 }
@@ -39,7 +39,7 @@ Widget apexChargePages(ClusterKit kit) {
   return kit.pages(
     id: 'apex-charge-panel',
     size: const Size(ApexLayout.rightWidth, ApexLayout.panelHeight),
-    dot: (context, on) => ApexDot(active: on, on: ApexTheme.brand, off: p.slate),
+    dot: (context, on) => ApexDot(active: on, on: ApexTheme.brandIn(p), off: p.slate),
     children: [_ChargePage(kit), _RangesPage(kit), _HistoryPage(kit)],
   );
 }
@@ -136,7 +136,7 @@ class _PerformancePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ApexPageTitle('PERFORMANCE', color: ApexTheme.brand),
+          ApexPageTitle('PERFORMANCE', color: ApexTheme.brandIn(p)),
           const SizedBox(height: 8),
           kit.power((context, pw) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +175,7 @@ class _PerformancePage extends StatelessWidget {
                                 : i >= 14
                                     ? p.critical
                                     : i >= 10
-                                        ? ApexTheme.brand
+                                        ? ApexTheme.brandIn(p)
                                         : p.bone,
                     ],
                     segment: 19,
@@ -227,7 +227,7 @@ class _TodayPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                ApexPageTitle('TODAY', color: ApexTheme.brand),
+                ApexPageTitle('TODAY', color: ApexTheme.brandIn(p)),
                 const Spacer(),
                 if (t.efficiency != null) ...[
                   Text(t.efficiency!, key: const ValueKey('apex-today-efficiency'), style: ApexType.style(28, p.bone)),
@@ -303,7 +303,7 @@ class _ChargePage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ApexPageTitle('CHARGE', color: ApexTheme.brand),
+            ApexPageTitle('CHARGE', color: ApexTheme.brandIn(p)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(
@@ -347,12 +347,12 @@ class _ChargePage extends StatelessWidget {
                     ApexReadout(
                       key: const ValueKey('apex-charge-limit'),
                       label: 'LIMIT · EDIT',
-                      labelColor: ApexTheme.brand,
+                      labelColor: ApexTheme.brandIn(p),
                       value: c.limit! >= 100 ? 'NONE' : '${c.limit}%',
                       size: 36,
                       palette: p,
                     ),
-                    accent: ApexTheme.brand,
+                    accent: ApexTheme.brandIn(p),
                   )),
                 ),
               ],
@@ -380,7 +380,7 @@ class _RangesPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ApexPageTitle('RANGE BY MODE', color: ApexTheme.brand),
+            ApexPageTitle('RANGE BY MODE', color: ApexTheme.brandIn(p)),
             const SizedBox(height: 8),
             for (final r in c.ranges)
               Padding(
@@ -434,7 +434,7 @@ class _HistoryPage extends StatelessWidget {
       child: kit.chargeHistory((context, rows) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ApexPageTitle('CHARGE HISTORY', color: ApexTheme.brand),
+              ApexPageTitle('CHARGE HISTORY', color: ApexTheme.brandIn(p)),
               const SizedBox(height: 8),
               if (rows.isEmpty)
                 Expanded(child: Center(child: Text('NO SESSIONS YET', style: ApexType.style(24, p.ash, spacing: 2))))

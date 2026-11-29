@@ -114,16 +114,75 @@ void main() {
     expect(c.read(themeProvider), DashTheme.neonPulse);
   });
 
-  testWidgets('Apex has no day: auto theme leaves it as it is at sunrise', (tester) async {
+  testWidgets('Apex is light by day and dark at night, as Classic is', (tester) async {
+    final c = await boot(tester);
+    final auto = c.read(autoThemeProvider.notifier);
+    auto.evaluate(const TimeOfDay(hour: 21, minute: 0));
+    await tester.pump();
+    expect(c.read(themeProvider).isLight, isFalse);
+    c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+    c.read(themeTrialProvider.notifier).keep();
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.night);
+    expect(c.read(dayNightStylesProvider), (day: ApexTheme.day, night: ApexTheme.night));
+    auto.evaluate(const TimeOfDay(hour: 9, minute: 0));
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.day);
+    expect(c.read(shownThemeProvider), ApexTheme.day);
+    auto.evaluate(const TimeOfDay(hour: 21, minute: 0));
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.night);
+    auto.evaluate(const TimeOfDay(hour: 9, minute: 0));
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.day);
+  });
+
+  testWidgets('by day a trial and a Keep show Apex light, not Apex at night', (tester) async {
+    final c = await boot(tester);
+    expect(c.read(themeProvider).isLight, isTrue, reason: 'a fresh install starts on Light');
+    c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+    await tester.pump();
+    expect(c.read(shownThemeProvider), ApexTheme.day);
+    c.read(themeTrialProvider.notifier).keep();
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.day);
+    expect(c.read(shownThemeProvider), ApexTheme.day);
+    expect(c.read(dayNightStylesProvider), (day: ApexTheme.day, night: ApexTheme.night));
+  });
+
+  testWidgets('Apex kept before it had a day palette reads its day palette now', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      PrefsKeys.themeChoice: jsonEncode({
+        'v': 1,
+        'theme': 'apex',
+        'palette': 'apex',
+        'day': null,
+        'night': 'apex',
+        'overrides': {'accents': {}},
+        'others': {
+          'classic': {'v': 1, 'theme': 'classic', 'palette': 'light', 'day': 'light', 'night': 'dark', 'overrides': {'accents': {}}},
+        },
+      }),
+    });
+    await PrefsService.init();
+    final c = await boot(tester);
+    expect(c.read(dayNightStylesProvider), (day: ApexTheme.day, night: ApexTheme.night));
+    c.read(autoThemeProvider.notifier).evaluate(const TimeOfDay(hour: 9, minute: 0));
+    await tester.pump();
+    expect(c.read(themeProvider), ApexTheme.day);
+  });
+
+  testWidgets('on the charger by day Apex wears its night palette, as Classic does', (tester) async {
     final c = await boot(tester);
     c.read(themeTrialProvider.notifier).start('apex', source: 'test');
     c.read(themeTrialProvider.notifier).keep();
     await tester.pump();
-    final styles = c.read(dayNightStylesProvider);
-    expect(styles.day, styles.night);
-    c.read(autoThemeProvider.notifier).evaluate(const TimeOfDay(hour: 9, minute: 0));
-    await tester.pump();
-    expect(c.read(themeProvider), ApexTheme.night);
+    expect(c.read(themeProvider), ApexTheme.day);
+    c.read(vehicleProvider.notifier)
+      ..setBattery(42)
+      ..setCharging(true);
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.read(shownThemeProvider), ApexTheme.night);
   });
 
   testWidgets('the weekly count names the kept theme, never one on trial', (tester) async {

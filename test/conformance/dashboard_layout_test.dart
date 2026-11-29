@@ -489,9 +489,11 @@ void main() {
   for (final theme in conformanceThemes) {
     final regions = regionsFor[theme.id] ?? const <String>[];
     final taps = tapsFor[theme.id] ?? const {};
-    // The host test themes also run on a light palette: the strip and the
-    // panel are core's, drawn in whatever palette is up.
-    final palettes = theme.id.startsWith('test-') ? [theme.defaultNight, theme.defaultDay!] : [null];
+    // Every theme but Classic (whose fresh install is Light) runs on its
+    // night and its day palette: the host test themes because the strip and
+    // the panel are core's, drawn in whatever palette is up; Apex because a
+    // light palette is a different set of colours on the same layout.
+    final palettes = theme.id == classicTheme.id ? [null] : [theme.defaultNight, theme.defaultDay!];
     for (final palette in palettes) {
     for (final profile in profiles) {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {

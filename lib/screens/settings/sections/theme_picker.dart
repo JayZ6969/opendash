@@ -8,6 +8,7 @@ import '../../../state/active_theme.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/theme_trial.dart';
+import '../../../themes/apex/apex_theme.dart' show ApexTheme;
 import '../../../themes/engine/theme_api.dart' show DashSkin;
 import '../../../themes/registry.dart';
 import '../../../theme/colors.dart';
@@ -168,10 +169,9 @@ class _ApexPreviewPainter extends CustomPainter {
   _ApexPreviewPainter(this.p);
   final DashTheme p;
 
-  static const brand = Color(0xFFFF6600);
-
   @override
   void paint(Canvas canvas, Size size) {
+    final brand = ApexTheme.brandIn(p);
     for (var i = 0; i < 14; i++) {
       canvas.drawRect(Rect.fromLTWH(12 + i * 12, 14, 8, 10), Paint()..color = i < 9 ? (i < 6 ? p.bone : brand) : p.slate);
     }

@@ -66,7 +66,7 @@ class ApexChargingFace extends StatelessWidget {
           top: ApexLayout.slashTop,
           width: ApexLayout.leftWidth,
           height: 14,
-          child: const Slant(key: ValueKey('apex-slash'), color: ApexTheme.brand),
+          child: Slant(key: const ValueKey('apex-slash'), color: ApexTheme.brandIn(p)),
         ),
         Positioned(
           left: ApexLayout.left,
