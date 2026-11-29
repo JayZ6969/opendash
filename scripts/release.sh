@@ -91,7 +91,10 @@ echo "=== Building OpenDash $VERSION, build $BUILD, commit $GIT_SHA ==="
 if [[ -z "${USAGE_PING_URL:-}" ]]; then
   echo "Note: USAGE_PING_URL is not set; this build sends no usage ping."
 fi
-flutter build apk --release --build-number="$BUILD" --dart-define=GIT_SHA="$GIT_SHA" \
+# ARM only: no scooter has an x86 head unit, and each target is a whole
+# Dart compile.
+flutter build apk --release --target-platform android-arm,android-arm64 \
+  --build-number="$BUILD" --dart-define=GIT_SHA="$GIT_SHA" \
   --dart-define=USAGE_PING_URL="${USAGE_PING_URL:-}" \
   --dart-define=RELEASES_REPO="${RELEASES_REPO:-abhijithvijayan/opendash}" \
   --dart-define=COMPANION_REPO="${COMPANION_REPO:-abhijithvijayan/opendash-companion}" ${TRIAL_ARGS[@]+"${TRIAL_ARGS[@]}"}
