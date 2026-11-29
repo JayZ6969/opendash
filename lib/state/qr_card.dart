@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../models/scooter_model.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
+import '../providers/stock_profile.dart';
 import '../services/analytics_logger.dart';
 import '../services/build_info.dart';
 import 'riding_lockout.dart';
@@ -77,12 +78,12 @@ class QrCardNotifier extends Notifier<QrCard?> {
 /// the scooter's model and generation, MoveOS and the stock service build.
 /// Nothing that identifies the rider or the vehicle (no VIN, name, phone,
 /// place); the rider adds what they choose on the phone.
-String reportIssueUrl({String model = '', String generation = '', String moveOs = '', String stockService = ''}) {
+String reportIssueUrl({String model = '', String generation = '', String moveOs = '', String osLabel = 'MoveOS', String stockService = ''}) {
   final lines = [
     'OpenDash: ${BuildInfo.label}',
     if (model.isNotEmpty) 'Scooter: $model',
     if (generation.isNotEmpty) 'Generation: $generation',
-    if (moveOs.isNotEmpty) 'MoveOS: $moveOs',
+    if (moveOs.isNotEmpty) '$osLabel: $moveOs',
     if (stockService.isNotEmpty) 'Stock service: $stockService',
   ];
   return 'https://$issuesUrl/new?body=${Uri.encodeComponent('${lines.join('\n')}\n\nWhat happened:\n')}';
@@ -103,6 +104,9 @@ String reportIssueUrlFor(VehicleData v, StockIdentity? software) {
     model: v.vehicleType == null ? '' : ScooterModel.nameFor(v.vehicleType) ?? 'type ${v.vehicleType}',
     generation: generationOf(software?.name ?? ''),
     moveOs: v.moveOsVersion,
+    // On a Gen 3 the version file says 7.1.x on a scooter sold as MoveOS 5,
+    // as in Settings.
+    osLabel: StockProfile.of(software).osVersionLabel,
     stockService: software == null ? '' : [software.version, if (software.name.isNotEmpty) '(${software.name})'].join(' '),
   );
 }
