@@ -48,6 +48,11 @@ abstract class DashSkin {
   /// the quick controls and every layer above.
   Widget? buildChargingFace(ClusterKit kit) => null;
 
+  /// The lock screen's clock, date, battery, range and charging line, drawn
+  /// from [LockKit.view] in [LockStyle.faceRect]. Null keeps core's own
+  /// (Classic's). Never a name: the view carries none.
+  Widget? buildLockFace(LockKit kit) => null;
+
   PaletteSpec? palette(String id) {
     for (final p in palettes) {
       if (p.id == id) return p;
@@ -137,6 +142,7 @@ class HostChoices {
     this.telltales = TelltaleAnchor.belowStatus,
     this.nav = NavPlacement.bar,
     this.lock = const LockStyle(),
+    this.settings = const SettingsStyle(),
   });
 
   final StripEdge statusStrip;
@@ -145,9 +151,11 @@ class HostChoices {
   final TelltaleAnchor telltales;
   final NavPlacement nav;
   final LockStyle lock;
+  final SettingsStyle settings;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
+        ...lock.validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
         // The band drops just under the status strip: tell-tales there would
         // be covered while it is open, and a tell-tale is never covered.
@@ -231,16 +239,150 @@ enum NavPlacement {
 
 enum KeyShape { round, square }
 
-/// The lock screen's look. The keypad's logic, layout bounds and timing are
-/// core's.
+/// A colour of the palette by name, so a const style can say which to use
+/// and still follow the palette on screen (light or dark, custom accents).
+enum PaletteRole {
+  ink,
+  inkLift,
+  bone,
+  ash,
+  slate,
+  eco,
+  normal,
+  sport,
+  hyper,
+  charging,
+  parked,
+  critical,
+  warning;
+
+  Color of(DashPalette p) => switch (this) {
+        ink => p.ink,
+        inkLift => p.inkLift,
+        bone => p.bone,
+        ash => p.ash,
+        slate => p.slate,
+        eco => p.eco,
+        normal => p.normal,
+        sport => p.sport,
+        hyper => p.hyper,
+        charging => p.charging,
+        parked => p.parked,
+        critical => p.critical,
+        warning => p.warning,
+      };
+}
+
+/// The lock screen's look. Core keeps the passcode, its timing and limits,
+/// the keypad's rules, the standby view, Emergency (a 112 px target, always
+/// there), the way out to the stock dashboard, the brightness key and what
+/// may open over the lock. A theme's face ([DashSkin.buildLockFace]) is
+/// drawn in [faceRect], which stays [keypadClearance] clear of the keys.
 class LockStyle {
-  const LockStyle({this.keyShape = KeyShape.round, this.slantedSlots = false, this.fontFamily});
+  const LockStyle({
+    this.keyShape = KeyShape.round,
+    this.slantedSlots = false,
+    this.fontFamily,
+    this.keypadCentreX = 960,
+    this.faceLeft = 96,
+    this.accent,
+    this.buttonRadius,
+    this.filledButtons = false,
+    this.upperCase = false,
+    this.emergencyHeight = 56,
+  });
   final KeyShape keyShape;
   final bool slantedSlots;
 
-  /// A bundled family for the key digits; null keeps Archivo. The clock and
-  /// the rest of the lock screen keep core's type.
+  /// A bundled family for the key digits, Emergency and the way out; null
+  /// keeps Archivo.
   final String? fontFamily;
+
+  /// Where the keys stand across the canvas; the PIN slots and their notes
+  /// sit over them. Always the right-hand side: the face is to their left.
+  final double keypadCentreX;
+
+  /// The face's left edge, and Emergency's.
+  final double faceLeft;
+
+  /// The PIN slots while typing and a pressed key's edge; null keeps core's.
+  final PaletteRole? accent;
+
+  /// Emergency and the way out; null keeps core's pill.
+  final double? buttonRadius;
+
+  /// Emergency on a lifted ground with its sign, rather than an outline.
+  final bool filledButtons;
+  final bool upperCase;
+
+  /// What Emergency draws; its target is `DashTouch.critical` (112) tall
+  /// whatever this is.
+  final double emergencyHeight;
+
+  static const keypadSize = Size(376, 496);
+  static const keypadTop = 160.0;
+
+  /// Between the face and the keys: a wide time once ended 24 px from them.
+  static const keypadClearance = 96.0;
+
+  /// The alert banner drops over the top 88 px; Emergency's target starts at 592.
+  static const faceTop = 88.0;
+  static const faceBottom = 592.0;
+
+  Rect get keypadRect => Rect.fromLTWH(keypadCentreX - keypadSize.width / 2, keypadTop, keypadSize.width, keypadSize.height);
+
+  Rect get faceRect => Rect.fromLTRB(faceLeft, faceTop, keypadRect.left - keypadClearance, faceBottom);
+
+  /// Every reason core cannot use this; empty when it can.
+  List<String> validate() => [
+        if (keypadRect.left < 24 || keypadRect.right > 1280 - 24) 'the keypad must stay 24 px inside the canvas',
+        if (faceLeft < 24) 'the face must stay 24 px inside the canvas',
+        if (faceRect.width < 400) 'the face needs 400 px left of the keypad',
+        if (emergencyHeight < 56 || emergencyHeight > 112) 'Emergency is drawn 56 to 112 px tall',
+      ];
+}
+
+/// How core draws its Settings, Apps and Diagnostics chrome: the section
+/// rail, headers, switches, sliders, chips, cards, buttons and tabs. The
+/// pages, what is on them, their gates and their order are core's; so is
+/// every size floor. Body text keeps Archivo.
+class SettingsStyle {
+  const SettingsStyle({
+    this.fontFamily,
+    this.upperCase = false,
+    this.accent = PaletteRole.bone,
+    this.header = PaletteRole.ash,
+    this.radius,
+    this.slanted = false,
+    this.filled = false,
+  });
+
+  /// A bundled family for the rail, headers, chips, buttons and tabs; null
+  /// keeps Archivo.
+  final String? fontFamily;
+
+  /// The rail, chips, buttons and tabs in capitals.
+  final bool upperCase;
+
+  /// The open section, a switch that is on, a slider's track, the chosen
+  /// chip and card, a button's edge.
+  final PaletteRole accent;
+
+  /// Section headers.
+  final PaletteRole header;
+
+  /// One corner radius for every control; null keeps core's (pill switch
+  /// and buttons, 6 px chips, 12 px cards).
+  final double? radius;
+
+  /// The rail's mark and the headers' mark lean.
+  final bool slanted;
+
+  /// The chosen chip filled with [accent] (its label in ink), buttons
+  /// edged with it.
+  final bool filled;
+
+  bool get isCore => fontFamily == null && !upperCase && accent == PaletteRole.bone && header == PaletteRole.ash && radius == null && !slanted && !filled;
 }
 
 /// What a cluster gets from core: ready-made parts it places. Each part
@@ -320,6 +462,18 @@ abstract class ClusterKit {
   /// [child] opens core's charge-limit popup, only on a charger that stops
   /// at the limit ([ChargingView.limit] not null).
   Widget chargeLimitKey(Widget child);
+}
+
+/// What a lock face gets from core.
+abstract class LockKit {
+  /// The live palette.
+  DashPalette get palette;
+
+  /// The room the face has ([LockStyle.faceRect]).
+  Size get size;
+
+  /// Rebuilds on the lock screen's own fields only.
+  Widget view(Widget Function(BuildContext, LockView) builder);
 }
 
 enum RowShape { rounded, slanted }

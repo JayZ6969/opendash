@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
 import 'apex_charging.dart';
+import 'apex_lock.dart';
 import 'apex_pages.dart';
 import 'apex_parts.dart';
 
@@ -89,7 +90,26 @@ class ApexTheme extends DashSkin {
         appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
         telltales: TelltaleAnchor.inStatus,
         nav: NavPlacement.cluster,
-        lock: LockStyle(keyShape: KeyShape.square, slantedSlots: true, fontFamily: ApexType.family),
+        lock: LockStyle(
+          keyShape: KeyShape.square,
+          slantedSlots: true,
+          fontFamily: ApexType.family,
+          faceLeft: ApexLayout.left,
+          accent: PaletteRole.sport,
+          buttonRadius: 4,
+          filledButtons: true,
+          upperCase: true,
+          emergencyHeight: 64,
+        ),
+        settings: SettingsStyle(
+          fontFamily: ApexType.family,
+          upperCase: true,
+          accent: PaletteRole.sport,
+          header: PaletteRole.sport,
+          radius: 4,
+          slanted: true,
+          filled: true,
+        ),
       );
 
   @override
@@ -108,6 +128,9 @@ class ApexTheme extends DashSkin {
   /// hero the charge, the card when it will be done.
   @override
   Widget buildChargingFace(ClusterKit kit) => ApexChargingFace(kit);
+
+  @override
+  Widget buildLockFace(LockKit kit) => ApexLockFace(kit);
 }
 
 /// Positions on the 1280x768 canvas, under core's 72 px status strip.

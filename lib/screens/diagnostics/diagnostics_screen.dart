@@ -16,6 +16,7 @@ import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../widgets/status_bar/overlay_toolbar.dart';
 import '../../widgets/status_bar/status_bar.dart';
+import '../settings/settings_look.dart';
 import '../settings/widgets.dart';
 import '../../theme/tokens.dart';
 import 'battery_tab.dart';
@@ -176,7 +177,10 @@ class _Tab extends StatelessWidget {
   static const pad = 16.0;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    final on = s.fontFamily == null ? DashColors.bone : s.accentColor;
+    return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
           HapticFeedback.selectionClick();
@@ -195,13 +199,13 @@ class _Tab extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(label, style: DashText.value(20, color: active ? DashColors.bone : DashColors.ash)),
+                    child: Text(s.cased(label), style: s.label(DashText.value(20, color: active ? on : DashColors.ash), 22)),
                   ),
                   AnimatedContainer(
                     duration: DashMotion.fast,
                     height: 2,
                     width: active ? 48 : 0,
-                    color: DashColors.bone,
+                    color: s.accentColor,
                   ),
                 ],
               ),
@@ -209,6 +213,7 @@ class _Tab extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 /// A readout the unit settings convert: its value is stored in km, km/h

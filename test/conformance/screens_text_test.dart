@@ -8,8 +8,10 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
+import 'package:opendash/themes/registry.dart';
 
 import 'support.dart';
 
@@ -41,17 +43,25 @@ final screens = <String, Future<void> Function(Dash d)>{
 void main() {
   setUpAll(loadDashFonts);
 
-  for (final profile in profiles) {
-    for (final MapEntry(key: name, value: open) in screens.entries) {
-      testWidgets('$name at ${profile.name}', (tester) async {
-        final d = await Dash.boot(tester, profile);
-        await open(d);
-        await d.settle();
-        await tester.pump(const Duration(seconds: 2));
-        await d.settle();
-        expect(tester.takeException(), isNull);
-        expect(d.textUnder(DashType.floor), isEmpty);
-      });
+  // Each theme styles these pages (`SettingsStyle`), dark and light where
+  // it has a light palette.
+  for (final theme in themeRegistry) {
+    for (final palette in [theme.defaultNight, ?theme.defaultDay]) {
+      for (final profile in profiles) {
+        for (final MapEntry(key: name, value: open) in screens.entries) {
+          testWidgets('$name at ${profile.name}, ${theme.name} ${palette.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            d.container.read(themeProvider.notifier).show(palette.palette);
+            await d.settle();
+            await open(d);
+            await d.settle();
+            await tester.pump(const Duration(seconds: 2));
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            expect(d.textUnder(DashType.floor), isEmpty);
+          });
+        }
+      }
     }
   }
 

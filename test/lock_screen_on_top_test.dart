@@ -12,6 +12,7 @@ import 'package:opendash/screens/locked/keypad.dart';
 import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/screens/ota/ota_screen.dart';
 import 'package:opendash/screens/service/service_mode_screen.dart';
+import 'package:opendash/screens/settings/settings_look.dart';
 import 'package:opendash/screens/settings/settings_screen.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -106,7 +107,8 @@ void main() {
           for (final w in tester
               .widget<Stack>(find.ancestor(of: find.byType(ErrorOverlay), matching: find.byType(Stack)).first)
               .children)
-            w.runtimeType,
+            // A page in the theme's SettingsStyle is that page.
+            w is SettingsLookScope ? w.child.runtimeType : w.runtimeType,
         };
     const optional = <Type>{
       SettingsScreen, OtaScreen, AppLauncherScreen, DiagnosticsScreen, BtDevicesScreen, AppPlaceholderScreen,
