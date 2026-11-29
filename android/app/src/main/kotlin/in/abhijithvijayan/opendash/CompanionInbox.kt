@@ -56,6 +56,21 @@ object CompanionInbox {
         false
     }
 
+    private fun channelPendingFile(context: Context): File? = root(context)?.let { File(it, "channel-pending.json") }
+
+    /// The update channel the rider picked in the companion app; read once, then cleared.
+    fun channelPending(context: Context): String? = try {
+        channelPendingFile(context)?.takeIf { it.isFile && it.length() <= MAX_THEME_BYTES }?.readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    fun channelPendingClear(context: Context): Boolean = try {
+        channelPendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
     private fun apkNamed(json: String): String? = Regex("\"apk\"\\s*:\\s*\"([^\"/]+)\"").find(json)?.groupValues?.get(1)
 
     /// The release file the companion left, or null while there is none or

@@ -357,7 +357,11 @@ class MockPlatformService implements PlatformService {
   int installedBuild = 100;
   int checkStatus = 200;
   Map<String, Object?>? release = fakeRelease();
+
+  /// What the beta channel's list answers; null: [release] alone.
+  List<Map<String, Object?>>? releases;
   final checks = <String?>[];
+  final checkBeta = <bool>[];
 
   /// What the downloaded file turns out to be.
   bool downloadFails = false;
@@ -377,8 +381,10 @@ class MockPlatformService implements PlatformService {
     String version = '0.2.0',
     int minBuild = 0,
     String sha = 'c0ffee',
+    bool prerelease = false,
   }) => {
     'tag': 'v$version',
+    'prerelease': prerelease,
     'notes': 'A simulated release.\nNothing real is downloaded.',
     'url': 'https://github.com/owner/repo/releases/tag/v$version',
     'published': '2026-11-16T10:00:00Z',
@@ -412,8 +418,17 @@ class MockPlatformService implements PlatformService {
   Future<Map<String, Object?>> selfUpdateCheck(
     String repo, {
     String? etag,
+    bool beta = false,
   }) async {
     checks.add(etag);
+    checkBeta.add(beta);
+    if (beta && checkStatus == 200) {
+      return {
+        'status': 200,
+        'etag': 'W/"mock-list"',
+        'releases': releases ?? [?release],
+      };
+    }
     if (checkStatus != 200 || release == null)
       return {
         'status': release == null && checkStatus == 200 ? 404 : checkStatus,
@@ -512,5 +527,17 @@ class MockPlatformService implements PlatformService {
   Future<void> companionThemePendingClear() async {
     themePendingCleared++;
     themePending = null;
+  }
+
+  String? channelPending;
+  int channelPendingCleared = 0;
+
+  @override
+  Future<String?> companionChannelPending() async => channelPending;
+
+  @override
+  Future<void> companionChannelPendingClear() async {
+    channelPendingCleared++;
+    channelPending = null;
   }
 }

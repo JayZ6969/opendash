@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants.dart';
 import '../../services/build_info.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/firmware_state.dart';
@@ -151,6 +152,13 @@ class _OpenDashCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           ToggleRow(
+            key: const ValueKey('ota-beta'),
+            label: 'Beta updates',
+            caption: betaUpdatesCaption(beta: ota.beta, version: appVersion),
+            value: ota.beta,
+            onChanged: n.setBeta,
+          ),
+          ToggleRow(
             key: const ValueKey('usage-ping'),
             label: 'Count this install',
             caption: 'Once a week: OpenDash version, scooter model, software and head unit hardware. No ID, nothing about you',
@@ -162,6 +170,13 @@ class _OpenDashCard extends ConsumerWidget {
     );
   }
 }
+
+/// Under the "Beta updates" switch. Off on a beta build, it says the build
+/// stays: OpenDash never installs an older one.
+String betaUpdatesCaption({required bool beta, required String version}) =>
+    !beta && version.contains('-')
+    ? "You'll move to the next stable release when it is newer than this beta"
+    : 'Get test builds early. They may have bugs.';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

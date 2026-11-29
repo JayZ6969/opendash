@@ -6,9 +6,11 @@
 # Usage: scripts/release.sh <version>      e.g. scripts/release.sh 0.2.0
 #                                          or  scripts/release.sh 0.2.0-beta.1
 #
-# A -alpha.N or -beta.N suffix only labels the build; it is still published
-# as a normal GitHub release (the app asks for releases/latest, which leaves
-# GitHub pre-releases out), and the app decides "newer" by the build number.
+# A -alpha.N or -beta.N version is published as a GitHub pre-release: only
+# riders who turned on "Beta updates" are offered it. A plain version is a
+# full release, offered to every rider, beta riders included. The app decides
+# "newer" by the build number alone, so it must rise across betas and
+# stables alike (scripts/build-number.sh makes it so).
 #
 # It refuses to build when:
 #   - <version> is not the version in pubspec.yaml and lib/constants.dart;
@@ -142,5 +144,10 @@ echo "  dist/opendash-release.json"
 echo "Signed by (SHA-256 of the certificate): $CERT"
 echo "APK SHA-256: $SHA256"
 echo
-echo "To publish, as a pre-release first (riders' dashboards only see full releases):"
-echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <notes.md> --prerelease"
+if [[ "$VERSION" == *-* ]]; then
+  echo "To publish, as a pre-release (offered only to riders on the beta channel):"
+  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <notes.md> --prerelease"
+else
+  echo "To publish, as a full release (offered to every rider, beta channel included):"
+  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <notes.md>"
+fi

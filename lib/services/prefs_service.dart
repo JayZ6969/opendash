@@ -70,8 +70,9 @@ abstract final class PrefsKeys {
   /// `updateCheckedAt`: the last answered check. `updateFound`: the newer
   /// release it found, kept so a "not modified" answer still has it.
   /// `updateSeen` / `updateSkipped`: the build numbers the rider has seen on
-  /// the screen, or skipped.
+  /// the screen, or skipped. `updateBeta`: the beta channel, off by default.
   static const updateAuto = 'updateAuto';
+  static const updateBeta = 'updateBeta';
   static const updateEtag = 'updateEtag';
   static const updateCheckedAt = 'updateCheckedAt';
   static const updateFound = 'updateFound';

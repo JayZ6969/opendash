@@ -9,8 +9,10 @@
 # pubspec.yaml. It runs scripts/release.sh, the same script a maintainer can run
 # on their own machine, with the signing key taken from the "release"
 # environment's secrets, and leaves a DRAFT release for a person to read and
-# publish. Nothing reaches a rider's dashboard until that draft is published
-# as a full release.
+# publish. Nothing reaches a rider's dashboard until that draft is published.
+# An -alpha.N or -beta.N version is drafted as a pre-release, which only
+# riders on the beta channel are offered; any other as a full release, which
+# every rider is offered.
 #
 # The signing key is the thing to protect: a build signed with it installs
 # over OpenDash on a scooter, and OpenDash can send vehicle commands. So:
@@ -139,9 +141,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          case "$VERSION" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
           gh release create "v$VERSION" "dist/opendash-$VERSION.apk" dist/opendash-release.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "OpenDash $VERSION" --generate-notes --draft
+            --title "OpenDash $VERSION" --generate-notes --draft $PRE
           echo "A draft release v$VERSION is waiting on the Releases page. Read it, then publish it." >> "$GITHUB_STEP_SUMMARY"
           cat dist/opendash-release.json >> "$GITHUB_STEP_SUMMARY"
 
