@@ -236,6 +236,56 @@ void main() {
       });
     });
 
+    // 2026-11-30: Weather from the shortcut key, island 3.5-4 s late:
+    // Android stops OpenDash only once the new app's main thread is idle.
+    group('covered: OpenDash stopped being the top activity', () {
+      test('right after OpenDash launched an app, the island shows at once', () {
+        island((async, c, b, platform, v) {
+          c.read(appManagerProvider.notifier).launch(auto);
+          async.flushMicrotasks();
+          expect(b.sets, isEmpty);
+          b.emit('covered', {'on': true});
+          expect(c.read(ownScreenVisibleProvider), isFalse);
+          expect(b.sets.last['state'], 'collapsed');
+          expect(b.sets.last['app'], auto.id);
+          expect(_logged('app', 'covered').single, {'by': auto.id});
+        });
+      });
+
+      test('reported before Dart has heard the launch answer, it still counts once the app is known', () {
+        island((async, c, b, platform, v) {
+          b.emit('covered', {'on': true});
+          expect(c.read(ownScreenVisibleProvider), isTrue);
+          c.read(appManagerProvider.notifier).launch(auto);
+          async.flushMicrotasks();
+          expect(c.read(ownScreenVisibleProvider), isFalse);
+          expect(b.sets.last['app'], auto.id);
+        });
+      });
+
+      test('not for a pause OpenDash did not cause: a system dialog, the shade', () {
+        island((async, c, b, platform, v) {
+          b.emit('covered', {'on': true});
+          async.flushMicrotasks();
+          expect(c.read(ownScreenVisibleProvider), isTrue);
+          expect(b.sets, isEmpty);
+          expect(_logged('app', 'covered'), isEmpty);
+        });
+      });
+
+      test('top again: the dashboard is back and the island goes', () {
+        island((async, c, b, platform, v) {
+          c.read(appManagerProvider.notifier).launch(auto);
+          async.flushMicrotasks();
+          b.emit('covered', {'on': true});
+          b.emit('covered', {'on': false});
+          expect(c.read(ownScreenVisibleProvider), isTrue);
+          expect(c.read(dashIslandProvider), isNull);
+          expect(b.hides.last, 'foreground');
+        });
+      });
+    });
+
     test('it goes for an emergency screen', () {
       island((async, c, b, platform, v) {
         ride(v);

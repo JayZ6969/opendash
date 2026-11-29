@@ -122,6 +122,15 @@ object DashIsland {
         }
     }
 
+    /// OpenDash stopped, or started again, being the top resumed activity.
+    /// Whether that means an app it opened is in front is Dart's to say
+    /// (`DashIsland._applyCover`); a model Dart sends for it is drawn at
+    /// once, not dropped for arriving before onPause.
+    fun covered(on: Boolean) {
+        if (on) inFront = false
+        send("covered", mapOf("on" to on))
+    }
+
     fun foreground(resumed: Boolean) {
         inFront = resumed
         if (resumed) hide("foreground")

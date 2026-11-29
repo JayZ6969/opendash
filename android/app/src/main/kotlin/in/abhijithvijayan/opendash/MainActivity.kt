@@ -182,6 +182,15 @@ class MainActivity : FlutterActivity() {
         DashIsland.foreground(false)
     }
 
+    /// Immediate, unlike onStop, which Android holds until the new app's
+    /// main thread is idle (3.5-4 s over Weather). Dart decides what it
+    /// means; onStop stays the fallback.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (retired) return
+        DashIsland.covered(!isTopResumedActivity)
+    }
+
     // FlutterActivity's default onBackPressed calls
     // finish(), which exits the home launcher. The head unit then shows
     // a blank system home and the rider has no way back. A no-op keeps
