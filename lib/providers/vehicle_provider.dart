@@ -3071,20 +3071,24 @@ class AidlVehicleNotifier extends VehicleNotifier {
             : (AnalyticsLogger.instance.monoMicros - lastState) ~/ 1000,
       });
     }
-    // HHMIS forwards a latch change only in its SLEEP /
-    // VEHICLE_IDLE states (`VPServerConnection$4.isTrunkLock`; LOCK and
-    // PASSCODE here) and otherwise speaks through the VCU's open / close
-    // notices. Until HHMIS has reported a trunk status the raw 0x353 bit
-    // stands in for it; after that it may follow along in those states,
-    // never contradict HHMIS in PARK, riding or charging.
-    final rawState = _lastRaw['INT_VEHICLE_STATE'];
-    final canOwnsTrunk =
-        _lastRaw['INT_VEHICLE_TRUNK_STATUS'] == null ||
-        rawState == HhmisCmd.vehicleStateLock ||
-        rawState == HhmisCmd.vehicleStatePasscode;
-    final trunkOpen = trunkClosed == null || !canOwnsTrunk
-        ? null
-        : !trunkClosed;
+    // The 0x353 latch bit is the trunk in every state. HHMIS forwards the
+    // latch only in LOCK / PASSCODE and otherwise relies on the VCU's open
+    // / close notices, and a missed close sticks: a Gen 3 kept 2 for hours
+    // after the latch shut (the OPEN button dead through a ride), a Gen 1
+    // bound with a stale 2. On a Gen 1 the bit leads HHMIS's 2 and 3 by
+    // under a second in PARK.
+    final trunkOpen = trunkClosed == null ? null : !trunkClosed;
+    final trunkRaw = _lastRaw['INT_VEHICLE_TRUNK_STATUS'];
+    if (trunkOpen != null &&
+        trunkOpen != state.trunkOpen &&
+        trunkRaw != null &&
+        (trunkRaw == 2) != trunkOpen) {
+      logEvent('can', 'trunk_from_can', {
+        'open': trunkOpen,
+        'hhmis': trunkRaw,
+        'state': _lastRaw['INT_VEHICLE_STATE'],
+      });
+    }
     state = state.copyWith(
       ambientBrightness: ambient,
       ambientKnown: ambient == null ? null : true,

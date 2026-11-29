@@ -1157,27 +1157,41 @@ void main() {
           vehicleLockStateBcm: null,
         );
 
-    test('the raw CAN bit stands in until HHMIS reports, then only follows in LOCK / PASSCODE', () {
+    test('the latch bit on CAN is the trunk in every state while it reports', () {
       final h = _Harness();
       h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
       can(h, closed: false);
       expect(h.state.trunkOpen, isTrue, reason: 'HHMIS has said nothing yet');
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 3});
       expect(h.state.trunkOpen, isFalse);
-      can(h, closed: false);
-      expect(h.state.trunkOpen, isFalse, reason: 'PARK: HHMIS does not forward the latch here, CAN must not override');
-      h.notifier.onEvent({'INT_VEHICLE_STATE': 4});
-      can(h, closed: false);
-      expect(h.state.trunkOpen, isFalse, reason: 'riding');
-      h.notifier.onEvent({'INT_VEHICLE_STATE': 6});
-      can(h, closed: false);
-      expect(h.state.trunkOpen, isFalse, reason: 'charging');
-      h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
-      can(h, closed: false);
-      expect(h.state.trunkOpen, isTrue, reason: 'LOCK is a state HHMIS forwards');
-      h.notifier.onEvent({'INT_VEHICLE_STATE': 2});
+      for (final vehicleState in [3, 4, 6, 0, 2]) {
+        h.notifier.onEvent({'INT_VEHICLE_STATE': vehicleState});
+        can(h, closed: false);
+        expect(h.state.trunkOpen, isTrue, reason: 'state $vehicleState: latch open');
+        can(h, closed: true);
+        expect(h.state.trunkOpen, isFalse, reason: 'state $vehicleState: latch closed');
+      }
+      h.dispose();
+    });
+
+    test('an open HHMIS never takes back is cleared by the latch closing', () {
+      // A Gen 3 (7.1.30) log: VOID_UNLOCK_SEAT, TRUNK_STATUS 2, no 3 for
+      // the rest of the day; 0x353 had the latch closed again within the
+      // hour, and the button stayed OPEN (dead) through a ride. A Gen 1
+      // bound with a 2 that its latch bit contradicted for two hours.
+      AnalyticsLogger.instance.resetForTest();
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_TRUNK_STATUS': 3});
       can(h, closed: true);
-      expect(h.state.trunkOpen, isFalse, reason: 'PASSCODE too');
+      h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});
+      can(h, closed: false);
+      expect(h.state.trunkOpen, isTrue);
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 20});
+      expect(h.state.alerts.map((a) => a.kind), contains(AlertKind.trunkOpen));
+      can(h, closed: true);
+      expect(h.state.trunkOpen, isFalse, reason: 'HHMIS still says 2; the latch is shut');
+      expect(h.state.alerts.map((a) => a.kind), isNot(contains(AlertKind.trunkOpen)));
+      expect(AnalyticsLogger.instance.recent('can', 'trunk_from_can'), isNotEmpty);
       h.dispose();
     });
 
