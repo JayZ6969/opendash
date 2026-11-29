@@ -17,15 +17,62 @@ import '../../widgets/gauges/battery_ring.dart';
 import '../settings/widgets.dart';
 import '../../theme/tokens.dart';
 import '../../services/trusted_clock.dart';
+import '../../state/active_theme.dart';
+import '../../themes/engine/core_kit.dart';
+import '../../themes/engine/theme_api.dart';
 
-class ChargingScreen extends ConsumerStatefulWidget {
+/// Core's charging screen. A theme with its own face
+/// (`DashSkin.buildChargingFace`) draws it, and core keeps the charge-limit
+/// popup over it; otherwise this is Classic's screen. A face that throws
+/// hands over to Classic, as a cluster does.
+class ChargingScreen extends ConsumerWidget {
   const ChargingScreen({super.key});
 
   @override
-  ConsumerState<ChargingScreen> createState() => _ChargingScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final skin = ref.watch(activeSkinProvider);
+    final palette = ref.watch(uiThemeProvider);
+    Widget? face;
+    try {
+      face = skin.buildChargingFace(CoreKit(palette));
+    } catch (e) {
+      if (skin.id == 'classic') rethrow;
+      Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
+    }
+    if (face == null) return const _ClassicCharging();
+    final ground = skin.background(palette);
+    final limitOpen = ref.watch(vehicleProvider.select((v) => v.hyperCharging)) && ref.watch(chargeLimitPopupProvider);
+    return Stack(
+      children: [
+        if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
+        Positioned.fill(child: face),
+        if (limitOpen) ...[
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('charge-limit-backdrop'),
+              behavior: HitTestBehavior.opaque,
+              onTap: ref.read(chargeLimitPopupProvider.notifier).close,
+            ),
+          ),
+          Positioned(
+            right: 80,
+            top: 440,
+            child: _ChargeLimitPopup(limit: ref.watch(vehicleProvider.select((v) => v.chargeLimit))),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
-class _ChargingScreenState extends ConsumerState<ChargingScreen> with SingleTickerProviderStateMixin {
+class _ClassicCharging extends ConsumerStatefulWidget {
+  const _ClassicCharging();
+
+  @override
+  ConsumerState<_ClassicCharging> createState() => _ChargingScreenState();
+}
+
+class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTickerProviderStateMixin {
   late final AnimationController _breathe = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2400),

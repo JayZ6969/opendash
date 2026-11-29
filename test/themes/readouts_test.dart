@@ -1,0 +1,135 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/charge_session.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/services/trusted_clock.dart';
+import 'package:opendash/state/charge_energy_state.dart';
+import 'package:opendash/themes/engine/core_kit.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+
+/// What the readouts added for Apex's pages and charging face tell a theme:
+/// only what core already shows, and nothing while it is unknown.
+void main() {
+  final now = DateTime(2026, 11, 29, 14, 0);
+  ChargingView view(VehicleData v, {double kw = 2.4}) =>
+      chargingViewFor(v, ChargeEnergyState(chargingPowerKw: kw, currentKwh: 0.8), useMiles: false, useF: false, use24: true, now: now);
+
+  const charging = VehicleData(
+    isCharging: true,
+    vehicleState: VehicleState.charging,
+    chargingState: ChargingState.charging,
+    batterySoc: 42,
+    minutesTo80: 55,
+    minutesToFull: 100,
+    chargeStartTime: 'before 13:10',
+  );
+
+  setUp(TrustedClock.resetForTest);
+
+  group('the charging face', () {
+    test('times to 80 % and to full, only while charging', () {
+      final v = view(charging);
+      expect(v.charging, isTrue);
+      expect(v.to80At, '14:55');
+      expect(v.fullAt, '15:40');
+
+      final done = view(charging.copyWith(chargingState: ChargingState.complete, batterySoc: 100));
+      expect(done.complete, isTrue);
+      expect(done.fullAt, isNull);
+      expect(done.to80At, isNull);
+
+      final waiting = view(charging.copyWith(chargingState: ChargingState.initializing));
+      expect(waiting.charging, isFalse);
+      expect(waiting.fullAt, isNull);
+
+      final unplugged = view(charging.copyWith(chargingState: ChargingState.notCharging));
+      expect(unplugged.notCharging, isTrue);
+      expect(unplugged.fullAt, isNull);
+
+      final idle = view(charging.copyWith(fcChargeIdle: true));
+      expect(idle.fullAt, isNull);
+    });
+
+    test('no 80 % time past 80 %, and no time HHMIS has not sent', () {
+      expect(view(charging.copyWith(batterySoc: 85)).to80At, isNull);
+      expect(view(charging.copyWith(batterySoc: 85)).fullAt, isNotNull);
+      expect(view(charging.copyWith(minutesToFull: 0)).fullAt, isNull);
+    });
+
+    test('the rate only while charging and above 0', () {
+      expect(view(charging).rateKw, '2.40');
+      expect(view(charging, kw: 0).rateKw, isNull);
+      expect(view(charging.copyWith(chargingState: ChargingState.initializing)).rateKw, isNull);
+      expect(view(charging.copyWith(chargingState: ChargingState.complete)).rateKw, isNull);
+    });
+
+    test('the start as core has it, "before" a time when the app started mid-charge', () {
+      expect(view(charging).started, 'before 13:10');
+      expect(view(charging.copyWith(chargeStartTime: '')).started, isNull);
+    });
+
+    test('the limit only on a charger that stops at it', () {
+      expect(view(charging.copyWith(chargeLimit: 80)).limit, isNull);
+      expect(view(charging.copyWith(chargeLimit: 80, isHyperCharger: true)).limit, 80);
+      expect(view(charging.copyWith(isHyperCharger: true)).charger, ChargerKind.hyper);
+    });
+
+    test('ranges by mode as core shows them: a mode the scooter lacks has none', () {
+      final v = view(charging.copyWith(rangeEco: 151, rangeNormal: 120, rangeSport: 0, rangeHyper: 0));
+      expect([for (final r in v.ranges) r.mode], [DriveMode.eco, DriveMode.normal]);
+      expect(v.ranges.first.value, '151');
+    });
+  });
+
+  group('the motor', () {
+    test('a controller asleep (exactly 0, motor off) is unknown, not 0 °C', () {
+      const off = VehicleData(vehicleState: VehicleState.parked, mcuTemp: 0, mcuTempSeen: true, motorTemp: 0);
+      final m = motorViewFor(off, useF: false);
+      expect(m.controller.text, isNull);
+      expect(m.motor.text, isNull);
+      final on = motorViewFor(off.copyWith(vehicleState: VehicleState.ready, mcuTemp: 0), useF: false);
+      expect(on.controller.text, '0');
+    });
+
+    test('torque against what this scooter has reported', () {
+      const v = VehicleData(torque: 29, peaks: ScooterPeaks(torque: 90));
+      expect(motorViewFor(v, useF: false).torqueFraction, closeTo(29 / 90, 0.001));
+    });
+  });
+
+  group('today', () {
+    test('this ride and today are separate figures; no efficiency without one', () {
+      const v = VehicleData(rideDistanceKm: 4.24, dailyDistance: 31.5, regenRangeKm: 2.3);
+      final t = todayViewFor(v, usedKwh: 0, useMiles: false);
+      expect(t.rideDistance, '4.2');
+      expect(t.distance, '31.5');
+      expect(t.regen, '2.3');
+      expect(t.efficiency, isNull);
+      expect(todayViewFor(v.copyWith(rideEfficiency: 38), usedKwh: 0, useMiles: false).efficiency, '38');
+    });
+
+    test('the rider\'s own mode only once the scooter has said it exists', () {
+      const v = VehicleData(ecoDistance: 3, normalDistance: 6);
+      final t = todayViewFor(v, usedKwh: 1.2, useMiles: false);
+      expect([for (final m in t.modes) m.mode], [DriveMode.eco, DriveMode.normal, DriveMode.sport, DriveMode.hyper]);
+      expect(t.modes[1].fraction, 1.0);
+      expect(t.used, '1.20');
+    });
+  });
+
+  test('charge history: newest first, at most five', () {
+    final rows = chargeRowsFor([
+      for (var i = 0; i < 7; i++)
+        ChargeSessionSummary(
+          energyKwh: 1.5,
+          startSoc: 20,
+          endSoc: 90,
+          durationMinutes: 40 + i,
+          peakPowerKw: 2,
+          avgPowerKw: 2,
+          timestamp: DateTime(2026, 11, 8).millisecondsSinceEpoch,
+        ),
+    ]);
+    expect(rows, hasLength(5));
+    expect(rows.first, const ChargeRow(date: 'Nov 08', from: 20, to: 90, kwh: '1.50', minutes: 40));
+  });
+}

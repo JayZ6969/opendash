@@ -172,19 +172,25 @@ class ApexCell extends StatelessWidget {
 
 /// A label over a value.
 class ApexReadout extends StatelessWidget {
-  const ApexReadout({super.key, required this.label, required this.value, required this.palette, this.color, this.unit});
+  const ApexReadout(
+      {super.key, required this.label, required this.value, required this.palette, this.color, this.unit, this.size = 40, this.valueKey, this.labelColor});
   final String label;
   final String value;
   final String? unit;
   final DashPalette palette;
   final Color? color;
+  final Color? labelColor;
+
+  /// The value's size; never under 28 on the dash.
+  final double size;
+  final Key? valueKey;
 
   @override
   Widget build(BuildContext context) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ApexType.style(20, palette.ash, spacing: 2)),
+          Text(label, maxLines: 1, style: ApexType.style(20, labelColor ?? palette.ash, spacing: 2)),
           const SizedBox(height: 6),
           // A long odometer in miles shrinks a little rather than spill.
           FittedBox(
@@ -195,7 +201,7 @@ class ApexReadout extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(value, style: ApexType.style(40, color ?? palette.bone)),
+                Text(value, key: valueKey, style: ApexType.style(size, color ?? palette.bone)),
                 if (unit != null) ...[const SizedBox(width: 4), Text(unit!, style: ApexType.style(20, palette.ash))],
               ],
             ),
@@ -220,3 +226,30 @@ Widget apexSwitch({required Widget child, double rise = 0.12, double scale = 0.9
       ),
       child: child,
     );
+
+/// A page dot: a short slant, long and orange on the page shown.
+class ApexDot extends StatelessWidget {
+  const ApexDot({super.key, required this.active, required this.on, required this.off});
+  final bool active;
+  final Color on;
+  final Color off;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        width: active ? 40 : 18,
+        height: 10,
+        child: Slant(color: active ? on : off),
+      );
+}
+
+/// A page's caps title.
+class ApexPageTitle extends StatelessWidget {
+  const ApexPageTitle(this.text, {super.key, required this.color});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(text, style: ApexType.style(20, color, spacing: 3));
+}

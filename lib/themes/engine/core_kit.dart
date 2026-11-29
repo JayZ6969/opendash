@@ -22,7 +22,14 @@ import '../../widgets/indicators/trip_strip.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../widgets/panel/widget_panel.dart';
-import '../../widgets/panel/performance_page.dart' show powerFraction;
+import '../../widgets/panel/performance_page.dart' show powerFraction, rpmText, torqueMaxFor;
+import '../../widgets/panel/trip_stats_page.dart' show modeBars, shownEfficiency;
+import '../../models/charge_session.dart';
+import '../../screens/charging/charging_screen.dart' show chargeEta, chargeHistoryDate, chargeLabel, chargeMinutesTo80, chargeMinutesToFull;
+import '../../services/trusted_clock.dart';
+import '../../state/charge_energy_state.dart';
+import '../../state/energy_used_state.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind;
 import '../../widgets/overlays/nav_bar.dart' show TurnIcon, turnKindFor;
 import '../../models/app_catalog.dart';
 import '../../state/range_readout.dart';
@@ -128,6 +135,24 @@ class CoreKit implements ClusterKit {
   @override
   Widget turnArrow(String instruction, {double size = 32, Color? color, Color? hole}) =>
       TurnIcon(kind: turnKindFor(instruction), size: size, color: color, hole: hole);
+
+  @override
+  Widget motor(Widget Function(BuildContext, MotorView) builder) => _read('motor', motorViewProvider, builder);
+  @override
+  Widget today(Widget Function(BuildContext, TodayView) builder) => _read('today', todayViewProvider, builder);
+  @override
+  Widget charging(Widget Function(BuildContext, ChargingView) builder) => _read('charging', chargingViewProvider, builder);
+  @override
+  Widget chargeHistory(Widget Function(BuildContext, List<ChargeRow>) builder) => _read('chargeHistory', chargeRowsProvider, builder);
+
+  @override
+  Widget pages({required String id, required Size size, required List<Widget> children, required Widget Function(BuildContext, bool) dot}) {
+    placed.add('pages');
+    return _Pages(id: id, size: size, pages: children, dot: dot);
+  }
+
+  @override
+  Widget chargeLimitKey(Widget child) => _ChargeLimitKey(child: child);
 }
 
 // ---------------------------------------------------------------- readouts
@@ -261,7 +286,216 @@ final mediaViewProvider = Provider<MediaView>((ref) {
   );
 });
 
+TempView _temp(int t, bool known, bool useF, {required int warn, required int danger}) =>
+    known ? TempView('${toDisplayTemp(t, useF)}', _tempLevel(t, warn: warn - VehicleData.thermalAdvance, danger: danger)) : const TempView(null, Level.normal);
+
+MotorView motorViewFor(VehicleData v, {required bool useF}) {
+  final l = v.thermalLimits;
+  return MotorView(
+    torque: '${v.torque.round()}',
+    torqueFraction: (v.torque / torqueMaxFor(v.peaks.torque)).clamp(0.0, 1.0).toDouble(),
+    rpm: rpmText(v.rpm * VehicleData.rpmUnit),
+    motor: _temp(v.motorTemp, v.motorTempKnown, useF, warn: l.motorWarn, danger: l.motorError),
+    controller: _temp(v.mcuTemp, v.mcuTempKnown, useF, warn: l.mcuWarn, danger: l.mcuError),
+    bms: _temp(v.pduTemp, v.pduTempKnown, useF, warn: l.pduWarn, danger: l.pduError),
+    pack: _temp(v.batteryTemp, v.batteryTempKnown, useF, warn: l.cellWarn, danger: l.cellError),
+    tempUnit: useF ? '°F' : '°C',
+  );
+}
+
+final motorViewProvider = Provider<MotorView>((ref) {
+  final useF = ref.watch(useFahrenheitProvider);
+  return ref.watch(vehicleProvider.select((v) => motorViewFor(v, useF: useF)));
+});
+
+/// As the trip page: one decimal under 10.
+String _modeDistance(double d) => d < 9.95 ? d.toStringAsFixed(1) : groupThousands(d.round());
+
+TodayView todayViewFor(VehicleData v, {required double usedKwh, required bool useMiles}) {
+  final day = toDisplayDistanceD(v.dailyDistance, useMiles);
+  final eff = shownEfficiency(scooter: v.rideEfficiency, kwhToday: usedKwh, todayKm: v.dailyDistance);
+  final unit = distanceUnit(useMiles).toUpperCase();
+  return TodayView(
+    rideDistance: toDisplayDistanceD(v.rideDistanceKm, useMiles).toStringAsFixed(1),
+    distance: day.toStringAsFixed(day < 99.95 ? 1 : 0),
+    top: '${toDisplayDistance(v.dailyTopSpeed, useMiles)}',
+    average: '${toDisplayDistance(v.dailyAvgSpeed, useMiles)}',
+    used: usedKwh.toStringAsFixed(2),
+    regen: toDisplayDistanceD(v.regenRangeKm, useMiles).toStringAsFixed(1),
+    efficiency: eff > 0 ? '${(useMiles ? eff * kmPerMile : eff).round()}' : null,
+    modes: [
+      for (final b in modeBars(v))
+        ModeShare(
+          label: b.label.toUpperCase(),
+          mode: DriveMode.values.where((m) => m.name == b.key).firstOrNull,
+          distance: _modeDistance(toDisplayDistanceD(b.km, useMiles)),
+          fraction: b.fraction,
+        ),
+    ],
+    distanceUnit: unit,
+    speedUnit: speedUnit(useMiles).toUpperCase(),
+    efficiencyUnit: 'WH/$unit',
+  );
+}
+
+final todayViewProvider = Provider<TodayView>((ref) {
+  final useMiles = ref.watch(useMilesProvider);
+  final used = ref.watch(energyUsedProvider);
+  return ref.watch(vehicleProvider.select((v) => todayViewFor(v, usedKwh: used, useMiles: useMiles)));
+});
+
+/// The same decisions as core's charging screen (`ChargingScreen`).
+ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
+    {required bool useMiles, required bool useF, required bool use24, required DateTime now}) {
+  final cs = v.chargingState;
+  final stalled = cs == ChargingState.initializing || cs == ChargingState.notCharging || v.fcChargeIdle;
+  final complete = v.chargingComplete;
+  final charging = !complete && !stalled;
+  String? at(int minutes) {
+    final t = chargeEta(minutes, now, use24Hour: use24);
+    return t == '—' ? null : t;
+  }
+
+  final l = v.thermalLimits;
+  return ChargingView(
+    soc: v.socKnown ? v.batterySoc : null,
+    status: chargeLabel(v),
+    charging: charging,
+    complete: complete,
+    notCharging: cs == ChargingState.notCharging,
+    balancing: e.balancingActive && !stalled,
+    charger: v.isHyperCharger ? ChargerKind.hyper : (v.isBoostCharger ? ChargerKind.boost : ChargerKind.standard),
+    // Past 80 % HHMIS sends 0 minutes.
+    to80At: charging && v.batterySoc < 80 ? at(chargeMinutesTo80(v)) : null,
+    fullAt: charging ? at(chargeMinutesToFull(v)) : null,
+    rateKw: charging && e.chargingPowerKw > 0 ? e.chargingPowerKw.toStringAsFixed(2) : null,
+    addedKwh: e.currentKwh.toStringAsFixed(2),
+    started: v.chargeStartTime.isEmpty ? null : v.chargeStartTime,
+    pack: _temp(v.batteryTemp, v.batteryTempKnown, useF, warn: l.cellWarn, danger: l.cellError),
+    tempUnit: useF ? '°F' : '°C',
+    // Stock arms the limit on a hyper or boost charger only.
+    limit: v.hyperCharging ? v.chargeLimit : null,
+    ranges: [
+      for (final (mode, km) in [(DriveMode.eco, v.rangeEco), (DriveMode.normal, v.rangeNormal), (DriveMode.sport, v.rangeSport), (DriveMode.hyper, v.rangeHyper)])
+        // A mode this scooter does not have comes with no range.
+        if (km > 0 || mode == DriveMode.eco) ModeRange(label: mode.label.toUpperCase(), mode: mode, value: '${toDisplayDistance(km, useMiles)}'),
+      if ((v.customRide.enabled == true || v.customRideActive) && (v.customRide.rangeKm ?? 0) > 0)
+        ModeRange(label: v.customRide.label.toUpperCase(), mode: null, value: '${toDisplayDistance(v.customRide.rangeKm!, useMiles)}'),
+    ],
+    distanceUnit: distanceUnit(useMiles).toUpperCase(),
+  );
+}
+
+final chargingViewProvider = Provider<ChargingView>((ref) {
+  final e = ref.watch(chargeEnergyProvider);
+  final useMiles = ref.watch(useMilesProvider);
+  final useF = ref.watch(useFahrenheitProvider);
+  final use24 = ref.watch(use24HourProvider);
+  // The vehicle clock ticks every minute, so the times move on.
+  return ref.watch(vehicleProvider.select((v) => chargingViewFor(v, e, useMiles: useMiles, useF: useF, use24: use24, now: TrustedClock.wall())));
+});
+
+/// As core's charging screen lists them: the last five.
+List<ChargeRow> chargeRowsFor(List<ChargeSessionSummary> history) => [
+      for (final s in history.take(5))
+        ChargeRow(date: chargeHistoryDate(s.timestamp), from: s.startSoc, to: s.endSoc, kwh: s.energyKwh.toStringAsFixed(2), minutes: s.durationMinutes),
+    ];
+
+final chargeRowsProvider = Provider<List<ChargeRow>>((ref) => chargeRowsFor(ref.watch(chargeEnergyProvider.select((e) => e.history))));
+
 // ---------------------------------------------------------------- controls
+
+/// Pages a theme draws, swiped as Classic's widget pages are; local to the
+/// screen that shows them, so each showing starts on the first.
+class _Pages extends StatefulWidget {
+  const _Pages({required this.id, required this.size, required this.pages, required this.dot});
+  final String id;
+  final Size size;
+  final List<Widget> pages;
+  final Widget Function(BuildContext, bool) dot;
+
+  @override
+  State<_Pages> createState() => _PagesState();
+}
+
+class _PagesState extends State<_Pages> {
+  final _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.pages.length;
+    return SizedBox.fromSize(
+      size: widget.size,
+      child: Column(
+        children: [
+          Expanded(
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus}, scrollbars: false),
+              child: PageView(
+                key: ValueKey(widget.id),
+                controller: _controller,
+                // As the widget pages: the drag is anchored where the finger
+                // went down, so a short swipe turns the page.
+                dragStartBehavior: DragStartBehavior.down,
+                onPageChanged: (p) {
+                  uiSwipe(widget.id, {'from': _page, 'to': p});
+                  setState(() => _page = p);
+                },
+                children: [for (final p in widget.pages) RepaintBoundary(child: p)],
+              ),
+            ),
+          ),
+          SizedBox(
+            height: DashTouch.min,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < n; i++)
+                  GestureDetector(
+                    key: ValueKey('${widget.id}-dot-$i'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      uiTap('${widget.id}-dot', {'to': i, 'from': _page});
+                      _controller.animateToPage(i, duration: DashMotion.normal, curve: Curves.easeOut);
+                    },
+                    child: SizedBox.square(dimension: DashTouch.min, child: Center(child: widget.dot(context, i == _page))),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens core's charge-limit popup on a charger that stops at the limit.
+class _ChargeLimitKey extends ConsumerWidget {
+  const _ChargeLimitKey({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final armed = ref.watch(vehicleProvider.select((v) => v.hyperCharging));
+    return GestureDetector(
+      key: const ValueKey('charge-limit-key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        uiTap('charge-limit-key', {'allowed': armed});
+        if (armed) ref.read(chargeLimitPopupProvider.notifier).open();
+      },
+      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.min), child: child),
+    );
+  }
+}
 
 /// Core's mode picker is open. Never outlives the stop it was opened at.
 final modePickerOpenProvider = NotifierProvider<ModePickerOpen, bool>(ModePickerOpen.new);

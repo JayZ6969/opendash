@@ -42,6 +42,12 @@ abstract class DashSkin {
   /// every safety layer. Must not paint an opaque ground over the canvas.
   Widget buildCluster(ClusterKit kit);
 
+  /// The charging screen, drawn the same way as the cluster, from
+  /// [ClusterKit.charging] and the kit's parts. Null keeps core's own
+  /// charging screen. Core keeps the charge logic, the charge-limit popup,
+  /// the quick controls and every layer above.
+  Widget? buildChargingFace(ClusterKit kit) => null;
+
   PaletteSpec? palette(String id) {
     for (final p in palettes) {
       if (p.id == id) return p;
@@ -257,6 +263,12 @@ abstract class ClusterKit {
   Widget ride(Widget Function(BuildContext, RideView) builder);
   Widget nav(Widget Function(BuildContext, NavView) builder);
   Widget media(Widget Function(BuildContext, MediaView) builder);
+  Widget motor(Widget Function(BuildContext, MotorView) builder);
+  Widget today(Widget Function(BuildContext, TodayView) builder);
+  Widget charging(Widget Function(BuildContext, ChargingView) builder);
+
+  /// The last sessions, newest first.
+  Widget chargeHistory(Widget Function(BuildContext, List<ChargeRow>) builder);
 
   /// How far core's alert banner and call bar reach below the top 72 px
   /// (the status strip, or the turn-signal band over a bottom strip; 0 when
@@ -297,6 +309,17 @@ abstract class ClusterKit {
 
   /// The turn's arrow, drawn by core from the instruction.
   Widget turnArrow(String instruction, {double size, Color? color, Color? hole});
+
+  /// Swipeable pages in [size], turned by a swipe (on the move as well) or
+  /// a tap on a dot. The dots sit in a row of `DashTouch.min` square cells
+  /// at the foot, keyed `<id>-dot-<n>`; the theme draws each dot. The pages
+  /// start on the first each time they are shown. Nothing on a page should
+  /// take a tap but a kit control.
+  Widget pages({required String id, required Size size, required List<Widget> children, required Widget Function(BuildContext, bool active) dot});
+
+  /// [child] opens core's charge-limit popup, only on a charger that stops
+  /// at the limit ([ChargingView.limit] not null).
+  Widget chargeLimitKey(Widget child);
 }
 
 enum RowShape { rounded, slanted }
