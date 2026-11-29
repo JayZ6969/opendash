@@ -11,6 +11,7 @@ import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/state/usage_ping.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,5 +124,16 @@ void main() {
     c.read(autoThemeProvider.notifier).evaluate(const TimeOfDay(hour: 9, minute: 0));
     await tester.pump();
     expect(c.read(themeProvider), ApexTheme.night);
+  });
+
+  testWidgets('the weekly count names the kept theme, never one on trial', (tester) async {
+    final c = await boot(tester);
+    String sent() => (c.read(usagePingProvider.notifier).companionConfig()['payload']! as Map)['theme'] as String;
+    c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+    await tester.pump();
+    expect(sent(), 'classic');
+    c.read(themeTrialProvider.notifier).keep();
+    await tester.pump();
+    expect(sent(), 'apex');
   });
 }

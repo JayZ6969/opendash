@@ -49,6 +49,17 @@ test('the Android version is kept, and an app too old to send it still counts', 
   assert.equal(await check(JSON.stringify({ ping: odd, n: solve(odd, 22) }), NOW), null);
 });
 
+test('the theme is kept by its id; an app too old to send it still counts; free text is refused', async () => {
+  const ping = payload({ theme: 'apex' });
+  assert.equal((await check(JSON.stringify({ ping, n: solve(ping, 22) }), NOW)).theme, 'apex');
+  const old = payload();
+  assert.equal((await check(JSON.stringify({ ping: old, n: solve(old, 22) }), NOW)).theme, '');
+  for (const bad of ['My Theme', 'Apex', 'apex; DROP TABLE', 'x'.repeat(30), 7]) {
+    const odd = payload({ theme: bad });
+    assert.equal(await check(JSON.stringify({ ping: odd, n: solve(odd, 22) }), NOW), null, String(bad));
+  }
+});
+
 test('a ping without the stock service version is refused: it came from a phone, not a scooter', async () => {
   const phone = payload({ gen: '', model: '', moveos: '', stock: '', android: '16' });
   assert.equal(await check(JSON.stringify({ ping: phone, n: solve(phone, 22) }), NOW), null);

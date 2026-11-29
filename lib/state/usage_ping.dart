@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'active_theme.dart';
+
 import '../constants.dart';
 import '../models/scooter_model.dart';
 import '../models/vehicle_data.dart';
@@ -91,6 +93,7 @@ class UsagePing extends Notifier<bool> {
         v: ref.read(vehicleProvider),
         software: ref.read(scooterCapabilitiesProvider).software,
         android: device['release'] ?? '',
+        theme: ref.read(storedThemeIdProvider),
         device: device,
       ),
     };
@@ -227,6 +230,7 @@ class UsagePing extends Notifier<bool> {
         v: ref.read(vehicleProvider),
         software: ref.read(scooterCapabilitiesProvider).software,
         android: device['release'] ?? '',
+        theme: ref.read(storedThemeIdProvider),
         device: device,
       ),
     );
@@ -304,6 +308,7 @@ Map<String, Object?> usagePayload({
   required VehicleData v,
   StockIdentity? software,
   required String android,
+  String theme = 'classic',
   Map<String, String> device = const {},
 }) {
   final known = v.hhmisBacked;
@@ -320,6 +325,9 @@ Map<String, Object?> usagePayload({
     'moveos': known ? v.moveOsVersion : '',
     'stock': software?.version ?? '',
     'android': android,
+    // The kept theme's id from the app's own list, not one on trial, never
+    // its palette or accents.
+    'theme': theme,
     ...hardwareFacts(device),
   };
 }
