@@ -272,7 +272,11 @@ class _ShortcutChoice extends ConsumerWidget {
           label: (id) {
             if (id == shortcutNone) return 'None';
             final a = shortcutChoices.firstWhere((a) => a.id == id);
-            return (status[id]?.present ?? false) ? a.name : '${a.name} (not installed)';
+            // Two apps can share a plain name (Brave and DuckDuckGo are both
+            // "Browser"): the picker says which.
+            final twin = shortcutChoices.where((o) => o.name == a.name).length > 1;
+            final name = twin ? '${a.name} (${a.appName})' : a.name;
+            return (status[id]?.present ?? false) ? name : '$name, not installed';
           },
           onSelected: ref.read(shortcutChoiceProvider.notifier).choose,
         ),
