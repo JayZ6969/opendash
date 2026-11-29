@@ -43,7 +43,7 @@ void main() {
     s.note({'STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER': '12.8', 'STR_LOCATION_UPDATE': '12.97,77.59'});
     s.emit('test');
     expect(values()['STR_VEHICLE_TOTAL_DISTANCE_DAY_WITH_METER'], 'string|1|||12.8');
-    expect(values()['STR_LOCATION_UPDATE'], 'string|1|||', reason: 'the position stays private');
+    expect(values()['STR_LOCATION_UPDATE'], 'string|1|||empty:false', reason: 'the position stays private: only whether it was empty');
   });
 
   test('nothing that names the rider or the scooter is written', () {
