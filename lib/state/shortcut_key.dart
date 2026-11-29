@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_catalog.dart';
 import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
+import '../themes/registry.dart';
+import 'active_theme.dart';
 import 'apps_state.dart';
 
 const shortcutNone = 'none';
@@ -47,10 +49,13 @@ CatalogApp defaultShortcut(Map<String, AppStatus> status) {
   return maps;
 }
 
-/// The app on the shortcut key; null when the rider chose none.
+/// The app on the shortcut key; null when the rider chose none. Never
+/// chosen, Classic shows none (its dash stays as riders know it; the key is
+/// one choice away in Settings → Display) and other themes the default.
 final shortcutAppProvider = Provider<CatalogApp?>((ref) {
   final chosen = ref.watch(shortcutChoiceProvider);
   if (chosen == shortcutNone) return null;
   if (chosen != null) return shortcutChoices.firstWhere((a) => a.id == chosen);
+  if (ref.watch(activeSkinProvider.select((t) => t.id)) == classicTheme.id) return null;
   return ref.watch(appManagerProvider.select(defaultShortcut));
 });
