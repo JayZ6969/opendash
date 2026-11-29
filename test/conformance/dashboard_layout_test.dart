@@ -72,7 +72,21 @@ const regions = [
   'np-prev',
   'np-play',
   'np-next',
+  ...edgeStopRegions,
   ...whatsNewRegions,
+];
+
+/// The edge panel's column at a stop (`HostChoices.shade` with the right
+/// edge, Classic). It lies over the right of the dial and the widget pages
+/// on purpose: while it is out, what is under the panel is not held apart.
+const edgeStopRegions = [
+  'shade-wifi',
+  'shade-bt',
+  'shade-updates',
+  'shade-brightness-slider',
+  'shade-brightness-caption',
+  'shade-brightness-value',
+  'shade-auto',
 ];
 
 /// The What's new card and list: over the dash while parked, so with one up
@@ -135,6 +149,11 @@ const taps = {
   'ctl-hazard': (DashTouch.min, DashTouch.min),
   'ctl-beam': (DashTouch.min, DashTouch.min),
   'ctl-brightness': (DashTouch.min, DashTouch.min),
+  'shade-wifi': (DashTouch.min, DashTouch.min),
+  'shade-bt': (DashTouch.min, DashTouch.min),
+  'shade-updates': (DashTouch.min, DashTouch.min),
+  'shade-brightness-slider': (DashTouch.min, DashTouch.min),
+  'shade-auto': (DashTouch.min, DashTouch.min),
   ...whatsNewTaps,
 };
 
@@ -294,6 +313,24 @@ const shadeTaps = {
 const apexWithShadeRegions = [...apexRegions, ...shadeRegions, 'volume-meter', 'volume-key'];
 final apexWithShadeTaps = {...apexTaps, ...shadeTaps, 'volume-key': (DashTouch.min, DashTouch.min)};
 
+/// The edge panel with its column at a stop, handle and all; null while
+/// the column is not out.
+Rect? edgePanelOut(Dash d) {
+  if (d.rect('ctl-stop') == null) return null;
+  final surface = d.rect('ctl-surface')!, handle = d.rect('ctl-handle')!;
+  return Rect.fromLTRB(handle.left, surface.top, surface.right, surface.bottom).deflate(0.5);
+}
+
+/// Under the edge panel at a stop: covered on purpose. The panel's own keys,
+/// the status strip and the banner are always held apart.
+bool underEdgePanel(Dash d, Rect? panel, String r) =>
+    panel != null &&
+    !edgeStopRegions.contains(r) &&
+    !r.startsWith('ctl-') &&
+    !r.startsWith('status-') &&
+    r != 'alert-banner' &&
+    (d.rect(r)?.overlaps(panel) ?? false);
+
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
   'classic': regions,
@@ -309,6 +346,11 @@ final tapsFor = {
 };
 
 typedef Scene = Future<void> Function(Dash d);
+
+double wcag(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
 
 Future<void> _page(Dash d, String dot) async {
   await d.settle();
@@ -523,12 +565,15 @@ final scenes = <String, Scene>{
   },
 };
 
+/// The shade from the top; the edge panel's column has its own group below.
+bool _pulledShade(DashSkin t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull;
+
 /// Scenes for a host choice: run on the themes that make it.
 final choiceOnly = <String, bool Function(DashSkin)>{
-  'quick shade open at a stop': (t) => t.host.shade != null,
-  'quick shade open under an alert': (t) => t.host.shade != null,
-  'quick shade on the move': (t) => t.host.shade != null,
-  'quick shade on the move under an alert': (t) => t.host.shade != null,
+  'quick shade open at a stop': _pulledShade,
+  'quick shade open under an alert': _pulledShade,
+  'quick shade on the move': _pulledShade,
+  'quick shade on the move under an alert': _pulledShade,
   'volume meter at a stop': (t) => t.host.volume.style == VolumeStyle.meter,
   'volume meter on the move, at 108': (t) => t.host.volume.style == VolumeStyle.meter,
   'volume meter while charging': (t) => t.host.volume.onCharging,
@@ -610,6 +655,95 @@ void main() {
     }
   });
 
+  // Classic's edge panel with its column at a stop, on every Classic
+  // palette (the main loop runs Classic on its default only).
+  group('classic edge panel, every palette', () {
+    final panelScenes = <String, Scene>{
+      'open parked': (d) async {
+        d.vehicle
+          ..setVehicleState(VehicleState.parked)
+          ..setLowBeam(true)
+          ..setBtConnected(true);
+      },
+      'open parked under an alert': (d) async {
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setHighBeam(true)
+          ..setFault(true)
+          ..setFaultCode('P0A1F');
+      },
+      'open riding': (d) async {
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setLowBeam(true)
+          ..setSideStand(false)
+          ..setSpeed(88)
+          ..setTurnLeft(true);
+      },
+      'open riding under an alert': (d) async {
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setLowBeam(true)
+          ..setSideStand(false)
+          ..setSpeed(52)
+          ..setFault(true)
+          ..setFaultCode('P0A1F');
+      },
+    };
+    for (final spec in classicTheme.palettes) {
+      test('${spec.id}: AUTO reads on its key, off and on', () {
+        final p = spec.palette;
+        // 24 px semibold: large text, 3:1.
+        expect(wcag(p.bone, p.slate), greaterThanOrEqualTo(3), reason: 'AUTO off');
+        expect(wcag(p.ink, p.bone), greaterThanOrEqualTo(4.5), reason: 'AUTO on');
+      });
+      for (final profile in profiles) {
+        for (final MapEntry(key: name, value: scene) in panelScenes.entries) {
+          testWidgets('classic: edge panel $name at ${profile.name} on ${spec.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: classicTheme);
+            d.container.read(themeProvider.notifier).setTheme(spec.palette);
+            await scene(d);
+            await d.settle();
+            await tester.pump(const Duration(seconds: 2));
+            d.container.read(controlPanelOpenProvider.notifier).open();
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            final riding = name.contains('riding');
+            expect(d.rect('ctl-stop') == null, riding, reason: 'the column only at a stop');
+            for (final id in edgeStopRegions.where((r) => !r.contains('caption'))) {
+              expect(d.rect(id) == null, riding, reason: id);
+            }
+            final panel = edgePanelOut(d);
+            expect(
+              d.overlaps(regions.where((r) => !underEdgePanel(d, panel, r) && !(r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring'))),
+              isEmpty,
+            );
+            if (panel != null) {
+              // Under the strip and the banner, above the trip strip.
+              expect(panel.top, greaterThanOrEqualTo((d.rect('alert-banner')?.bottom ?? 72) - 1));
+              expect(panel.bottom, lessThanOrEqualTo(768 - 72 + 1));
+            }
+            expect(d.offCanvas([...regions, ...taps.keys]), isEmpty);
+            expect(d.textUnder(DashType.floor), isEmpty);
+            for (final e in find.byKey(const ValueKey('ctl-stop')).evaluate()) {
+              final small = [
+                for (final t in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())
+                  if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.ridingLabel) (t.widget as RichText).text.toPlainText(),
+              ];
+              expect(small, isEmpty);
+            }
+            for (final MapEntry(key: id, value: (w, h)) in taps.entries) {
+              final r = d.rect(id);
+              if (r == null) continue;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+            }
+          });
+        }
+      }
+    }
+  });
+
   for (final theme in conformanceThemes) {
     final regions = regionsFor[theme.id] ?? const <String>[];
     final taps = tapsFor[theme.id] ?? const {};
@@ -653,6 +787,7 @@ void main() {
           // So does the strip on the move, but never on the speed, the
           // strip or the banner.
           final strip = d.rect('quick-shade-strip')?.deflate(0.5);
+          final panel = edgePanelOut(d);
           bool underStrip(String r) =>
               strip != null &&
               !shadeRegions.contains(r) &&
@@ -662,6 +797,7 @@ void main() {
           expect(
             d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || r == 'alert-banner') : regions.where((r) =>
                 !underStrip(r) &&
+                !underEdgePanel(d, panel, r) &&
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
                 !(!open && r == 'ctl-surface') &&
                 !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
@@ -670,7 +806,7 @@ void main() {
           expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);
           expect(d.textUnder(DashType.floor), isEmpty);
           // Core's shade and meter are read on the dash: nothing in them under 20.
-          for (final id in ['quick-shade', 'quick-shade-strip', 'volume-meter']) {
+          for (final id in ['quick-shade', 'quick-shade-strip', 'volume-meter', 'ctl-stop']) {
             for (final e in find.byKey(ValueKey(id)).evaluate()) {
               final small = [
                 for (final p in find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(RichText)).evaluate())

@@ -209,47 +209,12 @@ class _Full extends ConsumerWidget {
     final v = ref.watch(vehicleProvider.select((v) => (
           time: v.time,
           soc: v.socKnown ? v.batterySoc : null,
-          wifi: v.wifiConnected,
-          bt: v.btConnected,
-          locked: v.locked,
         )));
-    final riding = ref.watch(ridingLockoutProvider);
-    final update = ref.watch(bellProvider);
     final dateOrder = ref.watch(dateOrderProvider);
-    final interactive = !riding && !v.locked;
     // The richer brightness row stands for the step key here, and Settings
     // is a card.
     final shown = keys.where((k) => k.id != 'ctl-brightness' && k.id != 'ctl-settings');
-
-    Widget card(String id, {required Widget icon, required String title, required String status, bool lit = false, required VoidCallback run, VoidCallback? hold}) =>
-        _Card(
-          id: id,
-          icon: icon,
-          title: title,
-          status: status,
-          lit: lit,
-          enabled: interactive,
-          style: style,
-          palette: p,
-          accent: accent,
-          onTap: () {
-            uiTap(id, {'allowed': interactive});
-            if (!interactive) {
-              ref.read(toastProvider.notifier).show('Available when the scooter is stopped');
-              return;
-            }
-            HapticFeedback.selectionClick();
-            onClose();
-            run();
-          },
-          onLongPress: hold == null || !interactive
-              ? null
-              : () {
-                  uiLongPress(id);
-                  onClose();
-                  hold();
-                },
-        );
+    final cards = shadeCards(ref, palette: p, onClose: onClose);
 
     return Container(
       key: const ValueKey('quick-shade'),
@@ -291,39 +256,10 @@ class _Full extends ConsumerWidget {
             height: QuickShade.cardHeight,
             child: Row(
               children: [
-                // As the strip's Wi-Fi icon: Android's panel, a long press
-                // for Settings → Connectivity.
-                card('shade-wifi',
-                    icon: WifiIcon(on: v.wifi),
-                    title: 'WI-FI',
-                    status: v.wifi ? 'Connected' : 'Not connected',
-                    lit: v.wifi,
-                    run: () => ref.read(appManagerProvider.notifier).openWifiPanel('quick_shade'),
-                    hold: () {
-                      ref.read(settingsScreenOpenProvider.notifier).open();
-                      if (ref.read(settingsScreenOpenProvider)) {
-                        ref.read(settingsSectionProvider.notifier).set(SettingsSection.connectivity);
-                      }
-                    }),
-                const SizedBox(width: QuickShade.gap),
-                card('shade-bt',
-                    icon: BluetoothIcon(on: v.bt, size: 26),
-                    title: 'BLUETOOTH',
-                    status: v.bt ? 'Connected' : 'Not connected',
-                    lit: v.bt,
-                    run: ref.read(btScreenOpenProvider.notifier).open),
-                const SizedBox(width: QuickShade.gap),
-                card('shade-updates',
-                    icon: BellIcon(badge: update),
-                    title: 'UPDATES',
-                    status: update ? 'Update ready' : 'Nothing new',
-                    lit: update,
-                    run: ref.read(otaScreenOpenProvider.notifier).open),
-                const SizedBox(width: QuickShade.gap),
-                card('shade-apps', icon: AppsIcon(size: 26, color: p.bone), title: 'APPS', status: 'All apps', run: ref.read(appLauncherOpenProvider.notifier).open),
-                const SizedBox(width: QuickShade.gap),
-                card('shade-settings',
-                    icon: GearIcon(size: 26, color: p.bone), title: 'SETTINGS', status: 'Display, riding', run: ref.read(settingsScreenOpenProvider.notifier).open),
+                for (final (i, c) in cards.indexed) ...[
+                  if (i > 0) const SizedBox(width: QuickShade.gap),
+                  _Card(card: c, style: style, palette: p, accent: accent),
+                ],
               ],
             ),
           ),
@@ -403,37 +339,16 @@ class _ShadeKey extends StatelessWidget {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({
-    required this.id,
-    required this.icon,
-    required this.title,
-    required this.status,
-    required this.lit,
-    required this.enabled,
-    required this.style,
-    required this.palette,
-    required this.accent,
-    required this.onTap,
-    this.onLongPress,
-  });
-  final String id;
-  final Widget icon;
-  final String title;
-  final String status;
-
-  /// Connected, or an update waiting: marked in the accent, and the status
-  /// in full white, so it never rests on colour alone.
-  final bool lit;
-  final bool enabled;
+  const _Card({required this.card, required this.style, required this.palette, required this.accent});
+  final ShadeCard card;
   final ShadeStyle style;
   final DashTheme palette;
   final Color accent;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final ShadeCard(:id, :icon, :title, :status, :lit, :enabled, :onTap, :onLongPress) = card;
     return Expanded(
       child: GestureDetector(
         key: ValueKey(id),
@@ -481,6 +396,75 @@ class _Card extends StatelessWidget {
 /// Brightness as Settings → Display has it: the level while auto brightness
 /// is off (saved on release, not on every step of the drag), and AUTO, the
 /// same auto-brightness feature, with Settings' caption while it is on.
+typedef _Brightness = ({int level, bool auto, String caption, void Function(double, {bool persist}) set, VoidCallback toggleAuto});
+
+_Brightness _brightness(WidgetRef ref) {
+  final level = ref.watch(brightnessProvider);
+  final auto = ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.autoBrightness)));
+  final sensor = ref.watch(vehicleProvider.select((v) => v.ambientReading != null));
+  final b = ref.read(brightnessProvider.notifier);
+  return (
+    level: level,
+    auto: auto,
+    caption: autoBrightnessCaption(on: auto, sensor: sensor, level: level),
+    set: (x, {persist = true}) => b.set(x.round(), persist: persist),
+    toggleAuto: () {
+      uiToggle('shade-auto', !auto);
+      ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, !auto);
+    },
+  );
+}
+
+Widget _slider(_Brightness b, DashTheme p, Color accent) =>
+    SizedBox(
+      key: const ValueKey('shade-brightness-slider'),
+      height: DashTouch.min,
+      child: SliderTheme(
+        data: SliderThemeData(
+          activeTrackColor: accent,
+          inactiveTrackColor: p.slate,
+          thumbColor: p.bone,
+          overlayColor: accent.withValues(alpha: 0.15),
+          trackHeight: 8,
+          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14),
+        ),
+        child: Slider(
+          value: b.level.toDouble(),
+          max: 100,
+          onChanged: (x) => b.set(x, persist: false),
+          onChangeEnd: b.set,
+        ),
+      ),
+    );
+
+class _AutoKey extends StatelessWidget {
+  const _AutoKey({required this.auto, required this.width, required this.radius, required this.style, required this.palette, required this.onTap});
+  final bool auto;
+  final double width;
+  final double radius;
+  final ShadeStyle style;
+  final DashTheme palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return GestureDetector(
+      key: const ValueKey('shade-auto'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: DashMotion.fast,
+        width: width,
+        height: DashTouch.min,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: auto ? p.bone : p.slate, borderRadius: BorderRadius.circular(radius)),
+        child: Text('AUTO', style: _label(style, 24, auto ? p.ink : p.bone)),
+      ),
+    );
+  }
+}
+
 class _BrightnessRow extends ConsumerWidget {
   const _BrightnessRow({required this.style, required this.palette, required this.accent});
   final ShadeStyle style;
@@ -490,10 +474,7 @@ class _BrightnessRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
-    final level = ref.watch(brightnessProvider);
-    final auto = ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.autoBrightness)));
-    final sensor = ref.watch(vehicleProvider.select((v) => v.ambientReading != null));
-    final b = ref.read(brightnessProvider.notifier);
+    final b = _brightness(ref);
     return Container(
       key: const ValueKey('shade-brightness'),
       height: QuickShade.rowHeight,
@@ -506,58 +487,285 @@ class _BrightnessRow extends ConsumerWidget {
           Text('BRIGHTNESS', style: _label(style, 24, p.bone)),
           const SizedBox(width: 16),
           Expanded(
-            child: auto
+            child: b.auto
                 ? Text(
-                    autoBrightnessCaption(on: auto, sensor: sensor, level: level),
+                    b.caption,
                     key: const ValueKey('shade-brightness-caption'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: _label(style, 20, p.ash, weight: FontWeight.w400, spacing: 0.5),
                   )
-                : SizedBox(
-                    key: const ValueKey('shade-brightness-slider'),
-                    height: DashTouch.min,
-                    child: SliderTheme(
-                      data: SliderThemeData(
-                        activeTrackColor: accent,
-                        inactiveTrackColor: p.slate,
-                        thumbColor: p.bone,
-                        overlayColor: accent.withValues(alpha: 0.15),
-                        trackHeight: 8,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14),
-                      ),
-                      child: Slider(
-                        value: level.toDouble(),
-                        max: 100,
-                        onChanged: (x) => b.set(x.round(), persist: false),
-                        onChangeEnd: (x) => b.set(x.round()),
-                      ),
-                    ),
-                  ),
+                : _slider(b, p, accent),
           ),
           SizedBox(
             width: 88,
-            child: Text('$level%', key: const ValueKey('shade-brightness-value'), textAlign: TextAlign.right, style: _label(style, 28, p.bone, spacing: 0)),
+            child: Text('${b.level}%', key: const ValueKey('shade-brightness-value'), textAlign: TextAlign.right, style: _label(style, 28, p.bone, spacing: 0)),
           ),
           const SizedBox(width: 16),
-          GestureDetector(
-            key: const ValueKey('shade-auto'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              uiToggle('shade-auto', !auto);
-              ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, !auto);
-            },
-            child: AnimatedContainer(
-              duration: DashMotion.fast,
-              width: 120,
-              height: DashTouch.min,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: auto ? p.bone : p.slate, borderRadius: BorderRadius.circular(style.radius)),
-              child: Text('AUTO', style: _label(style, 24, auto ? p.ink : p.bone)),
-            ),
-          ),
+          _AutoKey(auto: b.auto, width: 120, radius: style.radius, style: style, palette: p, onTap: b.toggleAuto),
         ],
       ),
+    );
+  }
+}
+
+/// One of core's cards into a screen: what it says and what a tap does.
+/// The quick shade and the edge panel's column both draw these.
+class ShadeCard {
+  const ShadeCard({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.status,
+    required this.lit,
+    required this.enabled,
+    required this.onTap,
+    this.onLongPress,
+  });
+  final String id;
+  final Widget icon;
+  final String title;
+  final String status;
+
+  /// Connected, or an update waiting: marked in the accent, and the status
+  /// in full white, so it never rests on colour alone.
+  final bool lit;
+  final bool enabled;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+}
+
+/// The cards into Wi-Fi, Bluetooth, Updates, Apps and Settings, each gated
+/// on the ride and the lock (dimmed, and a tap says why and opens nothing),
+/// logged, and closing the controls before its screen opens.
+List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required VoidCallback onClose}) {
+  final p = palette;
+  final v = ref.watch(vehicleProvider.select((v) => (wifi: v.wifiConnected, bt: v.btConnected, locked: v.locked)));
+  final riding = ref.watch(ridingLockoutProvider);
+  final update = ref.watch(bellProvider);
+  final interactive = !riding && !v.locked;
+
+  ShadeCard card(String id, {required Widget icon, required String title, required String status, bool lit = false, required VoidCallback run, VoidCallback? hold}) =>
+      ShadeCard(
+        id: id,
+        icon: icon,
+        title: title,
+        status: status,
+        lit: lit,
+        enabled: interactive,
+        onTap: () {
+          uiTap(id, {'allowed': interactive});
+          if (!interactive) {
+            ref.read(toastProvider.notifier).show('Available when the scooter is stopped');
+            return;
+          }
+          HapticFeedback.selectionClick();
+          onClose();
+          run();
+        },
+        onLongPress: hold == null || !interactive
+            ? null
+            : () {
+                uiLongPress(id);
+                onClose();
+                hold();
+              },
+      );
+
+  return [
+    // As the strip's Wi-Fi icon: Android's panel, a long press for
+    // Settings → Connectivity.
+    card('shade-wifi',
+        icon: WifiIcon(on: v.wifi),
+        title: 'WI-FI',
+        status: v.wifi ? 'Connected' : 'Not connected',
+        lit: v.wifi,
+        run: () => ref.read(appManagerProvider.notifier).openWifiPanel('quick_shade'),
+        hold: () {
+          ref.read(settingsScreenOpenProvider.notifier).open();
+          if (ref.read(settingsScreenOpenProvider)) {
+            ref.read(settingsSectionProvider.notifier).set(SettingsSection.connectivity);
+          }
+        }),
+    card('shade-bt',
+        icon: BluetoothIcon(on: v.bt, size: 26),
+        title: 'BLUETOOTH',
+        status: v.bt ? 'Connected' : 'Not connected',
+        lit: v.bt,
+        run: ref.read(btScreenOpenProvider.notifier).open),
+    card('shade-updates',
+        icon: BellIcon(badge: update),
+        title: 'UPDATES',
+        status: update ? 'Update ready' : 'Nothing new',
+        lit: update,
+        run: ref.read(otaScreenOpenProvider.notifier).open),
+    card('shade-apps', icon: AppsIcon(size: 26, color: p.bone), title: 'APPS', status: 'All apps', run: ref.read(appLauncherOpenProvider.notifier).open),
+    card('shade-settings',
+        icon: GearIcon(size: 26, color: p.bone), title: 'SETTINGS', status: 'Display, riding', run: ref.read(settingsScreenOpenProvider.notifier).open),
+  ];
+}
+
+/// The quick shade's cards and brightness as a column beside the edge
+/// panel's round keys, at a stop (`HostChoices.shade` with the right edge).
+/// Wi-Fi, Bluetooth and Updates only: Apps is the swipe up and Settings the
+/// panel's SET key, where Classic's riders know them. Round glyphs, as the
+/// keys beside it; the corners, type and accent are the theme's.
+class ShadeEdgeColumn extends ConsumerWidget {
+  const ShadeEdgeColumn({super.key, required this.style, required this.compact, required this.onClose});
+  final ShadeStyle style;
+
+  /// Under an alert banner: the cards at the touch floor, as the keys.
+  final bool compact;
+  final VoidCallback onClose;
+
+  static const width = 296.0;
+  static const padding = 20.0;
+  static const disc = 56.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final live = ref.watch(accentProvider);
+    final accent = style.accent?.of(p) ?? live;
+    final cards = shadeCards(ref, palette: p, onClose: onClose).where((c) => !const {'shade-apps', 'shade-settings'}.contains(c.id));
+    final height = compact ? DashTouch.min : DashTouch.primary;
+    final gap = compact ? 8.0 : 12.0;
+    return SizedBox(
+      key: const ValueKey('ctl-stop'),
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: padding),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (i, c) in cards.indexed) ...[
+              if (i > 0) SizedBox(height: gap),
+              _EdgeCard(card: c, height: height, style: style, palette: p, accent: accent),
+            ],
+            SizedBox(height: compact ? 16 : 20),
+            _EdgeBrightness(style: style, palette: p, accent: accent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EdgeCard extends StatelessWidget {
+  const _EdgeCard({required this.card, required this.height, required this.style, required this.palette, required this.accent});
+  final ShadeCard card;
+  final double height;
+  final ShadeStyle style;
+  final DashTheme palette;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final c = card;
+    return GestureDetector(
+      key: ValueKey(c.id),
+      behavior: HitTestBehavior.opaque,
+      onTap: c.onTap,
+      onLongPress: c.onLongPress,
+      child: AnimatedOpacity(
+        opacity: c.enabled ? 1 : 0.35,
+        duration: DashMotion.fast,
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(style.radius),
+            border: Border.all(color: p.slate, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: ShadeEdgeColumn.disc,
+                height: ShadeEdgeColumn.disc,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.slate.withValues(alpha: 0.6),
+                  border: c.lit ? Border.all(color: accent, width: 3) : null,
+                ),
+                child: c.icon,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.title, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: _label(style, 22, p.bone, spacing: 1.5)),
+                    const SizedBox(height: 2),
+                    Text(c.status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _label(style, 20, c.lit ? p.bone : p.ash, weight: FontWeight.w400, spacing: 0)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Brightness in the edge column: the word and the level beside AUTO, then
+/// the slider, or Settings' caption while auto brightness holds the level.
+class _EdgeBrightness extends ConsumerWidget {
+  const _EdgeBrightness({required this.style, required this.palette, required this.accent});
+  final ShadeStyle style;
+  final DashTheme palette;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = palette;
+    final b = _brightness(ref);
+    return Column(
+      key: const ValueKey('shade-brightness'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: DashTouch.min,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('BRIGHTNESS', maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: _label(style, 20, p.ash, spacing: 1)),
+                    Text('${b.level}%', key: const ValueKey('shade-brightness-value'), style: _label(style, 28, p.bone, spacing: 0)),
+                  ],
+                ),
+              ),
+              // Round, as the keys beside it.
+              _AutoKey(auto: b.auto, width: 104, radius: DashTouch.min / 2, style: style, palette: p, onTap: b.toggleAuto),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: DashTouch.min,
+          child: b.auto
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    b.caption,
+                    key: const ValueKey('shade-brightness-caption'),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: _label(style, 20, p.ash, weight: FontWeight.w400, spacing: 0),
+                  ),
+                )
+              : _slider(b, p, accent),
+        ),
+      ],
     );
   }
 }

@@ -29,6 +29,12 @@ class ClassicTheme extends DashSkin {
         PaletteSpec('glacier-light', DashTheme.glacierLight),
       ];
 
+  // The edge panel riders know, with the quick shade's Wi-Fi, Bluetooth and
+  // Updates cards and brightness slider beside its keys at a stop; the live
+  // accent, as the rest of Classic.
+  @override
+  HostChoices get host => const HostChoices(shade: ShadeStyle());
+
   @override
   List<ProtectedRegion> get protectedRegions => const [
         ProtectedRegion('speed', Rect.fromLTWH(ClassicLayout.dialLeft, ClassicLayout.dialTop, 680, 560), kind: RegionKind.gauge),

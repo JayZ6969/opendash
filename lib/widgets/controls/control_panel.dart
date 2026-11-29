@@ -66,13 +66,13 @@ class ControlPanel extends ConsumerWidget {
     final size = compact ? compactButtonSize : buttonSize;
     final keys = quickKeys(ref, charging: charging, close: panel.close);
     final shade = ref.watch(activeSkinProvider.select((t) => t.host.shade));
-    if (shade != null) {
+    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    if (shade != null && pull == QuickControlsPull.topPull) {
       return QuickShade(open: open, shift: shift, keys: [for (final g in keys) ...g], style: shade, onClose: panel.close);
     }
     final groups = [
       for (final g in keys) [for (final k in g) k.button(size: size, compact: compact)],
     ];
-    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
     if (pull == QuickControlsPull.topPull) {
       return _TopBand(open: open, shift: shift, size: size, groups: groups, onClose: panel.close);
     }
@@ -103,89 +103,107 @@ class ControlPanel extends ConsumerWidget {
       return _TopBand(open: open, shift: shift, size: size, groups: groups, grid: children, onClose: panel.close);
     }
 
-    return Stack(
-      children: [
-        if (open)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: panel.close,
-              onHorizontalDragEnd: (d) {
-                if (d.primaryVelocity != null &&
-                    d.primaryVelocity! > swipeVelocity) {
-                  panel.close();
-                }
-              },
-              child: ColoredBox(
-                key: const ValueKey('ctl-scrim'),
-                color: DashColors.ink.withValues(alpha: 0.15),
-              ),
-            ),
-          ),
-        AnimatedPositioned(
-          duration: DashMotion.normal,
-          curve: Curves.easeOutCubic,
-          right: open ? 0 : -width,
-          top: top,
-          height: height,
-          width: width + handleHit,
-          // The band shift is deliberately not animated: the buttons
-          // resize instantly, so the surface must too.
-          child: Padding(
-            padding: EdgeInsets.only(top: shift),
-            child: Row(
-              children: [
-                _Handle(
-                  key: const ValueKey('ctl-handle'),
-                  open: open,
-                  onTap: panel.toggle,
-                ),
-                GestureDetector(
+    // The quick shade's cards and brightness beside the keys, at a stop
+    // only: on the move the panel is the keys alone, as it always was.
+    final stop = shade != null && pull == QuickControlsPull.rightEdge && !ref.watch(ridingLockoutProvider);
+    final keyColumn = Column(mainAxisAlignment: MainAxisAlignment.center, children: children);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: DashMotion.normal,
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        // Built only while it is out, so nothing of it waits off the glass.
+        final column = stop && t > 0;
+        final surface = width + (column ? ShadeEdgeColumn.width + 1.5 : 0);
+        return Stack(
+          children: [
+            if (open)
+              Positioned.fill(
+                child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  onTap: panel.close,
                   onHorizontalDragEnd: (d) {
                     if (d.primaryVelocity != null &&
                         d.primaryVelocity! > swipeVelocity) {
                       panel.close();
                     }
                   },
-                  child: Container(
-                    key: const ValueKey('ctl-surface'),
-                    width: width,
-                    height: height - shift,
-                    decoration: BoxDecoration(
-                      color: DashColors.inkLift,
-                      border: Border(
-                        left: BorderSide(color: DashColors.slate, width: 1.5),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: children,
-                    ),
+                  child: ColoredBox(
+                    key: const ValueKey('ctl-scrim'),
+                    color: DashColors.ink.withValues(alpha: 0.15),
                   ),
                 ),
-              ],
+              ),
+            Positioned(
+              right: -surface * (1 - t),
+              top: top,
+              height: height,
+              width: surface + handleHit,
+              // The band shift is deliberately not animated: the buttons
+              // resize instantly, so the surface must too.
+              child: Padding(
+                padding: EdgeInsets.only(top: shift),
+                child: Row(
+                  children: [
+                    _Handle(
+                      key: const ValueKey('ctl-handle'),
+                      open: open,
+                      onTap: panel.toggle,
+                    ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragEnd: (d) {
+                        if (d.primaryVelocity != null &&
+                            d.primaryVelocity! > swipeVelocity) {
+                          panel.close();
+                        }
+                      },
+                      child: Container(
+                        key: const ValueKey('ctl-surface'),
+                        width: surface,
+                        height: height - shift,
+                        decoration: BoxDecoration(
+                          color: DashColors.inkLift,
+                          border: Border(
+                            left: BorderSide(color: DashColors.slate, width: 1.5),
+                          ),
+                        ),
+                        child: column
+                            ? Row(
+                                children: [
+                                  ShadeEdgeColumn(style: shade, compact: compact, onClose: panel.close),
+                                  Container(width: 1.5, margin: const EdgeInsets.symmetric(vertical: 24), color: DashColors.slate),
+                                  Expanded(child: keyColumn),
+                                ],
+                              )
+                            : keyColumn,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-        if (!open)
-          Positioned(
-            key: const ValueKey('ctl-edge'),
-            right: 0,
-            top: top + shift,
-            width: edgeZone,
-            height: height - shift,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: (d) {
-                if (d.primaryVelocity != null &&
-                    d.primaryVelocity! < -swipeVelocity) {
-                  panel.open();
-                }
-              },
-            ),
-          ),
-      ],
+            if (!open)
+              Positioned(
+                key: const ValueKey('ctl-edge'),
+                right: 0,
+                top: top + shift,
+                width: edgeZone,
+                height: height - shift,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    if (d.primaryVelocity != null &&
+                        d.primaryVelocity! < -swipeVelocity) {
+                      panel.open();
+                    }
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
