@@ -401,7 +401,7 @@ class _StatsCard extends StatelessWidget {
         child: Row(
           children: [
             cell(kit.tripReset(Align(alignment: Alignment.centerLeft, child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)))),
-            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo, palette: p)),
+            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p)),
             cell(ApexReadout(label: 'MOTOR ${r.tempUnit}', value: r.motor ?? '—', color: levelColor(r.motorLevel, p, p.bone), palette: p)),
             cell(ApexReadout(label: 'PACK ${r.tempUnit}', value: r.pack ?? '—', color: levelColor(r.packLevel, p, p.bone), palette: p)),
           ],

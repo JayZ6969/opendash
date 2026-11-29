@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
 import '../../state/apps_state.dart';
+import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
@@ -226,22 +227,26 @@ final modeViewProvider = Provider<ModeView>((ref) {
   return ModeView(kind: ModeKind.drive, label: v.mode.label, mode: v.mode, changeable: changeable);
 });
 
+// The last values seen fill in, marked, while the live ones have not come
+// (`lib/state/last_known.dart`): presentation only, nothing decides on them.
 final batteryViewProvider = Provider<BatteryView>((ref) {
-  final (soc, charging) = ref.watch(vehicleProvider.select((v) => (v.socKnown ? v.batterySoc : null, v.isCharging)));
+  final (live, charging) = ref.watch(vehicleProvider.select((v) => (v.socKnown ? v.batterySoc : null, v.isCharging)));
+  final soc = live ?? ref.watch(staleSocProvider);
   // Stock's BATTERY_LOW is SOC <= 20, as `DashColors.batteryFill`.
   final level = soc == null || soc > 20 ? Level.normal : (soc < 10 ? Level.critical : Level.warning);
-  return BatteryView(soc: soc, level: level, charging: charging);
+  return BatteryView(soc: soc, level: level, charging: charging, seen: live == null && soc != null);
 });
 
 final rangeViewProvider = Provider<RangeView>((ref) {
   final r = ref.watch(rangeReadoutProvider);
   final useMiles = ref.watch(useMilesProvider);
-  final km = r.shownKm;
+  final km = r.shownKm ?? ref.watch(staleRangeProvider);
   return RangeView(
     value: km == null ? null : toDisplayDistance(km, useMiles),
     unit: distanceUnit(useMiles).toUpperCase(),
     approx: r.approx,
     limp: r.kind == RangeKind.limp,
+    seen: r.shownKm == null && km != null,
   );
 });
 
@@ -250,9 +255,10 @@ Level _tempLevel(int t, {required int warn, required int danger}) => t > danger 
 final rideViewProvider = Provider<RideView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final useF = ref.watch(useFahrenheitProvider);
+  final staleOdo = ref.watch(staleOdometerProvider);
   final v = ref.watch(vehicleProvider.select((v) => (
         trip: v.tripMeter,
-        odo: v.odometer,
+        odo: !v.hhmisBacked || v.odometer > 0 ? v.odometer : null,
         motor: v.motorTempKnown ? v.motorTemp : null,
         pack: v.batteryTempKnown ? v.batteryTemp : null,
         limits: v.thermalLimits,
@@ -260,7 +266,11 @@ final rideViewProvider = Provider<RideView>((ref) {
   const adv = VehicleData.thermalAdvance;
   return RideView(
     trip: toDisplayDistanceD(v.trip, useMiles).toStringAsFixed(1),
-    odo: groupThousands(toDisplayDistance(v.odo, useMiles)),
+    odo: switch (v.odo ?? staleOdo) {
+      null => null,
+      final km => groupThousands(toDisplayDistance(km, useMiles)),
+    },
+    odoSeen: v.odo == null && staleOdo != null,
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
     motor: v.motor == null ? null : '${toDisplayTemp(v.motor!, useF)}',
     motorLevel: v.motor == null ? Level.normal : _tempLevel(v.motor!, warn: v.limits.motorWarn - adv, danger: v.limits.motorError),

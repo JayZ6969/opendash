@@ -10,9 +10,12 @@ import 'package:opendash/widgets/debug/bookmark_gesture.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/util/format.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
-import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
+import 'package:opendash/state/last_known.dart';
+import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
@@ -148,6 +151,7 @@ void main() {
   });
 
   clockTests();
+  lastKnownTests();
 }
 
 /// C: Apex showed the time on one dash page only (its tell-tales take the
@@ -209,6 +213,63 @@ void clockTests() {
       expect(c.read(bookmarkProvider), 1);
     });
   });
+}
+
+/// D: before the first reading Apex's ODO read a false 0, and its SoC and
+/// range a dash where Classic shows the last values seen, dimmed.
+void lastKnownTests() {
+  group('the last values seen, dimmed, on the kit readouts', () {
+    ProviderContainer container(VehicleData Function(VehicleData) shape) {
+      final c = ProviderContainer(overrides: [lastKnownProvider.overrideWith(_Seen.new)]);
+      addTearDown(c.dispose);
+      final n = c.read(vehicleProvider.notifier)..setConnected(true);
+      n.state = shape(n.state);
+      return c;
+    }
+
+    test('stale: the last SoC and range, marked seen', () {
+      final c = container((v) => v.copyWith(hhmisStale: true));
+      final b = c.read(batteryViewProvider);
+      expect((b.soc, b.seen), (66, true));
+      final r = c.read(rangeViewProvider);
+      expect((r.value, r.seen), (81, true));
+    });
+
+    test('live values are not marked seen', () {
+      final c = container((v) => v.copyWith(batterySoc: 42));
+      expect(c.read(batteryViewProvider).seen, isFalse);
+      expect(c.read(batteryViewProvider).soc, 42);
+      expect(c.read(rangeViewProvider).seen, isFalse);
+    });
+
+    test('no odometer yet: the last one dimmed, else a dash, never 0', () {
+      final c = container((v) => v.copyWith(hhmisBacked: true, odometer: 0));
+      final r = c.read(rideViewProvider);
+      expect((r.odo, r.odoSeen), (groupThousands(12408), true));
+      final none = ProviderContainer();
+      addTearDown(none.dispose);
+      final n = none.read(vehicleProvider.notifier);
+      n.state = n.state.copyWith(hhmisBacked: true, odometer: 0);
+      expect(none.read(rideViewProvider).odo, isNull);
+    });
+
+    testWidgets('Apex draws them dimmed', (tester) async {
+      final c = await boot(tester, apex, overrides: [lastKnownProvider.overrideWith(_Seen.new)]);
+      stale(c, true);
+      await settle(tester);
+      Text t(String k) => find.byKey(ValueKey(k)).evaluate().single.widget as Text;
+      expect(t('apex-soc').data, '66');
+      final ash = c.read(uiThemeProvider).ash;
+      expect(t('apex-soc').style!.color, ash);
+      expect(t('apex-range').data, '81');
+      expect(t('apex-range').style!.color, ash);
+    });
+  });
+}
+
+class _Seen extends LastKnownNotifier {
+  @override
+  LastKnown build() => const LastKnown(soc: 66, rangeKm: 81, odometer: 12408);
 }
 
 /// The mock, but with the mode on the handlebar as on a scooter.

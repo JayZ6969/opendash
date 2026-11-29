@@ -60,7 +60,7 @@ class _BatteryPage extends StatelessWidget {
         children: [
           const SizedBox(height: 4),
           kit.battery((context, b) {
-            final fill = levelColor(b.level, p, b.charging ? p.charging : p.bone);
+            final fill = b.seen ? p.ash : levelColor(b.level, p, b.charging ? p.charging : p.bone);
             final lit = b.soc == null ? 0 : (b.soc! / 10).ceil().clamp(0, 10);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +87,7 @@ class _BatteryPage extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(r.value == null ? '—' : '${r.value}',
-                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx ? p.ash : p.bone))),
+                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx || r.seen ? p.ash : p.bone))),
                   const SizedBox(width: 8),
                   Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
                 ],
@@ -305,7 +305,7 @@ class _ChargePage extends StatelessWidget {
                       value: r.value == null ? '—' : '${r.value}',
                       unit: r.unit,
                       size: 64,
-                      color: r.approx ? p.ash : p.bone,
+                      color: r.approx || r.seen ? p.ash : p.bone,
                       palette: p,
                     )),
               ),

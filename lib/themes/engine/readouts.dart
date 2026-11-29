@@ -74,34 +74,46 @@ class ModeView {
 enum Level { normal, warning, critical }
 
 class BatteryView {
-  const BatteryView({required this.soc, required this.level, required this.charging});
+  const BatteryView({required this.soc, required this.level, required this.charging, this.seen = false});
+
+  /// Null until the scooter reports one, unless an earlier session saw one:
+  /// then that, with [seen] set.
   final int? soc;
   final Level level;
   final bool charging;
 
+  /// [soc] is the last one seen, not a reading: draw it dimmed.
+  final bool seen;
+
   @override
-  bool operator ==(Object other) => other is BatteryView && other.soc == soc && other.level == level && other.charging == charging;
+  bool operator ==(Object other) =>
+      other is BatteryView && other.soc == soc && other.level == level && other.charging == charging && other.seen == seen;
   @override
-  int get hashCode => Object.hash(soc, level, charging);
+  int get hashCode => Object.hash(soc, level, charging, seen);
 }
 
 class RangeView {
-  const RangeView({required this.value, required this.unit, required this.approx, required this.limp});
+  const RangeView({required this.value, required this.unit, required this.approx, required this.limp, this.seen = false});
   final int? value;
   final String unit;
   final bool approx;
   final bool limp;
 
+  /// [value] is the last one seen, not a reading: draw it dimmed.
+  final bool seen;
+
   @override
-  bool operator ==(Object other) => other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp;
+  bool operator ==(Object other) =>
+      other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp && other.seen == seen;
   @override
-  int get hashCode => Object.hash(value, unit, approx, limp);
+  int get hashCode => Object.hash(value, unit, approx, limp, seen);
 }
 
 class RideView {
   const RideView({
     required this.trip,
     required this.odo,
+    this.odoSeen = false,
     required this.distanceUnit,
     required this.motor,
     required this.motorLevel,
@@ -110,7 +122,11 @@ class RideView {
     required this.tempUnit,
   });
   final String trip;
-  final String odo;
+
+  /// Null before the first reading (a dash, never a false 0), unless an
+  /// earlier session saw one: then that, with [odoSeen] set, dimmed.
+  final String? odo;
+  final bool odoSeen;
   final String distanceUnit;
   final String? motor;
   final Level motorLevel;
@@ -123,6 +139,7 @@ class RideView {
       other is RideView &&
       other.trip == trip &&
       other.odo == odo &&
+      other.odoSeen == odoSeen &&
       other.distanceUnit == distanceUnit &&
       other.motor == motor &&
       other.motorLevel == motorLevel &&
@@ -130,7 +147,7 @@ class RideView {
       other.packLevel == packLevel &&
       other.tempUnit == tempUnit;
   @override
-  int get hashCode => Object.hash(trip, odo, distanceUnit, motor, motorLevel, pack, packLevel, tempUnit);
+  int get hashCode => Object.hash(trip, odo, odoSeen, distanceUnit, motor, motorLevel, pack, packLevel, tempUnit);
 }
 
 class NavView {
