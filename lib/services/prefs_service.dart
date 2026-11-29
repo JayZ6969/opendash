@@ -34,6 +34,7 @@ abstract final class PrefsKeys {
   /// The newest app version whose What's new the rider has closed; "0" for
   /// an install that ran before the notes existed.
   static const whatsNewSeen = 'whatsNew.seen';
+  static const whatsNewVisited = 'whatsNew.visited';
 
   /// The theme whose quick controls moved in an update, told once by the
   /// guide card (`ThemeMoved`); empty once told, or when nothing moved.

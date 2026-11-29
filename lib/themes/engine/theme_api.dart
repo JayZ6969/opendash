@@ -150,6 +150,7 @@ class HostChoices {
     this.shade,
     this.volume = const VolumeLook(),
     this.badge,
+    this.noticeAt,
   });
 
   final StripEdge statusStrip;
@@ -169,6 +170,11 @@ class HostChoices {
   /// Where core's connection badge ("Reconnecting…") sits on the dashboard;
   /// null keeps it at the bottom edge, as on every other screen.
   final BadgePlace? badge;
+
+  /// The top-left of a key about the app itself at a calm stop (What's
+  /// new's way back); null centres it at y 124. Only at a stop, so it may
+  /// lie where the speed's wider readings would on the move.
+  final Offset? noticeAt;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
