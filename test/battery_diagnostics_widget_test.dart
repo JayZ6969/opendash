@@ -10,6 +10,7 @@ import 'package:opendash/screens/diagnostics/cell_bar_chart.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/screens/diagnostics/temp_heatmap.dart';
 import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -99,6 +100,34 @@ void main() {
           'Drive Mode', 'Vehicle State', 'Lock State', 'Turn Left', 'Turn Right', 'High Beam', 'Side Stand', 'Trunk Open']) {
         expect(find.byKey(ValueKey('diag-$id'), skipOffstage: false), findsOneWidget, reason: id);
       }
+    });
+  });
+
+  group('live data units', () {
+    testWidgets('speed, distances and temperatures follow the unit settings; the lock state is named', (tester) async {
+      String value(String id) => tester
+          .widgetList<Text>(find.descendant(of: k('diag-$id'), matching: find.byType(Text), skipOffstage: false))
+          .map((t) => t.data)
+          .join(' ');
+      await openDiagnostics(tester);
+      await tester.tap(k('diag-tab-liveData'));
+      v().setSpeed(50);
+      v().setBatteryTemp(30);
+      v().setMotorTemp(40);
+      await settle(tester);
+      expect(value('Speed'), allOf(contains('50'), contains('km/h')));
+      expect(value('Lock State'), contains('Unlocked'));
+      container.read(useMilesProvider.notifier).set(true);
+      container.read(useFahrenheitProvider.notifier).set(true);
+      await settle(tester);
+      final s = container.read(vehicleProvider);
+      expect(value('Speed'), allOf(contains('31'), contains('mph')));
+      expect(value('Range'), allOf(contains('${toDisplayDistance(s.range, true)}'), contains('mi')));
+      expect(value('Regen Range'), allOf(contains(toDisplayDistanceD(s.regenRangeKm, true).toStringAsFixed(1)), contains('mi')));
+      expect(value('Battery Temp'), allOf(contains('86'), contains('°F')));
+      expect(value('Motor Temp'), allOf(contains('104'), contains('°F')));
+      container.read(useMilesProvider.notifier).set(false);
+      container.read(useFahrenheitProvider.notifier).set(false);
     });
   });
 

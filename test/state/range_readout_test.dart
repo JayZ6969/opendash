@@ -85,6 +85,31 @@ void main() {
       expect(v.copyWith(batteryTempSeen: true).batteryTempKnown, isTrue);
       expect(v.copyWith(socSeen: true), isNot(v), reason: 'the flags are part of equality');
     });
+
+    // 2026-11-29: motor temp read exactly 0 in 23,058 of 33,194 heartbeats on
+    // the owner's scooter, mostly locked, and for about an hour unlocked on a
+    // Gen 3: the motor controller asleep, not a 0 degC motor.
+    test('a motor or MCU temperature of exactly 0 with the motor off is unknown', () {
+      const v = VehicleData(hhmisConnected: true, motorTemp: 0, mcuTemp: 0, mcuTempSeen: true);
+      expect((v.motorTempKnown, v.mcuTempKnown), (false, false));
+      expect(v.copyWith(vehicleState: VehicleState.charging).motorTempKnown, isFalse);
+      for (final s in [VehicleState.ready, VehicleState.riding]) {
+        final on = v.copyWith(vehicleState: s);
+        expect((on.motorTempKnown, on.mcuTempKnown), (true, true), reason: 'a real 0 degC with the motor on');
+      }
+      final warm = v.copyWith(motorTemp: 1, mcuTemp: 1);
+      expect((warm.motorTempKnown, warm.mcuTempKnown), (true, true));
+    });
+
+    test('the sleeping placeholder raises no thermal warning, even against zero limits', () {
+      const v = VehicleData(
+        hhmisConnected: true, motorTemp: 0, mcuTemp: 0, mcuTempSeen: true, batteryTemp: 25,
+        thermalLimits: ThermalLimits(motorWarn: 0, motorError: 0, mcuWarn: 0, mcuError: 0),
+      );
+      expect((v.thermalWarm, v.thermalHot), (false, false));
+      final riding = v.copyWith(vehicleState: VehicleState.riding);
+      expect(riding.thermalWarm, isTrue, reason: 'with the motor on the reading counts');
+    });
   });
 
   // The seeds (100 %, 180 km, 30°, 28°) were on screen
@@ -160,6 +185,19 @@ void main() {
       expect(find.descendant(of: k('motor-temp'), matching: find.text('HOT')), findsNothing);
     });
 
+    testWidgets('performance page: 0 degrees from a sleeping motor controller is "—"', (tester) async {
+      await pumpApp(tester);
+      container.read(widgetPageProvider.notifier).set(1);
+      v().put((s) => s.copyWith(vehicleState: VehicleState.parked, motorTemp: 0, mcuTemp: 0, mcuTempSeen: true));
+      await settle(tester);
+      expect(dashIn(k('motor-temp')), findsOneWidget);
+      expect(dashIn(k('mcu-temp')), findsOneWidget);
+      v().put((s) => s.copyWith(vehicleState: VehicleState.ready));
+      await settle(tester);
+      expect(dashIn(k('motor-temp')), findsNothing);
+      expect(dashIn(k('mcu-temp')), findsNothing);
+    });
+
     testWidgets('overlay toolbar battery', (tester) async {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
@@ -187,6 +225,21 @@ void main() {
         expect(dashIn(k('diag-$label')), findsOneWidget, reason: label);
       }
       expect(dashIn(k('diag-Speed')), findsNothing);
+    });
+
+    testWidgets('diagnostics live data: no motor frequency row until it has read other than 0', (tester) async {
+      await pumpApp(tester);
+      v().put((s) => s.copyWith(liveInputs: const LiveInputs(motorCurrent: 0)));
+      container.read(settingsScreenOpenProvider.notifier).open();
+      container.read(diagnosticsOpenProvider.notifier).open();
+      await settle(tester);
+      await tester.tap(k('diag-tab-liveData'));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('diag-Motor Current'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('diag-Motor Freq.'), skipOffstage: false), findsNothing);
+      v().put((s) => s.copyWith(liveInputs: const LiveInputs(motorCurrent: 0, motorFrequency: 0)));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('diag-Motor Freq.'), skipOffstage: false), findsOneWidget);
     });
 
     Future<void> pumpAlone(WidgetTester tester, Widget child) async {

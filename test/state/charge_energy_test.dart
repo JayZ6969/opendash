@@ -42,6 +42,36 @@ void main() {
     c.dispose();
   });
 
+  test('a filed session and the capacity measured from it are logged', () async {
+    SharedPreferences.setMockInitialValues({PrefsKeys.chargeHistory: jsonEncode([
+      const ChargeSessionSummary(energyKwh: 1.4, startSoc: 20, endSoc: 60, durationMinutes: 120, peakPowerKw: 0.7, avgPowerKw: 0.7, timestamp: 1).toJson(),
+    ])});
+    await PrefsService.init();
+    fakeAsync((async) {
+      AnalyticsLogger.instance.resetForTest();
+      AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+      addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+      final c = ProviderContainer();
+      final v = c.read(vehicleProvider.notifier);
+      c.read(chargeEnergyProvider);
+      expect(c.read(measuredCapacityProvider), isNull, reason: 'one wide charge is not enough');
+      v.setBattery(40);
+      v.setCharging(true);
+      async.elapse(const Duration(minutes: 30));
+      v.setBattery(70);
+      v.setCharging(false);
+      final filed = c.read(chargeEnergyProvider).history.first;
+      final session = AnalyticsLogger.instance.recent('charge', 'session').single['data'] as Map;
+      expect(session['start_soc'], 40);
+      expect(session['end_soc'], 70);
+      expect(session['implied_kwh'], closeTo(filed.impliedPackKwh!, 0.01));
+      final measured = AnalyticsLogger.instance.recent('charge', 'measured_capacity').single['data'] as Map;
+      expect(measured['kwh'], closeTo(c.read(measuredCapacityProvider)!, 0.01));
+      expect(measured['sessions'], 2);
+      c.dispose();
+    });
+  });
+
   test('accumulates energy once a second while charging and files a session on unplug', () {
     fakeAsync((async) {
       AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;

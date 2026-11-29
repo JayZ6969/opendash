@@ -16,6 +16,13 @@ import 'cell_bar_chart.dart';
 import 'diag_info.dart';
 import 'temp_heatmap.dart';
 
+/// The motor and its controller read exactly 0 while the controller sleeps
+/// (`VehicleData.motorTempKnown`); that is no reading, so it shows as none.
+List<PackTemperature> heatmapTemps(List<PackTemperature> temps, {required bool motorOn}) => [
+      for (final t in temps)
+        !motorOn && t.tempC == 0 && (t.label == 'Motor' || t.label == 'MCU') ? PackTemperature(label: t.label) : t,
+    ];
+
 /// The label, value and colour of the balance stat tile. An over-voltage cell
 /// takes over the tile in red, since it matters more than the
 /// deviation-based even/uneven read.
@@ -72,15 +79,17 @@ class BatteryTab extends ConsumerWidget {
     final soh = d.soh;
     final spread = d.cellSpreadMv;
     final measuredKwh = ref.watch(measuredCapacityProvider);
-    // The real capacity: measured over charges if we have them, else the
-    // BMS's own usable-energy figure (0x651 x 0x653). The SoH, which reads
-    // 100 on a worn pack, is no longer the headline.
+    // The capacity measured over charges is the only figure here that
+    // follows the pack's condition. 2026-11-29: the BMS's own (0x651 x
+    // 0x653) read the same 3.53 kWh on every Gen 1 pack in the logs of six
+    // scooters, one with a weak cell among them, and its SoH byte read 100
+    // on all six: that is what the pack was built to hold, and is named so.
     final capacityKwh = measuredKwh ?? d.usableKwh;
-    final capacityLabel = measuredKwh != null
-        ? 'Capacity (measured)'
+    final (capacityLabel, capacityInfo) = measuredKwh != null
+        ? ('Capacity (measured)', 'capacity')
         : d.usableKwh != null
-            ? 'Capacity (BMS)'
-            : 'State of health';
+            ? ('Design capacity', 'design-capacity')
+            : ('State of health', 'soh');
     final layout = d.cellsInSeries != null && d.cellsInParallel != null
         ? '  ·  ${d.cellsInSeries}S${d.cellsInParallel}P'
         : '';
@@ -93,6 +102,13 @@ class BatteryTab extends ConsumerWidget {
     final health = ref.watch(batteryHealthProvider);
     final (packMin, packMax) = ref.watch(vehicleProvider.select((v) => (v.batteryMinTemp, v.batteryMaxTemp)));
     final useF = ref.watch(useFahrenheitProvider);
+    final motorOn = ref.watch(vehicleProvider.select((v) => v.vehicleState.motorOn));
+    final cycles = cycleCountShown(
+      d,
+      odometerKm: ref.watch(vehicleProvider.select((v) => v.odometer)),
+      peakRangeKm: ref.watch(vehicleProvider.select((v) => v.peaks.rangeKm)),
+    );
+    final chargeRate = chargeRateShown(d, charging: ref.watch(vehicleProvider.select((v) => v.isCharging)));
     return SingleChildScrollView(
       key: const ValueKey('diag-battery'),
       // The other tabs open on a section header, which stands 12 px down.
@@ -105,7 +121,7 @@ class BatteryTab extends ConsumerWidget {
             children: [
               Expanded(
                 child: DiagStatTile(
-                  key: const ValueKey('diag-capacity'), infoId: 'capacity',
+                  key: const ValueKey('diag-capacity'), infoId: capacityInfo,
                   label: capacityLabel + layout,
                   value: capacityKwh != null
                       ? '${capacityKwh.toStringAsFixed(2)} kWh'
@@ -142,61 +158,40 @@ class BatteryTab extends ConsumerWidget {
               ),
             ],
           ),
-          if (d.cycleCount != null) ...[
+          if (cycles != null) ...[
             const SizedBox(height: gap),
-            Row(
-              children: [
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-cycles'), infoId: 'cycles',
-                    label: 'Charge cycles',
-                    value: d.cycleCount == null ? '—' : '${d.cycleCount}',
-                    color: DashColors.bone,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
+            _tileRow([
+              DiagStatTile(
+                key: const ValueKey('diag-cycles'), infoId: 'cycles',
+                label: 'Charge cycles',
+                value: '$cycles',
+                color: DashColors.bone,
+              ),
+            ]),
           ],
-          if (d.chargingRatePercent != null) ...[
+          if (chargeRate != null || etaLabel(d.etaFastToFullMin) != '—' || etaLabel(d.etaSlowToFullMin) != '—') ...[
             const SizedBox(height: gap),
-            Row(
-              children: [
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
-                    label: 'Charge rate',
-                    value: '${d.chargingRatePercent}%',
-                    color: DashColors.eco,
-                  ),
+            _tileRow([
+              if (chargeRate != null)
+                DiagStatTile(
+                  key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
+                  label: 'Charge rate',
+                  value: '$chargeRate%',
+                  color: DashColors.eco,
                 ),
-                const SizedBox(width: gap),
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-eta-fast'),
-                    label: 'To full (fast)',
-                    value: etaLabel(d.etaFastToFullMin),
-                    color: DashColors.bone,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                Expanded(
-                  child: DiagStatTile(
-                    key: const ValueKey('diag-eta-slow'),
-                    label: 'To full (slow)',
-                    value: etaLabel(d.etaSlowToFullMin),
-                    color: DashColors.ash,
-                  ),
-                ),
-                const SizedBox(width: gap),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
+              DiagStatTile(
+                key: const ValueKey('diag-eta-fast'),
+                label: 'To full (fast)',
+                value: etaLabel(d.etaFastToFullMin),
+                color: DashColors.bone,
+              ),
+              DiagStatTile(
+                key: const ValueKey('diag-eta-slow'),
+                label: 'To full (slow)',
+                value: etaLabel(d.etaSlowToFullMin),
+                color: DashColors.ash,
+              ),
+            ]),
           ],
           if (trueRangeOn) ...[
             const SizedBox(height: gap),
@@ -273,7 +268,7 @@ class BatteryTab extends ConsumerWidget {
                       title: 'Temperatures',
                       child: Column(
                         children: [
-                          TempHeatmap(temps: d.temps, balancingTempC: d.balancingTemp, useFahrenheit: useF),
+                          TempHeatmap(temps: heatmapTemps(d.temps, motorOn: motorOn), balancingTempC: d.balancingTemp, useFahrenheit: useF),
                           const SizedBox(height: 8),
                           // HHMIS's own coldest / hottest pack reading
                           // (FLOAT_BATTERY_MIN_TEMP / MAX_TEMP); present
@@ -305,6 +300,45 @@ class BatteryTab extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A row of stat tiles on the four-column grid, short rows padded out.
+Widget _tileRow(List<Widget> tiles) => Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: BatteryTab.gap),
+          Expanded(child: i < tiles.length ? tiles[i] : const SizedBox.shrink()),
+        ],
+      ],
+    );
+
+/// The cycle count, when the distance ridden allows it: a pack cannot
+/// have gone further per cycle than a full charge takes it. The bound is
+/// [cycleRangeFactor] times the longest range the scooter itself has
+/// reported (`ScooterPeaks.rangeKm`), and with no odometer, no range or
+/// a count of zero there is nothing to judge by and nothing is shown.
+///
+/// 2026-11-29, the logs of six scooters: 0x6D8 b0-15 read 25 on a Gen 1
+/// (4.6.14) with 33,680 km (1,347 km a cycle) and 76 on a Gen 1 (5.0.2)
+/// with 42,655 km (561), against 64 at 6,518 km (102) and 19 at 3,003 km
+/// (158) on two Gen 3. What the word counts on a Gen 1 is open: a third
+/// Gen 1 read 162 at 148 km, which this bound cannot tell from a pack
+/// moved from another scooter.
+int? cycleCountShown(BatteryDiagnostics d, {required int odometerKm, required int peakRangeKm}) {
+  final n = d.cycleCount;
+  if (n == null || n <= 0 || odometerKm <= 0 || peakRangeKm <= 0) return null;
+  return odometerKm / n > peakRangeKm * cycleRangeFactor ? null : n;
+}
+
+/// Twice the longest reported range: room for a peak learned below a full
+/// charge and for a count of partial cycles, and still under the least
+/// wrong Gen 1 figure (561 km a cycle, about three full ranges).
+const cycleRangeFactor = 2;
+
+/// The charge rate worth showing: only while charging, and only above zero.
+int? chargeRateShown(BatteryDiagnostics d, {required bool charging}) {
+  final rate = d.chargingRatePercent;
+  return charging && rate != null && rate > 0 ? rate : null;
 }
 
 /// Minutes to "Xh Ym" (or "Ym" under an hour); "—" when unknown or zero.

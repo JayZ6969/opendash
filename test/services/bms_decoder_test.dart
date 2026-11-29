@@ -304,6 +304,28 @@ void main() {
     expect(li.motorFrequency, closeTo(220, 1e-9));
   });
 
+  test('an MCU DC current of raw 0 is unknown, not -300 A', () {
+    // 2026-11-29: raw 0 in almost every 0x223 on Gen 3, shown as "-300.0 A".
+    final bms = BmsState();
+    bms.feed(frame(0x223, [...le16(1150), 0, 0, 0, 0, 0, 0]));
+    expect(bms.liveInputs!.mcuDcCurrent, isNull);
+    expect(bms.liveInputs!.motorCurrent, closeTo(150, 1e-9));
+    bms.feed(frame(0x223, [...le16(1150), 0, 0, 0, ...le16(30000), 0]));
+    expect(bms.liveInputs!.mcuDcCurrent, closeTo(0, 1e-9), reason: 'a real 0 A is raw 30000');
+  });
+
+  test('the motor frequency is unknown until it has once read other than 0', () {
+    // 2026-11-29: 0x224 bits 0-9 never left 0 on Gen 1, even at 55 km/h.
+    final bms = BmsState();
+    List<int> f(int hz) => [hz & 0xff, (hz >> 8) & 0x03, 0, 0, 0, 0, 0, 0];
+    bms.feed(frame(0x224, f(0)));
+    expect(bms.liveInputs!.motorFrequency, isNull);
+    bms.feed(frame(0x224, f(220)));
+    expect(bms.liveInputs!.motorFrequency, closeTo(220, 1e-9));
+    bms.feed(frame(0x224, f(0)));
+    expect(bms.liveInputs!.motorFrequency, 0, reason: 'once it has moved, a stop reads 0');
+  });
+
   test('charging rate and to-full ETAs come from 0x180 and 0x190', () {
     final bms = BmsState();
     expect(BmsState.canIds, containsAll([0x180, 0x190]));
@@ -318,6 +340,15 @@ void main() {
     expect(d.chargingRatePercent, 45);
     expect(d.etaSlowToFullMin, 210);
     expect(d.etaFastToFullMin, 95);
+  });
+
+  test('an all-zero 0x180 is not a charge rate', () {
+    final bms = BmsState();
+    bms.feed(frame(0x180, List.filled(8, 0)));
+    expect(bms.chargingRatePercent, isNull);
+    bms.feed(frame(0x180, [0, 0, 0, 0, 45, 0, 0, 0]));
+    bms.feed(frame(0x180, List.filled(8, 0)));
+    expect(bms.toDiagnostics().chargingRatePercent, isNull, reason: 'back to zero is no rate either');
   });
 
   test('the cycle count comes from 0x6D8; 0x6DE, this charge\'s Wh, is not read as lifetime kWh', () {

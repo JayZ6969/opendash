@@ -16,11 +16,17 @@ class DiagInfo {
 }
 
 /// Descriptions keyed by a stable id passed to the tile (not the visible
-/// label, which can change — e.g. "Capacity (measured)" vs "(BMS)"). Only the
+/// label, which can change). Only the
 /// readouts that aren't self-evident get an entry; the rest stay plain.
 const diagInfo = <String, DiagInfo>{
   'capacity': DiagInfo(
-    'Usable pack energy — measured over your own charges when OpenDash has them, otherwise the BMS’s own figure. More honest than SoH on a worn pack.',
+    'Usable pack energy, measured over your own charges: the energy that went in, over the charge it added. The figure here that follows the pack as it ages.',
+  ),
+  'design-capacity': DiagInfo(
+    'What the pack was built to hold, as the battery states it. It does not change as the pack ages. A capacity measured over your own charges takes its place after two charges of 20% or more.',
+  ),
+  'soh': DiagInfo(
+    'The battery’s own health figure. It read 100% on every scooter checked, a pack with a weak cell among them, so it says little.',
   ),
   'spread': DiagInfo(
     'The gap between the highest and lowest cell. Small is healthy; a widening gap points to a weak or ageing cell.',
@@ -35,7 +41,9 @@ const diagInfo = <String, DiagInfo>{
   ),
   'km-pct': DiagInfo('Distance per 1% of charge in the current mode, as True range has it.'),
   'true-range': DiagInfo('The scooter’s own range for the current mode, corrected by how far your rides went against what it predicted.'),
-  'cycles': DiagInfo('Lifetime charge cycles the BMS has counted — a measure of pack age.'),
+  'cycles': DiagInfo(
+    'Charge cycles as the battery counts them. Shown only when the count fits the distance ridden: on some scooters the battery sends another number here.',
+  ),
   'charge-rate': DiagInfo('How fast the pack is taking charge right now.'),
   'pdu-temp': DiagInfo(
     'The BMS power-electronics (PDU) temperature — runs hotter than the cells and has its own limit.',

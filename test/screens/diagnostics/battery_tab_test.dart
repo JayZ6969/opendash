@@ -13,6 +13,17 @@ final full = BatteryDiagnostics.compute(
 );
 
 void main() {
+  test('a motor or MCU tile of exactly 0 with the motor off is unknown', () {
+    const temps = [
+      PackTemperature(label: 'Pack 1', tempC: 0),
+      PackTemperature(label: 'MCU', tempC: 0),
+      PackTemperature(label: 'Motor', tempC: 0),
+    ];
+    expect([for (final t in heatmapTemps(temps, motorOn: false)) t.tempC], [0, null, null]);
+    expect([for (final t in heatmapTemps(temps, motorOn: true)) t.tempC], [0, 0, 0]);
+    expect(heatmapTemps(const [PackTemperature(label: 'Motor', tempC: 31)], motorOn: false).single.tempC, 31);
+  });
+
   group('balance tile', () {
     test('reads even when the pack is balanced', () {
       final t = balanceTile(BatteryDiagnostics.compute(cellVoltages: List.filled(14, 3.9), temps: const []));
@@ -67,6 +78,45 @@ void main() {
 
     test('nothing to say before any cell has reported', () {
       expect(packSummary(pack(const [])), isNull);
+    });
+  });
+
+  group('charge rate', () {
+    BatteryDiagnostics rate(int? r) => BatteryDiagnostics.compute(cellVoltages: const [], temps: const [], chargingRatePercent: r);
+
+    test('is shown only while charging and above zero', () {
+      expect(chargeRateShown(rate(45), charging: true), 45);
+      expect(chargeRateShown(rate(45), charging: false), isNull);
+      expect(chargeRateShown(rate(0), charging: true), isNull);
+      expect(chargeRateShown(rate(null), charging: true), isNull);
+    });
+  });
+
+  group('charge cycles', () {
+    BatteryDiagnostics cycles(int? n) => BatteryDiagnostics.compute(cellVoltages: const [], temps: const [], cycleCount: n);
+    int? shown(int? n, int odometerKm, int peakRangeKm) =>
+        cycleCountShown(cycles(n), odometerKm: odometerKm, peakRangeKm: peakRangeKm);
+
+    test('a count the distance ridden allows is shown (Gen 3, 2026-11-29)', () {
+      expect(shown(64, 6518, 190), 64);
+      expect(shown(19, 3003, 190), 19);
+    });
+
+    test('a count that would mean several full ranges per charge is not (Gen 1, 2026-11-29)', () {
+      expect(shown(25, 33680, 180), isNull, reason: '1,347 km a cycle');
+      expect(shown(76, 42655, 180), isNull, reason: '561 km a cycle');
+    });
+
+    test('nothing is shown when it cannot be judged', () {
+      expect(shown(64, 0, 190), isNull, reason: 'no odometer yet');
+      expect(shown(64, 6518, 0), isNull, reason: 'no range reported yet');
+      expect(shown(0, 6518, 190), isNull);
+      expect(shown(null, 6518, 190), isNull);
+    });
+
+    test('the explanation does not promise a lifetime count', () {
+      expect(infoFor('cycles')!.description, isNot(contains('Lifetime')));
+      expect(infoFor('cycles')!.description, contains('distance'));
     });
   });
 

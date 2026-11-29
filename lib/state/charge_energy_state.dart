@@ -139,10 +139,34 @@ class ChargeEnergyNotifier extends Notifier<ChargeEnergyState> {
       );
       final history = [summary, ...state.history].take(historyLength).toList();
       _saveHistory(history);
+      final implied = summary.impliedPackKwh;
+      logEvent('charge', 'session', {
+        'kwh': _round2(summary.energyKwh),
+        'start_soc': summary.startSoc,
+        'end_soc': summary.endSoc,
+        'minutes': summary.durationMinutes,
+        'implied_kwh': implied == null ? null : _round2(implied),
+      });
+      final measured = measuredKwh(history);
+      if (measured != null) {
+        logEvent('charge', 'measured_capacity', {
+          'kwh': _round2(measured),
+          'sessions': history.where((s) => s.impliedPackKwh != null).length,
+        });
+      }
       state = state.copyWith(history: history, currentKwh: 0, chargingPowerKw: 0, peakPowerKw: 0);
     } else {
       state = state.copyWith(currentKwh: 0, chargingPowerKw: 0, peakPowerKw: 0);
     }
+  }
+
+  static double _round2(double v) => (v * 100).round() / 100;
+
+  /// The median full-pack kWh the wide charges in [history] imply; null
+  /// with fewer than two of them.
+  static double? measuredKwh(List<ChargeSessionSummary> history) {
+    final kwh = [for (final s in history) s.impliedPackKwh].whereType<double>().toList()..sort();
+    return kwh.length < 2 ? null : kwh[kwh.length ~/ 2];
   }
 
   void _stopTimer() {
@@ -195,9 +219,6 @@ class ChargeEnergyNotifier extends Notifier<ChargeEnergyState> {
 /// kWh of recent wide charges (`ChargeSessionSummary.impliedPackKwh`). A
 /// real number for a worn pack, where the BMS SoH reads 100. Null until a
 /// couple of wide charges have been seen.
-final measuredCapacityProvider = Provider<double?>((ref) {
-  final history = ref.watch(chargeEnergyProvider.select((s) => s.history));
-  final kwh = [for (final s in history) s.impliedPackKwh].whereType<double>().toList()..sort();
-  if (kwh.length < 2) return null;
-  return kwh[kwh.length ~/ 2];
-});
+final measuredCapacityProvider = Provider<double?>(
+  (ref) => ChargeEnergyNotifier.measuredKwh(ref.watch(chargeEnergyProvider.select((s) => s.history))),
+);

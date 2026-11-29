@@ -90,7 +90,7 @@ class BmsState {
   /// 0x6D8 b0-15: the pack's charge-cycle count (BMS cloud telemetry).
   int? cycleCount;
 
-  /// 0x180 b32-39: charging rate (%). 0x190: minutes to a full charge on the
+  /// 0x180 b32-39: charging rate (%), null while it reads zero. 0x190: minutes to a full charge on the
   /// slow (b16-31) and fast (b48-63) chargers. Null until those frames arrive.
   int? chargingRatePercent;
   int? etaSlowToFullMin;
@@ -341,12 +341,23 @@ class BmsState {
       case 0x223:
         _liveInputsSeen = true;
         _motorCurrent = extractSignal(data, 0, 16, offset: -1000);
-        _mcuDcCurrent = extractSignal(data, 40, 16, scale: 0.01, offset: -300);
+        // 2026-11-29: raw 0 (-300 A) in almost every frame on Gen 3, while
+        // Gen 1 reads sensibly; a real 0 A is raw 30000.
+        _mcuDcCurrent = extractSignal(data, 40, 16) == 0
+            ? null
+            : extractSignal(data, 40, 16, scale: 0.01, offset: -300);
       case 0x224:
         _liveInputsSeen = true;
-        _motorFrequency = extractSignal(data, 0, 10);
+        // 2026-11-29: never left 0 on Gen 1, even at 55 km/h; it moves on
+        // Gen 3. Unknown until it has once moved.
+        final hz = extractSignal(data, 0, 10);
+        if (hz != 0 || _motorFrequency != null) _motorFrequency = hz;
       case 0x180:
-        chargingRatePercent = extractSignal(data, 32, 8).round();
+        // 2026-11-29: the frame was all zeros and never changed in the logs
+        // of six scooters (Gen 1 on 4.6.14 and 5.0.2, Gen 3 on 7.1.30 and
+        // 7.1.90), charging included, and the page showed "0%" in green.
+        final rate = extractSignal(data, 32, 8).round();
+        chargingRatePercent = rate > 0 ? rate : null;
       case 0x190:
         etaSlowToFullMin = extractSignal(data, 16, 16).round();
         etaFastToFullMin = extractSignal(data, 48, 16).round();
