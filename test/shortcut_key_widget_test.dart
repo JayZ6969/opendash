@@ -141,9 +141,13 @@ void main() {
         }
       });
 
-      testWidgets('never chosen, only CarPlay installed: CarPlay', (tester) async {
+      testWidgets('never chosen, only CarPlay installed: CarPlay on Apex, nothing on Classic', (tester) async {
         await boot(tester, theme, installed: ['carplay']);
-        expect(label(name(app('carplay'))), findsOneWidget);
+        if (apex) {
+          expect(label(name(app('carplay'))), findsOneWidget);
+        } else {
+          expect(k('shortcut-key'), findsNothing, reason: 'Classic shows the key only once it is chosen');
+        }
       });
 
       testWidgets('not installed, at a stop: GET and the name, whole; Apps opens on its tile', (tester) async {
@@ -196,7 +200,7 @@ void main() {
       });
 
       testWidgets('None: no key', (tester) async {
-        final c = await boot(tester, theme, installed: ['maps']);
+        final c = await boot(tester, theme, installed: ['maps'], choose: 'maps');
         expect(k('shortcut-key'), findsOneWidget);
         c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
         await settle(tester);
@@ -272,7 +276,7 @@ void main() {
 
   group('Classic placement', () {
     testWidgets('beside the trunk under the ladder, clear of the dial; it stays put on the move', (tester) async {
-      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      final c = await boot(tester, const ClassicTheme(), installed: ['maps'], choose: 'maps');
       final key = rect(tester, 'shortcut-key');
       final trunk = rect(tester, 'dash-trunk');
       expect(key, const Rect.fromLTWH(ClassicLayout.shortcutLeft, ClassicLayout.trunkTop, 88, 96));

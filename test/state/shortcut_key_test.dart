@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/themes/registry.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -15,14 +17,17 @@ void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  Future<ProviderContainer> start({List<String> installed = const [], Map<String, Object> prefs = const {}}) async {
+  Future<ProviderContainer> start({List<String> installed = const [], Map<String, Object> prefs = const {}, String theme = 'apex'}) async {
     SharedPreferences.setMockInitialValues(prefs);
     await PrefsService.init();
     final platform = MockPlatformService();
     for (final id in installed) {
       platform.setInstalled(app(id).package);
     }
-    final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    final c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(platform),
+      chosenSkinProvider.overrideWithValue(themeById(theme)),
+    ]);
     addTearDown(c.dispose);
     c.listen(shortcutAppProvider, (_, _) {});
     await c.read(appManagerProvider.notifier).refresh();
@@ -87,6 +92,13 @@ void main() {
       c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
       expect(c.read(shortcutAppProvider), isNull);
       expect(PrefsService.getString(PrefsKeys.shortcutKey, ''), shortcutNone);
+    });
+
+    test('never chosen, Classic shows none; a choice shows on Classic too', () async {
+      final c = await start(installed: ['maps'], theme: 'classic');
+      expect(c.read(shortcutAppProvider), isNull);
+      c.read(shortcutChoiceProvider.notifier).choose('maps');
+      expect(c.read(shortcutAppProvider)?.id, 'maps');
     });
 
     test('a stored id no longer offered reads as the default', () async {
