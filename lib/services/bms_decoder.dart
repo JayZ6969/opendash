@@ -341,7 +341,11 @@ class BmsState {
       case 0x223:
         _liveInputsSeen = true;
         _motorCurrent = extractSignal(data, 0, 16, offset: -1000);
-        _mcuDcCurrent = extractSignal(data, 40, 16, scale: 0.01, offset: -300);
+        // 2026-11-29: raw 0 (-300 A) in almost every frame on Gen 3, while
+        // Gen 1 reads sensibly; a real 0 A is raw 30000.
+        _mcuDcCurrent = extractSignal(data, 40, 16) == 0
+            ? null
+            : extractSignal(data, 40, 16, scale: 0.01, offset: -300);
       case 0x224:
         _liveInputsSeen = true;
         _motorFrequency = extractSignal(data, 0, 10);

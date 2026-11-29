@@ -304,6 +304,17 @@ void main() {
     expect(li.motorFrequency, closeTo(220, 1e-9));
   });
 
+  test('an MCU DC current of raw 0 is unknown, not -300 A', () {
+    // 2026-11-29: raw 0 in almost every 0x223 on Gen 3, shown as "-300.0 A".
+    final bms = BmsState();
+    bms.feed(frame(0x223, [...le16(1150), 0, 0, 0, 0, 0, 0]));
+    expect(bms.liveInputs!.mcuDcCurrent, isNull);
+    expect(bms.liveInputs!.motorCurrent, closeTo(150, 1e-9));
+    bms.feed(frame(0x223, [...le16(1150), 0, 0, 0, ...le16(30000), 0]));
+    expect(bms.liveInputs!.mcuDcCurrent, closeTo(0, 1e-9), reason: 'a real 0 A is raw 30000');
+  });
+
+
   test('charging rate and to-full ETAs come from 0x180 and 0x190', () {
     final bms = BmsState();
     expect(BmsState.canIds, containsAll([0x180, 0x190]));
