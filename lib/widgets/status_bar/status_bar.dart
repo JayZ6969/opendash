@@ -253,11 +253,11 @@ class StatusBar extends ConsumerWidget {
                     child: Center(child: BluetoothIcon(on: bt, dot: btDot)),
                   ),
                 ),
-                // Nothing reports a GPS fix on the head
-                // unit (location permission), so no icon rather than a
+                // On the scooter only while MoveOS 5's location updates
+                // arrive (4.6.14 sends none): no icon rather than a
                 // constant "no fix".
-                if (!useAidlVehicle) GpsIcon(on: gps),
-                SizedBox(width: useAidlVehicle ? 3 : 4),
+                if (!useAidlVehicle || gps) GpsIcon(on: gps),
+                SizedBox(width: useAidlVehicle && !gps ? 3 : 4),
                 GestureDetector(
                   key: const ValueKey('status-bell'),
                   behavior: HitTestBehavior.opaque,

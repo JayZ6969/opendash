@@ -417,6 +417,17 @@ void main() {
       expect(const VehicleData(signalBars: 1, mobileValidated: false).noMobileNetwork, isFalse);
     });
 
+    testWidgets('head unit: the GPS icon shows while location updates come, not the position', (tester) async {
+      await pump(tester, const StatusBar(), live: true, stack: true);
+      expect(find.byType(GpsIcon), findsNothing);
+      await send(tester, {'STR_LOCATION_UPDATE': '12.9716 77.5946'});
+      expect(find.byType(GpsIcon), findsOneWidget);
+      expect(find.textContaining('77.59'), findsNothing);
+      await tester.pump(AidlVehicleNotifier.gpsFreshFor);
+      await tester.pump();
+      expect(find.byType(GpsIcon), findsNothing);
+    });
+
     testWidgets('mock keeps the GPS icon', (tester) async {
       await pump(tester, const StatusBar(), live: false, stack: true);
       expect(find.byType(GpsIcon), findsOneWidget);

@@ -753,6 +753,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _seenNotCharging = false;
   bool _intSocSeen = false;
 
+  /// STR_LOCATION_UPDATE came every second or two on MoveOS 5 while the
+  /// scooter was awake (survey counts, audit 2026-11-29); a fix with no
+  /// update for this long is no longer shown.
+  static const gpsFreshFor = Duration(seconds: 10);
+  Timer? _gpsFresh;
+
   /// The first batch after a cold bind
   /// can carry `BOOL_HEAD_UNIT_POWER_FLAG = false`; stock HHMIC ignores
   /// that initial false, otherwise the pin pad goes dead.
@@ -825,6 +831,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     ref.onDispose(() {
       _sub?.cancel();
       _passcodeTimer?.cancel();
+      _gpsFresh?.cancel();
       _passcodeChangeTimer?.cancel();
       _unknownTimer?.cancel();
       _lockTimer?.cancel();
@@ -1188,6 +1195,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
             ? now()
             : 'before ${now()}',
       );
+    }
+    if (delta.containsKey('STR_LOCATION_UPDATE')) {
+      _gpsFresh?.cancel();
+      if (next.gpsFix) {
+        _gpsFresh = Timer(gpsFreshFor, () {
+          if (ref.mounted) state = state.copyWith(gpsFix: false);
+        });
+      }
     }
     // The raw float can come alone for most of an hour after a restart
     // (audit 2026-11-29); its floor until the integer arrives.

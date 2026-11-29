@@ -670,6 +670,11 @@ VehicleData _applyOne(
     case '_signal':
       final i = _int(raw);
       return i == null ? v : v.copyWith(signalBars: i.clamp(0, 4));
+    // MoveOS 5: "lat lon", "0 0" once expired (session 44, L2-7). Only
+    // whether it is a fix is kept; the position goes nowhere.
+    case 'STR_LOCATION_UPDATE':
+      final p = _string(raw)?.trim().split(RegExp(r'\s+')).map(double.tryParse).toList();
+      return v.copyWith(gpsFix: p != null && p.length == 2 && !p.contains(null) && (p[0] != 0 || p[1] != 0));
     case '_mobile':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(mobileValidated: b);
