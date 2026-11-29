@@ -276,14 +276,15 @@ void main() {
       expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data'] as Map)['target']), contains('ctl-brightness'));
     });
 
-    testWidgets('the moment the lockout starts, the cards are gone and nothing they open opens', (tester) async {
+    testWidgets('open at a stop, it closes the moment the lockout starts, before the riding state follows; nothing it showed opens', (tester) async {
       final c = await boot(tester, holdLockout: true);
       await pull(tester);
       expect(k('shade-bt'), findsOneWidget);
       final bt = tester.getCenter(k('shade-bt'));
       (c.read(ridingLockoutProvider.notifier) as _HeldLockout).hold(true);
       await settle(tester);
-      expect(k('quick-shade-strip'), findsOneWidget);
+      expect(c.read(controlPanelOpenProvider), isFalse);
+      expect(k('quick-shade-strip'), findsNothing);
       for (final key in cards) {
         expect(k(key), findsNothing, reason: key);
       }
