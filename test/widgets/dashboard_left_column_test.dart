@@ -57,15 +57,14 @@ void main() {
     final volumeSlider = design(tester, k('volume-slider-target'));
 
     expect(boot.top, closeTo(492, 1), reason: 'the boot button sits in the evenly-spaced left column');
-    expect(boot.left, closeTo(72, 1));
-    expect(chip.left, closeTo(boot.left, 1));
+    expect(boot.left, closeTo(172, 1), reason: 'inward, beside the shortcut key in the ladder\'s column');
+    expect(chip.left, closeTo(72, 1), reason: 'in the ladder\'s column, under the shortcut key');
     expect(chip.top, greaterThanOrEqualTo(boot.bottom + 4), reason: 'below the boot button, in the open space (clear of the mode ladder above)');
     expect(chip.bottom, lessThanOrEqualTo(696), reason: 'clear of the trip strip');
     expect(chip.height, greaterThanOrEqualTo(56), reason: 'the minimum touch target');
     expect(popup.overlaps(boot), isFalse);
     expect(popup.overlaps(chip), isFalse);
     expect(volumeSlider.height, greaterThanOrEqualTo(DashTouch.control - 4), reason: 'volume slider drag lane');
-    expect(chip.width, closeTo(boot.width, 1), reason: 'one column');
     expect(popup.top, greaterThanOrEqualTo(684), reason: 'inside the now-playing / trip strip band');
     expect(popup.bottom, lessThanOrEqualTo(768));
     expect(popup.right, lessThanOrEqualTo(1280 - 72 - NowPlayingBar.controlsWidth), reason: 'left of the transport controls');

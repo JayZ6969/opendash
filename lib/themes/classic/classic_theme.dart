@@ -67,10 +67,11 @@ class ClassicTheme extends DashSkin {
             child: kit.classic.stateWordmark(),
           ),
           Positioned(left: ClassicLayout.leftColumn, bottom: 768 - ClassicLayout.ladderBottom, child: kit.classic.modeLadder()),
-          Positioned(left: ClassicLayout.leftColumn, top: ClassicLayout.trunkTop, child: kit.classic.trunk()),
-          // The rider's shortcut, beside the trunk: under the ladder, short
-          // of the dial, above the nav bar. It stays put when the trunk
-          // hides on the move.
+          Positioned(left: ClassicLayout.trunkLeft, top: ClassicLayout.trunkTop, child: kit.classic.trunk()),
+          // The rider's shortcut, in the ladder's column under it: the
+          // outermost left target, nearest the left thumb, above the nav
+          // bar. It stays put when the trunk hides on the move; beside the
+          // trunk it was left floating 12 px from the dial's box.
           Positioned(left: ClassicLayout.shortcutLeft, top: ClassicLayout.trunkTop, child: kit.classic.shortcutKey()),
           // The way back to a projection app. Below the boot button, in the
           // open space above the trip strip, so it does not move when the
@@ -101,9 +102,13 @@ abstract final class ClassicLayout {
   /// Under the mode ladder, clear of the nav bar and the toast lane.
   static const trunkTop = 492.0;
 
-  /// 12 px right of the trunk (128 wide); the key is 88 wide, so it ends
-  /// at the dial's box.
-  static const shortcutLeft = leftColumn + 128 + 12;
+  /// The shortcut key (88 wide) in the ladder's column, 140 px clear of
+  /// the dial.
+  static const shortcutLeft = leftColumn;
+
+  /// 12 px right of the shortcut key; the trunk is 128 wide, so it ends at
+  /// the dial's box.
+  static const trunkLeft = shortcutLeft + 88 + 12;
 
   static const panelLeft = 960.0;
   static const panelTop = 100.0;
