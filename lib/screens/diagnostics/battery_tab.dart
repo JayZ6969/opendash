@@ -16,6 +16,13 @@ import 'cell_bar_chart.dart';
 import 'diag_info.dart';
 import 'temp_heatmap.dart';
 
+/// The motor and its controller read exactly 0 while the controller sleeps
+/// (`VehicleData.motorTempKnown`); that is no reading, so it shows as none.
+List<PackTemperature> heatmapTemps(List<PackTemperature> temps, {required bool motorOn}) => [
+      for (final t in temps)
+        !motorOn && t.tempC == 0 && (t.label == 'Motor' || t.label == 'MCU') ? PackTemperature(label: t.label) : t,
+    ];
+
 /// The label, value and colour of the balance stat tile. An over-voltage cell
 /// takes over the tile in red, since it matters more than the
 /// deviation-based even/uneven read.
@@ -95,6 +102,7 @@ class BatteryTab extends ConsumerWidget {
     final health = ref.watch(batteryHealthProvider);
     final (packMin, packMax) = ref.watch(vehicleProvider.select((v) => (v.batteryMinTemp, v.batteryMaxTemp)));
     final useF = ref.watch(useFahrenheitProvider);
+    final motorOn = ref.watch(vehicleProvider.select((v) => v.vehicleState.motorOn));
     final cycles = cycleCountShown(
       d,
       odometerKm: ref.watch(vehicleProvider.select((v) => v.odometer)),
@@ -260,7 +268,7 @@ class BatteryTab extends ConsumerWidget {
                       title: 'Temperatures',
                       child: Column(
                         children: [
-                          TempHeatmap(temps: d.temps, balancingTempC: d.balancingTemp, useFahrenheit: useF),
+                          TempHeatmap(temps: heatmapTemps(d.temps, motorOn: motorOn), balancingTempC: d.balancingTemp, useFahrenheit: useF),
                           const SizedBox(height: 8),
                           // HHMIS's own coldest / hottest pack reading
                           // (FLOAT_BATTERY_MIN_TEMP / MAX_TEMP); present

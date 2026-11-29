@@ -13,6 +13,17 @@ final full = BatteryDiagnostics.compute(
 );
 
 void main() {
+  test('a motor or MCU tile of exactly 0 with the motor off is unknown', () {
+    const temps = [
+      PackTemperature(label: 'Pack 1', tempC: 0),
+      PackTemperature(label: 'MCU', tempC: 0),
+      PackTemperature(label: 'Motor', tempC: 0),
+    ];
+    expect([for (final t in heatmapTemps(temps, motorOn: false)) t.tempC], [0, null, null]);
+    expect([for (final t in heatmapTemps(temps, motorOn: true)) t.tempC], [0, 0, 0]);
+    expect(heatmapTemps(const [PackTemperature(label: 'Motor', tempC: 31)], motorOn: false).single.tempC, 31);
+  });
+
   group('balance tile', () {
     test('reads even when the pack is balanced', () {
       final t = balanceTile(BatteryDiagnostics.compute(cellVoltages: List.filled(14, 3.9), temps: const []));

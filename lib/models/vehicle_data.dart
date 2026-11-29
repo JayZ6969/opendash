@@ -1286,14 +1286,19 @@ class VehicleData {
   bool get movingOrUnknown => !provenStopped;
   bool get socKnown => hhmisKnown && socSeen;
   bool get rangeKnown => hhmisKnown && rangeSeen;
-  bool get motorTempKnown => hhmisKnown && motorTempSeen;
+  bool get motorTempKnown => hhmisKnown && motorTempSeen && !_motorTempAsleep;
   bool get batteryTempKnown => hhmisKnown && batteryTempSeen;
 
   /// PDU temp comes from the CAN diagnostics stream, not HHMIS.
   bool get pduTempKnown => pduTempSeen;
 
   /// MCU temp comes from the CAN diagnostics stream, not HHMIS.
-  bool get mcuTempKnown => mcuTempSeen;
+  bool get mcuTempKnown => mcuTempSeen && !(mcuTemp == 0 && !vehicleState.motorOn);
+
+  /// 2026-11-29: exactly 0 in 23,058 of 33,194 heartbeats on the owner's
+  /// scooter, mostly locked, and for about an hour unlocked on a Gen 3: the
+  /// motor controller asleep. With the motor on, a 0 is a reading.
+  bool get _motorTempAsleep => motorTemp == 0 && !vehicleState.motorOn;
 
   /// Labelled for riders, not the ECU glossary.
   List<(String, String)> get firmwareVersions => [
@@ -1332,19 +1337,19 @@ class VehicleData {
 
   bool get thermalHot =>
       thermalWarning ||
-      motorTemp > thermalLimits.motorError ||
+      (!_motorTempAsleep && motorTemp > thermalLimits.motorError) ||
       batteryTemp > thermalLimits.cellError ||
       (pduTempSeen && pduTemp > thermalLimits.pduError) ||
-      (mcuTempSeen && mcuTemp > thermalLimits.mcuError);
+      (mcuTempKnown && mcuTemp > thermalLimits.mcuError);
 
   /// Within [thermalAdvance] of the scooter's derate point: the pre-derate
   /// heads-up, which also stays up while it is derating (the scooter does not
   /// announce Normal mode persistently).
   bool get thermalWarm =>
-      motorTemp > thermalLimits.motorWarn - thermalAdvance ||
+      (!_motorTempAsleep && motorTemp > thermalLimits.motorWarn - thermalAdvance) ||
       batteryTemp > thermalLimits.cellWarn - thermalAdvance ||
       (pduTempSeen && pduTemp > thermalLimits.pduWarn - thermalAdvance) ||
-      (mcuTempSeen && mcuTemp > thermalLimits.mcuWarn - thermalAdvance);
+      (mcuTempKnown && mcuTemp > thermalLimits.mcuWarn - thermalAdvance);
 
   List<DashAlert> get alerts {
     final out = <DashAlert>[];
@@ -1413,7 +1418,7 @@ class VehicleData {
       final hot = thermalHot;
       const m = thermalAdvance;
       final parts = <String>[
-        if (mcuTempSeen &&
+        if (mcuTempKnown &&
             mcuTemp >
                 (hot ? thermalLimits.mcuError : thermalLimits.mcuWarn - m))
           'MCU $mcuTemp°',
@@ -1421,8 +1426,9 @@ class VehicleData {
             pduTemp >
                 (hot ? thermalLimits.pduError : thermalLimits.pduWarn - m))
           'BMS $pduTemp°',
-        if (motorTemp >
-            (hot ? thermalLimits.motorError : thermalLimits.motorWarn - m))
+        if (!_motorTempAsleep &&
+            motorTemp >
+                (hot ? thermalLimits.motorError : thermalLimits.motorWarn - m))
           'Motor $motorTemp°',
         if (batteryTemp >
             (hot ? thermalLimits.cellError : thermalLimits.cellWarn - m))
