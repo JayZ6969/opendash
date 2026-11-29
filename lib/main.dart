@@ -262,6 +262,7 @@ Future<void> _startAnalytics() async {
       // Back from the system installer or the "Install unknown apps" screen.
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
+    onInactive: () => _currentContainer?.read(appManagerProvider.notifier).onInactive(),
     onPause: () {
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();

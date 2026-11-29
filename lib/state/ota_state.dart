@@ -17,6 +17,7 @@ import 'active_theme.dart';
 import 'apps_state.dart';
 import 'firmware_state.dart';
 import 'passcode_gate.dart';
+import 'presence_hold.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'scooter_capabilities.dart';
@@ -294,6 +295,9 @@ class OtaNotifier extends Notifier<OtaData> {
       _answerTimer?.cancel();
       _incomingTimer?.cancel();
     });
+    // Android's confirmation is over the dashboard: the rider reading it
+    // is present for the idle lock.
+    listenSelf((_, next) => ref.read(presenceHoldProvider.notifier).set('self_update', next.status == OtaStatus.installing));
     _installed = BuildInfo.number ?? 0;
     final auto = PrefsService.getBool(PrefsKeys.updateAuto, true);
     final beta = PrefsService.getBool(PrefsKeys.updateBeta, false);

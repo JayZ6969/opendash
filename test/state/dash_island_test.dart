@@ -26,6 +26,10 @@ class _Vehicle extends VehicleNotifier {
       state = state.copyWith(hhmisBacked: true, hhmisConnected: false);
   void debugVolume(int level) => state = state.copyWith(volume: level);
   void debugCall() => state = state.copyWith(callIncoming: true);
+
+  int present = 0;
+  @override
+  void notePresent() => present++;
 }
 
 class _Bridge implements IslandBridge {
@@ -218,6 +222,17 @@ void main() {
         c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
         expect(c.read(dashIslandProvider), isNull);
         expect(b.hides.last, 'foreground');
+      });
+    });
+
+    test('the idle-lock clock hears the rider from Kotlin\'s background sender, and from the return', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('present');
+        expect(v.present, 1);
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+        expect(b.hides.last, 'foreground');
+        expect(v.present, 2, reason: 'back on the dashboard: the minute starts here');
       });
     });
 

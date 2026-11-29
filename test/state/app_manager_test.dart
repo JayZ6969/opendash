@@ -12,6 +12,7 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
+import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -104,6 +105,35 @@ void main() {
         async.flushMicrotasks();
         expect(states, containsAllInOrder([AppStatus.queued, AppStatus.downloading, AppStatus.installing, AppStatus.ready]),
             reason: 'back from the installer without installing');
+      });
+    });
+
+    test('while the installer waits on the rider, the rider counts as present for the idle lock', () {
+      fakeAsync((async) {
+        setUp_();
+        final n = c.read(appManagerProvider.notifier);
+        n.install(autoApp);
+        async.elapse(const Duration(seconds: 5));
+        expect(c.read(presenceHoldProvider), contains('install'));
+        n.onResume();
+        async.flushMicrotasks();
+        expect(c.read(presenceHoldProvider), isEmpty);
+      });
+    });
+
+    test('OpenDash only inactive because it opened an app: the rider is present until it is back', () {
+      fakeAsync((async) {
+        setUp_(launchable: true);
+        final n = c.read(appManagerProvider.notifier);
+        n.onInactive();
+        expect(c.read(presenceHoldProvider), isEmpty, reason: 'nothing of ours in front: a system dialog, the shade');
+        n.launch(autoApp);
+        async.flushMicrotasks();
+        n.onInactive();
+        expect(c.read(presenceHoldProvider), {'launched'});
+        n.onResume();
+        async.flushMicrotasks();
+        expect(c.read(presenceHoldProvider), isEmpty);
       });
     });
 

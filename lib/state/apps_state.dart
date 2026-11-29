@@ -15,6 +15,7 @@ import '../services/analytics_logger.dart';
 import '../services/recovery_service.dart';
 import 'dash_island.dart';
 import 'passcode_gate.dart';
+import 'presence_hold.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
@@ -532,6 +533,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// The system installer is up for these; the result is known on resume.
   final Set<String> _awaitingInstaller = {};
 
+  /// The rider is reading an installer OpenDash opened: present for the
+  /// idle lock until it is answered.
+  void _holdForInstaller() =>
+      ref.read(presenceHoldProvider.notifier).set('install', _awaitingInstaller.isNotEmpty);
+
   Future<void> install(CatalogApp app) async {
     if (app.comingSoon) return;
     final current = state[app.id];
@@ -824,6 +830,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     // "‹ OpenDash" is the way back if the installer or its "unknown apps"
     // detour strands the rider.
     _awaitingInstaller.add(app.id);
+    _holdForInstaller();
     _outside = _systemFlow('system-installer', 'Installer');
     // Where installing is instant (the mock). An update's package is
     // installed already: its answer is the version, read on the way back.
@@ -833,6 +840,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   Timer? _recheck;
 
+  /// OpenDash is no longer the resumed activity but not yet stopped. When
+  /// it launched what is now in front, the rider is with that, not gone:
+  /// Android stops OpenDash only once the new app settles (seconds later
+  /// for some), and a dialog over it never does.
+  void onInactive() {
+    if (_outside != null) ref.read(presenceHoldProvider.notifier).set('launched', true);
+  }
+
   /// The dashboard is back in front: from the permission screen, the system
   /// installer, or anything else. Picks up where an install left off and
   /// re-reads what is installed, so the button doesn't stay on "Install"
@@ -840,6 +855,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> onResume() async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
+    ref.read(presenceHoldProvider.notifier).set('launched', false);
     final outside = _outside;
     if (outside != null) {
       _outside = null;
@@ -896,6 +912,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         ok: (_) => true,
       );
       _awaitingInstaller.remove(id);
+      _holdForInstaller();
       // Not installed: backed out of, or still installing behind the
       // dashboard (setting off closes the installer's page, not the
       // install). The file is kept, so the tile offers it again, and what

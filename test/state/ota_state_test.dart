@@ -18,6 +18,7 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/firmware_state.dart';
 import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
+import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/prompt_surface.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -536,6 +537,20 @@ void main() {
         });
       },
     );
+
+    test('while Android\'s installer has the update the rider counts as present for the idle lock', () {
+      run((async, c, p, o, v) {
+        toReady(async, o);
+        o.startInstall();
+        expect(c.read(presenceHoldProvider), isEmpty);
+        passcode(async, c);
+        expect(c.read(presenceHoldProvider), {'self_update'});
+        p.record = {...p.record, 'status': OtaNotifier.installerAborted};
+        async.elapse(OtaNotifier.answerEvery + const Duration(seconds: 1));
+        expect(s(c).status, OtaStatus.ready);
+        expect(c.read(presenceHoldProvider), isEmpty);
+      });
+    });
 
     test('"Install apps" is asked for first when it is off, and required', () {
       run(before: (p) => p.installAllowed = false, (async, c, p, o, v) {

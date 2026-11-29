@@ -365,6 +365,9 @@ class DashIsland extends Notifier<IslandModel?> {
       ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
       _bridge.hide(_hiddenReason);
       logEvent('island', 'state', {'from': was.state, 'to': 'hidden', 'cause': _hiddenReason});
+      // The rider tapped their way back: their touches here never reached
+      // the dashboard's idle-lock clock.
+      if (_hiddenReason == 'foreground') ref.read(vehicleProvider.notifier).notePresent();
       return;
     }
     if (next.sameContent(was)) return;
@@ -704,6 +707,10 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'hidden' || 'stale':
         if (method == 'stale' && args['on'] != true) return;
         ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
+      case 'present':
+        // Kotlin's background sender told the vehicle "in use"
+        // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
+        ref.read(vehicleProvider.notifier).notePresent();
       case 'touch':
         // A finger on the island that is not (yet) a tap: a drag, say.
         _present();

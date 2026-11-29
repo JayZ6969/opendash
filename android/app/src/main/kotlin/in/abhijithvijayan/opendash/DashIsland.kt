@@ -210,6 +210,9 @@ object DashIsland {
         send("hidden", mapOf("reason" to reason))
     }
 
+    /// [BackgroundTouch] told the vehicle the rider is there.
+    fun present() = send("present", emptyMap())
+
     private fun send(method: String, args: Map<String, Any?>) {
         try {
             channel?.invokeMethod(method, args)
