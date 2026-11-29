@@ -71,7 +71,7 @@ void main() {
       withApp((async, c, v) {
         c.read(themeProvider.notifier).setTheme(DashTheme.midnight);
         expect(c.read(themeProvider), DashTheme.midnight);
-        expect(c.read(toastProvider)!.message, 'Theme: Midnight');
+        expect(c.read(toastProvider)!.message, 'Style: Midnight');
         async.elapse(const Duration(milliseconds: 100));
         final mid = c.read(uiThemeProvider);
         expect(mid.ink, isNot(DashTheme.dark.ink));

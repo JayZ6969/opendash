@@ -87,6 +87,9 @@ void main() {
   testWidgets('theme cards switch the theme and the dial follows', (tester) async {
     await pumpApp(tester);
     expect(tester.widget<SpeedDial>(find.byType(SpeedDial)).theme, DashTheme.light);
+    // With auto theme on (the default), a dark style picked at noon waits
+    // for the evening: theme_list_test covers that. Off, it is on screen at once.
+    container.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.off);
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
     await tester.ensureVisible(k('theme-ember'));
@@ -95,7 +98,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
     expect(container.read(themeProvider), DashTheme.ember);
-    expect(find.text('Theme: Ember'), findsOneWidget);
+    expect(find.text('Style: Ember'), findsOneWidget);
     container.read(settingsScreenOpenProvider.notifier).close();
     await settle(tester);
     expect(tester.widget<SpeedDial>(find.byType(SpeedDial)).theme, DashTheme.ember);

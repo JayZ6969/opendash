@@ -1,0 +1,81 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/theme/dash_theme.dart';
+
+void main() {
+  late ProviderContainer c;
+  Finder k(String id) => find.byKey(ValueKey(id));
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+    await tester.pump();
+    c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    await tester.pump(const Duration(seconds: 3));
+    c.read(vehicleProvider.notifier).setLocked(false);
+    await tester.pump(const Duration(seconds: 6));
+    c.read(settingsScreenOpenProvider.notifier).open();
+    await tester.pump();
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  Future<void> tapCard(WidgetTester tester, String id) async {
+    // Mid-screen, clear of the toolbar over the top of the list.
+    Scrollable.ensureVisible(tester.element(k(id)), alignment: 0.5);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(k(id));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('Classic is the theme; the coming one only says it is coming', (tester) async {
+    await open(tester);
+    expect(k('theme-family-classic'), findsOneWidget);
+    expect(find.text('Coming soon'), findsOneWidget);
+    final before = c.read(themeProvider);
+    await tapCard(tester, 'theme-family-apex');
+    expect(c.read(toastProvider)?.message, 'Apex is coming in a later update');
+    expect(c.read(themeProvider), before);
+  });
+
+  testWidgets('with auto theme on, a day style and a night style, each its own row', (tester) async {
+    await open(tester);
+    expect(c.read(autoDarkModeProvider).mode, AutoThemeMode.timeBased, reason: 'the default');
+    expect(k('styles-day'), findsOneWidget);
+    expect(k('styles-night'), findsOneWidget);
+    expect(k('styles-all'), findsNothing);
+    expect(find.descendant(of: k('styles-day'), matching: k('theme-glacier light')), findsOneWidget);
+    expect(find.descendant(of: k('styles-day'), matching: k('theme-dark')), findsNothing);
+    expect(find.descendant(of: k('styles-night'), matching: k('theme-ember')), findsOneWidget);
+    expect(find.descendant(of: k('styles-night'), matching: k('theme-light')), findsNothing);
+
+    // Noon in the tests: picking a night style keeps the day on screen.
+    final onScreen = c.read(themeProvider);
+    expect(onScreen.isLight, isTrue);
+    await tapCard(tester, 'theme-ember');
+    expect(c.read(themeProvider), onScreen);
+    expect(c.read(dayNightStylesProvider).night, DashTheme.ember);
+    await tapCard(tester, 'theme-glacier light');
+    expect(c.read(themeProvider), DashTheme.glacierLight);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with auto theme off, one list of every style', (tester) async {
+    await open(tester);
+    c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.off);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(k('styles-all'), findsOneWidget);
+    expect(k('styles-day'), findsNothing);
+    await tapCard(tester, 'theme-ember');
+    expect(c.read(themeProvider), DashTheme.ember);
+    expect(tester.takeException(), isNull);
+  });
+}
