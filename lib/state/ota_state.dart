@@ -50,7 +50,7 @@ class OtaRelease {
   final int minBuild;
   final int size;
 
-  /// The release's own text, plain, capped where it was fetched.
+  /// What the update screen shows of the release's text: see [riderNotes].
   final String notes;
   final String url;
   final String published;
@@ -109,12 +109,28 @@ class OtaRelease {
       ...facts,
       'apk_url': answer['apk_url'],
       'size': answer['apk_size'],
-      'notes': answer['notes'],
+      'notes': riderNotes(answer['notes'] is String ? answer['notes'] as String : ''),
       'url': answer['url'],
       'published': answer['published'],
       'prerelease': answer['prerelease'],
     });
   }
+}
+
+const riderNotesCap = 1500;
+final _riderNotes = RegExp(r'<!--\s*app\s*-->(.*?)<!--\s*/app\s*-->', dotAll: true);
+final _comment = RegExp(r'<!--.*?-->', dotAll: true);
+
+/// The part of a release's text written for the scooter's update screen:
+/// what is between `<!-- app -->` and `<!-- /app -->`, which GitHub does
+/// not show as markers, so the release page reads as one text. Without the
+/// markers, the text from the top, as before. Builds before 0.4.0 read
+/// only the first [riderNotesCap] letters, so the marked part goes first.
+String riderNotes(String body) {
+  final text = body.replaceAll('\r\n', '\n');
+  final marked = _riderNotes.firstMatch(text)?.group(1);
+  final notes = (marked ?? text).replaceAll(_comment, '').trim();
+  return notes.length > riderNotesCap ? notes.substring(0, riderNotesCap) : notes;
 }
 
 class OtaData {
@@ -721,7 +737,7 @@ class OtaNotifier extends Notifier<OtaData> {
           build: build,
           sha256: sha.toLowerCase(),
           apkUrl: '',
-          notes: notes.length > 8000 ? notes.substring(0, 8000) : notes,
+          notes: riderNotes(notes),
           published: text('published'),
         ),
         manual: m['manual'] == true,
