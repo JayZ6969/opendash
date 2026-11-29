@@ -9,6 +9,7 @@ import '../../providers/mock_provider.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/battery_health_state.dart';
 import '../../state/format_settings.dart';
+import '../../state/last_known.dart';
 import '../../state/range_readout.dart';
 import '../../state/theme_state.dart';
 import '../../state/widget_panel_state.dart';
@@ -323,6 +324,8 @@ class BatteryPage extends ConsumerWidget {
     final soc = ref.watch(
       vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null),
     );
+    final staleSoc = ref.watch(staleSocProvider);
+    final staleRange = ref.watch(staleRangeProvider);
     final range = ref.watch(rangeReadoutProvider);
     final tempKnown = ref.watch(
       vehicleProvider.select((v) => v.batteryTempKnown),
@@ -350,7 +353,8 @@ class BatteryPage extends ConsumerWidget {
         children: [
           BatteryRing(
             key: const ValueKey('battery-ring'),
-            soc: soc,
+            soc: soc ?? staleSoc,
+            stale: soc == null && staleSoc != null,
             accent: accent,
             theme: theme,
             diameter: WidgetPanel.ringSize,
@@ -360,7 +364,7 @@ class BatteryPage extends ConsumerWidget {
             width: WidgetPanel.ringSize,
             child: Column(
               children: [
-                _RangeDisplay(range: range, useMiles: useMiles, theme: theme),
+                _RangeDisplay(range: range, staleKm: staleRange, useMiles: useMiles, theme: theme),
                 // Only when it needs saying. The figure itself is on the
                 // motor page, beside the motor's.
                 if (tempTint != DashColors.ash) ...[
@@ -630,10 +634,14 @@ class _BarPainter extends CustomPainter {
 class _RangeDisplay extends ConsumerStatefulWidget {
   const _RangeDisplay({
     required this.range,
+    this.staleKm,
     required this.useMiles,
     required this.theme,
   });
   final RangeReadout range;
+
+  /// The last range seen, shown dimmed while [range] has none.
+  final int? staleKm;
   final bool useMiles;
   final DashTheme theme;
 
@@ -669,13 +677,14 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
     final range = widget.range;
     final theme = widget.theme;
     final useMiles = widget.useMiles;
+    final stale = range.km == null ? widget.staleKm : null;
     final km = range.shownKm;
     final limp = range.kind == RangeKind.limp;
     final valueStyle = DashText.value(
       52,
       color: limp
           ? theme.warning
-          : range.approx
+          : range.approx || stale != null
           ? theme.ash
           : theme.bone,
     );
@@ -693,7 +702,13 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              if (km == null)
+              if (km == null && stale != null)
+                Text(
+                  '${toDisplayDistance(stale, useMiles)}',
+                  key: const ValueKey('range-stale'),
+                  style: valueStyle,
+                )
+              else if (km == null)
                 Text(
                   '—',
                   key: const ValueKey('range-unknown'),

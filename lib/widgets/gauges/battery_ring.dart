@@ -21,6 +21,7 @@ class BatteryRing extends StatelessWidget {
     this.theme = DashTheme.dark,
     this.glowAnimation,
     this.glowOf,
+    this.stale = false,
   });
 
   /// Null while the vehicle has not reported it: empty ring and '—'.
@@ -39,11 +40,16 @@ class BatteryRing extends StatelessWidget {
   final Listenable? glowAnimation;
   final double Function()? glowOf;
 
+  /// [soc] is the last one seen, not a live reading: drawn dimmed.
+  final bool stale;
+
   @override
   Widget build(BuildContext context) {
     final soc = this.soc;
     final fill = soc == null
         ? theme.slate
+        : stale
+        ? theme.ash
         : soc < 10
             ? theme.critical
             : soc <= 20
@@ -84,7 +90,7 @@ class BatteryRing extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(soc == null ? '—' : value.round().toString(), style: (valueStyle ?? DashText.soc).copyWith(color: theme.bone)),
+                        Text(soc == null ? '—' : value.round().toString(), style: (valueStyle ?? DashText.soc).copyWith(color: stale ? theme.ash : theme.bone)),
                         const SizedBox(width: 2),
                         Text('%', style: (unitStyle ?? DashText.socUnit).copyWith(color: theme.ash)),
                       ],
