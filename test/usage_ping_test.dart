@@ -124,6 +124,30 @@ void main() {
     });
   });
 
+  group('generation', () {
+    StockIdentity build(String version, [String name = '']) =>
+        StockIdentity(version: version, source: StockIdentity.sourceRead, name: name);
+
+    test('a recorded build names it', () {
+      expect(generationFor(build('5.0.4', 'gen2-moveos5-5.0.4'), android: '10', screen: '1280x768'), '2');
+    });
+
+    // The combinations in the installs to 2026-11-29 that sent no generation.
+    test('a build nobody recorded is placed by what the head unit is', () {
+      expect(generationFor(build('7.1.88'), android: '13', screen: '800x480', vehicleType: 25), '3');
+      expect(generationFor(build('7.1.90'), android: '13', screen: '800x480'), '3');
+      expect(generationFor(build('7.1.90'), android: '13', screen: '800x480', vehicleType: 26), '3');
+      expect(generationFor(build('4.7.114'), android: '10', screen: '800x480', vehicleType: 6), '2');
+      expect(generationFor(build('4.7.115'), android: '10', screen: '1280x768', vehicleType: 3), '1');
+      expect(generationFor(build('4.6.12'), android: '10', screen: '1280x768'), '1');
+    });
+
+    test('nothing to go on says nothing', () {
+      expect(generationFor(null, android: '13', screen: '800x480'), '');
+      expect(generationFor(build('4.7.1'), android: '10', screen: '1024x600'), '');
+    });
+  });
+
   group('sending', () {
     late ProviderContainer container;
     late MockPlatformService platform;
@@ -137,6 +161,7 @@ void main() {
       UsagePing.sendsHere = () => true;
       platform = MockPlatformService();
       backed = true;
+      typeKnown = true;
       stock = '5.0.4';
       container = ProviderContainer(
         overrides: [
@@ -162,6 +187,23 @@ void main() {
       for (final b in platform.usagePings)
         jsonDecode(b) as Map<String, Object?>,
     ];
+
+    test('waits a few minutes for the vehicle type, then goes without it', () {
+      fakeAsync((async) {
+        typeKnown = false;
+        ping();
+        async.elapse(UsagePing.firstAfter + UsagePing.waitAfter * (UsagePing.typeWaits - 1));
+        expect(platform.usagePings, isEmpty);
+        async.elapse(UsagePing.waitAfter * 2);
+        async.flushMicrotasks();
+        expect(sent().single['model'], '');
+      });
+    });
+
+    test('carries the model once the scooter has said it', () async {
+      await ping().sendIfDue();
+      expect(sent().single['model'], 'S1 Pro');
+    });
 
     test('carries the head unit\'s Android version', () async {
       await ping().sendIfDue();
@@ -476,6 +518,9 @@ bool backed = true;
 /// package: '' where there is no stock service, as on a phone.
 String stock = '5.0.4';
 
+/// Whether the test scooter has reported its vehicle type.
+var typeKnown = true;
+
 class _Scooter extends VehicleNotifier {
   @override
   VehicleData build() {
@@ -483,6 +528,6 @@ class _Scooter extends VehicleNotifier {
       version: stock,
       source: StockIdentity.sourceRead,
     );
-    return super.build().copyWith(hhmisBacked: backed);
+    return super.build().copyWith(hhmisBacked: backed, vehicleType: typeKnown ? 3 : null);
   }
 }
