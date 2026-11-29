@@ -719,7 +719,9 @@ class _LabelKey extends ConsumerWidget {
     // move in core as well).
     final (enabled, refusal) = switch (kind) {
       _KeyKind.maps => (!riding && !locked, 'Maps opens when the scooter is stopped'),
-      _KeyKind.settings => (!riding && !locked, 'Settings opens when the scooter is stopped'),
+      // Settings is no rider's business on the move: the key goes inert and
+      // dim, with no toast to read (Classic's gear is not there at all).
+      _KeyKind.settings => (!riding && !locked, null),
       _KeyKind.trunk => (!riding && trunkKnown, riding ? 'The trunk opens when the scooter is stopped' : null),
     };
     final shown = kind == _KeyKind.trunk && trunkOpen ? 'OPEN' : label;

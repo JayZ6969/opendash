@@ -84,14 +84,14 @@ void main() {
     double opacity(WidgetTester tester, String key) =>
         tester.widget<AnimatedOpacity>(find.descendant(of: k(key), matching: find.byType(AnimatedOpacity)).first).opacity;
 
-    testWidgets('SETTINGS, as the trunk', (tester) async {
+    testWidgets('SETTINGS dims and does nothing on the move: no toast to read', (tester) async {
       final c = await boot(tester, apex);
       expect(opacity(tester, 'settings-key'), lessThan(1));
       expect(opacity(tester, 'dash-trunk'), lessThan(1));
       await tester.tap(k('settings-key'));
       await settle(tester);
       expect(c.read(settingsScreenOpenProvider), isFalse);
-      expect(c.read(toastProvider)?.message, 'Settings opens when the scooter is stopped');
+      expect(c.read(toastProvider), isNull);
       expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], containsPair('allowed', false));
       c.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump(const Duration(seconds: 3));
