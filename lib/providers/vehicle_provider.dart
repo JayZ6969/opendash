@@ -747,6 +747,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _touched = false;
   final Map<String, num> _tripRaw = {};
 
+  /// The scooter has been seen off the charger in this process, so a
+  /// charge that begins now began now.
+  bool _seenNotCharging = false;
+
   /// The first batch after a cold bind
   /// can carry `BOOL_HEAD_UNIT_POWER_FLAG = false`; stock HHMIC ignores
   /// that initial false, otherwise the pin pad goes dead.
@@ -1164,6 +1168,24 @@ class AidlVehicleNotifier extends VehicleNotifier {
         'state': rawState ?? prevRawState,
       });
       next = next.copyWith(lockState: 4);
+    }
+    // "Charge started" was set by the mock alone and read "—" on every
+    // scooter (audit 2026-11-29). A charge already running when the first
+    // data lands began at a time nobody saw: "before 14:32" is all that is
+    // true of it, and the app's own start time would be a claim.
+    if ((delta.containsKey('INT_VEHICLE_STATE') ||
+            delta.containsKey('INT_CHARGE_STATUS')) &&
+        !next.isCharging) {
+      _seenNotCharging = true;
+    }
+    if (next.isCharging != state.isCharging) {
+      next = next.copyWith(
+        chargeStartTime: !next.isCharging || !TrustedClock.trusted
+            ? ''
+            : _seenNotCharging
+            ? now()
+            : 'before ${now()}',
+      );
     }
     if (!next.socSeen && delta['INT_BATTERY_SOC'] is num)
       next = next.copyWith(socSeen: true);
