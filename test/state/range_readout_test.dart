@@ -189,6 +189,21 @@ void main() {
       expect(dashIn(k('diag-Speed')), findsNothing);
     });
 
+    testWidgets('diagnostics live data: no motor frequency row until it has read other than 0', (tester) async {
+      await pumpApp(tester);
+      v().put((s) => s.copyWith(liveInputs: const LiveInputs(motorCurrent: 0)));
+      container.read(settingsScreenOpenProvider.notifier).open();
+      container.read(diagnosticsOpenProvider.notifier).open();
+      await settle(tester);
+      await tester.tap(k('diag-tab-liveData'));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('diag-Motor Current'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('diag-Motor Freq.'), skipOffstage: false), findsNothing);
+      v().put((s) => s.copyWith(liveInputs: const LiveInputs(motorCurrent: 0, motorFrequency: 0)));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('diag-Motor Freq.'), skipOffstage: false), findsOneWidget);
+    });
+
     Future<void> pumpAlone(WidgetTester tester, Widget child) async {
       await tester.pumpWidget(ProviderScope(
         overrides: [vehicleProvider.overrideWith(_Vehicle.new)],

@@ -314,6 +314,17 @@ void main() {
     expect(bms.liveInputs!.mcuDcCurrent, closeTo(0, 1e-9), reason: 'a real 0 A is raw 30000');
   });
 
+  test('the motor frequency is unknown until it has once read other than 0', () {
+    // 2026-11-29: 0x224 bits 0-9 never left 0 on Gen 1, even at 55 km/h.
+    final bms = BmsState();
+    List<int> f(int hz) => [hz & 0xff, (hz >> 8) & 0x03, 0, 0, 0, 0, 0, 0];
+    bms.feed(frame(0x224, f(0)));
+    expect(bms.liveInputs!.motorFrequency, isNull);
+    bms.feed(frame(0x224, f(220)));
+    expect(bms.liveInputs!.motorFrequency, closeTo(220, 1e-9));
+    bms.feed(frame(0x224, f(0)));
+    expect(bms.liveInputs!.motorFrequency, 0, reason: 'once it has moved, a stop reads 0');
+  });
 
   test('charging rate and to-full ETAs come from 0x180 and 0x190', () {
     final bms = BmsState();

@@ -348,7 +348,10 @@ class BmsState {
             : extractSignal(data, 40, 16, scale: 0.01, offset: -300);
       case 0x224:
         _liveInputsSeen = true;
-        _motorFrequency = extractSignal(data, 0, 10);
+        // 2026-11-29: never left 0 on Gen 1, even at 55 km/h; it moves on
+        // Gen 3. Unknown until it has once moved.
+        final hz = extractSignal(data, 0, 10);
+        if (hz != 0 || _motorFrequency != null) _motorFrequency = hz;
       case 0x180:
         // 2026-11-29: the frame was all zeros and never changed in the logs
         // of six scooters (Gen 1 on 4.6.14 and 5.0.2, Gen 3 on 7.1.30 and

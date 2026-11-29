@@ -205,12 +205,15 @@ class _Tab extends StatelessWidget {
 }
 
 class _Readout {
-  const _Readout(this.label, this.unit, this.read, {this.boolean = false, this.decimals = 0});
+  const _Readout(this.label, this.unit, this.read, {this.boolean = false, this.decimals = 0, this.shown});
   final String label;
   final String unit;
   final Object Function(VehicleData v) read;
   final bool boolean;
   final int decimals;
+
+  /// Null: always on the page.
+  final bool Function(VehicleData v)? shown;
 }
 
 /// Readouts in scannable groups; the flat grid of seventeen was not.
@@ -253,7 +256,9 @@ final readoutGroups = <(String, List<_Readout>)>[
   ('Motor electrical', [
     _Readout('Motor Current', 'A', (v) => v.liveInputs?.motorCurrent ?? '—'),
     _Readout('MCU DC Current', 'A', (v) => v.liveInputs?.mcuDcCurrent ?? '—', decimals: 1),
-    _Readout('Motor Freq.', 'Hz', (v) => v.liveInputs?.motorFrequency ?? '—'),
+    // Null until it has once read other than 0: on Gen 1 it never does.
+    _Readout('Motor Freq.', 'Hz', (v) => v.liveInputs?.motorFrequency ?? '—',
+        shown: (v) => v.liveInputs?.motorFrequency != null),
   ]),
   // Handlebar switch clusters (0x6AC left / 0x6AD right): press a button and
   // watch it register — the way to spot a dead switch cluster.
@@ -292,6 +297,7 @@ class _LiveData extends ConsumerWidget {
                   runSpacing: spacing,
                   children: [
                     for (final r in items)
+                      if (r.shown?.call(v) ?? true)
                       SizedBox(
                         width: w,
                         height: cardHeight,
