@@ -471,18 +471,15 @@ class _ClassicLockFace extends ConsumerWidget {
   const _ClassicLockFace({this.now});
   final DateTime? now;
 
-  static const segments = 10;
-  static const segment = Size(50, 16);
-  static const gap = 6.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(lockViewProvider);
     final p = ref.watch(uiThemeProvider);
     final dateOrder = ref.watch(dateOrderProvider);
     final date = now != null ? formatDate(now!, order: dateOrder) : v.date;
-    final fill = v.socSeen ? p.ash : levelColor(v.level, p, v.charge != null ? p.charging : p.bone);
-    final lit = v.soc == null ? 0 : (v.soc! / 10).ceil().clamp(0, segments);
+    // No segment bar here: that is Apex's language; Classic keeps the
+    // battery as a number, coloured only when it is low.
+    final socColor = v.socSeen ? p.ash : levelColor(v.level, p, p.bone);
     final rangeColor = levelColor(v.rangeLevel, p, v.rangeDim ? p.ash : p.bone);
     final chargeColor = v.notCharging ? p.warning : p.charging;
     // Positions inside the face's room (LockStyle.faceRect: x 96, y 88).
@@ -517,7 +514,7 @@ class _ClassicLockFace extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(72, color: v.socSeen ? p.ash : p.bone)),
+              Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(72, color: socColor)),
               Text('%', style: DashText.caption(30)),
               const SizedBox(width: 40),
               Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: DashText.value(72, color: rangeColor)),
@@ -530,30 +527,11 @@ class _ClassicLockFace extends ConsumerWidget {
             ],
           ),
         ),
-        Positioned(
-          left: 0,
-          top: 384,
-          child: Row(
-            key: const ValueKey('lock-battery-bar'),
-            children: [
-              for (var i = 0; i < segments; i++)
-                Padding(
-                  padding: EdgeInsets.only(left: i == 0 ? 0 : gap),
-                  child: Container(
-                    key: const ValueKey('lock-segment'),
-                    width: segment.width,
-                    height: segment.height,
-                    decoration: BoxDecoration(color: i < lit ? fill : p.slate, borderRadius: BorderRadius.circular(4)),
-                  ),
-                ),
-            ],
-          ),
-        ),
         if (v.charge != null)
           Positioned(
             key: const ValueKey('lock-charge-status'),
             left: 0,
-            top: 426,
+            top: 384,
             child: Row(
               children: [
                 Icon(Icons.bolt_rounded, size: 24, color: chargeColor),
