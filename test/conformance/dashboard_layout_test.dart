@@ -189,6 +189,8 @@ const apexRegions = [
   'status-cell-warning',
   'alert-banner',
   'apex-power',
+  'apex-power-label',
+  'apex-power-value',
   'apex-hero',
   'apex-caption',
   'apex-slash',
@@ -221,6 +223,8 @@ const apexRegions = [
   'apex-mode-custom',
   // The charging face.
   'apex-charge-band',
+  'apex-charge-status',
+  'apex-charge-rate',
   'apex-charge-badge',
   'apex-charge-80',
   'apex-charge-full',
@@ -658,6 +662,7 @@ final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
   setUpAll(loadDashFonts);
+  noticesAndLock();
 
   test('every registered theme has its regions and taps listed', () {
     for (final t in themeRegistry) {
@@ -1019,7 +1024,7 @@ void main() {
             d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || alwaysClear.contains(r)) : regions.where((r) =>
                 !underStrip(r) &&
                 !underEdgePanel(d, panel, r) &&
-                !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
+                !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r.startsWith('apex-power'))) &&
                 !(!open && r == 'ctl-surface') &&
                 !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
             isEmpty,
@@ -1089,6 +1094,16 @@ void noticesAndLock() {
           expect(d.rect('connection-badge'), isNotNull);
           expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
           expect(d.offCanvas(['connection-badge']), isEmpty);
+          // With the nav bar and the media up.
+          d.vehicle
+            ..setVehicleState(VehicleState.ready)
+            ..setMediaPlaying(true)
+            ..setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+          await d.settle();
+          await tester.pump(const Duration(seconds: 4));
+          await d.settle();
+          expect(d.rect('connection-badge'), isNotNull);
+          expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
         });
 
         testWidgets('${theme.id}: the connection badge while charging at ${profile.name}', (tester) async {

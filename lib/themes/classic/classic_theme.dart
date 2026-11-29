@@ -34,7 +34,13 @@ class ClassicTheme extends DashSkin {
   // as the rest of Classic. The tell-tales keep their row under the strip,
   // the clock its place: the shade hangs under that row.
   @override
-  HostChoices get host => const HostChoices(quickControls: QuickControlsPull.topPull, shade: ShadeStyle());
+  HostChoices get host => const HostChoices(
+        quickControls: QuickControlsPull.topPull,
+        shade: ShadeStyle(),
+        // Between the state word and the nav bar, in the dial's opening: at
+        // the bottom edge it sat on the trip reset.
+        badge: BadgePlace(top: ClassicLayout.wordmarkTop + 26),
+      );
 
   @override
   List<ProtectedRegion> get protectedRegions => const [

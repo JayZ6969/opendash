@@ -118,6 +118,9 @@ class ApexTheme extends DashSkin {
         // In the open column right of the hero, under the band and above
         // the hero's caption.
         volume: VolumeLook(style: VolumeStyle.meter, at: Offset(676, 172), fontFamily: ApexType.family, accent: PaletteRole.brand, onCharging: true),
+        // In the middle of the band's caption row: the bottom edge is the
+        // row of keys.
+        badge: BadgePlace(top: ApexLayout.bandTop + 54, onCharging: true),
       );
 
   @override
@@ -264,10 +267,10 @@ class _PowerBand extends StatelessWidget {
         final p = kit.palette;
         final lit = (pw.fraction.abs() * _segments).round();
         return Column(
-          key: const ValueKey('apex-power'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SegmentBar(
+              key: const ValueKey('apex-power'),
               colors: [
                 for (var i = 0; i < _segments; i++)
                   i >= lit
@@ -289,7 +292,9 @@ class _PowerBand extends StatelessWidget {
               width: _bandWidth,
               child: Row(
                 children: [
-                  Expanded(child: Text(pw.regen ? 'REGEN' : 'PWR', style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2))),
+                  // Core's connection badge sits in the middle of this row.
+                  Text(pw.regen ? 'REGEN' : 'PWR', key: const ValueKey('apex-power-label'), style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2)),
+                  const Spacer(),
                   Text('${pw.kw.abs().toStringAsFixed(1)} KW', key: const ValueKey('apex-power-value'), style: ApexType.style(28, p.bone, spacing: 1)),
                 ],
               ),

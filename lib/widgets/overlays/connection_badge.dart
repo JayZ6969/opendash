@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
+import '../../state/active_theme.dart';
+import '../../state/overlay_state.dart';
 import '../../state/screen_state.dart';
 import '../../state/strip_edge.dart';
 import '../status_bar/status_bar.dart';
@@ -20,12 +22,21 @@ class ConnectionBadge extends ConsumerWidget {
     // Asleep, the data is quiet on purpose and the screen is black.
     final connected = ref.watch(vehicleProvider.select((v) => v.scooterAsleep || (v.hhmisConnected && !v.hhmisStale)));
     final booted = ref.watch(sessionProvider.select((s) => s.booted));
+    // A theme may give it a place on its dashboard (and its own charging
+    // face), clear of its keys; everywhere else it is at the bottom edge.
+    final place = ref.watch(activeSkinProvider.select((t) => t.host.badge));
+    final onPage = ref.watch(overlayTitleProvider) != null;
+    final screen = ref.watch(screenStateProvider);
+    final dash = screen == ScreenState.parked || screen == ScreenState.ready || screen == ScreenState.riding;
+    final top = place != null && !onPage && (dash || (place.onCharging && screen == ScreenState.charging)) ? place.top : null;
     return IgnorePointer(
       child: Align(
-        alignment: Alignment.bottomCenter,
+        alignment: top == null ? Alignment.bottomCenter : Alignment.topCenter,
         child: Padding(
           // Above a status strip at the bottom edge, not over its clock.
-          padding: EdgeInsets.only(bottom: ref.watch(stripAtBottomProvider) ? 22 + StatusBar.height : 22),
+          padding: top != null
+              ? EdgeInsets.only(top: top)
+              : EdgeInsets.only(bottom: ref.watch(stripAtBottomProvider) ? 22 + StatusBar.height : 22),
           child: AnimatedSwitcher(
             duration: DashMotion.normal,
             switchInCurve: DashMotion.valueCurve,

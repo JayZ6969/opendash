@@ -145,6 +145,7 @@ class HostChoices {
     this.settings = const SettingsStyle(),
     this.shade,
     this.volume = const VolumeLook(),
+    this.badge,
   });
 
   final StripEdge statusStrip;
@@ -160,6 +161,10 @@ class HostChoices {
   /// quick shade from the top, or a column beside the edge panel's keys.
   final ShadeStyle? shade;
   final VolumeLook volume;
+
+  /// Where core's connection badge ("Reconnecting…") sits on the dashboard;
+  /// null keeps it at the bottom edge, as on every other screen.
+  final BadgePlace? badge;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
@@ -179,6 +184,7 @@ class HostChoices {
         // with no room beside its keys.
         if (shade != null && quickControls == QuickControlsPull.topRightPull) 'a quick shade has no room in the panel pulled from the top-right',
         ...volume._validate(),
+        ...?badge?._validate(),
       ];
 
   /// What a rider who knew [before] has to find again: the entries that moved.
@@ -312,6 +318,19 @@ class VolumeLook {
       if (r.left < 0 || r.right > 1280 || r.top < 72 || r.bottom > 768) 'the volume meter must lie on the dashboard, under the status strip',
     ];
   }
+}
+
+/// Core's connection badge, a line of about 150 x 18, centred across the
+/// dashboard with its top at [top].
+class BadgePlace {
+  const BadgePlace({required this.top, this.onCharging = false});
+  final double top;
+
+  /// The same place on the theme's own charging face; core's charging
+  /// screen keeps the badge at the bottom edge.
+  final bool onCharging;
+
+  List<String> _validate() => [if (top < 72 || top > 768 - 40) 'the connection badge must lie on the dashboard, under the status strip'];
 }
 
 enum KeyShape { round, square }
