@@ -176,10 +176,25 @@ void main() {
         expect(triggers, isNot(contains(trigger)), reason: trigger);
       }
       expect(c, contains('environment: release'));
+      // Split into jobs: the signing secrets only reach the one that runs in
+      // the gated environment.
+      final jobs = c.substring(c.indexOf('\njobs:'));
+      for (final job in RegExp(r'\n  ([a-z-]+):\n').allMatches(jobs).map((m) => m.group(1)!)) {
+        final start = jobs.indexOf('\n  $job:\n');
+        final next = RegExp(r'\n  [a-z-]+:\n').allMatches(jobs).map((m) => m.start).where((i) => i > start).firstOrNull;
+        final body = jobs.substring(start, next ?? jobs.length);
+        if (body.contains('secrets.RELEASE_')) {
+          expect(body, contains('environment: release'), reason: job);
+        }
+      }
       // A tag can be put on any commit: only one that is on main is built.
       expect(c, contains('git merge-base --is-ancestor "\$GITHUB_SHA" origin/main'));
       expect(c.indexOf('merge-base --is-ancestor'), lessThan(c.indexOf('secrets.RELEASE_KEYSTORE_BASE64')));
-      expect(c, contains(r'VERSION=${GITHUB_REF_NAME#v}'));
+      // The version: the tag without its "v", or the input given by hand,
+      // worked out once and handed to every step after it.
+      expect(c, contains(r'VERSION="${GITHUB_REF_NAME#v}"'));
+      expect(c, contains(r'VERSION="$INPUT_VERSION"'));
+      expect(c, contains(r'echo "VERSION=$VERSION" >> "$GITHUB_ENV"'));
       expect(c, contains('--draft'));
       expect(c, contains('scripts/release.sh "\$VERSION"'));
       expect(c, contains('RELEASE_CERT_SHA256'));
@@ -192,7 +207,7 @@ void main() {
       // The notification job gets the ntfy secrets and nothing else: no
       // signing key, no environment, no permissions.
       final notify = c.substring(c.indexOf('\n  notify:'));
-      expect(notify, contains('needs: [release]'));
+      expect(notify, contains('needs: [verify, build, draft]'));
       expect(notify, contains('permissions: {}'));
       expect(notify, isNot(contains('environment:')));
       expect(notify, isNot(contains('RELEASE_')));
