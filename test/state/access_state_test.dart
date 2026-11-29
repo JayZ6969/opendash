@@ -1,11 +1,13 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/screen_state.dart';
@@ -238,6 +240,58 @@ void main() {
         async.flushMicrotasks();
         expect(view(c).request!.accesses, contains(Access.music));
         n.done();
+      });
+    });
+  });
+
+  group("the island's Back after a force-stop", () {
+    // Android drops an accessibility service when its app is force-stopped,
+    // and the companion app force-stops OpenDash to restart it, install,
+    // hand over a theme and pull a report (seen on the emulator: the
+    // setting read null afterwards).
+    Future<void> prefs(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues({PrefsKeys.accessWelcomed: true, ...values});
+      await PrefsService.init();
+    }
+
+    tearDown(PrefsService.resetForTest);
+
+    test('once it was on, it is asked about again when it is found off, and Continue puts it back', () async {
+      await prefs({PrefsKeys.islandBackWanted: true});
+      access(before: (p) => p.islandBackOn = false, (async, c, platform, n) {
+        final request = view(c).request!;
+        expect(request.title, "The island's Back button went off");
+        expect(request.accesses, [Access.back]);
+        n.allow();
+        async.flushMicrotasks();
+        expect(platform.islandBackOn, isTrue);
+        expect(view(c).request, isNull);
+      });
+    });
+
+    test('never on: not asked', () async {
+      await prefs({});
+      access(before: (p) => p.islandBackOn = false, (async, c, platform, n) {
+        expect(view(c).request, isNull);
+      });
+    });
+
+    test('seen on, it is remembered', () async {
+      await prefs({});
+      access((async, c, platform, n) {
+        expect(n.backWanted, isTrue);
+        expect(PrefsService.getBool(PrefsKeys.islandBackWanted, false), isTrue);
+      });
+    });
+
+    test('switched off in that prompt, it is not asked about again', () async {
+      await prefs({PrefsKeys.islandBackWanted: true});
+      access(before: (p) => p.islandBackOn = false, (async, c, platform, n) {
+        n.allow(skip: {Access.back});
+        async.flushMicrotasks();
+        expect(platform.islandBackOn, isFalse);
+        expect(n.backWanted, isFalse);
+        expect(PrefsService.getBool(PrefsKeys.islandBackWanted, false), isFalse);
       });
     });
   });

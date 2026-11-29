@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
+import 'access_state.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
@@ -783,6 +784,11 @@ class DashIsland extends Notifier<IslandModel?> {
         if (model.critical && !wasConfirmed && seq >= _criticalSeq) {
           logEvent('island', 'confirmed', {'seq': seq, 'kind': model.attention!['kind']});
         }
+      // The Back service connected or went: what the access prompt and the
+      // panel offer follow it.
+      case 'back_service':
+        ref.read(accessProvider.notifier).refresh();
+        _sync('back_service');
       case 'hidden' || 'stale':
         if (method == 'stale' && args['on'] != true) return;
         ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);

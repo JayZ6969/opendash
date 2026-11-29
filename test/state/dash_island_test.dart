@@ -8,6 +8,7 @@ import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dash_island.dart';
@@ -869,6 +870,22 @@ void main() {
         b.emit('tap', {'id': 'navBack'});
         async.flushMicrotasks();
         expect(platform.backs, 2);
+      });
+    });
+
+    test('the Back service connecting after start is picked up: the panel offers Back', () {
+      island((async, c, b, platform, v) {
+        c.listen(accessProvider, (_, _) {});
+        v.setVehicleState(VehicleState.parked);
+        platform.islandBackOn = false;
+        open(async, c, appCatalog.firstWhere((a) => a.id == 'maps'));
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['navBack'], isFalse);
+        platform.islandBackOn = true;
+        b.emit('back_service', {'connected': true});
+        async.flushMicrotasks();
+        expect(b.sets.last['navBack'], isTrue);
+        expect(c.read(accessProvider).has(Access.back), isTrue);
       });
     });
 

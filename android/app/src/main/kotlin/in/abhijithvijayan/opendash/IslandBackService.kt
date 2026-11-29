@@ -20,11 +20,13 @@ class IslandBackService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         Analytics.log("island", "back_service", mapOf("connected" to true))
+        DashIsland.backService(true)
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         instance = null
         Analytics.log("island", "back_service", mapOf("connected" to false))
+        DashIsland.backService(false)
         return super.onUnbind(intent)
     }
 
