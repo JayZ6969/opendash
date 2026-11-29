@@ -179,6 +179,7 @@ class DevicePlatformService implements PlatformService {
                 title: r['title'] as String? ?? '',
                 prerelease: r['prerelease'] == true,
                 asset: r['asset'] as String?,
+                size: (r['size'] as num?)?.toInt(),
               ),
           ];
   }

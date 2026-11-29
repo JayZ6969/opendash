@@ -734,3 +734,87 @@ class ReportIssueButton extends ConsumerWidget {
         onTap: () => ref.read(qrCardProvider.notifier).reportIssue(from: from),
       );
 }
+
+/// One entry of a page's left rail (Settings, Apps), in the theme's style.
+class SettingsRailItem extends StatelessWidget {
+  const SettingsRailItem({
+    super.key,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.icon,
+    this.glyph,
+    this.badge = false,
+    this.badgeKey = 'updates-badge',
+  });
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Drawn alternative to [icon], given the current label colour.
+  final Widget Function(Color color)? glyph;
+  final bool badge;
+  final String badgeKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    final on = s.fontFamily == null ? DashColors.bone : s.accentColor;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: SizedBox(
+        height: DashTouch.row,
+        child: Row(
+          children: [
+            if (s.slanted)
+              AnimatedContainer(
+                duration: DashMotion.fast,
+                width: 10,
+                height: active ? 36 : 0,
+                margin: const EdgeInsets.only(left: 50),
+                child: SettingsMark(color: s.accentColor, slanted: true),
+              )
+            else
+              AnimatedContainer(
+                duration: DashMotion.fast,
+                width: 4,
+                height: active ? 36 : 0,
+                margin: const EdgeInsets.only(left: 56),
+                decoration: BoxDecoration(color: s.accentColor, borderRadius: BorderRadius.circular(2)),
+              ),
+            const SizedBox(width: 20),
+            if (glyph != null) ...[
+              SizedBox(width: 22, child: Center(child: glyph!(active ? on : DashColors.ash))),
+              const SizedBox(width: 10),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 22, color: active ? on : DashColors.ash),
+              const SizedBox(width: 10),
+            ],
+            Flexible(
+              child: AnimatedDefaultTextStyle(
+                duration: DashMotion.fast,
+                style: s.label(DashText.value(20, color: active ? on : DashColors.ash), 24),
+                child: Text(s.cased(label), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            if (badge) ...[
+              const SizedBox(width: 10),
+              Container(
+                key: ValueKey(badgeKey),
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.eco),
+              ),
+            ],
+            const SizedBox(width: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}

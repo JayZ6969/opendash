@@ -191,6 +191,9 @@ class MockPlatformService implements PlatformService {
   /// than one release (a beta above the stable one); wins over [latest].
   final releaseLists = <String, List<Release>>{};
 
+  /// Called at each question to GitHub, for a test that counts them.
+  void Function()? onReleases;
+
   /// Unless a test says otherwise, the newest release is the one that is
   /// installed (or "mock" when nothing is), so nothing looks out of date.
   @override
@@ -199,6 +202,7 @@ class MockPlatformService implements PlatformService {
     String asset = '',
     int count = 15,
   }) async {
+    onReleases?.call();
     if (releasesUnreachable) return null;
     final list = releaseLists[url];
     if (list != null) return list.take(count).toList();

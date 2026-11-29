@@ -22,6 +22,14 @@ import '../../services/analytics_logger.dart';
 class AppLauncherScreen extends ConsumerWidget {
   const AppLauncherScreen({super.key});
 
+  static const railWidth = 300.0;
+  static const contentLeft = railWidth + 48;
+  static const gap = 20.0;
+
+  /// Three to a row across what the rail leaves.
+  static const cardWidth = (1280 - contentLeft - DashSpace.gutter - 2 * gap) / 3;
+  static const cardHeight = 236.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(appLauncherOpenProvider);
@@ -49,6 +57,22 @@ class _Body extends ConsumerStatefulWidget {
 
 class _BodyState extends ConsumerState<_Body> {
   CatalogApp? _confirmApp;
+
+  /// The size of what [_confirmApp] would download, once GitHub has said.
+  int? _confirmSize;
+
+  void _confirm(CatalogApp app) {
+    logModalShow('install_confirm', reason: app.id);
+    setState(() {
+      _confirmApp = app;
+      _confirmSize = null;
+    });
+    // Brave is over 200 MB: said before the download, not found out
+    // during it. The install reuses this answer (`AppManagerNotifier._newest`).
+    ref.read(appManagerProvider.notifier).lookup(app).then((r) {
+      if (mounted && _confirmApp == app) setState(() => _confirmSize = r?.size);
+    });
+  }
   bool _stockDialog = false;
 
   /// Notification access, which is what puts a projection app's music on
@@ -110,6 +134,7 @@ class _BodyState extends ConsumerState<_Body> {
     // Removed or turned off on this scooter: no tile that cannot open.
     final stockGone = ref.watch(stockMissingProvider) != null;
     final focus = ref.watch(appsFocusProvider);
+    final section = ref.watch(appsSectionProvider);
 
     return GestureDetector(
       // A flick down puts the drawer away; taps on the tiles are not taken.
@@ -124,63 +149,117 @@ class _BodyState extends ConsumerState<_Body> {
       color: theme.ink,
       child: Stack(
         children: [
-          // Release downloads over mobile data have resolved and connected
-          // and then never answered; Wi-Fi is what has worked.
+          // The parts of Apps, as Settings has its sections, and the way to
+          // the stock dashboard under them.
           Positioned(
-            left: DashSpace.gutter,
-            right: DashSpace.gutter,
-            top: DashSpace.overlayTop + 4,
-            child: Center(
-              child: Text(
-                wifi
-                    ? 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.'
-                    : 'Not on Wi-Fi. Connect to Wi-Fi to install or update apps: downloads often fail on mobile data.',
-                key: const ValueKey('apps-wifi-hint'),
-                style: DashText.caption(18, color: wifi ? theme.ash : DashColors.warning),
+            left: 0,
+            top: DashSpace.overlayTop,
+            bottom: 0,
+            width: AppLauncherScreen.railWidth,
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Column(
+                children: [
+                  for (final s in AppSection.values)
+                    SettingsRailItem(
+                      key: ValueKey('apps-section-${s.name}'),
+                      label: s.label,
+                      active: s == section,
+                      // An update waiting is shown where its tile is.
+                      badge: s != section && appCatalog.any((a) => a.section == s && statuses[a.id] == AppStatus.updateAvailable),
+                      badgeKey: 'apps-section-badge-${s.name}',
+                      onTap: () {
+                        uiTap('apps-section', {'section': s.name});
+                        ref.read(appsSectionProvider.notifier).set(s);
+                      },
+                    ),
+                  if (!stockGone) ...[
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(DashSpace.gutter, 6, 24, 6),
+                      child: Divider(color: theme.slate, height: 1, thickness: 1),
+                    ),
+                    SettingsRailItem(
+                      key: const ValueKey('app-${CatalogApp.stockDashboardId}'),
+                      label: 'Ola dashboard',
+                      icon: Icons.speed_rounded,
+                      active: false,
+                      onTap: () => _launch(appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
           Positioned(
-            left: 0,
-            right: 0,
-            top: DashSpace.overlayTop + 48,
-            child: Center(
-              child: Wrap(
-                spacing: 24,
-                runSpacing: 24,
+            left: AppLauncherScreen.railWidth,
+            top: DashSpace.overlayTop,
+            bottom: 24,
+            child: VerticalDivider(color: theme.slate, width: 1, thickness: 1),
+          ),
+          Positioned(
+            left: AppLauncherScreen.contentLeft,
+            right: DashSpace.gutter,
+            top: DashSpace.overlayTop + 12,
+            child: AnimatedSwitcher(
+              duration: DashMotion.fast,
+              switchInCurve: Curves.linear,
+              switchOutCurve: Curves.linear,
+              transitionBuilder: DashMotion.fadeThrough,
+              layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+              child: Column(
+                key: ValueKey(section),
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final app in appCatalog.where((a) =>
-                      a.shownWith(statuses[a.id]) && !(stockGone && a.id == CatalogApp.stockDashboardId)))
-                    _AppCard(
-                      key: ValueKey('app-${app.id}'),
-                      app: app,
-                      focused: focus == app.id,
-                      status: statuses[app.id] ?? AppStatus.notInstalled,
-                      // Already downloaded and checked: nothing left to
-                      // ask before the installer, which asks itself.
-                      onInstall: app.comingSoon
-                          ? null
-                          : statuses[app.id] == AppStatus.ready
-                              ? () => ref.read(appManagerProvider.notifier).install(app)
-                              : () {
-                                  uiTap('app-install', {'id': app.id});
-                                  _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () {
-                                    logModalShow('install_confirm', reason: app.id);
-                                    setState(() => _confirmApp = app);
-                                  });
-                                },
-                      onLaunch: app.comingSoon ? null : () => _launch(app),
-                      onCancel: () {
-                        uiTap('app-cancel', {'id': app.id});
-                        ref.read(appManagerProvider.notifier).cancel(app);
-                      },
-                      onUpdate: () {
-                        uiTap('app-update', {'id': app.id});
-                        _withAccess(app, 'Before ${app.name} is updated', {Access.install},
-                            () => ref.read(appManagerProvider.notifier).update(app));
-                      },
-                      newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
-                    ),
+                  Text(
+                    section.explainer,
+                    key: const ValueKey('apps-explainer'),
+                    style: DashText.caption(20, color: theme.bone),
+                  ),
+                  const SizedBox(height: 4),
+                  // Release downloads over mobile data have resolved and
+                  // connected and then never answered; Wi-Fi is what has worked.
+                  Text(
+                    wifi
+                        ? 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.'
+                        : 'Not on Wi-Fi. Connect to Wi-Fi to install or update apps.',
+                    key: const ValueKey('apps-wifi-hint'),
+                    style: DashText.caption(18, color: wifi ? theme.ash : DashColors.warning),
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    spacing: AppLauncherScreen.gap,
+                    runSpacing: AppLauncherScreen.gap,
+                    children: [
+                      for (final app in appCatalog.where((a) => a.section == section && a.shownWith(statuses[a.id])))
+                        _AppCard(
+                          key: ValueKey('app-${app.id}'),
+                          app: app,
+                          focused: focus == app.id,
+                          status: statuses[app.id] ?? AppStatus.notInstalled,
+                          // Already downloaded and checked: nothing left to
+                          // ask before the installer, which asks itself.
+                          onInstall: app.comingSoon
+                              ? null
+                              : statuses[app.id] == AppStatus.ready
+                                  ? () => ref.read(appManagerProvider.notifier).install(app)
+                                  : () {
+                                      uiTap('app-install', {'id': app.id});
+                                      _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () => _confirm(app));
+                                    },
+                          onLaunch: app.comingSoon ? null : () => _launch(app),
+                          onCancel: () {
+                            uiTap('app-cancel', {'id': app.id});
+                            ref.read(appManagerProvider.notifier).cancel(app);
+                          },
+                          onUpdate: () {
+                            uiTap('app-update', {'id': app.id});
+                            _withAccess(app, 'Before ${app.name} is updated', {Access.install},
+                                () => ref.read(appManagerProvider.notifier).update(app));
+                          },
+                          newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -189,16 +268,18 @@ class _BodyState extends ConsumerState<_Body> {
           // "not now" or switched one off since.
           if (ref.watch(accessProvider.select((v) => v.missing.length)) case final off when off > 0)
             Positioned(
-              left: DashSpace.gutter,
+              left: AppLauncherScreen.contentLeft,
               right: DashSpace.gutter,
               bottom: DashSpace.bodyBottom,
               child: Row(
                 key: const ValueKey('apps-access'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    off == 1 ? 'One thing OpenDash needs from Android is off' : '$off things OpenDash needs from Android are off',
-                    style: DashText.caption(18, color: theme.ash),
+                  Flexible(
+                    child: Text(
+                      off == 1 ? 'One thing OpenDash needs from Android is off' : '$off things OpenDash needs from Android are off',
+                      style: DashText.caption(18, color: theme.ash),
+                    ),
                   ),
                   const SizedBox(width: 20),
                   GestureDetector(
@@ -230,6 +311,7 @@ class _BodyState extends ConsumerState<_Body> {
                 body: 'The newest ${_confirmApp!.appName.isEmpty ? _confirmApp!.name : _confirmApp!.appName} release will be '
                     "downloaded from ${_confirmApp!.source} and checked against its developer's signing key "
                     'before it is installed.\n'
+                    '${_confirmSize == null ? '' : 'The download is ${megabytes(_confirmSize!)}.\n'}'
                     '${wifi ? '' : 'You are not on Wi-Fi: the download may fail on mobile data.\n'}'
                     '${_confirmApp!.license} license.',
                 primaryLabel: 'Install',
@@ -312,6 +394,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
     final app = widget.app;
     final status = widget.status;
     final isBusy = status == AppStatus.queued || status == AppStatus.downloading || status == AppStatus.installing;
+    final look = SettingsLook.of(context);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -338,45 +421,46 @@ class _AppCardState extends ConsumerState<_AppCard> {
         child: AnimatedContainer(
           key: widget.focused ? ValueKey('app-focus-${app.id}') : null,
           duration: DashMotion.fast,
-          // Six to a row, two rows: twelve tiles fit above the bottom of the
-          // screen (at 220 wide, five to a row, an eleventh fell off it).
-          width: 180,
-          height: 260,
+          width: AppLauncherScreen.cardWidth,
+          height: AppLauncherScreen.cardHeight,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
           decoration: BoxDecoration(
             color: theme.inkLift,
-            borderRadius: BorderRadius.circular(SettingsLook.of(context).radius ?? DashRadius.card),
+            borderRadius: BorderRadius.circular(look.radius ?? DashRadius.card),
             border: Border.all(
-              color: widget.focused ? theme.bone : _down ? theme.bone.withValues(alpha: 0.3) : theme.slate,
+              color: widget.focused ? look.accentColor : _down ? theme.bone.withValues(alpha: 0.3) : theme.slate,
               width: widget.focused ? 3 : 1.5,
             ),
           ),
-          // Icon and name from the top, the button from the bottom, so both
-          // line up along a row of tiles however many lines a tile has
-          // between them.
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 16),
-              AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 48),
-              const SizedBox(height: 8),
-              // The lines take what the icon and the button leave, and are
-              // cut there: a long name wraps, and must not push the button
-              // out of the tile.
-              Expanded(
-                child: ClipRect(
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+              Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: theme.ink,
+                      borderRadius: BorderRadius.circular((look.radius ?? DashRadius.card) - 2),
+                      border: Border.all(color: theme.slate, width: 1),
+                    ),
+                    child: Center(child: AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           app.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: DashText.value(20, color: app.comingSoon ? theme.ash : theme.bone),
+                          style: look.label(DashText.value(22, color: app.comingSoon ? theme.ash : theme.bone), 22),
                         ),
                         // The app's own name, where the tile is named for what it does.
                         if (app.appName.isNotEmpty && !app.comingSoon) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 2),
                           Text(
                             app.appName,
                             key: ValueKey('app-name-${app.id}'),
@@ -385,51 +469,94 @@ class _AppCardState extends ConsumerState<_AppCard> {
                             style: DashText.caption(18, color: theme.ash),
                           ),
                         ],
-                        const SizedBox(height: 3),
-                        _StatusLine(
-                          status: status,
-                          comingSoon: app.comingSoon,
-                          unverified: app.downloadable && !app.pinned && !status.present,
-                          newerVersion: widget.newerVersion,
-                          shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
-                        ),
-                        if (app.requiresPhone != null && !app.comingSoon) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            app.requiresPhone!,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: DashText.caption(18, color: theme.ash),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
+              // What it is for, in plain words: the name alone says nothing
+              // to a rider who has not heard of it.
+              Text(
+                app.description,
+                key: ValueKey('app-description-${app.id}'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: DashText.caption(18, color: theme.ash),
+              ),
+              const Spacer(),
+              if (app.recommended || app.requiresPhone != null) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
+                    if (app.requiresPhone case final phone?) _Tag(phone, color: theme.ash),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
               SizedBox(
                 height: 36,
-                child: app.comingSoon
-                    ? null
-                    : status == AppStatus.queued || status == AppStatus.downloading
-                        ? _ActionButton(status: status, onCancel: widget.onCancel)
-                        : isBusy
-                        ? Center(
-                            child: SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: theme.ash),
-                            ),
-                          )
-                        : _ActionButton(
-                            status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _StatusLine(
+                        status: status,
+                        comingSoon: app.comingSoon,
+                        unverified: app.downloadable && !app.pinned && !status.present,
+                        newerVersion: widget.newerVersion,
+                        shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
+                      ),
+                    ),
+                    if (!app.comingSoon)
+                      status == AppStatus.queued || status == AppStatus.downloading
+                          ? _ActionButton(status: status, onCancel: widget.onCancel)
+                          : isBusy
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: theme.ash),
+                                )
+                              : _ActionButton(
+                                  status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A short fact on a tile: "Recommended", "Needs an iPhone".
+class _Tag extends StatelessWidget {
+  const _Tag(this.text, {super.key, required this.color, this.icon});
+  final String text;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = SettingsLook.of(context);
+    return Container(
+      height: 30,
+      constraints: const BoxConstraints(maxWidth: AppLauncherScreen.cardWidth - 32),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(look.radius ?? DashRadius.chip),
+        border: Border.all(color: color.withValues(alpha: 0.6), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 6)],
+          Flexible(
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: color)),
+          ),
+        ],
       ),
     );
   }
@@ -510,4 +637,10 @@ class _ActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A download's size as a rider reads it: "213 MB", "9.5 MB".
+String megabytes(int bytes) {
+  final mb = bytes / 1e6;
+  return mb >= 10 ? '${mb.round()} MB' : '${mb.toStringAsFixed(1)} MB';
 }

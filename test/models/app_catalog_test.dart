@@ -28,7 +28,7 @@ void main() {
 
     test('every downloadable entry is pinned to its developer\'s signing certificate', () {
       final downloadable = appCatalog.where((a) => a.downloadable).toList();
-      expect(downloadable.map((a) => a.id), ['android-auto', 'carplay', 'brave', 'browser', 'maps', 'newpipe', 'file-manager', 'terminal', 'ota-shield']);
+      expect(downloadable.map((a) => a.id), ['android-auto', 'carplay', 'brave', 'browser', 'maps', 'newpipe', 'weather', 'localsend', 'file-manager', 'terminal', 'ota-shield']);
       for (final app in downloadable) {
         expect(app.pinned, isTrue, reason: app.id);
         expect(app.signer, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${app.id}: lower-case hex, as Android reports it');
@@ -159,5 +159,21 @@ void main() {
     test("Organic Maps' build name is not a pre-release label", () {
       expect(app('maps').offered([r('2026.11.11-39-android')])?.version, '2026.11.11-39-android');
     });
+  });
+
+  test('every tile is in the part of Apps that says what it may do', () {
+    for (final a in appCatalog) {
+      if (a.id == CatalogApp.stockDashboardId) {
+        expect(a.section, isNull, reason: 'a link of its own');
+      } else if (a.usableWhileRiding) {
+        expect(a.section, AppSection.ride, reason: a.id);
+      } else if (a.passcode) {
+        expect(a.section, AppSection.advanced, reason: '${a.id}: Advanced says each one asks for the passcode');
+      } else {
+        expect(a.section, AppSection.parked, reason: a.id);
+      }
+      expect(a.description, isNotEmpty, reason: '${a.id}: shown on its tile');
+    }
+    expect(appCatalog.where((a) => a.recommended).map((a) => a.id), ['brave']);
   });
 }

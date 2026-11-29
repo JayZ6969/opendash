@@ -27,7 +27,19 @@ final screens = <String, Future<void> Function(Dash d)>{
       await d.settle();
       d.container.read(settingsSectionProvider.notifier).set(section);
     },
-  'Apps': (d) async => d.container.read(appLauncherOpenProvider.notifier).open(),
+  for (final section in AppSection.values)
+    'Apps, ${section.label}': (d) async {
+      d.container.read(appLauncherOpenProvider.notifier).open();
+      await d.settle();
+      d.container.read(appsSectionProvider.notifier).set(section);
+    },
+  'Apps, the install dialog': (d) async {
+    d.container.read(appLauncherOpenProvider.notifier).open();
+    await d.settle();
+    d.container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await d.settle();
+    await d.tester.tap(find.byKey(const ValueKey('app-brave')));
+  },
   for (final tab in DiagTab.values)
     'Diagnostics, ${tab.name}': (d) async {
       d.container.read(diagTabProvider.notifier).set(tab);

@@ -92,7 +92,7 @@ class _Body extends ConsumerWidget {
               child: Column(
                 children: [
                   for (final s in SettingsSection.values)
-                    _SidebarItem(
+                    SettingsRailItem(
                       key: ValueKey('section-${s.name}'),
                       label: s.label,
                       active: s == section && !changeOpen,
@@ -105,7 +105,7 @@ class _Body extends ConsumerWidget {
                         ref.read(settingsSectionProvider.notifier).set(s);
                       },
                     ),
-                  _SidebarItem(
+                  SettingsRailItem(
                     key: const ValueKey('section-diagnostics'),
                     label: 'Diagnostics',
                     icon: Icons.monitor_heart_outlined,
@@ -115,7 +115,7 @@ class _Body extends ConsumerWidget {
                       ref.read(diagnosticsOpenProvider.notifier).open();
                     },
                   ),
-                  _SidebarItem(
+                  SettingsRailItem(
                     key: const ValueKey('section-updates'),
                     label: 'Updates',
                     icon: Icons.system_update_alt_rounded,
@@ -126,7 +126,7 @@ class _Body extends ConsumerWidget {
                       ref.read(otaScreenOpenProvider.notifier).open();
                     },
                   ),
-                  _SidebarItem(
+                  SettingsRailItem(
                     key: const ValueKey('section-apps'),
                     label: 'Apps',
                     glyph: (c) => AppsIcon(color: c),
@@ -140,7 +140,7 @@ class _Body extends ConsumerWidget {
                     padding: EdgeInsets.fromLTRB(DashSpace.gutter, 6, 24, 6),
                     child: Divider(color: DashColors.slate, height: 1, thickness: 1),
                   ),
-                  _SidebarItem(
+                  SettingsRailItem(
                     key: const ValueKey('section-passcode'),
                     label: 'Change Passcode',
                     icon: Icons.lock_outline_rounded,
@@ -249,89 +249,6 @@ class _Body extends ConsumerWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
-    super.key,
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.icon,
-    this.glyph,
-    this.badge = false,
-    this.badgeKey = 'updates-badge',
-  });
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  /// Drawn alternative to [icon], given the current label colour.
-  final Widget Function(Color color)? glyph;
-  final bool badge;
-  final String badgeKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SettingsLook.of(context);
-    final on = s.fontFamily == null ? DashColors.bone : s.accentColor;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: SizedBox(
-        height: DashTouch.row,
-        child: Row(
-          children: [
-            if (s.slanted)
-              AnimatedContainer(
-                duration: DashMotion.fast,
-                width: 10,
-                height: active ? 36 : 0,
-                margin: const EdgeInsets.only(left: 50),
-                child: SettingsMark(color: s.accentColor, slanted: true),
-              )
-            else
-              AnimatedContainer(
-                duration: DashMotion.fast,
-                width: 4,
-                height: active ? 36 : 0,
-                margin: const EdgeInsets.only(left: 56),
-                decoration: BoxDecoration(color: s.accentColor, borderRadius: BorderRadius.circular(2)),
-              ),
-            const SizedBox(width: 20),
-            if (glyph != null) ...[
-              SizedBox(width: 22, child: Center(child: glyph!(active ? on : DashColors.ash))),
-              const SizedBox(width: 10),
-            ] else if (icon != null) ...[
-              Icon(icon, size: 22, color: active ? on : DashColors.ash),
-              const SizedBox(width: 10),
-            ],
-            Flexible(
-              child: AnimatedDefaultTextStyle(
-                duration: DashMotion.fast,
-                style: s.label(DashText.value(20, color: active ? on : DashColors.ash), 24),
-                child: Text(s.cased(label), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ),
-            if (badge) ...[
-              const SizedBox(width: 10),
-              Container(
-                key: ValueKey(badgeKey),
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: DashColors.eco),
-              ),
-            ],
-            const SizedBox(width: 16),
-          ],
-        ),
       ),
     );
   }
