@@ -39,6 +39,10 @@ abstract final class PrefsKeys {
   /// The theme whose quick controls moved in an update, told once by the
   /// guide card (`ThemeMoved`); empty once told, or when nothing moved.
   static const themeMoved = 'theme.moved';
+
+  /// JSON {themeId: the tour last shown after a Keep, its lines joined}: a
+  /// theme kept again is toured only if its tour has changed since.
+  static const themeGuided = 'theme.guided';
   static const use24h = 'use24h';
 
   /// The dashboard's shortcut key: a catalog app id, or `none`. Unset

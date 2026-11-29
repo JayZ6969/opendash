@@ -40,6 +40,17 @@ class ClassicTheme extends DashSkin {
         // Between the state word and the nav bar, in the dial's opening: at
         // the bottom edge it sat on the trip reset.
         badge: BadgePlace(top: ClassicLayout.wordmarkTop + 26),
+        // The way back to a projection app's slot, under the trunk: over the
+        // dial it sat on the speed (owner, 2026-11-30). Core hides that
+        // chip while this key is up.
+        noticeAt: Offset(ClassicLayout.leftColumn, ClassicLayout.resumeTop),
+      );
+
+  @override
+  ThemeTour get tour => const ThemeTour(
+        panel: PanelPages(id: ClassicParts.widgetPagesId, names: ['battery', 'motor', 'trip'], trip: 2),
+        mode: 'the ladder at the left',
+        shortcutKey: true,
       );
 
   @override
@@ -75,7 +86,7 @@ class ClassicTheme extends DashSkin {
           // The way back to a projection app. Below the boot button, in the
           // open space above the trip strip, so it does not move when the
           // boot button hides on the move.
-          Positioned(left: ClassicLayout.leftColumn, top: ClassicLayout.trunkTop + 120, child: kit.classic.resumeProjection()),
+          Positioned(left: ClassicLayout.leftColumn, top: ClassicLayout.resumeTop, child: kit.classic.resumeProjection()),
           Positioned(left: ClassicLayout.panelLeft, top: ClassicLayout.panelTop, child: kit.classic.widgetPages()),
           Positioned(left: 0, right: 0, bottom: 0, child: kit.classic.tripStrip()),
         ],
@@ -100,6 +111,10 @@ abstract final class ClassicLayout {
 
   /// Under the mode ladder, clear of the nav bar and the toast lane.
   static const trunkTop = 492.0;
+
+  /// Under the trunk, in the open space above the trip strip: the way back
+  /// to a projection app, or to What's new.
+  static const resumeTop = trunkTop + 120;
 
   /// 12 px right of the trunk (128 wide); the key is 88 wide, so it ends
   /// at the dial's box.

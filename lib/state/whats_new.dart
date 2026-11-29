@@ -6,11 +6,13 @@ import '../providers/mock_provider.dart';
 import '../screens/diagnostics/diagnostics_screen.dart' show diagTabProvider, DiagTab;
 import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
+import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'access_state.dart';
 import 'active_theme.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
+import 'control_panel.dart';
 import 'crash_recovery.dart';
 import 'greeting_state.dart';
 import 'media_state.dart';
@@ -18,6 +20,7 @@ import 'ota_state.dart';
 import 'passcode_gate.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
+import 'riding_settings.dart';
 import 'safety_screen.dart';
 import 'scooter_capabilities.dart';
 import 'screen_state.dart';
@@ -110,25 +113,41 @@ List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered, ScooterCapabilit
 final whatsNewLinesProvider = Provider.family<List<ReleaseNote>, ReleaseNotes>(
     (ref, notes) => linesFor(notes, ref.watch(themeOfferProvider), ref.watch(scooterCapabilitiesProvider)));
 
-/// Lines with somewhere to go on this theme that the rider has not opened.
+/// Lines with somewhere to go here that the rider has not opened.
 final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
   final visit = ref.watch(whatsNewVisitProvider);
-  final kept = ref.watch(storedThemeIdProvider);
-  final skin = ref.watch(activeSkinProvider).id;
+  final here = ref.watch(showMeHereProvider);
   return ref
       .watch(whatsNewLinesProvider(notes))
-      .where((n) => showMeLabel(n, kept: kept, skin: skin) != null && !(visit?.of(notes).contains(n.id) ?? false))
+      .where((n) => showMeLabel(n, here) != null && !(visit?.of(notes).contains(n.id) ?? false))
       .length;
 });
 
-/// The label of a line's key, or null when it has nowhere to go on [skin]
-/// with [kept] as the rider's theme.
-String? showMeLabel(ReleaseNote n, {required String kept, required String skin}) => switch (n.showMe) {
+/// What decides whether a Show me has anything to show: the rider's kept
+/// theme, the theme on screen, True Range, and DIY mode as the scooter
+/// has sent it.
+typedef ShowMeHere = ({String kept, DashSkin skin, bool trueRange, bool customRide});
+
+final showMeHereProvider = Provider<ShowMeHere>((ref) => (
+      kept: ref.watch(storedThemeIdProvider),
+      skin: ref.watch(activeSkinProvider),
+      trueRange: ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange))),
+      customRide: ref.watch(vehicleProvider.select((v) => v.customRide.known)),
+    ));
+
+/// The label of a line's key, or null when tapping it would not land on
+/// what the line says ([act]); then the line has no key.
+String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       null => null,
-      ShowMe.tryTheme => kept == n.theme ? 'Show me' : 'Try ${themeById(n.theme!).name}',
-      // The page is Classic's widget panel; another theme draws its own.
-      ShowMe.tripPage => skin == classicTheme.id ? 'Show me' : null,
-      _ => 'Show me',
+      // On the theme already: it is what the rider is looking at.
+      ShowMe.tryTheme => here.kept == n.theme ? null : 'Try ${themeById(n.theme!).name}',
+      ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
+      // Its figures are in Diagnostics only while it is on.
+      ShowMe.trueRange => here.trueRange ? 'Show me' : null,
+      ShowMe.customRide => here.customRide ? 'Show me' : null,
+      // The line says "pull down from the top".
+      ShowMe.quickControls => here.skin.host.quickControls == QuickControlsPull.rightEdge ? null : 'Show me',
+      ShowMe.connectivity => 'Show me',
     };
 
 /// The card at a stop: an update's notes not yet closed, the dash on our own
@@ -197,7 +216,8 @@ final homeCalmProvider = Provider<bool>((ref) {
       !ref.watch(appLauncherOpenProvider) &&
       !ref.watch(diagnosticsOpenProvider) &&
       !ref.watch(btScreenOpenProvider) &&
-      !ref.watch(otaScreenOpenProvider);
+      !ref.watch(otaScreenOpenProvider) &&
+      !ref.watch(controlPanelOpenProvider);
   final calm = ref.watch(vehicleProvider.select((v) => !v.locked && v.provenStopped)) &&
       !ref.watch(ridingLockoutProvider) &&
       ref.watch(ownScreenVisibleProvider) &&
@@ -263,26 +283,34 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
     switch (n.showMe) {
       case ShowMe.tryTheme:
         _home();
-        final offer = ref.read(themeOfferProvider.notifier);
         if (ref.read(themeOfferProvider) == n.theme) {
-          offer.tryIt(source: 'whats_new');
-        } else if (ref.read(storedThemeIdProvider) == n.theme) {
-          _settings(SettingsSection.display);
+          ref.read(themeOfferProvider.notifier).tryIt(source: 'whats_new');
         } else {
           ref.read(themeTrialProvider.notifier).start(n.theme!, source: 'whats_new');
         }
       case ShowMe.tripPage:
         _home();
-        ref.read(widgetPageProvider.notifier).set(2);
-      case ShowMe.diagnosticsBattery:
+        final panel = ref.read(activeSkinProvider).tour?.panel;
+        if (panel?.trip case final page?) {
+          if (panel!.id == ClassicParts.widgetPagesId) {
+            // Already there: no turn (a set swung the panel 2 → 1 → 2, owner's log).
+            if (ref.read(widgetPageProvider) != page) ref.read(widgetPageProvider.notifier).set(page);
+          } else {
+            ref.read(clusterPageRequestProvider.notifier).show(panel.id, page);
+          }
+        }
+      case ShowMe.trueRange:
         ref.read(diagTabProvider.notifier).set(DiagTab.battery);
         ref.read(diagnosticsOpenProvider.notifier).open();
-      case ShowMe.settingsRiding:
+      case ShowMe.customRide:
         _settings(SettingsSection.riding);
-      case ShowMe.settingsConnectivity:
+      case ShowMe.quickControls:
+        // As a pull from the top: at a stop only (refused above), and the
+        // way back comes once it is closed ([homeCalmProvider]).
+        _home();
+        ref.read(controlPanelOpenProvider.notifier).open();
+      case ShowMe.connectivity:
         _settings(SettingsSection.connectivity);
-      case ShowMe.settingsVehicleInfo:
-        _settings(SettingsSection.vehicleInfo);
       case null:
         break;
     }

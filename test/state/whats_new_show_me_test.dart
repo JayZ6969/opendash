@@ -1,0 +1,128 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/models/release_notes.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/theme_offer.dart';
+import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/state/whats_new.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../conformance/support.dart' show loadDashFonts;
+import '../helpers/stock.dart';
+
+/// What each line of the newest notes shows, by key, on [theme] with True
+/// Range on or off; null where the line must have no Show me. A line with
+/// no entry here fails the audit: a new line says where it goes, or that it
+/// goes nowhere.
+List<String>? target(String id, {required String theme, required bool trueRange}) => switch (id) {
+      // On Apex the rider is looking at it already.
+      'themes' => theme == 'apex' ? null : ['apex-hero'],
+      'trip' => theme == 'apex' ? ['apex-today-ride', 'apex-today-regen'] : ['trip-this-ride', 'trip-regen'],
+      // Its figures are in Diagnostics only while it is on.
+      'true-range' => trueRange ? ['diag-true-range'] : null,
+      'my-mode' => ['custom-ride-card'],
+      'quick-controls' => ['quick-shade'],
+      // The Wi-Fi rows' top (the name, on the head unit, is right above).
+      'connectivity' => ['wifi-panel'],
+      'fixes' => null,
+      _ => throw StateError('no Show me audit entry for "$id"'),
+    };
+
+Future<ProviderContainer> boot(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1280, 768);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+  await tester.pump(const Duration(seconds: 3));
+  c.read(vehicleProvider.notifier)
+    ..setLocked(false)
+    ..setVehicleState(VehicleState.ready);
+  await tester.pump(const Duration(seconds: 6));
+  return c;
+}
+
+void main() {
+  // The real typeface: Apex's pages are laid out for it.
+  setUpAll(loadDashFonts);
+  setUp(AnalyticsLogger.instance.resetForTest);
+  tearDown(PrefsService.resetForTest);
+
+  test('every line of the newest notes is in the audit', () {
+    for (final n in notesFor(appVersion)!.items) {
+      for (final theme in ['classic', 'apex']) {
+        for (final tr in [true, false]) {
+          expect(() => target(n.id, theme: theme, trueRange: tr), returnsNormally, reason: n.id);
+        }
+      }
+    }
+  });
+
+  for (final theme in ['classic', 'apex']) {
+    for (final trueRange in [true, false]) {
+      for (final stock in ['gen1-moveos5-5.0.2', 'gen1-moveos4-4.6.14']) {
+        testWidgets('on $theme, True Range ${trueRange ? 'on' : 'off'}, $stock: a Show me lands on what its line says, or there is none',
+            (tester) async {
+          SharedPreferences.setMockInitialValues({
+            PrefsKeys.whatsNewSeen: '0',
+            PrefsKeys.usagePingCounted: true,
+            PrefsKeys.themeSeen: 'classic,apex',
+            PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById(theme)).toJson()),
+          });
+          await PrefsService.init();
+          WhatsNew.decideSeen();
+          ThemeOffer.decideSeen();
+          final c = await boot(tester);
+          final v = c.read(vehicleProvider.notifier);
+          v.software.value = stockIdentity(stock);
+          v.setCustomRideSetUp(true);
+          c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.predictedRange, trueRange);
+          await tester.pump(const Duration(seconds: 1));
+          final notes = c.read(whatsNewPendingProvider)!;
+          final lines = c.read(whatsNewLinesProvider(notes));
+          expect(lines.length, inInclusiveRange(4, 7));
+
+          for (final (i, n) in lines.indexed) {
+            c.read(whatsNewListProvider.notifier).open(via: 'about');
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(find.byKey(const ValueKey('whats-new-list')), findsOneWidget, reason: n.id);
+            final show = find.byKey(ValueKey('whats-new-show-$i'));
+            final want = target(n.id, theme: theme, trueRange: trueRange);
+            if (want == null) {
+              expect(show, findsNothing, reason: '${n.id}: nothing on $theme to show');
+              continue;
+            }
+            expect(show, findsOneWidget, reason: '${n.id}: a Show me on $theme');
+            await tester.tap(show);
+            await tester.pump(const Duration(milliseconds: 600));
+            await tester.pump(const Duration(milliseconds: 600));
+            for (final k in want) {
+              expect(find.byKey(ValueKey(k)).hitTestable(), findsOneWidget, reason: '${n.id} on $theme: $k in view');
+            }
+
+            // Back to the dash for the next line.
+            c.read(settingsScreenOpenProvider.notifier).close();
+            c.read(diagnosticsOpenProvider.notifier).close();
+            c.read(controlPanelOpenProvider.notifier).close();
+            if (c.read(themeTrialProvider) != null) c.read(themeTrialProvider.notifier).revert('go_back');
+            await tester.pump(const Duration(milliseconds: 600));
+          }
+        });
+      }
+    }
+  }
+}

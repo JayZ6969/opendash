@@ -128,6 +128,13 @@ class ApexTheme extends DashSkin {
       );
 
   @override
+  ThemeTour get tour => const ThemeTour(
+        panel: PanelPages(id: apexPanelId, names: ['battery', 'performance', 'today'], trip: 2),
+        mode: 'the badge',
+        shortcutKey: true,
+      );
+
+  @override
   List<ProtectedRegion> get protectedRegions => const [
         ProtectedRegion('power', Rect.fromLTWH(ApexLayout.left, ApexLayout.bandTop, 1194, 76), kind: RegionKind.gauge),
         ProtectedRegion('hero', Rect.fromLTWH(20, ApexLayout.heroTop, 620, ApexLayout.heroHeight)),

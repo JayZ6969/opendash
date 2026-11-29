@@ -5,8 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/release_notes.dart';
+import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/active_theme.dart';
+import '../../themes/engine/theme_api.dart' show NavPlacement;
+import '../indicators/trip_strip.dart';
+import 'nav_bar.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart';
 import '../../theme/colors.dart';
@@ -167,10 +171,21 @@ class _CardState extends ConsumerState<_Card> {
   }
 }
 
-/// "Back to What's new": one key at the top of the dash, where the
-/// calm-stop cards come up, so it is in one place on every theme: over the
-/// top of Classic's dial, above Apex's speed (held apart from it in
-/// `test/conformance`). It stays at each calm stop until the list is closed.
+/// Where "Back to What's new" sits: the theme's `HostChoices.noticeAt`
+/// (Classic: the way back to a projection app's slot, under the trunk;
+/// Apex: left of the hero), or the top of the dash, centred, where the
+/// theme names none or core's nav bar is up over its place.
+final whatsNewReturnAtProvider = Provider<Offset?>((ref) {
+  final host = ref.watch(activeSkinProvider.select((t) => t.host));
+  final at = host.noticeAt;
+  if (at == null) return null;
+  final navBar = host.nav == NavPlacement.bar && ref.watch(vehicleProvider.select((v) => v.navActive));
+  return navBar && at.dy + DashTouch.control > 768 - TripStrip.height - NavBar.height ? null : at;
+});
+
+/// "Back to What's new": one key at a calm stop, where [whatsNewReturnAtProvider]
+/// puts it (held apart from the cluster in `test/conformance`). It stays at
+/// each calm stop until the list is closed.
 class _Return extends ConsumerWidget {
   const _Return(this.notes);
   final ReleaseNotes notes;
@@ -180,7 +195,7 @@ class _Return extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final accent = ref.watch(modeAccentProvider);
     final left = ref.watch(whatsNewLeftProvider(notes));
-    final at = ref.watch(activeSkinProvider.select((t) => t.host.noticeAt));
+    final at = ref.watch(whatsNewReturnAtProvider);
     final key = IntrinsicWidth(
       child: _button(p, accent, 'whats-new-return', left > 0 ? "Back to What's new · $left left" : "Back to What's new",
           ref.read(whatsNewListProvider.notifier).reopen,
@@ -201,8 +216,7 @@ class _List extends ConsumerWidget {
     final accent = ref.watch(modeAccentProvider);
     final list = ref.read(whatsNewListProvider.notifier);
     final lines = ref.watch(whatsNewLinesProvider(notes));
-    final kept = ref.watch(storedThemeIdProvider);
-    final skin = ref.watch(activeSkinProvider).id;
+    final here = ref.watch(showMeHereProvider);
     final visited = ref.watch(whatsNewVisitProvider)?.of(notes) ?? const <String>{};
     final left = ref.watch(whatsNewLeftProvider(notes));
     return Positioned.fill(
@@ -259,7 +273,7 @@ class _List extends ConsumerWidget {
                                     Expanded(
                                       child: Text(n.text, key: ValueKey('whats-new-line-$i'), style: DashText.caption(22, color: p.bone)),
                                     ),
-                                    if (showMeLabel(n, kept: kept, skin: skin) case final label?) ...[
+                                    if (showMeLabel(n, here) case final label?) ...[
                                       const SizedBox(width: 16),
                                       // Opened already: a tick and a word, not a colour; it still goes there again.
                                       if (visited.contains(n.id))

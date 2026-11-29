@@ -19,6 +19,8 @@ import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../themes/host_test_themes.dart';
+
 Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
@@ -108,7 +110,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(card, findsNothing);
       expect(guide, findsOneWidget);
-      expect(find.textContaining('pull down from the top'), findsOneWidget);
+      expect(find.textContaining('Pull down from the top'), findsOneWidget);
       expect(c.read(storedThemeIdProvider), 'classic');
 
       // Not on the move, not over the lock screen; back at the next stop.
@@ -207,17 +209,122 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('after Keep, the guide lists exactly what moved, and Got it closes it', (tester) async {
+  const classicTour = [
+    GuideLine('Pull down from the top: quick controls, Wi-Fi, Bluetooth, brightness'),
+    GuideLine('Swipe up from the bottom: your apps'),
+    GuideLine('Swipe the right panel: battery, motor, trip'),
+    GuideLine('Mode: on the ladder at the left; change it on the handlebar'),
+    GuideLine('Shortcut key: choose it in Settings → Display'),
+  ];
+
+  testWidgets('switching back and forth tours each theme once; a tour that changed since is shown again', (tester) async {
+    await prefs({PrefsKeys.themeSeen: 'classic,apex', PrefsKeys.whatsNewSeen: appVersion});
+    final c = await boot(tester);
+    final trial = c.read(themeTrialProvider.notifier);
+    final kept = <String>[];
+    for (final to in ['apex', 'classic', 'apex', 'classic', 'apex']) {
+      trial.start(to, source: 'test');
+      trial.keep();
+      await tester.pump();
+      if (c.read(themeGuideProvider) != null) kept.add(to);
+      c.read(themeGuideProvider.notifier).close();
+      await tester.pump();
+    }
+    expect(kept, ['apex', 'classic']);
+    expect(AnalyticsLogger.instance.recent('theme', 'guide'), hasLength(2));
+
+    // Apex's tour as some earlier build said it: told again.
+    final guided = jsonDecode(PrefsService.getString(PrefsKeys.themeGuided, '{}')) as Map<String, Object?>;
+    PrefsService.setString(PrefsKeys.themeGuided, jsonEncode({...guided, 'apex': 'an older tour'}));
+    trial.start('classic', source: 'test');
+    trial.keep();
+    trial.start('apex', source: 'test');
+    trial.keep();
+    await tester.pump();
+    expect(c.read(themeGuideProvider)?.theme, 'apex');
+
+    // Settings → Display replays it on demand, however often.
+    c.read(themeGuideProvider.notifier).close();
+    c.read(themeGuideProvider.notifier).replay();
+    expect(c.read(themeGuideProvider)?.theme, 'apex');
+  });
+
+  group('the guide is a tour of the theme', () {
+    test('Apex after Classic: its essentials in order, what moved marked', () {
+      expect(tourFor(themeById('apex'), before: classicTheme.host), const [
+        GuideLine('Pull down from the top: quick controls, Wi-Fi, Bluetooth, brightness'),
+        GuideLine('Swipe up from the bottom, or APPS: your apps', moved: true),
+        GuideLine('Swipe the right panel: battery, performance, today'),
+        GuideLine('Mode: on the badge; change it on the handlebar'),
+        GuideLine('Shortcut key: choose it in Settings → Display'),
+        GuideLine('Navigation: the next turn shows on the dash', moved: true),
+      ]);
+    });
+
+    test('Classic: the same essentials, and nothing marked with nothing to compare', () {
+      expect(tourFor(classicTheme), classicTour);
+      expect(tourFor(classicTheme, before: classicTheme.host), classicTour);
+    });
+
+    test("Classic after its quick controls left the right edge: the pull is marked moved, and no handle is named", () {
+      final lines = tourFor(classicTheme, before: ThemeMoved.classicBefore);
+      expect(lines, [
+        GuideLine(classicTour.first.text, moved: true),
+        ...classicTour.skip(1),
+      ]);
+      expect(lines.map((l) => l.text).join(' '), allOf(isNot(matches(RegExp(r'\bhandle\b'))), isNot(contains('right edge'))));
+    });
+
+    test('a theme with no tour gets what core places; a long one stops at six, keeping what moved', () {
+      expect(tourFor(const BottomStripTheme()).map((l) => l.text), [
+        'Status bar: along the bottom, with the clock, Apps and Settings',
+        hintFor(HostChange.quickControls, const BottomStripTheme().host),
+        'Swipe up from the bottom: your apps',
+      ]);
+      for (final t in [...themeRegistry, const BottomStripTheme(), const TopRightPullTheme(), const RightEdgeTheme()]) {
+        for (final b in [...themeRegistry, const BottomStripTheme(), const TopRightPullTheme(), const RightEdgeTheme()]) {
+          final lines = tourFor(t, before: b.host);
+          expect(lines.length, lessThanOrEqualTo(ThemeGuide.most), reason: '${b.id} → ${t.id}');
+          expect(lines.where((l) => l.moved).length, t.host.changesFrom(b.host).length, reason: '${b.id} → ${t.id}');
+        }
+      }
+    });
+  });
+
+  testWidgets('Settings → Display replays the tour on Classic as on Apex', (tester) async {
+    await prefs({PrefsKeys.themeSeen: 'classic,apex', PrefsKeys.whatsNewSeen: appVersion});
+    final c = await boot(tester);
+    c.read(settingsScreenOpenProvider.notifier).open();
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    final row = find.byKey(const ValueKey('theme-guide-replay'));
+    await tester.ensureVisible(row);
+    await tester.pump();
+    expect(find.descendant(of: row, matching: find.text('Show where things are on Classic')), findsOneWidget);
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(AnalyticsLogger.instance.recent('theme', 'guide'), isNotEmpty);
+    expect(c.read(themeGuideProvider)?.lines, classicTour);
+    expect(find.text('Where things are on Classic'), findsOneWidget);
+    for (final (i, l) in classicTour.indexed) {
+      expect(tester.widget<Text>(find.byKey(ValueKey('theme-guide-line-$i'))).data, l.text);
+    }
+    expect(find.byKey(const ValueKey('theme-guide-moved-0')), findsNothing);
+  });
+
+  testWidgets('after Keep, the guide tours the theme, marks what moved, and Got it closes it', (tester) async {
     await prefs({PrefsKeys.themeSeen: 'classic,apex', PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester);
     c.read(themeTrialProvider.notifier).start('apex', source: 'test');
     c.read(themeTrialProvider.notifier).keep();
     await tester.pump();
     final guide = c.read(themeGuideProvider)!;
-    final apex = themeById('apex').host;
-    expect(guide.hints, [for (final ch in apex.changesFrom(classicTheme.host)) hintFor(ch, apex)]);
-    expect(guide.hints, hasLength(2));
+    expect(guide.lines, tourFor(themeById('apex'), before: classicTheme.host));
     expect(find.byKey(const ValueKey('theme-guide')), findsOneWidget);
+    expect(find.byKey(const ValueKey('theme-guide-moved-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('theme-guide-moved-5')), findsOneWidget);
+    expect(find.byKey(const ValueKey('theme-guide-moved-0')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
     await tester.pump();
     expect(c.read(themeGuideProvider), isNull);

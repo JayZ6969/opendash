@@ -94,8 +94,9 @@ class ThemeOfferCard extends ConsumerWidget {
   }
 }
 
-/// Where things are on the theme just kept, once, while stopped; or, once
-/// after an update, what moved on the rider's own theme.
+/// Where things are on the theme just kept (or replayed from Settings →
+/// Display), once, while stopped; or, once after an update, the same tour
+/// of the rider's own theme with what moved marked.
 class ThemeGuideCard extends ConsumerWidget {
   const ThemeGuideCard({super.key});
 
@@ -105,9 +106,9 @@ class ThemeGuideCard extends ConsumerWidget {
     if (guide == null) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     return Positioned(
-      left: 240,
-      right: 240,
-      top: 150,
+      left: 200,
+      right: 200,
+      top: 110,
       child: Container(
         key: const ValueKey('theme-guide'),
         padding: const EdgeInsets.all(28),
@@ -120,14 +121,30 @@ class ThemeGuideCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${guide.moved ? 'Moved on' : 'Where things are on'} ${themeById(guide.theme).name}', style: DashText.value(28, color: p.bone)),
-            const SizedBox(height: 14),
-            for (final h in guide.hints)
+            Text('Where things are on ${themeById(guide.theme).name}',
+                key: const ValueKey('theme-guide-title'), style: DashText.value(28, color: p.bone)),
+            const SizedBox(height: 16),
+            for (final (i, l) in guide.lines.indexed)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(h, style: DashText.caption(22, color: p.bone)),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // A word, not a colour: what is somewhere new.
+                    if (l.moved) ...[
+                      Container(
+                        key: ValueKey('theme-guide-moved-$i'),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: p.bone, borderRadius: BorderRadius.circular(DashRadius.chip)),
+                        child: Text('MOVED', style: DashText.title(20, color: p.inkLift).copyWith(letterSpacing: 1)),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(child: Text(l.text, key: ValueKey('theme-guide-line-$i'), style: DashText.caption(22, color: p.bone))),
+                  ],
+                ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,
               child: _button(ref, 'theme-guide-done', 'Got it',

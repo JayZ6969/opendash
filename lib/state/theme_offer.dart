@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
@@ -93,17 +96,61 @@ class ThemeDot extends Notifier<bool> {
   }
 }
 
-/// Where things moved, once after Keep (or again from Settings → Display):
-/// generated from the two themes' host choices, so a new theme gets its
-/// guide without writing one.
+/// "Where things are on" a theme: once after Keep, again from Settings →
+/// Display, and once after an update moved something on the rider's own
+/// theme. Generated ([tourFor]) from the theme's host choices and its
+/// [ThemeTour], so a new theme gets a correct tour without writing one.
 class ThemeGuide {
-  const ThemeGuide({required this.theme, required this.hints, this.moved = false});
+  const ThemeGuide({required this.theme, required this.lines, this.moved = false});
   final String theme;
-  final List<String> hints;
+  final List<GuideLine> lines;
 
   /// Told after an update moved something on the rider's own theme
   /// ([ThemeMoved]), not after a Keep.
   final bool moved;
+
+  /// One card, read at a stop.
+  static const most = 6;
+}
+
+class GuideLine {
+  const GuideLine(this.text, {this.moved = false});
+  final String text;
+
+  /// Somewhere else on the theme the rider knew before.
+  final bool moved;
+
+  @override
+  bool operator ==(Object other) => other is GuideLine && other.text == text && other.moved == moved;
+  @override
+  int get hashCode => Object.hash(text, moved);
+  @override
+  String toString() => moved ? 'moved: $text' : text;
+}
+
+/// Where things are on [to], in a fixed order: the status bar where it is
+/// not at the top, the quick controls, Apps, the swiped pages, the mode, the
+/// shortcut key; then anything else that moved from [before]. Each entry
+/// that moved from [before] is marked. Over [ThemeGuide.most], the last
+/// entries that did not move are left out.
+List<GuideLine> tourFor(DashSkin to, {HostChoices? before}) {
+  final h = to.host;
+  final moved = before == null ? const <HostChange>{} : h.changesFrom(before).toSet();
+  GuideLine line(HostChange c) => GuideLine(hintFor(c, h), moved: moved.contains(c));
+  final tour = to.tour;
+  final lines = [
+    if (h.statusStrip == StripEdge.bottom || moved.contains(HostChange.statusStrip)) line(HostChange.statusStrip),
+    line(HostChange.quickControls),
+    line(HostChange.appsEntry),
+    if (tour?.panel case final p?) GuideLine('Swipe ${p.place}: ${p.names.join(', ')}'),
+    if (tour != null) GuideLine('Mode: on ${tour.mode}; change it on the handlebar'),
+    if (tour?.shortcutKey ?? false) const GuideLine('Shortcut key: choose it in Settings → Display'),
+    if (moved.contains(HostChange.nav)) line(HostChange.nav),
+  ];
+  while (lines.length > ThemeGuide.most) {
+    lines.removeAt(lines.lastIndexWhere((l) => !l.moved));
+  }
+  return lines;
 }
 
 final themeGuideProvider = NotifierProvider<ThemeGuideNotifier, ThemeGuide?>(ThemeGuideNotifier.new);
@@ -117,25 +164,38 @@ class ThemeGuideNotifier extends Notifier<ThemeGuide?> {
     return null;
   }
 
-  /// After a Keep from [from] to [to]: nothing when nothing moved.
-  void afterKeep(String from, String to) => _show(to, hostChanges(from, to), replay: false);
-
-  /// From Settings → Display: what differs from Classic.
-  void replay() {
-    final to = ref.read(storedThemeIdProvider);
-    _show(to, hostChanges(classicTheme.id, to), replay: true);
+  /// After a Keep from [from] to [to]: the tour, what moved marked; only the
+  /// first time [to] is kept, or when its tour changed since it was last
+  /// shown (a rider switching back and forth is not toured each time).
+  void afterKeep(String from, String to) {
+    final tour = tourFor(themeById(to)).map((l) => l.text).join('\n');
+    final guided = _guided();
+    if (guided[to] == tour) return;
+    PrefsService.setString(PrefsKeys.themeGuided, jsonEncode({...guided, to: tour}));
+    logEvent('theme', 'guide', {'theme': to, 'changes': [for (final c in hostChanges(from, to)) c.name], 'replay': false});
+    state = ThemeGuide(theme: to, lines: tourFor(themeById(to), before: themeById(from).host));
   }
 
-  void _show(String to, List<HostChange> changes, {required bool replay}) {
-    logEvent('theme', 'guide', {'theme': to, 'changes': [for (final c in changes) c.name], 'replay': replay});
-    if (changes.isEmpty) {
-      state = null;
-      return;
+  static Map<String, String> _guided() {
+    try {
+      final m = jsonDecode(PrefsService.getString(PrefsKeys.themeGuided, '{}'));
+      return {if (m is Map) for (final e in m.entries) if (e.value is String) '${e.key}': e.value as String};
+    } on FormatException {
+      return {};
     }
-    state = ThemeGuide(theme: to, hints: [for (final c in changes) hintFor(c, themeById(to).host)]);
+  }
+
+  /// From Settings → Display: the tour of the rider's theme, nothing marked.
+  void replay() {
+    final to = ref.read(storedThemeIdProvider);
+    logEvent('theme', 'guide', {'theme': to, 'changes': const <String>[], 'replay': true});
+    state = ThemeGuide(theme: to, lines: tourFor(themeById(to)));
   }
 
   void close() => state = null;
+
+  @visibleForTesting
+  void showForTest(ThemeGuide g) => state = g;
 }
 
 /// What moved on the rider's own theme in an update (`PrefsKeys.themeMoved`,
@@ -152,10 +212,8 @@ class ThemeMoved extends Notifier<ThemeGuide?> {
   ThemeGuide? build() {
     final id = PrefsService.getString(PrefsKeys.themeMoved, '');
     if (id != classicTheme.id) return null;
-    final h = classicTheme.host;
-    final changes = h.changesFrom(classicBefore);
-    if (changes.isEmpty) return null;
-    return ThemeGuide(theme: id, hints: [for (final c in changes) hintFor(c, h)], moved: true);
+    if (classicTheme.host.changesFrom(classicBefore).isEmpty) return null;
+    return ThemeGuide(theme: id, lines: tourFor(classicTheme, before: classicBefore), moved: true);
   }
 
   void seen() {
@@ -177,27 +235,27 @@ final themeMovedShownProvider = Provider<ThemeGuide?>((ref) {
   return ref.watch(homeCalmProvider) ? g : null;
 });
 
-/// One line per moved entry, from where the theme puts it.
-String hintFor(HostChange c, HostChoices h) => switch (c) {
-      HostChange.statusStrip => switch (h.statusStrip) {
-          StripEdge.bottom =>
-            'Status bar: along the bottom edge, with the clock, Apps and Settings. Turn signals and tell-tales stay at the top.',
-          StripEdge.top => 'Status bar: back along the top edge.',
-        },
-      HostChange.quickControls => switch (h.quickControls) {
-          QuickControlsPull.topPull when h.shade != null => 'Quick controls, Wi-Fi, Bluetooth and Updates: pull down from the top bar.',
-          QuickControlsPull.topPull => 'Quick controls: pull down from the top bar.',
-          QuickControlsPull.topRightPull => 'Quick controls: pull down from the right half of the top bar.',
-          QuickControlsPull.rightEdge when h.shade != null =>
-            'Quick controls, Wi-Fi, Bluetooth and Updates: swipe in from the right edge, or tap its handle.',
-          QuickControlsPull.rightEdge => 'Quick controls: swipe in from the right edge, or tap its handle.',
-        },
-      HostChange.appsEntry => 'Apps: ${[
-          if (h.appsEntry.contains(AppsEntry.swipeUp)) 'swipe up from the bottom edge',
-          if (h.appsEntry.contains(AppsEntry.clusterKey)) 'the APPS key on the dash',
-        ].join(', or ')}.',
-      HostChange.nav => switch (h.nav) {
-          NavPlacement.cluster => 'Navigation: the next turn shows on the dash, with its own close key.',
-          NavPlacement.bar => 'Navigation: the next turn shows in a bar above the bottom strip.',
-        },
-    };
+/// The guide's line for one host entry, from where [h] puts it: the gesture
+/// or key first, then what it gives.
+String hintFor(HostChange c, HostChoices h) {
+  const shade = 'quick controls, Wi-Fi, Bluetooth, brightness';
+  return switch (c) {
+    HostChange.statusStrip => switch (h.statusStrip) {
+        StripEdge.bottom => 'Status bar: along the bottom, with the clock, Apps and Settings',
+        StripEdge.top => 'Status bar: along the top',
+      },
+    HostChange.quickControls => switch (h.quickControls) {
+        QuickControlsPull.topPull => 'Pull down from the top: ${h.shade != null ? shade : 'quick controls'}',
+        QuickControlsPull.topRightPull => 'Pull down on the right of the top bar: quick controls',
+        QuickControlsPull.rightEdge => 'Swipe in from the right edge, or tap its handle: ${h.shade != null ? shade : 'quick controls'}',
+      },
+    HostChange.appsEntry => '${[
+        if (h.appsEntry.contains(AppsEntry.swipeUp)) 'Swipe up from the bottom',
+        if (h.appsEntry.contains(AppsEntry.clusterKey)) h.appsEntry.length > 1 ? 'APPS' : 'APPS on the dash',
+      ].join(', or ')}: your apps',
+    HostChange.nav => switch (h.nav) {
+        NavPlacement.cluster => 'Navigation: the next turn shows on the dash',
+        NavPlacement.bar => 'Navigation: the next turn shows in a bar at the bottom',
+      },
+  };
+}

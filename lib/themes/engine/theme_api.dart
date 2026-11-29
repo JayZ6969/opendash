@@ -31,6 +31,11 @@ abstract class DashSkin {
 
   HostChoices get host => const HostChoices();
 
+  /// What the guide says about this theme where its host choices cannot:
+  /// its swiped pages and where it shows the mode. Null: the guide tells
+  /// only what core places.
+  ThemeTour? get tour => null;
+
   BackgroundSpec background(DashPalette p) => BackgroundSpec.solid(p.ink);
 
   /// Where the cluster's text, digits and gauges sit, in design pixels: what
@@ -133,6 +138,35 @@ class GradientBackground extends BackgroundSpec {
 class ImageBackground extends BackgroundSpec {
   const ImageBackground(this.path);
   final String path;
+}
+
+/// The guide's words for a theme ("Where things are on" it), beside
+/// what core says from the host choices.
+class ThemeTour {
+  const ThemeTour({this.panel, required this.mode, this.shortcutKey = false});
+
+  final PanelPages? panel;
+
+  /// Where the mode is shown, as the guide says it: 'the badge'.
+  final String mode;
+
+  /// The cluster places the rider's shortcut key.
+  final bool shortcutKey;
+}
+
+/// The cluster's swiped pages ([ClusterKit.pages], or Classic's widget
+/// pages, [ClassicParts.widgetPagesId]), named in order as the guide reads
+/// them.
+class PanelPages {
+  const PanelPages({required this.id, required this.names, this.place = 'the right panel', this.trip});
+  final String id;
+  final List<String> names;
+
+  /// Where they are: 'the right panel'.
+  final String place;
+
+  /// The page with this ride and today's figures, which What's new opens.
+  final int? trip;
 }
 
 /// Where core puts the parts every theme shares. Data, never code: core
@@ -624,6 +658,9 @@ class ControlStyle {
 
 /// Classic's parts. Core widgets: Classic places them, nothing more.
 abstract class ClassicParts {
+  /// [widgetPages]' id, for [PanelPages].
+  static const widgetPagesId = 'classic-widget-pages';
+
   Widget speedDial();
   Widget powerBar();
   Widget stateWordmark();

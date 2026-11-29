@@ -15,6 +15,9 @@ import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
+import '../../state/whats_new.dart' show whatsNewReturnProvider;
+import '../../state/widget_panel_state.dart' show clusterPageRequestProvider;
+import '../../widgets/overlays/whats_new_card.dart' show whatsNewReturnAtProvider;
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/resume_projection_chip.dart';
@@ -433,7 +436,7 @@ final chargeRowsProvider = Provider<List<ChargeRow>>((ref) => chargeRowsFor(ref.
 
 /// Pages a theme draws, swiped as Classic's widget pages are; local to the
 /// screen that shows them, so each showing starts on the first.
-class _Pages extends StatefulWidget {
+class _Pages extends ConsumerStatefulWidget {
   const _Pages({required this.id, required this.size, required this.pages, required this.dot});
   final String id;
   final Size size;
@@ -441,12 +444,24 @@ class _Pages extends StatefulWidget {
   final Widget Function(BuildContext, bool) dot;
 
   @override
-  State<_Pages> createState() => _PagesState();
+  ConsumerState<_Pages> createState() => _PagesState();
 }
 
-class _PagesState extends State<_Pages> {
-  final _controller = PageController();
+class _PagesState extends ConsumerState<_Pages> {
+  late final PageController _controller;
   int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(clusterPageRequestProvider) case (final id, final page) when id == widget.id) {
+      _page = page.clamp(0, widget.pages.length - 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(clusterPageRequestProvider.notifier).taken();
+      });
+    }
+    _controller = PageController(initialPage: _page);
+  }
 
   @override
   void dispose() {
@@ -456,6 +471,15 @@ class _PagesState extends State<_Pages> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(clusterPageRequestProvider, (_, r) {
+      if (r == null || r.$1 != widget.id) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(clusterPageRequestProvider.notifier).taken();
+      });
+      if (_controller.hasClients) {
+        _controller.animateToPage(r.$2.clamp(0, widget.pages.length - 1), duration: DashMotion.normal, curve: Curves.easeOut);
+      }
+    });
     final n = widget.pages.length;
     return SizedBox.fromSize(
       size: widget.size,
@@ -1132,7 +1156,11 @@ class _ClassicParts implements ClassicParts {
           // Only an app for the ride (phone projection, Maps) may open
           // on the move: the way back to anything else waits, out of
           // sight, for the next stop.
-          final hidden = resume == null || (!resume.usableWhileRiding && ref.watch(ridingLockoutProvider));
+          // What's new's way back takes this slot while it is up (Classic's
+          // `noticeAt`); the app stays in Apps.
+          final hidden = resume == null ||
+              (!resume.usableWhileRiding && ref.watch(ridingLockoutProvider)) ||
+              (ref.watch(whatsNewReturnProvider) != null && ref.watch(whatsNewReturnAtProvider) != null);
           return hidden ? const SizedBox.shrink() : RepaintBoundary(child: ResumeProjectionChip(name: resume.chipName));
         },
       );
