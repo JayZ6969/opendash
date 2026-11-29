@@ -22,11 +22,14 @@ class _Page extends StatelessWidget {
       );
 }
 
+/// [apexRidePages]' id.
+const apexPanelId = 'apex-panel';
+
 /// The ride's pages: battery, performance, today.
 Widget apexRidePages(ClusterKit kit) {
   final p = kit.palette;
   return kit.pages(
-    id: 'apex-panel',
+    id: apexPanelId,
     size: const Size(ApexLayout.rightWidth, ApexLayout.panelHeight),
     dot: (context, on) => ApexDot(active: on, on: ApexTheme.brandIn(p), off: p.slate),
     children: [_BatteryPage(kit), _PerformancePage(kit), _TodayPage(kit)],

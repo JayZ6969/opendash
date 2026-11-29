@@ -52,7 +52,7 @@ void main() {
       'true-range': NoteKind.improved,
       'my-mode': NoteKind.improved,
       'connectivity': NoteKind.improved,
-      'lock-screen': NoteKind.fixed,
+      'quick-controls': NoteKind.improved,
       'fixes': NoteKind.fixed,
     });
     expect({for (final k in NoteKind.values) k.word}, {'NEW', 'IMPROVED', 'FIXED'});
@@ -63,7 +63,7 @@ void main() {
     final n = releaseNotes['0.4.0']!.items.singleWhere((n) => n.id == 'my-mode');
     expect(n.needs, NoteNeed.customRide);
     expect(n.text, contains('DIY'));
-    expect(n.showMe, ShowMe.settingsRiding);
+    expect(n.showMe, ShowMe.customRide);
     expect([for (final n in releaseNotes['0.4.0']!.items) if (n.needs != null) n.id], ['my-mode']);
   });
 }

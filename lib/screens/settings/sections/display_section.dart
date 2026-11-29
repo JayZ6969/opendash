@@ -80,25 +80,24 @@ class DisplaySection extends ConsumerWidget {
         const SettingsDivider(),
         const SectionHeader('Theme'),
         const ThemeList(),
-        if (skin.id != 'classic')
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: GestureDetector(
-              key: const ValueKey('theme-guide-replay'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                ref.read(settingsScreenOpenProvider.notifier).close();
-                ref.read(themeGuideProvider.notifier).replay();
-              },
-              child: SizedBox(
-                height: DashTouch.row,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Show where things are on ${skin.name}', style: DashText.value(20, color: DashColors.bone)),
-                ),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: GestureDetector(
+            key: const ValueKey('theme-guide-replay'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              ref.read(settingsScreenOpenProvider.notifier).close();
+              ref.read(themeGuideProvider.notifier).replay();
+            },
+            child: SizedBox(
+              height: DashTouch.row,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Show where things are on ${skin.name}', style: DashText.value(20, color: DashColors.bone)),
               ),
             ),
           ),
+        ),
         const SizedBox(height: 24),
         // With the theme: what sits on the dashboard is chosen here.
         const SectionHeader('Shortcut key'),

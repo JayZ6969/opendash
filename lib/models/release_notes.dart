@@ -1,5 +1,26 @@
-/// Where a line's "Show me" goes.
-enum ShowMe { tryTheme, tripPage, diagnosticsBattery, settingsRiding, settingsConnectivity, settingsVehicleInfo }
+/// What a line's "Show me" shows. A line gets one only where tapping it
+/// lands on exactly what the line says, on the theme and scooter in use
+/// (`showMeLabel`, `test/state/whats_new_show_me_test.dart`).
+enum ShowMe {
+  /// The theme's trial, from a theme the rider has not kept.
+  tryTheme,
+
+  /// The theme's page with this ride and today's figures
+  /// (`ThemeTour.panel.trip`).
+  tripPage,
+
+  /// True Range's figures in Diagnostics → Battery, while it is on.
+  trueRange,
+
+  /// DIY mode's card in Settings → Riding, once the scooter has sent it.
+  customRide,
+
+  /// The quick controls, opened as a pull from the top opens them.
+  quickControls,
+
+  /// Settings → Connectivity.
+  connectivity,
+}
 
 /// What a line is, shown as a tag of its own colour before it.
 enum NoteKind {
@@ -45,18 +66,22 @@ const releaseNotes = <String, ReleaseNotes>{
   '0.4.0': ReleaseNotes('0.4.0', [
     ReleaseNote('themes', 'Themes. Try Apex, light by day and dark at night, before you keep it.',
         kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'apex'),
-    ReleaseNote('trip', 'Trip page: regen shown as km of range, and This ride and Today kept apart.',
+    // Apex calls its page Today, Classic Trip: the line names neither.
+    ReleaseNote('trip', 'Trip figures: regen shown as km of range, and This ride and Today kept apart.',
         kind: NoteKind.improved, showMe: ShowMe.tripPage),
     ReleaseNote('true-range', "True Range learns from the scooter's own range for each mode.",
-        kind: NoteKind.improved, showMe: ShowMe.diagnosticsBattery),
+        kind: NoteKind.improved, showMe: ShowMe.trueRange),
     ReleaseNote('my-mode', 'DIY mode (My Mode): switch it on and tune it where your scooter allows; it stays set.',
-        kind: NoteKind.improved, showMe: ShowMe.settingsRiding, needs: NoteNeed.customRide),
-    ReleaseNote('connectivity', 'Pull down from the top for quick controls; Wi-Fi shows its name; Gen 3 Bluetooth works.',
-        kind: NoteKind.improved, showMe: ShowMe.settingsConnectivity),
-    ReleaseNote('lock-screen', 'The lock screen always comes first: nothing you opened stays over it.',
+        kind: NoteKind.improved, showMe: ShowMe.customRide, needs: NoteNeed.customRide),
+    // Two lines, so each Show me opens its own place: the shade for the
+    // pull, Settings for the network's name and Bluetooth.
+    ReleaseNote('quick-controls', 'Pull down from the top for quick controls: lights, brightness, Wi-Fi, Bluetooth.',
+        kind: NoteKind.improved, showMe: ShowMe.quickControls),
+    ReleaseNote('connectivity', "Wi-Fi shows the network's name in Settings; Bluetooth works on Gen 3.",
+        kind: NoteKind.improved, showMe: ShowMe.connectivity),
+    // No Show me: no one place shows a fix.
+    ReleaseNote('fixes', 'The lock screen always comes first; also a trunk shown open, cell colours and more.',
         kind: NoteKind.fixed),
-    ReleaseNote('fixes', 'A trunk shown open when shut, cell colours, battery health and more.',
-        kind: NoteKind.fixed, showMe: ShowMe.settingsVehicleInfo),
   ]),
 };
 

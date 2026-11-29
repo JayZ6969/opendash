@@ -9,8 +9,13 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/themes/classic/classic_theme.dart';
+import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/state/whats_new.dart';
@@ -43,8 +48,9 @@ Map<String, Object?> last(String evt) => AnalyticsLogger.instance.recent('whats_
 
 int indexOf(String id) => notesFor(appVersion)!.items.indexWhere((n) => n.id == id);
 
-/// The lines with somewhere to go (all of them on Classic) not yet visited.
-int leftAfter(Set<String> visited) => notesFor(appVersion)!.items.where((n) => n.showMe != null && !visited.contains(n.id)).length;
+/// The lines with somewhere to go here not yet visited.
+int leftAfter(ProviderContainer c, Set<String> visited) =>
+    notesFor(appVersion)!.items.where((n) => showMeLabel(n, c.read(showMeHereProvider)) != null && !visited.contains(n.id)).length;
 
 Finder seenOn(String id) => find.descendant(of: find.byKey(ValueKey('whats-new-show-${indexOf(id)}')), matching: find.text('Seen'));
 
@@ -209,7 +215,7 @@ void main() {
     await prefs({
       PrefsKeys.whatsNewSeen: '0',
       PrefsKeys.usagePingCounted: true,
-      PrefsKeys.whatsNewVisited: '$appVersion|fixes',
+      PrefsKeys.whatsNewVisited: '$appVersion|connectivity',
     });
     await boot(tester);
     await tester.pump(const Duration(milliseconds: 600));
@@ -217,14 +223,14 @@ void main() {
     expect(card, findsNothing);
     await tester.tap(chip);
     await tester.pump();
-    expect(seenOn('fixes'), findsOneWidget);
+    expect(seenOn('connectivity'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('whats-new-close')));
     await tester.pump();
     expect(PrefsService.getString(PrefsKeys.whatsNewVisited, ''), '', reason: 'closed: nothing kept');
   });
 
   testWidgets('ticks kept for an older version are not shown against a newer one', (tester) async {
-    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '0.0.1|fixes'});
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '0.0.1|connectivity'});
     await boot(tester);
     await tester.pump(const Duration(milliseconds: 600));
     expect(chip, findsNothing);
@@ -236,11 +242,11 @@ void main() {
     final c = await boot(tester);
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump();
-    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('fixes')}')));
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(settingsScreenOpenProvider), isTrue);
-    expect(c.read(settingsSectionProvider), SettingsSection.vehicleInfo);
-    expect(last('action'), {'version': appVersion, 'item': 'fixes'});
+    expect(c.read(settingsSectionProvider), SettingsSection.connectivity);
+    expect(last('action'), {'version': appVersion, 'item': 'connectivity'});
 
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump();
@@ -256,7 +262,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('whats-new-open')));
     await tester.pump();
     expect(find.byKey(const ValueKey('whats-new-left')), findsNothing, reason: 'nothing seen yet: no count');
-    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('fixes')}')));
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(settingsScreenOpenProvider), isTrue);
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
@@ -268,16 +274,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(chip, findsOneWidget);
     expect(card, findsNothing, reason: 'the way back, not the card again');
-    expect(find.descendant(of: chip, matching: find.text("Back to What's new · ${leftAfter({'fixes'})} left")), findsOneWidget);
+    expect(find.descendant(of: chip, matching: find.text("Back to What's new · ${leftAfter(c, {'connectivity'})} left")), findsOneWidget);
 
     await tester.tap(chip);
     await tester.pump();
     expect(list, findsOneWidget);
     expect(chip, findsNothing);
-    expect(last('return'), {'version': appVersion, 'left': leftAfter({'fixes'})});
-    expect(seenOn('fixes'), findsOneWidget);
+    expect(last('return'), {'version': appVersion, 'left': leftAfter(c, {'connectivity'})});
+    expect(seenOn('connectivity'), findsOneWidget);
     expect(seenOn('true-range'), findsNothing);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('whats-new-left'))).data, '${leftAfter({'fixes'})} left');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('whats-new-left'))).data, '${leftAfter(c, {'connectivity'})} left');
 
     // A second line: Diagnostics this time, and back again.
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
@@ -288,9 +294,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(chip);
     await tester.pump();
-    expect(seenOn('fixes'), findsOneWidget);
+    expect(seenOn('connectivity'), findsOneWidget);
     expect(seenOn('true-range'), findsOneWidget);
-    expect(last('return'), {'version': appVersion, 'left': leftAfter({'fixes', 'true-range'})});
+    expect(last('return'), {'version': appVersion, 'left': leftAfter(c, {'connectivity', 'true-range'})});
 
     // Close: seen, and the way back goes with it.
     await tester.tap(find.byKey(const ValueKey('whats-new-close')));
@@ -391,5 +397,119 @@ void main() {
     await boot(tester);
     expect(card, findsNothing);
     expect(offerCard, findsOneWidget);
+  });
+
+  testWidgets('the trip line on the trip page already: the panel stays put', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    c.read(widgetPageProvider.notifier).set(2);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    AnalyticsLogger.instance.resetForTest();
+    c.read(whatsNewListProvider.notifier).open(via: 'card');
+    await tester.pump();
+    await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(widgetPageProvider), 2);
+    expect(find.byKey(const ValueKey('trip-this-ride')).hitTestable(), findsOneWidget);
+    expect(AnalyticsLogger.instance.recent('ui', 'swipe').where((e) => (e['data'] as Map)['target'] == 'widget-panel'), isEmpty);
+  });
+
+  group('the quick controls line', () {
+    final shade = find.byKey(const ValueKey('quick-shade'));
+
+    testWidgets('Show me pulls the shade down at a stop, and closing it offers the way back', (tester) async {
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+      final c = await boot(tester);
+      c.read(whatsNewListProvider.notifier).open(via: 'card');
+      await tester.pump();
+      await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('quick-controls')}')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(c.read(controlPanelOpenProvider), isTrue);
+      expect(shade.hitTestable(), findsOneWidget);
+      expect(c.read(settingsScreenOpenProvider), isFalse, reason: 'the shade, not Settings');
+      expect(list, findsNothing);
+      expect(chip, findsNothing, reason: 'not over the open shade');
+      expect(last('action'), {'version': appVersion, 'item': 'quick-controls'});
+
+      c.read(controlPanelOpenProvider.notifier).close();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(chip, findsOneWidget);
+      await tester.tap(chip);
+      await tester.pump();
+      expect(seenOn('quick-controls'), findsOneWidget);
+    });
+
+    testWidgets('never on the move, never over the lock screen', (tester) async {
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+      final c = await boot(tester);
+      final line = notesFor(appVersion)!.items.singleWhere((n) => n.id == 'quick-controls');
+      final list = c.read(whatsNewListProvider.notifier);
+
+      list.open(via: 'card');
+      c.read(vehicleProvider.notifier)
+        ..setSideStand(false)
+        ..setSpeed(20);
+      await tester.pump(const Duration(seconds: 1));
+      list.act(line);
+      await tester.pump();
+      expect(c.read(controlPanelOpenProvider), isFalse);
+
+      c.read(vehicleProvider.notifier).setSpeed(0);
+      await tester.pump(const Duration(seconds: 2));
+      list.open(via: 'card');
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 1));
+      list.act(line);
+      await tester.pump();
+      expect(c.read(controlPanelOpenProvider), isFalse);
+    });
+  });
+
+  group("Classic's way back sits in the slot under the trunk", () {
+    Rect design(WidgetTester tester, Finder f) {
+      final canvas = tester.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == 1280 && w.height == 768).first);
+      final s = canvas.height / 768;
+      final r = tester.getRect(f);
+      return Rect.fromLTRB((r.left - canvas.left) / s, (r.top - canvas.top) / s, (r.right - canvas.left) / s, (r.bottom - canvas.top) / s);
+    }
+
+    Future<ProviderContainer> visited(WidgetTester tester) async {
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '$appVersion|connectivity'});
+      final c = await boot(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      return c;
+    }
+
+    testWidgets("in place of the way back to CarPlay, which comes back once the list is closed", (tester) async {
+      final c = await visited(tester);
+      c.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
+      await tester.pump(const Duration(milliseconds: 600));
+      final projection = find.byKey(const ValueKey('resume-projection'));
+      expect(chip, findsOneWidget);
+      expect(projection, findsNothing, reason: 'the slot is taken');
+      final at = design(tester, chip);
+      expect(at.topLeft, const Offset(ClassicLayout.leftColumn, ClassicLayout.resumeTop));
+      expect(at.top, greaterThanOrEqualTo(design(tester, find.byKey(const ValueKey('dash-trunk'))).bottom));
+
+      await tester.tap(chip);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('whats-new-close')));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(chip, findsNothing);
+      expect(projection, findsOneWidget);
+    });
+
+    testWidgets('at the top of the dash while the nav bar is up over the slot', (tester) async {
+      final c = await visited(tester);
+      c.read(vehicleProvider.notifier).setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+      c.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
+      await tester.pump(const Duration(milliseconds: 600));
+      final at = design(tester, chip);
+      expect(at.bottom, lessThanOrEqualTo(design(tester, find.byKey(const ValueKey('nav-bar'))).top));
+      expect(at.center.dx, closeTo(640, 1));
+      expect(find.byKey(const ValueKey('resume-projection')), findsOneWidget, reason: 'its slot is free');
+    });
   });
 }

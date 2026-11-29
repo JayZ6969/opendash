@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
+import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/release_notes.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
@@ -12,6 +15,7 @@ import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/screens/locked/keypad.dart';
+import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
@@ -438,7 +442,7 @@ double wcag(Color a, Color b) {
 
 void _visitTwo(Dash d) {
   final notes = notesFor(appVersion)!;
-  for (final id in ['true-range', 'fixes']) {
+  for (final id in ['true-range', 'connectivity']) {
     d.container.read(whatsNewVisitProvider.notifier).add(notes, id);
   }
 }
@@ -535,6 +539,18 @@ final scenes = <String, Scene>{
   // After a Show me, on the dash at a stop.
   "the way back to what's new": (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
+    _visitTwo(d);
+  },
+  // Classic's key takes the projection chip's slot; Apex has no chip.
+  "the way back to what's new, a way back to CarPlay pending": (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
+    _visitTwo(d);
+  },
+  "the way back to what's new, navigating, a way back to CarPlay pending": (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+    d.container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
     _visitTwo(d);
   },
   'control panel open under an alert, every tell-tale lit, turning': (d) async {
@@ -956,6 +972,56 @@ void main() {
   // What's new wears the mode accent and a colour per kind of line: its
   // card and list on every Classic palette (the main loop runs Classic on
   // its default only), with nothing in them under 20.
+  // The guide card: the longest tour (Apex after Classic, six lines, two
+  // marked), Classic's, and the moved one, on each theme's night and day.
+  group('the theme guide, both themes, light and dark', () {
+    final guides = <String, ThemeGuide Function(DashSkin)>{
+      'after Keep': (t) => ThemeGuide(theme: t.id, lines: tourFor(t, before: (t.id == classicTheme.id ? themeById('apex') : classicTheme).host)),
+      'replayed': (t) => ThemeGuide(theme: t.id, lines: tourFor(t)),
+      'moved': (t) => ThemeGuide(theme: t.id, lines: tourFor(t, before: ThemeMoved.classicBefore), moved: true),
+    };
+    for (final theme in themeRegistry) {
+      for (final palette in [theme.defaultNight, theme.defaultDay!]) {
+        for (final profile in profiles) {
+          for (final MapEntry(key: name, value: guide) in guides.entries) {
+            testWidgets('${theme.id}: guide $name at ${profile.name} on ${palette.id}', (tester) async {
+              final d = await Dash.boot(tester, profile, theme: theme);
+              d.container.read(themeProvider.notifier).setTheme(palette.palette);
+              d.vehicle.setVehicleState(VehicleState.ready);
+              await d.settle();
+              d.container.read(themeGuideProvider.notifier).showForTest(guide(theme));
+              await d.settle();
+              expect(tester.takeException(), isNull);
+              final g = guide(theme);
+              final ids = [
+                'theme-guide-title',
+                'theme-guide-done',
+                for (final (i, l) in g.lines.indexed) ...['theme-guide-line-$i', if (l.moved) 'theme-guide-moved-$i'],
+              ];
+              for (final id in ids) {
+                expect(d.rect(id), isNotNull, reason: id);
+              }
+              expect(d.overlaps(ids), isEmpty);
+              expect(d.offCanvas([...ids, 'theme-guide']), isEmpty);
+              final small = [
+                for (final t in find.descendant(of: find.byKey(const ValueKey('theme-guide')), matching: find.byType(RichText)).evaluate())
+                  if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.ridingLabel) (t.widget as RichText).text.toPlainText(),
+              ];
+              expect(small, isEmpty);
+              final done = d.rect('theme-guide-done')!;
+              expect(done.width, greaterThanOrEqualTo(DashTouch.min - 1));
+              expect(done.height, greaterThanOrEqualTo(DashTouch.min - 1));
+              expect(find.byKey(const ValueKey('theme-guide-done')).hitTestable(), findsOneWidget);
+              // Its words on its card at the text floor, whichever palette.
+              final card = d.container.read(uiThemeProvider);
+              expect(wcag(card.bone, card.inkLift), greaterThanOrEqualTo(4.5));
+            });
+          }
+        }
+      }
+    }
+  });
+
   group("what's new, every Classic palette", () {
     for (final spec in classicTheme.palettes) {
       for (final profile in profiles) {
@@ -1032,7 +1098,20 @@ void main() {
           final picker = d.container.read(modePickerOpenProvider);
           final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
           if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
-          if (name == "the way back to what's new") expect(d.rect('whats-new-return'), isNotNull);
+          if (name.startsWith("the way back to what's new")) {
+            final back = d.rect('whats-new-return')!;
+            // Never two ways back in one slot, nor under the nav bar or the
+            // shortcut key.
+            if (d.rect('resume-projection') case final chip?) expect(chip.overlaps(back), isFalse, reason: 'resume-projection');
+            for (final id in ['nav-bar', 'shortcut-key', 'dash-trunk']) {
+              if (d.rect(id) case final r? when id != 'nav-bar' || d.container.read(vehicleProvider).navActive) expect(r.overlaps(back.deflate(0.5)), isFalse, reason: id);
+            }
+            if (theme.id == classicTheme.id && name.contains('CarPlay') && !name.contains('navigating')) {
+              expect(back.left, closeTo(ClassicLayout.leftColumn, 0.5));
+              expect(back.top, closeTo(ClassicLayout.resumeTop, 0.5));
+              expect(d.rect('resume-projection'), isNull);
+            }
+          }
           if (name == "what's new list, two lines seen") {
             expect(d.rect('whats-new-left'), isNotNull);
             expect(find.text('Seen'), findsNWidgets(2));

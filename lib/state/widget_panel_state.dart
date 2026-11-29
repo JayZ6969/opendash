@@ -33,3 +33,15 @@ class WidgetPage extends Notifier<int> {
   /// repeated page while this provider only stores the visible page number.
   void set(int page) => state = page % count;
 }
+
+/// A page of a theme's own pages (`ClusterKit.pages`) to turn to, by the
+/// pages' id: a Show me in What's new. Taken once by the pages it names.
+final clusterPageRequestProvider = NotifierProvider<ClusterPageRequest, (String, int)?>(ClusterPageRequest.new);
+
+class ClusterPageRequest extends Notifier<(String, int)?> {
+  @override
+  (String, int)? build() => null;
+
+  void show(String id, int page) => state = (id, page);
+  void taken() => state = null;
+}

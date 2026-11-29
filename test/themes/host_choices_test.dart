@@ -149,8 +149,8 @@ void main() {
       expect(hintFor(HostChange.quickControls, const RightEdgeTheme().host), contains('right edge'));
       // Classic and Apex both pull the shade from the top now: the pull did
       // not move between them.
-      expect(hintFor(HostChange.quickControls, classicTheme.host), contains('pull down from the top'));
-      expect(hintFor(HostChange.quickControls, themeById('apex').host), contains('top bar'));
+      expect(hintFor(HostChange.quickControls, classicTheme.host), contains('Pull down from the top'));
+      expect(hintFor(HostChange.quickControls, themeById('apex').host), contains('Pull down from the top'));
       expect(themeById('apex').host.changesFrom(classicTheme.host), isNot(contains(HostChange.quickControls)));
     });
 
