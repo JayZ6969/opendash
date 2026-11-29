@@ -1,5 +1,9 @@
 import '../models/wifi_name.dart';
 
+final _mac = RegExp(r'\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b');
+final _ipv4 = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b');
+final _ipv6 = RegExp(r'[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?');
+
 /// What a log line may say about the rider's network and whereabouts. A
 /// log is pulled and passed on, so nothing in it may single out a person, a
 /// household or a place. `ScooterSurvey.shown` is the rule for values
@@ -53,4 +57,18 @@ abstract final class LogPrivacy {
     final minute = int.parse(m.group(3)!) ~/ 15 * 15;
     return '${m.group(1)} ${m.group(2)}:${minute.toString().padLeft(2, '0')}';
   }
+
+  /// Text from Android or the network layer, with every address taken out:
+  /// an exception names the head unit's own address as readily as the
+  /// server's. `LogText.addresses` in Kotlin is the same rule.
+  static String addresses(String text) => text
+      .replaceAll(_mac, '<mac>')
+      .replaceAll(_ipv4, '<address>')
+      .replaceAllMapped(_ipv6, (m) {
+        final s = m[0]!;
+        return s.contains('::') || ':'.allMatches(s).length >= 3 ? '<address>' : s;
+      });
+
+  /// An error for the log: its type and its message, without addresses.
+  static String error(Object e) => '${e.runtimeType}: ${addresses('$e')}';
 }
