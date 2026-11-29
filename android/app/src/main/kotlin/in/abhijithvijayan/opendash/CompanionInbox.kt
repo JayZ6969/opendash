@@ -11,6 +11,7 @@ import java.io.File
 object CompanionInbox {
     private const val RELEASE = "opendash-release.json"
     private const val MAX_RELEASE_BYTES = 64 * 1024
+    private const val MAX_THEME_BYTES = 1024
 
     private fun root(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, "companion") }
 
@@ -36,6 +37,21 @@ object CompanionInbox {
 
     fun usagePendingClear(context: Context): Boolean = try {
         usagePendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun themePendingFile(context: Context): File? = root(context)?.let { File(it, "theme-pending.json") }
+
+    /// The theme the rider picked in the companion app; read once, then cleared.
+    fun themePending(context: Context): String? = try {
+        themePendingFile(context)?.takeIf { it.isFile && it.length() <= MAX_THEME_BYTES }?.readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    fun themePendingClear(context: Context): Boolean = try {
+        themePendingFile(context)?.let { !it.exists() || it.delete() } ?: false
     } catch (_: Exception) {
         false
     }

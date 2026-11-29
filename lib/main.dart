@@ -60,6 +60,7 @@ import 'state/media_state.dart';
 import 'state/overlay_state.dart';
 import 'state/theme_state.dart';
 import 'state/active_theme.dart';
+import 'state/theme_handoff.dart';
 import 'state/theme_offer.dart';
 import 'state/whats_new.dart';
 import 'state/control_panel.dart';
@@ -639,6 +640,8 @@ class _Root extends ConsumerWidget {
     // Its own update check, and what the companion phone app sends, run from
     // start-up, not from the first screen that shows the bell.
     ref.listen(otaProvider, (_, _) {});
+    // The theme picked in the companion app at install, kept once.
+    ref.listen(themeHandoffProvider, (_, _) {});
     // A widget subscription keeps the alert list recomputing as the vehicle
     // changes. Without it the provider rebuilds lazily inside the next
     // build, and the cycle notifier's listener would then set state

@@ -13,6 +13,7 @@ import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 import 'access_state.dart';
+import 'active_theme.dart';
 import 'apps_state.dart';
 import 'firmware_state.dart';
 import 'passcode_gate.dart';
@@ -281,6 +282,8 @@ class OtaNotifier extends Notifier<OtaData> {
     // The companion sends the install's first ping only while this says
     // it has not been counted: said again the moment it has.
     ref.listen(usageCountedProvider, (_, _) => _publish());
+    // The theme in use, which the companion shows as chosen.
+    ref.listen(storedThemeIdProvider, (_, _) => _publish());
     ref.listen(
       vehicleProvider.select(
         (v) => (v.vehicleType, v.moveOsVersion, v.hhmisBacked),
