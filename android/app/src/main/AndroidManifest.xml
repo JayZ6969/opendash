@@ -140,6 +140,9 @@
         <package android:name="com.duckduckgo.mobile.android" />
         <package android:name="app.organicmaps.web" />
         <package android:name="org.schabi.newpipe" />
+        <package android:name="com.brave.browser" />
+        <package android:name="org.breezyweather" />
+        <package android:name="org.localsend.localsend_app" />
         <package android:name="me.zhanghai.android.files" />
         <package android:name="com.termux" />
         <!-- OTA Shield: its status service is bound by name (Android 11+). -->
