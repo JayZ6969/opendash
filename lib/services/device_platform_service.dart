@@ -291,6 +291,14 @@ class DevicePlatformService implements PlatformService {
       _invoke<bool>('companionUsagePendingClear');
 
   @override
+  Future<String?> companionThemePending() =>
+      _invoke<String>('companionThemePending');
+
+  @override
+  Future<void> companionThemePendingClear() =>
+      _invoke<bool>('companionThemePendingClear');
+
+  @override
   Map<String, String> deviceInfo() {
     final known = _device;
     if (known != null) return known;

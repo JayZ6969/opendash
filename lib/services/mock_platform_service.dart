@@ -463,6 +463,8 @@ class MockPlatformService implements PlatformService {
   int incomingCleared = 0;
   String? usagePending;
   int usagePendingCleared = 0;
+  String? themePending;
+  int themePendingCleared = 0;
 
   @override
   Future<void> companionPublish(String json) async => published.add(json);
@@ -490,5 +492,14 @@ class MockPlatformService implements PlatformService {
   Future<void> companionUsagePendingClear() async {
     usagePendingCleared++;
     usagePending = null;
+  }
+
+  @override
+  Future<String?> companionThemePending() async => themePending;
+
+  @override
+  Future<void> companionThemePendingClear() async {
+    themePendingCleared++;
+    themePending = null;
   }
 }

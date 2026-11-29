@@ -188,6 +188,11 @@ abstract class PlatformService {
 
   /// Removes a usage ping after either app has received an accepted response.
   Future<void> companionUsagePendingClear();
+
+  /// The theme the rider picked in the companion app, as it left it.
+  Future<String?> companionThemePending();
+
+  Future<void> companionThemePendingClear();
 }
 
 /// Runs a platform call and logs `platform.call` with its outcome. The
