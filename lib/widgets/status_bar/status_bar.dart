@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../constants.dart';
 import '../../models/battery_health.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
@@ -179,12 +178,8 @@ class StatusBar extends ConsumerWidget {
             child: telltalesHere
                 ? const Center(child: RepaintBoundary(child: TelltaleStrip()))
                 : Center(
-              child: GestureDetector(
+              child: ClockGestures(
                 key: const ValueKey('status-clock'),
-                behavior: HitTestBehavior.opaque,
-                // Triple-tap drops a `user.bookmark` into the analytics log.
-                onTap: ref.read(bookmarkProvider.notifier).tap,
-                onLongPress: () => ref.read(toastProvider.notifier).show('$appName v$appVersion'),
                 child: SizedBox(
                   height: height,
                   child: Center(

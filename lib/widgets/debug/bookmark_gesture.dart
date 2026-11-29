@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/toast_state.dart';
 
@@ -39,4 +41,19 @@ class BookmarkNotifier extends Notifier<int> {
     logEvent('user', 'bookmark', {'seq': state, 'note': null});
     ref.read(toastProvider.notifier).show('Bookmark $state saved', duration: toastFor);
   }
+}
+
+/// The clock's two hidden gestures, on whichever clock a theme shows: a
+/// triple tap drops a bookmark into the log, a long press says the version.
+class ClockGestures extends ConsumerWidget {
+  const ClockGestures({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: ref.read(bookmarkProvider.notifier).tap,
+        onLongPress: () => ref.read(toastProvider.notifier).show('$appName v$appVersion'),
+        child: child,
+      );
 }

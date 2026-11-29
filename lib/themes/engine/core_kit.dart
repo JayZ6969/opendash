@@ -16,6 +16,7 @@ import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/resume_projection_chip.dart';
 import '../../widgets/controls/trunk_button.dart';
+import '../../widgets/debug/bookmark_gesture.dart';
 import '../../widgets/gauges/power_bar.dart';
 import '../../widgets/gauges/speed_dial.dart';
 import '../../widgets/indicators/mode_ladder.dart';
@@ -83,7 +84,8 @@ class CoreKit implements ClusterKit {
   @override
   Widget range(Widget Function(BuildContext, RangeView) builder) => _read('range', rangeViewProvider, builder);
   @override
-  Widget clock(Widget Function(BuildContext, String) builder) => _read('clock', vehicleProvider.select((v) => v.time), builder);
+  Widget clock(Widget Function(BuildContext, String) builder) =>
+      ClockGestures(child: _read('clock', vehicleProvider.select((v) => v.time), builder));
   @override
   Widget ride(Widget Function(BuildContext, RideView) builder) => _read('ride', rideViewProvider, builder);
   @override

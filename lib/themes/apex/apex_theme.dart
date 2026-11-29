@@ -162,7 +162,20 @@ abstract final class ApexLayout {
   static const cardHeight = 100.0;
   static const rowTop = 648.0;
   static const rowHeight = 96.0;
+
+  /// The time, in the same place over every page of the right column, on
+  /// the ride and on the charger: the status strip's middle is the
+  /// tell-tales'.
+  static const clockTop = panelTop + 12;
+  static const clockRight = 1280 - right - rightWidth + 16;
 }
+
+/// The time over the right column's pages; it does not turn with them.
+Widget apexClock(ClusterKit kit) => Positioned(
+      top: ApexLayout.clockTop,
+      right: ApexLayout.clockRight,
+      child: kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(28, kit.palette.bone, spacing: 1))),
+    );
 
 class _ApexCluster extends StatelessWidget {
   const _ApexCluster(this.kit);
@@ -214,6 +227,7 @@ class _ApexCluster extends StatelessWidget {
           height: ApexLayout.panelHeight,
           child: apexRidePages(kit),
         ),
+        apexClock(kit),
         // Over the battery panel while open, as Apex's picker was.
         Positioned(
           left: ApexLayout.right,

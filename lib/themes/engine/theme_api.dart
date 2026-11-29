@@ -478,6 +478,9 @@ abstract class ClusterKit {
   Widget mode(Widget Function(BuildContext, ModeView) builder);
   Widget battery(Widget Function(BuildContext, BatteryView) builder);
   Widget range(Widget Function(BuildContext, RangeView) builder);
+  /// The time, `--:--` until the clock is trusted. Carries the clock's
+  /// gestures, as the status strip's does: a triple tap bookmarks the log,
+  /// a long press says the version.
   Widget clock(Widget Function(BuildContext, String) builder);
   Widget ride(Widget Function(BuildContext, RideView) builder);
   Widget nav(Widget Function(BuildContext, NavView) builder);

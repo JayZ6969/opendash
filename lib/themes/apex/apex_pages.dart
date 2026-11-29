@@ -44,7 +44,7 @@ Widget apexChargePages(ClusterKit kit) {
   );
 }
 
-/// Battery and range, the ten segments, the time.
+/// Battery and range, the ten segments.
 class _BatteryPage extends StatelessWidget {
   const _BatteryPage(this.kit);
   final ClusterKit kit;
@@ -79,28 +79,19 @@ class _BatteryPage extends StatelessWidget {
             );
           }),
           const Spacer(),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: kit.range((context, r) => FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.bottomLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(r.value == null ? '—' : '${r.value}',
-                            key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx ? p.ash : p.bone))),
-                        const SizedBox(width: 8),
-                        Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
-                      ],
-                    ))),
-              ),
-              const SizedBox(width: 8),
-              kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(36, p.bone, spacing: 1))),
-            ],
-          ),
+          kit.range((context, r) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(r.value == null ? '—' : '${r.value}',
+                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx ? p.ash : p.bone))),
+                  const SizedBox(width: 8),
+                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
+                ],
+              ))),
         ],
       ),
     );
@@ -228,8 +219,9 @@ class _TodayPage extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 ApexPageTitle('TODAY', color: ApexTheme.brandIn(p)),
-                const Spacer(),
+                // The top right is the clock's.
                 if (t.efficiency != null) ...[
+                  const SizedBox(width: 16),
                   Text(t.efficiency!, key: const ValueKey('apex-today-efficiency'), style: ApexType.style(28, p.bone)),
                   const SizedBox(width: 4),
                   Text(t.efficiencyUnit, style: ApexType.style(20, p.ash, spacing: 1)),

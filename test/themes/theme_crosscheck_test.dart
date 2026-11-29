@@ -4,7 +4,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/widgets/debug/bookmark_gesture.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
@@ -142,6 +144,69 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('mode-badge')));
       await settle(tester);
       expect(c.read(modePickerOpenProvider), isTrue);
+    });
+  });
+
+  clockTests();
+}
+
+/// C: Apex showed the time on one dash page only (its tell-tales take the
+/// strip's clock place) and none while charging, and the clock's bookmark
+/// and version gestures, which a log review leans on, were Classic's only.
+void clockTests() {
+  group('a clock on every Apex page, with the clock gestures', () {
+    Future<void> expectClock(WidgetTester tester, ProviderContainer c, String where) async {
+      expect(find.byKey(const ValueKey('apex-clock')).hitTestable(), findsOneWidget, reason: where);
+      expect(text('apex-clock'), c.read(vehicleProvider).time, reason: where);
+    }
+
+    testWidgets('on each dash page, in the same place', (tester) async {
+      final c = await boot(tester, apex);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+      await settle(tester);
+      Rect? at;
+      for (final i in [0, 1, 2]) {
+        await tester.tap(find.byKey(ValueKey('apex-panel-dot-$i')));
+        await settle(tester);
+        await expectClock(tester, c, 'page $i');
+        final r = tester.getRect(find.byKey(const ValueKey('apex-clock')));
+        expect(r, at ?? r, reason: 'page $i');
+        at = r;
+      }
+    });
+
+    testWidgets('on each charging page', (tester) async {
+      final c = await boot(tester, apex);
+      c.read(vehicleProvider.notifier).setCharging(true);
+      await settle(tester);
+      for (final i in [0, 1, 2]) {
+        await tester.tap(find.byKey(ValueKey('apex-charge-panel-dot-$i')));
+        await settle(tester);
+        await expectClock(tester, c, 'charging page $i');
+      }
+    });
+
+    testWidgets('a triple tap bookmarks the log and a long press says the version', (tester) async {
+      final c = await boot(tester, apex);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const ValueKey('apex-clock')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(c.read(bookmarkProvider), 1);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.longPress(find.byKey(const ValueKey('apex-clock')));
+      await tester.pump();
+      expect(c.read(toastProvider)?.message, '$appName v$appVersion');
+    });
+
+    testWidgets("Classic's strip clock keeps both", (tester) async {
+      final c = await boot(tester, classic);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const ValueKey('status-clock')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(c.read(bookmarkProvider), 1);
     });
   });
 }
