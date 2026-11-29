@@ -1,7 +1,8 @@
-// Classic's edge panel with the quick shade's cards and brightness
-// (`HostChoices.shade` with `QuickControlsPull.rightEdge`): at a stop a
-// column of Wi-Fi, Bluetooth and Updates and a brightness slider with AUTO
-// beside the round keys; on the move the panel as it was.
+// The edge panel with the quick shade's cards and brightness
+// (`HostChoices.shade` with `QuickControlsPull.rightEdge`, Classic's until
+// its quick controls moved to the top; run on a test-only theme): at a stop
+// a column of Wi-Fi, Bluetooth and Updates and a brightness slider with
+// AUTO beside the round keys; on the move the panel as it was.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,9 +22,9 @@ import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/themes/registry.dart';
 
 import '../conformance/support.dart';
+import 'host_test_themes.dart';
 
 class _HeldLockout extends RidingLockout {
   @override
@@ -36,7 +37,7 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool holdLockout = false, M
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(overrides: [
-    chosenSkinProvider.overrideWithValue(classicTheme),
+    chosenSkinProvider.overrideWithValue(const RightEdgeTheme()),
     if (holdLockout) ridingLockoutProvider.overrideWith(_HeldLockout.new),
     if (platform != null) platformServiceProvider.overrideWithValue(platform),
   ], child: const OpenDashApp()));

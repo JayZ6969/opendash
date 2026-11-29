@@ -15,6 +15,7 @@ const speedKey = {
   'apex': 'apex-hero',
   'test-bottom-strip': 'speed-numeral',
   'test-top-right-pull': 'speed-numeral',
+  'test-right-edge': 'speed-numeral',
 };
 
 void main() {

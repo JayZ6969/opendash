@@ -169,8 +169,9 @@ Future<void> main() async {
     }());
   }
   await PrefsService.init();
+  final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
-  ThemeOffer.decideSeen();
+  ThemeOffer.decideSeen(firstStart: firstStart);
   registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
@@ -736,6 +737,11 @@ class _Root extends ConsumerWidget {
               screen == ScreenState.ready ||
               screen == ScreenState.riding)
             const RepaintBoundary(child: ControlPanel(charging: false)),
+          // Over the quick controls: an open shade never covers a tell-tale.
+          if (screen == ScreenState.parked ||
+              screen == ScreenState.ready ||
+              screen == ScreenState.riding)
+            const HostTelltales(),
           if (optional) ...[
             // Core's pages, in the active theme's SettingsStyle.
             const SettingsLookScope(child: SettingsScreen()),

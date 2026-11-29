@@ -39,11 +39,15 @@ import 'control_panel.dart';
 /// beam, a brightness step) under the status strip and above the middle of
 /// the screen. Nothing is built while it is shut.
 class QuickShade extends ConsumerWidget {
-  const QuickShade({super.key, required this.open, required this.shift, required this.keys, required this.style, required this.onClose});
+  const QuickShade({super.key, required this.open, required this.shift, this.band = 0, required this.keys, required this.style, required this.onClose});
   final bool open;
 
   /// How far an alert banner reaches below the strip: the shade drops under it.
   final double shift;
+
+  /// The tell-tale row under the strip (`telltaleBandProvider`): the
+  /// shade's surface reaches up behind it, its content starts below it.
+  final double band;
   final List<QuickKey> keys;
   final ShadeStyle style;
   final VoidCallback onClose;
@@ -74,11 +78,12 @@ class QuickShade extends ConsumerWidget {
     final compact = shift > 0;
     final size = compact ? DashTouch.min : keyHeight;
     final column = riding && compact;
-    final height = column
-        ? keys.length * size + (keys.length - 1) * stripPadding + 2 * stripPadding
-        : riding
-            ? size + 2 * stripPadding
-            : fullHeight;
+    final height = band +
+        (column
+            ? keys.length * size + (keys.length - 1) * stripPadding + 2 * stripPadding
+            : riding
+                ? size + 2 * stripPadding
+                : fullHeight);
     final (double? left, double right, double? width) = column
         ? (null, columnRight, keyWidth + 2 * stripPadding)
         : riding
@@ -129,8 +134,8 @@ class QuickShade extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onVerticalDragEnd: closeOnSwipeUp,
         child: riding
-            ? _Strip(keys: keys, size: size, style: style, palette: p, column: column)
-            : _Full(keys: keys, style: style, onClose: onClose),
+            ? _Strip(keys: keys, size: size, band: band, style: style, palette: p, column: column)
+            : _Full(keys: keys, band: band, style: style, onClose: onClose),
       ),
     );
   }
@@ -146,9 +151,10 @@ BoxDecoration _surface(DashTheme p, Color accent) => BoxDecoration(
 
 /// On the move: the keys the ride allows, nothing that waits for a stop.
 class _Strip extends StatelessWidget {
-  const _Strip({required this.keys, required this.size, required this.style, required this.palette, required this.column});
+  const _Strip({required this.keys, required this.size, required this.band, required this.style, required this.palette, required this.column});
   final List<QuickKey> keys;
   final double size;
+  final double band;
   final ShadeStyle style;
   final DashTheme palette;
   final bool column;
@@ -163,7 +169,7 @@ class _Strip extends StatelessWidget {
     if (column) {
       return Container(
         key: const ValueKey('quick-shade-strip'),
-        padding: const EdgeInsets.all(QuickShade.stripPadding),
+        padding: const EdgeInsets.all(QuickShade.stripPadding).add(EdgeInsets.only(top: band)),
         decoration: decoration,
         child: Column(
           children: [
@@ -177,7 +183,7 @@ class _Strip extends StatelessWidget {
     }
     return Container(
       key: const ValueKey('quick-shade-strip'),
-      padding: const EdgeInsets.symmetric(horizontal: QuickShade.stripPadding),
+      padding: EdgeInsets.fromLTRB(QuickShade.stripPadding, band, QuickShade.stripPadding, 0),
       decoration: decoration,
       child: Row(
         children: [
@@ -196,8 +202,9 @@ class _Strip extends StatelessWidget {
 
 /// At a stop.
 class _Full extends ConsumerWidget {
-  const _Full({required this.keys, required this.style, required this.onClose});
+  const _Full({required this.keys, required this.band, required this.style, required this.onClose});
   final List<QuickKey> keys;
+  final double band;
   final ShadeStyle style;
   final VoidCallback onClose;
 
@@ -218,7 +225,7 @@ class _Full extends ConsumerWidget {
 
     return Container(
       key: const ValueKey('quick-shade'),
-      padding: const EdgeInsets.fromLTRB(QuickShade.side, QuickShade.gap, QuickShade.side, 0),
+      padding: EdgeInsets.fromLTRB(QuickShade.side, band + QuickShade.gap, QuickShade.side, 0),
       decoration: _surface(p, accent),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

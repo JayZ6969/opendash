@@ -45,8 +45,9 @@ void main() {
   Future<void> prefs(Map<String, Object> v) async {
     SharedPreferences.setMockInitialValues(v);
     await PrefsService.init();
+    final first = WhatsNew.firstStart();
     WhatsNew.decideSeen();
-    ThemeOffer.decideSeen();
+    ThemeOffer.decideSeen(firstStart: first);
   }
 
   setUp(AnalyticsLogger.instance.resetForTest);

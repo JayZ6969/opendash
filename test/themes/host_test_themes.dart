@@ -104,4 +104,23 @@ class TopRightPullTheme extends DashSkin {
   Widget buildCluster(ClusterKit kit) => classicTheme.buildCluster(kit);
 }
 
-const hostTestThemes = <DashSkin>[BottomStripTheme(), TopRightPullTheme()];
+/// Classic's cluster with the right edge's panel and, at a stop, the quick
+/// shade's column beside its keys: Classic's own quick controls until they
+/// moved to the top, kept as an option for a theme to come.
+class RightEdgeTheme extends DashSkin {
+  const RightEdgeTheme();
+  @override
+  String get id => 'test-right-edge';
+  @override
+  String get name => 'Right edge';
+  @override
+  List<PaletteSpec> get palettes => classicTheme.palettes;
+  @override
+  List<ProtectedRegion> get protectedRegions => const [];
+  @override
+  HostChoices get host => const HostChoices(shade: ShadeStyle());
+  @override
+  Widget buildCluster(ClusterKit kit) => classicTheme.buildCluster(kit);
+}
+
+const hostTestThemes = <DashSkin>[BottomStripTheme(), TopRightPullTheme(), RightEdgeTheme()];

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +8,11 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/constants.dart';
+import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
@@ -32,32 +38,129 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async 
 final card = find.byKey(const ValueKey('theme-offer-card'));
 
 void main() {
+  /// As at start (`main.dart`).
+  void decide() {
+    final first = WhatsNew.firstStart();
+    WhatsNew.decideSeen();
+    ThemeOffer.decideSeen(firstStart: first);
+  }
+
   Future<void> prefs(Map<String, Object> v) async {
     SharedPreferences.setMockInitialValues(v);
     await PrefsService.init();
-    ThemeOffer.decideSeen();
+    decide();
   }
 
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  test('every install, fresh or updated, knows only Classic: a fresh one meets Apex too', () async {
+  test('every install, fresh or updated, knows only Classic and keeps it: a fresh one meets Apex too', () async {
     await prefs({PrefsKeys.usagePingCounted: true});
     expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
+    expect(ThemeChoice.load().theme, 'classic');
     await prefs({});
     expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
+    expect(ThemeChoice.load().theme, 'classic');
   });
 
-  testWidgets('a fresh install gets the card at its first calm stop, after setup', (tester) async {
+  testWidgets('a fresh install starts on Classic and gets the card at its first calm stop, after setup; nothing moved for it', (tester) async {
     await prefs({});
+    expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
     final c = await boot(tester);
     await tester.pump(const Duration(seconds: 1));
+    expect(c.read(storedThemeIdProvider), 'classic');
     expect(c.read(themeOfferProvider), 'apex');
     expect(card, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('theme-offer-not-now')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('theme-guide')), findsNothing);
+    // Decided once: the next start is not a first one, and changes nothing.
+    expect(WhatsNew.firstStart(), isFalse);
+    decide();
+    expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
+  });
+
+  testWidgets('an updated install on Apex stays on Apex and is told nothing moved', (tester) async {
+    await prefs({
+      PrefsKeys.usagePingCounted: true,
+      PrefsKeys.themeSeen: 'classic,apex',
+      PrefsKeys.whatsNewSeen: appVersion,
+      PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById('apex')).toJson()),
+    });
+    final c = await boot(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(storedThemeIdProvider), 'apex');
+    expect(find.byKey(const ValueKey('theme-guide')), findsNothing);
+  });
+
+  group("Classic's quick controls moved to the top", () {
+    final guide = find.byKey(const ValueKey('theme-guide'));
+
+    testWidgets('an updated Classic rider is told once, after the notes, at a calm stop on the dash', (tester) async {
+      await prefs({PrefsKeys.usagePingCounted: true});
+      expect(PrefsService.getString(PrefsKeys.themeMoved, ''), 'classic');
+      final c = await boot(tester);
+      await tester.pump(const Duration(seconds: 1));
+      // The update's notes first; closing them answers the theme card.
+      expect(find.byKey(const ValueKey('whats-new-card')), findsOneWidget);
+      expect(guide, findsNothing);
+      c.read(whatsNewPendingProvider.notifier).dismiss();
+      await tester.pump(const Duration(seconds: 1));
+      expect(card, findsNothing);
+      expect(guide, findsOneWidget);
+      expect(find.textContaining('pull down from the top'), findsOneWidget);
+      expect(c.read(storedThemeIdProvider), 'classic');
+
+      // Not on the move, not over the lock screen; back at the next stop.
+      c.read(vehicleProvider.notifier)
+        ..setSideStand(false)
+        ..setSpeed(20);
+      await tester.pump(const Duration(seconds: 1));
+      expect(guide, findsNothing);
+      c.read(vehicleProvider.notifier).setSpeed(0);
+      await tester.pump(const Duration(seconds: 3));
+      expect(guide, findsOneWidget);
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 6));
+      expect(guide, findsNothing);
+      c.read(vehicleProvider.notifier).setLocked(false);
+      await tester.pump(const Duration(seconds: 6));
+      expect(guide, findsOneWidget);
+      // Not over Settings.
+      c.read(settingsScreenOpenProvider.notifier).open();
+      await tester.pump(const Duration(seconds: 1));
+      expect(guide, findsNothing);
+      c.read(settingsScreenOpenProvider.notifier).close();
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
+      await tester.pump();
+      expect(guide, findsNothing);
+      expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
+      expect(AnalyticsLogger.instance.recent('theme', 'guide').last['data'], {'theme': 'classic', 'changes': ['quickControls'], 'moved': true});
+      // Told once: the next start says nothing.
+      decide();
+      expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
+    });
+
+    testWidgets('kept Apex from the card instead: nothing about Classic', (tester) async {
+      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
+      final c = await boot(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(card, findsOneWidget);
+      expect(guide, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('theme-offer-try')));
+      await tester.pump();
+      c.read(themeTrialProvider.notifier).keep();
+      await tester.pump();
+      c.read(themeGuideProvider.notifier).close();
+      await tester.pump(const Duration(seconds: 1));
+      expect(guide, findsNothing);
+    });
   });
 
   testWidgets('not on the lock screen, not on the move; at a stop once, and Not now is final', (tester) async {
-    await prefs({PrefsKeys.usagePingCounted: true});
+    await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester, unlock: false);
     expect(card, findsNothing);
     c.read(vehicleProvider.notifier)
@@ -85,7 +188,7 @@ void main() {
   });
 
   testWidgets('only on the dash: not over Settings', (tester) async {
-    await prefs({PrefsKeys.usagePingCounted: true});
+    await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester);
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump(const Duration(seconds: 1));
@@ -96,7 +199,7 @@ void main() {
   });
 
   testWidgets('Try it starts the trial; nothing stored yet', (tester) async {
-    await prefs({PrefsKeys.usagePingCounted: true});
+    await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester);
     await tester.tap(find.byKey(const ValueKey('theme-offer-try')));
     await tester.pump();
@@ -105,22 +208,22 @@ void main() {
   });
 
   testWidgets('after Keep, the guide lists exactly what moved, and Got it closes it', (tester) async {
-    await prefs({PrefsKeys.themeSeen: 'classic,apex'});
+    await prefs({PrefsKeys.themeSeen: 'classic,apex', PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester);
     c.read(themeTrialProvider.notifier).start('apex', source: 'test');
     c.read(themeTrialProvider.notifier).keep();
     await tester.pump();
     final guide = c.read(themeGuideProvider)!;
     final apex = themeById('apex').host;
-    expect(guide.hints, [for (final ch in apex.changesFrom(const HostChoices())) hintFor(ch, apex)]);
-    expect(guide.hints, hasLength(3));
+    expect(guide.hints, [for (final ch in apex.changesFrom(classicTheme.host)) hintFor(ch, apex)]);
+    expect(guide.hints, hasLength(2));
     expect(find.byKey(const ValueKey('theme-guide')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
     await tester.pump();
     expect(c.read(themeGuideProvider), isNull);
     expect(AnalyticsLogger.instance.recent('theme', 'guide').single['data'], {
       'theme': 'apex',
-      'changes': ['quickControls', 'appsEntry', 'nav'],
+      'changes': ['appsEntry', 'nav'],
       'replay': false,
     });
   });
