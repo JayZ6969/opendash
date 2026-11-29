@@ -6,7 +6,7 @@
  "moveosVersion": "5.0.0",
  "version": "5.0.2",
  "package": "com.android.hmiserverapp",
- "checked": false,
+ "checked": true,
  "fallbackFor": "5.",
  "commands": [
   "BOOL_BLE_PAIR_STAT",

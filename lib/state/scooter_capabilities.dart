@@ -57,9 +57,10 @@ class ScooterCapabilities {
 
   /// Whether to set each paired phone's profile priority when Bluetooth is
   /// switched off and on, as the stock 4.6.14 dashboard does. The stock
-  /// 5.0.2 dashboard makes no such call anywhere, so only software OpenDash
-  /// has been ridden on gets it.
-  bool get setsBluetoothPriorities => software == null || software!.checked;
+  /// 5.0.2 dashboard makes no such call anywhere, so MoveOS 5 and later do
+  /// not get it. (It used to follow the "checked" flag, which stopped
+  /// meaning MoveOS 4 when 5.0.2 and later builds were trusted.)
+  bool get setsBluetoothPriorities => StockProfile.of(software) is! MoveOs5Profile;
 
   @override
   bool operator ==(Object other) =>

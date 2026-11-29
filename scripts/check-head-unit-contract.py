@@ -22,7 +22,8 @@ Exit 0: OpenDash has every name and call it needs. 1: something it needs is
 missing or moved. 2: the inputs could not be read. Nothing is written
 unless --record or --emit-kotlin is given, and nothing is run on the scooter.
 
-A fixture is "checked" when OpenDash has been ridden on that exact build:
+A fixture is "checked" when OpenDash has been ridden on that exact build (by
+the owner, or by riders in numbers the usage export shows):
 the flag is set by hand in the JSON, never by this script. On a build that
 is not checked the app asks the rider before it sends anything.
 
