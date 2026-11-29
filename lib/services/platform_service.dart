@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'analytics_logger.dart';
 
@@ -96,12 +97,14 @@ abstract class PlatformService {
     String asset = '',
   });
 
-  /// The newest release of a GitHub project and the APK in it that
-  /// [downloadFile] would fetch; null when there is none or GitHub cannot be
-  /// reached. Downloads nothing.
-  Future<({String version, String asset})?> latestRelease(
+  /// The newest [count] releases of a project, newest first, with the APK
+  /// in each that [downloadFile] would fetch for [asset]; null when GitHub
+  /// cannot be reached. Which one is offered is the catalog's to say
+  /// (`CatalogApp.offered`). Downloads nothing.
+  Future<List<Release>?> appReleases(
     String url, {
     String asset = '',
+    int count = 15,
   });
 
   /// What a downloaded APK, or an installed app, is: the facts an update is

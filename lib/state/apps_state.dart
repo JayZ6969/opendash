@@ -221,15 +221,22 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// the rider is told so, instead of a spinner that never ends.
   static const releaseAnswerWithin = Duration(seconds: 25);
 
-  /// The newest release of [app] that carries its APK, or null when GitHub
-  /// does not answer in time.
+  /// The newest release of [app] on its channel that carries its APK, or
+  /// null when there is none or GitHub does not answer in time.
   Future<({String version, String asset})?> _newest(
     CatalogApp app,
     String asset,
-  ) => ref
-      .read(platformServiceProvider)
-      .latestRelease(app.releaseUrl, asset: asset)
-      .timeout(releaseAnswerWithin, onTimeout: () => null);
+  ) async {
+    final listed = await ref
+        .read(platformServiceProvider)
+        .appReleases(app.releaseUrl, asset: asset, count: app.releasesToSearch)
+        .timeout(releaseAnswerWithin, onTimeout: () => null);
+    if (listed == null) return null;
+    final r = app.offered(listed);
+    final passed = r == null ? listed.length : listed.indexOf(r);
+    if (passed > 0) logEvent('apps', 'release_pick', {'id': app.id, 'picked': r?.version, 'passed_over': passed});
+    return r == null ? null : (version: r.version, asset: r.asset!);
+  }
 
   int? _networkLoggedAtMicros;
 
@@ -296,7 +303,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         final newer =
             latest != null &&
             installed != null &&
-            !sameVersion(latest.version, installed.versionName) &&
+            isNewer(latest.version, installed.versionName) &&
             _installedTag(app.id) != latest.version;
         logEvent('apps', 'update_check', {
           'id': app.id,
@@ -334,25 +341,31 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// and a tag may carry more than the name does (`2026.11.11-39-android`).
   static bool sameVersion(String tag, String versionName) {
     if (versionName.isEmpty) return false;
-    final t = _versionParts(tag.replaceFirst(RegExp(r'^[vV]\.?'), ''));
-    final n = _versionParts(versionName);
+    final t = versionParts(tag);
+    final n = versionParts(versionName);
     return t.numbers == n.numbers && t.pre == n.pre;
   }
 
-  /// The numbers a version starts with, and its pre-release label if it has
-  /// one. Any other label is the name of a build, not a version: Organic
-  /// Maps tags `2026.11.11-39-android` and calls the app
-  /// `2026.11.11-39-Web`, which was once offered as an update to itself. A pre-release label does count: an installed 4.0.0-beta2 is
-  /// not the 4.0.0 release.
-  static ({String numbers, String pre}) _versionParts(String v) {
-    final numbers = RegExp(r'^[0-9]+(?:[.\-][0-9]+)*').stringMatch(v) ?? '';
-    final pre =
-        RegExp(
-          r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*',
-          caseSensitive: false,
-        ).stringMatch(v.substring(numbers.length)) ??
-        '';
-    return (numbers: numbers, pre: pre.toLowerCase());
+  /// Whether the release tagged [tag] is newer than the installed
+  /// [versionName]. An older one is never an update: Android refuses the
+  /// downgrade, and a rider on a beta (Android Auto 4.1.0-beta2, installed
+  /// before pre-releases were left out) would be offered the older stable
+  /// release at every check. A version that does not start with numbers is
+  /// compared only for being different, as before.
+  static bool isNewer(String tag, String versionName) {
+    if (sameVersion(tag, versionName)) return false;
+    final t = versionParts(tag);
+    final n = versionParts(versionName);
+    if (t.numbers.isEmpty || n.numbers.isEmpty) return true;
+    final a = t.numbers.split(RegExp(r'[.\-]')).map(int.parse).toList();
+    final b = n.numbers.split(RegExp(r'[.\-]')).map(int.parse).toList();
+    for (var i = 0; i < a.length || i < b.length; i++) {
+      final x = i < a.length ? a[i] : 0;
+      final y = i < b.length ? b[i] : 0;
+      if (x != y) return x > y;
+    }
+    // The same numbers: the release is newer than a pre-release of it.
+    return t.pre.isEmpty && n.pre.isNotEmpty;
   }
 
   /// The version [update] would fetch for [id], for the Apps screen.
@@ -602,7 +615,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
       final asset = app.assetFor(await _abis());
       final latest = await tracedPlatformCall(
-        'latestRelease',
+        'appReleases',
         () => _newest(app, asset),
         args: app.releaseUrl,
         ok: (r) => r != null,

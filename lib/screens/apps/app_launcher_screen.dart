@@ -338,7 +338,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
         child: AnimatedContainer(
           key: widget.focused ? ValueKey('app-focus-${app.id}') : null,
           duration: DashMotion.fast,
-          width: 220,
+          // Six to a row, two rows: twelve tiles fit above the bottom of the
+          // screen (at 220 wide, five to a row, an eleventh fell off it).
+          width: 180,
           height: 260,
           decoration: BoxDecoration(
             color: theme.inkLift,

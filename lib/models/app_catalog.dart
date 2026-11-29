@@ -38,7 +38,39 @@ class CatalogApp {
     this.abiAssets = const {},
     this.shortName = '',
     this.hiddenUnlessInstalled = false,
+    this.previews = false,
+    this.releaseTitle = '',
+    this.releasesToSearch = 15,
   }) : usableWhileRiding = usableWhileRiding || projection;
+
+  /// The project publishes nothing but pre-releases (DiPlay's "public
+  /// preview"), so one is what it offers. Everywhere else a pre-release is
+  /// never installed: not one GitHub flags, and not one whose tag says so
+  /// (`v.4.10-beta2`, which Headunit Revived does not flag).
+  final bool previews;
+
+  /// A pattern the release title must match, for a project whose channels
+  /// share one release list and one signing key and differ only in name:
+  /// Brave's `Release v1.100.59`, among its `Nightly` and `Beta` builds
+  /// (a different package each, so the wrong one is refused only after the
+  /// download).
+  final String releaseTitle;
+
+  /// How many recent releases are looked through: Brave publishes about
+  /// five nightly and beta builds a day and a release every few days.
+  final int releasesToSearch;
+
+  /// The newest of [releases] (newest first) that this app is installed
+  /// from: on its channel and carrying its APK.
+  Release? offered(List<Release> releases) {
+    for (final r in releases) {
+      if (r.asset == null) continue;
+      if (releaseTitle.isNotEmpty && !RegExp(releaseTitle).hasMatch(r.title)) continue;
+      if (!previews && (r.prerelease || versionParts(r.version).pre.isNotEmpty)) continue;
+      return r;
+    }
+    return null;
+  }
 
   /// Not offered: left off Apps (and, for OTA Shield, Settings → Updates)
   /// unless it is already on the head unit or on its way, so a rider who
@@ -136,6 +168,31 @@ class CatalogApp {
   bool get pinned => signer.length == 64;
 }
 
+class Release {
+  const Release({required this.version, required this.title, required this.prerelease, this.asset});
+
+  /// The tag without its `v` / `v.`.
+  final String version;
+  final String title;
+  final bool prerelease;
+
+  /// The APK this app would be downloaded as; null when the release has none.
+  final String? asset;
+}
+
+/// The numbers a version starts with, and its pre-release label if it has
+/// one. Any other label is the name of a build, not a version: Organic
+/// Maps tags `2026.11.11-39-android` and calls the app `2026.11.11-39-Web`,
+/// which was once offered as an update to itself. A pre-release label does
+/// count: an installed 4.0.0-beta2 is not the 4.0.0 release.
+({String numbers, String pre}) versionParts(String v) {
+  v = v.replaceFirst(RegExp(r'^[vV]\.?'), '');
+  final numbers = RegExp(r'^[0-9]+(?:[.\-][0-9]+)*').stringMatch(v) ?? '';
+  final pre =
+      RegExp(r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*', caseSensitive: false).stringMatch(v.substring(numbers.length)) ?? '';
+  return (numbers: numbers, pre: pre.toLowerCase());
+}
+
 const otaShieldPackage = 'com.hxmst.otablocker';
 
 // Every signer below was read with `apksigner verify --print-certs` from a
@@ -168,18 +225,42 @@ const appCatalog = [
     appName: 'DiPlay',
     requiresPhone: 'iPhone with CarPlay',
     projection: true,
+    previews: true,
   ),
-  // None of the five below is phone projection. Moving off returns to the
+  // None of the seven below is phone projection. Moving off returns to the
   // dashboard as it does from Android Settings, from all but Maps.
+  // Two browsers. Brave draws pages with its own engine; DuckDuckGo with
+  // Android's WebView, which on a head unit nothing updates, and it has
+  // been reported crashing (2026-11-30). Brave's arm64 "Universal" APK is
+  // the smaller of its two 64-bit builds (213 MB against 367 MB for
+  // "Mono"); `BraveMonoarm` is its only 32-bit one. Both need Android 10
+  // (minSdk 29). Every Brave channel is signed with the same key and
+  // published in the same list, so the title is what picks the release.
+  // Signer read on 2026-11-30 from 1.100.59 (Release, com.brave.browser)
+  // and the 1.102.48 nightly: the same certificate.
+  CatalogApp(
+    id: 'brave',
+    name: 'Browser',
+    appName: 'Brave',
+    package: 'com.brave.browser',
+    description: 'A web browser with its own engine: works on any head unit',
+    releaseUrl: 'https://github.com/brave/brave-browser/releases',
+    signer: '9c2db70513515fdbfbbc585b3edf3d7123d4dc67c94ffd306361c1d79bbf18ac',
+    license: 'MPL-2.0',
+    asset: r'BraveMonoarm\.apk',
+    abiAssets: {'arm64-v8a': r'Bravearm64Universal\.apk'},
+    releaseTitle: r'^Release v',
+    releasesToSearch: 100,
+  ),
   CatalogApp(
     id: 'browser',
     name: 'Browser',
+    appName: 'DuckDuckGo',
     package: 'com.duckduckgo.mobile.android',
-    description: 'A private web browser',
+    description: "A smaller private browser, using Android's own web engine",
     releaseUrl: 'https://github.com/duckduckgo/Android/releases',
     signer: 'bb7bb31c573c46a1da7fc5c528a6acf432108456feec50810c7f33694eb3d2d4',
     license: 'Apache-2.0',
-    appName: 'DuckDuckGo',
   ),
   CatalogApp(
     id: 'maps',

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -78,10 +79,21 @@ void main() {
     expect(find.text('Screen Mirror'), findsNothing);
     // OTA Shield is not offered while it is not installed.
     expect(find.text('OTA Shield'), findsNothing);
-    expect(find.text('Not installed'), findsNWidgets(7));
-    for (final name in ['Browser', 'Maps', 'NewPipe', 'File Manager']) {
+    expect(find.text('Not installed'), findsNWidgets(8));
+    expect(find.text('Browser'), findsNWidgets(2));
+    for (final name in ['Brave', 'DuckDuckGo', 'Maps', 'NewPipe', 'File Manager']) {
       expect(find.text(name), findsOneWidget);
     }
+    // Every tile on the glass, with room for twelve: at five to a row an
+    // eleventh tile (OTA Shield kept by a rider who has it) fell off the
+    // bottom of the screen.
+    final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+    final tiles = [for (final a in appCatalog.where((a) => a.id != CatalogApp.otaShieldId)) tester.getRect(k('app-${a.id}'))];
+    for (final t in tiles) {
+      expect(screen.contains(t.topLeft) && screen.contains(t.bottomRight - const Offset(0.5, 0.5)), isTrue, reason: '$t');
+    }
+    expect(tiles.map((t) => t.top).toSet(), hasLength(2), reason: 'two rows');
+    expect(tiles.where((t) => t.top == tiles.first.top), hasLength(6), reason: 'six to a row: twelve fit');
   });
 
   testWidgets('theme cards switch the theme and the dial follows', (tester) async {

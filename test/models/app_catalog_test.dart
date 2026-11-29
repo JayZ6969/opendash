@@ -28,7 +28,7 @@ void main() {
 
     test('every downloadable entry is pinned to its developer\'s signing certificate', () {
       final downloadable = appCatalog.where((a) => a.downloadable).toList();
-      expect(downloadable.map((a) => a.id), ['android-auto', 'carplay', 'browser', 'maps', 'newpipe', 'file-manager', 'terminal', 'ota-shield']);
+      expect(downloadable.map((a) => a.id), ['android-auto', 'carplay', 'brave', 'browser', 'maps', 'newpipe', 'file-manager', 'terminal', 'ota-shield']);
       for (final app in downloadable) {
         expect(app.pinned, isTrue, reason: app.id);
         expect(app.signer, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${app.id}: lower-case hex, as Android reports it');
@@ -119,7 +119,45 @@ void main() {
 
     test('catalog has expected apps', () {
       final ids = appCatalog.map((a) => a.id).toSet();
-      expect(ids, containsAll(['android-auto', 'carplay', 'browser', 'maps', 'newpipe', 'file-manager', 'terminal', 'stock-dashboard']));
+      expect(ids, containsAll(['android-auto', 'carplay', 'brave', 'browser', 'maps', 'newpipe', 'file-manager', 'terminal', 'stock-dashboard']));
+    });
+  });
+
+  group('release channel', () {
+    CatalogApp app(String id) => appCatalog.firstWhere((a) => a.id == id);
+    Release r(String version, {String? title, bool pre = false, String? asset = 'x.apk'}) =>
+        Release(version: version, title: title ?? version, prerelease: pre, asset: asset);
+
+    test("an unflagged beta is passed over for the stable release (Headunit Revived's 4.10-beta2)", () {
+      final picked = app('android-auto').offered([r('4.10-beta2'), r('4.1.0-beta1'), r('4.0.0'), r('4.0.0-beta2')]);
+      expect(picked?.version, '4.0.0');
+    });
+
+    test('a flagged pre-release is passed over', () {
+      expect(app('terminal').offered([r('0.119.0', pre: true), r('0.118.3')])?.version, '0.118.3');
+    });
+
+    test("DiPlay publishes only previews: the newest one is what it offers", () {
+      expect(app('carplay').offered([r('0.2.22', pre: true), r('0.2.21', pre: true)])?.version, '0.2.22');
+    });
+
+    test('Brave: only a release titled Release, never its nightly or beta, and not one GitHub flags', () {
+      final picked = app('brave').offered([
+        r('1.102.48', title: 'Nightly v1.102.48 (Chromium 159.0.8154.34)'),
+        r('1.101.58', title: 'Beta v1.101.58 (Chromium 159.0.8154.34)', pre: true),
+        r('1.100.60', title: 'Release v1.100.60 (Chromium 158.0.8127.92)', pre: true, asset: null),
+        r('1.100.59', title: 'Release v1.100.59 (Chromium 158.0.8127.92)'),
+      ]);
+      expect(picked?.version, '1.100.59');
+    });
+
+    test('a release without the APK is passed over, and with none on the channel nothing is offered', () {
+      expect(app('browser').offered([r('5.306.0', asset: null), r('5.305.0')])?.version, '5.305.0');
+      expect(app('android-auto').offered([r('4.10-beta2'), r('4.1.0-alpha')]), isNull);
+    });
+
+    test("Organic Maps' build name is not a pre-release label", () {
+      expect(app('maps').offered([r('2026.11.11-39-android')])?.version, '2026.11.11-39-android');
     });
   });
 }
