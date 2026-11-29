@@ -8,7 +8,7 @@ import '../../state/theme_state.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../themes/registry.dart';
-import '../../screens/settings/sections/theme_picker.dart' show previewFor;
+import '../../screens/settings/sections/theme_picker.dart' show previewFor, previewPaletteFor;
 
 Widget _button(WidgetRef ref, String id, String label, VoidCallback onTap, {bool primary = false}) {
   final p = ref.watch(uiThemeProvider);
@@ -59,8 +59,8 @@ class ThemeOfferCard extends ConsumerWidget {
             Container(
               width: 190,
               height: 114,
-              decoration: BoxDecoration(color: theme.defaultNight.palette.ink, borderRadius: BorderRadius.circular(DashRadius.card)),
-              child: CustomPaint(painter: previewFor(theme, theme.defaultNight.palette)),
+              decoration: BoxDecoration(color: previewPaletteFor(theme, p).ink, borderRadius: BorderRadius.circular(DashRadius.card)),
+              child: CustomPaint(painter: previewFor(theme, previewPaletteFor(theme, p))),
             ),
             const SizedBox(width: 28),
             Expanded(
