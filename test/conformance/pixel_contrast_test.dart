@@ -97,7 +97,7 @@ Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<Prote
 
 /// The riding frame of [theme] over [ground], and the ground alone.
 Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
-    {bool paintsGround = false, void Function(VehicleNotifier) scene = riding}) async {
+    {bool paintsGround = false, void Function(VehicleNotifier) scene = riding, DashPalette? palette}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -105,7 +105,12 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
   final skin = _Over(theme, ground, paintsGround: paintsGround);
   await tester.pumpWidget(RepaintBoundary(
     key: key,
-    child: ProviderScope(overrides: [chosenSkinProvider.overrideWithValue(skin)], child: const OpenDashApp()),
+    child: ProviderScope(overrides: [
+      chosenSkinProvider.overrideWithValue(skin),
+      // Pinned, so a day palette is measured on the charger too, where core
+      // would put the night palette up.
+      if (palette != null) shownThemeProvider.overrideWithValue(palette),
+    ], child: const OpenDashApp()),
   ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
@@ -115,19 +120,19 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
   await tester.pump(const Duration(seconds: 2));
   await tester.pump(const Duration(seconds: 1));
   final frame = await _frame(tester, key);
-  final palette = c.read(uiThemeProvider);
+  final up = c.read(uiThemeProvider);
   final shown = c.read(chosenSkinProvider);
   await tester.pumpWidget(RepaintBoundary(
     key: key,
-    child: SizedBox.fromSize(size: const Size(1280, 768), child: BackgroundLayer(shown.background(palette))),
+    child: SizedBox.fromSize(size: const Size(1280, 768), child: BackgroundLayer(shown.background(up))),
   ));
   final bare = await _frame(tester, key);
   return (frame, bare);
 }
 
 Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
-    {void Function(VehicleNotifier) scene = riding}) async {
-  final (frame, bare) = await frames(tester, theme, ground, scene: scene);
+    {void Function(VehicleNotifier) scene = riding, DashPalette? palette}) async {
+  final (frame, bare) = await frames(tester, theme, ground, scene: scene, palette: palette);
   return regionContrast(frame, bare, theme.protectedRegions);
 }
 
@@ -156,37 +161,74 @@ Future<double> groundShowing(WidgetTester tester, DashSkin theme, {bool paintsGr
 void main() {
   setUpAll(loadDashFonts);
 
+  // Classic as a fresh install shows it; every other theme in its night
+  // and its day palette.
   for (final theme in themeRegistry) {
-    testWidgets('${theme.id} stays readable over a gradient ground, measured on the frame', (tester) async {
-      final contrast = await measure(
-        tester,
-        theme,
-        (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
-      );
-      final low = {
-        for (final r in theme.protectedRegions)
-          if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) '${theme.id} ${r.id}',
-      };
-      expect(low, knownPixelGaps.where((g) => g.startsWith('${theme.id} ')).toSet(), reason: '$contrast');
-    });
+    for (final palette in theme.id == 'classic' ? const <PaletteSpec?>[null] : [theme.defaultNight, ?theme.defaultDay]) {
+      final on = palette == null ? '' : ' on ${palette.id}';
+      testWidgets('${theme.id} stays readable over a gradient ground, measured on the frame$on', (tester) async {
+        final contrast = await measure(
+          tester,
+          theme,
+          (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          palette: palette?.palette,
+        );
+        final low = {
+          for (final r in theme.protectedRegions)
+            if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) '${theme.id} ${r.id}',
+        };
+        expect(low, knownPixelGaps.where((g) => g.startsWith('${theme.id} ')).toSet(), reason: '$contrast');
+      });
+    }
+  }
+
+  // The mode's colour fills Apex's badge: each mode, not only the one a ride
+  // starts in, on each palette.
+  for (final theme in themeRegistry.where((t) => t.id != 'classic')) {
+    for (final palette in [theme.defaultNight, ?theme.defaultDay]) {
+      for (final mode in DriveMode.values) {
+        testWidgets('${theme.id} stays readable in ${mode.name} on ${palette.id}, measured on the frame', (tester) async {
+          final contrast = await measure(
+            tester,
+            theme,
+            (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            palette: palette.palette,
+            scene: (v) {
+              riding(v);
+              v.setDriveMode(mode);
+            },
+          );
+          final low = [
+            for (final r in theme.protectedRegions)
+              if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) r.id,
+          ];
+          expect(low, isEmpty, reason: '$contrast');
+        });
+      }
+    }
   }
 
   // A theme's charging face keeps the cluster's places, so the same regions
-  // hold its readouts.
+  // hold its readouts. Core puts the night palette up on the charger, but a
+  // face is held to its day palette too.
   for (final theme in themeRegistry.where((t) => t.buildChargingFace(CoreKit(t.defaultNight.palette)) != null)) {
-    testWidgets('${theme.id} charging face stays readable over a gradient ground, measured on the frame', (tester) async {
-      final contrast = await measure(
-        tester,
-        theme,
-        (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        scene: charging,
-      );
-      final low = [
-        for (final r in theme.protectedRegions)
-          if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) r.id,
-      ];
-      expect(low, isEmpty, reason: '$contrast');
-    });
+    for (final palette in [theme.defaultNight, ?theme.defaultDay]) {
+      testWidgets('${theme.id} charging face stays readable over a gradient ground, measured on the frame on ${palette.id}',
+          (tester) async {
+        final contrast = await measure(
+          tester,
+          theme,
+          (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          scene: charging,
+          palette: palette.palette,
+        );
+        final low = [
+          for (final r in theme.protectedRegions)
+            if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) r.id,
+        ];
+        expect(low, isEmpty, reason: '$contrast');
+      });
+    }
   }
 
   for (final theme in themeRegistry) {

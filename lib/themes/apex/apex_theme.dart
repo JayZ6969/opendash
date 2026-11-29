@@ -45,13 +45,43 @@ class ApexTheme extends DashSkin {
     warning: Color(0xFFFFC53D),
   );
 
+  /// The same face by day: ink on light grey with white cells, each role
+  /// darkened from the night's until it reads at 4.5:1 or better on the
+  /// ground (the night's colours are 2-3:1 on it), and an accent still
+  /// clears 4.5 measured on the frame over the gradient. The fault red is a
+  /// deep crimson so the darker SPORT orange stays apart from it under
+  /// deuteranopia; the warning is a mustard, so a reverse R is not taken for
+  /// the orange P.
+  static const day = DashTheme(
+    name: 'Apex Light',
+    ink: Color(0xFFF2F2F2),
+    inkLift: Color(0xFFFFFFFF),
+    bone: Color(0xFF0D0D0D),
+    ash: Color(0xFF4B4B4B),
+    slate: Color(0xFFD4D4D4),
+    eco: Color(0xFF127534),
+    normal: Color(0xFF1858BD),
+    sport: Color(0xFFA54700),
+    hyper: Color(0xFFA6158F),
+    charging: Color(0xFF066991),
+    parked: Color(0xFF6A6A6A),
+    critical: Color(0xFFA80C24),
+    warning: Color(0xFF7A5C00),
+  );
+
   /// Apex's own orange: the slash, the P, the band's upper segments. Its own
   /// colour, not the SPORT accent, so a rider's SPORT accent never recolours
   /// the face.
   static const brand = Color(0xFFFF6600);
 
+  /// [brand] on a light ground, where #FF6600 is under 3:1: a burnt orange
+  /// that carries the titles and the P as text.
+  static const brandDay = Color(0xFFA54700);
+
+  static Color brandIn(DashPalette p) => p.isLight ? brandDay : brand;
+
   @override
-  List<PaletteSpec> get palettes => const [PaletteSpec('apex', night)];
+  List<PaletteSpec> get palettes => const [PaletteSpec('apex', night), PaletteSpec('apex-light', day)];
 
   @override
   HostChoices get host => const HostChoices(
@@ -133,7 +163,7 @@ class _ApexCluster extends StatelessWidget {
           top: ApexLayout.slashTop,
           width: ApexLayout.leftWidth,
           height: 14,
-          child: const Slant(key: ValueKey('apex-slash'), color: ApexTheme.brand),
+          child: Slant(key: const ValueKey('apex-slash'), color: ApexTheme.brandIn(p)),
         ),
         Positioned(
           left: ApexLayout.left,
@@ -202,7 +232,7 @@ class _PowerBand extends StatelessWidget {
                           : i >= 26
                               ? p.critical
                               : i >= 18
-                                  ? ApexTheme.brand
+                                  ? ApexTheme.brandIn(p)
                                   : p.bone,
               ],
               segment: _segment,
@@ -235,7 +265,7 @@ class _Hero extends StatelessWidget {
         final p = kit.palette;
         final color = switch (h.kind) {
           HeroKind.reverse => p.warning,
-          HeroKind.park => ApexTheme.brand,
+          HeroKind.park => ApexTheme.brandIn(p),
           _ => h.stale ? p.ash : p.bone,
         };
         return apexSwitch(
@@ -351,19 +381,19 @@ class _NavCard extends StatelessWidget {
     return ApexCell(
       key: const ValueKey('apex-nav'),
       palette: p,
-      accent: ApexTheme.brand,
+      accent: ApexTheme.brandIn(p),
       height: ApexLayout.cardHeight,
       padding: const EdgeInsets.only(left: 16),
       child: Row(
         children: [
-          kit.turnArrow(n.instruction, size: 52, color: ApexTheme.brand, hole: p.inkLift),
+          kit.turnArrow(n.instruction, size: 52, color: ApexTheme.brandIn(p), hole: p.inkLift),
           const SizedBox(width: 14),
           SizedBox(
             width: 140,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(n.distance.isEmpty ? '—' : n.distance, key: const ValueKey('apex-nav-distance'), style: ApexType.style(48, ApexTheme.brand)),
+              child: Text(n.distance.isEmpty ? '—' : n.distance, key: const ValueKey('apex-nav-distance'), style: ApexType.style(48, ApexTheme.brandIn(p))),
             ),
           ),
           const SizedBox(width: 10),
@@ -420,7 +450,7 @@ class _MediaTab extends StatelessWidget {
                         height: 4,
                         child: Stack(children: [
                           Positioned.fill(child: ColoredBox(color: p.slate)),
-                          FractionallySizedBox(widthFactor: m.progress, child: const ColoredBox(color: ApexTheme.brand)),
+                          FractionallySizedBox(widthFactor: m.progress, child: ColoredBox(color: ApexTheme.brandIn(p))),
                         ]),
                       ),
                     ),
@@ -431,7 +461,7 @@ class _MediaTab extends StatelessWidget {
           kit.mediaTransport(
             keySize: 80,
             style: ControlStyle(fill: p.slate, foreground: p.bone, radius: 4),
-            primary: ControlStyle(fill: ApexTheme.brand, foreground: p.ink, radius: 4),
+            primary: ControlStyle(fill: ApexTheme.brandIn(p), foreground: p.ink, radius: 4),
           ),
         ],
       ),
@@ -455,7 +485,7 @@ class ApexBottomRow extends StatelessWidget {
         const SizedBox(width: 10),
         kit.mapsKey(
             size: const Size(150, ApexLayout.rowHeight),
-            style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brand, radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brand)),
+            style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brandIn(p), radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brandIn(p))),
         const SizedBox(width: 10),
         kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
         const SizedBox(width: 10),

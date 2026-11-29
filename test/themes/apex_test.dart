@@ -1,6 +1,8 @@
 // Behaviour carried over from hrishiuttekar's Apex port
 // (test/screens/apex_screen_test.dart on feat/apex-layout), rewritten
 // against the theme engine: the gates are core's, the look is the theme's.
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -172,5 +174,22 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 3));
     expect(c.read(vehicleProvider).locked, isFalse);
+  });
+
+  // The orange is text too (P, page titles, the nav distance, MAPS), and the
+  // palette tests do not see it: it is the theme's own colour.
+  test('Apex\'s orange reads as text on each palette\'s grounds, and stays orange', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    expect(ApexTheme.brandIn(ApexTheme.night), ApexTheme.brand);
+    for (final s in const ApexTheme().palettes) {
+      final p = s.palette, brand = ApexTheme.brandIn(p);
+      expect(contrast(brand, p.ink), greaterThanOrEqualTo(4.5), reason: s.id);
+      expect(contrast(brand, p.inkLift), greaterThanOrEqualTo(4.5), reason: s.id);
+      expect(HSLColor.fromColor(brand).hue, inInclusiveRange(18, 30), reason: '${s.id}: still Apex orange');
+    }
   });
 }

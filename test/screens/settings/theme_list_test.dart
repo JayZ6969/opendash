@@ -72,6 +72,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Apex kept: Apex Light by day, Apex at night, no "no day palette" note', (tester) async {
+    await open(tester);
+    c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+    c.read(themeTrialProvider.notifier).keep();
+    c.read(settingsScreenOpenProvider.notifier).open();
+    await tester.pump();
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(k('no-day-note'), findsNothing);
+    expect(k('styles-all'), findsNothing);
+    expect(find.descendant(of: k('styles-day'), matching: k('theme-apex light')), findsOneWidget);
+    expect(find.descendant(of: k('styles-day'), matching: k('theme-apex')), findsNothing);
+    expect(find.descendant(of: k('styles-night'), matching: k('theme-apex')), findsOneWidget);
+    expect(find.descendant(of: k('styles-night'), matching: k('theme-glacier light')), findsNothing);
+    expect(c.read(themeProvider).name, 'Apex Light', reason: 'noon in the tests');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('with auto theme off, one list of every style', (tester) async {
     await open(tester);
     c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.off);

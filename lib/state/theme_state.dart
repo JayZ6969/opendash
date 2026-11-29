@@ -88,7 +88,10 @@ final shownThemeProvider = Provider<DashTheme>((ref) {
   // default).
   final skin = ref.watch(activeSkinProvider);
   var chosen = ref.watch(themeProvider);
-  if (!skin.palettes.any((p) => p.palette.name == chosen.name)) chosen = skin.defaultNight.palette;
+  // A theme on trial by day shows its day palette.
+  if (!skin.palettes.any((p) => p.palette.name == chosen.name)) {
+    chosen = ((chosen.isLight ? skin.defaultDay : null) ?? skin.defaultNight).palette;
+  }
   if (!chosen.isLight) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
   return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
