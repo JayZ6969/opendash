@@ -42,7 +42,7 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
-  '0.4.0-beta.1': ReleaseNotes('0.4.0-beta.1', [
+  '0.4.0': ReleaseNotes('0.4.0', [
     ReleaseNote('themes', 'Themes. Try Apex, light by day and dark at night, before you keep it.',
         kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'apex'),
     ReleaseNote('trip', 'Trip page: regen shown as km of range, and This ride and Today kept apart.',
