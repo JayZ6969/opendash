@@ -733,6 +733,7 @@ class VehicleData {
     this.hbcVersion = '1.3.2',
     this.huVersion = '1.0.0',
     this.bleVersion = '2.0.1',
+    this.absVersion = '',
     this.vin = 'OLA•••••••2408',
     this.iccid = '8991••••••••0042',
     this.wifiMac = 'AA:BB:CC:DD:EE:FF',
@@ -1069,6 +1070,9 @@ class VehicleData {
   final String hbcVersion;
   final String huVersion;
   final String bleVersion;
+
+  /// The ABS controller's version (`STR_ABS_VERSION`, sent by a Gen 3).
+  final String absVersion;
   final String vin;
   final String iccid;
   final String wifiMac;
@@ -1297,6 +1301,7 @@ class VehicleData {
     },
     ('Head Unit', huVersion),
     ('Bluetooth', bleVersion),
+    ('ABS', absVersion),
   ];
 
   bool get hasAlbumArt => albumArt.isNotEmpty;
@@ -1746,6 +1751,7 @@ class VehicleData {
     String? hbcVersion,
     String? huVersion,
     String? bleVersion,
+    String? absVersion,
     String? vin,
     String? iccid,
     String? wifiMac,
@@ -1942,6 +1948,7 @@ class VehicleData {
       hbcVersion: hbcVersion ?? this.hbcVersion,
       huVersion: huVersion ?? this.huVersion,
       bleVersion: bleVersion ?? this.bleVersion,
+      absVersion: absVersion ?? this.absVersion,
       vin: vin ?? this.vin,
       iccid: iccid ?? this.iccid,
       wifiMac: wifiMac ?? this.wifiMac,
@@ -2082,6 +2089,7 @@ class VehicleData {
     hbcVersion,
     huVersion,
     bleVersion,
+    absVersion,
     vin,
     iccid,
     wifiMac, ipAddress, btMac, rawBatterySoc,

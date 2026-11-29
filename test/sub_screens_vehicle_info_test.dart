@@ -127,7 +127,7 @@ void main() {
 
     test('firmware, identity and network values live on VehicleData', () {
       const v = VehicleData();
-      expect(v.firmwareVersions.map((e) => e.$1), ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Dashboard', 'Body Control Module', 'Battery Management', 'Motor Controller', 'Handlebar Controller', 'Head Unit', 'Bluetooth']);
+      expect(v.firmwareVersions.map((e) => e.$1), ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Dashboard', 'Body Control Module', 'Battery Management', 'Motor Controller', 'Handlebar Controller', 'Head Unit', 'Bluetooth', 'ABS']);
       expect(v.moveOsVersion, '4.6.0');
       expect(v.vin, 'OLA•••••••2408');
       expect(v.wifiMac, 'AA:BB:CC:DD:EE:FF');
@@ -262,6 +262,10 @@ void main() {
       await settle(tester);
       final data = container.read(vehicleProvider);
       for (final (label, value) in data.firmwareVersions) {
+        if (value.isEmpty) {
+          expect(find.text(label), findsNothing);
+          continue;
+        }
         expect(find.text(label), findsOneWidget);
         expect(find.text(value), findsWidgets);
       }

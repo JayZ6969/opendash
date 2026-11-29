@@ -1360,6 +1360,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       }
     }
     if (next.vin != state.vin) PrefsService.setString(PrefsKeys.vin, next.vin);
+    final abs = delta['STR_ABS_VERSION'];
+    if (abs is String) next = next.copyWith(absVersion: _versions.add('abs', abs));
     final escl = delta['INT_VEHICLE_ESCL_STATUS'];
     if (escl is int && escl != prevEscl) _esclChangedMicros = AnalyticsLogger.instance.monoMicros;
     // A pending lock also resolves when HHMIS reports

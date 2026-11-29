@@ -273,6 +273,24 @@ void main() {
     });
   });
 
+  group('a Gen 3 sends its ABS controller\'s version', () {
+    testWidgets('an ABS row once it has come, and none before', (tester) async {
+      await pump(tester, const VehicleInfoSection(), software: 'gen3-moveos5-7.1.30');
+      expect(find.text('ABS'), findsNothing);
+      await send(tester, {'STR_ABS_VERSION': 'ABS_1.2.03'});
+      expect(find.text('ABS'), findsOneWidget);
+      expect(find.text('ABS_1.2.03'), findsOneWidget);
+      await send(tester, {'STR_ABS_VERSION': 'ABS_1.2.03', 'BOOL_ABS_STATUS': true});
+      await send(tester, {'STR_ABS_VERSION': 'ABS_9.9.99'});
+      expect(find.text('ABS_1.2.03'), findsOneWidget);
+    });
+
+    testWidgets('never on a scooter that does not send it', (tester) async {
+      await pump(tester, const VehicleInfoSection());
+      expect(find.text('ABS'), findsNothing);
+    });
+  });
+
   group('battery health is sent only when it changes', () {
     test('the last report and its date outlive a restart', () async {
       await prefs();

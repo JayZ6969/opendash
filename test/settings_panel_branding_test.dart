@@ -294,7 +294,7 @@ void main() {
       final labels = const VehicleData().firmwareVersions.map((e) => e.$1).toList();
       expect(labels, [
         'MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Dashboard', 'Body Control Module',
-        'Battery Management', 'Motor Controller', 'Handlebar Controller', 'Head Unit', 'Bluetooth',
+        'Battery Management', 'Motor Controller', 'Handlebar Controller', 'Head Unit', 'Bluetooth', 'ABS',
       ]);
     });
 
