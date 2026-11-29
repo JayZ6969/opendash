@@ -6,9 +6,6 @@ import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
-import 'alert_state.dart';
-import 'prompt_surface.dart';
-import 'riding_lockout.dart';
 import 'theme_trial.dart';
 import 'whats_new.dart';
 
@@ -72,12 +69,9 @@ class ThemeOffer extends Notifier<String?> {
 final themeOfferShownProvider = Provider<String?>((ref) {
   final id = ref.watch(themeOfferProvider);
   if (id == null || ref.watch(whatsNewPendingProvider) != null) return null;
-  if (ref.watch(themeTrialProvider) != null || ref.watch(themeGuideProvider) != null) return null;
-  final calm = ref.watch(vehicleProvider.select((v) => !v.locked && v.provenStopped)) &&
-      !ref.watch(ridingLockoutProvider) &&
-      ref.watch(promptSurfaceVisibleProvider) &&
-      ref.watch(visibleAlertsProvider.select((a) => a.isEmpty));
-  return calm ? id : null;
+  // It used to come up over Settings and Apps too, with only the riding
+  // and lock gates; the What's new card's home-only rule is the right one.
+  return ref.watch(homeCalmProvider) ? id : null;
 });
 
 /// A dot on Settings → Display after "Not now", until the picker is opened.

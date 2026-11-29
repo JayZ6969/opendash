@@ -76,6 +76,17 @@ void main() {
     expect(c.read(themeDotProvider), isFalse);
   });
 
+  testWidgets('only on the dash: not over Settings', (tester) async {
+    await prefs({PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    c.read(settingsScreenOpenProvider.notifier).open();
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsNothing);
+    c.read(settingsScreenOpenProvider.notifier).close();
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsOneWidget);
+  });
+
   testWidgets('Try it starts the trial; nothing stored yet', (tester) async {
     await prefs({PrefsKeys.usagePingCounted: true});
     final c = await boot(tester);
