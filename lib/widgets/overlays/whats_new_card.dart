@@ -180,18 +180,14 @@ class _Return extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final accent = ref.watch(modeAccentProvider);
     final left = ref.watch(whatsNewLeftProvider(notes));
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: 124,
-      child: Center(
-        child: IntrinsicWidth(
-          child: _button(p, accent, 'whats-new-return', left > 0 ? "Back to What's new · $left left" : "Back to What's new",
-              ref.read(whatsNewListProvider.notifier).reopen,
-              outlined: true, height: DashTouch.control),
-        ),
-      ),
+    final at = ref.watch(activeSkinProvider.select((t) => t.host.noticeAt));
+    final key = IntrinsicWidth(
+      child: _button(p, accent, 'whats-new-return', left > 0 ? "Back to What's new · $left left" : "Back to What's new",
+          ref.read(whatsNewListProvider.notifier).reopen,
+          outlined: true, height: DashTouch.control),
     );
+    if (at != null) return Positioned(left: at.dx, top: at.dy, child: key);
+    return Positioned(left: 0, right: 0, top: 124, child: Center(child: key));
   }
 }
 

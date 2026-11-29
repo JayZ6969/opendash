@@ -49,7 +49,7 @@ const releaseNotes = <String, ReleaseNotes>{
         kind: NoteKind.improved, showMe: ShowMe.tripPage),
     ReleaseNote('true-range', "True Range learns from the scooter's own range for each mode.",
         kind: NoteKind.improved, showMe: ShowMe.diagnosticsBattery),
-    ReleaseNote('my-mode', 'DIY mode (My Mode): switch it on, set power, top speed, throttle and regen; it stays set.',
+    ReleaseNote('my-mode', 'DIY mode (My Mode): switch it on and tune it where your scooter allows; it stays set.',
         kind: NoteKind.improved, showMe: ShowMe.settingsRiding, needs: NoteNeed.customRide),
     ReleaseNote('connectivity', 'Pull down from the top for quick controls; Wi-Fi shows its name; Gen 3 Bluetooth works.',
         kind: NoteKind.improved, showMe: ShowMe.settingsConnectivity),

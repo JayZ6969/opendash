@@ -122,6 +122,9 @@ class ApexTheme extends DashSkin {
         // In the middle of the band's caption row: the bottom edge is the
         // row of keys.
         badge: BadgePlace(top: ApexLayout.bandTop + 54, onCharging: true),
+        // Left of the hero, which reads one glyph (0 or P) at a stop: the
+        // centre had under a pixel between the band and the numeral.
+        noticeAt: Offset(ApexLayout.left, ApexLayout.heroTop + 40),
       );
 
   @override

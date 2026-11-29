@@ -205,6 +205,32 @@ void main() {
     }
   });
 
+  testWidgets('what was seen outlives a restart: the way back, then the ticks', (tester) async {
+    await prefs({
+      PrefsKeys.whatsNewSeen: '0',
+      PrefsKeys.usagePingCounted: true,
+      PrefsKeys.whatsNewVisited: '$appVersion|fixes',
+    });
+    await boot(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(chip, findsOneWidget);
+    expect(card, findsNothing);
+    await tester.tap(chip);
+    await tester.pump();
+    expect(seenOn('fixes'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('whats-new-close')));
+    await tester.pump();
+    expect(PrefsService.getString(PrefsKeys.whatsNewVisited, ''), '', reason: 'closed: nothing kept');
+  });
+
+  testWidgets('ticks kept for an older version are not shown against a newer one', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '0.0.1|fixes'});
+    await boot(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(chip, findsNothing);
+    expect(card, findsOneWidget);
+  });
+
   testWidgets('a Show me opens its place: Settings section, Diagnostics tab', (tester) async {
     await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
     final c = await boot(tester);

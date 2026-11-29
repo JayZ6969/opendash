@@ -150,16 +150,30 @@ class WhatsNewVisit {
   Set<String> of(ReleaseNotes n) => identical(n, notes) ? ids : const {};
 }
 
-/// For this run only: a restart shows the card again, and the list from the top.
+/// Kept as `version|id,id` so a restart keeps the ticks and the way
+/// back; closing the list (the version seen) clears it.
 final whatsNewVisitProvider = NotifierProvider<WhatsNewVisits, WhatsNewVisit?>(WhatsNewVisits.new);
 
 class WhatsNewVisits extends Notifier<WhatsNewVisit?> {
   @override
-  WhatsNewVisit? build() => null;
+  WhatsNewVisit? build() {
+    final notes = ref.read(whatsNewPendingProvider);
+    final saved = PrefsService.getString(PrefsKeys.whatsNewVisited, '');
+    final bar = saved.indexOf('|');
+    if (notes == null || bar < 0 || saved.substring(0, bar) != notes.version) return null;
+    final ids = saved.substring(bar + 1).split(',').where((i) => i.isNotEmpty).toSet();
+    return ids.isEmpty ? null : WhatsNewVisit(notes, ids);
+  }
 
-  void add(ReleaseNotes notes, String id) => state = WhatsNewVisit(notes, {...?state?.of(notes), id});
+  void add(ReleaseNotes notes, String id) {
+    state = WhatsNewVisit(notes, {...?state?.of(notes), id});
+    PrefsService.setString(PrefsKeys.whatsNewVisited, '${notes.version}|${state!.ids.join(',')}');
+  }
 
-  void clear() => state = null;
+  void clear() {
+    state = null;
+    PrefsService.remove(PrefsKeys.whatsNewVisited);
+  }
 }
 
 /// The way back to the list after a Show me: once the place it opened is
