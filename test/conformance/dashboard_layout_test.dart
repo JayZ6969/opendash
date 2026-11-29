@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/control_panel.dart';
@@ -105,7 +106,57 @@ const apexRegions = [
   'apex-caption',
   'apex-slash',
   'mode-badge',
-  'apex-battery',
+  'apex-soc',
+  'apex-range',
+  'apex-clock',
+  'apex-panel-dot-0',
+  'apex-panel-dot-1',
+  'apex-panel-dot-2',
+  'apex-perf-power',
+  'apex-perf-torque',
+  'apex-perf-rpm',
+  'apex-perf-bar',
+  'apex-temp-motor',
+  'apex-temp-controller',
+  'apex-temp-bms',
+  'apex-temp-pack',
+  'apex-today-ride',
+  'apex-today-distance',
+  'apex-today-top',
+  'apex-today-avg',
+  'apex-today-used',
+  'apex-today-regen',
+  'apex-today-efficiency',
+  'apex-mode-eco',
+  'apex-mode-normal',
+  'apex-mode-sport',
+  'apex-mode-hyper',
+  'apex-mode-custom',
+  // The charging face.
+  'apex-charge-band',
+  'apex-charge-badge',
+  'apex-charge-80',
+  'apex-charge-full',
+  'apex-charge-done',
+  'apex-charge-added',
+  'apex-charge-started',
+  'apex-charge-panel-dot-0',
+  'apex-charge-panel-dot-1',
+  'apex-charge-panel-dot-2',
+  'apex-charge-range',
+  'apex-charge-pack',
+  'apex-charge-charger',
+  'charge-limit-key',
+  'apex-range-eco',
+  'apex-range-normal',
+  'apex-range-sport',
+  'apex-range-hyper',
+  'apex-range-custom',
+  'apex-history-0',
+  'apex-history-1',
+  'apex-history-2',
+  'apex-history-3',
+  'apex-history-4',
   'trip-reset',
   'nav-close',
   'np-prev',
@@ -134,6 +185,13 @@ const apexTaps = {
   'ctl-hazard': (DashTouch.min, DashTouch.min),
   'ctl-beam': (DashTouch.min, DashTouch.min),
   'ctl-brightness': (DashTouch.min, DashTouch.min),
+  'apex-panel-dot-0': (DashTouch.min, DashTouch.min),
+  'apex-panel-dot-1': (DashTouch.min, DashTouch.min),
+  'apex-panel-dot-2': (DashTouch.min, DashTouch.min),
+  'apex-charge-panel-dot-0': (DashTouch.min, DashTouch.min),
+  'apex-charge-panel-dot-1': (DashTouch.min, DashTouch.min),
+  'apex-charge-panel-dot-2': (DashTouch.min, DashTouch.min),
+  'charge-limit-key': (DashTouch.min, DashTouch.min),
 };
 
 /// Every registered theme has its lists here, or this test fails.
@@ -141,6 +199,23 @@ final regionsFor = {'classic': regions, 'apex': apexRegions};
 final tapsFor = {'classic': taps, 'apex': apexTaps};
 
 typedef Scene = Future<void> Function(Dash d);
+
+Future<void> _page(Dash d, String dot) async {
+  await d.settle();
+  await d.tester.tap(find.byKey(ValueKey(dot)));
+}
+
+/// Scenes only one theme has: its own pages, its own charging face.
+const themeOnly = {
+  'Apex performance page, riding hot': 'apex',
+  'Apex today page, every row and My Mode': 'apex',
+  'charging fast, hyper, limit set': 'apex',
+  'charging at home, 87 %': 'apex',
+  'charged': 'apex',
+  'charging, range by mode with My Mode': 'apex',
+  'charging, history page': 'apex',
+  'mode picker open': 'apex',
+};
 
 final scenes = <String, Scene>{
   'ready, stopped': (d) async {
@@ -200,6 +275,51 @@ final scenes = <String, Scene>{
     d.vehicle.setVehicleState(VehicleState.ready);
     d.container.read(controlPanelOpenProvider.notifier).open();
   },
+  'Apex performance page, riding hot': (d) async {
+    await _page(d, 'apex-panel-dot-1');
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(88)
+      ..setPower(9.6)
+      ..setMcuTemp(112)
+      ..setMotorTemp(131)
+      ..setPduTemp(96);
+  },
+  'Apex today page, every row and My Mode': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setCustomRideSetUp(true)
+      ..setEfficiency(38);
+    await _page(d, 'apex-panel-dot-2');
+  },
+  'charging fast, hyper, limit set': (d) async {
+    d.vehicle
+      ..setBattery(42)
+      ..setCharging(true)
+      ..setHyperCharger(true)
+      ..setChargeLimit(80);
+  },
+  'charging at home, 87 %': (d) async {
+    d.vehicle
+      ..setBattery(87)
+      ..setCharging(true);
+  },
+  'charged': (d) async {
+    d.vehicle
+      ..setBattery(100)
+      ..setCharging(true);
+  },
+  'charging, range by mode with My Mode': (d) async {
+    d.vehicle
+      ..setCustomRideSetUp(true)
+      ..setCharging(true);
+    await _page(d, 'apex-charge-panel-dot-1');
+  },
+  'charging, history page': (d) async {
+    d.vehicle.setCharging(true);
+    await _page(d, 'apex-charge-panel-dot-2');
+  },
 };
 
 void main() {
@@ -217,7 +337,7 @@ void main() {
     final taps = tapsFor[theme.id] ?? const {};
     for (final profile in profiles) {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {
-        if (name == 'mode picker open' && theme.id == 'classic') continue;
+        if (themeOnly[name] case final only? when only != theme.id) continue;
         testWidgets('${theme.id}: $name at ${profile.name}', (tester) async {
           final d = await Dash.boot(tester, profile, theme: theme);
           await scene(d);
@@ -233,7 +353,7 @@ void main() {
           expect(
             d.overlaps(regions.where((r) =>
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r == 'apex-power')) &&
-                !(picker && r == 'apex-battery'))),
+                !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
             isEmpty,
           );
           expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);

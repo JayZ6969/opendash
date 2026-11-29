@@ -41,7 +41,21 @@ class _Over extends DashSkin {
   @override
   Widget buildCluster(ClusterKit kit) =>
       paintsGround ? ColoredBox(color: kit.palette.ink, child: base.buildCluster(kit)) : base.buildCluster(kit);
+  @override
+  Widget? buildChargingFace(ClusterKit kit) => base.buildChargingFace(kit);
 }
+
+/// Cruising at 52 draws power: a band of unlit segments is not what a rider
+/// reads.
+void riding(VehicleNotifier v) => v
+  ..setVehicleState(VehicleState.ready)
+  ..setSideStand(false)
+  ..setSpeed(52)
+  ..setPower(4.5);
+
+void charging(VehicleNotifier v) => v
+  ..setBattery(42)
+  ..setCharging(true);
 
 double _lum(int r, int g, int b) {
   double lin(int c) {
@@ -83,7 +97,7 @@ Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<Prote
 
 /// The riding frame of [theme] over [ground], and the ground alone.
 Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
-    {bool paintsGround = false}) async {
+    {bool paintsGround = false, void Function(VehicleNotifier) scene = riding}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -97,13 +111,7 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
   await tester.pump(const Duration(seconds: 3));
   c.read(vehicleProvider.notifier).setLocked(false);
   await tester.pump(const Duration(seconds: 6));
-  c.read(vehicleProvider.notifier)
-    ..setVehicleState(VehicleState.ready)
-    ..setSideStand(false)
-    ..setSpeed(52)
-    // Cruising at 52 draws power: a band of unlit segments is not what a
-    // rider reads.
-    ..setPower(4.5);
+  scene(c.read(vehicleProvider.notifier));
   await tester.pump(const Duration(seconds: 2));
   await tester.pump(const Duration(seconds: 1));
   final frame = await _frame(tester, key);
@@ -117,8 +125,9 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
   return (frame, bare);
 }
 
-Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground) async {
-  final (frame, bare) = await frames(tester, theme, ground);
+Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
+    {void Function(VehicleNotifier) scene = riding}) async {
+  final (frame, bare) = await frames(tester, theme, ground, scene: scene);
   return regionContrast(frame, bare, theme.protectedRegions);
 }
 
@@ -159,6 +168,24 @@ void main() {
           if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) '${theme.id} ${r.id}',
       };
       expect(low, knownPixelGaps.where((g) => g.startsWith('${theme.id} ')).toSet(), reason: '$contrast');
+    });
+  }
+
+  // A theme's charging face keeps the cluster's places, so the same regions
+  // hold its readouts.
+  for (final theme in themeRegistry.where((t) => t.buildChargingFace(CoreKit(t.defaultNight.palette)) != null)) {
+    testWidgets('${theme.id} charging face stays readable over a gradient ground, measured on the frame', (tester) async {
+      final contrast = await measure(
+        tester,
+        theme,
+        (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        scene: charging,
+      );
+      final low = [
+        for (final r in theme.protectedRegions)
+          if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) r.id,
+      ];
+      expect(low, isEmpty, reason: '$contrast');
     });
   }
 

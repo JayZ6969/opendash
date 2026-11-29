@@ -5,6 +5,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
+import 'apex_charging.dart';
+import 'apex_pages.dart';
 import 'apex_parts.dart';
 
 class ApexTheme extends DashSkin {
@@ -65,12 +67,17 @@ class ApexTheme extends DashSkin {
         ProtectedRegion('power', Rect.fromLTWH(ApexLayout.left, ApexLayout.bandTop, 1194, 76), kind: RegionKind.gauge),
         ProtectedRegion('hero', Rect.fromLTWH(20, ApexLayout.heroTop, 620, ApexLayout.heroHeight)),
         ProtectedRegion('mode', Rect.fromLTWH(ApexLayout.right, ApexLayout.badgeTop, ApexLayout.rightWidth, ApexLayout.badgeHeight)),
-        ProtectedRegion('battery', Rect.fromLTWH(ApexLayout.right, ApexLayout.panelTop, ApexLayout.rightWidth, ApexLayout.panelHeight)),
+        ProtectedRegion('panel', Rect.fromLTWH(ApexLayout.right, ApexLayout.panelTop, ApexLayout.rightWidth, ApexLayout.pagesHeight)),
         ProtectedRegion('card', Rect.fromLTWH(ApexLayout.left, ApexLayout.cardTop, ApexLayout.leftWidth, ApexLayout.cardHeight)),
       ];
 
   @override
   Widget buildCluster(ClusterKit kit) => _ApexCluster(kit);
+
+  /// The same face while charging: the band is the battery filling, the
+  /// hero the charge, the card when it will be done.
+  @override
+  Widget buildChargingFace(ClusterKit kit) => ApexChargingFace(kit);
 }
 
 /// Positions on the 1280x768 canvas, under core's 72 px status strip.
@@ -88,7 +95,10 @@ abstract final class ApexLayout {
   static const badgeTop = 188.0;
   static const badgeHeight = 96.0;
   static const panelTop = 296.0;
-  static const panelHeight = 332.0;
+
+  /// The pages, then a row of page dots in 80 px cells under them.
+  static const panelHeight = 344.0;
+  static const pagesHeight = 264.0;
   static const slashTop = 502.0;
   static const cardTop = 528.0;
   static const cardHeight = 100.0;
@@ -103,7 +113,6 @@ class _ApexCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
-    final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26);
     return Stack(
       children: [
         // Under an alert banner or a ringing call the band gives way: what
@@ -145,7 +154,7 @@ class _ApexCluster extends StatelessWidget {
           top: ApexLayout.panelTop,
           width: ApexLayout.rightWidth,
           height: ApexLayout.panelHeight,
-          child: RepaintBoundary(child: _BatteryPanel(kit)),
+          child: apexRidePages(kit),
         ),
         // Over the battery panel while open, as Apex's picker was.
         Positioned(
@@ -157,24 +166,7 @@ class _ApexCluster extends StatelessWidget {
             style: const ControlStyle(radius: 4, fontFamily: ApexType.family),
           ),
         ),
-        Positioned(
-          left: ApexLayout.left,
-          top: ApexLayout.rowTop,
-          height: ApexLayout.rowHeight,
-          child: Row(
-            children: [
-              _MediaTab(kit),
-              const SizedBox(width: 10),
-              kit.mapsKey(size: const Size(150, ApexLayout.rowHeight), style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brand, radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brand)),
-              const SizedBox(width: 10),
-              kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
-              const SizedBox(width: 10),
-              kit.settingsKey(size: const Size(170, ApexLayout.rowHeight), style: key),
-              const SizedBox(width: 10),
-              kit.trunkKey(size: const Size(150, ApexLayout.rowHeight), style: key),
-            ],
-          ),
-        ),
+        Positioned(left: ApexLayout.left, top: ApexLayout.rowTop, height: ApexLayout.rowHeight, child: ApexBottomRow(kit)),
       ],
     );
   }
@@ -320,58 +312,6 @@ class _Badge extends StatelessWidget {
       );
 }
 
-/// Battery and range, the ten segments, the time.
-class _BatteryPanel extends StatelessWidget {
-  const _BatteryPanel(this.kit);
-  final ClusterKit kit;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = kit.palette;
-    return ApexCell(
-      key: const ValueKey('apex-battery'),
-      palette: p,
-      padding: const EdgeInsets.fromLTRB(28, 20, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          kit.battery((context, b) {
-            final fill = levelColor(b.level, p, b.charging ? p.charging : p.bone);
-            final lit = b.soc == null ? 0 : (b.soc! / 10).ceil().clamp(0, 10);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(b.soc == null ? '—' : '${b.soc}', key: const ValueKey('apex-soc'), style: ApexType.style(96, fill)),
-                    Text('%', style: ApexType.style(36, p.ash)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SegmentBar(colors: [for (var i = 0; i < 10; i++) i < lit ? fill : p.slate], segment: 31, gap: 6, height: 24),
-              ],
-            );
-          }),
-          kit.range((context, r) => Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(r.value == null ? '—' : '${r.value}',
-                      key: const ValueKey('apex-range'), style: ApexType.style(56, r.limp ? p.warning : (r.approx ? p.ash : p.bone))),
-                  const SizedBox(width: 8),
-                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', style: ApexType.style(26, r.limp ? p.warning : p.ash, spacing: 2)),
-                ],
-              )),
-          kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(36, p.bone, spacing: 1))),
-        ],
-      ),
-    );
-  }
-}
-
 /// Trip (a tap at a stop resets it), odometer, motor and pack temperatures.
 class _StatsCard extends StatelessWidget {
   const _StatsCard(this.kit);
@@ -495,6 +435,34 @@ class _MediaTab extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Media, then MAPS, APPS, SETTINGS and the trunk: core's keys in Apex's
+/// cut, the same on the ride and on the charger.
+class ApexBottomRow extends StatelessWidget {
+  const ApexBottomRow(this.kit, {super.key});
+  final ClusterKit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.palette;
+    final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26);
+    return Row(
+      children: [
+        _MediaTab(kit),
+        const SizedBox(width: 10),
+        kit.mapsKey(
+            size: const Size(150, ApexLayout.rowHeight),
+            style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brand, radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brand)),
+        const SizedBox(width: 10),
+        kit.appsKey(size: const Size(150, ApexLayout.rowHeight), style: key),
+        const SizedBox(width: 10),
+        kit.settingsKey(size: const Size(170, ApexLayout.rowHeight), style: key),
+        const SizedBox(width: 10),
+        kit.trunkKey(size: const Size(150, ApexLayout.rowHeight), style: key),
+      ],
     );
   }
 }
