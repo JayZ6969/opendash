@@ -670,6 +670,9 @@ VehicleData _applyOne(
     case '_signal':
       final i = _int(raw);
       return i == null ? v : v.copyWith(signalBars: i.clamp(0, 4));
+    case '_mobile':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(mobileValidated: b);
     case '_ip':
       final s = _string(raw);
       return s == null ? v : v.copyWith(ipAddress: s);

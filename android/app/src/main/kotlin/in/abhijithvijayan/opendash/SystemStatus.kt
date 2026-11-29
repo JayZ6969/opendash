@@ -177,6 +177,29 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
         }
     }
 
+    /// Mobile networks up now, and whether Android has validated each. The
+    /// signal level reads 0 ("none or unknown") for long stretches while one
+    /// of these carries traffic (audit 2026-11-29); Dart draws a bar for it.
+    private val mobileNetworks = HashMap<Network, Boolean>()
+
+    private val mobileCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            val any = synchronized(mobileNetworks) {
+                mobileNetworks[network] = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                mobileNetworks.values.any { it }
+            }
+            main.post { report("_mobile", any) }
+        }
+
+        override fun onLost(network: Network) {
+            val any = synchronized(mobileNetworks) {
+                mobileNetworks.remove(network)
+                mobileNetworks.values.any { it }
+            }
+            main.post { report("_mobile", any) }
+        }
+    }
+
     /// 0-4, the scale of the status bar's bars. Needs no permission. Stock
     /// gets its level from HSSS `IConnectivityCallback.onSignalLevelChanged`
     /// (`SettingsInfoManager$1.smali`).
@@ -187,6 +210,10 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     fun start() {
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(request, networkCallback)
+        connectivity.registerNetworkCallback(
+            NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR).build(),
+            mobileCallback,
+        )
         ContextCompat.registerReceiver(context, btReceiver, IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
@@ -215,6 +242,7 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
         } catch (_: RuntimeException) {
         }
         connectivity.unregisterNetworkCallback(networkCallback)
+        connectivity.unregisterNetworkCallback(mobileCallback)
         main.removeCallbacks(recheck)
         try {
             context.unregisterReceiver(btReceiver)
