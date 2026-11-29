@@ -10,16 +10,29 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
+import 'settings_look.dart';
 
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.text, {super.key});
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 12, top: 12),
-        child: Text(text.toUpperCase(), style: DashText.caption(18).copyWith(letterSpacing: 1.2)),
-      );
+  Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    final label = Text(text.toUpperCase(), style: s.label(DashText.caption(18, color: s.headerColor).copyWith(letterSpacing: 1.2), 24, spacing: 3));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12, top: 12),
+      child: s.slanted
+          ? Row(
+              children: [
+                SizedBox(width: 18, height: 12, child: SettingsMark(color: s.accentColor, slanted: true)),
+                const SizedBox(width: 10),
+                label,
+              ],
+            )
+          : label,
+    );
+  }
 }
 
 class SettingsDivider extends StatelessWidget {
@@ -43,6 +56,8 @@ class DashSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = enabled && onChanged != null;
+    final s = SettingsLook.of(context);
+    final radius = s.radius;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: active
@@ -59,8 +74,8 @@ class DashSwitch extends StatelessWidget {
           height: 30,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: value ? DashColors.bone : DashColors.slate,
-            borderRadius: BorderRadius.circular(DashRadius.button),
+            color: value ? s.accentColor : DashColors.slate,
+            borderRadius: BorderRadius.circular(radius ?? DashRadius.button),
           ),
           child: AnimatedAlign(
             duration: DashMotion.fast,
@@ -70,7 +85,8 @@ class DashSwitch extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: radius == null ? null : BorderRadius.circular(radius * 0.75),
                 color: value ? DashColors.ink : DashColors.ash,
               ),
             ),
@@ -177,7 +193,7 @@ class SliderRow extends StatelessWidget {
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
 
-  Widget _stepButton(IconData icon, double by) {
+  Widget _stepButton(SettingsStyle s, IconData icon, double by) {
     final next = (value + by).clamp(min, max).toDouble();
     final live = onChanged != null && next != value.clamp(min, max);
     return GestureDetector(
@@ -200,7 +216,9 @@ class SliderRow extends StatelessWidget {
           child: Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: DashColors.slate, shape: BoxShape.circle),
+            decoration: s.radius == null
+                ? BoxDecoration(color: DashColors.slate, shape: BoxShape.circle)
+                : BoxDecoration(color: DashColors.slate, borderRadius: BorderRadius.circular(s.radius!)),
             child: Icon(icon, size: 24, color: live ? DashColors.bone : DashColors.ash),
           ),
         ),
@@ -210,6 +228,7 @@ class SliderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
@@ -227,11 +246,11 @@ class SliderRow extends StatelessWidget {
             height: DashTouch.min,
             child: Row(
               children: [
-                _stepButton(Icons.remove_rounded, -step),
+                _stepButton(s, Icons.remove_rounded, -step),
                 Expanded(
                   child: SliderTheme(
                     data: SliderThemeData(
-                      activeTrackColor: DashColors.bone,
+                      activeTrackColor: s.accentColor,
                       inactiveTrackColor: DashColors.slate,
                       thumbColor: DashColors.bone,
                       overlayColor: DashColors.bone.withValues(alpha: 0.13),
@@ -253,7 +272,7 @@ class SliderRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                _stepButton(Icons.add_rounded, step),
+                _stepButton(s, Icons.add_rounded, step),
               ],
             ),
           ),
@@ -279,6 +298,8 @@ class ChipRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    final accent = s.accentColor;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -295,13 +316,18 @@ class ChipRow<T> extends StatelessWidget {
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
-                color: o == value ? DashColors.bone.withValues(alpha: 0.14) : Colors.transparent,
-                border: Border.all(color: o == value ? DashColors.bone : DashColors.slate, width: 1.5),
-                borderRadius: BorderRadius.circular(DashRadius.chip),
+                color: s.filled ? (o == value ? accent : DashColors.inkLift) : (o == value ? accent.withValues(alpha: 0.14) : Colors.transparent),
+                border: Border.all(color: o == value ? accent : DashColors.slate, width: 1.5),
+                borderRadius: BorderRadius.circular(s.radius ?? DashRadius.chip),
               ),
               child: Center(
                 widthFactor: 1,
-                child: Text(label(o), style: DashText.caption(18, color: o == value ? DashColors.bone : DashColors.ash)),
+                child: Text(
+                  s.cased(label(o)),
+                  style: s.fontFamily == null
+                      ? DashText.caption(18, color: o == value ? DashColors.bone : DashColors.ash)
+                      : s.label(DashText.caption(18), 22).copyWith(color: o == value ? (s.filled ? DashColors.ink : accent) : DashColors.bone),
+                ),
               ),
             ),
           ),
@@ -329,6 +355,7 @@ class SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -342,8 +369,8 @@ class SettingsCard extends StatelessWidget {
         padding: const EdgeInsets.all(DashSpace.cardPad),
         decoration: BoxDecoration(
           color: background ?? DashColors.inkLift,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: Border.all(color: selected ? DashColors.bone : DashColors.slate, width: 1.5),
+          borderRadius: BorderRadius.circular(s.radius ?? DashRadius.card),
+          border: Border.all(color: selected ? s.accentColor : DashColors.slate, width: s.filled && selected ? 2.5 : 1.5),
         ),
         child: child,
       ),
@@ -440,28 +467,37 @@ class PrimaryButton extends StatelessWidget {
   final Widget? icon;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Container(
-          height: DashTouch.control,
-          padding: EdgeInsets.symmetric(horizontal: 28),
-          decoration: BoxDecoration(color: DashColors.slate, borderRadius: BorderRadius.circular(DashRadius.button)),
-          child: Center(
-            widthFactor: 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[icon!, const SizedBox(width: 12)],
-                Text(label, style: DashText.value(20, color: color ?? DashColors.bone)),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Container(
+        height: DashTouch.control,
+        padding: EdgeInsets.symmetric(horizontal: 28),
+        decoration: s.filled
+            ? BoxDecoration(
+                color: DashColors.inkLift,
+                border: Border.all(color: s.accentColor, width: 2),
+                borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button),
+              )
+            : BoxDecoration(color: DashColors.slate, borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button)),
+        child: Center(
+          widthFactor: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[icon!, const SizedBox(width: 12)],
+              Text(s.cased(label), style: s.label(DashText.value(20, color: color ?? DashColors.bone), 22)),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class TextButtonLink extends StatelessWidget {

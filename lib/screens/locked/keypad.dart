@@ -135,6 +135,7 @@ class _KeypadState extends State<Keypad> {
           enabled: widget.enabled,
           flat: flat,
           square: widget.style.keyShape == KeyShape.square,
+          accent: widget.style.accent?.of(DashColors.current),
           onDown: (down) => down ? _down.add(id) : _down.remove(id),
           onTap: () {
             // A tap that the debounce drops has its own event.
@@ -162,7 +163,9 @@ class _KeypadState extends State<Keypad> {
         );
 
     final family = widget.style.fontFamily;
-    final digitStyle = family == null ? DashText.value(48) : DashText.value(56).copyWith(fontFamily: family, fontVariations: const []);
+    final digitStyle = family == null
+        ? DashText.value(48)
+        : DashText.value(56).copyWith(fontFamily: family, fontVariations: const [], fontWeight: FontWeight.w600);
     Widget digit(int d) => _key(d, onTap: () => widget.onDigit(d), child: Text('$d', style: digitStyle));
 
     return AnimatedOpacity(
@@ -197,13 +200,16 @@ class _KeypadState extends State<Keypad> {
 }
 
 class _Key extends StatefulWidget {
-  const _Key({required this.child, required this.onTap, required this.onDown, required this.enabled, this.flat = false, this.square = false});
+  const _Key({required this.child, required this.onTap, required this.onDown, required this.enabled, this.flat = false, this.square = false, this.accent});
   final Widget child;
   final VoidCallback onTap;
   final ValueChanged<bool> onDown;
   final bool enabled;
   final bool flat;
   final bool square;
+
+  /// A pressed key's edge (`LockStyle.accent`); null keeps the slate one.
+  final Color? accent;
 
   @override
   State<_Key> createState() => _KeyState();
@@ -265,9 +271,15 @@ class _KeyState extends State<_Key> {
           duration: DashMotion.fast,
           width: Keypad.keySize,
           height: Keypad.keySize,
-          decoration: BoxDecoration(
-            shape: widget.square ? BoxShape.rectangle : BoxShape.circle,
-            borderRadius: widget.square ? BorderRadius.circular(4) : null,
+          decoration: widget.square
+              ? BoxDecoration(
+                  shape: BoxShape.rectangle,
+                  borderRadius: BorderRadius.circular(4),
+                  color: widget.flat ? (_down ? DashColors.slate.withValues(alpha: 0.5) : Colors.transparent) : (_down ? DashColors.slate : DashColors.inkLift),
+                  border: widget.flat ? null : Border.all(color: _down ? widget.accent ?? DashColors.ash : DashColors.slate, width: 2),
+                )
+              : BoxDecoration(
+            shape: BoxShape.circle,
             color: widget.flat
                 ? (_down ? DashColors.slate.withValues(alpha: 0.5) : Colors.transparent)
                 // A touch of slate in the key face keeps it visible on the

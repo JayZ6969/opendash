@@ -1,0 +1,55 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../models/vehicle_data.dart';
+import '../../providers/mock_provider.dart';
+import '../../services/trusted_clock.dart';
+import '../../state/format_settings.dart';
+import '../../state/last_known.dart';
+import '../../state/range_readout.dart';
+import '../../themes/engine/theme_api.dart';
+import '../charging/charging_screen.dart' show chargeLabel;
+
+/// The lock screen's facts, decided as Classic's face decides them: the
+/// last values seen dimmed until live ones come, no date while the clock is
+/// not trusted, the charging line while plugged in.
+final lockViewProvider = Provider<LockView>((ref) {
+  final time = ref.watch(vehicleProvider.select((v) => v.time));
+  final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
+  final staleSoc = ref.watch(staleSocProvider);
+  final staleRange = ref.watch(staleRangeProvider);
+  final range = ref.watch(rangeReadoutProvider);
+  final useMiles = ref.watch(useMilesProvider);
+  final dateOrder = ref.watch(dateOrderProvider);
+  final charge = ref.watch(vehicleProvider.select(
+      (v) => v.isCharging || v.chargerCharging ? (chargeLabel(v), v.chargingState == ChargingState.notCharging) : null));
+  final shownSoc = soc ?? staleSoc;
+  final km = range.shownKm ?? staleRange;
+  return LockView(
+    time: time,
+    date: TrustedClock.trusted ? formatDate(TrustedClock.wall(), order: dateOrder) : null,
+    soc: shownSoc,
+    socSeen: soc == null && staleSoc != null,
+    level: shownSoc == null || shownSoc > 20 ? Level.normal : (shownSoc < 10 ? Level.critical : Level.warning),
+    range: km == null ? null : toDisplayDistance(km, useMiles),
+    rangeDim: range.approx || range.km == null,
+    limp: range.kind == RangeKind.limp,
+    unit: distanceUnit(useMiles),
+    charge: charge?.$1,
+    notCharging: charge?.$2 ?? false,
+  );
+});
+
+class CoreLockKit implements LockKit {
+  const CoreLockKit(this.palette, this.size);
+
+  @override
+  final DashTheme palette;
+
+  @override
+  final Size size;
+
+  @override
+  Widget view(Widget Function(BuildContext, LockView) builder) =>
+      Consumer(builder: (context, ref, _) => builder(context, ref.watch(lockViewProvider)));
+}

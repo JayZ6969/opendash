@@ -13,6 +13,7 @@ import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../theme/tokens.dart';
+import '../../screens/settings/settings_look.dart';
 import '../../screens/settings/widgets.dart';
 import 'app_icons.dart';
 import '../../widgets/controls/apps_swipe_zone.dart';
@@ -332,7 +333,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
           height: 260,
           decoration: BoxDecoration(
             color: theme.inkLift,
-            borderRadius: BorderRadius.circular(DashRadius.card),
+            borderRadius: BorderRadius.circular(SettingsLook.of(context).radius ?? DashRadius.card),
             border: Border.all(
               color: _down ? theme.bone.withValues(alpha: 0.3) : theme.slate,
               width: 1.5,
@@ -474,6 +475,7 @@ class _ActionButton extends StatelessWidget {
       _ => (null, null),
     };
     if (label == null) return const SizedBox.shrink();
+    final s = SettingsLook.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -485,13 +487,13 @@ class _ActionButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           color: DashColors.slate,
-          borderRadius: BorderRadius.circular(DashRadius.button),
+          borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button),
         ),
         child: Center(
           widthFactor: 1,
           child: Text(
-            label,
-            style: DashText.value(18, color: status == AppStatus.installed ? DashColors.eco : DashColors.bone),
+            s.cased(label),
+            style: s.label(DashText.value(18, color: status == AppStatus.installed ? DashColors.eco : DashColors.bone), 22),
           ),
         ),
       ),

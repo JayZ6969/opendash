@@ -26,6 +26,7 @@ import 'sections/profile_section.dart';
 import 'sections/riding_section.dart';
 import 'sections/sound_section.dart';
 import 'sections/vehicle_info_section.dart';
+import 'settings_look.dart';
 import 'widgets.dart';
 import '../../widgets/status_bar/status_icons.dart';
 import '../../services/analytics_logger.dart';
@@ -276,6 +277,8 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = SettingsLook.of(context);
+    final on = s.fontFamily == null ? DashColors.bone : s.accentColor;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -286,26 +289,35 @@ class _SidebarItem extends StatelessWidget {
         height: DashTouch.row,
         child: Row(
           children: [
-            AnimatedContainer(
-              duration: DashMotion.fast,
-              width: 4,
-              height: active ? 36 : 0,
-              margin: const EdgeInsets.only(left: 56),
-              decoration: BoxDecoration(color: DashColors.bone, borderRadius: BorderRadius.circular(2)),
-            ),
+            if (s.slanted)
+              AnimatedContainer(
+                duration: DashMotion.fast,
+                width: 10,
+                height: active ? 36 : 0,
+                margin: const EdgeInsets.only(left: 50),
+                child: SettingsMark(color: s.accentColor, slanted: true),
+              )
+            else
+              AnimatedContainer(
+                duration: DashMotion.fast,
+                width: 4,
+                height: active ? 36 : 0,
+                margin: const EdgeInsets.only(left: 56),
+                decoration: BoxDecoration(color: s.accentColor, borderRadius: BorderRadius.circular(2)),
+              ),
             const SizedBox(width: 20),
             if (glyph != null) ...[
-              SizedBox(width: 22, child: Center(child: glyph!(active ? DashColors.bone : DashColors.ash))),
+              SizedBox(width: 22, child: Center(child: glyph!(active ? on : DashColors.ash))),
               const SizedBox(width: 10),
             ] else if (icon != null) ...[
-              Icon(icon, size: 22, color: active ? DashColors.bone : DashColors.ash),
+              Icon(icon, size: 22, color: active ? on : DashColors.ash),
               const SizedBox(width: 10),
             ],
             Flexible(
               child: AnimatedDefaultTextStyle(
                 duration: DashMotion.fast,
-                style: DashText.value(20, color: active ? DashColors.bone : DashColors.ash),
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                style: s.label(DashText.value(20, color: active ? on : DashColors.ash), 24),
+                child: Text(s.cased(label), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
             if (badge) ...[

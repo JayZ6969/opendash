@@ -428,6 +428,67 @@ class ChargeRow {
   int get hashCode => Object.hash(date, from, to, kwh, minutes);
 }
 
+/// What the lock screen shows beside the keys. No name, ever: a name on a
+/// parked, locked scooter tells a passer-by whose it is.
+class LockView {
+  const LockView({
+    required this.time,
+    required this.date,
+    required this.soc,
+    required this.socSeen,
+    required this.level,
+    required this.range,
+    required this.rangeDim,
+    required this.limp,
+    required this.unit,
+    required this.charge,
+    required this.notCharging,
+  });
+
+  /// `--:--` until the clock is trusted.
+  final String time;
+
+  /// "Sat 29 Nov" in the rider's order; null while the clock is not trusted.
+  final String? date;
+
+  /// Null until the scooter reports one, unless an earlier session saw one:
+  /// then that, with [socSeen] set, to be drawn dimmed.
+  final int? soc;
+  final bool socSeen;
+  final Level level;
+
+  /// In the rider's unit, null while unknown.
+  final int? range;
+
+  /// Approximate or last seen: drawn dimmed.
+  final bool rangeDim;
+  final bool limp;
+  final String unit;
+
+  /// The charger's line ("Charging", "Not charging", ...), null off the charger.
+  final String? charge;
+
+  /// Plugged in and not charging: the line in the warning colour.
+  final bool notCharging;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LockView &&
+      other.time == time &&
+      other.date == date &&
+      other.soc == soc &&
+      other.socSeen == socSeen &&
+      other.level == level &&
+      other.range == range &&
+      other.rangeDim == rangeDim &&
+      other.limp == limp &&
+      other.unit == unit &&
+      other.charge == charge &&
+      other.notCharging == notCharging;
+  @override
+  int get hashCode => Object.hash(time, date, soc, socSeen, level, range, rangeDim, limp, unit, charge, notCharging);
+}
+
 /// A colour for a [Level] in [p], with [normal] for the calm case.
 Color levelColor(Level l, DashPalette p, Color normal) => switch (l) {
       Level.normal => normal,

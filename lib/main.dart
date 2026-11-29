@@ -27,6 +27,7 @@ import 'screens/safety/safety_overlay.dart';
 import 'screens/service/service_mode_screen.dart';
 import 'screens/settings/licenses_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/settings/settings_look.dart';
 import 'screens/sleep/sleep_screen.dart';
 import 'state/passcode_gate.dart';
 import 'state/riding_lockout.dart';
@@ -389,7 +390,7 @@ class _CanvasMetricsLog with WidgetsBindingObserver {
 void _logLockTouch(WidgetRef ref, PointerDownEvent e) {
   if (ref.read(screenStateProvider) != ScreenState.locked) return;
   final p = e.localPosition;
-  final inPad = LockedScreen.keypadRect.contains(p);
+  final inPad = LockedScreen.keypadRectFor(ref.read(activeSkinProvider).host.lock).contains(p);
   logEvent('ui', 'lock_touch', {
     'in_keypad': inPad,
     if (!inPad) 'x': (p.dx / 40).floor() * 40,
@@ -731,13 +732,14 @@ class _Root extends ConsumerWidget {
               screen == ScreenState.riding)
             const RepaintBoundary(child: ControlPanel(charging: false)),
           if (optional) ...[
-            const SettingsScreen(),
-            const LicensesScreen(),
-            const TouchTestScreen(),
-            const OtaScreen(),
-            const AppLauncherScreen(),
-            const DiagnosticsScreen(),
-            const BtDevicesScreen(),
+            // Core's pages, in the active theme's SettingsStyle.
+            const SettingsLookScope(child: SettingsScreen()),
+            const SettingsLookScope(child: LicensesScreen()),
+            const SettingsLookScope(child: TouchTestScreen()),
+            const SettingsLookScope(child: OtaScreen()),
+            const SettingsLookScope(child: AppLauncherScreen()),
+            const SettingsLookScope(child: DiagnosticsScreen()),
+            const SettingsLookScope(child: BtDevicesScreen()),
             if (showStatusBar) const _Chrome(),
             const AppPlaceholderScreen(),
           ],
