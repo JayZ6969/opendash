@@ -1,0 +1,154 @@
+# Signs catalog/apps.json, the list of apps OpenDash offers, and publishes it
+# with its signature on GitHub Pages:
+#
+#     https://<owner>.github.io/<repo>/catalog/v1/apps.json
+#     https://<owner>.github.io/<repo>/catalog/v1/apps.json.sig
+#
+# Every OpenDash asks for that file and takes it only if it verifies against
+# the Ed25519 public key built into it (kCatalogPublicKey in
+# lib/models/catalog_format.dart) and its `issued` is not lower than the one
+# it already has. So the private key is the thing to protect: whoever holds
+# it decides which apps, signed by whom, every dashboard offers to install.
+#   - the key (CATALOG_SIGNING_KEY, the PEM file) belongs to the "catalog"
+#     environment, not the repository, and that environment should require a
+#     reviewer's approval and allow only main;
+#   - a pull request runs the checks only, never the signing job, and with no
+#     secret;
+#   - every action is pinned to a commit, not a tag that can be moved;
+#   - the signature is checked before upload, against the key OpenDash
+#     carries, so a wrong secret cannot publish a file no dashboard accepts.
+#
+# Started by a push to main that changes catalog/, or by hand (Actions >
+# App list > Run workflow, on main). A change must raise `issued`
+# (`dart run tool/catalog_embed.dart --bump`): the check refuses a file whose
+# `issued` is not above the one published.
+name: App list
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'catalog/**'
+  pull_request:
+    paths:
+      - 'catalog/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+
+      - run: flutter pub get
+      - run: dart run tool/catalog_embed.dart --check
+      - run: flutter test test/models/
+
+      # The live copy is what dashboards have. One with the same or a higher
+      # `issued` would make them ignore this file. None yet (404) is the
+      # first publish.
+      - name: issued is above the published one
+        env:
+          LIVE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/catalog/v1/apps.json
+        run: |
+          LOCAL=$(jq -er '.issued' catalog/apps.json)
+          STATUS=$(curl --silent --show-error --location --output "$RUNNER_TEMP/live.json" --write-out '%{http_code}' "$LIVE_URL")
+          case "$STATUS" in
+            404)
+              echo "Nothing published at $LIVE_URL yet: first publish, issued $LOCAL."
+              ;;
+            200)
+              LIVE=$(jq -er '.issued' "$RUNNER_TEMP/live.json")
+              if [ "$LOCAL" -le "$LIVE" ]; then
+                echo "catalog/apps.json has issued $LOCAL; the published one has $LIVE. Raise it: dart run tool/catalog_embed.dart --bump"
+                exit 1
+              fi
+              echo "issued $LIVE -> $LOCAL"
+              ;;
+            *)
+              echo "$LIVE_URL answered $STATUS; cannot tell what is published."
+              exit 1
+              ;;
+          esac
+
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: check
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    environment: catalog
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign
+        env:
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+        run: |
+          if [ -z "$CATALOG_SIGNING_KEY" ]; then
+            echo "The catalog environment has no CATALOG_SIGNING_KEY. Set it in the repository's \"catalog\" environment."
+            exit 1
+          fi
+          set -o pipefail
+          KEY="$RUNNER_TEMP/catalog-key.pem"
+          ( umask 077 && printf '%s\n' "$CATALOG_SIGNING_KEY" > "$KEY" )
+          mkdir -p _site/catalog/v1
+          cp catalog/apps.json _site/catalog/v1/apps.json
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in catalog/apps.json | base64 -w0 > _site/catalog/v1/apps.json.sig
+          openssl pkey -in "$KEY" -pubout -out "$RUNNER_TEMP/catalog-pub.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/catalog-pub.pem" -outform DER | tail -c 32 | base64 -w0 > "$RUNNER_TEMP/catalog-pub.b64"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/catalog-key.pem"
+
+      # The signature must verify, and the key must be the one OpenDash
+      # carries: a file signed with any other is ignored by every dashboard.
+      - name: Verify before upload
+        run: |
+          base64 --decode _site/catalog/v1/apps.json.sig > "$RUNNER_TEMP/apps.json.sig.bin"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/catalog-pub.pem" -rawin \
+            -in _site/catalog/v1/apps.json -sigfile "$RUNNER_TEMP/apps.json.sig.bin"
+          SIGNED_WITH=$(cat "$RUNNER_TEMP/catalog-pub.b64")
+          BUILT_IN=$(tr -d '\n' < lib/models/catalog_format.dart \
+            | sed -n "s/.*'CATALOG_PUBLIC_KEY',[[:space:]]*defaultValue:[[:space:]]*'\([^']*\)'.*/\1/p")
+          if [ -z "$BUILT_IN" ] || [ "$SIGNED_WITH" != "$BUILT_IN" ]; then
+            echo "Signed with $SIGNED_WITH, but OpenDash carries '$BUILT_IN' (kCatalogPublicKey). Wrong CATALOG_SIGNING_KEY?"
+            exit 1
+          fi
+          echo "Signed with $SIGNED_WITH, the key OpenDash carries."
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Summary
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          echo "Published issued $(jq -r '.issued' catalog/apps.json) at ${PAGE_URL}catalog/v1/apps.json" >> "$GITHUB_STEP_SUMMARY"

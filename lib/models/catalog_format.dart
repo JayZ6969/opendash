@@ -13,8 +13,9 @@ const kCatalogUrl = String.fromEnvironment(
 );
 
 /// The Ed25519 public key a fetched catalogue must be signed with, as base64
-/// of its 32 raw bytes. A fork sets its own.
-const kCatalogPublicKey = String.fromEnvironment('CATALOG_PUBLIC_KEY', defaultValue: '');
+/// of its 32 raw bytes. A fork sets its own. The private half signs the
+/// file in .github/workflows/catalog.yml, which checks it against this line.
+const kCatalogPublicKey = String.fromEnvironment('CATALOG_PUBLIC_KEY', defaultValue: 'ScWXCRct9cQ/jSX+j3wihxKxsMzxtMcyZkIURuHXmBA=');
 
 /// The highest `schema` this build understands. A file with a higher one is
 /// ignored: it says something an older build would get wrong.

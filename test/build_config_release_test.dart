@@ -138,10 +138,11 @@ void main() {
   group('workflows', () {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final release = File('.github/workflows/release.yml').readAsStringSync();
+    final catalog = File('.github/workflows/catalog.yml').readAsStringSync();
     String code(String yaml) => yaml.split('\n').where((l) => !l.trimLeft().startsWith('#')).join('\n');
 
     test('every action is pinned to a commit', () {
-      for (final yaml in [ci, release]) {
+      for (final yaml in [ci, release, catalog]) {
         final uses = RegExp(r'uses:\s*(\S+)').allMatches(code(yaml)).map((m) => m.group(1)!).toList();
         expect(uses, isNotEmpty);
         for (final u in uses) {
@@ -214,8 +215,27 @@ void main() {
       expect(RegExp(r'secrets\.(\w+)').allMatches(notify).map((m) => m.group(1)).toSet(), {'NTFY_URL', 'NTFY_TOKEN'});
     });
 
-    test('the Flutter version in both workflows is one version', () {
-      final versions = RegExp(r"flutter-version: '([^']+)'").allMatches(ci + release).map((m) => m.group(1)).toSet();
+    // The app list's signing key reaches one job only: the one in the gated
+    // environment, which a pull request never runs.
+    test('the app list is signed only in the gated environment, never for a pull request', () {
+      final c = code(catalog);
+      final publish = c.substring(c.indexOf('\n  publish:'));
+      final check = c.substring(c.indexOf('\n  check:'), c.indexOf('\n  publish:'));
+      expect(publish, contains('environment: catalog'));
+      expect(publish, contains('needs: check'));
+      expect(publish, contains("github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"));
+      expect(check, isNot(contains('secrets.')));
+      expect(check, isNot(contains('environment:')));
+      expect(RegExp(r'secrets\.(\w+)').allMatches(c).map((m) => m.group(1)).toSet(), {'CATALOG_SIGNING_KEY'});
+      expect(c, isNot(contains('contents: write')));
+      // Checked before upload against the key OpenDash carries.
+      expect(c.indexOf('pkeyutl -verify'), lessThan(c.indexOf('upload-pages-artifact')));
+      expect(c, contains("'CATALOG_PUBLIC_KEY'"));
+      expect(c, contains('rm -f "\$RUNNER_TEMP/catalog-key.pem"'));
+    });
+
+    test('the Flutter version in every workflow is one version', () {
+      final versions = RegExp(r"flutter-version: '([^']+)'").allMatches(ci + release + catalog).map((m) => m.group(1)).toSet();
       expect(versions, hasLength(1));
     });
   });
