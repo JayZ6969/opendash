@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,8 @@ import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
@@ -228,6 +231,43 @@ void main() {
       await tester.tap(ok);
       await tester.pump();
       expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), '');
+    });
+
+    test('a theme back in the kept copy is not taken off by a bundled copy that still has it withdrawn', () async {
+      // The release carries the catalogue from when Apex was taken off; the
+      // copy fetched since, signed and verified on an earlier run, has it back.
+      const dir = 'test/fixtures/catalog';
+      final bundled = jsonDecode(File('$dir/bundled.json').readAsStringSync()) as Map<String, Object?>;
+      final withdrawnJson = jsonEncode({
+        ...bundled,
+        'themes': [
+          for (final t in (bundled['themes']! as List).cast<Map<String, Object?>>())
+            t['id'] == 'apex' ? {...t, 'withdrawn': true} : t,
+        ],
+      });
+      final kept = File('$dir/v2.json').readAsStringSync();
+      PrefsService.setString(PrefsKeys.catalogJson, kept);
+      PrefsService.setString(PrefsKeys.catalogSig, File('$dir/v2.json.sig').readAsStringSync());
+      PrefsService.setString(PrefsKeys.catalogVerified, catalogDigest(kept));
+      keptApex();
+      ThemeWithdrawal.atBoot(bundledJson: withdrawnJson);
+      expect(ThemeChoice.load().theme, 'apex');
+
+      // As main.dart starts it: the withdrawal first, before the catalogue
+      // has checked the kept copy's signature.
+      final c = ProviderContainer(overrides: [
+        bundledCatalogProvider.overrideWithValue(withdrawnJson),
+        catalogPublicKeyProvider.overrideWithValue(File('$dir/test_key.pub.b64').readAsStringSync().trim()),
+        platformServiceProvider.overrideWithValue(MockPlatformService()),
+      ]);
+      addTearDown(c.dispose);
+      c.read(themeWithdrawalProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(c.read(catalogThemesProvider).any((t) => t['id'] == 'apex'), isFalse, reason: 'the kept copy is in use');
+      expect(ThemeChoice.load().theme, 'apex');
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(c.read(themeWithdrawalProvider), isNull);
+      expect(AnalyticsLogger.instance.recent('theme', 'withdrawn'), isEmpty);
     });
 
     test('not from a kept copy never verified, nor one older than the bundled copy', () {

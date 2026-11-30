@@ -140,8 +140,13 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   int get _issued => max(_held?.issued ?? 0, _bundled.issued);
 
+  /// [bootCatalogThemes] until the kept copy is checked: what the boot
+  /// path went by, so nothing reads the bundled copy's themes over a kept
+  /// copy that verified before, and moves a rider off a theme it has back.
+  List<Map<String, Object?>>? _bootThemes;
+
   /// The theme entries of the catalogue in use.
-  List<Map<String, Object?>> get themes => (_held ?? _bundled).themes;
+  List<Map<String, Object?>> get themes => _bootThemes ?? (_held ?? _bundled).themes;
 
   @override
   List<CatalogApp> build() {
@@ -150,7 +155,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
       _retry?.cancel();
       _wifi?.cancel();
     });
-    _bundled = parseCatalog(ref.read(bundledCatalogProvider))!;
+    final bundledJson = ref.read(bundledCatalogProvider);
+    _bundled = parseCatalog(bundledJson)!;
+    _bootThemes = bootCatalogThemes(bundledJson: bundledJson);
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     ref.listen(vehicleProvider.select((v) => v.wifiConnected), (was, now) {
       if (was == false && now) {
@@ -188,6 +195,7 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
   }
 
   void _use(CatalogDoc? doc) {
+    _bootThemes = null;
     _held = doc;
     CatalogStore.set(mergeCatalog(doc ?? _bundled, _bundled, remembered: rememberedApps()));
     state = CatalogStore.apps;
