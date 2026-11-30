@@ -130,8 +130,20 @@ void main() {
     StockIdentity build(String version, [String name = '']) =>
         StockIdentity(version: version, source: StockIdentity.sourceRead, name: name);
 
-    test('a recorded build names it', () {
-      expect(generationFor(build('5.0.4', 'gen2-moveos5-5.0.4'), android: '10', screen: '1280x768'), '2');
+    // One service build runs on more than one generation. To 2026-11-30, 48
+    // installs on 4.6.14 with Gen 2's 800x480 panel reported Gen 1, and 21
+    // on 5.0.4 with Gen 1's 1280x768 panel reported Gen 2: the generation in
+    // a recording's name is where it was recorded, not what is running it.
+    test('on Android 10 the panel decides, whichever build is recorded', () {
+      expect(generationFor(build('4.6.14', 'gen1-moveos4-hhmis-4.6.14'), android: '10', screen: '800x480', vehicleType: 6), '2');
+      expect(generationFor(build('5.0.4', 'gen2-moveos5-hhmis-5.0.4'), android: '10', screen: '1280x768', vehicleType: 5), '1');
+      expect(generationFor(build('5.0.2', 'gen1-moveos5-hhmis-5.0.2'), android: '10', screen: '1280x768'), '1');
+      expect(generationFor(build('5.0.4', 'gen2-moveos5-hhmis-5.0.4'), android: '10', screen: '800x480'), '2');
+    });
+
+    test('a recorded build names it only when the head unit cannot', () {
+      expect(generationFor(build('5.0.4', 'gen2-moveos5-hhmis-5.0.4'), android: '10', screen: ''), '2');
+      expect(generationFor(build('7.1.30', 'gen3-moveos5-hhmis-7.1.30'), android: '13', screen: '800x480'), '3');
     });
 
     // The combinations in the installs to 2026-11-29 that sent no generation.

@@ -345,8 +345,11 @@ Map<String, Object?> usagePayload({
   };
 }
 
-/// The scooter's generation, as a digit: from the recorded build when
-/// there is one, otherwise from what the head unit is. Until 2026-11-29 a
+/// The scooter's generation, as a digit, from what the head unit is; the
+/// recorded build only when the head unit cannot say. A recording's name
+/// is where it was recorded: one service build runs on more than one
+/// generation (to 2026-11-30, 69 installs on 4.6.14 or 5.0.4 reported the
+/// generation of the recording, not of the scooter). Until 2026-11-29 a
 /// build nobody had recorded sent '' (53 of 461 installs: every Gen 3 on
 /// 7.1.88 or 7.1.90, and the MoveOS 4.7 and 4.6.12 scooters). Gen 3 is
 /// known from its own software: the Gen 3 decompile (Session 49) has all
@@ -355,16 +358,15 @@ Map<String, Object?> usagePayload({
 /// the panel tells Gen 1 (1280x768) from Gen 2 (800x480), as in the install
 /// reports.
 String generationFor(StockIdentity? software, {required String android, required String screen, int? vehicleType}) {
-  final recorded = generationOf(software?.name ?? '').replaceFirst('Gen ', '');
-  if (recorded.isNotEmpty) return recorded;
   final version = software?.version ?? '';
   if (version.isEmpty) return '';
   if (const {24, 25, 26}.contains(vehicleType) || version.startsWith('7.') || android == '13') return '3';
-  return switch (screen) {
+  final panel = switch (screen) {
     '1280x768' => '1',
     '800x480' => '2',
     _ => '',
   };
+  return panel.isNotEmpty ? panel : generationOf(software?.name ?? '').replaceFirst('Gen ', '');
 }
 
 /// The fields [hardwareFacts] adds to the ping.

@@ -7,8 +7,10 @@ import '../providers/mock_provider.dart';
 import '../providers/stock_profile.dart';
 import '../services/analytics_logger.dart';
 import '../services/build_info.dart';
+import '../services/platform_provider.dart';
 import 'riding_lockout.dart';
 import 'scooter_capabilities.dart';
+import 'usage_ping.dart';
 
 /// A web address shown as a QR code for the rider's phone (`QrCardDialog`):
 /// a link is not something anyone can follow from a scooter.
@@ -45,6 +47,16 @@ class QrCardNotifier extends Notifier<QrCard?> {
     state = card;
   }
 
+  String _reportIssueUrlNow() {
+    final device = ref.read(platformServiceProvider).deviceInfo();
+    return reportIssueUrlFor(
+      ref.read(vehicleProvider),
+      ref.read(scooterCapabilitiesProvider).software,
+      android: device['release'] ?? '',
+      screen: hardwareFacts(device)['screen'] ?? '',
+    );
+  }
+
   /// A new issue, with the scooter as it is now filled in.
   void reportIssue({required String from}) => show(
         QrCard(
@@ -52,7 +64,7 @@ class QrCardNotifier extends Notifier<QrCard?> {
           title: 'Report an issue',
           caption:
               'Scan with your phone to open a new issue on GitHub. The OpenDash and MoveOS versions and the scooter model are filled in; nothing that identifies you or your scooter is.',
-          url: reportIssueUrlFor(ref.read(vehicleProvider), ref.read(scooterCapabilitiesProvider).software),
+          url: _reportIssueUrlNow(),
           shown: issuesUrl,
         ),
         from: from,
@@ -97,12 +109,16 @@ String generationOf(String recordedName) {
 }
 
 /// [reportIssueUrl] for the scooter OpenDash is on now; on the mock, the
-/// OpenDash build alone.
-String reportIssueUrlFor(VehicleData v, StockIdentity? software) {
+/// OpenDash build alone. The generation is the head unit's ([android],
+/// [screen]), as in the usage ping ([generationFor]).
+String reportIssueUrlFor(VehicleData v, StockIdentity? software, {String android = '', String screen = ''}) {
   if (!v.hhmisBacked) return reportIssueUrl();
   return reportIssueUrl(
     model: v.vehicleType == null ? '' : ScooterModel.nameFor(v.vehicleType) ?? 'type ${v.vehicleType}',
-    generation: generationOf(software?.name ?? ''),
+    generation: switch (generationFor(software, android: android, screen: screen, vehicleType: v.vehicleType)) {
+      '' => '',
+      final g => 'Gen $g',
+    },
     moveOs: v.moveOsVersion,
     // On a Gen 3 the version file says 7.1.x on a scooter sold as MoveOS 5,
     // as in Settings.
