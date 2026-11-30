@@ -24,6 +24,7 @@ import '../indicators/trip_strip.dart';
 import '../overlays/alert_overlay.dart';
 import '../status_bar/status_bar.dart';
 import '../status_bar/status_icons.dart';
+import 'edge_swipe.dart';
 import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
@@ -208,6 +209,12 @@ class ControlPanel extends ConsumerWidget {
       },
     );
   }
+}
+
+/// The quick controls put away by a swipe up, logged as the pull is.
+void swipeClose(VoidCallback close) {
+  uiSwipe('ctl-swipe-close');
+  close();
 }
 
 /// How far a pull from the top hangs below the strip (and any banner) on
@@ -491,9 +498,7 @@ class _TopBand extends StatelessWidget {
       }
     }
     final height = band + size + 2 * padding;
-    void closeOnSwipeUp(DragEndDetails d) {
-      if (d.primaryVelocity != null && d.primaryVelocity! < -ControlPanel.swipeVelocity) onClose();
-    }
+    Widget closeOnSwipeUp(Widget child) => EdgeSwipe(target: 'ctl-swipe-close', down: false, claim: true, onSwipe: () => swipeClose(onClose), child: child);
 
     return Stack(
       children: [
@@ -502,8 +507,7 @@ class _TopBand extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClose,
-              onVerticalDragEnd: closeOnSwipeUp,
-              child: ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15)),
+              child: closeOnSwipeUp(ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15))),
             ),
           ),
         if (grid case final grid?)
@@ -522,8 +526,7 @@ class _TopBand extends StatelessWidget {
                   ignoring: !open,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onVerticalDragEnd: closeOnSwipeUp,
-                    child: Container(
+                    child: closeOnSwipeUp(Container(
                       key: const ValueKey('ctl-surface'),
                       padding: const EdgeInsets.symmetric(vertical: 2 * padding),
                       decoration: BoxDecoration(
@@ -536,7 +539,7 @@ class _TopBand extends StatelessWidget {
                         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: grid),
-                    ),
+                    )),
                   ),
                 ),
               ),
@@ -552,8 +555,7 @@ class _TopBand extends StatelessWidget {
           height: height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onVerticalDragEnd: closeOnSwipeUp,
-            child: Container(
+            child: closeOnSwipeUp(Container(
               key: const ValueKey('ctl-surface'),
               padding: EdgeInsets.only(top: band),
               decoration: BoxDecoration(
@@ -563,7 +565,7 @@ class _TopBand extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: open ? Row(mainAxisSize: MainAxisSize.min, children: keys) : const SizedBox.shrink(),
-            ),
+            )),
           ),
         ),
       ],

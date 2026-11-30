@@ -22,6 +22,8 @@ import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
+import 'conformance/support.dart';
+
 const dpr = 1.475;
 
 /// A design point on the head unit's logical screen.
@@ -63,6 +65,7 @@ List<Map<Object?, Object?>> attempts(String target) => [
 Finder k(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  setUpAll(loadDashFonts);
   setUp(AnalyticsLogger.instance.resetForTest);
 
   for (final theme in [classicTheme, const ApexTheme()]) {
@@ -150,6 +153,80 @@ void main() {
       expect(c.read(appLauncherOpenProvider), isFalse);
       expect(c.read(toastProvider)?.message, 'Apps open when the scooter is stopped');
       expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], containsPair('opened', false));
+    });
+  });
+
+  // The swipes that put them away waited for a fling too.
+  for (final theme in [classicTheme, const ApexTheme()]) {
+    group('${theme.id}: the swipe up that closes the controls', () {
+      Future<ProviderContainer> opened(WidgetTester tester, {bool riding = false}) async {
+        final c = await boot(tester, theme);
+        if (riding) {
+          c.read(vehicleProvider.notifier)
+            ..setVehicleState(VehicleState.ready)
+            ..setSideStand(false)
+            ..setSpeed(30);
+          await settle(tester);
+        }
+        c.read(controlPanelOpenProvider.notifier).open();
+        await settle(tester);
+        AnalyticsLogger.instance.resetForTest();
+        return c;
+      }
+
+      testWidgets('a slow, long drag up on the scrim closes them, logged as the pull is', (tester) async {
+        final c = await opened(tester);
+        await drag(tester, const Offset(640, 700), const Offset(0, -120), 1400);
+        expect(c.read(controlPanelOpenProvider), isFalse);
+        expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], {'target': 'ctl-swipe-close'});
+        expect(attempts('ctl-swipe-close'), isEmpty);
+      });
+
+      testWidgets('on the move, a slow drag up on the strip itself closes it', (tester) async {
+        final c = await opened(tester, riding: true);
+        final strip = tester.getRect(k('quick-shade-strip'));
+        await drag(tester, strip.center * dpr, const Offset(0, -110), 1400);
+        expect(c.read(controlPanelOpenProvider), isFalse);
+      });
+
+      testWidgets('a short slow drag up leaves them open and is logged; a key still takes its tap', (tester) async {
+        final c = await opened(tester);
+        await drag(tester, const Offset(640, 700), const Offset(0, -50), 1000);
+        expect(c.read(controlPanelOpenProvider), isTrue);
+        final a = attempts('ctl-swipe-close').single;
+        expect(a['dy'] as int, closeTo(-50, 2));
+        expect(a['px_per_s'] as int, closeTo(50, 3));
+        await tester.tap(k('ctl-hazard'));
+        await settle(tester);
+        expect(c.read(vehicleProvider).hazard, isTrue);
+        expect(c.read(controlPanelOpenProvider), isTrue);
+      });
+    });
+  }
+
+  group('apex: the swipe down that puts Apps away', () {
+    Future<ProviderContainer> opened(WidgetTester tester) async {
+      final c = await boot(tester, const ApexTheme());
+      c.read(appLauncherOpenProvider.notifier).open();
+      await settle(tester);
+      AnalyticsLogger.instance.resetForTest();
+      return c;
+    }
+
+    testWidgets('a slow, long drag down closes it', (tester) async {
+      final c = await opened(tester);
+      await drag(tester, tester.getCenter(k('app-android-auto')) * dpr, const Offset(0, 120), 1400);
+      expect(c.read(appLauncherOpenProvider), isFalse);
+      expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], {'target': 'apps-swipe-down'});
+    });
+
+    testWidgets('a short slow drag down leaves it open and is logged', (tester) async {
+      final c = await opened(tester);
+      await drag(tester, tester.getCenter(k('app-android-auto')) * dpr, const Offset(0, 50), 1000);
+      expect(c.read(appLauncherOpenProvider), isTrue);
+      final a = attempts('apps-swipe-down').single;
+      expect(a['dy'] as int, closeTo(50, 2));
+      expect(a['px_per_s'] as int, closeTo(50, 3));
     });
   });
 }

@@ -25,9 +25,6 @@ class AppsSwipeZone extends ConsumerWidget {
   /// was 3 mm of glass.
   static const height = TripStrip.height;
 
-  /// Down, in logical pixels per second, for the flick that puts Apps away.
-  static const flick = 200.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);

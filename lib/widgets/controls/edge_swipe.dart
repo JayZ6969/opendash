@@ -34,12 +34,11 @@ class SwipeRead {
       isStroke && along * direction > 0 && (along.abs() >= distance || (along.abs() >= flickDistance && speed >= flickSpeed));
 }
 
-/// A vertical swipe off an edge: the pull down for the quick controls, the
-/// swipe up into Apps. Only listens: taps and other gestures under it are
-/// never taken, and a stroke that did not open is logged as
-/// `ui.swipe_attempt`.
+/// A vertical swipe: off an edge, the pull down for the quick controls and
+/// the swipe up into Apps; on a surface, the swipe that puts it away. A
+/// stroke that did not open or close is logged as `ui.swipe_attempt`.
 class EdgeSwipe extends StatefulWidget {
-  const EdgeSwipe({super.key, required this.target, required this.down, required this.onSwipe, this.accepts, this.child});
+  const EdgeSwipe({super.key, required this.target, required this.down, required this.onSwipe, this.accepts, this.claim = false, this.child});
 
   /// The `ui.swipe_attempt` target.
   final String target;
@@ -54,6 +53,12 @@ class EdgeSwipe extends StatefulWidget {
   final bool Function(Offset start)? accepts;
   final Widget? child;
 
+  /// Off (an edge): it only listens, so taps and every other gesture under
+  /// it are never taken. On (a surface put away by a swipe): it takes the
+  /// vertical drags it wins, and only those count, so a list scrolled
+  /// inside the surface scrolls and never closes it.
+  final bool claim;
+
   /// How far, in design pixels, opens however slowly.
   static const distance = 96.0;
 
@@ -66,11 +71,23 @@ class _EdgeSwipeState extends State<EdgeSwipe> {
   Offset _start = Offset.zero;
   Duration _startTime = Duration.zero;
 
+  /// The stroke the last finger made, for a drag won in [EdgeSwipe.claim].
+  SwipeRead? _read;
+
   void _up(PointerEvent e) {
     if (e.pointer != _pointer) return;
     _pointer = null;
     final d = e.localPosition - _start;
     final read = SwipeRead(d.dy, d.dx, (e.timeStamp - _startTime).inMicroseconds / 1000);
+    if (widget.claim) {
+      // The drag's end follows the pointer's up.
+      _read = read;
+      return;
+    }
+    _decide(read);
+  }
+
+  void _decide(SwipeRead read) {
     if (!read.isStroke || !(widget.accepts?.call(_start) ?? true)) return;
     if (read.reaches(EdgeSwipe.distance, direction: widget.down ? 1 : -1)) {
       widget.onSwipe();
@@ -85,18 +102,31 @@ class _EdgeSwipeState extends State<EdgeSwipe> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) {
-          if (_pointer != null) return;
-          _pointer = e.pointer;
-          _start = e.localPosition;
-          _startTime = e.timeStamp;
-        },
-        onPointerUp: _up,
-        onPointerCancel: (e) {
-          if (e.pointer == _pointer) _pointer = null;
-        },
-        child: widget.child,
-      );
+  Widget build(BuildContext context) {
+    final listener = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) {
+        if (_pointer != null) return;
+        _pointer = e.pointer;
+        _start = e.localPosition;
+        _startTime = e.timeStamp;
+        _read = null;
+      },
+      onPointerUp: _up,
+      onPointerCancel: (e) {
+        if (e.pointer == _pointer) _pointer = null;
+      },
+      child: widget.child,
+    );
+    if (!widget.claim) return listener;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragEnd: (_) {
+        final read = _read;
+        _read = null;
+        if (read != null) _decide(read);
+      },
+      child: listener,
+    );
+  }
 }
