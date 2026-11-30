@@ -122,6 +122,7 @@ abstract final class HhmisCmd {
   static const vehicleStateLock = 0;
   static const vehicleStatePasscode = 2;
   static const vehicleStatePark = 3;
+  static const vehicleStateReady = 4;
   static const touchStatus = 'BOOL_TOUCH_STATUS';
 
   /// BOOL_TRIGGER_SMART_LIGHT_ACTION, true at night. HHMIS persists
@@ -807,6 +808,49 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const blePairTimeout = Duration(seconds: 30);
   Timer? _coldBindParkTimer;
   Timer? _stalenessTimer;
+
+  /// At PARK -> READY the stock service reports NORMAL first and the
+  /// rider's mode 0.2-1.7 s later: seen on 4.6.14 (2026-11-30, 11:56:30
+  /// NORMAL then SPORT 1.0 s later, and at most READYs that day) and on
+  /// 5.0.2 (2026-11-27, seven of eight READYs), so it is the service's
+  /// way at every generation, not a profile's. A NORMAL in this window is
+  /// held while the scooter is proven stopped and shown only if no other
+  /// mode follows.
+  static const modeSettle = Duration(seconds: 2);
+  static const _settledModes = {'ECO', 'SPORT', 'HYPER', customRideModeName};
+  int? _modeSettleUntilMicros;
+  int? _modeHeldAtMicros;
+  Timer? _modeSettleTimer;
+
+  /// The stand reading arrives just before PARK: at 12:09:42 and 14:09:10
+  /// on 2026-11-30 the critical stand banner was up for 24 ms. At a
+  /// standstill (trusted speed at most [standGraceKmh]) it waits this long.
+  static const standAlertGrace = Duration(milliseconds: 300);
+  static const standGraceKmh = 1;
+  int? _standHeldAtMicros;
+  Timer? _standGraceTimer;
+
+  /// At plug-in the status bar said "not charging" for 84 ms, 2 s after
+  /// charging began (2026-11-30 14:57:54.944). Within [chargeSettleWindow]
+  /// of plugging in a "not charging" shows only once it has lasted
+  /// [chargeSettleHold].
+  static const chargeSettleWindow = Duration(seconds: 5);
+  static const chargeSettleHold = Duration(seconds: 1);
+  int? _pluggedAtMicros;
+  (ChargingState, ChargeSubstate, bool)? _chargeHeld;
+  static const _chargeKeys = ['INT_CHARGE_STATUS', 'INT_HMI_STATUSBAR_STATUS', 'INT_CHARGE_MODE', 'INT_VEHICLE_STATE'];
+  Timer? _chargeSettleTimer;
+
+  /// A successful unlockSeat opened the boot 1.1-1.5 s later on every
+  /// tap that worked; two that did not (2026-11-30 11:57:23 in READY,
+  /// 13:45:37 2 s after unlock) left the rider waiting with "Opening boot".
+  static const trunkOpenWithin = Duration(seconds: 3);
+  Timer? _trunkWatch;
+
+  /// A brightness asked for before the stock service is bound: every start
+  /// sent one 0.5 s in that failed (bound 4-13 s later). Sent once at the
+  /// bind instead.
+  ({int value, bool persist})? _brightnessPending;
   bool _resumed = true;
   int? _lastHhmisMicros;
   int? _resumedAtMicros;
@@ -856,6 +900,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _blePairTimer?.cancel();
       _vacationTimer?.cancel();
       _coldBindParkTimer?.cancel();
+      _modeSettleTimer?.cancel();
+      _standGraceTimer?.cancel();
+      _chargeSettleTimer?.cancel();
+      _trunkWatch?.cancel();
       _standbyTimer?.cancel();
       _standbyNotLockTimer?.cancel();
       _stalenessTimer?.cancel();
@@ -1471,6 +1519,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Stock `setTrunkOpenStatus` shows its boot popup
     // on a change in PARK or CHARGING only.
     final trunk = delta['INT_VEHICLE_TRUNK_STATUS'];
+    if (trunk == 2) {
+      _trunkWatch?.cancel();
+      _trunkWatch = null;
+    }
     if ((trunk == 2 || trunk == 3) &&
         prevTrunk != null &&
         trunk != prevTrunk &&
@@ -1611,9 +1663,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
         smartMirror != state.featureMirror['smartHeadlight'];
     final movedOff = state.speed == 0 && next.speed > 0;
     final unlocked = state.locked && !next.locked;
+    next = _settleMode(delta, next, rawState, prevRawState);
+    next = _settleCharge(delta, next);
+    next = _standGrace(next);
+    final bound = !state.hhmisConnected && next.hhmisConnected;
     _part(5);
     state = next;
     _part(6);
+    if (bound) _sendPendingBrightness();
     if (movedOff) _endNoticeHoldOnMoveOff();
     _applyCallbacks(delta);
     if (smartMirrorChanged) {
@@ -3654,7 +3711,139 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Seen on a ride: two taps 157 ms apart sent unlockSeat twice; the
     // trunk status that would have disabled the button came 1.4 s later.
     if (throttled('trunk', trunkThrottle)) return;
-    _void(HhmisCmd.unlockSeat, onSent: 'Opening boot');
+    _send('sendVoidCmd', {'cmd': HhmisCmd.unlockSeat}).then((r) {
+      if (!r.ok) {
+        _toastFailure(r);
+        return;
+      }
+      toast('Opening boot');
+      if (!state.trunkStateKnown || state.trunkOpen) return;
+      _trunkWatch?.cancel();
+      _trunkWatch = Timer(trunkOpenWithin, () {
+        _trunkWatch = null;
+        if (!ref.mounted || state.trunkOpen) return;
+        logEvent('hhmis', 'trunk_not_opened', {
+          'after_ms': trunkOpenWithin.inMilliseconds,
+          'state': _lastRaw['INT_VEHICLE_STATE'],
+        });
+        toast("The boot didn't open. Try again", ToastType.warning);
+      });
+    });
+  }
+
+  VehicleData _settleMode(Map<Object?, Object?> delta, VehicleData next, Object? rawState, Object? prevRawState) {
+    final now = AnalyticsLogger.instance.monoMicros;
+    if (rawState == HhmisCmd.vehicleStateReady && prevRawState == HhmisCmd.vehicleStatePark) {
+      _modeSettleUntilMicros = now + modeSettle.inMicroseconds;
+    }
+    final mode = delta['STR_VEHICLE_DRIVE_MODE'];
+    if (_modeHeldAtMicros != null) {
+      if (mode is String && _settledModes.contains(mode)) {
+        _endModeHold('mode', apply: false);
+        return next;
+      }
+      if (!next.provenStopped) {
+        _endModeHold('moving', apply: false);
+        return next.copyWith(driveMode: DriveMode.normal, customRideActive: false);
+      }
+      return next.copyWith(driveMode: state.driveMode, customRideActive: state.customRideActive);
+    }
+    final until = _modeSettleUntilMicros;
+    if (mode != 'NORMAL' || until == null || now >= until || !next.provenStopped) return next;
+    if (state.driveMode == DriveMode.normal && !state.customRideActive) return next;
+    _modeHeldAtMicros = now;
+    _modeSettleTimer = Timer(Duration(microseconds: until - now), () => _endModeHold('timeout', apply: true));
+    return next.copyWith(driveMode: state.driveMode, customRideActive: state.customRideActive);
+  }
+
+  void _endModeHold(String outcome, {required bool apply}) {
+    final at = _modeHeldAtMicros;
+    _modeSettleTimer?.cancel();
+    _modeSettleTimer = null;
+    _modeHeldAtMicros = null;
+    _modeSettleUntilMicros = null;
+    if (at == null || !ref.mounted) return;
+    logEvent('hhmis', 'mode_settle', {
+      'held': state.customRideActive ? 'custom' : state.driveMode.name,
+      'outcome': outcome,
+      'after_ms': (AnalyticsLogger.instance.monoMicros - at) ~/ 1000,
+    });
+    if (apply) state = state.copyWith(driveMode: DriveMode.normal, customRideActive: false);
+  }
+
+  VehicleData _settleCharge(Map<Object?, Object?> delta, VehicleData next) {
+    final now = AnalyticsLogger.instance.monoMicros;
+    if (!next.isCharging) {
+      _pluggedAtMicros = null;
+      _endChargeHold();
+      return next;
+    }
+    if (!state.isCharging) _pluggedAtMicros = now;
+    final notCharging = next.chargingState == ChargingState.notCharging;
+    if (_chargeHeld != null) {
+      if (!_chargeKeys.any(delta.containsKey)) return next;
+      if (!notCharging) {
+        _endChargeHold();
+        return next;
+      }
+      _chargeHeld = (next.chargingState, next.chargeSubstate, next.safeToUnplug);
+      return next.copyWith(chargingState: state.chargingState, chargeSubstate: state.chargeSubstate, safeToUnplug: state.safeToUnplug);
+    }
+    final plugged = _pluggedAtMicros;
+    if (!notCharging ||
+        state.chargingState == ChargingState.notCharging ||
+        !state.isCharging ||
+        plugged == null ||
+        now - plugged >= chargeSettleWindow.inMicroseconds) {
+      return next;
+    }
+    _chargeHeld = (next.chargingState, next.chargeSubstate, next.safeToUnplug);
+    final heldAt = now;
+    _chargeSettleTimer = Timer(chargeSettleHold, () {
+      final held = _chargeHeld;
+      _chargeSettleTimer = null;
+      _chargeHeld = null;
+      if (held == null || !ref.mounted) return;
+      logEvent('hhmis', 'charge_settle', {'outcome': 'shown', 'after_ms': (AnalyticsLogger.instance.monoMicros - heldAt) ~/ 1000});
+      state = state.copyWith(chargingState: held.$1, chargeSubstate: held.$2, safeToUnplug: held.$3);
+    });
+    return next.copyWith(chargingState: state.chargingState, chargeSubstate: state.chargeSubstate, safeToUnplug: state.safeToUnplug);
+  }
+
+  void _endChargeHold() {
+    if (_chargeHeld == null) return;
+    _chargeHeld = null;
+    _chargeSettleTimer?.cancel();
+    _chargeSettleTimer = null;
+    logEvent('hhmis', 'charge_settle', {'outcome': 'skipped'});
+  }
+
+  VehicleData _standGrace(VehicleData next) {
+    final alerting = next.sideStand && next.vehicleState.motorOn;
+    final slow = next.speedTrusted && next.speed <= standGraceKmh;
+    final heldAt = _standHeldAtMicros;
+    if (heldAt != null) {
+      if (alerting && slow) return next;
+      _standGraceTimer?.cancel();
+      _standGraceTimer = null;
+      _standHeldAtMicros = null;
+      if (!alerting) {
+        logEvent('safety', 'stand_alert_skipped', {
+          'after_ms': (AnalyticsLogger.instance.monoMicros - heldAt) ~/ 1000,
+          'state': next.vehicleState.name,
+        });
+      }
+      return next.copyWith(sideStandAlertHeld: false);
+    }
+    final wasAlerting = state.sideStand && state.vehicleState.motorOn;
+    if (!alerting || wasAlerting || !slow) return next.sideStandAlertHeld ? next.copyWith(sideStandAlertHeld: false) : next;
+    _standHeldAtMicros = AnalyticsLogger.instance.monoMicros;
+    _standGraceTimer = Timer(standAlertGrace, () {
+      _standGraceTimer = null;
+      _standHeldAtMicros = null;
+      if (ref.mounted && state.sideStandAlertHeld) state = state.copyWith(sideStandAlertHeld: false);
+    });
+    return next.copyWith(sideStandAlertHeld: true);
   }
 
   /// The seat latch only opens; closing is by hand.
@@ -4049,8 +4238,22 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   @override
-  void setBrightness(int level, {bool persist = true}) =>
-      _cmd('setBrightness', {'value': level.clamp(0, 100), 'persist': persist});
+  void setBrightness(int level, {bool persist = true}) {
+    final value = level.clamp(0, 100);
+    if (!state.hhmisConnected) {
+      _brightnessPending = (value: value, persist: persist || (_brightnessPending?.persist ?? false));
+      return;
+    }
+    _brightnessPending = null;
+    _cmd('setBrightness', {'value': value, 'persist': persist});
+  }
+
+  void _sendPendingBrightness() {
+    final p = _brightnessPending;
+    if (p == null) return;
+    _brightnessPending = null;
+    _cmd('setBrightness', {'value': p.value, 'persist': p.persist});
+  }
 
   @override
   void setMotorVolume(int level) => _cmd('setMotorVolume', level.clamp(0, 14));

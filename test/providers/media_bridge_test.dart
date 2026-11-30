@@ -422,6 +422,7 @@ void main() {
   group('brightness persist flag', () {
     test('the bridge carries persist, and the log shows it', () async {
       final h = _Harness();
+      h.notifier.onEvent({'_connected': true});
       h.notifier.setBrightness(40, persist: false);
       h.notifier.setBrightness(41);
       await Future<void>.delayed(Duration.zero);
