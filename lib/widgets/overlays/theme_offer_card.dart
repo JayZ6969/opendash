@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
+import '../../state/theme_states.dart';
 import '../../state/theme_trial.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
@@ -149,6 +150,47 @@ class ThemeGuideCard extends ConsumerWidget {
               alignment: Alignment.centerRight,
               child: _button(ref, 'theme-guide-done', 'Got it',
                   guide.moved ? ref.read(themeMovedProvider.notifier).seen : ref.read(themeGuideProvider.notifier).close, primary: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A theme the catalogue took off, told once with its message after the
+/// rider was moved to Classic; only at a calm stop, never over the ride.
+class ThemeWithdrawnCard extends ConsumerWidget {
+  const ThemeWithdrawnCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final told = ref.watch(themeWithdrawnCardProvider);
+    if (told == null) return const SizedBox.shrink();
+    final p = ref.watch(uiThemeProvider);
+    return Positioned(
+      left: 240,
+      right: 240,
+      top: 150,
+      child: Container(
+        key: const ValueKey('theme-withdrawn-card'),
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          color: p.inkLift,
+          borderRadius: BorderRadius.circular(DashRadius.card),
+          border: Border.all(color: p.slate, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${themeById(told.theme).name} was taken off', style: DashText.value(30, color: p.bone)),
+            const SizedBox(height: 10),
+            Text(told.message, style: DashText.caption(22, color: p.ash)),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _button(ref, 'theme-withdrawn-ok', 'OK', ref.read(themeWithdrawalProvider.notifier).ok, primary: true),
             ),
           ],
         ),

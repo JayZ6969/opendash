@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:cryptography/dart.dart' show DartSha256;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_catalog.dart';
@@ -30,6 +31,25 @@ final catalogThemesProvider = Provider<List<Map<String, Object?>>>((ref) {
   ref.watch(catalogProvider);
   return ref.read(catalogProvider.notifier).themes;
 });
+
+/// SHA-256 of [json]'s bytes, in hex: the mark of a copy that verified.
+String catalogDigest(String json) =>
+    [for (final b in const DartSha256().hashSync(utf8.encode(json)).bytes) b.toRadixString(16).padLeft(2, '0')].join();
+
+/// The theme entries the boot path goes by, before anything can check a
+/// signature: the kept copy if those exact bytes verified on an earlier run
+/// and it is not older than [bundledJson], else the bundled copy's. Trusting
+/// a copy a new key would refuse only ever moves a rider to Classic.
+List<Map<String, Object?>> bootCatalogThemes({String? bundledJson}) {
+  final bundled = parseCatalog(bundledJson ?? CatalogStore.bundledJson)!;
+  final json = PrefsService.getString(PrefsKeys.catalogJson, '');
+  final mark = PrefsService.getString(PrefsKeys.catalogVerified, '');
+  if (json.isNotEmpty && mark.isNotEmpty && mark == catalogDigest(json)) {
+    final doc = parseCatalog(json);
+    if (doc != null && notOlder(doc, bundled.issued)) return doc.themes;
+  }
+  return bundled.themes;
+}
 
 /// [doc]'s entries, then every entry the code reads by id that [doc] left
 /// out, taken from [bundled] and hidden: a catalogue can hide those, not
@@ -156,7 +176,15 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     if (doc == null || !notOlder(doc, _bundled.issued)) return null;
     final sig = PrefsService.getString(PrefsKeys.catalogSig, '');
     final ok = await verifyCatalog(utf8.encode(json), sig, ref.read(catalogPublicKeyProvider));
+    await (ok ? _mark(json) : PrefsService.remove(PrefsKeys.catalogVerified));
     return ok ? doc : null;
+  }
+
+  static Future<void> _mark(String json) async {
+    final digest = catalogDigest(json);
+    if (PrefsService.getString(PrefsKeys.catalogVerified, '') != digest) {
+      await PrefsService.setString(PrefsKeys.catalogVerified, digest);
+    }
   }
 
   void _use(CatalogDoc? doc) {
@@ -215,6 +243,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     if (!notOlder(doc, _issued)) return _reject('older', issued: doc.issued);
     await PrefsService.setString(PrefsKeys.catalogJson, body);
     await PrefsService.setString(PrefsKeys.catalogSig, signature);
+    // Last: a run cut short before this leaves the new bytes unmarked, and
+    // the next boot goes by the bundled copy.
+    await _mark(body);
     final newEtag = file.etag;
     await (newEtag == null
         ? PrefsService.remove(PrefsKeys.catalogEtag)

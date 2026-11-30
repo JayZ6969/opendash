@@ -209,8 +209,12 @@ final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
 
 /// The dash on our own screen with nothing else open, unlocked, proven
 /// stopped, and nothing asking for the rider's attention: where a card
-/// about the app itself may come up.
-final homeCalmProvider = Provider<bool>((ref) {
+/// about the app itself may come up. A theme taken off is told first.
+final homeCalmProvider = Provider<bool>((ref) => ref.watch(homeQuietProvider) && ref.watch(themeWithdrawalProvider) == null);
+
+/// [homeCalmProvider] before the "taken off" dialog: the gate that dialog
+/// itself goes by.
+final homeQuietProvider = Provider<bool>((ref) {
   final home = switch (ref.watch(screenStateProvider)) {
         ScreenState.parked || ScreenState.ready => true,
         _ => false,

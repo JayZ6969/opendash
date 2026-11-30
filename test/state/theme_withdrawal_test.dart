@@ -1,0 +1,268 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/theme_offer.dart';
+import 'package:opendash/state/theme_states.dart';
+import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The catalogue's theme entries, changed as a fetched copy would change them.
+final _themes = NotifierProvider<_Themes, List<Map<String, Object?>>>(_Themes.new);
+
+class _Themes extends Notifier<List<Map<String, Object?>>> {
+  @override
+  List<Map<String, Object?>> build() => const [];
+  void set(List<Map<String, Object?>> t) => state = t;
+}
+
+const apexWithdrawn = {'id': 'apex', 'name': 'Apex', 'withdrawn': true, 'message': 'Gauges drift; a fix is coming.'};
+
+final card = find.byKey(const ValueKey('theme-withdrawn-card'));
+final ok = find.byKey(const ValueKey('theme-withdrawn-ok'));
+
+Future<ProviderContainer> boot(WidgetTester tester, {bool catalogue = true}) async {
+  tester.view.physicalSize = const Size(1280, 768);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(ProviderScope(
+    overrides: [if (catalogue) catalogThemesProvider.overrideWith((ref) => ref.watch(_themes))],
+    child: const OpenDashApp(),
+  ));
+  final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+  await tester.pump(const Duration(seconds: 3));
+  c.read(vehicleProvider.notifier)
+    ..setLocked(false)
+    ..setVehicleState(VehicleState.ready);
+  await tester.pump(const Duration(seconds: 6));
+  return c;
+}
+
+Future<void> ride(WidgetTester tester, ProviderContainer c) async {
+  c.read(vehicleProvider.notifier)
+    ..setSideStand(false)
+    ..setSpeed(20);
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> stop(WidgetTester tester, ProviderContainer c) async {
+  c.read(vehicleProvider.notifier).setSpeed(0);
+  await tester.pump(const Duration(seconds: 3));
+}
+
+Set<String> list(String key) => PrefsService.getString(key, '').split(',').where((s) => s.isNotEmpty).toSet();
+
+/// A classic palette other than its default, so keeping it can be seen.
+String classicOther() => classicTheme.palettes.firstWhere((p) => !p.palette.isLight && p.id != classicTheme.defaultNight.id).id;
+
+/// The rider on Apex, Classic's choices kept from before with an accent.
+void keptApex() {
+  final classic = ThemeChoice.defaultsFor(classicTheme).copyWith(palette: classicOther(), night: classicOther(), accents: {'ECO': 0xFF00FF00});
+  classic.switchTo('apex').save();
+  PrefsService.setString(PrefsKeys.themeSeen, 'classic,apex');
+}
+
+void main() {
+  setUp(() async {
+    AnalyticsLogger.instance.resetForTest();
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+  });
+  tearDown(PrefsService.resetForTest);
+
+  testWidgets('withdrawal waits for a stop', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    expect(c.read(activeSkinProvider).id, 'apex');
+    await ride(tester, c);
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(activeSkinProvider).id, 'apex', reason: 'never mid-ride');
+    expect(ThemeChoice.load().theme, 'apex');
+    expect(card, findsNothing);
+    final classicKept = ThemeChoice.load().others['classic']!;
+
+    await stop(tester, c);
+    expect(c.read(activeSkinProvider).id, 'classic');
+    final choice = ThemeChoice.load();
+    expect(choice.theme, 'classic');
+    expect((choice.toJson()..remove('v')..remove('theme')..remove('others')),
+        (Map.of(classicKept)..remove('v')..remove('theme')), reason: "Classic's choices are kept as stored");
+    expect(choice.accents, {'ECO': 0xFF00FF00});
+    expect(list(PrefsKeys.themeSeen), {'classic'});
+    expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
+    expect(card, findsOneWidget);
+    expect(find.text('Apex was taken off'), findsOneWidget);
+    expect(find.text('Gauges drift; a fix is coming.'), findsOneWidget);
+  });
+
+  testWidgets('the dialog stays pending across rides until OK, then never again', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    c.read(_themes.notifier).set([{...apexWithdrawn, 'message': ''}]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("It's being fixed. Your dashboard is back on Classic."), findsOneWidget);
+
+    await ride(tester, c);
+    expect(card, findsNothing, reason: 'never over the ride screen');
+    await stop(tester, c);
+    expect(card, findsOneWidget);
+
+    await tester.tap(ok);
+    await tester.pump();
+    expect(card, findsNothing);
+    expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), '');
+    await ride(tester, c);
+    await stop(tester, c);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('the dialog shows once per id', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(ok);
+    await tester.pump();
+
+    // Fixed, kept again, then taken off again: switched, but not told twice.
+    c.read(_themes.notifier).set([]);
+    await tester.pump();
+    c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+    c.read(themeTrialProvider.notifier).keep();
+    await tester.pump(const Duration(seconds: 1));
+    if (find.byKey(const ValueKey('theme-guide-done')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
+      await tester.pump();
+    }
+    expect(c.read(storedThemeIdProvider), 'apex');
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(storedThemeIdProvider), 'classic');
+    expect(card, findsNothing);
+  });
+
+  testWidgets('un-withdrawing does not switch back, but offers the theme again', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(ok);
+    await tester.pump();
+    expect(c.read(themeOfferProvider), isNull, reason: 'not while it is withdrawn');
+
+    c.read(_themes.notifier).set([]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(storedThemeIdProvider), 'classic');
+    expect(ThemeChoice.load().theme, 'classic');
+    expect(c.read(themeOfferProvider), 'apex');
+    expect(find.byKey(const ValueKey('theme-offer-card')), findsOneWidget);
+  });
+
+  testWidgets('Classic is never switched', (tester) async {
+    final c = await boot(tester);
+    final before = PrefsService.getString(PrefsKeys.themeChoice, '');
+    c.read(_themes.notifier).set([
+      {'id': 'classic', 'name': 'Classic', 'withdrawn': true},
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(storedThemeIdProvider), 'classic');
+    expect(PrefsService.getString(PrefsKeys.themeChoice, ''), before);
+    expect(PrefsService.has(PrefsKeys.themeWithdrawnShown), isFalse);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('a trial of a theme taken off ends at once, with no dialog', (tester) async {
+    final c = await boot(tester);
+    expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isTrue);
+    await tester.pump();
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(themeTrialProvider), isNull);
+    expect(c.read(activeSkinProvider).id, 'classic');
+    expect(AnalyticsLogger.instance.recent('theme', 'reverted').last['data'], {'theme': 'apex', 'reason': 'withdrawn'});
+    expect(card, findsNothing);
+  });
+
+  group('boot applies withdrawal before first frame', () {
+    // The bundled copy, issued no older, with Apex taken off: as a fetched
+    // copy kept on a previous run.
+    String fetched() {
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      return jsonEncode({
+        ...doc,
+        'themes': [
+          for (final t in (doc['themes']! as List).cast<Map<String, Object?>>())
+            t['id'] == 'apex' ? {...t, 'withdrawn': true, 'message': 'Gauges drift; a fix is coming.'} : t,
+        ],
+      });
+    }
+
+    testWidgets('from the kept copy that verified on a previous run', (tester) async {
+      keptApex();
+      final json = fetched();
+      PrefsService.setString(PrefsKeys.catalogJson, json);
+      PrefsService.setString(PrefsKeys.catalogVerified, catalogDigest(json));
+      ThemeWithdrawal.atBoot();
+      expect(ThemeChoice.load().theme, 'classic');
+      expect(ThemeChoice.load().palette, classicOther());
+      expect(list(PrefsKeys.themeSeen), {'classic'});
+      expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
+      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), 'apex');
+
+      // The first frame draws Classic; the dialog waits for a calm stop.
+      final c = await boot(tester, catalogue: false);
+      expect(c.read(activeSkinProvider).id, 'classic');
+      expect(find.text('Apex was taken off'), findsOneWidget);
+      await tester.tap(ok);
+      await tester.pump();
+      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), '');
+    });
+
+    test('not from a kept copy never verified, nor one older than the bundled copy', () {
+      keptApex();
+      final json = fetched();
+      PrefsService.setString(PrefsKeys.catalogJson, json);
+      ThemeWithdrawal.atBoot();
+      expect(ThemeChoice.load().theme, 'apex', reason: 'no mark');
+      PrefsService.setString(PrefsKeys.catalogVerified, catalogDigest('$json '));
+      ThemeWithdrawal.atBoot();
+      expect(ThemeChoice.load().theme, 'apex', reason: 'the mark is for other bytes');
+      final older = jsonEncode({...jsonDecode(json) as Map<String, Object?>, 'issued': 0});
+      PrefsService.setString(PrefsKeys.catalogJson, older);
+      PrefsService.setString(PrefsKeys.catalogVerified, catalogDigest(older));
+      ThemeWithdrawal.atBoot();
+      expect(ThemeChoice.load().theme, 'apex', reason: 'older than the bundled copy');
+      expect(PrefsService.has(PrefsKeys.themeWithdrawnShown), isFalse);
+    });
+
+    test('from the bundled copy, and never for Classic', () {
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      final bundled = jsonEncode({
+        ...doc,
+        'themes': [
+          {'id': 'classic', 'name': 'Classic', 'withdrawn': true},
+          {'id': 'apex', 'name': 'Apex', 'withdrawn': true, 'minOpenDash': 40000},
+        ],
+      });
+      ThemeChoice.defaultsFor(classicTheme).save();
+      ThemeWithdrawal.atBoot(bundledJson: bundled);
+      expect(PrefsService.has(PrefsKeys.themeWithdrawnShown), isFalse);
+      keptApex();
+      ThemeWithdrawal.atBoot(bundledJson: bundled);
+      expect(ThemeChoice.load().theme, 'classic');
+      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), 'apex');
+    });
+  });
+}

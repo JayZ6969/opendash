@@ -66,6 +66,7 @@ import 'state/theme_state.dart';
 import 'state/active_theme.dart';
 import 'state/theme_handoff.dart';
 import 'state/theme_offer.dart';
+import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/control_panel.dart';
 import 'themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull;
@@ -297,14 +298,17 @@ Future<void> _startAnalytics() async {
 /// A fresh container every time, so a retry after a crash starts clean.
 void _start() {
   ErrorWidget.builder = (_) => ColoredBox(color: DashColors.ink);
-  // Before anything reads the theme: one that keeps OpenDash from starting
-  // is set aside here.
+  // Before anything reads the theme: one the catalogue took off is left
+  // here, and one that keeps OpenDash from starting is set aside.
+  ThemeWithdrawal.atBoot();
   ThemeBootGuard.atBoot(hung: _hungAtBoot);
   _hungAtBoot = null;
   final container = ProviderContainer();
   _currentContainer = container;
   installErrorHandlers(container);
   container.read(themeBootGuardProvider);
+  // Kept alive from the start: it moves a rider off a theme taken off.
+  container.read(themeWithdrawalProvider);
   container.read(uiAliveProvider);
   installAnalyticsTransitions(container);
   FrameStats(
@@ -793,6 +797,7 @@ class _Root extends ConsumerWidget {
           if (optional) ...[
             const ThemeTrialBar(),
             const ThemeOfferCard(),
+            const ThemeWithdrawnCard(),
             const ThemeGuideCard(),
             const WhatsNewOverlay(),
           ],

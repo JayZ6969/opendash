@@ -72,6 +72,14 @@ abstract final class PrefsKeys {
 
   /// The theme `ThemeBootGuard` set aside at boot, until the rider is told.
   static const themeSetAside = 'theme.setAside';
+
+  /// The theme ids the catalogue took off that the rider has been moved off
+  /// and told about, comma separated: told once per id (`ThemeWithdrawal`).
+  static const themeWithdrawnShown = 'theme.withdrawnShown';
+
+  /// The theme id whose "taken off" dialog waits for a calm stop, kept so it
+  /// survives a ride, a lock and a restart until the rider taps OK.
+  static const themeWithdrawnPending = 'theme.withdrawnPending';
   static const use24h = 'use24h';
 
   /// The dashboard's shortcut key: a catalog app id, or `none`. Unset
@@ -122,6 +130,10 @@ abstract final class PrefsKeys {
   static const catalogJson = 'catalog.json';
   static const catalogSig = 'catalog.sig';
   static const catalogEtag = 'catalog.etag';
+
+  /// The digest of the [catalogJson] bytes last seen to verify, so the boot
+  /// path, which cannot wait for a signature check, can trust that copy.
+  static const catalogVerified = 'catalog.verified';
 
   /// `appEntry.<id>`: the catalogue entry of a downloadable app last seen
   /// installed, as JSON, so it stays on Apps for that rider if a later

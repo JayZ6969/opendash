@@ -377,4 +377,35 @@ void main() {
       expect(log('rejected').single, containsPair('reason', 'no-key'));
     });
   });
+
+  // Boot reads the kept copy before anything can verify it
+  // (`ThemeWithdrawal.atBoot`): only bytes marked here, on a run that did.
+  group('a copy that verifies is marked for the next boot', () {
+    test('the kept copy, at start', () {
+      cache('v2');
+      run((async, c, p) {
+        expect(PrefsService.getString(PrefsKeys.catalogVerified, ''), catalogDigest(fx('v2.json')));
+      });
+    });
+
+    test('a fetched copy', () {
+      run(before: (p) => serve(p, 'v2'), (async, c, p) {
+        expect(PrefsService.getString(PrefsKeys.catalogVerified, ''), catalogDigest(fx('v2.json')));
+      });
+    });
+
+    test('a kept copy that no longer verifies loses its mark', () {
+      cache('v2');
+      PrefsService.setString(PrefsKeys.catalogSig, fx('v3.json.sig'));
+      PrefsService.setString(PrefsKeys.catalogVerified, catalogDigest(fx('v2.json')));
+      run((async, c, p) {
+        expect(PrefsService.has(PrefsKeys.catalogVerified), isFalse);
+      });
+    });
+
+    test('the digest is of the exact bytes', () {
+      expect(catalogDigest('{}'), isNot(catalogDigest('{} ')));
+      expect(catalogDigest('{}'), catalogDigest('{}'));
+    });
+  });
 }

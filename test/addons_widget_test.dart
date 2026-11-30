@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/build_info.dart';
 import 'package:opendash/screens/apps/app_launcher_screen.dart';
@@ -211,4 +212,8 @@ class _Catalog extends CatalogNotifier {
   final List<CatalogApp> apps;
   @override
   List<CatalogApp> build() => apps;
+
+  // The dash reads theme states on every calm stop now (`ThemeWithdrawal`).
+  @override
+  List<Map<String, Object?>> get themes => parseCatalog(CatalogStore.bundledJson)!.themes;
 }
