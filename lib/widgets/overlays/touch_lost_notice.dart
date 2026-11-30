@@ -15,7 +15,7 @@ class TouchLostNotice extends ConsumerWidget {
 
   static String messageFor(TouchLoss loss) => switch (loss) {
         TouchLoss.screenGone => 'The touchscreen stopped working',
-        TouchLoss.notReachingDashboard => "Touches aren't reaching the dashboard",
+        TouchLoss.notReachingDashboard || TouchLoss.notReachingApp => "Touches aren't reaching the dashboard",
       };
 
   @override

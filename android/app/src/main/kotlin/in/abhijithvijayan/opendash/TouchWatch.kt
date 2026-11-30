@@ -10,12 +10,21 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /// What Android itself says about touch, for the times the screen stops
 /// answering (`lib/state/touch_watch.dart` decides what that means):
 /// every finger that reaches the activity's window, before Flutter sees
 /// it, and the touchscreen input devices coming, going or being disabled.
 /// No device names: an input device can be a phone over Bluetooth.
+///
+/// Below Android: while our window has focus, the touch controller's
+/// interrupt count (`/proc/interrupts`, Gen 1's Atmel maXTouch) against the
+/// touches that reached the window. A finger on the glass raises it at
+/// tens a second and idle leaves it still (measured on the owner's head
+/// unit), so a count that climbs with no touch arriving is a panel that
+/// works and touches Android does not deliver. A count that stays still
+/// says nothing: nobody may be touching.
 ///
 /// Main thread only.
 object TouchWatch {
@@ -26,6 +35,87 @@ object TouchWatch {
     private var input: InputManager? = null
     private var lastDownMs = 0L
     private var lastScreens: Int? = null
+
+    private const val TICK_MS = 1000L
+    /// Interrupts in a second that mean a finger; idle is 0.
+    private const val FINGER_IRQS = 10
+    /// Seconds in a row of a finger with nothing reaching the window.
+    private const val MISSES_TO_TELL = 2
+    private var irqUnavailable = false
+    private var lastIrq: Long? = null
+    private var events = 0
+    private var misses = 0
+    private var told = false
+    private var focused = false
+    private var power: android.os.PowerManager? = null
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!focused) return
+            main.postDelayed(this, TICK_MS)
+            if (power?.isInteractive == false) {
+                lastIrq = null
+                return
+            }
+            val irq = readIrq() ?: return stopIrq()
+            val delta = lastIrq?.let { irq - it } ?: 0L
+            lastIrq = irq
+            val seen = events
+            events = 0
+            if (seen > 0) {
+                misses = 0
+                if (told) {
+                    told = false
+                    send("irq_ok", emptyMap())
+                }
+                return
+            }
+            if (delta < FINGER_IRQS) {
+                misses = 0
+                return
+            }
+            misses++
+            if (misses == MISSES_TO_TELL && !told) {
+                told = true
+                Analytics.log("touch", "irq_without_touch", mapOf("irq_per_s" to delta))
+                send("irq_without_touch", mapOf("irq_per_s" to delta))
+            }
+        }
+    }
+
+    /// From the activity: our window gained or lost input focus (another
+    /// app, a dialog or the island's page in front means touches are
+    /// rightly not ours).
+    fun focus(on: Boolean) {
+        if (on == focused) return
+        focused = on
+        main.removeCallbacks(tick)
+        lastIrq = null
+        events = 0
+        misses = 0
+        if (on && !irqUnavailable) main.postDelayed(tick, TICK_MS)
+    }
+
+    private fun stopIrq() {
+        irqUnavailable = true
+        main.removeCallbacks(tick)
+        Analytics.log("touch", "irq_unavailable", emptyMap())
+    }
+
+    /// The touch controller's interrupts across every CPU, or null when the
+    /// table cannot be read or names no touch controller.
+    private fun readIrq(): Long? = try {
+        File("/proc/interrupts").useLines { lines ->
+            lines.firstOrNull { line -> TOUCH_IRQ.containsMatchIn(line) && !line.contains("tsens") }
+                ?.trim()?.split(Regex("\\s+"))?.drop(1)
+                ?.takeWhile { it.all(Char::isDigit) }
+                ?.sumOf { it.toLong() }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private val TOUCH_IRQ = Regex("maxtouch|touch|_ts\\b|mxt", RegexOption.IGNORE_CASE)
 
     fun attach(messenger: BinaryMessenger) {
         channel = MethodChannel(messenger, CHANNEL).also {
@@ -50,11 +140,13 @@ object TouchWatch {
         val manager = context.applicationContext.getSystemService(Context.INPUT_SERVICE) as InputManager
         input = manager
         manager.registerInputDeviceListener(listener, main)
+        power = context.applicationContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
         report("start")
     }
 
     /// From the activity's dispatchTouchEvent: the finger reached our window.
     fun nativeTouch(event: MotionEvent) {
+        events++
         if (event.actionMasked != MotionEvent.ACTION_DOWN) return
         val now = SystemClock.uptimeMillis()
         if (now - lastDownMs < DOWN_EVERY_MS) return

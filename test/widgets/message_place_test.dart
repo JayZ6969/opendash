@@ -42,7 +42,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     bridge.handler!('screens', {'count': 1});
     bridge.handler!('screens', {'count': 0});
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(seconds: 1));
     return tester.getRect(find.byKey(const ValueKey('touch-lost')));
   }
@@ -77,7 +77,7 @@ void main() {
     testWidgets('on the lock screen: try restarting', (tester) async {
       await notice(tester, 'classic', locked: true);
       expect(find.text("Touch isn't working. Try restarting the scooter"), findsNothing);
-      await tester.pump(const Duration(seconds: 20));
+      await tester.pump(const Duration(seconds: 19));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text("Touch isn't working. Try restarting the scooter"), findsOneWidget);
       expect(AnalyticsLogger.instance.recent('touch', 'hint').single['data'], containsPair('where', 'lock'));

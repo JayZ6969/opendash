@@ -175,6 +175,11 @@ class MainActivity : FlutterActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!retired) TouchWatch.focus(hasFocus)
+    }
+
     override fun onResume() {
         super.onResume()
         if (retired) return
