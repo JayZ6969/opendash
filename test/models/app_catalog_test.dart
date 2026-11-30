@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/screens/apps/app_icons.dart';
 
 void main() {
   group('App catalog', () {
@@ -56,7 +58,7 @@ void main() {
       for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
         expect(shield.shownWith(s), isTrue, reason: s.name);
       }
-      expect(appCatalog.where((a) => a.hiddenUnlessInstalled).map((a) => a.id), [CatalogApp.otaShieldId]);
+      expect(appCatalog.where((a) => a.hidden).map((a) => a.id), [CatalogApp.otaShieldId]);
     });
 
     test('the rider is told where an app comes from', () {
@@ -158,6 +160,63 @@ void main() {
 
     test("Organic Maps' build name is not a pre-release label", () {
       expect(app('maps').offered([r('2026.11.11-39-android')])?.version, '2026.11.11-39-android');
+    });
+  });
+
+
+  group('the catalogue file', () {
+    CatalogApp app(String id) => appCatalog.firstWhere((a) => a.id == id);
+
+    test('json matches the old constants', () {
+      final brave = app('brave');
+      expect(brave.abiAssets['arm64-v8a'], r'Bravearm64Universal\.apk');
+      expect(brave.releaseTitle, r'^Release v');
+      expect(brave.releasesToSearch, 100);
+      expect(brave.recommended, isTrue);
+      expect(app(CatalogApp.otaShieldId).hidden, isTrue);
+      expect(app('maps').usableWhileRiding, isTrue);
+      // The system apps are Dart constants, last, as before.
+      expect(appCatalog.map((a) => a.id).skip(appCatalog.length - 2),
+          [CatalogApp.androidSettingsId, CatalogApp.stockDashboardId]);
+    });
+
+    test('round trip', () {
+      for (final a in appCatalog) {
+        expect(CatalogApp.fromJson(a.toJson()).toJson(), a.toJson(), reason: a.id);
+      }
+    });
+
+    test('omitted fields take the constructor defaults', () {
+      final a = CatalogApp.fromJson({'id': 'x', 'name': 'X', 'package': 'x', 'description': '', 'releaseUrl': '', 'license': ''});
+      const b = CatalogApp(id: 'x', name: 'X', package: 'x', description: '', releaseUrl: '', license: '');
+      expect(a.toJson(), b.toJson());
+      expect(a.releasesToSearch, 15);
+      expect(a.requiresPhone, isNull);
+    });
+
+    testWidgets('unknown id gets the letter tile', (tester) async {
+      final zed = CatalogApp.fromJson({
+        'id': 'zzz',
+        'name': 'Zed',
+        'package': 'z.z',
+        'description': 'A test app',
+        'releaseUrl': 'https://github.com/z/z/releases',
+        'license': 'MIT',
+      });
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: AppIcon(app: zed, color: const Color(0xFFFFFFFF)),
+      ));
+      expect(find.text('Z'), findsOneWidget);
+    });
+
+    testWidgets('icon names the glyph for an id the painter does not know', (tester) async {
+      final twin = CatalogApp.fromJson({...app('maps').toJson(), 'id': 'maps-2', 'name': 'Other', 'icon': 'maps'});
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: AppIcon(app: twin, color: const Color(0xFFFFFFFF)),
+      ));
+      expect(find.text('O'), findsNothing);
     });
   });
 

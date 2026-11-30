@@ -16,7 +16,7 @@ final otaShieldInstalledProvider =
     Provider<bool>((ref) => ref.watch(appManagerProvider.select((m) => m[CatalogApp.otaShieldId]?.present ?? false)));
 
 /// Whether OTA Shield is shown at all, on Apps and Settings → Updates
-/// ([CatalogApp.hiddenUnlessInstalled]).
+/// ([CatalogApp.hidden]).
 final otaShieldShownProvider = Provider<bool>((ref) => appCatalog
     .firstWhere((a) => a.id == CatalogApp.otaShieldId)
     .shownWith(ref.watch(appManagerProvider.select((m) => m[CatalogApp.otaShieldId]))));

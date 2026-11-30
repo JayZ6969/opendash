@@ -17,6 +17,7 @@ dependencies:
   jni: ^1.2.0
   meta: ^1.19.0
   qr: ^4.0.1
+  cryptography: ^2.7.0
 
 dev_dependencies:
   flutter_test:

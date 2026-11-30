@@ -15,7 +15,7 @@ const shortcutNone = 'none';
 final List<CatalogApp> shortcutChoices = [
   for (final ride in [true, false])
     for (final a in appCatalog)
-      if (a.usableWhileRiding == ride && !a.passcode && !a.systemApp && !a.hiddenUnlessInstalled && !a.comingSoon) a,
+      if (a.usableWhileRiding == ride && !a.passcode && !a.systemApp && !a.hidden && !a.comingSoon) a,
 ];
 
 final shortcutChoiceProvider = NotifierProvider<ShortcutChoice, String?>(ShortcutChoice.new);

@@ -29,7 +29,7 @@ class AppPlaceholderScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppIcon(appId: app.id, color: theme.bone, size: 96),
+                  AppIcon(app: app, color: theme.bone, size: 96),
                   const SizedBox(height: 20),
                   Text(app.name, style: DashText.title(24, color: theme.bone)),
                   const SizedBox(height: 6),

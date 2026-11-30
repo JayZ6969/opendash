@@ -449,7 +449,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                       borderRadius: BorderRadius.circular((look.radius ?? DashRadius.card) - 2),
                       border: Border.all(color: theme.slate, width: 1),
                     ),
-                    child: Center(child: AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
+                    child: Center(child: AppIcon(app: app, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
