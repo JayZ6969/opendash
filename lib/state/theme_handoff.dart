@@ -7,6 +7,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
+import 'ota_state.dart';
 import 'theme_states.dart';
 import 'theme_trial.dart';
 
@@ -47,6 +48,10 @@ class ThemeHandoff extends Notifier<void> {
     if (_busy) return;
     _busy = true;
     try {
+      // A channel sent with the theme is taken first: a beta theme sent
+      // with the beta channel would otherwise be refused as off it.
+      await ref.read(otaProvider.notifier).takeChannel();
+      if (!ref.mounted) return;
       final platform = ref.read(platformServiceProvider);
       final raw = await platform.companionThemePending();
       if (raw == null || !ref.mounted) return;

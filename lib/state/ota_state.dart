@@ -280,7 +280,7 @@ class OtaNotifier extends Notifier<OtaData> {
   Timer? _answerTimer;
   Timer? _incomingTimer;
   bool _incomingBusy = false;
-  bool _channelBusy = false;
+  Future<void>? _channelLook;
 
   /// The rider changed the channel on the scooter during this run: a pick
   /// from the companion app is older, and is not applied.
@@ -678,7 +678,7 @@ class OtaNotifier extends Notifier<OtaData> {
   /// checks as a download of its own, on a private copy.
   Future<void> checkIncoming() async {
     if (!ref.mounted) return;
-    unawaited(_takeChannel());
+    unawaited(takeChannel());
     if (_incomingBusy || state.checking) return;
     if (state.status == OtaStatus.downloading ||
         state.status == OtaStatus.installing) {
@@ -697,9 +697,25 @@ class OtaNotifier extends Notifier<OtaData> {
   /// Read once and removed. The phone writes it as it starts OpenDash, so a
   /// switch the rider changed here during this run came after, and wins.
   /// Times are not compared: the head unit's clock boots at the firmware date.
+  ///
+  /// The theme handoff awaits this first: the phone sends a beta theme with
+  /// the beta channel, and the theme must be judged on the channel it came
+  /// with. A look already under way is waited for, then one more is made,
+  /// since it may have looked before the file was there.
+  Future<void> takeChannel() async {
+    final running = _channelLook;
+    if (running != null) await running;
+    if (!ref.mounted) return;
+    if (_channelLook != null) return _channelLook;
+    final look = _channelLook = _takeChannel();
+    try {
+      await look;
+    } finally {
+      if (identical(_channelLook, look)) _channelLook = null;
+    }
+  }
+
   Future<void> _takeChannel() async {
-    if (_channelBusy) return;
-    _channelBusy = true;
     try {
       final raw = await _platform.companionChannelPending();
       if (raw == null || !ref.mounted) return;
@@ -725,8 +741,6 @@ class OtaNotifier extends Notifier<OtaData> {
       log(true, 'kept');
     } catch (_) {
       // Left for the next look.
-    } finally {
-      _channelBusy = false;
     }
   }
 

@@ -175,6 +175,26 @@ void main() {
       expect(logged().single, {'theme': 'apex', 'applied': false, 'reason': 'channel'});
     });
 
+    testWidgets('a beta theme sent with the beta channel on install is applied: the channel is taken first', (tester) async {
+      platform.channelPending = jsonEncode({'v': 1, 'beta': true, 'from': 'companion'});
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: apexBeta);
+      expect(c.read(betaChannelProvider), isTrue);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(refused(), isEmpty);
+      expect(logged().single, {'theme': 'apex', 'applied': true, 'reason': 'kept'});
+    });
+
+    testWidgets('the same pair arriving after start (a first install) is applied too', (tester) async {
+      final c = await boot(tester, themes: apexBeta);
+      platform.channelPending = jsonEncode({'v': 1, 'beta': true, 'from': 'companion'});
+      platform.themePending = handoff('apex');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(c.read(betaChannelProvider), isTrue);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(refused(), isEmpty);
+    });
+
     testWidgets('a theme on a channel this build does not know is refused, as off the channel', (tester) async {
       PrefsService.setBool(PrefsKeys.updateBeta, true);
       platform.themePending = handoff('apex');
