@@ -40,6 +40,17 @@ on:
 permissions:
   contents: read
 
+# One publishing run at a time, check included, so a check never compares
+# against a live `issued` that a run ahead of it is about to raise, and an
+# older list never lands after a newer one. A run waiting behind it that a
+# newer push replaces is an older commit of main, which the newer one
+# contains. Pull requests get a group of their own per branch: never held up
+# by, and never cancelling, a publish waiting for approval. A running deploy
+# is never cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('catalog-pr-{0}', github.ref) || 'catalog-publish' }}
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -86,19 +97,12 @@ jobs:
               ;;
           esac
 
-  # One publish at a time, oldest first, so an older list can never land
-  # after a newer one. Only the publishing jobs share the group: a pull
-  # request's check is never held up by, and never cancels, a publish
-  # waiting for approval.
   sign:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: check
     if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     environment: catalog
-    concurrency:
-      group: catalog-publish
-      cancel-in-progress: false
     permissions:
       contents: read
     outputs:
@@ -160,9 +164,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    concurrency:
-      group: catalog-publish
-      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

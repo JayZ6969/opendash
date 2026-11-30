@@ -229,15 +229,19 @@ void main() {
 
       final check = job('check'), sign = job('sign'), deploy = job('deploy');
       const onMainOnly = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
-      // Workflow level: read-only, and no concurrency group a pull request
-      // would share with a publish waiting for approval.
+      // Workflow level: read-only, and one group for every publishing run,
+      // check included, that a pull request never shares; a running deploy
+      // is never cancelled.
       final top = c.substring(0, c.indexOf('\njobs:'));
       expect(top, contains('permissions:\n  contents: read'));
-      expect(top, isNot(contains('concurrency:')));
+      expect(top, contains("group: \${{ github.event_name == 'pull_request' && format('catalog-pr-{0}', github.ref) || 'catalog-publish' }}"));
+      expect(top, contains('cancel-in-progress: false'));
+      // No job-level groups: those let a pending job of one run cancel
+      // another run's.
+      expect(c.substring(c.indexOf('\njobs:')), isNot(contains('concurrency:')));
 
       expect(check, isNot(contains('secrets.')));
       expect(check, isNot(contains('environment:')));
-      expect(check, isNot(contains('concurrency:')));
 
       expect(sign, contains('needs: check'));
       expect(sign, contains(onMainOnly));
@@ -245,7 +249,6 @@ void main() {
       expect(sign, contains('permissions:\n      contents: read\n'));
       expect(sign, isNot(contains('pages: write')));
       expect(sign, isNot(contains('id-token')));
-      expect(sign, contains('group: catalog-publish'));
       // Checked before upload, against the key OpenDash carries.
       expect(sign.indexOf('pkeyutl -verify'), lessThan(sign.indexOf('upload-pages-artifact')));
       expect(sign, contains("'CATALOG_PUBLIC_KEY'"));
@@ -256,7 +259,6 @@ void main() {
       expect(deploy, contains(onMainOnly));
       expect(deploy, contains('name: github-pages'));
       expect(deploy, contains('permissions:\n      pages: write\n      id-token: write\n'));
-      expect(deploy, contains('group: catalog-publish'));
       expect(deploy, contains('actions/deploy-pages@'));
       expect(deploy, isNot(contains('secrets.')));
       expect(deploy, isNot(contains('actions/checkout')));
