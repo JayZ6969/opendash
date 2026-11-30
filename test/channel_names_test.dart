@@ -33,6 +33,7 @@ void main() {
       '$appId.bt/events',
       '$appId.bt/commands',
       '$appId.island',
+      '$appId.touch',
     });
   });
 

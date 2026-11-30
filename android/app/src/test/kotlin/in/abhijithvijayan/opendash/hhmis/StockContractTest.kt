@@ -102,20 +102,21 @@ class StockContractTest {
     }
 
     @Test
-    fun `the recorded MoveOS 5 lists are recognised and stay unchecked`() {
+    fun `the recorded MoveOS 5 lists are recognised, and checked once ridden`() {
         val c = StockContract.identify("5.0.2", asRead(five))
         assertEquals("gen1-moveos5-5.0.2", c.name)
-        assertFalse(c.checked)
+        assertTrue(c.checked)
     }
 
     @Test
     fun `a build with the lists of another build is still its own build`() {
         val gen2 = StockContract.identify("5.0.4", asRead(five, version = "5.0.4"))
         assertEquals("gen2-moveos5-5.0.4", gen2.name)
+        // Only 5.0.2 ridden: 5.0.4 with the same lists does not borrow it.
         val ridden = StockFixtures.ALL.map {
-            if (it.name != five.name) it
+            if (it.name != five.name && it.name != gen2.name) it
             else StockContract(
-                name = it.name, version = it.version, source = it.source, checked = true, fallbackFor = it.fallbackFor,
+                name = it.name, version = it.version, source = it.source, checked = it.name == five.name, fallbackFor = it.fallbackFor,
                 commands = it.commands, events = it.events, states = it.states, vehicleCommands = it.vehicleCommands, calls = it.calls,
             )
         }
@@ -141,10 +142,10 @@ class StockContractTest {
     }
 
     @Test
-    fun `the recorded Gen 3 lists are recognised and stay unchecked`() {
+    fun `the recorded Gen 3 lists are recognised, and checked once ridden`() {
         val c = StockContract.identify("7.1.30", asRead(gen3))
         assertEquals("gen3-moveos5-7.1.30", c.name)
-        assertFalse(c.checked)
+        assertTrue(c.checked)
         assertEquals(79, c.command("REGEN_BBW_UPDATE"))
     }
 
