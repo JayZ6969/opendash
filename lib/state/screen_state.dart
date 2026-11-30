@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
+import 'riding_lockout.dart';
 
 enum ScreenState { booting, locked, parked, ready, riding, charging, sleep }
 
@@ -82,8 +83,10 @@ final screenStateProvider = Provider<ScreenState>((ref) {
   // with no visible unlock path.
   if (locked) return ScreenState.locked;
   if (charging) return ScreenState.charging;
+  // Riding as the lockout says, so a creeping scooter's 0-1-0 km/h does not
+  // flip the dashboard between ready and riding every second.
   return switch (vehicleState) {
-    VehicleState.riding => ScreenState.riding,
+    VehicleState.riding => ref.watch(ridingLockoutProvider) ? ScreenState.riding : ScreenState.ready,
     VehicleState.ready => ScreenState.ready,
     _ => ScreenState.parked,
   };

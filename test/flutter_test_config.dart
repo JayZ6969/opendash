@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/auto_brightness.dart';
+import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/theme_state.dart';
 
@@ -13,5 +14,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   AutoBrightness.clock = () => DateTime(2026, 1, 1, 12);
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
   AccessNotifier.debugAskAfterUnlock = false;
+  RidingLockout.settle = Duration.zero;
   await testMain();
 }
