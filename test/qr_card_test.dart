@@ -37,6 +37,13 @@ void main() {
     expect(unknown, isNot(contains('Generation:')));
   });
 
+  test("the generation is the head unit's, not the recording's", () {
+    const v = VehicleData(hhmisBacked: true, vehicleType: 6, moveOsVersion: '4.6.9');
+    const software = StockIdentity(version: '4.6.14', source: StockIdentity.sourceRead, name: 'gen1-moveos4-hhmis-4.6.14');
+    final body = Uri.parse(reportIssueUrlFor(v, software, android: '10', screen: '800x480')).queryParameters['body']!;
+    expect(body, contains('Generation: Gen 2'));
+  });
+
   test('a Gen 3 version line is called Software, as in Settings', () {
     const v = VehicleData(hhmisBacked: true, vehicleType: 24, moveOsVersion: '7.1.16');
     const software = StockIdentity(version: '7.1.30', source: StockIdentity.sourceRead, name: 'gen3-moveos5-hhmis-7.1.30');
