@@ -12,38 +12,90 @@ const untrustedDataMessage = 'Vehicle data not reliable';
 
 /// True while the scooter is moving or can't be shown to be stopped.
 /// Anything that needs eyes off the road (settings, pairing, text entry,
-/// lock, trunk, reverse) hides behind this.
+/// lock, trunk, reverse) hides behind this. Commands go by the raw speed
+/// (`VehicleData.provenStopped`), not by this.
 ///
-/// A speed above zero engages it at once. Data that stops being trustworthy
+/// Above 1 km/h ([engageSpeed] or more) engages it at once, as the stock
+/// dashboard disables touch above 1 km/h; 1 km/h after [settle] of it
+/// without a stop; a stop releases it after [settle] at zero. A scooter pushed or creeping reports 0, 1, 2 km/h in turn, and a
+/// lockout that followed each reading flipped the whole dashboard every
+/// second, closed the quick controls and dropped pulls mid-gesture
+/// (2026-11-30, seven flips in 20 s). Data that stops being trustworthy
 /// (stale, disconnected, speed and rpm disagreeing) engages it after
 /// [grace], so an HHMIS hiccup does not throw the rider out of a screen.
 final ridingLockoutProvider = NotifierProvider<RidingLockout, bool>(RidingLockout.new);
 
 class RidingLockout extends Notifier<bool> {
   static const grace = Duration(seconds: 2);
+  static const settleOnScooter = Duration(milliseconds: 1500);
+
+  /// [settleOnScooter]; zero in tests (`test/flutter_test_config.dart`),
+  /// where a lockout that follows each speed at once is what most screens'
+  /// tests mean. `riding_lockout_settle_test.dart` holds the real one.
+  static Duration settle = settleOnScooter;
+  static const engageSpeed = 2;
   Timer? _grace;
+  Timer? _engage;
+  Timer? _release;
 
   @override
   bool build() {
-    ref.onDispose(() => _grace?.cancel());
-    ref.listen(vehicleProvider.select((v) => (v.speed > 0, v.speedTrusted, v.hhmisConnected)), (_, _) => _update());
+    ref.onDispose(() {
+      _grace?.cancel();
+      _engage?.cancel();
+      _release?.cancel();
+    });
+    ref.listen(
+      vehicleProvider.select((v) => (v.speed >= engageSpeed, v.speed > 0, v.speedTrusted, v.hhmisConnected)),
+      (_, _) => _update(),
+    );
     return ref.read(vehicleProvider).speed > 0 || _unknown;
   }
 
   bool get _unknown => !ref.read(vehicleProvider).speedTrusted;
 
   void _update() {
-    final moving = ref.read(vehicleProvider).speed > 0;
-    if (moving || !_unknown) {
+    final speed = ref.read(vehicleProvider).speed;
+    if (speed > 0) {
       _grace?.cancel();
       _grace = null;
-      if (state != moving) state = moving;
+      _release?.cancel();
+      _release = null;
+      if (state) return;
+      if (speed >= engageSpeed || settle == Duration.zero) {
+        _engage?.cancel();
+        _engage = null;
+        state = true;
+        return;
+      }
+      _engage ??= Timer(settle, () {
+        _engage = null;
+        if (ref.read(vehicleProvider).speed > 0) state = true;
+      });
       return;
     }
-    if (state) return;
-    _grace ??= Timer(grace, () {
-      _grace = null;
-      state = true;
+    _engage?.cancel();
+    _engage = null;
+    if (_unknown) {
+      _release?.cancel();
+      _release = null;
+      if (state) return;
+      _grace ??= Timer(grace, () {
+        _grace = null;
+        state = true;
+      });
+      return;
+    }
+    _grace?.cancel();
+    _grace = null;
+    if (!state) return;
+    if (settle == Duration.zero) {
+      state = false;
+      return;
+    }
+    _release ??= Timer(settle, () {
+      _release = null;
+      if (ref.read(vehicleProvider).speed == 0 && !_unknown) state = false;
     });
   }
 }
