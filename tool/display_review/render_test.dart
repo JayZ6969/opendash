@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -37,34 +38,51 @@ void main() {
   TrustedClock.wall = () => DateTime(2026, 1, 1, 12, 34);
   AutoBrightness.clock = () => DateTime(2026, 1, 1, 12);
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
-  for (final p in const [('1280', Size(1280, 768), 236.0), ('800', Size(800, 480), 165.0)]) {
+  for (final p in const [
+    ('1280', Size(1280, 768), 236.0),
+    ('800', Size(800, 480), 165.0),
+  ]) {
     testWidgets('cap ${p.$1}', (tester) async {
       await _fonts();
       tester.view.physicalSize = p.$2;
       tester.view.devicePixelRatio = p.$3 / 160;
       final key = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(key: key, child: const ProviderScope(child: OpenDashApp())));
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: const ProviderScope(child: OpenDashApp()),
+        ),
+      );
       await tester.pump();
-      final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(OpenDashApp)),
+      );
       final v = c.read(vehicleProvider.notifier);
       Future<void> settle([int ms = 600]) async {
         await tester.pump();
         await tester.pump(Duration(milliseconds: ms));
         await tester.pump(const Duration(milliseconds: 400));
       }
+
       Future<void> shot(String name) async {
         await tester.pump();
-        final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final b =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {
           final img = await b.toImage(pixelRatio: p.$3 / 160);
           final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-          final f = File('$out/${p.$1}-$name.png')..parent.createSync(recursive: true);
+          final f = File('$out/${p.$1}-$name.png')
+            ..parent.createSync(recursive: true);
           f.writeAsBytesSync(bytes!.buffer.asUint8List());
         });
         final ex = tester.takeException();
         // ignore: avoid_print
-        if (ex != null) print('EXC ${p.$1}-$name: ${ex.toString().split('\n').take(3).join(' | ')}');
+        if (ex != null)
+          print(
+            'EXC ${p.$1}-$name: ${ex.toString().split('\n').take(3).join(' | ')}',
+          );
       }
+
       await tester.pump(const Duration(seconds: 3));
       c.read(themeProvider.notifier).setTheme(DashTheme.dark);
       v.setLocked(false);
@@ -81,7 +99,10 @@ void main() {
       v.setBtConnected(true);
       await settle();
       await shot('03-media');
-      v.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+      v.setNavDirection(
+        'Turn right onto Mahatma Gandhi Road',
+        distance: '350 m',
+      );
       await settle();
       await shot('04-nav-media-custom');
       v.setSpeed(52);
@@ -179,18 +200,31 @@ void main() {
 /// `<panel>-<theme>-NN-name.png`.
 void _otherThemes() {
   for (final theme in themeRegistry.skip(1)) {
-    for (final p in const [('1280', Size(1280, 768), 236.0), ('800', Size(800, 480), 165.0)]) {
+    for (final p in const [
+      ('1280', Size(1280, 768), 236.0),
+      ('800', Size(800, 480), 165.0),
+    ]) {
       testWidgets('${theme.id} ${p.$1}', (tester) async {
         await _fonts();
         tester.view.physicalSize = p.$2;
         tester.view.devicePixelRatio = p.$3 / 160;
         final key = GlobalKey();
-        await tester.pumpWidget(RepaintBoundary(
-          key: key,
-          child: ProviderScope(overrides: [chosenSkinProvider.overrideWithValue(theme)], child: const OpenDashApp()),
-        ));
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: ProviderScope(
+              overrides: [chosenSkinProvider.overrideWithValue(theme)],
+              child: const OpenDashApp(),
+            ),
+          ),
+        );
         await tester.pump();
-        final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+        final c = ProviderScope.containerOf(
+          tester.element(find.byType(OpenDashApp)),
+        );
+        // Render each theme's night palette consistently. The stored day
+        // palette may otherwise bleed into lock and charging surfaces.
+        c.read(themeProvider.notifier).setTheme(theme.defaultNight.palette);
         final v = c.read(vehicleProvider.notifier);
         Future<void> settle([int ms = 600]) async {
           await tester.pump();
@@ -200,7 +234,8 @@ void _otherThemes() {
 
         Future<void> shot(String name) async {
           await tester.pump();
-          final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final b =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           await tester.runAsync(() async {
             final img = await b.toImage(pixelRatio: p.$3 / 160);
             final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
@@ -230,7 +265,10 @@ void _otherThemes() {
         await shot('03-mode-picker');
         await tester.tap(find.byKey(const ValueKey('mode-badge')));
         await settle();
-        v.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+        v.setNavDirection(
+          'Turn right onto Mahatma Gandhi Road',
+          distance: '350 m',
+        );
         v.setSideStand(false);
         v.setSpeed(52);
         v.setPower(4.5);
@@ -278,18 +316,31 @@ void _otherThemes() {
 Future<void> _fonts() async {
   Future<void> load(String family, String path) async {
     final bytes = File(path).readAsBytesSync();
-    final l = FontLoader(family)..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+    final l = FontLoader(family)
+      ..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
     await l.load();
   }
+
   await load('Archivo', 'assets/fonts/Archivo-Variable.ttf');
   final barlow = FontLoader('Barlow Condensed');
-  for (final f in ['BarlowCondensed-Regular.ttf', 'BarlowCondensed-SemiBold.ttf']) {
-    barlow.addFont(Future.value(ByteData.view(Uint8List.fromList(File('assets/fonts/$f').readAsBytesSync()).buffer)));
+  for (final f in [
+    'BarlowCondensed-Regular.ttf',
+    'BarlowCondensed-SemiBold.ttf',
+  ]) {
+    barlow.addFont(
+      Future.value(
+        ByteData.view(
+          Uint8List.fromList(File('assets/fonts/$f').readAsBytesSync()).buffer,
+        ),
+      ),
+    );
   }
   await barlow.load();
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root != null) {
-    final f = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    final f = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
     if (f.existsSync()) await load('MaterialIcons', f.path);
   }
 }
