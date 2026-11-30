@@ -1,4 +1,5 @@
-name = "opendash-usage"
+# No `name`: the Worker is named on every deploy (`--name "$USAGE_WORKER"`,
+# see README.md), so a deploy without it fails instead of updating the wrong one.
 main = "src/index.js"
 compatibility_date = "2025-11-01"
 
