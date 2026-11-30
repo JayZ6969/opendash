@@ -184,7 +184,11 @@ class CatalogApp {
   /// [name] if there is none.
   final String icon;
 
-  bool shownWith(AppStatus? status) => !hidden || (status != null && status != AppStatus.notInstalled);
+  /// Whether its tile is on Apps. One that is on the head unit (or on its
+  /// way) always is, so a rider who has it can still find it; otherwise not
+  /// when it is [hidden], [revoked], or needs a newer OpenDash than [build].
+  bool shownWith(AppStatus? status, {required int build}) =>
+      (status != null && status != AppStatus.notInstalled) || (!hidden && !revoked && minOpenDash <= build);
 
   /// For a button no wider than the boot button, where the full name was
   /// shrunk to fit: "Android Settings" came out about 11 px high on the

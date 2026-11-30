@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import '../services/analytics_logger.dart';
+import '../services/build_info.dart';
 import '../services/platform_provider.dart';
 import 'apps_state.dart';
 import 'catalog_state.dart';
@@ -21,7 +22,7 @@ final otaShieldInstalledProvider =
 final otaShieldShownProvider = Provider<bool>((ref) => ref
     .watch(catalogProvider)
     .firstWhere((a) => a.id == CatalogApp.otaShieldId)
-    .shownWith(ref.watch(appManagerProvider.select((m) => m[CatalogApp.otaShieldId]))));
+    .shownWith(ref.watch(appManagerProvider.select((m) => m[CatalogApp.otaShieldId])), build: BuildInfo.number ?? 0));
 
 /// What OTA Shield's daemon reports, asked while a screen that shows it is
 /// open (Settings → Updates, the Apps screen) and not otherwise. Null until

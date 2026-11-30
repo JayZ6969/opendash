@@ -118,6 +118,11 @@ abstract final class PrefsKeys {
   static const catalogSig = 'catalog.sig';
   static const catalogEtag = 'catalog.etag';
 
+  /// `appEntry.<id>`: the catalogue entry of a downloadable app last seen
+  /// installed, as JSON, so it stays on Apps for that rider if a later
+  /// catalogue drops it.
+  static const appEntry = 'appEntry';
+
   /// The build sent from the companion phone app that has been toasted, so a
   /// restart doesn't toast it again.
   static const updateIncomingToasted = 'updateIncomingToasted';
@@ -242,4 +247,8 @@ class PrefsService {
   static Future<void> setDouble(String key, double v) async => _prefs?.setDouble(key, v);
   static Future<void> setString(String key, String v) async => _prefs?.setString(key, v);
   static Future<void> remove(String key) async => _prefs?.remove(key);
+
+  /// Every key that starts with [prefix].
+  static Iterable<String> keysStartingWith(String prefix) =>
+      (_prefs?.getKeys() ?? const <String>{}).where((k) => k.startsWith(prefix));
 }

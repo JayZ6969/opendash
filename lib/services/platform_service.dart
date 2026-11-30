@@ -66,6 +66,9 @@ abstract class PlatformService {
   /// of the dashboard in our own task so their back arrow returns here.
   Future<bool> openHotspotSettings();
 
+  /// Android's App info page for [packageName], with its Uninstall button.
+  Future<bool> openAppInfo(String packageName);
+
   /// Android's Wi-Fi panel (Android 10+): the network list and its password
   /// prompt, without the rest of Android Settings.
   Future<bool> openWifiPanel();

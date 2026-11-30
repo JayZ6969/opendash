@@ -229,6 +229,38 @@ void main() {
     });
   });
 
+  test('an app a rider has stays when the catalogue drops it, hidden; the catalogue wins where it has the app', () {
+    final weather = appCatalog.singleWhere((a) => a.id == 'weather');
+    final browser = appCatalog.singleWhere((a) => a.id == 'browser');
+    final oldBrowser = {...browser.toJson(), 'description': 'an old description'};
+    run(
+      before: (p) {
+        PrefsService.setString('${PrefsKeys.appEntry}.weather', jsonEncode(weather.toJson()));
+        PrefsService.setString('${PrefsKeys.appEntry}.browser', jsonEncode(oldBrowser));
+        PrefsService.setString('${PrefsKeys.appEntry}.broken', '{"id": "broken"}');
+        serve(p, 'no_weather');
+      },
+      (async, c, p) {
+        expect(log('loaded').single, {'issued': 5});
+        final kept = appCatalog.singleWhere((a) => a.id == 'weather');
+        expect(kept.hidden, isTrue);
+        expect(kept.package, weather.package);
+        expect(appCatalog.singleWhere((a) => a.id == 'browser').description, browser.description);
+        expect(ids(), isNot(contains('broken')));
+      },
+    );
+  });
+
+  test('mergeCatalog appends what it is given to remember after the catalogue, hidden', () {
+    final doc = parseCatalog(fx('no_weather.json'))!;
+    final weather = appCatalog.singleWhere((a) => a.id == 'weather');
+    final browser = appCatalog.singleWhere((a) => a.id == 'browser');
+    final merged = mergeCatalog(doc, bundled, remembered: [weather, CatalogApp.fromJson({...browser.toJson(), 'name': 'Old'})]);
+    expect(merged.last.id, 'weather');
+    expect(merged.last.hidden, isTrue);
+    expect(merged.where((a) => a.id == 'browser').single.name, browser.name);
+  });
+
   test('system apps and unreadable entries in a fetched copy are dropped', () {
     run(before: (p) => serve(p, 'odd'), (async, c, p) {
       expect(log('loaded').single, {'issued': 2});

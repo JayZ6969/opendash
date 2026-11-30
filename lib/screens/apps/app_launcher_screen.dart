@@ -19,6 +19,7 @@ import '../../screens/settings/widgets.dart';
 import 'app_icons.dart';
 import '../../widgets/controls/apps_swipe_zone.dart';
 import '../../services/analytics_logger.dart';
+import '../../services/build_info.dart';
 
 class AppLauncherScreen extends ConsumerWidget {
   const AppLauncherScreen({super.key});
@@ -75,6 +76,15 @@ class _BodyState extends ConsumerState<_Body> {
     });
   }
   bool _stockDialog = false;
+
+  /// A withdrawn app the rider has, whose tile was tapped.
+  CatalogApp? _revokedApp;
+
+  void _closeRevoked(String button) {
+    uiModalButton('app_revoked', button);
+    logModalDismiss('app_revoked', reason: 'user', extra: {'button': button, 'id': _revokedApp?.id});
+    setState(() => _revokedApp = null);
+  }
 
   /// Notification access, which is what puts a projection app's music on
   /// the dashboard. True until the platform says otherwise, so the hint
@@ -232,7 +242,7 @@ class _BodyState extends ConsumerState<_Body> {
                     spacing: AppLauncherScreen.gap,
                     runSpacing: AppLauncherScreen.gap,
                     children: [
-                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id])))
+                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0)))
                         _AppCard(
                           key: ValueKey('app-${app.id}'),
                           app: app,
@@ -263,6 +273,11 @@ class _BodyState extends ConsumerState<_Body> {
                                 () => ref.read(appManagerProvider.notifier).update(app));
                           },
                           newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
+                          onRevoked: () {
+                            uiTap('app-revoked', {'id': app.id});
+                            logModalShow('app_revoked', reason: app.id);
+                            setState(() => _revokedApp = app);
+                          },
                         ),
                     ],
                   ),
@@ -334,6 +349,25 @@ class _BodyState extends ConsumerState<_Body> {
                 },
               ),
             ),
+          if (_revokedApp case final app?)
+            Positioned.fill(
+              key: const ValueKey('revoked-dialog'),
+              child: ConfirmCard(
+                width: 520,
+                title: 'Remove ${app.name}',
+                titleColor: DashColors.warning,
+                body: '${app.name} has been taken off OpenDash\'s list of apps because it can no longer be trusted. '
+                    'It gets no more updates, and it is safest to remove it.\n\n'
+                    'Remove asks for your passcode, then opens its page in Android. Tap Uninstall there.',
+                primaryLabel: 'Remove',
+                onPrimary: () {
+                  _closeRevoked('remove');
+                  ref.read(appManagerProvider.notifier).openAppInfo(app);
+                },
+                secondaryLabel: 'Not now',
+                onSecondary: () => _closeRevoked('not_now'),
+              ),
+            ),
           if (_stockDialog)
             Positioned.fill(
               key: const ValueKey('stock-dashboard-dialog'),
@@ -370,6 +404,7 @@ class _AppCard extends ConsumerStatefulWidget {
     this.onUpdate,
     this.onCancel,
     this.newerVersion,
+    this.onRevoked,
     this.focused = false,
   });
 
@@ -387,6 +422,9 @@ class _AppCard extends ConsumerStatefulWidget {
   /// The release an Update would fetch, when there is one.
   final String? newerVersion;
 
+  /// Says why a withdrawn app should go, and leads to removing it.
+  final VoidCallback? onRevoked;
+
   @override
   ConsumerState<_AppCard> createState() => _AppCardState();
 }
@@ -401,6 +439,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
     final status = widget.status;
     final isBusy = status == AppStatus.queued || status == AppStatus.downloading || status == AppStatus.installing;
     final look = SettingsLook.of(context);
+    // Withdrawn from the catalogue, and still on the head unit: the tile
+    // leads to removing it, not to opening or updating it.
+    final revoked = app.revoked && status.present;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -415,7 +456,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
               // update waiting does not stop that), or offer to install it.
               // Tapping the tile of an app that was not installed used to do
               // nothing.
-              if (status.present) {
+              if (revoked) {
+                widget.onRevoked?.call();
+              } else if (status.present) {
                 widget.onLaunch?.call();
               } else {
                 widget.onInstall?.call();
@@ -491,7 +534,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                 style: DashText.caption(18, color: theme.ash),
               ),
               const Spacer(),
-              if (app.recommended || app.requiresPhone != null) ...[
+              if (!revoked && (app.recommended || app.requiresPhone != null)) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -502,6 +545,16 @@ class _AppCardState extends ConsumerState<_AppCard> {
                 ),
                 const SizedBox(height: 10),
               ],
+              // In two lines where it needs them, without the tile's tags.
+              if (revoked)
+                Text(
+                  'No longer safe to keep. Tap to remove',
+                  key: ValueKey('app-revoked-${app.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(18, color: DashColors.warning),
+                )
+              else
               SizedBox(
                 height: 36,
                 child: Row(

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/screens/apps/app_launcher_screen.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -88,7 +89,7 @@ void main() {
     final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
     void onGlass(AppSection section) {
       final tiles = [
-        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id])))
+        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id], build: BuildInfo.number ?? 0)))
           tester.getRect(k('app-${a.id}')),
       ];
       expect(tiles, isNotEmpty);

@@ -25,13 +25,38 @@ final catalogProvider = NotifierProvider<CatalogNotifier, List<CatalogApp>>(Cata
 
 /// [doc]'s entries, then every entry the code reads by id that [doc] left
 /// out, taken from [bundled] and hidden: a catalogue can hide those, not
-/// take them away.
-List<CatalogApp> mergeCatalog(CatalogDoc doc, CatalogDoc bundled) {
+/// take them away. Then the [remembered] entries of apps riders have that
+/// neither has, hidden too, so an app dropped from the catalogue stays on
+/// Apps (and is still updated) for whoever installed it.
+List<CatalogApp> mergeCatalog(CatalogDoc doc, CatalogDoc bundled, {List<CatalogApp> remembered = const []}) {
   final apps = _entries(doc);
   final have = {for (final a in apps) a.id};
   for (final e in bundled.apps) {
-    if (kRequiredCatalogIds.contains(e['id']) && !have.contains(e['id'])) {
+    if (kRequiredCatalogIds.contains(e['id']) && have.add(e['id']! as String)) {
       apps.add(CatalogApp.fromJson({...e, 'hidden': true}));
+    }
+  }
+  for (final a in remembered) {
+    if (have.add(a.id)) apps.add(CatalogApp.fromJson({...a.toJson(), 'hidden': true}));
+  }
+  return apps;
+}
+
+/// The entries kept under [PrefsKeys.appEntry] for apps found installed.
+/// One that no longer reads, or that claims to be a system app, is left
+/// out.
+List<CatalogApp> rememberedApps() {
+  final apps = <CatalogApp>[];
+  final keys = PrefsService.keysStartingWith('${PrefsKeys.appEntry}.').toList()..sort();
+  for (final key in keys) {
+    try {
+      final e = (jsonDecode(PrefsService.getString(key, '')) as Map).cast<String, Object?>();
+      final app = CatalogApp.fromJson(e);
+      if (app.downloadable && app.id != CatalogApp.androidSettingsId && app.id != CatalogApp.stockDashboardId) {
+        apps.add(app);
+      }
+    } catch (_) {
+      logEvent('catalog', 'dropped', {'id': key.substring(PrefsKeys.appEntry.length + 1), 'reason': 'remembered'});
     }
   }
   return apps;
@@ -102,7 +127,7 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   void _use(CatalogDoc? doc) {
     _held = doc;
-    CatalogStore.set(mergeCatalog(doc ?? _bundled, _bundled));
+    CatalogStore.set(mergeCatalog(doc ?? _bundled, _bundled, remembered: rememberedApps()));
     state = CatalogStore.apps;
   }
 

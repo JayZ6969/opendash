@@ -90,6 +90,14 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  final openedAppInfo = <String>[];
+
+  @override
+  Future<bool> openAppInfo(String packageName) async {
+    openedAppInfo.add(packageName);
+    return true;
+  }
+
   @override
   Future<bool> openNotificationAccessSettings() async {
     systemPages.add('notification_access');
@@ -215,6 +223,9 @@ class MockPlatformService implements PlatformService {
   /// Called at each question to GitHub, for a test that counts them.
   void Function()? onReleases;
 
+  /// The release lists asked for, in order.
+  final releasesAsked = <String>[];
+
   /// Unless a test says otherwise, the newest release is the one that is
   /// installed (or "mock" when nothing is), so nothing looks out of date.
   @override
@@ -224,6 +235,7 @@ class MockPlatformService implements PlatformService {
     int count = 15,
   }) async {
     onReleases?.call();
+    releasesAsked.add(url);
     if (releasesUnreachable) return null;
     final list = releaseLists[url];
     if (list != null) return list.take(count).toList();
