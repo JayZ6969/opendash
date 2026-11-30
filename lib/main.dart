@@ -91,6 +91,8 @@ import 'widgets/overlays/passcode_gate_overlay.dart';
 import 'widgets/overlays/restart_confirm_overlay.dart';
 import 'widgets/overlays/soh_dialog.dart';
 import 'widgets/overlays/toast_overlay.dart';
+import 'widgets/overlays/touch_lost_notice.dart';
+import 'state/touch_watch.dart';
 import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
@@ -488,10 +490,15 @@ class DesignCanvas extends ConsumerWidget {
           child: SizedBox.fromSize(
             size: designSize,
             child: Listener(
-              // Records touches the power-flag gate swallows, so a "the
-              // keypad didn't respond" report can be told apart from taps
-              // that never reached the app.
-              onPointerDown: touchDisabled ? (_) => _logBlockedTouch() : null,
+              // Every finger the canvas gets, for the touch watch (fingers
+              // Android saw and the dashboard did not), and the ones the
+              // power-flag gate swallows, so a "the keypad didn't respond"
+              // report can be told apart from taps that never reached the
+              // app.
+              onPointerDown: (_) {
+                ref.read(touchWatchProvider.notifier).dashboardTouched();
+                if (touchDisabled) _logBlockedTouch();
+              },
               child: IgnorePointer(
               ignoring: touchDisabled,
               child: Listener(
@@ -684,6 +691,7 @@ class _Root extends ConsumerWidget {
           const FirmwareInstallOverlay(),
           const AutoParkModal(),
           const SafetyOverlay(),
+          const TouchLostNotice(),
           const ToastOverlay(),
           if (devPanel) const DevPanel(),
         ],
@@ -838,6 +846,7 @@ class _Root extends ConsumerWidget {
             const IncomingCallOverlay(),
           ],
           const SafetyOverlay(),
+          const TouchLostNotice(),
           const ToastOverlay(),
           if (devPanel) const IslandPreview(),
           if (devPanel) const DevPanel(),

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -158,11 +159,20 @@ class MainActivity : FlutterActivity() {
         media = MediaBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, channel::bluetoothWitness)
         bluetooth = BluetoothBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, this)
         DashIsland.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        TouchWatch.attach(flutterEngine.dartExecutor.binaryMessenger)
+        TouchWatch.start(applicationContext)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         PlatformPlugin.unregister(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /// Every finger that reaches this window, before Flutter: told apart
+    /// from the ones Flutter then sees when the screen stops answering.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        TouchWatch.nativeTouch(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onResume() {
@@ -227,6 +237,7 @@ class MainActivity : FlutterActivity() {
             // Queued after detach, so it lands in the next engine's log.
             Analytics.log("app", "activity_destroy", mapOf("finishing" to finishing, "changing_config" to changing))
             DashIsland.detach()
+            TouchWatch.detach()
             if (current?.get() === this) current = null
         } else {
             Analytics.log("app", "activity_destroy", mapOf("finishing" to finishing, "retired" to true))
