@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
+import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
@@ -211,12 +212,77 @@ void main() {
   });
 
   test('looks again every six hours', () {
+    run(before: (p) => serve(p, 'v2'), (async, c, p) {
+      expect(p.fetched, [kCatalogUrl, sigUrl]);
+      async.elapse(CatalogNotifier.refreshEvery - const Duration(minutes: 1));
+      expect(p.fetched, hasLength(2));
+      async.elapse(const Duration(minutes: 2));
+      expect(p.fetched, hasLength(3));
+    });
+  });
+
+  // A revocation should reach a dashboard that missed one look well before
+  // the next six-hourly one.
+  test('a look that gets no answer is tried once more after fifteen minutes, and no more', () {
     run((async, c, p) {
       expect(p.fetched, [kCatalogUrl]);
-      async.elapse(CatalogNotifier.refreshEvery - const Duration(minutes: 1));
+      async.elapse(CatalogNotifier.retryAfter - const Duration(minutes: 1));
       expect(p.fetched, hasLength(1));
       async.elapse(const Duration(minutes: 2));
+      expect(p.fetched, hasLength(2), reason: 'the retry');
+      async.elapse(CatalogNotifier.refreshEvery - CatalogNotifier.retryAfter - const Duration(minutes: 2));
+      expect(p.fetched, hasLength(2), reason: 'a failed retry waits for the next look');
+      expect([for (final e in log('rejected')) e['reason']], ['unreachable', 'unreachable']);
+    });
+  });
+
+  test('a signature from another copy of the file is tried again, and the right one taken', () {
+    run(before: (p) => serve(p, 'v2', sig: 'v3'), (async, c, p) {
+      expect(log('rejected').single, containsPair('reason', 'signature'));
+      serve(p, 'v2');
+      async.elapse(CatalogNotifier.retryAfter + const Duration(seconds: 1));
+      expect(log('loaded').single, {'issued': 2});
+      expect(ids(), contains('zzz'));
+    });
+  });
+
+  test('a Wi-Fi login page in its place is tried again', () {
+    run(
+      before: (p) {
+        p.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: '<html>Log in to Wi-Fi</html>');
+        p.fetchAnswers[sigUrl] = (status: 200, etag: null, body: '<html></html>');
+      },
+      (async, c, p) {
+        serve(p, 'v2');
+        async.elapse(CatalogNotifier.retryAfter + const Duration(seconds: 1));
+        expect(log('loaded').single, {'issued': 2});
+      },
+    );
+  });
+
+  test('an older copy is an answer: not tried again before the next look', () {
+    cache('v3');
+    run(before: (p) => serve(p, 'v2'), (async, c, p) {
+      expect(log('rejected').single, containsPair('reason', 'older'));
+      async.elapse(const Duration(hours: 1));
       expect(p.fetched, hasLength(2));
+    });
+  });
+
+  test('joining Wi-Fi looks again once the link settles, once for a link that drops and comes back', () {
+    run(before: (p) => serve(p, 'v2'), (async, c, p) {
+      final v = c.read(vehicleProvider.notifier);
+      expect(p.fetched, hasLength(2));
+      v.setWifi(false);
+      v.setWifi(true);
+      async.elapse(CatalogNotifier.wifiSettle - const Duration(seconds: 1));
+      v.setWifi(false);
+      v.setWifi(true);
+      async.elapse(CatalogNotifier.wifiSettle - const Duration(seconds: 1));
+      expect(p.fetched, hasLength(2), reason: 'the link is still settling');
+      async.elapse(const Duration(seconds: 2));
+      expect(p.fetched, hasLength(3));
+      expect(log('unchanged').single, {'issued': 2});
     });
   });
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_catalog.dart';
 import '../models/catalog_format.dart';
+import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/platform_service.dart';
@@ -84,13 +85,26 @@ List<CatalogApp> _entries(CatalogDoc doc) {
 /// Keeps [CatalogStore] on the newest signed catalogue: the copy kept from
 /// the last fetch if it still verifies and is not older than the one the
 /// build carries, then whatever GitHub Pages serves, checked again every
-/// [refreshEvery].
+/// [refreshEvery], when Wi-Fi joins, and once more [retryAfter] a look that
+/// got no usable answer.
 class CatalogNotifier extends Notifier<List<CatalogApp>> {
   static const refreshEvery = Duration(hours: 6);
+
+  /// A look that got nothing it could use (no answer, a Wi-Fi login page, a
+  /// signature from another generation of the file) is tried once more
+  /// this soon: a revocation should not wait six hours for the next.
+  static const retryAfter = Duration(minutes: 15);
+
+  /// After Wi-Fi joins, the next look comes this soon: on mobile data GitHub
+  /// often never answers. Long enough for the link to settle (as for
+  /// self-update).
+  static const wifiSettle = Duration(seconds: 30);
 
   late CatalogDoc _bundled;
 
   Timer? _timer;
+  Timer? _retry;
+  Timer? _wifi;
   bool _busy = false;
 
   /// The catalogue in use when it is not the bundled one.
@@ -100,9 +114,19 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   @override
   List<CatalogApp> build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _retry?.cancel();
+      _wifi?.cancel();
+    });
     _bundled = parseCatalog(ref.read(bundledCatalogProvider))!;
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
+    ref.listen(vehicleProvider.select((v) => v.wifiConnected), (was, now) {
+      if (was == false && now) {
+        _wifi?.cancel();
+        _wifi = Timer(wifiSettle, refresh);
+      }
+    });
     _start();
     return CatalogStore.apps;
   }
@@ -132,7 +156,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   /// Asks for the catalogue once, and takes it if it verifies and is not
   /// older than the one in use.
-  Future<void> refresh() async {
+  Future<void> refresh() => _look(retry: false);
+
+  Future<void> _look({required bool retry}) async {
     final key = ref.read(catalogPublicKeyProvider);
     if (key.isEmpty) {
       logEvent('catalog', 'rejected', {'reason': 'no-key'});
@@ -140,35 +166,40 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     }
     if (_busy) return;
     _busy = true;
+    _retry?.cancel();
     try {
-      await _refresh(key);
+      final again = await _refresh(key);
+      // Once: a retry that fails too waits for the next look.
+      if (again && !retry && ref.mounted) _retry = Timer(retryAfter, () => _look(retry: true));
     } finally {
       _busy = false;
     }
   }
 
-  Future<void> _refresh(String key) async {
+  /// One look. True when it got nothing it could use, so it is worth
+  /// trying again soon; not for an older copy, which is an answer.
+  Future<bool> _refresh(String key) async {
     final platform = ref.read(platformServiceProvider);
     // The ETag only stands for the kept copy while that copy is in use. One
     // that no longer verifies (a new key, a lost signature) would otherwise
     // get a 304 for the same bytes, and the bundled copy forever.
     final etag = _held == null ? '' : PrefsService.getString(PrefsKeys.catalogEtag, '');
     final file = await _fetch(platform, kCatalogUrl, etag.isEmpty ? null : etag);
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     if (file.status == 304) {
       logEvent('catalog', 'unchanged', {'issued': _issued});
-      return;
+      return false;
     }
     final body = file.body;
     if (file.status != 200 || body == null) return _reject('unreachable', status: file.status);
     final sig = await _fetch(platform, '$kCatalogUrl.sig', null);
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     final signature = sig.body;
     if (sig.status != 200 || signature == null) return _reject('unreachable', status: sig.status);
     final doc = parseCatalog(body);
     if (doc == null) return _reject('parse');
     final signed = await verifyCatalog(utf8.encode(body), signature, key);
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     if (!signed) return _reject('signature', issued: doc.issued);
     if (!notOlder(doc, _issued)) return _reject('older', issued: doc.issued);
     await PrefsService.setString(PrefsKeys.catalogJson, body);
@@ -177,9 +208,10 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     await (newEtag == null
         ? PrefsService.remove(PrefsKeys.catalogEtag)
         : PrefsService.setString(PrefsKeys.catalogEtag, newEtag));
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     _use(doc);
     logEvent('catalog', 'loaded', {'issued': doc.issued});
+    return false;
   }
 
   static Future<({int status, String? etag, String? body})> _fetch(
@@ -194,6 +226,10 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     }
   }
 
-  void _reject(String reason, {int? issued, int? status}) =>
-      logEvent('catalog', 'rejected', {'issued': ?issued, 'reason': reason, 'status': ?status});
+  /// Logs why a look was turned down; true for the reasons worth another
+  /// look soon. `parse` is mostly a Wi-Fi login page in its place.
+  bool _reject(String reason, {int? issued, int? status}) {
+    logEvent('catalog', 'rejected', {'issued': ?issued, 'reason': reason, 'status': ?status});
+    return reason != 'older';
+  }
 }
