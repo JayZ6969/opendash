@@ -425,6 +425,40 @@ void main() {
       });
     });
 
+    // 2026-11-30: at a stop the beam key was missing, so the pause was made
+    // from the island over another app. Now the key pauses with the lamp
+    // out, for the ride ahead.
+    test('a pause made at a stop with the lamp out lasts through the ride and its park, and ends at the lock', () {
+      _onFakeClock((async, h) {
+        h.container.listen(toastProvider, (_, _) {});
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, ..._smartOn});
+        async.flushMicrotasks();
+        h.calls.clear();
+        h.notifier.pauseSmartHeadlight();
+        async.flushMicrotasks();
+        expect(h.calls, ['$_trigger=false', pauseOff], reason: 'no lamp command for a lamp that is out');
+        expect(state(h).smartHeadlight, SmartHeadlight.paused);
+        expect(pauses(), [
+          {'on': true, 'source': 'stop_tap'},
+        ]);
+        expect(h.container.read(toastProvider)?.message, 'Smart headlight paused for the ride');
+        h.calls.clear();
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 4});
+        async.elapse(AidlVehicleNotifier.smartLightEvery * 2);
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 4});
+        async.flushMicrotasks();
+        expect(state(h).smartHeadlight, SmartHeadlight.paused, reason: 'neither the park it was made in nor a stop ends it');
+        expect(h.calls, isEmpty);
+        h.notifier.pauseSmartHeadlight();
+        expect(h.calls, isEmpty, reason: 'already paused');
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+        async.flushMicrotasks();
+        expect(state(h).smartHeadlight, SmartHeadlight.auto);
+        expect(pauses().last, {'on': false, 'source': 'lock'});
+      });
+    });
+
     test('nothing is sent while locked or with the screen off', () {
       _onFakeClock((async, h) {
         h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, ..._smartOn});

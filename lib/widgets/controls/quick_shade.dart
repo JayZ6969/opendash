@@ -24,6 +24,7 @@ import '../../themes/engine/theme_api.dart' show ShadeStyle;
 import '../status_bar/status_bar.dart';
 import '../status_bar/status_icons.dart';
 import 'control_panel.dart';
+import 'edge_swipe.dart';
 
 /// Core's quick controls as a shade pulled down from the status strip, for a
 /// theme that asks for one (`HostChoices.shade`). Ported from
@@ -89,9 +90,8 @@ class QuickShade extends ConsumerWidget {
         : riding
             ? (stripInset, stripInset, null)
             : (0.0, 0.0, null);
-    void closeOnSwipeUp(DragEndDetails d) {
-      if ((d.primaryVelocity ?? 0) < -ControlPanel.swipeVelocity) onClose();
-    }
+    // A swipe up puts it away, by distance or a flick, as the pull opens it.
+    Widget closeOnSwipeUp(Widget child) => EdgeSwipe(target: 'ctl-swipe-close', down: false, claim: true, onSwipe: () => swipeClose(onClose), child: child);
 
     return TweenAnimationBuilder<double>(
       tween: Tween(end: open ? 1 : 0),
@@ -107,8 +107,7 @@ class QuickShade extends ConsumerWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onClose,
-                  onVerticalDragEnd: closeOnSwipeUp,
-                  child: ColoredBox(key: const ValueKey('ctl-scrim'), color: p.ink.withValues(alpha: (riding ? 0.15 : 0.5) * t)),
+                  child: closeOnSwipeUp(ColoredBox(key: const ValueKey('ctl-scrim'), color: p.ink.withValues(alpha: (riding ? 0.15 : 0.5) * t))),
                 ),
               ),
             ),
@@ -132,10 +131,9 @@ class QuickShade extends ConsumerWidget {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onVerticalDragEnd: closeOnSwipeUp,
-        child: riding
+        child: closeOnSwipeUp(riding
             ? _Strip(keys: keys, size: size, band: band, style: style, palette: p, column: column)
-            : _Full(keys: keys, band: band, style: style, onClose: onClose),
+            : _Full(keys: keys, band: band, style: style, onClose: onClose)),
       ),
     );
   }

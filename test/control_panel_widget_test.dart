@@ -97,11 +97,13 @@ void main() {
     await pumpApp(tester);
     await openPanel(tester);
     // The indicators and reverse are the handlebar's, and the DRL switch
-    // never moved the lamp: none of them is offered.
+    // never moved the lamp: none of them is offered. The beam key is always
+    // there; with the lamp out and no smart headlight it moves nothing.
     expect(btn('left'), findsNothing);
     expect(btn('right'), findsNothing);
     expect(btn('reverse'), findsNothing);
-    expect(btn('beam'), findsNothing);
+    expect(tester.widget<ControlButton>(btn('beam')).enabled, isFalse);
+    expect(find.descendant(of: btn('beam'), matching: find.text('OFF')), findsOneWidget);
     await tester.tap(btn('hazard'));
     await tester.pump();
     expect(v().hazardOn, isTrue);
@@ -188,7 +190,8 @@ void main() {
       await openPanel(tester);
       expect(container.read(vehicleProvider).highBeam || container.read(vehicleProvider).lowBeam, isFalse);
       expect(marker, findsNothing, reason: 'no beam lit: nothing is being held');
-      expect(caption('AUTO'), findsNothing);
+      expect(caption('AUTO'), findsOneWidget, reason: 'the key says the smart headlight will drive the lamp');
+      expect(tester.widget<ControlButton>(btn('beam')).active, isFalse, reason: 'no lamp lit');
 
       v().setSpeed(30);
       await settle(tester);
@@ -230,6 +233,26 @@ void main() {
       final presses = AnalyticsLogger.instance.recent('ui', 'long_press').map((e) => (e['data']! as Map)['target']);
       expect(presses, ['ctl-beam']);
       expect(container.read(vehicleProvider).highBeam, isTrue, reason: 'a long-press is not a tap');
+    });
+
+    // 2026-11-30: every pull at a stop found no beam key, and the owner went
+    // to another app for the island's to pause the smart headlight.
+    testWidgets('at a stop with the lamp out, a tap pauses the smart headlight for the ride, and another resumes it', (tester) async {
+      AnalyticsLogger.instance.resetForTest();
+      await pumpApp(tester);
+      v().setSmartHeadlightMode(SmartHeadlight.auto);
+      await openPanel(tester);
+      expect(tester.widget<ControlButton>(btn('beam')).enabled, isTrue);
+      await tester.tap(btn('beam'));
+      await settle(tester);
+      expect(container.read(vehicleProvider).smartHeadlight, SmartHeadlight.paused);
+      expect(container.read(vehicleProvider).highBeam, isFalse, reason: 'no lamp command for a lamp that is out');
+      expect(caption('PAUSED'), findsOneWidget);
+      expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], {'target': 'ctl-beam', 'smart': 'auto', 'lit': false});
+      await tester.tap(btn('beam'));
+      await settle(tester);
+      expect(container.read(vehicleProvider).smartHeadlight, SmartHeadlight.auto);
+      expect(caption('AUTO'), findsOneWidget);
     });
   });
 }

@@ -8,23 +8,22 @@ import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
 import '../../theme/tokens.dart';
 import '../indicators/trip_strip.dart';
+import 'edge_swipe.dart';
 
-/// The dashboard's bottom edge: an upward flick opens Apps, as the bottom
-/// edge opens the app drawer on a phone. Only upward vertical drags are
-/// taken, so taps on the trip strip underneath (its reset button) still
-/// land. Apps refuses the swipe while riding or locked, as it refuses its
-/// icon. The grab bar shows whenever the swipe would open Apps, as a
-/// phone's home bar stays: hidden after the first few swipes, the owner
-/// lost track of the gesture.
+/// The dashboard's bottom edge: a swipe up opens Apps, as the bottom edge
+/// opens the app drawer on a phone. A drag of [EdgeSwipe.distance] opens
+/// it however slowly, and so does a flick; taps on the trip strip
+/// underneath (its reset button) still land. Apps refuses the swipe while
+/// riding or locked, as it refuses its icon, and says so on the move. The
+/// grab bar shows whenever the swipe would open Apps, as a phone's home
+/// bar stays: hidden after the first few swipes, the owner lost track of
+/// the gesture.
 class AppsSwipeZone extends ConsumerWidget {
   const AppsSwipeZone({super.key});
 
-  /// The whole trip strip: taps pass through to it, and only an upward drag
-  /// is taken here. The 28 px it used to be was 3 mm of glass.
+  /// The whole trip strip: taps pass through to it. The 28 px it used to be
+  /// was 3 mm of glass.
   static const height = TripStrip.height;
-
-  /// Up, in logical pixels per second.
-  static const flick = 200.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,15 +32,14 @@ class AppsSwipeZone extends ConsumerWidget {
         !ref.watch(ridingLockoutProvider) &&
         !ref.watch(vehicleProvider.select((v) => v.locked));
     return SizedBox(
+      key: const ValueKey('apps-swipe-zone'),
       height: height,
-      child: GestureDetector(
-        key: const ValueKey('apps-swipe-zone'),
-        behavior: HitTestBehavior.translucent,
-        onVerticalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) < -flick) {
-            HapticFeedback.lightImpact();
-            ref.read(appLauncherOpenProvider.notifier).openBySwipe();
-          }
+      child: EdgeSwipe(
+        target: 'apps-swipe-up',
+        down: false,
+        onSwipe: () {
+          HapticFeedback.lightImpact();
+          ref.read(appLauncherOpenProvider.notifier).openBySwipe();
         },
         child: Align(
           alignment: Alignment.bottomCenter,

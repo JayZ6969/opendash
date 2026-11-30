@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/widgets/controls/control_panel.dart';
 import 'package:opendash/widgets/controls/trunk_button.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 import 'package:opendash/widgets/indicators/beam_icon.dart';
@@ -402,12 +403,12 @@ void main() {
   });
 
   group('lights', () {
-    testWidgets('control panel light button shows only with the headlamp lit', (tester) async {
+    testWidgets('control panel light button switches a beam only with the headlamp lit', (tester) async {
       await pumpApp(tester);
       v().setPositionLight(true);
       await tester.tap(k('ctl-handle'));
       await settle(tester);
-      expect(k('ctl-beam'), findsNothing, reason: 'the DRL switch never moved the lamp');
+      expect(tester.widget<ControlButton>(k('ctl-beam')).enabled, isFalse, reason: 'the DRL switch never moved the lamp');
       expect(k('status-position-light'), findsOneWidget, reason: 'status bar shows the halo');
       expect(k('tt-positionLight'), findsNothing, reason: 'the status bar carries it, not the strip');
       v().setLowBeam(true);

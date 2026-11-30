@@ -24,6 +24,7 @@ import '../indicators/trip_strip.dart';
 import '../overlays/alert_overlay.dart';
 import '../status_bar/status_bar.dart';
 import '../status_bar/status_icons.dart';
+import 'edge_swipe.dart';
 import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
@@ -210,6 +211,12 @@ class ControlPanel extends ConsumerWidget {
   }
 }
 
+/// The quick controls put away by a swipe up, logged as the pull is.
+void swipeClose(VoidCallback close) {
+  uiSwipe('ctl-swipe-close');
+  close();
+}
+
 /// How far a pull from the top hangs below the strip (and any banner) on
 /// the dashboard: the tell-tale row, when the theme keeps it under the
 /// strip. The tell-tales are drawn above the controls (`main.dart`), so
@@ -320,9 +327,14 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
             },
             icon: (fg) => Icon(Icons.warning_amber_rounded, size: 42, color: fg),
           ),
-        // High beam only, while the headlamp is lit. The DRL switch it
-        // also was before riding never moved the lamp (on Gen 1 and on
-        // MoveOS 5), and the indicators are the handlebar's.
+        // Always there, so the high beam is never a trip to another app
+        // away (2026-11-30: the owner's handlebar button is broken, and
+        // every pull at a stop found no key). With the lamp lit it switches
+        // the high beam, or pauses a smart headlight that holds it. With
+        // the lamp out the only thing it moves is the smart headlight: a
+        // pause for the ride ahead, or its end. The DRL switch it also was
+        // before riding never moved the lamp (on Gen 1 and on MoveOS 5),
+        // and the indicators are the handlebar's.
         if (headlamp)
           QuickKey(
             id: 'ctl-beam',
@@ -345,6 +357,32 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
                   }
                 : null,
             icon: (fg) => BeamIcon(high: highBeam, on: true, color: fg),
+          )
+        else
+          QuickKey(
+            id: 'ctl-beam',
+            enabled: smartHeadlight != SmartHeadlight.off,
+            caption: switch (smartHeadlight) {
+              SmartHeadlight.auto => 'AUTO',
+              SmartHeadlight.paused => 'PAUSED',
+              SmartHeadlight.off => 'OFF',
+            },
+            captionColor: smartHeadlight == SmartHeadlight.auto ? DashColors.bone : null,
+            onTap: () {
+              uiTap('ctl-beam', {'smart': smartHeadlight.name, 'lit': false});
+              if (smartHeadlight == SmartHeadlight.paused) {
+                n.resumeSmartHeadlight();
+              } else {
+                n.pauseSmartHeadlight();
+              }
+            },
+            onLongPress: smartHeadlight == SmartHeadlight.paused
+                ? () {
+                    uiLongPress('ctl-beam');
+                    n.resumeSmartHeadlight();
+                  }
+                : null,
+            icon: (fg) => BeamIcon(high: true, on: false, color: fg),
           ),
       ],
     [
@@ -460,9 +498,7 @@ class _TopBand extends StatelessWidget {
       }
     }
     final height = band + size + 2 * padding;
-    void closeOnSwipeUp(DragEndDetails d) {
-      if (d.primaryVelocity != null && d.primaryVelocity! < -ControlPanel.swipeVelocity) onClose();
-    }
+    Widget closeOnSwipeUp(Widget child) => EdgeSwipe(target: 'ctl-swipe-close', down: false, claim: true, onSwipe: () => swipeClose(onClose), child: child);
 
     return Stack(
       children: [
@@ -471,8 +507,7 @@ class _TopBand extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClose,
-              onVerticalDragEnd: closeOnSwipeUp,
-              child: ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15)),
+              child: closeOnSwipeUp(ColoredBox(key: const ValueKey('ctl-scrim'), color: DashColors.ink.withValues(alpha: 0.15))),
             ),
           ),
         if (grid case final grid?)
@@ -491,8 +526,7 @@ class _TopBand extends StatelessWidget {
                   ignoring: !open,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onVerticalDragEnd: closeOnSwipeUp,
-                    child: Container(
+                    child: closeOnSwipeUp(Container(
                       key: const ValueKey('ctl-surface'),
                       padding: const EdgeInsets.symmetric(vertical: 2 * padding),
                       decoration: BoxDecoration(
@@ -505,7 +539,7 @@ class _TopBand extends StatelessWidget {
                         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: grid),
-                    ),
+                    )),
                   ),
                 ),
               ),
@@ -521,8 +555,7 @@ class _TopBand extends StatelessWidget {
           height: height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onVerticalDragEnd: closeOnSwipeUp,
-            child: Container(
+            child: closeOnSwipeUp(Container(
               key: const ValueKey('ctl-surface'),
               padding: EdgeInsets.only(top: band),
               decoration: BoxDecoration(
@@ -532,7 +565,7 @@ class _TopBand extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: open ? Row(mainAxisSize: MainAxisSize.min, children: keys) : const SizedBox.shrink(),
-            ),
+            )),
           ),
         ),
       ],

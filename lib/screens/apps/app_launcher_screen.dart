@@ -18,7 +18,7 @@ import '../../theme/tokens.dart';
 import '../../screens/settings/settings_look.dart';
 import '../../screens/settings/widgets.dart';
 import 'app_icons.dart';
-import '../../widgets/controls/apps_swipe_zone.dart';
+import '../../widgets/controls/edge_swipe.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/build_info.dart';
 
@@ -166,13 +166,16 @@ class _BodyState extends ConsumerState<_Body> {
     final fresh = ref.watch(newAppsProvider);
     _noteNew(catalog.where((a) => a.section == section && fresh.contains(a.id)).map((a) => a.id));
 
-    return GestureDetector(
-      // A flick down puts the drawer away; taps on the tiles are not taken.
-      onVerticalDragEnd: (d) {
-        if ((d.primaryVelocity ?? 0) > AppsSwipeZone.flick) {
-          uiSwipe('apps-swipe-down');
-          ref.read(appLauncherOpenProvider.notifier).close();
-        }
+    // A swipe down puts the drawer away, by distance or a flick as the swipe
+    // up opens it; taps on the tiles are not taken, and a list scrolled
+    // inside it scrolls.
+    return EdgeSwipe(
+      target: 'apps-swipe-down',
+      down: true,
+      claim: true,
+      onSwipe: () {
+        uiSwipe('apps-swipe-down');
+        ref.read(appLauncherOpenProvider.notifier).close();
       },
       child: ColoredBox(
       key: const ValueKey('apps-body'),

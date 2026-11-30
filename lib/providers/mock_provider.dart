@@ -824,8 +824,20 @@ class VehicleNotifier extends Notifier<VehicleData> {
   }
 
   /// Long-press on the beam button: hand the lamp back to a paused smart
-  /// headlight. Only the bridge has one to pause.
-  void resumeSmartHeadlight() {}
+  /// headlight.
+  void resumeSmartHeadlight() {
+    if (state.smartHeadlight != SmartHeadlight.paused) return;
+    state = state.copyWith(smartHeadlight: SmartHeadlight.auto);
+    _toast('Smart headlight resumed', ToastType.info);
+  }
+
+  /// The beam key with the lamp out: the smart headlight is paused for the
+  /// ride ahead, so it never lights the high beam on its own.
+  void pauseSmartHeadlight() {
+    if (state.smartHeadlight != SmartHeadlight.auto) return;
+    state = state.copyWith(smartHeadlight: SmartHeadlight.paused);
+    _toast('Smart headlight paused for the ride', ToastType.info);
+  }
 
   void togglePositionLight() {
     state = state.copyWith(positionLight: !state.positionLight);
