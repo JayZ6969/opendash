@@ -666,6 +666,9 @@ VehicleData _applyOne(
     case '_bt':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(btConnected: b);
+    case '_hotspot':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(hotspotOn: b);
     // Identity and status rows read by SystemStatus.kt from
     // the Android services (stock reads the same through HSSS).
     case '_signal':

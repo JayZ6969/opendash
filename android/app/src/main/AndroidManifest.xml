@@ -8,6 +8,8 @@
     <!-- ACTION_DELETE: going back from a bad version of an app; a normal permission. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- "Modify system settings": switching the hotspot (Hotspot.kt). Granted by the command service. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The connected Wi-Fi network's name for Settings → Connectivity

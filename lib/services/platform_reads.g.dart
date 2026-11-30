@@ -90,6 +90,8 @@ abstract class PlatformReadsApiForNativeInterop {
 
   bool hasIslandBack();
 
+  bool canWriteSettings();
+
   bool isInstalled(String packageName);
 
   bool isDefaultHome();
@@ -245,6 +247,28 @@ class PlatformReadsApi {
       return _nativeInteropApi.hasIslandBack();
     }
     final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.PlatformReadsApi.hasIslandBack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// "Modify system settings": what switching the hotspot needs.
+  Future<bool> canWriteSettings() async {
+    if (_nativeInteropApi != null) {
+      return _nativeInteropApi.canWriteSettings();
+    }
+    final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.PlatformReadsApi.canWriteSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

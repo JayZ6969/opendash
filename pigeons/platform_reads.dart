@@ -33,6 +33,9 @@ abstract class PlatformReadsApi {
 
   /// OpenDash's accessibility service (the island's Back) is connected.
   bool hasIslandBack();
+
+  /// "Modify system settings": what switching the hotspot needs.
+  bool canWriteSettings();
   bool isInstalled(String packageName);
   bool isDefaultHome();
   String? externalFilesDir();

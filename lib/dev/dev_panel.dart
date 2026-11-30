@@ -385,6 +385,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
               onChanged: (x) => n.setSignalBars(x.round()),
             ),
             _Toggle(label: 'Wi-Fi', value: v.wifiConnected, onChanged: n.setWifi),
+            _Toggle(label: 'Hotspot', value: v.hotspotOn, onChanged: n.setHotspot),
             _Toggle(label: 'GPS fix', value: v.gpsFix, onChanged: n.setGps),
             _Toggle(label: 'Notification', value: v.hasNotification, onChanged: n.setNotification),
             _Toggle(

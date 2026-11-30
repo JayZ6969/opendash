@@ -63,7 +63,8 @@ void main() {
         ..notificationAccess = false
         ..usageAccess = false
         ..defaultHome = false
-        ..islandBackOn = false;
+        ..islandBackOn = false
+        ..writeSettings = false;
     }, (async, c, platform, n) {
       final request = view(c).request!;
       expect(request.title, 'Set up OpenDash');

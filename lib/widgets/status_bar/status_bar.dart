@@ -14,6 +14,7 @@ import '../../state/firmware_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/apps_state.dart';
+import '../../state/hotspot_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
@@ -63,6 +64,7 @@ class StatusBar extends ConsumerWidget {
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final hotspot = ref.watch(vehicleProvider.select((v) => v.hotspotOn));
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
     final btDot = ref.watch(vehicleProvider.select((v) => !v.btConnected
         ? null
@@ -249,6 +251,25 @@ class StatusBar extends ConsumerWidget {
                         }
                       : null,
                   child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi))),
+                ),
+                // Tap: switch the scooter's hotspot. Long-press: Android's
+                // hotspot page (name, password), behind the passcode.
+                GestureDetector(
+                  key: const ValueKey('status-hotspot'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: interactive
+                      ? () {
+                          uiTap('status-hotspot');
+                          ref.read(hotspotProvider.notifier).toggle('status_bar');
+                        }
+                      : null,
+                  onLongPress: interactive
+                      ? () {
+                          uiLongPress('status-hotspot');
+                          ref.read(hotspotProvider.notifier).openPage();
+                        }
+                      : null,
+                  child: SizedBox(width: DashTouch.control, height: height, child: Center(child: HotspotIcon(on: hotspot))),
                 ),
                 GestureDetector(
                   key: const ValueKey('status-bt'),

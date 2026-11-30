@@ -720,6 +720,7 @@ class VehicleData {
     this.mobileValidated = false,
     this.wifiConnected = true,
     this.wifiName = const WifiName(),
+    this.hotspotOn = false,
     this.gpsFix = true,
     this.hasNotification = false,
     this.hhmisConnected = false,
@@ -1029,6 +1030,9 @@ class VehicleData {
 
   /// The connected network's name and signal (Settings → Connectivity).
   final WifiName wifiName;
+
+  /// The scooter's own Wi-Fi hotspot is on or starting (`Hotspot.kt`).
+  final bool hotspotOn;
   final bool gpsFix;
   final bool hasNotification;
   final bool hhmisConnected;
@@ -1767,6 +1771,7 @@ class VehicleData {
     bool? mobileValidated,
     bool? wifiConnected,
     WifiName? wifiName,
+    bool? hotspotOn,
     bool? gpsFix,
     bool? hasNotification,
     bool? hhmisConnected,
@@ -1959,6 +1964,7 @@ class VehicleData {
       mobileValidated: mobileValidated ?? this.mobileValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
       wifiName: wifiName ?? this.wifiName,
+      hotspotOn: hotspotOn ?? this.hotspotOn,
       gpsFix: gpsFix ?? this.gpsFix,
       hasNotification: hasNotification ?? this.hasNotification,
       hhmisConnected: hhmisConnected ?? this.hhmisConnected,
@@ -2129,7 +2135,7 @@ class VehicleData {
     callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
     btBondedDevices, profileUserName, vehicleType,
     signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
-    wifiName,
+    wifiName, hotspotOn,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,
     rideEfficiency, energyUsed, navTotalDistance, navTotalTime,

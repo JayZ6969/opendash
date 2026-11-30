@@ -98,6 +98,7 @@ void main() {
         'status-apps',
         'status-settings',
         'status-wifi',
+        'status-hotspot',
         'status-bt',
         'status-bell',
       ]) {

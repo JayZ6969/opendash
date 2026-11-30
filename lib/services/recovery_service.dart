@@ -83,6 +83,8 @@ class RecoveryService {
     'install': 'appops set $_package REQUEST_INSTALL_PACKAGES allow',
     'music': 'cmd notification allow_listener $_package/$_package.ProjectionMediaListener',
     'front': 'appops set $_package GET_USAGE_STATS allow',
+    // "Modify system settings", for the hotspot switch (Hotspot.kt).
+    'hotspot': 'appops set $_package WRITE_SETTINGS allow',
     'home': 'cmd package set-home-activity $_package/.MainActivity',
     // Adds OpenDash's service to the list, never replaces it: another app's
     // accessibility service may be on it. ${IFS} for spaces, as in

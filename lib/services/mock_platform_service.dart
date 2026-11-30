@@ -91,6 +91,28 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  /// "Modify system settings". On, as the other accesses here are.
+  bool writeSettings = true;
+
+  /// What [setHotspot] answers while [writeSettings] is on.
+  HotspotSwitch hotspotResult = HotspotSwitch.ok;
+  final hotspotSwitches = <bool>[];
+
+  @override
+  Future<HotspotSwitch> setHotspot(bool on) async {
+    hotspotSwitches.add(on);
+    return writeSettings ? hotspotResult : HotspotSwitch.noAccess;
+  }
+
+  @override
+  bool canWriteSettings() => writeSettings;
+
+  @override
+  Future<bool> openWriteSettings() async {
+    systemPages.add('write_settings');
+    return true;
+  }
+
   final openedAppInfo = <String>[];
 
   @override
@@ -184,6 +206,8 @@ class MockPlatformService implements PlatformService {
         defaultHome = true;
       case 'back':
         islandBackOn = true;
+      case 'hotspot':
+        writeSettings = true;
     }
     return true;
   }

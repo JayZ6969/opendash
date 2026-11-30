@@ -26,6 +26,10 @@ enum Access {
   back(
     'Back button on the island',
     'The head unit has no Back button: this puts one on the island, to go back a page inside another app. Android lists it under Accessibility.',
+  ),
+  hotspot(
+    'Hotspot switch',
+    "Lets the hotspot icon switch the scooter's hotspot on and off. Android lists it as Modify system settings.",
   );
 
   const Access(this.label, this.why);
@@ -151,6 +155,7 @@ class AccessNotifier extends Notifier<AccessView> {
       (Access.front, p.hasUsageAccess),
       (Access.home, p.isDefaultHome),
       (Access.back, p.hasIslandBack),
+      (Access.hotspot, p.canWriteSettings),
     ]) {
       try {
         next[a] = read();
@@ -308,6 +313,7 @@ class AccessNotifier extends Notifier<AccessView> {
       Access.front => p.openUsageAccessSettings,
       Access.home => p.openHomeSettings,
       Access.back => p.openAccessibilitySettings,
+      Access.hotspot => p.openWriteSettings,
     };
     logEvent('access', 'page', {'access': a.name});
     final ok = await ref.read(appManagerProvider.notifier).openAccessPage(a.name, a.label, open);
