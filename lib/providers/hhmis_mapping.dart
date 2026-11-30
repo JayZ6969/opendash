@@ -784,8 +784,9 @@ VehicleData _applyOne(
     case 'BOOL_PROXIMITY_PAIRING_ACK':
       return v;
     default:
-      if (!key.startsWith('_') && !ignoredHhmisKeys.contains(key))
+      if (!key.startsWith('_') && !ignoredHhmisKeys.contains(key)) {
         onUnknown?.call(key);
+      }
       return v;
   }
 }

@@ -458,10 +458,11 @@ class MockPlatformService implements PlatformService {
         'releases': releases ?? [?release],
       };
     }
-    if (checkStatus != 200 || release == null)
+    if (checkStatus != 200 || release == null) {
       return {
         'status': release == null && checkStatus == 200 ? 404 : checkStatus,
       };
+    }
     return {'status': 200, 'etag': 'W/"mock"', ...release!};
   }
 
