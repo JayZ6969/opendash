@@ -684,6 +684,7 @@ class VehicleData {
     this.chargeLimit = 100,
     this.reverse = false,
     this.parkAssist = false,
+    this.sideStandAlertHeld = false,
     this.unplugToRideWarning = false,
     this.lockFailedWarning = false,
     this.notice,
@@ -950,6 +951,11 @@ class VehicleData {
   /// own (`INT_VEHICLE_STATE` 7). Shown as its own wordmark; the creep
   /// direction is a separate event not read yet.
   final bool parkAssist;
+
+  /// The side stand alert waits out a short grace at a standstill
+  /// (`AidlVehicleNotifier.standAlertGrace`): the stand reading arrives
+  /// just before PARK, and the critical banner painted for 24 ms.
+  final bool sideStandAlertHeld;
 
   // Transient event flags. The source (mock now, AIDL later) raises them
   // and clears them after a few seconds; the alert list reads them.
@@ -1390,7 +1396,7 @@ class VehicleData {
 
   List<DashAlert> get alerts {
     final out = <DashAlert>[];
-    if (sideStand && vehicleState.motorOn) {
+    if (sideStand && vehicleState.motorOn && !sideStandAlertHeld) {
       out.add(
         const DashAlert(
           AlertKind.sideStand,
@@ -1726,6 +1732,7 @@ class VehicleData {
     int? chargeLimit,
     bool? reverse,
     bool? parkAssist,
+    bool? sideStandAlertHeld,
     bool? unplugToRideWarning,
     bool? lockFailedWarning,
     bool? unlockFailedWarning,
@@ -1917,6 +1924,7 @@ class VehicleData {
       chargeLimit: chargeLimit ?? this.chargeLimit,
       reverse: reverse ?? this.reverse,
       parkAssist: parkAssist ?? this.parkAssist,
+      sideStandAlertHeld: sideStandAlertHeld ?? this.sideStandAlertHeld,
       unplugToRideWarning: unplugToRideWarning ?? this.unplugToRideWarning,
       lockFailedWarning: lockFailedWarning ?? this.lockFailedWarning,
       unlockFailedWarning: unlockFailedWarning ?? this.unlockFailedWarning,
@@ -2106,6 +2114,7 @@ class VehicleData {
     chargeLimit,
     reverse,
     parkAssist,
+    sideStandAlertHeld,
     unplugToRideWarning,
     lockFailedWarning, unlockFailedWarning, notice,
     rangeEco, rangeNormal, rangeSport,

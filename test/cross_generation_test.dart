@@ -495,7 +495,7 @@ void main() {
       });
     });
 
-    test('a setting applied before the vehicle service is bound fails quietly; after, it says so', () {
+    test('a brightness asked for before the vehicle service is bound waits for the bind; after, a failure says so', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
         PrefsService.resetForTest();
@@ -508,10 +508,10 @@ void main() {
         n.setBrightness(30, persist: false);
         async.flushMicrotasks();
         expect(lastToast(), isNull);
+        expect(AnalyticsLogger.instance.recent('hhmis', 'cmd_send'), isEmpty);
         events.add({'_connected': true});
         async.flushMicrotasks();
-        n.setBrightness(30, persist: false);
-        async.flushMicrotasks();
+        expect(AnalyticsLogger.instance.recent('hhmis', 'cmd_send').map((e) => (e['data']! as Map)['value']), [30]);
         expect(lastToast(), 'Scooter not connected');
         c.dispose();
         events.close();
