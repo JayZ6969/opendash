@@ -63,6 +63,15 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.1': ReleaseNotes('0.5.0-beta.1', [
+    // No Show me: none of these lands on one place.
+    ReleaseNote('app-list', 'Apps can now arrive between updates, marked New on Apps.', kind: NoteKind.added),
+    ReleaseNote('beta-items', 'On Beta updates, new apps and themes reach you before everyone else.', kind: NoteKind.added),
+    ReleaseNote('theme-pulled', 'If a theme is taken off for a fix, you go back to Classic at a stop and are told why.',
+        kind: NoteKind.improved),
+    ReleaseNote('kept-apps', 'An app taken off the list keeps working, and updating, for riders who have it.',
+        kind: NoteKind.improved),
+  ]),
   '0.4.0': ReleaseNotes('0.4.0', [
     ReleaseNote('themes', 'Themes. Try Apex, light by day and dark at night, before you keep it.',
         kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'apex'),

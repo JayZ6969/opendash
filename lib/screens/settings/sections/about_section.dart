@@ -75,7 +75,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             ),
           ),
           const SizedBox(height: 22),
-          if (notesFor(appVersion) case final notes?) ...[
+          if (notesFor(whatsNewVersion) case final notes?) ...[
             PrimaryButton(
               "What's new in ${notes.version}",
               key: const ValueKey('about-whats-new'),

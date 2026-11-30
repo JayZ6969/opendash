@@ -38,13 +38,18 @@ import 'widget_panel_state.dart';
 /// the offer, so one update never asks twice in a row.
 final whatsNewPendingProvider = NotifierProvider<WhatsNew, ReleaseNotes?>(WhatsNew.new);
 
+/// The version What's New reads its notes for: the app's own, except that
+/// tests pin it to a version whose notes they are written against. Anything
+/// that reads the notes of "this version" reads it here.
+String whatsNewVersion = appVersion;
+
 class WhatsNew extends Notifier<ReleaseNotes?> {
   /// Once per start, before anything of this run is stored: an install that
   /// ran before has seen no notes ("0"); a fresh install has nothing to be
   /// told and starts at this version.
   static void decideSeen() {
     if (PrefsService.has(PrefsKeys.whatsNewSeen)) return;
-    PrefsService.setString(PrefsKeys.whatsNewSeen, _ranBefore() ? '0' : appVersion);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, _ranBefore() ? '0' : whatsNewVersion);
   }
 
   /// A fresh install's first start: nothing decided yet and no sign of an
@@ -62,9 +67,9 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   @override
   ReleaseNotes? build() {
     if (!PrefsService.has(PrefsKeys.whatsNewSeen)) return null;
-    final notes = notesFor(appVersion);
+    final notes = notesFor(whatsNewVersion);
     if (notes == null) return null;
-    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, appVersion)) > 0 ? notes : null;
+    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, whatsNewVersion)) > 0 ? notes : null;
   }
 
   bool _cardLogged = false;
@@ -90,7 +95,7 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   void seen() {
     ref.read(whatsNewVisitProvider.notifier).clear();
     if (state == null) return;
-    PrefsService.setString(PrefsKeys.whatsNewSeen, appVersion);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, whatsNewVersion);
     state = null;
     ref.read(themeOfferProvider.notifier).notNow();
   }
@@ -256,7 +261,7 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
   bool get _canOpen => !ridingOrLocked(ref) && ref.read(ownScreenVisibleProvider);
 
   void open({required String via}) {
-    final notes = ref.read(whatsNewVisitProvider)?.notes ?? ref.read(whatsNewPendingProvider) ?? notesFor(appVersion);
+    final notes = ref.read(whatsNewVisitProvider)?.notes ?? ref.read(whatsNewPendingProvider) ?? notesFor(whatsNewVersion);
     if (notes == null || !_canOpen) return;
     logEvent('whats_new', 'shown', {'version': notes.version, 'via': via});
     state = notes;
