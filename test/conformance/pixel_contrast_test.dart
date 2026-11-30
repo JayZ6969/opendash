@@ -76,15 +76,23 @@ Future<Uint8List> _frame(WidgetTester tester, GlobalKey key) async {
   return out;
 }
 
-/// Each region's 95th-percentile contrast, cluster frame against ground frame.
-Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<ProtectedRegion> regions) => {
+/// Each region's 95th-percentile contrast, cluster frame against ground
+/// frame. Pixels exactly [surface] (the palette's card colour) are a card,
+/// not a mark: Apex's charging panel is 93 % card, and with the card counted
+/// the 95th percentile sat on the edge of its text, 6.6:1 on macOS and 4.3:1
+/// on CI's Linux for the same face.
+Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<ProtectedRegion> regions, {Color? surface}) => {
       for (final r in regions)
         r.id: () {
+          final sr = surface == null ? -1 : (surface.r * 255).round();
+          final sg = surface == null ? -1 : (surface.g * 255).round();
+          final sb = surface == null ? -1 : (surface.b * 255).round();
           final c = <double>[];
           for (var y = r.rect.top.floor(); y < r.rect.bottom.ceil().clamp(0, 768); y++) {
             for (var x = r.rect.left.floor(); x < r.rect.right.ceil().clamp(0, 1280); x++) {
               final o = (y * 1280 + x) * 4;
               if (frame[o] == ground[o] && frame[o + 1] == ground[o + 1] && frame[o + 2] == ground[o + 2]) continue;
+              if (surface != null && frame[o] == sr && frame[o + 1] == sg && frame[o + 2] == sb) continue;
               final a = _lum(frame[o], frame[o + 1], frame[o + 2]), b = _lum(ground[o], ground[o + 1], ground[o + 2]);
               c.add((math.max(a, b) + 0.05) / (math.min(a, b) + 0.05));
             }
@@ -96,7 +104,7 @@ Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<Prote
     };
 
 /// The riding frame of [theme] over [ground], and the ground alone.
-Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
+Future<(Uint8List, Uint8List, Color)> frames(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
     {bool paintsGround = false, void Function(VehicleNotifier) scene = riding, DashPalette? palette}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
@@ -127,13 +135,13 @@ Future<(Uint8List, Uint8List)> frames(WidgetTester tester, DashSkin theme, Backg
     child: SizedBox.fromSize(size: const Size(1280, 768), child: BackgroundLayer(shown.background(up))),
   ));
   final bare = await _frame(tester, key);
-  return (frame, bare);
+  return (frame, bare, up.inkLift);
 }
 
 Future<Map<String, double>> measure(WidgetTester tester, DashSkin theme, BackgroundSpec Function(DashPalette) ground,
     {void Function(VehicleNotifier) scene = riding, DashPalette? palette}) async {
-  final (frame, bare) = await frames(tester, theme, ground, scene: scene, palette: palette);
-  return regionContrast(frame, bare, theme.protectedRegions);
+  final (frame, bare, surface) = await frames(tester, theme, ground, scene: scene, palette: palette);
+  return regionContrast(frame, bare, theme.protectedRegions, surface: surface);
 }
 
 /// Regions under their floor on today's dash, kept as they are until the
@@ -146,7 +154,7 @@ const knownPixelGaps = <String>{};
 /// strip) where a magenta ground still shows.
 Future<double> groundShowing(WidgetTester tester, DashSkin theme, {bool paintsGround = false}) async {
   const magenta = Color(0xFFFF00FF);
-  final (frame, _) = await frames(tester, theme, (_) => const BackgroundSpec.solid(magenta), paintsGround: paintsGround);
+  final (frame, _, _) = await frames(tester, theme, (_) => const BackgroundSpec.solid(magenta), paintsGround: paintsGround);
   var seen = 0, total = 0;
   for (var y = 80; y < 640; y += 16) {
     for (var x = 0; x < 1280; x += 16) {
