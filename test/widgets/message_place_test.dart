@@ -74,12 +74,12 @@ void main() {
   group('after 20 s the notice says what to do', () {
     setUp(AnalyticsLogger.instance.resetForTest);
 
-    testWidgets('on the lock screen: unlock with the app or key fob', (tester) async {
+    testWidgets('on the lock screen: try restarting', (tester) async {
       await notice(tester, 'classic', locked: true);
-      expect(find.text("Touch isn't working. Unlock with the app or key fob"), findsNothing);
+      expect(find.text("Touch isn't working. Try restarting the scooter"), findsNothing);
       await tester.pump(const Duration(seconds: 20));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Touch isn't working. Unlock with the app or key fob"), findsOneWidget);
+      expect(find.text("Touch isn't working. Try restarting the scooter"), findsOneWidget);
       expect(AnalyticsLogger.instance.recent('touch', 'hint').single['data'], containsPair('where', 'lock'));
       await tester.pump(const Duration(seconds: 2));
     });
@@ -92,11 +92,11 @@ void main() {
         ..setSpeed(30);
       await tester.pump(const Duration(seconds: 21));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Touch isn't working: lock and unlock the scooter"), findsNothing);
+      expect(find.text("Touch isn't working. Lock and try again, or restart"), findsNothing);
       c.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Touch isn't working: lock and unlock the scooter"), findsOneWidget);
+      expect(find.text("Touch isn't working. Lock and try again, or restart"), findsOneWidget);
       c.read(vehicleProvider.notifier).setLocked(true);
       await tester.pump(const Duration(seconds: 1));
       (c.read(touchWatchBridgeProvider) as FakeBridge).handler!('screens', {'count': 1});

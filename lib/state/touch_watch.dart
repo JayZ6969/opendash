@@ -179,15 +179,14 @@ class TouchLongLost extends Notifier<bool> {
 }
 
 /// What the notice asks of the rider once touch has stayed lost: on the
-/// lock screen to unlock with the app or key fob (that goes through the
-/// scooter, not the screen); on the dashboard, only when proven stopped,
-/// to lock and unlock the scooter. Null: the plain notice. Unproven
+/// lock screen (already locked) to restart the scooter; on the dashboard,
+/// only when proven stopped, to lock and try again, or restart. Null: the plain notice. Unproven
 /// advice: `touch.back` logs whether a lock came before touch did.
 final touchHintProvider = Provider<({String where, String message})?>((ref) {
   if (ref.watch(touchWatchProvider) == null || !ref.watch(touchLongLostProvider)) return null;
   if (ref.watch(screenStateProvider) == ScreenState.locked) {
-    return (where: 'lock', message: "Touch isn't working. Unlock with the app or key fob");
+    return (where: 'lock', message: "Touch isn't working. Try restarting the scooter");
   }
   if (!ref.watch(vehicleProvider.select((v) => v.provenStopped))) return null;
-  return (where: 'dashboard', message: "Touch isn't working: lock and unlock the scooter");
+  return (where: 'dashboard', message: "Touch isn't working. Lock and try again, or restart");
 });
