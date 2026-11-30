@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/screens/apps/app_icons.dart';
+import 'package:opendash/themes/registry.dart';
 
 /// catalog/catalog.json as it is now: what the App list workflow signs and
 /// publishes. Only rules a change has to keep, never which apps are in it,
@@ -13,6 +14,7 @@ void main() {
   final json = File('catalog/catalog.json').readAsStringSync();
   final doc = parseCatalog(json);
   final entries = doc?.apps ?? const <Map<String, Object?>>[];
+  final registered = {for (final t in themeRegistry) t.id};
   String id(Map<String, Object?> e) => '${e['id']}';
 
   test('parses as a catalogue this build reads', () {
@@ -70,4 +72,111 @@ void main() {
       if (app.icon.isNotEmpty) expect(AppIcon.glyphs, contains(app.icon), reason: app.id);
     }
   });
+
+  test('channels and themes keep their rules', () {
+    expect(channelProblems(doc!, registered), isEmpty);
+  });
+
+  group('the channel and theme rules catch', () {
+    const classic = {'id': 'classic', 'name': 'Classic'};
+    const apex = {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40000};
+    const app = {'id': 'a', 'name': 'A', 'package': 'a'};
+    List<String> check({List<Map<String, Object?>> apps = const [app], List<Map<String, Object?>> themes = const [classic, apex]}) =>
+        channelProblems(CatalogDoc(schema: 1, issued: 1, apps: apps, themes: themes), const {'classic', 'apex'});
+
+    test('nothing in a good file', () {
+      expect(check(), isEmpty);
+      expect(check(apps: [{...app, 'channel': 'beta', 'minOpenDash': kFirstChannelBuild}]), isEmpty);
+      expect(check(themes: [classic, apex, {'id': 'next', 'name': 'Next', 'channel': 'beta', 'minOpenDash': 40100}]), isEmpty);
+      expect(check(themes: [classic, {...apex, 'withdrawn': true, 'message': 'Apex is being fixed.'}]), isEmpty);
+    });
+
+    test('a beta app an old build would show', () {
+      expect(check(apps: [{...app, 'channel': 'beta'}]), isNotEmpty);
+      expect(check(apps: [{...app, 'channel': 'beta', 'minOpenDash': 0}]), isNotEmpty);
+      expect(check(apps: [{...app, 'channel': 'beta', 'minOpenDash': kFirstChannelBuild - 1}]), isNotEmpty);
+    });
+
+    test('a beta theme an old build would show', () {
+      expect(check(themes: [classic, {...apex, 'channel': 'beta'}]), isNotEmpty);
+    });
+
+    test('a channel no build knows', () {
+      expect(check(apps: [{...app, 'channel': 'nightly'}]), isNotEmpty);
+      expect(check(themes: [classic, {...apex, 'channel': 'nightly'}]), isNotEmpty);
+    });
+
+    test('classic set to beta, withdrawn or given a minimum', () {
+      expect(check(themes: [{...classic, 'channel': 'beta', 'minOpenDash': kFirstChannelBuild}, apex]), isNotEmpty);
+      expect(check(themes: [{...classic, 'withdrawn': true}, apex]), isNotEmpty);
+      expect(check(themes: [{...classic, 'minOpenDash': 1}, apex]), isNotEmpty);
+    });
+
+    test('a registered theme left out', () {
+      expect(check(themes: [classic]), isNotEmpty);
+      expect(check(themes: [apex]), isNotEmpty);
+    });
+
+    test('a theme from a newer build that older builds would show', () {
+      expect(check(themes: [classic, apex, {'id': 'next', 'name': 'Next'}]), isNotEmpty);
+    });
+
+    test('a theme listed twice', () {
+      expect(check(themes: [classic, apex, apex]), isNotEmpty);
+    });
+
+    test('a theme field of the wrong type', () {
+      expect(check(themes: [classic, {...apex, 'name': 3}]), isNotEmpty);
+      expect(check(themes: [classic, {...apex, 'withdrawn': 'yes'}]), isNotEmpty);
+      expect(check(themes: [classic, {...apex, 'minOpenDash': '40000'}]), isNotEmpty);
+      expect(check(themes: [classic, {...apex, 'message': 1}]), isNotEmpty);
+      expect(check(themes: [classic, {...apex, 'blurb': false}]), isNotEmpty);
+    });
+  });
+}
+
+/// What breaks the channel and theme rules in [doc], for a build whose
+/// themes are [registered]; empty when nothing does.
+List<String> channelProblems(CatalogDoc doc, Set<String> registered) {
+  final problems = <String>[];
+  for (final (kind, entries) in [('app', doc.apps), ('theme', doc.themes)]) {
+    for (final e in entries) {
+      final id = '$kind ${e['id']}';
+      if (!channelOk(e)) problems.add('$id: channel is "stable" or "beta"');
+      // A build before channels ignores `channel` and would show it to
+      // everyone; its minimum is what keeps it from them.
+      if (isBeta(e) && ((e['minOpenDash'] as int?) ?? 0) < kFirstChannelBuild) {
+        problems.add('$id: beta needs minOpenDash >= $kFirstChannelBuild');
+      }
+    }
+  }
+  final ids = <String>{};
+  for (final t in doc.themes) {
+    final id = t['id']! as String;
+    if (!ids.add(id)) problems.add('theme $id: listed twice');
+    if (t['name'] is! String || (t['name']! as String).isEmpty) problems.add('theme $id: needs a name');
+    for (final (field, ok) in [
+      ('blurb', t['blurb'] == null || t['blurb'] is String),
+      ('message', t['message'] == null || t['message'] is String),
+      ('withdrawn', t['withdrawn'] == null || t['withdrawn'] is bool),
+      ('minOpenDash', t['minOpenDash'] == null || t['minOpenDash'] is int),
+    ]) {
+      if (!ok) problems.add('theme $id: $field of the wrong type');
+    }
+    // A theme this build lacks is from a newer one; an older build must
+    // not offer it.
+    if (!registered.contains(id) && ((t['minOpenDash'] as int?) ?? 0) <= 0) {
+      problems.add('theme $id: not in this build, so it needs a minOpenDash');
+    }
+  }
+  final classic = doc.themes.where((t) => t['id'] == 'classic').firstOrNull;
+  // Classic is the fallback every other theme returns to.
+  if (classic != null &&
+      (isBeta(classic) || classic['withdrawn'] == true || ((classic['minOpenDash'] as int?) ?? 0) != 0)) {
+    problems.add('theme classic: stable, never withdrawn, minOpenDash 0');
+  }
+  for (final id in registered.difference(ids)) {
+    problems.add('theme $id: in themeRegistry, missing from themes');
+  }
+  return problems;
 }

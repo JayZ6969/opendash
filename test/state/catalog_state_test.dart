@@ -348,6 +348,19 @@ void main() {
     expect([for (final e in log('dropped')) e['id']], ['bad-abi', 'bad-title']);
   });
 
+  test('an entry on a channel this build does not know is dropped alone', () {
+    final weather = appCatalog.singleWhere((a) => a.id == 'weather').toJson();
+    final doc = CatalogDoc(schema: 1, issued: 2, apps: [
+      {...weather, 'id': 'odd-channel', 'package': 'p.odd', 'channel': 'nightly'},
+      {...weather, 'id': 'beta-app', 'package': 'p.beta', 'channel': 'beta'},
+      weather,
+    ]);
+    final merged = [for (final a in mergeCatalog(doc, bundled)) a.id];
+    expect(merged, isNot(contains('odd-channel')));
+    expect(merged, containsAll(['beta-app', 'weather']));
+    expect([for (final e in log('dropped')) e['id']], ['odd-channel']);
+  });
+
   test('unreachable', () {
     run((async, c, p) {
       expect(ids(), bundledIds);

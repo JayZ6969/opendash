@@ -228,12 +228,22 @@ void main() {
       expect(CatalogApp.fromJson(ok).abiAssets, {'arm64-v8a': r'Bravearm64Universal\.apk'});
     });
 
+    test('channel: stable by default, beta kept, anything else refused when read', () {
+      final ok = app('brave').toJson()..remove('channel');
+      expect(CatalogApp.fromJson(ok).channel, 'stable');
+      expect(CatalogApp.fromJson({...ok, 'channel': 'beta'}).channel, 'beta');
+      expect(CatalogApp.fromJson({...ok, 'channel': 'beta'}).toJson()['channel'], 'beta');
+      expect(() => CatalogApp.fromJson({...ok, 'channel': 'nightly'}), throwsA(anything));
+      expect(() => CatalogApp.fromJson({...ok, 'channel': 1}), throwsA(anything));
+    });
+
     test('omitted fields take the constructor defaults', () {
       final a = CatalogApp.fromJson({'id': 'x', 'name': 'X', 'package': 'x', 'description': '', 'releaseUrl': '', 'license': ''});
       const b = CatalogApp(id: 'x', name: 'X', package: 'x', description: '', releaseUrl: '', license: '');
       expect(a.toJson(), b.toJson());
       expect(a.releasesToSearch, 15);
       expect(a.requiresPhone, isNull);
+      expect(a.channel, 'stable');
     });
 
     testWidgets('unknown id gets the letter tile', (tester) async {

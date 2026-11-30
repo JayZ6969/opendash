@@ -39,6 +39,98 @@ void main() {
     expect(parseCatalog('[1]'), isNull);
   });
 
+  group('themes', () {
+    test('a file without themes still reads, with none', () {
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[]}')!.themes, isEmpty);
+    });
+
+    test('themes that are not a list reject the file, as apps do', () {
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[],"themes":{"id":"classic"}}'), isNull);
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[],"themes":"classic"}'), isNull);
+    });
+
+    test('a theme entry without a string id is dropped on its own', () {
+      final doc = parseCatalog(
+        '{"schema":1,"issued":2,"apps":[],"themes":[{"id":"classic","name":"Classic"},{"name":"No id"},{"id":7},"apex",{"id":"apex","zzz":1}]}',
+      )!;
+      expect(doc.themes.map((t) => t['id']), ['classic', 'apex']);
+      expect(doc.themes.last['zzz'], 1);
+    });
+
+    test('the bundled copy lists classic stable and apex stable from 0.4.0', () {
+      final themes = {for (final t in parseCatalog(kBundledCatalogJson)!.themes) t['id']: t};
+      expect(isBeta(themes['classic']!), isFalse);
+      expect(themes['classic']!['minOpenDash'] ?? 0, 0);
+      expect(isBeta(themes['apex']!), isFalse);
+      expect(themes['apex']!['minOpenDash'], 40000);
+    });
+  });
+
+  group('channel', () {
+    test('isBeta only for "beta"', () {
+      expect(isBeta(const {'channel': 'beta'}), isTrue);
+      expect(isBeta(const {'channel': 'stable'}), isFalse);
+      expect(isBeta(const {}), isFalse);
+      expect(isBeta(const {'channel': 'Beta'}), isFalse);
+    });
+
+    test('channelOk: absent, stable or beta; anything else is not', () {
+      expect(channelOk(const {}), isTrue);
+      expect(channelOk(const {'channel': 'stable'}), isTrue);
+      expect(channelOk(const {'channel': 'beta'}), isTrue);
+      expect(channelOk(const {'channel': 'nightly'}), isFalse);
+      expect(channelOk(const {'channel': 1}), isFalse);
+      expect(channelOk(const {'channel': null}), isFalse);
+    });
+
+    test('the first channel-aware build is the first catalogue build', () {
+      expect(kFirstChannelBuild, 40001);
+      expect(kFirstCatalogBuild, 40001);
+    });
+  });
+
+  group('visibleOn', () {
+    const build = 40010;
+    bool on(Map<String, Object?> e, {bool beta = false, int b = build}) => visibleOn(e, beta: beta, build: b);
+
+    test('a plain entry is visible to every rider', () {
+      expect(on(const {'id': 'a'}), isTrue);
+      expect(on(const {'id': 'a'}, beta: true), isTrue);
+    });
+
+    for (final flag in ['hidden', 'revoked', 'withdrawn']) {
+      test('$flag hides it from both channels; false does not', () {
+        expect(on({'id': 'a', flag: true}), isFalse);
+        expect(on({'id': 'a', flag: true}, beta: true), isFalse);
+        expect(on({'id': 'a', flag: false}), isTrue);
+      });
+    }
+
+    test('beta entries only for a beta rider; stable for both', () {
+      const beta = {'id': 'a', 'channel': 'beta'};
+      const stable = {'id': 'a', 'channel': 'stable'};
+      expect(on(beta), isFalse);
+      expect(on(beta, beta: true), isTrue);
+      expect(on(stable), isTrue);
+      expect(on(stable, beta: true), isTrue);
+    });
+
+    test('minOpenDash against the build', () {
+      const e = {'id': 'a', 'minOpenDash': build};
+      expect(on(e, b: build - 1), isFalse);
+      expect(on(e, b: build), isTrue);
+      expect(on(e, b: build + 1), isTrue);
+      expect(on(const {'id': 'a'}, b: 0), isTrue, reason: 'no minimum is 0');
+    });
+
+    test('a beta entry for a newer build waits for both', () {
+      const e = {'id': 'a', 'channel': 'beta', 'minOpenDash': build};
+      expect(on(e, beta: true, b: build - 1), isFalse);
+      expect(on(e, b: build), isFalse);
+      expect(on(e, beta: true, b: build), isTrue);
+    });
+  });
+
   group('verifies an openssl signature', () {
     const dir = 'test/fixtures/catalog';
     final body = File('$dir/signed.json').readAsBytesSync();

@@ -62,14 +62,16 @@ class CatalogApp {
     this.releaseTitle = '',
     this.releasesToSearch = 15,
     this.recommended = false,
+    this.channel = 'stable',
   }) : usableWhileRiding = usableWhileRiding || projection;
 
   /// An entry of the catalogue file (`catalog/catalog.json`). A field left out
   /// takes the constructor's default, and one this build does not know is
-  /// ignored. Throws on a field of the wrong type or a pattern that does
-  /// not compile, here rather than at its first use, so the entry is
-  /// dropped on its own.
+  /// ignored. Throws on a field of the wrong type, a pattern that does
+  /// not compile or a channel this build does not know, here rather than
+  /// at its first use, so the entry is dropped on its own.
   factory CatalogApp.fromJson(Map<String, Object?> j) {
+    if (!channelOk(j)) throw FormatException('unknown channel', j['channel']);
     final app = CatalogApp._fromJson(j);
     for (final pattern in [app.asset, ...app.abiAssets.values, app.releaseTitle]) {
       RegExp(pattern);
@@ -103,6 +105,7 @@ class CatalogApp {
         releaseTitle: j['releaseTitle'] as String? ?? '',
         releasesToSearch: j['releasesToSearch'] as int? ?? 15,
         recommended: j['recommended'] as bool? ?? false,
+        channel: j['channel'] as String? ?? 'stable',
       );
 
   Map<String, Object?> toJson() => {
@@ -131,6 +134,7 @@ class CatalogApp {
         'revoked': revoked,
         'minOpenDash': minOpenDash,
         'icon': icon,
+        'channel': channel,
       };
 
   /// The one to pick where two tiles do the same thing (Brave over
@@ -188,6 +192,9 @@ class CatalogApp {
 
   /// The lowest OpenDash build code that may show it; 0 for any.
   final int minOpenDash;
+
+  /// `stable`, or `beta` for riders on the beta channel only.
+  final String channel;
 
   /// Which glyph of `app_icons.dart` its tile draws, where that is not the
   /// one named by [id]. Empty: the glyph for [id], or the first letter of
