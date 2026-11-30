@@ -118,6 +118,28 @@ void main() {
     expect(find.text('Gauges drift; a fix is coming.'), findsOneWidget);
   });
 
+  // On the scooter: taken off while locked, the switch came during the build
+  // after the unlock, as the first widget to watch the catalogue's states
+  // flushed them, and Riverpod refused it ("Tried to modify a provider while
+  // the widget tree was building").
+  testWidgets('taken off while locked: at the unlock, switched after the build, not during it', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    c.read(vehicleProvider.notifier).setLocked(true);
+    await tester.pump(const Duration(seconds: 3));
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 3));
+    c.read(vehicleProvider.notifier)
+      ..setLocked(false)
+      ..setVehicleState(VehicleState.ready);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(c.read(activeSkinProvider).id, 'classic');
+    expect(ThemeChoice.load().theme, 'classic');
+    await tester.pump(const Duration(seconds: 6));
+    expect(card, findsOneWidget);
+  });
+
   testWidgets('the dialog stays pending across rides until OK, then never again', (tester) async {
     keptApex();
     final c = await boot(tester);

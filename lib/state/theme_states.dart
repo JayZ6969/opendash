@@ -190,14 +190,30 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     return notice;
   }
 
+  bool _checkQueued = false;
+
   @override
   WithdrawnNotice? build() {
-    ref.listen(themeStatesProvider, (_, _) => _check());
-    ref.listen(storedThemeIdProvider, (_, _) => _check());
-    ref.listen(ridingLockoutProvider, (_, _) => _check());
+    ref.listen(themeStatesProvider, (_, _) => _queueCheck());
+    ref.listen(storedThemeIdProvider, (_, _) => _queueCheck());
+    ref.listen(ridingLockoutProvider, (_, _) => _queueCheck());
     // Providers may not change while this one builds.
-    Future.microtask(_check);
+    _queueCheck();
     return WithdrawnNotice.fromPrefs();
+  }
+
+  /// [_check] just after, never inside a listener: a dependency can be
+  /// flushed by a widget's first watch of it during a build (the catalogue
+  /// changed while nothing was watching, the first frame after an unlock),
+  /// and a provider changed then is refused mid-build. Several changes in a
+  /// row make one check; it reads the lockout as it is then.
+  void _queueCheck() {
+    if (_checkQueued) return;
+    _checkQueued = true;
+    scheduleMicrotask(() {
+      _checkQueued = false;
+      _check();
+    });
   }
 
   void _check() {
