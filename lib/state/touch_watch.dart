@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
+import 'screen_state.dart';
 
 /// Why the screen is not answering, as far as OpenDash can tell.
 enum TouchLoss {
@@ -64,6 +66,8 @@ class TouchWatch extends Notifier<TouchLoss?> {
   Timer? _touchedFor;
   int _misses = 0;
   int _lostAtMicros = 0;
+  bool _lockedWhileLost = false;
+  bool _hinted = false;
   final _checks = <Timer>{};
 
   @override
@@ -76,6 +80,11 @@ class TouchWatch extends Notifier<TouchLoss?> {
       for (final t in _checks) {
         t.cancel();
       }
+    });
+    // Whether a lock came between the loss and touch coming back: says, in
+    // the log, whether the hint's advice is what brings touch back.
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked && state != null) _lockedWhileLost = true;
     });
     // The count Kotlin sent at start went before this listened.
     bridge.askScreens();
@@ -118,15 +127,67 @@ class TouchWatch extends Notifier<TouchLoss?> {
     }
   }
 
+  /// The notice has started showing the hint ([touchHintProvider]).
+  void noteHinted(String where) {
+    if (_hinted || state == null) return;
+    _hinted = true;
+    logEvent('touch', 'hint', {'where': where, 'after_s': (AnalyticsLogger.instance.monoMicros - _lostAtMicros) ~/ 1000000});
+  }
+
   void _lose(TouchLoss loss, Map<String, Object?> data) {
     _lostAtMicros = AnalyticsLogger.instance.monoMicros;
+    _lockedWhileLost = ref.read(vehicleProvider).locked;
+    _hinted = false;
     logEvent('touch', 'lost', {'why': loss.name, ...data});
     state = loss;
   }
 
   void _recover() {
-    logEvent('touch', 'back', {'why': state?.name, 'lost_ms': (AnalyticsLogger.instance.monoMicros - _lostAtMicros) ~/ 1000});
+    logEvent('touch', 'back', {
+      'why': state?.name,
+      'lost_ms': (AnalyticsLogger.instance.monoMicros - _lostAtMicros) ~/ 1000,
+      'hinted': _hinted,
+      'locked_while_lost': _lockedWhileLost,
+    });
     _misses = 0;
     state = null;
   }
 }
+
+/// True once touch has been lost for [TouchLongLost.after]: what clears
+/// by itself has had its chance (earlier dead spells cleared in 5-76 s).
+final touchLongLostProvider = NotifierProvider<TouchLongLost, bool>(TouchLongLost.new);
+
+class TouchLongLost extends Notifier<bool> {
+  static const after = Duration(seconds: 20);
+  Timer? _timer;
+
+  @override
+  bool build() {
+    ref.onDispose(() => _timer?.cancel());
+    ref.listen(touchWatchProvider, (_, loss) {
+      _timer?.cancel();
+      _timer = null;
+      if (loss == null) {
+        state = false;
+      } else {
+        _timer = Timer(after, () => state = true);
+      }
+    }, fireImmediately: true);
+    return false;
+  }
+}
+
+/// What the notice asks of the rider once touch has stayed lost: on the
+/// lock screen to unlock with the app or key fob (that goes through the
+/// scooter, not the screen); on the dashboard, only when proven stopped,
+/// to lock and unlock the scooter. Null: the plain notice. Unproven
+/// advice: `touch.back` logs whether a lock came before touch did.
+final touchHintProvider = Provider<({String where, String message})?>((ref) {
+  if (ref.watch(touchWatchProvider) == null || !ref.watch(touchLongLostProvider)) return null;
+  if (ref.watch(screenStateProvider) == ScreenState.locked) {
+    return (where: 'lock', message: "Touch isn't working. Unlock with the app or key fob");
+  }
+  if (!ref.watch(vehicleProvider.select((v) => v.provenStopped))) return null;
+  return (where: 'dashboard', message: "Touch isn't working: lock and unlock the scooter");
+});

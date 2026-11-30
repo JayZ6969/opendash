@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/touch_watch.dart';
@@ -23,6 +25,8 @@ class FakeBridge implements TouchWatchBridge {
 void main() {
   setUpAll(loadDashFonts);
 
+  late ProviderContainer c;
+
   Future<Rect> notice(WidgetTester tester, String theme, {required bool locked}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
@@ -32,7 +36,7 @@ void main() {
       overrides: [chosenSkinProvider.overrideWithValue(themeById(theme)), touchWatchBridgeProvider.overrideWithValue(bridge)],
       child: const OpenDashApp(),
     ));
-    final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 3));
     c.read(vehicleProvider.notifier).setLocked(locked);
     await tester.pump(const Duration(seconds: 6));
@@ -53,7 +57,7 @@ void main() {
       }
       expect(r.right, lessThan(772));
       expect(r.top, greaterThan(440), reason: 'under the clock and the charge');
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 25));
     });
 
     testWidgets('${theme.id}: on the dashboard, clear of the keys', (tester) async {
@@ -63,7 +67,44 @@ void main() {
           expect(r.overlaps(tester.getRect(find.byWidget(e.widget))), isFalse, reason: key);
         }
       }
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 25));
     });
   }
+
+  group('after 20 s the notice says what to do', () {
+    setUp(AnalyticsLogger.instance.resetForTest);
+
+    testWidgets('on the lock screen: unlock with the app or key fob', (tester) async {
+      await notice(tester, 'classic', locked: true);
+      expect(find.text("Touch isn't working. Unlock with the app or key fob"), findsNothing);
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Touch isn't working. Unlock with the app or key fob"), findsOneWidget);
+      expect(AnalyticsLogger.instance.recent('touch', 'hint').single['data'], containsPair('where', 'lock'));
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('on the dashboard only once stopped, and the log says whether a lock came first', (tester) async {
+      await notice(tester, 'apex', locked: false);
+      c.read(vehicleProvider.notifier)
+        ..setVehicleState(VehicleState.ready)
+        ..setSideStand(false)
+        ..setSpeed(30);
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Touch isn't working: lock and unlock the scooter"), findsNothing);
+      c.read(vehicleProvider.notifier).setSpeed(0);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Touch isn't working: lock and unlock the scooter"), findsOneWidget);
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 1));
+      (c.read(touchWatchBridgeProvider) as FakeBridge).handler!('screens', {'count': 1});
+      await tester.pump(const Duration(milliseconds: 300));
+      final back = AnalyticsLogger.instance.recent('touch', 'back').single['data'] as Map;
+      expect(back['hinted'], isTrue);
+      expect(back['locked_while_lost'], isTrue);
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
 }
