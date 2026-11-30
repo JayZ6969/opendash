@@ -2,10 +2,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
+import '../../state/active_theme.dart';
+import '../../state/overlay_state.dart';
+import '../../state/screen_state.dart';
 import '../../state/toast_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
+
+/// Where a message pill goes, its top and the x it is centred on: on the
+/// lock screen in the left half under the charge, clear of the PIN dots
+/// and the keypad; on the plain dashboard where the theme says
+/// (`HostChoices.messageAt`); else the toast lane above the bottom edge,
+/// higher while the nav bar shows.
+final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
+  final screen = ref.watch(screenStateProvider);
+  if (screen == ScreenState.locked) return (top: ToastOverlay.lockTop, centerX: ToastOverlay.lockCenterX);
+  final themed = ref.watch(activeSkinProvider.select((t) => t.host.messageAt));
+  final dashboard = const {ScreenState.parked, ScreenState.ready, ScreenState.riding}.contains(screen) && ref.watch(overlayTitleProvider) == null;
+  if (themed != null && dashboard) return (top: themed.top, centerX: themed.centerX);
+  final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
+  return (top: navActive ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
+});
 
 /// Pill just above the trip strip, in a lane no dashboard element uses.
 /// Moves up when the nav bar is showing. Never blocks touch.
@@ -14,6 +32,11 @@ class ToastOverlay extends ConsumerWidget {
 
   static const top = 636.0;
   static const topWithNav = 572.0;
+
+  /// The lock screen's left half (0-768) and the top there: under the
+  /// charge, above Emergency, clear of the keypad from x 772.
+  static const lockCenterX = 384.0;
+  static const lockTop = 536.0;
 
   static IconData iconFor(ToastType type) => switch (type) {
         ToastType.info => Icons.info_outline_rounded,
@@ -25,14 +48,18 @@ class ToastOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final toast = ref.watch(toastProvider);
-    final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
-    return Positioned.fill(
+    final place = ref.watch(messagePlaceProvider);
+    return Positioned(
+      left: place.centerX - 640,
+      width: 1280,
+      top: 0,
+      bottom: 0,
       child: IgnorePointer(
         child: Align(
           alignment: Alignment.topCenter,
           child: AnimatedPadding(
             duration: DashMotion.fast,
-            padding: EdgeInsets.only(top: navActive ? topWithNav : top),
+            padding: EdgeInsets.only(top: place.top),
             child: AnimatedSwitcher(
               duration: DashMotion.fast,
               reverseDuration: DashMotion.fast,

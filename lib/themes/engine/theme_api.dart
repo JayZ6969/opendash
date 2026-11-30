@@ -185,6 +185,7 @@ class HostChoices {
     this.volume = const VolumeLook(),
     this.badge,
     this.noticeAt,
+    this.messageAt,
   });
 
   final StripEdge statusStrip;
@@ -210,9 +211,15 @@ class HostChoices {
   /// lie where the speed's wider readings would on the move.
   final Offset? noticeAt;
 
+  /// Where a message pill (a toast, the touch notice) sits on the plain
+  /// dashboard; null keeps the toast lane above the bottom edge. Elsewhere
+  /// (Settings, Apps, the lock screen) core places it.
+  final MessagePlace? messageAt;
+
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
         ...lock.validate(),
+        ...?messageAt?._validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
         // A top pull with the tell-tales under the strip is not refused: core
         // hangs the band or shade under their row and draws them above it,
@@ -362,6 +369,19 @@ class VolumeLook {
       if (r.left < 0 || r.right > 1280 || r.top < 72 || r.bottom > 768) 'the volume meter must lie on the dashboard, under the status strip',
     ];
   }
+}
+
+/// A message pill, up to 600 x 52, centred on [centerX] with its top at
+/// [top].
+class MessagePlace {
+  const MessagePlace({required this.top, this.centerX = 640});
+  final double top;
+  final double centerX;
+
+  List<String> _validate() => [
+        if (top < 72 || top > 768 - 52) 'a message must lie on the dashboard, under the status strip',
+        if (centerX < 300 || centerX > 1280 - 300) 'a message 600 wide must fit across the screen',
+      ];
 }
 
 /// Core's connection badge, a line of about 150 x 18, centred across the
