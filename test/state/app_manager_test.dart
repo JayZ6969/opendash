@@ -1010,7 +1010,7 @@ void main() {
           async.elapse(const Duration(seconds: 1));
           final kept = appCatalog.firstWhere((a) => a.id == 'weather');
           expect(kept.hidden, isTrue);
-          expect(kept.shownWith(c.read(appManagerProvider)['weather'], build: 0), isTrue);
+          expect(kept.shownWith(c.read(appManagerProvider)['weather'], build: 0, beta: false), isTrue);
 
           mockPlatform.releasesAsked.clear();
           async.elapse(const Duration(minutes: 31));

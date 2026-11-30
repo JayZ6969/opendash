@@ -13,6 +13,7 @@ import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/shortcut_key.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,6 +34,7 @@ void main() {
     String theme = 'apex',
     String? bundledJson,
     String catalogKey = '',
+    bool beta = false,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     await PrefsService.init();
@@ -44,6 +46,7 @@ void main() {
       platformServiceProvider.overrideWithValue(platform),
       chosenSkinProvider.overrideWithValue(themeById(theme)),
       catalogPublicKeyProvider.overrideWithValue(catalogKey),
+      betaChannelProvider.overrideWithValue(beta),
       if (bundledJson != null) bundledCatalogProvider.overrideWithValue(bundledJson),
     ]);
     addTearDown(c.dispose);
@@ -83,6 +86,22 @@ void main() {
       expect(ids, contains('brave'));
       expect(c.read(shortcutAppProvider)?.id, 'maps', reason: 'a stored withdrawn app reads as the default');
     });
+
+    for (final beta in [false, true]) {
+      test('a beta app is ${beta ? '' : 'not '}a choice for a ${beta ? 'beta' : 'stable'} rider', () async {
+        final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+        final json = jsonEncode({
+          ...doc,
+          'apps': [
+            for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
+              e['id'] == 'weather' ? {...e, 'channel': 'beta', 'minOpenDash': 0} : e,
+          ],
+        });
+        final c = await start(bundledJson: json, beta: beta);
+        await pumpEventQueue();
+        expect([for (final a in c.read(shortcutChoicesProvider)) a.id].contains('weather'), beta);
+      });
+    }
 
     test('they follow the catalogue as it is fetched', () async {
       const dir = 'test/fixtures/catalog';

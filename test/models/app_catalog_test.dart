@@ -57,10 +57,10 @@ void main() {
 
     test('OTA Shield is offered to nobody new, but stays for a rider who has it', () {
       final shield = appCatalog.firstWhere((a) => a.id == CatalogApp.otaShieldId);
-      expect(shield.shownWith(null, build: 0), isFalse);
-      expect(shield.shownWith(AppStatus.notInstalled, build: 0), isFalse);
+      expect(shield.shownWith(null, build: 0, beta: false), isFalse);
+      expect(shield.shownWith(AppStatus.notInstalled, build: 0, beta: false), isFalse);
       for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
-        expect(shield.shownWith(s, build: 0), isTrue, reason: s.name);
+        expect(shield.shownWith(s, build: 0, beta: false), isTrue, reason: s.name);
       }
       expect(appCatalog.where((a) => a.hidden).map((a) => a.id), [CatalogApp.otaShieldId]);
     });
@@ -73,19 +73,30 @@ void main() {
     ]) {
       test('$what app shows only when installed', () {
         final app = CatalogApp.fromJson(entry);
-        expect(app.shownWith(null, build: 500), isFalse);
-        expect(app.shownWith(AppStatus.notInstalled, build: 500), isFalse);
+        expect(app.shownWith(null, build: 500, beta: false), isFalse);
+        expect(app.shownWith(AppStatus.notInstalled, build: 500, beta: false), isFalse);
         for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
-          expect(app.shownWith(s, build: 500), isTrue, reason: s.name);
+          expect(app.shownWith(s, build: 500, beta: false), isTrue, reason: s.name);
         }
       });
     }
 
     test('an app for a newer OpenDash shows once the build is new enough', () {
       final app = CatalogApp.fromJson({...weather.toJson(), 'minOpenDash': 600});
-      expect(app.shownWith(null, build: 599), isFalse);
-      expect(app.shownWith(null, build: 600), isTrue);
-      expect(weather.shownWith(null, build: 0), isTrue);
+      expect(app.shownWith(null, build: 599, beta: false), isFalse);
+      expect(app.shownWith(null, build: 600, beta: false), isTrue);
+      expect(weather.shownWith(null, build: 0, beta: false), isTrue);
+    });
+
+    test('a beta app is for beta riders; one that is installed stays for everyone', () {
+      final beta = CatalogApp.fromJson({...weather.toJson(), 'channel': 'beta', 'minOpenDash': 40001});
+      expect(beta.shownWith(null, build: 40001, beta: false), isFalse);
+      expect(beta.shownWith(AppStatus.notInstalled, build: 40001, beta: false), isFalse);
+      expect(beta.shownWith(null, build: 40001, beta: true), isTrue);
+      expect(beta.shownWith(null, build: 40000, beta: true), isFalse);
+      for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
+        expect(beta.shownWith(s, build: 40001, beta: false), isTrue, reason: s.name);
+      }
     });
 
     test('the rider is told where an app comes from', () {

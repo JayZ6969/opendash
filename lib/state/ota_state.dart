@@ -227,6 +227,9 @@ class OtaData {
 
 final otaProvider = NotifierProvider<OtaNotifier, OtaData>(OtaNotifier.new);
 
+/// The rider's channel, live: what Apps and the shortcut key are filtered by.
+final betaChannelProvider = Provider<bool>((ref) => ref.watch(otaProvider.select((o) => o.beta)));
+
 /// OpenDash updating itself from its GitHub releases.
 ///
 /// It finds a release (one anonymous request, at most once a day), and on

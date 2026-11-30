@@ -7,6 +7,8 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/build_info.dart';
 import 'package:opendash/screens/apps/app_launcher_screen.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
@@ -89,7 +91,7 @@ void main() {
     final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
     void onGlass(AppSection section) {
       final tiles = [
-        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id], build: BuildInfo.number ?? 0)))
+        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id], build: BuildInfo.number ?? 0, beta: false)))
           tester.getRect(k('app-${a.id}')),
       ];
       expect(tiles, isNotEmpty);
@@ -119,6 +121,32 @@ void main() {
     expect(find.text('OTA Shield'), findsNothing);
     // The stock dashboard is a way out, not an app: its own link.
     expect(k('app-${CatalogApp.stockDashboardId}'), findsOneWidget);
+  });
+
+  testWidgets('flipping the channel shows or hides a beta app on Apps', (tester) async {
+    final beta = CatalogApp.fromJson({...appCatalog.firstWhere((a) => a.id == 'weather').toJson(), 'channel': 'beta', 'minOpenDash': 0});
+    await tester.pumpWidget(ProviderScope(
+      overrides: [catalogProvider.overrideWith(() => _Catalog([for (final a in appCatalog) a.id == 'weather' ? beta : a]))],
+      child: const OpenDashApp(),
+    ));
+    await tester.pump();
+    container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 500));
+    v().setLocked(false);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(k('status-apps'));
+    await settle(tester);
+    await tester.tap(k('apps-section-parked'));
+    await settle(tester);
+    expect(k('app-weather'), findsNothing);
+    container.read(otaProvider.notifier).setBeta(true);
+    await settle(tester);
+    expect(k('app-weather'), findsOneWidget);
+    container.read(otaProvider.notifier).setBeta(false);
+    await settle(tester);
+    expect(k('app-weather'), findsNothing);
   });
 
   testWidgets('theme cards switch the theme and the dial follows', (tester) async {
@@ -176,4 +204,11 @@ void main() {
     expect(k('qr-card-code'), findsOneWidget);
     expect(find.text('github.com/abhijithvijayan/opendash'), findsNWidgets(2), reason: 'the About line and the card');
   });
+}
+
+class _Catalog extends CatalogNotifier {
+  _Catalog(this.apps);
+  final List<CatalogApp> apps;
+  @override
+  List<CatalogApp> build() => apps;
 }

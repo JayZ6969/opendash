@@ -8,26 +8,27 @@ import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'apps_state.dart';
 import 'catalog_state.dart';
+import 'ota_state.dart';
 
 const shortcutNone = 'none';
 
 /// The apps the dashboard's shortcut key may open: what is opened with one
 /// tap and nothing more (no passcode, nothing built in), and what Apps would
 /// show this rider ([CatalogApp.shownWith]), the apps for the ride first.
-List<CatalogApp> shortcutChoicesFor(List<CatalogApp> catalog, Map<String, AppStatus> status) => [
+List<CatalogApp> shortcutChoicesFor(List<CatalogApp> catalog, Map<String, AppStatus> status, {required bool beta}) => [
       for (final ride in [true, false])
         for (final a in catalog)
           if (a.usableWhileRiding == ride &&
               !a.passcode &&
               !a.systemApp &&
               !a.comingSoon &&
-              a.shownWith(status[a.id], build: BuildInfo.number ?? 0))
+              a.shownWith(status[a.id], build: BuildInfo.number ?? 0, beta: beta))
             a,
     ];
 
 /// [shortcutChoicesFor] the catalogue in use and what is installed.
 final shortcutChoicesProvider = Provider<List<CatalogApp>>(
-    (ref) => shortcutChoicesFor(ref.watch(catalogProvider), ref.watch(appManagerProvider)));
+    (ref) => shortcutChoicesFor(ref.watch(catalogProvider), ref.watch(appManagerProvider), beta: ref.watch(betaChannelProvider)));
 
 final shortcutChoiceProvider = NotifierProvider<ShortcutChoice, String?>(ShortcutChoice.new);
 

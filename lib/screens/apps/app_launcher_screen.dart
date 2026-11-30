@@ -9,6 +9,7 @@ import '../../state/apps_state.dart';
 import '../../state/catalog_state.dart';
 import '../../state/new_apps_state.dart';
 import '../../state/ota_shield_state.dart';
+import '../../state/ota_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -158,6 +159,7 @@ class _BodyState extends ConsumerState<_Body> {
     final theme = ref.watch(uiThemeProvider);
     final statuses = ref.watch(appManagerProvider);
     final catalog = ref.watch(catalogProvider);
+    final beta = ref.watch(betaChannelProvider);
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     // Removed or turned off on this scooter: no tile that cannot open.
     final stockGone = ref.watch(stockMissingProvider) != null;
@@ -261,7 +263,7 @@ class _BodyState extends ConsumerState<_Body> {
                     spacing: AppLauncherScreen.gap,
                     runSpacing: AppLauncherScreen.gap,
                     children: [
-                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0)))
+                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta)))
                         _AppCard(
                           key: ValueKey('app-${app.id}'),
                           app: app,

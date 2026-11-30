@@ -5,6 +5,7 @@ import '../services/prefs_service.dart';
 import '../models/app_catalog.dart';
 import 'apps_state.dart';
 import 'catalog_state.dart';
+import 'ota_state.dart';
 
 /// The ids of apps Apps offers that the rider has not been shown yet and
 /// does not have: what an update or a new catalogue added, or un-hid.
@@ -20,11 +21,12 @@ class NewAppsNotifier extends Notifier<Set<String>> {
   Set<String> build() {
     final catalog = ref.watch(catalogProvider);
     final statuses = ref.watch(appManagerProvider);
+    final beta = ref.watch(betaChannelProvider);
     // As if not installed: an app the rider has is shown whatever its entry
     // says, and says nothing of whether it was ever offered.
     final visible = {
       for (final a in catalog)
-        if (a.shownWith(AppStatus.notInstalled, build: BuildInfo.number ?? 0)) a.id,
+        if (a.shownWith(AppStatus.notInstalled, build: BuildInfo.number ?? 0, beta: beta)) a.id,
     };
     // Nothing was ever recorded: every app on offer now is old news.
     if (!PrefsService.has(PrefsKeys.appsSeen)) {
