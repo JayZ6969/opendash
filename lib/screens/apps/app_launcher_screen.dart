@@ -7,6 +7,7 @@ import '../../providers/mock_provider.dart';
 import '../../state/access_state.dart';
 import '../../state/apps_state.dart';
 import '../../state/catalog_state.dart';
+import '../../state/new_apps_state.dart';
 import '../../state/ota_shield_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -76,6 +77,21 @@ class _BodyState extends ConsumerState<_Body> {
     });
   }
   bool _stockDialog = false;
+
+  /// New apps shown on this visit. They go to [NewAppsNotifier.seen] when
+  /// first shown, so they are old news next visit, but keep their mark
+  /// until Apps is closed.
+  final _marked = <String>{};
+
+  void _noteNew(Iterable<String> ids) {
+    final fresh = ids.where((id) => !_marked.contains(id)).toList();
+    if (fresh.isEmpty) return;
+    _marked.addAll(fresh);
+    // Not during build: it changes what the rail watches.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(newAppsProvider.notifier).seen(fresh);
+    });
+  }
 
   /// A withdrawn app the rider has, whose tile was tapped.
   CatalogApp? _revokedApp;
@@ -147,6 +163,8 @@ class _BodyState extends ConsumerState<_Body> {
     final stockGone = ref.watch(stockMissingProvider) != null;
     final focus = ref.watch(appsFocusProvider);
     final section = ref.watch(appsSectionProvider);
+    final fresh = ref.watch(newAppsProvider);
+    _noteNew(catalog.where((a) => a.section == section && fresh.contains(a.id)).map((a) => a.id));
 
     return GestureDetector(
       // A flick down puts the drawer away; taps on the tiles are not taken.
@@ -177,8 +195,9 @@ class _BodyState extends ConsumerState<_Body> {
                       key: ValueKey('apps-section-${s.name}'),
                       label: s.label,
                       active: s == section,
-                      // An update waiting is shown where its tile is.
-                      badge: s != section && catalog.any((a) => a.section == s && statuses[a.id] == AppStatus.updateAvailable),
+                      // An update waiting, or an app not yet seen, is shown where its tile is.
+                      badge: s != section &&
+                          catalog.any((a) => a.section == s && (statuses[a.id] == AppStatus.updateAvailable || fresh.contains(a.id))),
                       badgeKey: 'apps-section-badge-${s.name}',
                       onTap: () {
                         uiTap('apps-section', {'section': s.name});
@@ -247,6 +266,7 @@ class _BodyState extends ConsumerState<_Body> {
                           key: ValueKey('app-${app.id}'),
                           app: app,
                           focused: focus == app.id,
+                          isNew: _marked.contains(app.id),
                           status: statuses[app.id] ?? AppStatus.notInstalled,
                           // Already downloaded and checked: nothing left to
                           // ask before the installer, which asks itself.
@@ -406,7 +426,11 @@ class _AppCard extends ConsumerStatefulWidget {
     this.newerVersion,
     this.onRevoked,
     this.focused = false,
+    this.isNew = false,
   });
+
+  /// Not seen on Apps before this visit.
+  final bool isNew;
 
   /// The tile Apps was opened on from the dashboard ("GET MAPS").
   final bool focused;
@@ -534,11 +558,12 @@ class _AppCardState extends ConsumerState<_AppCard> {
                 style: DashText.caption(18, color: theme.ash),
               ),
               const Spacer(),
-              if (!revoked && (app.recommended || app.requiresPhone != null)) ...[
+              if (!revoked && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
+                    if (widget.isNew) _Tag('New', key: ValueKey('app-new-${app.id}'), color: look.accentColor),
                     if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
                     if (app.requiresPhone case final phone?) _Tag(phone, color: theme.ash),
                   ],

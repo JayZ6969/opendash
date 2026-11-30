@@ -40,6 +40,11 @@ abstract final class PrefsKeys {
   /// separated: a theme not in it is new to them (the card after an update).
   static const themeSeen = 'theme.seen';
 
+  /// The app ids the rider has been shown on Apps, comma separated: a shown
+  /// app not in it is new to them. Absent until the first start that knows
+  /// of it, which marks every app then offered as seen.
+  static const appsSeen = 'apps.seen';
+
   /// A theme was offered and the rider said "Not now": a dot on Settings →
   /// Display until they open it.
   static const themeDot = 'theme.dot';

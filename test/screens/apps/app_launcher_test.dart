@@ -13,6 +13,10 @@ import 'package:opendash/services/wifican_codec.dart';
 import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/models/catalog_bundled.g.dart';
+import 'package:opendash/models/catalog_format.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeRecoveryClient implements RecoveryClient {
   final executed = <String>[];
@@ -272,5 +276,63 @@ void main() {
   test('sizes read as a rider reads them', () {
     expect(megabytes(213000000), '213 MB');
     expect(megabytes(9500000), '9.5 MB');
+  });
+
+  group('new apps', () {
+    // Every app on offer except Weather has been shown before.
+    Future<void> weatherIsNew(WidgetTester tester) async {
+      final ids = [for (final e in parseCatalog(kBundledCatalogJson)!.apps) e['id']! as String].where((id) => id != 'weather');
+      SharedPreferences.setMockInitialValues({PrefsKeys.appsSeen: ids.join(',')});
+      await PrefsService.init();
+      addTearDown(PrefsService.resetForTest);
+    }
+
+    final home = appCatalog.firstWhere((a) => a.id == 'weather').section!;
+    final away = AppSection.values.firstWhere((s) => s != home);
+
+    testWidgets('opening the section keeps the mark this visit and clears it next visit', (tester) async {
+      await weatherIsNew(tester);
+      await openApps(tester);
+      container.read(appsSectionProvider.notifier).set(away);
+      await settle(tester);
+      expect(k('apps-section-badge-${home.name}'), findsOneWidget);
+
+      container.read(appsSectionProvider.notifier).set(home);
+      await settle(tester);
+      expect(k('app-new-weather'), findsOneWidget);
+      expect(find.descendant(of: k('app-new-weather'), matching: find.text('New')), findsOneWidget);
+      expect(PrefsService.getString(PrefsKeys.appsSeen, '').split(','), contains('weather'));
+      // Still there after the rail is used, and no badge on the section it is open on.
+      container.read(appsSectionProvider.notifier).set(away);
+      await settle(tester);
+      container.read(appsSectionProvider.notifier).set(home);
+      await settle(tester);
+      expect(k('app-new-weather'), findsOneWidget);
+      expect(k('apps-section-badge-${home.name}'), findsNothing);
+
+      container.read(appLauncherOpenProvider.notifier).close();
+      await settle(tester);
+      container.read(appLauncherOpenProvider.notifier).open();
+      container.read(appsSectionProvider.notifier).set(away);
+      await settle(tester);
+      expect(k('apps-section-badge-${home.name}'), findsNothing);
+      container.read(appsSectionProvider.notifier).set(home);
+      await settle(tester);
+      expect(k('app-weather'), findsOneWidget);
+      expect(k('app-new-weather'), findsNothing);
+    });
+
+    testWidgets('no badge or mark while riding', (tester) async {
+      await weatherIsNew(tester);
+      await openApps(tester);
+      container.read(appLauncherOpenProvider.notifier).close();
+      container.read(vehicleProvider.notifier).setSpeed(30);
+      await settle(tester);
+      container.read(appLauncherOpenProvider.notifier).open();
+      await settle(tester);
+      expect(container.read(appLauncherOpenProvider), isFalse);
+      expect(k('apps-body'), findsNothing);
+      expect(k('app-new-weather'), findsNothing);
+    });
   });
 }
