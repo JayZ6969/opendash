@@ -770,6 +770,25 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     return null;
   }
 
+  /// [id]'s entry in the catalogue as it is now. Null once a newer
+  /// catalogue dropped it: one that is not on the head unit has no kept
+  /// entry to fall back on.
+  CatalogApp? _entry(String id) => appCatalog.where((a) => a.id == id).firstOrNull;
+
+  /// Lets go of [id], dropped from the catalogue between a download and its
+  /// installer: no tile is left to show it on.
+  void _forgetDropped(String id) {
+    logEvent('apps', 'dropped', {'id': id});
+    _notOffered.remove(id);
+    _downloaded.remove(id);
+    _updateFiles.remove(id);
+    _newer.remove(id);
+    _updatingFrom.remove(id);
+    _installerOpenedAt.remove(id);
+    if (_awaitingInstaller.remove(id)) _holdForInstaller();
+    state = {...state}..remove(id);
+  }
+
   /// The next downloaded app whose installer is still owed, if it may open.
   Future<void> _offerNext() async {
     for (final id in _notOffered.toList()) {
@@ -778,10 +797,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         _notOffered.remove(id);
         continue;
       }
+      final app = _entry(id);
+      if (app == null) {
+        _forgetDropped(id);
+        await ref.read(platformServiceProvider).deleteFile(path);
+        continue;
+      }
       // The rider tapped Install for it while another installer was up:
       // the queue going on, not an installer opening by itself.
       if (await _installFrom(
-        appCatalog.firstWhere((a) => a.id == id),
+        app,
         path,
         auto: true,
         quiet: true,
@@ -841,6 +866,18 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   }) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
+    // Withdrawn while it downloaded or waited its turn: the file goes, not
+    // to the installer.
+    if (_refuseRevoked(app)) {
+      _notOffered.remove(app.id);
+      _downloaded.remove(app.id);
+      _updateFiles.remove(app.id);
+      _newer.remove(app.id);
+      await platform.deleteFile(path);
+      state = {...state, app.id: update ? AppStatus.installed : AppStatus.notInstalled};
+      toast.show('${app.name} can no longer be trusted. ${update ? 'Not updating' : 'Not installing'}', type: ToastType.warning);
+      return false;
+    }
     final waiting = update ? AppStatus.updateAvailable : AppStatus.ready;
     final held = _installerHeld(auto: auto);
     if (held != null) {
@@ -974,7 +1011,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       );
     }
     for (final id in _awaitingInstaller.toList()) {
-      final app = appCatalog.firstWhere((a) => a.id == id);
+      final app = _entry(id);
+      // The file stays: the installer may still be reading it. OpenDash
+      // empties the folder at its next start.
+      if (app == null) {
+        _forgetDropped(id);
+        continue;
+      }
       final installed = await tracedPlatformCall(
         'isInstalled',
         () => platform.isInstalled(app.package),

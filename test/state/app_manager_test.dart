@@ -238,6 +238,91 @@ void main() {
       });
     });
 
+    group('a catalogue that changes mid-install', () {
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      final localsend = appCatalog.firstWhere((a) => a.id == 'localsend');
+      final before = appCatalog;
+      tearDown(() => CatalogStore.set([for (final a in before.where((a) => a.downloadable)) a]));
+      void catalogue(List<CatalogApp> Function(List<CatalogApp> apps) change) =>
+          CatalogStore.set(change([for (final a in appCatalog.where((a) => a.downloadable)) a]));
+
+      test('an app dropped while it waited for its installer is let go, and the next one is still offered', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+          n.install(weather);
+          n.install(localsend);
+          n.install(maps);
+          async.elapse(const Duration(seconds: 20));
+          expect(mockPlatform.installs, 1);
+          catalogue((apps) => [for (final a in apps) if (a.id != localsend.id) a]);
+          mockPlatform.setInstalled(weather.package);
+          n.onResume();
+          async.elapse(const Duration(seconds: 1));
+          expect(c.read(appManagerProvider), isNot(contains(localsend.id)));
+          expect(mockPlatform.deleted, contains('/mock/cache/apks/${localsend.id}.apk'));
+          expect(mockPlatform.installs, 2, reason: 'Maps, next in line');
+          expect(c.read(appManagerProvider)[maps.id], AppStatus.installing);
+        });
+      });
+
+      test('an app dropped while its installer was up: the rider is no longer held present for it', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          async.elapse(const Duration(seconds: 5));
+          expect(c.read(presenceHoldProvider), contains('install'));
+          catalogue((apps) => [for (final a in apps) if (a.id != weather.id) a]);
+          n.onResume();
+          async.flushMicrotasks();
+          expect(c.read(presenceHoldProvider), isEmpty);
+          expect(c.read(appManagerProvider), isNot(contains(weather.id)));
+          expect(AnalyticsLogger.instance.recent('apps', 'dropped').single['data'], {'id': weather.id});
+        });
+      });
+
+      test('an app withdrawn while it downloaded never reaches the installer, and its file goes', () {
+        fakeAsync((async) {
+          setUp_();
+          final toasts = <String>[];
+          c.listen(toastProvider, (_, t) {
+            if (t != null) toasts.add(t.message);
+          });
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          async.flushMicrotasks();
+          expect(c.read(appManagerProvider)[weather.id], AppStatus.downloading);
+          catalogue((apps) => [for (final a in apps) a.id == weather.id ? CatalogApp.fromJson({...a.toJson(), 'revoked': true}) : a]);
+          async.elapse(const Duration(seconds: 5));
+          expect(mockPlatform.installs, 0);
+          expect(c.read(appManagerProvider)[weather.id], AppStatus.notInstalled);
+          expect(mockPlatform.deleted, ['/mock/cache/apks/${weather.id}.apk']);
+          expect(toasts.last, 'Weather can no longer be trusted. Not installing');
+        });
+      });
+
+      test('an app withdrawn while it waited its turn is not offered when the queue goes on', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          n.install(localsend);
+          async.elapse(const Duration(seconds: 20));
+          expect(c.read(appManagerProvider)[localsend.id], AppStatus.ready);
+          catalogue((apps) => [for (final a in apps) a.id == localsend.id ? CatalogApp.fromJson({...a.toJson(), 'revoked': true}) : a]);
+          mockPlatform.setInstalled(weather.package);
+          n.onResume();
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.installs, 1);
+          expect(c.read(appManagerProvider)[localsend.id], AppStatus.notInstalled);
+          expect(mockPlatform.deleted, contains('/mock/cache/apks/${localsend.id}.apk'));
+        });
+      });
+    });
+
     test('a download is deleted once the app is in, and kept while the installer was backed out of', () {
       fakeAsync((async) {
         setUp_();
