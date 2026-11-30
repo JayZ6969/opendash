@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
 import '../../screens/apps/app_icons.dart';
+import '../../state/active_theme.dart';
 import '../../state/apps_state.dart';
 import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
@@ -819,40 +820,84 @@ class _KeyFace extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
-    final fg = foreground ?? style.foreground ?? p.bone;
-    return AnimatedOpacity(
-      opacity: enabled ? 1 : 0.35,
-      duration: DashMotion.fast,
-      child: Container(
-        width: size.width,
-        height: size.height,
-        decoration: BoxDecoration(
-          color: fill ?? style.fill ?? p.inkLift,
-          borderRadius: BorderRadius.circular(style.radius),
-          border: style.border == null ? null : Border.all(color: style.border!, width: 2),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (glyph != null) ...[glyph!(fg), const SizedBox(width: 8)],
-            Flexible(
-              child: Text(
-                style.upperCase ? label.toUpperCase() : label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: style.fontFamily ?? DashText.family,
-                  fontSize: style.labelSize,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 2,
-                  color: fg,
+    return _Dimmed(
+      enabled: enabled,
+      ground: _groundUnder(ref, style, p),
+      builder: (dim) {
+        final fg = dim(foreground ?? style.foreground ?? p.bone);
+        return Container(
+          width: size.width,
+          height: size.height,
+          decoration: BoxDecoration(
+            color: dim(fill ?? style.fill ?? p.inkLift),
+            borderRadius: BorderRadius.circular(style.radius),
+            border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
+          ),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (glyph != null) ...[glyph!(fg), const SizedBox(width: 8)],
+              Flexible(
+                child: Text(
+                  style.upperCase ? label.toUpperCase() : label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: style.fontFamily ?? DashText.family,
+                    fontSize: style.labelSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 2,
+                    color: fg,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The solid colour right under a key that stands on core's background.
+Color? _groundUnder(WidgetRef ref, ControlStyle style, DashPalette p) {
+  if (!style.onGround) return null;
+  return switch (ref.watch(activeSkinProvider).background(p)) {
+    SolidBackground(:final color) => color,
+    _ => null,
+  };
+}
+
+/// A key at full strength, or standing back at 35 %. On a solid [ground]
+/// each colour is blended toward it: an opaque colour is mixed with the
+/// ground, a translucent one (only ever the bottom fill) has its alpha
+/// scaled, which composites to the same pixels as an Opacity over the key.
+/// Without a ground the key fades through an Opacity layer.
+class _Dimmed extends StatelessWidget {
+  const _Dimmed({required this.enabled, required this.ground, required this.builder});
+  final bool enabled;
+  final Color? ground;
+  final Widget Function(Color Function(Color) dim) builder;
+
+  static const _dimmed = 0.35;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = this.ground;
+    if (ground == null) {
+      return AnimatedOpacity(opacity: enabled ? 1 : _dimmed, duration: DashMotion.fast, child: builder((c) => c));
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: enabled ? 1 : _dimmed),
+      duration: DashMotion.fast,
+      builder: (context, t, _) {
+        if (t >= 1) return builder((c) => c);
+        // The alpha an Opacity would composite with, so the dimmed key
+        // matches it to the bit.
+        final a = Color.getAlphaFromOpacity(t) / 255;
+        return builder((c) => c.a >= 1 ? Color.lerp(ground, c, a)! : c.withValues(alpha: c.a * a));
+      },
     );
   }
 }
@@ -1023,7 +1068,6 @@ class _AppsKey extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
-    final fg = style.foreground ?? p.bone;
     final resume = ref.watch(projectionResumeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final back = resume != null && (resume.usableWhileRiding || !riding);
@@ -1044,31 +1088,34 @@ class _AppsKey extends ConsumerWidget {
           ref.read(appLauncherOpenProvider.notifier).open();
         }
       },
-      child: AnimatedOpacity(
-        opacity: enabled ? 1 : 0.35,
-        duration: DashMotion.fast,
-        child: Container(
-        width: size.width,
-        height: size.height,
-        decoration: BoxDecoration(
-          color: style.fill ?? p.inkLift,
-          borderRadius: BorderRadius.circular(style.radius),
-          border: style.border == null ? null : Border.all(color: style.border!, width: 2),
-        ),
-        alignment: Alignment.center,
-        child: back
-            ? Text(resume.chipName.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                AppsIcon(size: 28, color: fg),
-                if (size.width >= 140) ...[
-                  const SizedBox(width: 8),
-                  Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),
-                ],
-              ]),
-        ),
+      child: _Dimmed(
+        enabled: enabled,
+        ground: _groundUnder(ref, style, p),
+        builder: (dim) {
+          final fg = dim(style.foreground ?? p.bone);
+          return Container(
+            width: size.width,
+            height: size.height,
+            decoration: BoxDecoration(
+              color: dim(style.fill ?? p.inkLift),
+              borderRadius: BorderRadius.circular(style.radius),
+              border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
+            ),
+            alignment: Alignment.center,
+            child: back
+                ? Text(resume.chipName.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    AppsIcon(size: 28, color: fg),
+                    if (size.width >= 140) ...[
+                      const SizedBox(width: 8),
+                      Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),
+                    ],
+                  ]),
+          );
+        },
       ),
     );
   }
