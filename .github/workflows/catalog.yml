@@ -1,8 +1,8 @@
-# Signs catalog/apps.json, the list of apps OpenDash offers, and publishes it
+# Signs catalog/catalog.json, the list of apps OpenDash offers, and publishes it
 # with its signature on GitHub Pages:
 #
-#     https://<owner>.github.io/<repo>/catalog/v1/apps.json
-#     https://<owner>.github.io/<repo>/catalog/v1/apps.json.sig
+#     https://<owner>.github.io/<repo>/catalog/v1/catalog.json
+#     https://<owner>.github.io/<repo>/catalog/v1/catalog.json.sig
 #
 # Every OpenDash asks for that file and takes it only if it verifies against
 # the Ed25519 public key built into it (kCatalogPublicKey in
@@ -77,9 +77,9 @@ jobs:
       # first publish.
       - name: issued is above the published one
         env:
-          LIVE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/catalog/v1/apps.json
+          LIVE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/catalog/v1/catalog.json
         run: |
-          LOCAL=$(jq -er '.issued' catalog/apps.json)
+          LOCAL=$(jq -er '.issued' catalog/catalog.json)
           STATUS=$(curl --silent --show-error --location --output "$RUNNER_TEMP/live.json" --write-out '%{http_code}' "$LIVE_URL")
           case "$STATUS" in
             404)
@@ -88,7 +88,7 @@ jobs:
             200)
               LIVE=$(jq -er '.issued' "$RUNNER_TEMP/live.json")
               if [ "$LOCAL" -le "$LIVE" ]; then
-                echo "catalog/apps.json has issued $LOCAL; the published one has $LIVE. Raise it: dart run tool/catalog_embed.dart --bump"
+                echo "catalog/catalog.json has issued $LOCAL; the published one has $LIVE. Raise it: dart run tool/catalog_embed.dart --bump"
                 exit 1
               fi
               echo "issued $LIVE -> $LOCAL"
@@ -127,11 +127,11 @@ jobs:
           KEY="$RUNNER_TEMP/catalog-key.pem"
           ( umask 077 && printf '%s\n' "$CATALOG_SIGNING_KEY" > "$KEY" )
           mkdir -p _site/catalog/v1
-          cp catalog/apps.json _site/catalog/v1/apps.json
-          openssl pkeyutl -sign -inkey "$KEY" -rawin -in catalog/apps.json | base64 -w0 > _site/catalog/v1/apps.json.sig
+          cp catalog/catalog.json _site/catalog/v1/catalog.json
+          openssl pkeyutl -sign -inkey "$KEY" -rawin -in catalog/catalog.json | base64 -w0 > _site/catalog/v1/catalog.json.sig
           openssl pkey -in "$KEY" -pubout -out "$RUNNER_TEMP/catalog-pub.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/catalog-pub.pem" -outform DER | tail -c 32 | base64 -w0 > "$RUNNER_TEMP/catalog-pub.b64"
-          echo "issued=$(jq -er '.issued' catalog/apps.json)" >> "$GITHUB_OUTPUT"
+          echo "issued=$(jq -er '.issued' catalog/catalog.json)" >> "$GITHUB_OUTPUT"
 
       - name: Remove the signing key
         if: always()
@@ -141,9 +141,9 @@ jobs:
       # carries: a file signed with any other is ignored by every dashboard.
       - name: Verify before upload
         run: |
-          base64 --decode _site/catalog/v1/apps.json.sig > "$RUNNER_TEMP/apps.json.sig.bin"
+          base64 --decode _site/catalog/v1/catalog.json.sig > "$RUNNER_TEMP/catalog.json.sig.bin"
           openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/catalog-pub.pem" -rawin \
-            -in _site/catalog/v1/apps.json -sigfile "$RUNNER_TEMP/apps.json.sig.bin"
+            -in _site/catalog/v1/catalog.json -sigfile "$RUNNER_TEMP/catalog.json.sig.bin"
           SIGNED_WITH=$(cat "$RUNNER_TEMP/catalog-pub.b64")
           BUILT_IN=$(tr -d '\n' < lib/models/catalog_format.dart \
             | sed -n "s/.*'CATALOG_PUBLIC_KEY',[[:space:]]*defaultValue:[[:space:]]*'\([^']*\)'.*/\1/p")
@@ -179,4 +179,4 @@ jobs:
           PAGE_URL: ${{ steps.deploy.outputs.page_url }}
           ISSUED: ${{ needs.sign.outputs.issued }}
         run: |
-          echo "Published issued $ISSUED at ${PAGE_URL}catalog/v1/apps.json" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published issued $ISSUED at ${PAGE_URL}catalog/v1/catalog.json" >> "$GITHUB_STEP_SUMMARY"

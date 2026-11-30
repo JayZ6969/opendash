@@ -5,12 +5,12 @@ import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/screens/apps/app_icons.dart';
 
-/// catalog/apps.json as it is now: what the App list workflow signs and
+/// catalog/catalog.json as it is now: what the App list workflow signs and
 /// publishes. Only rules a change has to keep, never which apps are in it,
 /// so adding, hiding or changing an app passes. Every other test runs
 /// against a frozen copy (test/fixtures/catalog/bundled.json).
 void main() {
-  final json = File('catalog/apps.json').readAsStringSync();
+  final json = File('catalog/catalog.json').readAsStringSync();
   final doc = parseCatalog(json);
   final entries = doc?.apps ?? const <Map<String, Object?>>[];
   String id(Map<String, Object?> e) => '${e['id']}';

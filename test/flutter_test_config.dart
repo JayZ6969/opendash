@@ -17,7 +17,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
   AccessNotifier.debugAskAfterUnlock = false;
   RidingLockout.settle = Duration.zero;
-  // A frozen copy of catalog/apps.json, so changing the app list (which
+  // A frozen copy of catalog/catalog.json, so changing the app list (which
   // needs no release) never turns a test red. test/catalog/ checks the
   // real file.
   CatalogStore.debugUseBundled(File('test/fixtures/catalog/bundled.json').readAsStringSync());

@@ -5,7 +5,7 @@ import 'package:opendash/screens/apps/app_icons.dart';
 
 // appCatalog here is the frozen copy every test runs against
 // (test/fixtures/catalog/bundled.json, set in flutter_test_config.dart), so
-// what these pin is that copy, not catalog/apps.json: changing the app list
+// what these pin is that copy, not catalog/catalog.json: changing the app list
 // fails none of them. The real file's rules are test/catalog/.
 void main() {
   group('App catalog', () {

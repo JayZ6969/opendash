@@ -1,4 +1,4 @@
-// Writes lib/models/catalog_bundled.g.dart from catalog/apps.json, so the
+// Writes lib/models/catalog_bundled.g.dart from catalog/catalog.json, so the
 // build carries the catalogue byte for byte. Run from the repo root:
 //
 //   dart run tool/catalog_embed.dart          regenerate
@@ -7,7 +7,7 @@
 
 import 'dart:io';
 
-const _source = 'catalog/apps.json';
+const _source = 'catalog/catalog.json';
 const _target = 'lib/models/catalog_bundled.g.dart';
 
 void main(List<String> args) {

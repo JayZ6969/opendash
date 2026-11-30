@@ -64,7 +64,7 @@ class CatalogApp {
     this.recommended = false,
   }) : usableWhileRiding = usableWhileRiding || projection;
 
-  /// An entry of the catalogue file (`catalog/apps.json`). A field left out
+  /// An entry of the catalogue file (`catalog/catalog.json`). A field left out
   /// takes the constructor's default, and one this build does not know is
   /// ignored. Throws on a field of the wrong type or a pattern that does
   /// not compile, here rather than at its first use, so the entry is
@@ -319,7 +319,7 @@ class Release {
 const otaShieldPackage = 'com.hxmst.otablocker';
 
 /// The apps OpenDash offers, in display order, with the two system apps
-/// last. Which ones, from where and signed by whom is `catalog/apps.json`.
+/// last. Which ones, from where and signed by whom is `catalog/catalog.json`.
 List<CatalogApp> get appCatalog => CatalogStore.apps;
 
 /// Where [appCatalog] comes from: the copy the build carries until
@@ -336,7 +336,7 @@ abstract final class CatalogStore {
   static List<CatalogApp> get apps => _apps;
 
   /// Tests run against a copy of their own, so that editing
-  /// `catalog/apps.json` turns no test red (test/flutter_test_config.dart).
+  /// `catalog/catalog.json` turns no test red (test/flutter_test_config.dart).
   static void debugUseBundled(String json) {
     _bundledJson = json;
     _apps = _bundledApps();
