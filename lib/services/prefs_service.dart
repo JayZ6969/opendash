@@ -56,6 +56,13 @@ abstract final class PrefsKeys {
   /// JSON {themeId: the tour last shown after a Keep, its lines joined}: a
   /// theme kept again is toured only if its tour has changed since.
   static const themeGuided = 'theme.guided';
+
+  /// `<themeId>:<boots>`: boots on the kept theme with no stable session
+  /// since (`ThemeBootGuard`).
+  static const themeStrikes = 'theme.strikes';
+
+  /// The theme `ThemeBootGuard` set aside at boot, until the rider is told.
+  static const themeSetAside = 'theme.setAside';
   static const use24h = 'use24h';
 
   /// The dashboard's shortcut key: a catalog app id, or `none`. Unset

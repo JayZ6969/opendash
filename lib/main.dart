@@ -53,6 +53,7 @@ import 'state/alert_state.dart';
 import 'state/access_state.dart';
 import 'state/apps_state.dart';
 import 'state/crash_recovery.dart';
+import 'state/theme_boot_guard.dart';
 import 'state/energy_used_state.dart';
 import 'state/error_state.dart';
 import 'state/fault_history_state.dart';
@@ -288,9 +289,13 @@ Future<void> _startAnalytics() async {
 /// A fresh container every time, so a retry after a crash starts clean.
 void _start() {
   ErrorWidget.builder = (_) => ColoredBox(color: DashColors.ink);
+  // Before anything reads the theme: one that keeps OpenDash from starting
+  // is set aside here.
+  ThemeBootGuard.atBoot();
   final container = ProviderContainer();
   _currentContainer = container;
   installErrorHandlers(container);
+  container.read(themeBootGuardProvider);
   installAnalyticsTransitions(container);
   FrameStats(
     moving: () => container.read(vehicleProvider).speed > 0,
