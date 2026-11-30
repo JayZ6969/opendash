@@ -1,0 +1,69 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/touch_watch.dart';
+import 'package:opendash/themes/registry.dart';
+
+import '../conformance/support.dart';
+
+class FakeBridge implements TouchWatchBridge {
+  void Function(String, Map<Object?, Object?>)? handler;
+  @override
+  set onEvent(void Function(String method, Map<Object?, Object?> args)? h) => handler = h;
+  @override
+  void askScreens() {}
+}
+
+/// The touch notice (and a toast, in the same place) covers nothing the
+/// rider reads or would tap once touch is back: on the lock screen not the
+/// PIN keys or the clock, on the dashboard not the theme's keys.
+void main() {
+  setUpAll(loadDashFonts);
+
+  Future<Rect> notice(WidgetTester tester, String theme, {required bool locked}) async {
+    tester.view.physicalSize = const Size(1280, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bridge = FakeBridge();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [chosenSkinProvider.overrideWithValue(themeById(theme)), touchWatchBridgeProvider.overrideWithValue(bridge)],
+      child: const OpenDashApp(),
+    ));
+    final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    await tester.pump(const Duration(seconds: 3));
+    c.read(vehicleProvider.notifier).setLocked(locked);
+    await tester.pump(const Duration(seconds: 6));
+    bridge.handler!('screens', {'count': 1});
+    bridge.handler!('screens', {'count': 0});
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(seconds: 1));
+    return tester.getRect(find.byKey(const ValueKey('touch-lost')));
+  }
+
+  for (final theme in themeRegistry) {
+    testWidgets('${theme.id}: on the lock screen, clear of the keypad and the clock', (tester) async {
+      final r = await notice(tester, theme.id, locked: true);
+      for (final digit in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+        for (final e in find.text(digit).evaluate()) {
+          expect(r.overlaps(tester.getRect(find.byWidget(e.widget))), isFalse, reason: 'key $digit');
+        }
+      }
+      expect(r.right, lessThan(772));
+      expect(r.top, greaterThan(440), reason: 'under the clock and the charge');
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('${theme.id}: on the dashboard, clear of the keys', (tester) async {
+      final r = await notice(tester, theme.id, locked: false);
+      for (final key in ['apps-key', 'settings-key', 'shortcut-key', 'dash-trunk', 'apex-media']) {
+        for (final e in find.byKey(ValueKey(key)).evaluate()) {
+          expect(r.overlaps(tester.getRect(find.byWidget(e.widget))), isFalse, reason: key);
+        }
+      }
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+}

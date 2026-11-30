@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/touch_watch.dart';
+import 'package:opendash/widgets/overlays/toast_overlay.dart';
 import 'package:opendash/widgets/overlays/touch_lost_notice.dart';
 
 class FakeBridge implements TouchWatchBridge {
@@ -25,7 +26,10 @@ void main() {
   setUp(() {
     AnalyticsLogger.instance.resetForTest();
     bridge = FakeBridge();
-    c = ProviderContainer(overrides: [touchWatchBridgeProvider.overrideWithValue(bridge)]);
+    c = ProviderContainer(overrides: [
+      touchWatchBridgeProvider.overrideWithValue(bridge),
+      messagePlaceProvider.overrideWithValue((top: 636.0, centerX: 640.0)),
+    ]);
     c.read(touchWatchProvider);
   });
   tearDown(() => c.dispose());
