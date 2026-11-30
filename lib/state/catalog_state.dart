@@ -125,7 +125,10 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   Future<void> _refresh(String key) async {
     final platform = ref.read(platformServiceProvider);
-    final etag = PrefsService.getString(PrefsKeys.catalogEtag, '');
+    // The ETag only stands for the kept copy while that copy is in use. One
+    // that no longer verifies (a new key, a lost signature) would otherwise
+    // get a 304 for the same bytes, and the bundled copy forever.
+    final etag = _held == null ? '' : PrefsService.getString(PrefsKeys.catalogEtag, '');
     final file = await _fetch(platform, kCatalogUrl, etag.isEmpty ? null : etag);
     if (!ref.mounted) return;
     if (file.status == 304) {

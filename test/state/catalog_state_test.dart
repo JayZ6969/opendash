@@ -107,6 +107,17 @@ void main() {
     });
   });
 
+  test('an entry that did not change stays the same object', () {
+    run((async, c, p) {
+      final maps = appCatalog.singleWhere((a) => a.id == 'maps');
+      serve(p, 'v2');
+      c.read(catalogProvider.notifier).refresh();
+      async.flushMicrotasks();
+      expect(ids(), contains('zzz'));
+      expect(appCatalog.singleWhere((a) => a.id == 'maps'), same(maps));
+    });
+  });
+
   test('captive portal page is rejected', () {
     run(
       before: (p) {
@@ -141,6 +152,29 @@ void main() {
 
   // v2's apps (zzz, no newpipe) as a build that carries issued 5.
   String bundled5() => jsonEncode({...jsonDecode(fx('v2.json')) as Map<String, Object?>, 'issued': 5});
+
+  test('a tampered cache is not used', () {
+    cache('v2');
+    PrefsService.setString(PrefsKeys.catalogSig, fx('v3.json.sig'));
+    run((async, c, p) {
+      expect(ids(), bundledIds);
+    });
+  });
+
+  // A new key in a new build: the file on Pages is the same bytes, only its
+  // signature changed, so asking with the old ETag would get a 304.
+  test('a kept copy that no longer verifies is fetched again in full', () {
+    cache('v2');
+    PrefsService.setString(PrefsKeys.catalogSig, fx('v3.json.sig'));
+    PrefsService.setString(PrefsKeys.catalogEtag, '"v2"');
+    run(before: (p) => serve(p, 'v2'), (async, c, p) {
+      expect(p.fetched, [kCatalogUrl, sigUrl]);
+      expect(log('unchanged'), isEmpty);
+      expect(log('loaded').single, {'issued': 2});
+      expect(ids(), contains('zzz'));
+      expect(PrefsService.getString(PrefsKeys.catalogSig, ''), fx('v2.json.sig'));
+    });
+  });
 
   test('newer bundled copy beats older cache', () {
     cache('v3');

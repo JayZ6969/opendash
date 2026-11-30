@@ -1,14 +1,19 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_bundled.g.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/ota_shield.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/firmware_state.dart';
 import 'package:opendash/state/ota_shield_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
@@ -29,12 +34,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> pumpApp(WidgetTester tester, {bool installed = false, OtaShieldReport? report}) async {
+  Future<void> pumpApp(WidgetTester tester, {bool installed = false, OtaShieldReport? report, String catalogKey = ''}) async {
     platform = MockPlatformService();
     if (installed) platform.setInstalled(shield.package);
     if (report != null) platform.otaShield = report;
     await tester.pumpWidget(ProviderScope(
-      overrides: [platformServiceProvider.overrideWithValue(platform)],
+      overrides: [
+        platformServiceProvider.overrideWithValue(platform),
+        catalogPublicKeyProvider.overrideWithValue(catalogKey),
+      ],
       child: const OpenDashApp(),
     ));
     await tester.pump();
@@ -73,6 +81,27 @@ void main() {
     container.read(appsSectionProvider.notifier).set(AppSection.parked);
     await settle(tester);
     expect(k('app-browser'), findsOneWidget);
+  });
+
+  testWidgets('a fetched catalogue that offers it shows it, and a new app on Apps', (tester) async {
+    const dir = 'test/fixtures/catalog';
+    String fx(String name) => File('$dir/$name').readAsStringSync();
+    final bundled = parseCatalog(kBundledCatalogJson)!;
+    addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+    await pumpApp(tester, catalogKey: fx('test_key.pub.b64').trim());
+    container.read(appLauncherOpenProvider.notifier).open();
+    await settle(tester);
+    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await settle(tester);
+    expect(container.read(otaShieldShownProvider), isFalse);
+    expect(k('app-zzz'), findsNothing);
+
+    platform.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: fx('offered.json'));
+    platform.fetchAnswers['$kCatalogUrl.sig'] = (status: 200, etag: null, body: fx('offered.json.sig'));
+    container.read(catalogProvider.notifier).refresh();
+    await settle(tester);
+    expect(container.read(otaShieldShownProvider), isTrue);
+    expect(k('app-zzz'), findsOneWidget);
   });
 
   testWidgets('installed with its blocker stopped: not blocking, on the card and the tile', (tester) async {

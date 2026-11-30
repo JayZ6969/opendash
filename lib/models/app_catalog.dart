@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../constants.dart';
 import 'catalog_bundled.g.dart';
 import 'catalog_format.dart';
@@ -316,7 +318,14 @@ abstract final class CatalogStore {
 
   static List<CatalogApp> get apps => _apps;
 
-  static void set(List<CatalogApp> downloadable) => _apps = _withSystemApps(downloadable);
+  /// An entry that has not changed stays the same object, so an app opened
+  /// before the catalogue was fetched again still has its way back.
+  static void set(List<CatalogApp> downloadable) {
+    final kept = {for (final a in _apps) _same(a): a};
+    _apps = _withSystemApps([for (final a in downloadable) kept[_same(a)] ?? a]);
+  }
+
+  static String _same(CatalogApp a) => jsonEncode(a.toJson());
 
   static List<CatalogApp> _withSystemApps(List<CatalogApp> downloadable) =>
       List.unmodifiable([...downloadable, androidSettingsApp, stockDashboardApp]);

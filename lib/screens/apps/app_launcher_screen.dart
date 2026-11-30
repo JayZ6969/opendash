@@ -6,6 +6,7 @@ import '../../models/app_catalog.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/access_state.dart';
 import '../../state/apps_state.dart';
+import '../../state/catalog_state.dart';
 import '../../state/ota_shield_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -130,6 +131,7 @@ class _BodyState extends ConsumerState<_Body> {
   Widget build(BuildContext context) {
     final theme = ref.watch(uiThemeProvider);
     final statuses = ref.watch(appManagerProvider);
+    final catalog = ref.watch(catalogProvider);
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     // Removed or turned off on this scooter: no tile that cannot open.
     final stockGone = ref.watch(stockMissingProvider) != null;
@@ -166,7 +168,7 @@ class _BodyState extends ConsumerState<_Body> {
                       label: s.label,
                       active: s == section,
                       // An update waiting is shown where its tile is.
-                      badge: s != section && appCatalog.any((a) => a.section == s && statuses[a.id] == AppStatus.updateAvailable),
+                      badge: s != section && catalog.any((a) => a.section == s && statuses[a.id] == AppStatus.updateAvailable),
                       badgeKey: 'apps-section-badge-${s.name}',
                       onTap: () {
                         uiTap('apps-section', {'section': s.name});
@@ -183,7 +185,7 @@ class _BodyState extends ConsumerState<_Body> {
                       label: 'Ola dashboard',
                       icon: Icons.speed_rounded,
                       active: false,
-                      onTap: () => _launch(appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
+                      onTap: () => _launch(catalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
                     ),
                   ],
                 ],
@@ -230,7 +232,7 @@ class _BodyState extends ConsumerState<_Body> {
                     spacing: AppLauncherScreen.gap,
                     runSpacing: AppLauncherScreen.gap,
                     children: [
-                      for (final app in appCatalog.where((a) => a.section == section && a.shownWith(statuses[a.id])))
+                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id])))
                         _AppCard(
                           key: ValueKey('app-${app.id}'),
                           app: app,

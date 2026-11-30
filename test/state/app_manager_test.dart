@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_bundled.g.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/platform_service.dart';
@@ -11,6 +14,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/screen_state.dart';
@@ -22,7 +26,7 @@ void main() {
   late MockPlatformService mockPlatform;
 
   /// [launchable]: the apps these tests open are installed.
-  void setUp_({bool launchable = false}) {
+  void setUp_({bool launchable = false, String catalogKey = ''}) {
     mockPlatform = MockPlatformService();
     if (launchable) {
       for (final a in appCatalog.where((a) => a.downloadable)) {
@@ -30,7 +34,10 @@ void main() {
       }
     }
     c = ProviderContainer(
-      overrides: [platformServiceProvider.overrideWithValue(mockPlatform)],
+      overrides: [
+        platformServiceProvider.overrideWithValue(mockPlatform),
+        catalogPublicKeyProvider.overrideWithValue(catalogKey),
+      ],
     );
     for (final p in [
       sessionProvider, toastProvider, appManagerProvider, mockAppProvider,
@@ -63,6 +70,24 @@ void main() {
       for (final app in appCatalog) {
         expect(statuses[app.id], app.systemApp ? AppStatus.installed : AppStatus.notInstalled, reason: app.id);
       }
+    });
+
+    test('an app a fetched catalogue adds gets a status', () {
+      const dir = 'test/fixtures/catalog';
+      String fx(String name) => File('$dir/$name').readAsStringSync();
+      final bundled = parseCatalog(kBundledCatalogJson)!;
+      addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+      fakeAsync((async) {
+        setUp_(catalogKey: fx('test_key.pub.b64').trim());
+        async.elapse(const Duration(milliseconds: 100));
+        expect(c.read(appManagerProvider), isNot(contains('zzz')));
+        mockPlatform.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: fx('offered.json'));
+        mockPlatform.fetchAnswers['$kCatalogUrl.sig'] = (status: 200, etag: null, body: fx('offered.json.sig'));
+        c.read(catalogProvider.notifier).refresh();
+        async.elapse(const Duration(milliseconds: 100));
+        expect(appCatalog.map((a) => a.id), contains('zzz'));
+        expect(c.read(appManagerProvider)['zzz'], AppStatus.notInstalled);
+      });
     });
 
     test('refresh keeps system apps installed without asking the platform', () {

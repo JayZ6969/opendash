@@ -13,6 +13,7 @@ import '../services/mock_platform_service.dart';
 import '../services/platform_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/recovery_service.dart';
+import 'catalog_state.dart';
 import 'dash_island.dart';
 import 'passcode_gate.dart';
 import 'presence_hold.dart';
@@ -177,6 +178,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (locked) _lockReturn();
     });
+    // Listened, not watched: a rebuild would drop the downloads in flight.
+    ref.listen(catalogProvider, (_, _) => _refreshAll());
     _refreshAll();
     return {
       for (final app in appCatalog)

@@ -7,6 +7,7 @@ import '../models/ota_shield.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import 'apps_state.dart';
+import 'catalog_state.dart';
 import 'ota_state.dart';
 import 'passcode_gate.dart';
 import 'toast_state.dart';
@@ -17,7 +18,8 @@ final otaShieldInstalledProvider =
 
 /// Whether OTA Shield is shown at all, on Apps and Settings → Updates
 /// ([CatalogApp.hidden]).
-final otaShieldShownProvider = Provider<bool>((ref) => appCatalog
+final otaShieldShownProvider = Provider<bool>((ref) => ref
+    .watch(catalogProvider)
     .firstWhere((a) => a.id == CatalogApp.otaShieldId)
     .shownWith(ref.watch(appManagerProvider.select((m) => m[CatalogApp.otaShieldId]))));
 
