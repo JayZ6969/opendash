@@ -184,6 +184,7 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         if (retired) return
         DashIsland.foreground(true)
+        UiWatchdog.resumed(this)
         // The phone is paired from the stock dashboard, with this activity
         // stopped behind it.
         vehicle?.refreshBluetooth("resume")
@@ -195,6 +196,7 @@ class MainActivity : FlutterActivity() {
         super.onPause()
         if (retired) return
         DashIsland.foreground(false)
+        UiWatchdog.paused()
     }
 
     /// Immediate, unlike onStop, which Android holds until the new app's

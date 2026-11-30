@@ -218,6 +218,11 @@ class PlatformPlugin private constructor(
                 activity.runOnUiThread { result.success(ok) }
             }.start()
             "updateRecord" -> result.success(updateRecord())
+            "uiAlive" -> {
+                UiWatchdog.alive(activity, call.arguments as? String ?: "")
+                result.success(null)
+            }
+            "uiHangTake" -> result.success(UiWatchdog.take(activity))
             "updateRecordClear" -> {
                 if (call.arguments == "result") UpdateRecord.clearResult(activity) else UpdateRecord.clear(activity)
                 result.success(true)

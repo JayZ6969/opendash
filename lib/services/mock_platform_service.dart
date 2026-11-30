@@ -507,6 +507,23 @@ class MockPlatformService implements PlatformService {
         : {'from': 0, 'to': 0, 'starts': 0};
   }
 
+  /// The themes `uiAlive` was sent with, the last hundred.
+  final uiAlives = <String>[];
+  String? uiHang;
+
+  @override
+  void uiAlive(String theme) {
+    uiAlives.add(theme);
+    if (uiAlives.length > 100) uiAlives.removeAt(0);
+  }
+
+  @override
+  Future<String?> uiHangTake() async {
+    final theme = uiHang;
+    uiHang = null;
+    return theme;
+  }
+
   /// What OpenDash wrote for the companion app, in order.
   final published = <String>[];
 
