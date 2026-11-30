@@ -7,6 +7,7 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -204,6 +205,19 @@ void main() {
       expect(c.read(storedThemeIdProvider), 'classic');
       expect(refused(), [
         {'theme': 'apex', 'reason': 'channel'},
+      ]);
+    });
+
+    testWidgets('a theme for a newer OpenDash is refused', (tester) async {
+      BuildInfo.number = 40000;
+      addTearDown(() => BuildInfo.number = null);
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+      ]);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'build'},
       ]);
     });
 

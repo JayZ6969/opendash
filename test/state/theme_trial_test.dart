@@ -7,6 +7,7 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
@@ -291,6 +292,18 @@ void main() {
       expect(c.read(themeTrialProvider), isNull);
       expect(refused(), [
         {'theme': 'apex', 'reason': 'withdrawn'},
+      ]);
+    });
+
+    testWidgets('for a newer OpenDash', (tester) async {
+      BuildInfo.number = 40000;
+      addTearDown(() => BuildInfo.number = null);
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'build'},
       ]);
     });
 

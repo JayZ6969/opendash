@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/catalog_format.dart';
 import '../services/analytics_logger.dart';
+import '../services/build_info.dart';
 import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
@@ -19,7 +20,7 @@ import 'whats_new.dart';
 
 /// What the catalogue says of one registered theme.
 class ThemeState {
-  const ThemeState({this.channel = 'stable', this.withdrawn = false, this.message = ''});
+  const ThemeState({this.channel = 'stable', this.withdrawn = false, this.forNewer = false, this.message = ''});
 
   /// `stable` or `beta`; anything else is a channel this build does not
   /// know, which nobody may pick ([themeRefusalProvider]).
@@ -27,6 +28,14 @@ class ThemeState {
 
   /// Taken off: nobody may pick it, and whoever has it is moved to Classic.
   final bool withdrawn;
+
+  /// Its `minOpenDash` is above this build: taken off here as if withdrawn.
+  /// That is how a theme is withdrawn from some builds only, and how both
+  /// apps agree on what a build offers.
+  final bool forNewer;
+
+  /// Withdrawn, or for a newer OpenDash: whoever has it is moved to Classic.
+  bool get takenOff => withdrawn || forNewer;
 
   /// What the rider is told when it is taken off; empty for the default.
   final String message;
@@ -37,11 +46,16 @@ class ThemeState {
 
   @override
   bool operator ==(Object other) =>
-      other is ThemeState && other.channel == channel && other.withdrawn == withdrawn && other.message == message;
+      other is ThemeState &&
+      other.channel == channel &&
+      other.withdrawn == withdrawn &&
+      other.forNewer == forNewer &&
+      other.message == message;
   @override
-  int get hashCode => Object.hash(channel, withdrawn, message);
+  int get hashCode => Object.hash(channel, withdrawn, forNewer, message);
   @override
-  String toString() => 'ThemeState($channel${withdrawn ? ', withdrawn' : ''}${message.isEmpty ? '' : ', "$message"'})';
+  String toString() =>
+      'ThemeState($channel${withdrawn ? ', withdrawn' : ''}${forNewer ? ', for a newer build' : ''}${message.isEmpty ? '' : ', "$message"'})';
 }
 
 /// Every registered theme's state, by id, from the catalogue in use. One the
@@ -49,12 +63,15 @@ class ThemeState {
 /// this build does not know keeps that channel and fails closed (a newer
 /// channel is never taken for stable). A catalogue id this build has no
 /// theme for is ignored. Classic is the fallback, so nothing the catalogue
-/// says can take it away.
-final themeStatesProvider = Provider<Map<String, ThemeState>>((ref) => themeStatesFrom(ref.watch(catalogThemesProvider)));
+/// says can take it away. One whose `minOpenDash` is above this build is
+/// [ThemeState.forNewer], judged only once the build is known.
+final themeStatesProvider =
+    Provider<Map<String, ThemeState>>((ref) => themeStatesFrom(ref.watch(catalogThemesProvider), build: BuildInfo.number));
 
 /// [themeStatesProvider] from a catalogue's theme entries, for the boot path
-/// too, before any provider exists.
-Map<String, ThemeState> themeStatesFrom(List<Map<String, Object?>> themes) {
+/// too, before any provider exists. [build]: this OpenDash's, null when not
+/// known.
+Map<String, ThemeState> themeStatesFrom(List<Map<String, Object?>> themes, {required int? build}) {
   final byId = {for (final e in themes) e['id']: e};
   return {
     for (final t in themeRegistry)
@@ -62,6 +79,7 @@ Map<String, ThemeState> themeStatesFrom(List<Map<String, Object?>> themes) {
         final e? when t.id != classicTheme.id => ThemeState(
             channel: channelOk(e) ? (isBeta(e) ? 'beta' : 'stable') : '${e['channel']}',
             withdrawn: e['withdrawn'] == true,
+            forNewer: build != null && e['minOpenDash'] is int && (e['minOpenDash']! as int) > build,
             message: e['message'] is String ? e['message']! as String : '',
           ),
         _ => const ThemeState(),
@@ -69,14 +87,15 @@ Map<String, ThemeState> themeStatesFrom(List<Map<String, Object?>> themes) {
   };
 }
 
-/// Why [id] may not be picked now: `withdrawn`, `channel` (a beta theme for a
-/// stable rider, or a channel this build does not know), or null when it
-/// may. The rider's own theme is never off their channel: leaving beta
-/// keeps it.
+/// Why [id] may not be picked now: `withdrawn`, `build` (for a newer
+/// OpenDash), `channel` (a beta theme for a stable rider, or a channel this
+/// build does not know), or null when it may. The rider's own theme is never
+/// off their channel: leaving beta keeps it.
 final themeRefusalProvider = Provider.family<String?, String>((ref, id) {
   final state = ref.watch(themeStatesProvider)[id];
   if (state == null) return null;
   if (state.withdrawn) return 'withdrawn';
+  if (state.forNewer) return 'build';
   final onChannel = state.channelKnown && (!state.beta || ref.watch(betaChannelProvider));
   if (!onChannel && id != ref.watch(storedThemeIdProvider)) return 'channel';
   return null;
@@ -101,7 +120,8 @@ class ThemeWithdrawal extends Notifier<String?> {
   /// here, so a kept copy counts only if it verified on an earlier run.
   static void atBoot({String? bundledJson}) {
     final id = ThemeChoice.load().theme;
-    if (themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson))[id]?.withdrawn ?? false) _withdraw(id, at: 'boot');
+    final states = themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson), build: BuildInfo.number);
+    if (states[id]?.takenOff ?? false) _withdraw(id, at: 'boot');
   }
 
   /// Stores Classic for a rider on [id], with Classic's own choices as they
@@ -137,9 +157,9 @@ class ThemeWithdrawal extends Notifier<String?> {
     if (!ref.mounted || ref.read(ridingLockoutProvider)) return;
     final states = ref.read(themeStatesProvider);
     final trial = ref.read(themeTrialProvider);
-    if (trial != null && (states[trial.to]?.withdrawn ?? false)) ref.read(themeTrialProvider.notifier).revert('withdrawn');
+    if (trial != null && (states[trial.to]?.takenOff ?? false)) ref.read(themeTrialProvider.notifier).revert('withdrawn');
     final id = ref.read(storedThemeIdProvider);
-    if (!(states[id]?.withdrawn ?? false) || id == classicTheme.id) return;
+    if (!(states[id]?.takenOff ?? false) || id == classicTheme.id) return;
     if (ref.read(themeGuideProvider)?.theme == id) ref.read(themeGuideProvider.notifier).close();
     final tell = _withdraw(id, at: 'stop');
     ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);

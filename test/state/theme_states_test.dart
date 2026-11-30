@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -117,6 +118,44 @@ void main() {
     expect(start([apexBeta], kept: 'apex').read(themeRefusalProvider('apex')), isNull);
     expect(start([apexBeta], beta: true).read(themeRefusalProvider('apex')), isNull);
     expect(start([apexWithdrawn], beta: true).read(themeRefusalProvider('apex')), 'withdrawn');
+  });
+
+  group('a theme for a newer OpenDash', () {
+    const apexNewer = {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001, 'message': 'Apex needs a newer OpenDash.'};
+    tearDown(() => BuildInfo.number = null);
+
+    test('is refused on an older build, even to the rider on it, and taken off', () {
+      BuildInfo.number = 40000;
+      final c = start([apexNewer], beta: true);
+      expect(c.read(themeStatesProvider)['apex'],
+          const ThemeState(forNewer: true, message: 'Apex needs a newer OpenDash.'));
+      expect(c.read(themeStatesProvider)['apex']!.takenOff, isTrue);
+      expect(c.read(themeRefusalProvider('apex')), 'build');
+      expect(selectable(c), ['classic']);
+      final kept = start([apexNewer], kept: 'apex');
+      expect(kept.read(themeRefusalProvider('apex')), 'build');
+      expect(selectable(kept), ['classic']);
+    });
+
+    test('is offered from that build on', () {
+      BuildInfo.number = 40001;
+      final c = start([apexNewer]);
+      expect(c.read(themeStatesProvider)['apex']!.takenOff, isFalse);
+      expect(c.read(themeRefusalProvider('apex')), isNull);
+      expect(selectable(c), ['classic', 'apex']);
+    });
+
+    test('is not judged while the build is not known', () {
+      BuildInfo.number = null;
+      final c = start([apexNewer]);
+      expect(c.read(themeStatesProvider)['apex']!.forNewer, isFalse);
+      expect(selectable(c), ['classic', 'apex']);
+    });
+
+    test('never Classic', () {
+      BuildInfo.number = 40000;
+      expect(selectable(start([{'id': 'classic', 'name': 'Classic', 'minOpenDash': 99999}])), contains('classic'));
+    });
   });
 
   test("the states follow the catalogue in use: the bundled copy's until a fetched one is kept", () {

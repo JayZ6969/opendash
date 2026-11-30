@@ -9,6 +9,7 @@ import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -171,6 +172,54 @@ void main() {
     expect(ThemeChoice.load().theme, 'classic');
     expect(c.read(themeOfferProvider), 'apex');
     expect(find.byKey(const ValueKey('theme-offer-card')), findsOneWidget);
+  });
+
+  group('a theme for a newer OpenDash than this one is taken off', () {
+    tearDown(() => BuildInfo.number = null);
+
+    testWidgets('at a stop, with its dialog', (tester) async {
+      BuildInfo.number = 40000;
+      keptApex();
+      final c = await boot(tester);
+      await ride(tester, c);
+      c.read(_themes.notifier).set([
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001, 'message': 'Apex needs OpenDash 0.5.'},
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(activeSkinProvider).id, 'apex', reason: 'never mid-ride');
+      await stop(tester, c);
+      expect(c.read(activeSkinProvider).id, 'classic');
+      expect(ThemeChoice.load().theme, 'classic');
+      expect(find.text('Apex was taken off'), findsOneWidget);
+      expect(find.text('Apex needs OpenDash 0.5.'), findsOneWidget);
+    });
+
+    testWidgets('not while the build is not known', (tester) async {
+      BuildInfo.number = null;
+      keptApex();
+      final c = await boot(tester);
+      c.read(_themes.notifier).set([
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(activeSkinProvider).id, 'apex');
+      expect(card, findsNothing);
+    });
+
+    test('at boot', () {
+      BuildInfo.number = 40000;
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      final bundled = jsonEncode({
+        ...doc,
+        'themes': [
+          {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+        ],
+      });
+      keptApex();
+      ThemeWithdrawal.atBoot(bundledJson: bundled);
+      expect(ThemeChoice.load().theme, 'classic');
+      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), contains('apex'));
+    });
   });
 
   testWidgets('Classic is never switched', (tester) async {
