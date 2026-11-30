@@ -50,14 +50,16 @@ void main() {
     String installedVersion,
     Map<String, Object?> holds,
     List<String> releases,
-    void Function(FakeAsync async, ProviderContainer c, MockPlatformService platform, CatalogApp browser) body,
-  ) {
+    void Function(FakeAsync async, ProviderContainer c, MockPlatformService platform, CatalogApp browser) body, {
+    void Function(MockPlatformService platform)? before,
+  }) {
     fakeAsync((async) {
       final browser = appCatalog.firstWhere((a) => a.id == 'browser');
       final platform = MockPlatformService()
         ..setInstalled(pkg)
         ..installedInfos[pkg] = ApkInfo(package: pkg, versionCode: 1, versionName: installedVersion, signer: browser.signer);
       platform.releaseLists[browser.releaseUrl] = [for (final v in releases) r(v)];
+      before?.call(platform);
       final c = ProviderContainer(overrides: [
         platformServiceProvider.overrideWithValue(platform),
         catalogPublicKeyProvider.overrideWithValue(''),
@@ -151,8 +153,79 @@ void main() {
     });
   });
 
+  group('the installed tag', () {
+    // Android Auto's `4.10-beta2` installs as 4.1.0-beta2: the tag it came
+    // from is what skipVersions names.
+    test('a skipped tag holds the version it installed as', () {
+      PrefsService.setString('${PrefsKeys.appInstalledTag}.browser', '4.10-beta2');
+      apps('4.1.0-beta2', {'skipVersions': ['4.10-beta2']}, ['4.10-beta2', '4.0.0'], (async, c, platform, browser) {
+        refresh(async, c);
+        final apps = c.read(appManagerProvider.notifier);
+        expect(apps.heldVersion('browser'), '4.1.0-beta2');
+        expect(apps.rollbackVersion('browser'), '4.0.0');
+      });
+    });
+
+    test('a name that is held, installed from the offered tag, is the good one after all', () {
+      PrefsService.setString('${PrefsKeys.appInstalledTag}.browser', '5.307.0');
+      apps('5.306.0', skip306, ['5.307.0', '5.306.0'], (async, c, platform, browser) {
+        refresh(async, c);
+        final apps = c.read(appManagerProvider.notifier);
+        expect(apps.heldVersion('browser'), isNull);
+        expect(c.read(appManagerProvider)['browser'], AppStatus.installed, reason: 'not an update to itself');
+        refresh(async, c);
+        expect(apps.heldVersion('browser'), isNull, reason: 'not found bad again at the next refresh');
+      });
+    });
+  });
+
+  group('asking GitHub', () {
+    int asked(MockPlatformService platform, CatalogApp browser) => platform.releasesAsked.where((u) => u == browser.releaseUrl).length;
+
+    test('an answer with nothing offered is a fixed version not out yet, and is not asked again within half an hour', () {
+      apps('5.306.0', skip306, ['5.306.0'], (async, c, platform, browser) {
+        refresh(async, c);
+        expect(c.read(appManagerProvider.notifier).noFixYet('browser'), isTrue);
+        final n = asked(platform, browser);
+        refresh(async, c);
+        refresh(async, c);
+        expect(asked(platform, browser), n);
+      });
+    });
+
+    test('no answer is not "no fix": nothing is claimed, and it is asked again after five minutes, not at every refresh', () {
+      apps(before: (p) => p.releasesUnreachable = true, '5.306.0', skip306, back, (async, c, platform, browser) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        refresh(async, c);
+        final apps = c.read(appManagerProvider.notifier);
+        expect(apps.noFixYet('browser'), isFalse);
+        expect(apps.rollbackVersion('browser'), isNull);
+        final n = asked(platform, browser);
+        refresh(async, c);
+        expect(asked(platform, browser), n);
+        platform.releasesUnreachable = false;
+        async.elapse(AppManagerNotifier.retryCheckAfter);
+        refresh(async, c);
+        expect(apps.rollbackVersion('browser'), '5.305.0');
+      });
+    });
+
+    test('refreshes in a row look up once', () {
+      apps('5.306.0', skip306, ['5.306.0'], (async, c, platform, browser) {
+        final before = asked(platform, browser);
+        final apps = c.read(appManagerProvider.notifier);
+        apps.refresh();
+        apps.refresh();
+        apps.refresh();
+        async.elapse(const Duration(seconds: 1));
+        expect(asked(platform, browser) - before, lessThanOrEqualTo(2), reason: 'one look back and one update check, not one per refresh');
+      });
+    });
+  });
+
   group('going back', () {
-    test('uninstalls, waits for it to be gone, then installs the offered release; the remembered entry stays', () {
+    test('downloads and checks first, then uninstalls, then installs that file; the remembered entry stays', () {
       apps('5.306.0', skip306, back, (async, c, platform, browser) {
         refresh(async, c);
         final entry = PrefsService.getString('${PrefsKeys.appEntry}.browser', '');
@@ -160,38 +233,88 @@ void main() {
         final apps = c.read(appManagerProvider.notifier);
         apps.rollback(browser);
         async.elapse(const Duration(milliseconds: 100));
+        expect(platform.uninstallRequests, isEmpty, reason: 'not before the way back is in hand');
+        async.elapse(const Duration(seconds: 1));
+        expect(platform.downloadedVersions, ['5.305.0']);
         expect(platform.uninstallRequests, [pkg]);
-        expect(platform.downloads, 0, reason: 'not before the old version is gone');
+        expect(apps.rollbackPending('browser'), isTrue);
         async.elapse(const Duration(milliseconds: 400));
         apps.onResume();
         async.elapse(const Duration(seconds: 5));
         expect(platform.isInstalled(pkg), isFalse);
-        expect(platform.downloadedVersions, ['5.305.0']);
+        expect(platform.downloads, 1, reason: 'the file fetched before is installed');
         expect(platform.installs, 1);
         expect(PrefsService.getString('${PrefsKeys.appEntry}.browser', ''), entry);
-        expect(steps().map((s) => s['step']), ['offered', 'confirmed', 'uninstall_opened', 'removed']);
+        expect(steps().map((s) => s['step']), ['offered', 'confirmed', 'downloaded', 'uninstall_opened', 'removed']);
         expect(steps()[1], {'id': 'browser', 'from': '5.306.0', 'to': '5.305.0', 'step': 'confirmed'});
+        platform.setInstalled(pkg);
+        refresh(async, c);
+        expect(apps.rollbackPending('browser'), isFalse, reason: 'installed again: nothing owed');
       });
     });
 
-    test('the dialog cancelled: the rider is back with the app still there, and nothing else happens', () {
+    test('a download that fails or is refused leaves the app installed and untouched', () {
+      apps('5.306.0', skip306, back, (async, c, platform, browser) {
+        refresh(async, c);
+        platform.signerOverride = 'f' * 64;
+        c.read(appManagerProvider.notifier).rollback(browser);
+        async.elapse(const Duration(seconds: 5));
+        expect(platform.uninstallRequests, isEmpty);
+        expect(platform.isInstalled(pkg), isTrue);
+        expect(c.read(appManagerProvider)['browser'], AppStatus.installed);
+        expect(steps().last['step'], 'download_failed');
+      });
+    });
+
+    test('a removal slower than the rider: installed when it lands', () {
+      apps('5.306.0', skip306, back, (async, c, platform, browser) {
+        refresh(async, c);
+        platform.uninstallTakes = const Duration(seconds: 20);
+        final apps = c.read(appManagerProvider.notifier);
+        apps.rollback(browser);
+        async.elapse(const Duration(seconds: 2));
+        apps.onResume();
+        async.elapse(const Duration(seconds: 25));
+        expect(platform.installs, 1);
+        expect(steps().last['step'], 'removed');
+      });
+    });
+
+    test('the dialog cancelled: the app stays, nothing is installed, and a later removal elsewhere starts nothing', () {
       apps('5.306.0', skip306, back, (async, c, platform, browser) {
         refresh(async, c);
         platform.uninstallConfirms = false;
         final apps = c.read(appManagerProvider.notifier);
         apps.rollback(browser);
-        async.elapse(const Duration(seconds: 1));
+        async.elapse(const Duration(seconds: 2));
         apps.onResume();
-        async.elapse(const Duration(seconds: 30));
-        expect(platform.downloads, 0);
+        async.elapse(AppManagerNotifier.uninstallWaitFor + const Duration(seconds: 5));
+        expect(platform.installs, 0);
         expect(c.read(appManagerProvider)['browser'], AppStatus.installed);
         expect(apps.heldVersion('browser'), '5.306.0');
         expect(apps.rollbackVersion('browser'), '5.305.0', reason: 'the tile stays as it was');
+        expect(apps.rollbackPending('browser'), isFalse);
         expect(steps().last['step'], 'cancelled');
-        // A later removal elsewhere does not start an install.
         platform.setInstalled(pkg, installed: false);
         async.elapse(const Duration(minutes: 3));
-        expect(platform.downloads, 0);
+        expect(platform.installs, 0);
+      });
+    });
+
+    test('tapped again after a cancel: the kept file is used, not fetched again', () {
+      apps('5.306.0', skip306, back, (async, c, platform, browser) {
+        refresh(async, c);
+        platform.uninstallConfirms = false;
+        final apps = c.read(appManagerProvider.notifier);
+        apps.rollback(browser);
+        async.elapse(AppManagerNotifier.uninstallWaitFor + const Duration(seconds: 5));
+        platform.uninstallConfirms = true;
+        apps.rollback(browser);
+        async.elapse(const Duration(seconds: 1));
+        apps.onResume();
+        async.elapse(const Duration(seconds: 5));
+        expect(platform.downloads, 1);
+        expect(platform.installs, 1);
       });
     });
 
@@ -206,7 +329,7 @@ void main() {
         expect(steps().last['step'], 'timeout');
         platform.setInstalled(pkg, installed: false);
         async.elapse(const Duration(minutes: 1));
-        expect(platform.downloads, 0);
+        expect(platform.installs, 0);
       });
     });
 
@@ -220,7 +343,23 @@ void main() {
         c.read(appManagerProvider.notifier).rollback(browser);
         async.elapse(const Duration(seconds: 5));
         expect(platform.uninstallRequests, isEmpty);
+        expect(platform.downloads, 0);
         expect(steps().map((s) => s['step']), ['offered'], reason: 'refused before anything is confirmed');
+      });
+    });
+
+    test('ridden off during the download: no uninstall dialog on the move', () {
+      apps('5.306.0', skip306, back, (async, c, platform, browser) {
+        refresh(async, c);
+        c.read(appManagerProvider.notifier).rollback(browser);
+        async.elapse(const Duration(milliseconds: 300));
+        c.read(vehicleProvider.notifier)
+          ..setVehicleState(VehicleState.riding)
+          ..setSpeed(20);
+        async.elapse(const Duration(seconds: 5));
+        expect(platform.downloads, 1);
+        expect(platform.uninstallRequests, isEmpty);
+        expect(c.read(appManagerProvider)['browser'], AppStatus.installed);
       });
     });
 
@@ -230,15 +369,16 @@ void main() {
         c.read(appManagerProvider.notifier).rollback(browser);
         async.elapse(const Duration(seconds: 5));
         expect(platform.uninstallRequests, isEmpty);
+        expect(platform.downloads, 0);
       });
     });
 
-    test('removed, then the scooter rides off: the download waits as "ready to install" for a stop', () {
+    test('removed, then the scooter rides off: the file waits as "ready to install" for a stop', () {
       apps('5.306.0', skip306, back, (async, c, platform, browser) {
         refresh(async, c);
         final apps = c.read(appManagerProvider.notifier);
         apps.rollback(browser);
-        async.elapse(const Duration(milliseconds: 500));
+        async.elapse(const Duration(milliseconds: 1500));
         apps.onResume();
         c.read(vehicleProvider.notifier)
           ..setVehicleState(VehicleState.riding)

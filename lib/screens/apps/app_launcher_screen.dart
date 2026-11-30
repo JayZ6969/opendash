@@ -106,6 +106,7 @@ class _BodyState extends ConsumerState<_Body> {
   /// An app on a bad version whose "Go back to …" was tapped, and the
   /// release it would go back to.
   (CatalogApp, String)? _rollbackApp;
+  int? _rollbackSize;
 
   void _closeRollback(String button) {
     uiModalButton('app_rollback', button);
@@ -273,7 +274,11 @@ class _BodyState extends ConsumerState<_Body> {
                     spacing: AppLauncherScreen.gap,
                     runSpacing: AppLauncherScreen.gap,
                     children: [
-                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta)))
+                      for (final app in catalog.where((a) =>
+                          a.section == section &&
+                          // Removed for a way back and not installed again: kept, hidden or not.
+                          (a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta) ||
+                              ref.read(appManagerProvider.notifier).rollbackPending(a.id))))
                         _AppCard(
                           key: ValueKey('app-${app.id}'),
                           app: app,
@@ -307,11 +312,20 @@ class _BodyState extends ConsumerState<_Body> {
                           newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
                           heldVersion: ref.read(appManagerProvider.notifier).heldVersion(app.id),
                           rollbackVersion: ref.read(appManagerProvider.notifier).rollbackVersion(app.id),
+                          noFixYet: ref.read(appManagerProvider.notifier).noFixYet(app.id),
                           onRollback: (version) {
                             uiTap('app-rollback', {'id': app.id});
                             _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () {
                               logModalShow('app_rollback', reason: app.id);
-                              setState(() => _rollbackApp = (app, version));
+                              setState(() {
+                                _rollbackApp = (app, version);
+                                _rollbackSize = null;
+                              });
+                              // The size, as the install confirm says it (and the
+                              // answer the download then reuses).
+                              ref.read(appManagerProvider.notifier).lookup(app).then((r) {
+                                if (mounted && _rollbackApp?.$1 == app) setState(() => _rollbackSize = r?.size);
+                              });
                             });
                           },
                           onRevoked: () {
@@ -416,7 +430,10 @@ class _BodyState extends ConsumerState<_Body> {
                 width: 520,
                 title: 'Go back to $version',
                 titleColor: DashColors.warning,
-                body: 'Going back removes ${app.name} and its data, then installs $version.',
+                body: ('Going back removes ${app.name} and its data, then installs $version.\n'
+                        '${_rollbackSize == null ? '' : 'The download is ${megabytes(_rollbackSize!)}.\n'}'
+                        '${wifi ? '' : 'You are not on Wi-Fi: the download may fail on mobile data.'}')
+                    .trimRight(),
                 primaryLabel: 'Go back',
                 onPrimary: () {
                   _closeRollback('go_back');
@@ -465,6 +482,7 @@ class _AppCard extends ConsumerStatefulWidget {
     this.onRevoked,
     this.heldVersion,
     this.rollbackVersion,
+    this.noFixYet = false,
     this.onRollback,
     this.focused = false,
     this.isNew = false,
@@ -495,6 +513,9 @@ class _AppCard extends ConsumerStatefulWidget {
 
   /// The release a bad version can go back to, when one is offered.
   final String? rollbackVersion;
+
+  /// GitHub has answered for the bad version with nothing to go back to.
+  final bool noFixYet;
   final void Function(String version)? onRollback;
 
   @override
@@ -605,7 +626,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
               Text(
                 app.description,
                 key: ValueKey('app-description-${app.id}'),
-                maxLines: 3,
+                maxLines: held ? 2 : 3,
                 overflow: TextOverflow.ellipsis,
                 style: DashText.caption(18, color: theme.ash),
               ),
@@ -640,22 +661,34 @@ class _AppCardState extends ConsumerState<_AppCard> {
                   overflow: TextOverflow.ellipsis,
                   style: DashText.caption(18, color: DashColors.warning),
                 ),
-              if (held && status == AppStatus.installed)
+              // Said only once GitHub has answered with nothing to offer.
+              if (held && widget.noFixYet && status == AppStatus.installed)
+                Text(
+                  "A fixed version isn't out yet",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(18, color: theme.ash),
+                ),
+              if (goBack != null)
                 SizedBox(
                   height: 36,
-                  child: goBack == null
-                      ? Align(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Text("A fixed version isn't out yet", style: DashText.caption(18, color: theme.ash)),
-                        )
-                      : Align(
-                          alignment: Alignment.centerRight,
                           child: _PillButton(
                             key: ValueKey('app-rollback-${app.id}'),
                             label: 'Go back to $goBack',
+                            padding: 16,
                             onTap: () => widget.onRollback?.call(goBack),
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      _ActionButton(status: status, onLaunch: widget.onLaunch),
+                    ],
+                  ),
                 )
               else
               SizedBox(
@@ -780,8 +813,9 @@ class _ActionButton extends StatelessWidget {
 
 /// A tile's one button.
 class _PillButton extends StatelessWidget {
-  const _PillButton({super.key, required this.label, this.onTap, this.color});
+  const _PillButton({super.key, required this.label, this.onTap, this.color, this.padding = 24});
   final String label;
+  final double padding;
   final VoidCallback? onTap;
   final Color? color;
 
@@ -796,7 +830,7 @@ class _PillButton extends StatelessWidget {
       },
       child: Container(
         height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: EdgeInsets.symmetric(horizontal: padding),
         decoration: BoxDecoration(
           color: DashColors.slate,
           borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button),

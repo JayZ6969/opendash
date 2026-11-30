@@ -140,6 +140,11 @@ abstract final class PrefsKeys {
   /// catalogue drops it.
   static const appEntry = 'appEntry';
 
+  /// `appRollback.<id>`: the release OpenDash removed an app to go back to,
+  /// until it is installed again, so its tile stays (with Install) after a
+  /// restart.
+  static const appRollback = 'appRollback';
+
   /// The build sent from the companion phone app that has been toasted, so a
   /// restart doesn't toast it again.
   static const updateIncomingToasted = 'updateIncomingToasted';

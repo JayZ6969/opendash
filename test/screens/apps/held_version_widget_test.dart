@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
@@ -11,6 +12,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 
@@ -25,7 +27,7 @@ void main() {
   final browser = appCatalog.firstWhere((a) => a.id == 'browser');
 
   final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
-  final heldJson = jsonEncode({
+  final held = jsonEncode({
     ...doc,
     'apps': [
       for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
@@ -33,19 +35,30 @@ void main() {
     ],
   });
 
-  tearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+  var heldJson = held;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+  });
+  tearDown(() {
+    PrefsService.resetForTest();
+    CatalogStore.set(mergeCatalog(bundled, bundled));
+  });
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Release r(String v) => Release(version: v, title: v, prerelease: false, asset: 'duckduckgo-$v-play-release.apk');
+  Release r(String v) => Release(version: v, title: v, prerelease: false, asset: 'duckduckgo-$v-play-release.apk', size: 21000000);
 
-  Future<void> openApps(WidgetTester tester, {required List<String> releases, String installed = '5.306.0'}) async {
+  Future<void> openApps(WidgetTester tester,
+      {required List<String> releases, String installed = '5.306.0', bool present = true, bool unreachable = false}) async {
     CatalogStore.set(mergeCatalog(parseCatalog(heldJson)!, bundled));
     platform = MockPlatformService()
-      ..setInstalled(browser.package)
+      ..setInstalled(browser.package, installed: present)
+      ..releasesUnreachable = unreachable
       ..installedInfos[browser.package] =
           ApkInfo(package: browser.package, versionCode: 1, versionName: installed, signer: browser.signer)
       ..releaseLists[browser.releaseUrl] = [for (final v in releases) r(v)];
@@ -73,8 +86,11 @@ void main() {
 
   testWidgets('a bad version with a release to go back to: warned, and Go back after a confirm', (tester) async {
     await openApps(tester, releases: ['5.306.0', '5.305.0']);
+    container.read(vehicleProvider.notifier).setWifi(false);
+    await settle(tester);
     expect(onTile('This version has problems'), findsOneWidget);
     expect(onTile('Go back to 5.305.0'), findsOneWidget);
+    expect(onTile('Launch'), findsOneWidget, reason: 'the way back replaces Update, not Launch');
     expect(onTile('Update'), findsNothing);
     expect(onTile("A fixed version isn't out yet"), findsNothing);
 
@@ -82,13 +98,20 @@ void main() {
     await settle(tester);
     final dialog = k('rollback-dialog');
     expect(dialog, findsOneWidget);
-    expect(find.descendant(of: dialog, matching: find.text('Going back removes Browser and its data, then installs 5.305.0.')),
-        findsOneWidget);
+    for (final line in [
+      'Going back removes Browser and its data, then installs 5.305.0.',
+      'The download is 21 MB.',
+      'You are not on Wi-Fi: the download may fail on mobile data.',
+    ]) {
+      expect(find.descendant(of: dialog, matching: find.textContaining(line)), findsOneWidget, reason: line);
+    }
     expect(platform.uninstallRequests, isEmpty, reason: 'not before the rider says so');
 
     await tester.tap(find.descendant(of: dialog, matching: find.text('Go back')));
     await settle(tester);
     expect(dialog, findsNothing);
+    expect(platform.uninstallRequests, isEmpty, reason: 'the way back is downloaded first');
+    await tester.pump(const Duration(seconds: 2));
     expect(platform.uninstallRequests, [browser.package]);
     await tester.pump(const Duration(seconds: 3));
   });
@@ -110,6 +133,44 @@ void main() {
     expect(onTile("A fixed version isn't out yet"), findsOneWidget);
     expect(k('app-rollback-browser'), findsNothing);
     expect(find.descendant(of: k('app-browser'), matching: find.textContaining('Go back')), findsNothing);
+  });
+
+  testWidgets('GitHub not answering: the warning, no claim about a fix, and Launch', (tester) async {
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], unreachable: true);
+    expect(onTile('This version has problems'), findsOneWidget);
+    expect(onTile("A fixed version isn't out yet"), findsNothing);
+    expect(k('app-rollback-browser'), findsNothing);
+    expect(onTile('Launch'), findsOneWidget);
+  });
+
+  // A hidden app removed for the way back, OpenDash restarted before it was
+  // installed again: its tile stays, with Install.
+  testWidgets('removed for a way back and not yet installed again: the tile stays, even for a hidden app', (tester) async {
+    final hidden = jsonEncode({
+      ...doc,
+      'apps': [
+        for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
+          e['id'] == 'browser' ? {...e, 'skipVersions': ['5.306.0'], 'hidden': true} : e,
+      ],
+    });
+    heldJson = hidden;
+    addTearDown(() => heldJson = held);
+    PrefsService.setString('${PrefsKeys.appRollback}.browser', '5.305.0');
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], present: false);
+    expect(k('app-browser'), findsOneWidget);
+    expect(onTile('Install'), findsOneWidget);
+  });
+
+  testWidgets('a hidden app not installed, with nothing owed: no tile', (tester) async {
+    heldJson = jsonEncode({
+      ...doc,
+      'apps': [
+        for (final e in (doc['apps']! as List).cast<Map<String, Object?>>()) e['id'] == 'browser' ? {...e, 'hidden': true} : e,
+      ],
+    });
+    addTearDown(() => heldJson = held);
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], present: false);
+    expect(k('app-browser'), findsNothing);
   });
 
   testWidgets('a version that is not held: an ordinary tile', (tester) async {
