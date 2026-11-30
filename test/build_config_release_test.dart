@@ -216,22 +216,53 @@ void main() {
     });
 
     // The app list's signing key reaches one job only: the one in the gated
-    // environment, which a pull request never runs.
-    test('the app list is signed only in the gated environment, never for a pull request', () {
+    // environment, which a pull request never runs, and which has no Pages
+    // or OIDC rights. The deploy job has those and never sees the key.
+    test('the app list is signed only in the gated environment, and deployed by a job without the key', () {
       final c = code(catalog);
-      final publish = c.substring(c.indexOf('\n  publish:'));
-      final check = c.substring(c.indexOf('\n  check:'), c.indexOf('\n  publish:'));
-      expect(publish, contains('environment: catalog'));
-      expect(publish, contains('needs: check'));
-      expect(publish, contains("github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"));
+      String job(String name) {
+        final start = c.indexOf('\n  $name:\n');
+        expect(start, isNonNegative, reason: name);
+        final next = RegExp(r'\n  [a-z-]+:\n').allMatches(c).map((m) => m.start).where((i) => i > start).firstOrNull;
+        return c.substring(start, next ?? c.length);
+      }
+
+      final check = job('check'), sign = job('sign'), deploy = job('deploy');
+      const onMainOnly = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
+      // Workflow level: read-only, and no concurrency group a pull request
+      // would share with a publish waiting for approval.
+      final top = c.substring(0, c.indexOf('\njobs:'));
+      expect(top, contains('permissions:\n  contents: read'));
+      expect(top, isNot(contains('concurrency:')));
+
       expect(check, isNot(contains('secrets.')));
       expect(check, isNot(contains('environment:')));
+      expect(check, isNot(contains('concurrency:')));
+
+      expect(sign, contains('needs: check'));
+      expect(sign, contains(onMainOnly));
+      expect(sign, contains('environment: catalog'));
+      expect(sign, contains('permissions:\n      contents: read\n'));
+      expect(sign, isNot(contains('pages: write')));
+      expect(sign, isNot(contains('id-token')));
+      expect(sign, contains('group: catalog-publish'));
+      // Checked before upload, against the key OpenDash carries.
+      expect(sign.indexOf('pkeyutl -verify'), lessThan(sign.indexOf('upload-pages-artifact')));
+      expect(sign, contains("'CATALOG_PUBLIC_KEY'"));
+      expect(sign, contains('rm -f "\$RUNNER_TEMP/catalog-key.pem"'));
+      expect(sign, isNot(contains('deploy-pages')));
+
+      expect(deploy, contains('needs: sign'));
+      expect(deploy, contains(onMainOnly));
+      expect(deploy, contains('name: github-pages'));
+      expect(deploy, contains('permissions:\n      pages: write\n      id-token: write\n'));
+      expect(deploy, contains('group: catalog-publish'));
+      expect(deploy, contains('actions/deploy-pages@'));
+      expect(deploy, isNot(contains('secrets.')));
+      expect(deploy, isNot(contains('actions/checkout')));
+
       expect(RegExp(r'secrets\.(\w+)').allMatches(c).map((m) => m.group(1)).toSet(), {'CATALOG_SIGNING_KEY'});
       expect(c, isNot(contains('contents: write')));
-      // Checked before upload against the key OpenDash carries.
-      expect(c.indexOf('pkeyutl -verify'), lessThan(c.indexOf('upload-pages-artifact')));
-      expect(c, contains("'CATALOG_PUBLIC_KEY'"));
-      expect(c, contains('rm -f "\$RUNNER_TEMP/catalog-key.pem"'));
     });
 
     test('the Flutter version in every workflow is one version', () {

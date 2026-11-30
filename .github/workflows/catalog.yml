@@ -14,6 +14,9 @@
 #     reviewer's approval and allow only main;
 #   - a pull request runs the checks only, never the signing job, and with no
 #     secret;
+#   - signing and deploying are two jobs: "sign" holds the key and has no
+#     Pages or OIDC rights; "deploy" runs in the github-pages environment
+#     with those rights and never sees the key;
 #   - every action is pinned to a commit, not a tag that can be moved;
 #   - the signature is checked before upload, against the key OpenDash
 #     carries, so a wrong secret cannot publish a file no dashboard accepts.
@@ -36,10 +39,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: catalog
-  cancel-in-progress: false
 
 jobs:
   check:
@@ -87,22 +86,30 @@ jobs:
               ;;
           esac
 
-  publish:
+  # One publish at a time, oldest first, so an older list can never land
+  # after a newer one. Only the publishing jobs share the group: a pull
+  # request's check is never held up by, and never cancels, a publish
+  # waiting for approval.
+  sign:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: check
     if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     environment: catalog
+    concurrency:
+      group: catalog-publish
+      cancel-in-progress: false
     permissions:
       contents: read
-      pages: write
-      id-token: write
+    outputs:
+      issued: ${{ steps.sign.outputs.issued }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Sign
+        id: sign
         env:
           CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
         run: |
@@ -118,6 +125,7 @@ jobs:
           openssl pkeyutl -sign -inkey "$KEY" -rawin -in catalog/apps.json | base64 -w0 > _site/catalog/v1/apps.json.sig
           openssl pkey -in "$KEY" -pubout -out "$RUNNER_TEMP/catalog-pub.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/catalog-pub.pem" -outform DER | tail -c 32 | base64 -w0 > "$RUNNER_TEMP/catalog-pub.b64"
+          echo "issued=$(jq -er '.issued' catalog/apps.json)" >> "$GITHUB_OUTPUT"
 
       - name: Remove the signing key
         if: always()
@@ -139,10 +147,26 @@ jobs:
           fi
           echo "Signed with $SIGNED_WITH, the key OpenDash carries."
 
+      # The signed pair, as the Pages artifact the deploy job publishes.
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: sign
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: catalog-publish
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    steps:
       - name: Deploy
         id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -150,5 +174,6 @@ jobs:
       - name: Summary
         env:
           PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          ISSUED: ${{ needs.sign.outputs.issued }}
         run: |
-          echo "Published issued $(jq -r '.issued' catalog/apps.json) at ${PAGE_URL}catalog/v1/apps.json" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published issued $ISSUED at ${PAGE_URL}catalog/v1/apps.json" >> "$GITHUB_STEP_SUMMARY"
