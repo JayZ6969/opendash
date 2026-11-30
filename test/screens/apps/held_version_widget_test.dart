@@ -89,7 +89,9 @@ void main() {
     container.read(vehicleProvider.notifier).setWifi(false);
     await settle(tester);
     expect(onTile('This version has problems'), findsOneWidget);
-    expect(onTile('Go back to 5.305.0'), findsOneWidget);
+    // One word on the tile, which is narrow; the version is in the confirm.
+    expect(find.descendant(of: k('app-rollback-browser'), matching: find.text('Go back')), findsOneWidget);
+    expect(find.descendant(of: k('app-browser'), matching: find.textContaining('5.305.0')), findsNothing);
     expect(onTile('Launch'), findsOneWidget, reason: 'the way back replaces Update, not Launch');
     expect(onTile('Update'), findsNothing);
     expect(onTile("A fixed version isn't out yet"), findsNothing);
@@ -98,6 +100,7 @@ void main() {
     await settle(tester);
     final dialog = k('rollback-dialog');
     expect(dialog, findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('Go back to 5.305.0')), findsOneWidget);
     for (final line in [
       'Going back removes Browser and its data, then installs 5.305.0.',
       'The download is 21 MB.',
@@ -124,7 +127,7 @@ void main() {
     await settle(tester);
     expect(k('rollback-dialog'), findsNothing);
     expect(platform.uninstallRequests, isEmpty);
-    expect(onTile('Go back to 5.305.0'), findsOneWidget);
+    expect(k('app-rollback-browser'), findsOneWidget);
   });
 
   testWidgets('no release to go back to: warned, a fixed one is not out yet, and no button', (tester) async {
@@ -159,6 +162,38 @@ void main() {
     await openApps(tester, releases: ['5.306.0', '5.305.0'], present: false);
     expect(k('app-browser'), findsOneWidget);
     expect(onTile('Install'), findsOneWidget);
+  });
+
+  // Something owed for an entry since revoked, or dropped from the
+  // catalogue (kept only as remembered), keeps no tile, and is let go.
+  testWidgets('owed a way back, then revoked: no tile, and the debt is dropped', (tester) async {
+    heldJson = jsonEncode({
+      ...doc,
+      'apps': [
+        for (final e in (doc['apps']! as List).cast<Map<String, Object?>>()) e['id'] == 'browser' ? {...e, 'revoked': true} : e,
+      ],
+    });
+    addTearDown(() => heldJson = held);
+    PrefsService.setString('${PrefsKeys.appRollback}.browser', '5.305.0');
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], present: false);
+    expect(k('app-browser'), findsNothing);
+    expect(PrefsService.has('${PrefsKeys.appRollback}.browser'), isFalse);
+  });
+
+  testWidgets('owed a way back, then dropped from the catalogue: no tile from the remembered entry, and the debt is dropped',
+      (tester) async {
+    heldJson = jsonEncode({
+      ...doc,
+      'apps': [
+        for (final e in (doc['apps']! as List).cast<Map<String, Object?>>()) if (e['id'] != 'browser') e,
+      ],
+    });
+    addTearDown(() => heldJson = held);
+    PrefsService.setString('${PrefsKeys.appEntry}.browser', jsonEncode(browser.toJson()));
+    PrefsService.setString('${PrefsKeys.appRollback}.browser', '5.305.0');
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], present: false);
+    expect(k('app-browser'), findsNothing);
+    expect(PrefsService.has('${PrefsKeys.appRollback}.browser'), isFalse);
   });
 
   testWidgets('a hidden app not installed, with nothing owed: no tile', (tester) async {

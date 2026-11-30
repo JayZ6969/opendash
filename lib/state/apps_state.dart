@@ -226,7 +226,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (installed) _remember(app);
       // Back on a version, or still on the old one with no way back in
       // hand: nothing is owed for an earlier uninstall.
-      if (installed && !_armed.containsKey(app.id)) _clearPendingRollback(app.id);
+      if ((installed && !_armed.containsKey(app.id)) || !_owedFor(app.id)) _clearPendingRollback(app.id);
       // Only an entry that holds versions costs the question. The tag it
       // was installed from counts too: Android Auto's `4.10-beta2` installs
       // as 4.1.0-beta2.
@@ -266,6 +266,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         updated[key] = value;
       }
     }
+    _noteSeen([for (final MapEntry(:key, :value) in updated.entries) if (value == AppStatus.installed && _entry(key)?.downloadable == true) key]);
     _held
       ..clear()
       ..addAll(held);
@@ -389,9 +390,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// An uninstall OpenDash asked for that has not been followed by an
   /// install yet, kept across a restart: the app keeps its tile (a hidden
   /// one would lose it) and can be installed from there.
-  bool rollbackPending(String id) => PrefsService.has('${PrefsKeys.appRollback}.$id');
+  /// Not for an entry since revoked or dropped from the catalogue (kept only
+  /// as remembered): that debt is let go at the next refresh.
+  bool rollbackPending(String id) => PrefsService.has('${PrefsKeys.appRollback}.$id') && _owedFor(id);
+  bool _owedFor(String id) => !revokedNow(id) && _entry(id) != null && ref.read(catalogProvider.notifier).lists(id);
   void _clearPendingRollback(String id) {
-    if (rollbackPending(id)) PrefsService.remove('${PrefsKeys.appRollback}.$id');
+    if (PrefsService.has('${PrefsKeys.appRollback}.$id')) PrefsService.remove('${PrefsKeys.appRollback}.$id');
   }
 
   /// Takes [app] back from a bad version to [rollbackVersion]. The release
@@ -463,10 +467,25 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _held.remove(app.id);
     _rollbackTo.remove(app.id);
     _newer.remove(app.id);
+    // Whatever is installed next is looked at afresh.
+    _lookedBackAt.remove(app.id);
     _downloaded[app.id] = file.path;
     // The entry as it is now; the one remembered for it (`appEntry`) stays
     // for a catalogue that has since dropped it.
-    await _installFrom(_entry(app.id) ?? app, file.path, auto: true);
+    final handed = await _installFrom(_entry(app.id) ?? app, file.path, auto: true);
+    // Refused or failed (not merely waiting for a stop): the older file is
+    // for nothing else.
+    if (ref.mounted && !handed && state[app.id] != AppStatus.ready) _downloaded.remove(app.id);
+  }
+
+  /// An app the rider has is not news when it is gone for a moment (going
+  /// back from a bad version removes it): it joins `apps.seen`. Only once
+  /// that record exists; the first run writes it itself.
+  void _noteSeen(List<String> installed) {
+    if (!PrefsService.has(PrefsKeys.appsSeen)) return;
+    final seen = PrefsService.getString(PrefsKeys.appsSeen, '').split(',').where((id) => id.isNotEmpty).toSet();
+    if (seen.containsAll(installed)) return;
+    PrefsService.setString(PrefsKeys.appsSeen, (seen..addAll(installed)).join(','));
   }
 
   /// Keeps [app]'s entry as last seen installed, for the catalogue to fall

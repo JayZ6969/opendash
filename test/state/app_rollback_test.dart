@@ -52,10 +52,11 @@ void main() {
     List<String> releases,
     void Function(FakeAsync async, ProviderContainer c, MockPlatformService platform, CatalogApp browser) body, {
     void Function(MockPlatformService platform)? before,
+    MockPlatformService? using,
   }) {
     fakeAsync((async) {
       final browser = appCatalog.firstWhere((a) => a.id == 'browser');
-      final platform = MockPlatformService()
+      final platform = (using ?? MockPlatformService())
         ..setInstalled(pkg)
         ..installedInfos[pkg] = ApkInfo(package: pkg, versionCode: 1, versionName: installedVersion, signer: browser.signer);
       platform.releaseLists[browser.releaseUrl] = [for (final v in releases) r(v)];
@@ -318,6 +319,34 @@ void main() {
       });
     });
 
+    // Android read the app as gone when it was not, and its installer then
+    // refused the older release: the way back is offered again at once, and
+    // the file is not kept for anything else.
+    test('an install after "removed" that fails: Go back returns at the next refresh, with a fresh download', () {
+      final platform = _Misread();
+      apps(using: platform, '5.306.0', skip306, back, (async, c, platform, browser) {
+        refresh(async, c);
+        platform.uninstallConfirms = false;
+        final apps = c.read(appManagerProvider.notifier);
+        apps.rollback(browser);
+        async.elapse(const Duration(milliseconds: 1200));
+        expect(platform.uninstallRequests, [pkg]);
+        apps.onResume();
+        async.elapse(const Duration(milliseconds: 100));
+        (platform as _Misread).misreads = 1;
+        async.elapse(const Duration(seconds: 3));
+        expect(steps().last['step'], 'removed');
+        expect(platform.installs, 1);
+        refresh(async, c);
+        expect(apps.heldVersion('browser'), '5.306.0');
+        expect(apps.rollbackVersion('browser'), '5.305.0');
+        expect(c.read(appManagerProvider)['browser'], AppStatus.installed);
+        apps.rollback(browser);
+        async.elapse(const Duration(seconds: 2));
+        expect(platform.downloads, 2, reason: 'the refused file is not used again');
+      });
+    });
+
     test('a dialog that never answers is given up on', () {
       apps('5.306.0', skip306, back, (async, c, platform, browser) {
         refresh(async, c);
@@ -390,4 +419,25 @@ void main() {
       });
     });
   });
+}
+
+/// Reads the app as gone [misreads] times while it is there, and has the
+/// installer refuse what it is given.
+class _Misread extends MockPlatformService {
+  int misreads = 0;
+
+  @override
+  bool isInstalled(String packageName) {
+    if (misreads > 0 && super.isInstalled(packageName)) {
+      misreads--;
+      return false;
+    }
+    return super.isInstalled(packageName);
+  }
+
+  @override
+  Future<bool> installApk(String filePath) async {
+    installs++;
+    return false;
+  }
 }

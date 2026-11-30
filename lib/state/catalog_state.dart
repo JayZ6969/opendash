@@ -157,6 +157,7 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     });
     final bundledJson = ref.read(bundledCatalogProvider);
     _bundled = parseCatalog(bundledJson)!;
+    _listed = {for (final e in _bundled.apps) e['id']! as String};
     _bootThemes = bootCatalogThemes(bundledJson: bundledJson);
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     ref.listen(vehicleProvider.select((v) => v.wifiConnected), (was, now) {
@@ -194,9 +195,15 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     }
   }
 
+  /// Whether [id] is an entry of the catalogue in use as written: not one
+  /// kept only because a rider has it, or put back because the code needs it.
+  bool lists(String id) => _listed.contains(id);
+  Set<String> _listed = const {};
+
   void _use(CatalogDoc? doc) {
     _bootThemes = null;
     _held = doc;
+    _listed = {for (final e in (doc ?? _bundled).apps) e['id']! as String};
     CatalogStore.set(mergeCatalog(doc ?? _bundled, _bundled, remembered: rememberedApps()));
     state = CatalogStore.apps;
   }

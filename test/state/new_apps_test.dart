@@ -82,4 +82,30 @@ void main() {
     expect(c.read(appManagerProvider)['weather']?.present, isTrue);
     expect(c.read(newAppsProvider), isEmpty);
   });
+
+  // Going back from a bad version removes the app for a moment: it was the
+  // rider's all along, not news.
+  test('an app seen installed is not new once it is removed', () async {
+    final c = await start([_app('maps'), _app('weather')], prefs: {PrefsKeys.appsSeen: 'maps'});
+    platform.setInstalled(_app('weather').package);
+    await c.read(appManagerProvider.notifier).refresh();
+    platform.setInstalled(_app('weather').package, installed: false);
+    await c.read(appManagerProvider.notifier).refresh();
+    expect(c.read(appManagerProvider)['weather'], AppStatus.notInstalled);
+    expect(c.read(newAppsProvider), isEmpty);
+    expect(PrefsService.getString(PrefsKeys.appsSeen, '').split(','), unorderedEquals(['maps', 'weather']));
+  });
+
+  test('before anything was recorded, an installed app does not start the record', () async {
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+    final platform = MockPlatformService()..setInstalled(_app('weather').package);
+    final c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(platform),
+      catalogProvider.overrideWith(() => _Catalog([_app('maps'), _app('weather')])),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(appManagerProvider.notifier).refresh();
+    expect(PrefsService.has(PrefsKeys.appsSeen), isFalse, reason: 'the first run records everything on offer itself');
+  });
 }

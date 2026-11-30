@@ -103,7 +103,7 @@ class _BodyState extends ConsumerState<_Body> {
     setState(() => _revokedApp = null);
   }
 
-  /// An app on a bad version whose "Go back to …" was tapped, and the
+  /// An app on a bad version whose "Go back" was tapped, and the
   /// release it would go back to.
   (CatalogApp, String)? _rollbackApp;
   int? _rollbackSize;
@@ -679,8 +679,8 @@ class _AppCardState extends ConsumerState<_AppCard> {
                           alignment: Alignment.centerLeft,
                           child: _PillButton(
                             key: ValueKey('app-rollback-${app.id}'),
-                            label: 'Go back to $goBack',
-                            padding: 16,
+                            // The version is in the confirm: the tile is too narrow for it.
+                            label: 'Go back',
                             onTap: () => widget.onRollback?.call(goBack),
                           ),
                         ),
@@ -813,9 +813,8 @@ class _ActionButton extends StatelessWidget {
 
 /// A tile's one button.
 class _PillButton extends StatelessWidget {
-  const _PillButton({super.key, required this.label, this.onTap, this.color, this.padding = 24});
+  const _PillButton({super.key, required this.label, this.onTap, this.color});
   final String label;
-  final double padding;
   final VoidCallback? onTap;
   final Color? color;
 
@@ -830,7 +829,7 @@ class _PillButton extends StatelessWidget {
       },
       child: Container(
         height: 36,
-        padding: EdgeInsets.symmetric(horizontal: padding),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           color: DashColors.slate,
           borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button),
