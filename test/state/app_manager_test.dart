@@ -969,6 +969,27 @@ void main() {
         });
       });
 
+      test('a revoked app is never opened: its Apps tile is shown instead', () {
+        final revoked = CatalogApp.fromJson({...weather.toJson(), 'revoked': true});
+        fakeAsync((async) {
+          setUp_();
+          mockPlatform.setInstalled(weather.package);
+          c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          CatalogStore.set([for (final a in appCatalog.where((a) => a.downloadable)) a.id == 'weather' ? revoked : a]);
+          // An older copy of the entry, as the island or a way back holds it.
+          c.read(appManagerProvider.notifier).launch(weather);
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.launched, isEmpty);
+          expect(c.read(mockAppProvider), isNull);
+          expect(c.read(outsideAppProvider), isNull);
+          expect((AnalyticsLogger.instance.recent('apps', 'refused').single['data']! as Map), {'id': 'weather', 'reason': 'revoked'});
+          expect(c.read(appLauncherOpenProvider), isTrue);
+          expect(c.read(appsFocusProvider), 'weather');
+        });
+      });
+
       test('a revoked app is not updated, even with an update found before', () {
         fakeAsync((async) {
           setUp_();

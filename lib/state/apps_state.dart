@@ -149,6 +149,10 @@ final appManagerProvider =
 /// screen behind the app. Not Android's own screens or the stock dashboard.
 bool islandSwitchable(CatalogApp app) => app.downloadable && !app.passcode;
 
+/// Withdrawn in the catalogue as it is now, whatever an older copy of the
+/// entry in hand says. OpenDash opens, installs and updates none of these.
+bool revokedNow(String id) => appCatalog.any((a) => a.id == id && a.revoked);
+
 class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   static const recentKept = 6;
   List<String>? _recent;
@@ -232,7 +236,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       // been withdrawn since.
       if (value == AppStatus.updateAvailable &&
           updated[key] == AppStatus.installed &&
-          !_revoked(key)) {
+          !revokedNow(key)) {
         updated[key] = value;
       }
     }
@@ -250,13 +254,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (PrefsService.getString(key, '') != json) PrefsService.setString(key, json);
   }
 
-  /// Withdrawn in the catalogue as it is now, whatever an older copy of
-  /// the entry in hand says.
-  static bool _revoked(String id) => appCatalog.any((a) => a.id == id && a.revoked);
-
-  /// Logs and refuses an install or update of a withdrawn app.
+  /// Logs and refuses opening, installing or updating a withdrawn app.
   bool _refuseRevoked(CatalogApp app) {
-    if (!app.revoked && !_revoked(app.id)) return false;
+    if (!app.revoked && !revokedNow(app.id)) return false;
     logEvent('apps', 'refused', {'id': app.id, 'reason': 'revoked'});
     return true;
   }
@@ -1172,6 +1172,19 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> launch(CatalogApp app) async {
     if (app.comingSoon) {
       ref.read(toastProvider.notifier).show('Coming soon');
+      return;
+    }
+    // Whatever asked (the shortcut key, the island, a way back), a withdrawn
+    // app is not opened: its tile on Apps says why and how to remove it.
+    if (_refuseRevoked(app)) {
+      if (!refuseUnlessStopped(
+        ref,
+        ref.read(vehicleProvider),
+        'app_revoked',
+        '${app.name} is no longer safe to keep. Remove it from Apps when stopped',
+      )) {
+        ref.read(appLauncherOpenProvider.notifier).open(focus: app.id);
+      }
       return;
     }
     // Known before the tap where it can be: a launch that cannot work is

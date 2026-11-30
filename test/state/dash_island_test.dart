@@ -2,6 +2,8 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_bundled.g.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
@@ -10,6 +12,7 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dash_island.dart';
 import 'package:opendash/state/passcode_gate.dart';
@@ -826,6 +829,33 @@ void main() {
         b.emit('tap', {'id': 'row'});
         expect(ids(b.sets.last), ['brave', 'weather', 'newpipe']);
         expect(ids(b.sets.last), hasLength(DashIsland.appsShown));
+      });
+    });
+
+    test('a withdrawn app is not offered, even installed and opened lately', () {
+      final bundled = parseCatalog(kBundledCatalogJson)!;
+      addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        for (final id in ['newpipe', 'weather']) {
+          platform.setInstalled(appCatalog.firstWhere((a) => a.id == id).package);
+        }
+        c.read(appManagerProvider.notifier).refresh();
+        async.flushMicrotasks();
+        for (final id in ['newpipe', 'weather', 'maps']) {
+          open(async, c, appCatalog.firstWhere((a) => a.id == id));
+          c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+          async.flushMicrotasks();
+        }
+        CatalogStore.set([
+          for (final a in appCatalog.where((a) => a.downloadable))
+            a.id == 'weather' ? CatalogApp.fromJson({...a.toJson(), 'revoked': true}) : a,
+        ]);
+        platform.frontPackage = 'app.organicmaps.web';
+        open(async, c, maps);
+        async.elapse(const Duration(seconds: 2));
+        b.emit('tap', {'id': 'row'});
+        expect(ids(b.sets.last), ['newpipe', 'android-auto']);
       });
     });
 

@@ -658,14 +658,15 @@ class DashIsland extends Notifier<IslandModel?> {
   List<CatalogApp> _switchable(CatalogApp app) {
     if (ref.read(ridingLockoutProvider)) return const [];
     final status = ref.read(appManagerProvider);
-    final list = <CatalogApp>[if (_front == null ? app.projection : _elsewhere(app)) app];
+    // A withdrawn app is not offered: OpenDash no longer opens it.
+    final list = <CatalogApp>[if ((_front == null ? app.projection : _elsewhere(app)) && !revokedNow(app.id)) app];
     final candidates = [
       for (final id in ref.read(appManagerProvider.notifier).recent) ...appCatalog.where((a) => a.id == id),
       ...appCatalog.where((a) => a.projection),
     ];
     for (final a in candidates) {
       if (list.length >= appsShown) break;
-      if (a.id == app.id || list.contains(a) || !islandSwitchable(a) || !(status[a.id]?.present ?? false)) continue;
+      if (a.id == app.id || list.contains(a) || !islandSwitchable(a) || a.revoked || !(status[a.id]?.present ?? false)) continue;
       list.add(a);
     }
     return list;
