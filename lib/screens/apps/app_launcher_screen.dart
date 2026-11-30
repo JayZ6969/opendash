@@ -103,6 +103,16 @@ class _BodyState extends ConsumerState<_Body> {
     setState(() => _revokedApp = null);
   }
 
+  /// An app on a bad version whose "Go back to …" was tapped, and the
+  /// release it would go back to.
+  (CatalogApp, String)? _rollbackApp;
+
+  void _closeRollback(String button) {
+    uiModalButton('app_rollback', button);
+    logModalDismiss('app_rollback', reason: 'user', extra: {'button': button, 'id': _rollbackApp?.$1.id});
+    setState(() => _rollbackApp = null);
+  }
+
   /// Notification access, which is what puts a projection app's music on
   /// the dashboard. True until the platform says otherwise, so the hint
   /// never flashes up for a rider who has allowed it.
@@ -295,6 +305,15 @@ class _BodyState extends ConsumerState<_Body> {
                                 () => ref.read(appManagerProvider.notifier).update(app));
                           },
                           newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
+                          heldVersion: ref.read(appManagerProvider.notifier).heldVersion(app.id),
+                          rollbackVersion: ref.read(appManagerProvider.notifier).rollbackVersion(app.id),
+                          onRollback: (version) {
+                            uiTap('app-rollback', {'id': app.id});
+                            _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () {
+                              logModalShow('app_rollback', reason: app.id);
+                              setState(() => _rollbackApp = (app, version));
+                            });
+                          },
                           onRevoked: () {
                             uiTap('app-revoked', {'id': app.id});
                             logModalShow('app_revoked', reason: app.id);
@@ -390,6 +409,23 @@ class _BodyState extends ConsumerState<_Body> {
                 onSecondary: () => _closeRevoked('not_now'),
               ),
             ),
+          if (_rollbackApp case (final app, final version))
+            Positioned.fill(
+              key: const ValueKey('rollback-dialog'),
+              child: ConfirmCard(
+                width: 520,
+                title: 'Go back to $version',
+                titleColor: DashColors.warning,
+                body: 'Going back removes ${app.name} and its data, then installs $version.',
+                primaryLabel: 'Go back',
+                onPrimary: () {
+                  _closeRollback('go_back');
+                  ref.read(appManagerProvider.notifier).rollback(app);
+                },
+                secondaryLabel: 'Cancel',
+                onSecondary: () => _closeRollback('cancel'),
+              ),
+            ),
           if (_stockDialog)
             Positioned.fill(
               key: const ValueKey('stock-dashboard-dialog'),
@@ -427,6 +463,9 @@ class _AppCard extends ConsumerStatefulWidget {
     this.onCancel,
     this.newerVersion,
     this.onRevoked,
+    this.heldVersion,
+    this.rollbackVersion,
+    this.onRollback,
     this.focused = false,
     this.isNew = false,
   });
@@ -451,6 +490,13 @@ class _AppCard extends ConsumerStatefulWidget {
   /// Says why a withdrawn app should go, and leads to removing it.
   final VoidCallback? onRevoked;
 
+  /// The installed version, when the catalogue holds riders off it.
+  final String? heldVersion;
+
+  /// The release a bad version can go back to, when one is offered.
+  final String? rollbackVersion;
+  final void Function(String version)? onRollback;
+
   @override
   ConsumerState<_AppCard> createState() => _AppCardState();
 }
@@ -468,6 +514,10 @@ class _AppCardState extends ConsumerState<_AppCard> {
     // Withdrawn from the catalogue, and still on the head unit: the tile
     // leads to removing it, not to opening or updating it.
     final revoked = app.revoked && status.present;
+    // A bad version: no update but the way back, when there is one. One
+    // with a newer fixed release is updated as usual, under the warning.
+    final held = !revoked && widget.heldVersion != null && status.present;
+    final goBack = held && status == AppStatus.installed ? widget.rollbackVersion : null;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -560,7 +610,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                 style: DashText.caption(18, color: theme.ash),
               ),
               const Spacer(),
-              if (!revoked && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
+              if (!revoked && !held && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -580,6 +630,32 @@ class _AppCardState extends ConsumerState<_AppCard> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: DashText.caption(18, color: DashColors.warning),
+                )
+              else ...[
+              if (held)
+                Text(
+                  'This version has problems',
+                  key: ValueKey('app-held-${app.id}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(18, color: DashColors.warning),
+                ),
+              if (held && status == AppStatus.installed)
+                SizedBox(
+                  height: 36,
+                  child: goBack == null
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text("A fixed version isn't out yet", style: DashText.caption(18, color: theme.ash)),
+                        )
+                      : Align(
+                          alignment: Alignment.centerRight,
+                          child: _PillButton(
+                            key: ValueKey('app-rollback-${app.id}'),
+                            label: 'Go back to $goBack',
+                            onTap: () => widget.onRollback?.call(goBack),
+                          ),
+                        ),
                 )
               else
               SizedBox(
@@ -609,6 +685,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                   ],
                 ),
               ),
+              ],
             ],
           ),
         ),
@@ -697,6 +774,19 @@ class _ActionButton extends StatelessWidget {
       _ => (null, null),
     };
     if (label == null) return const SizedBox.shrink();
+    return _PillButton(label: label, onTap: onTap, color: status == AppStatus.installed ? DashColors.eco : null);
+  }
+}
+
+/// A tile's one button.
+class _PillButton extends StatelessWidget {
+  const _PillButton({super.key, required this.label, this.onTap, this.color});
+  final String label;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
     final s = SettingsLook.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -715,7 +805,9 @@ class _ActionButton extends StatelessWidget {
           widthFactor: 1,
           child: Text(
             s.cased(label),
-            style: s.label(DashText.value(18, color: status == AppStatus.installed ? DashColors.eco : DashColors.bone), 22),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: s.label(DashText.value(18, color: color ?? DashColors.bone), 22),
           ),
         ),
       ),

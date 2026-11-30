@@ -199,6 +199,49 @@ void main() {
     test("Organic Maps' build name is not a pre-release label", () {
       expect(app('maps').offered([r('2026.11.11-39-android')])?.version, '2026.11.11-39-android');
     });
+
+    CatalogApp holding(String id, Map<String, Object?> holds) => CatalogApp.fromJson({...app(id).toJson(), ...holds});
+
+    test('a version in skipVersions is passed over for the next one down', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0', 'v5.305.0']});
+      expect(browser.offered([r('5.306.0'), r('5.305.0'), r('5.304.1')])?.version, '5.304.1');
+      expect(browser.offered([r('5.307.0'), r('5.306.0')])?.version, '5.307.0', reason: 'a fixed release after it is offered');
+    });
+
+    test('nothing newer than maxVersion is offered', () {
+      final browser = holding('browser', {'maxVersion': '5.305.0'});
+      expect(browser.offered([r('5.307.0'), r('5.306.0'), r('5.305.0'), r('5.304.0')])?.version, '5.305.0');
+    });
+
+    test('a skipped release keeps its pre-release apart: skipping 0.2.22 leaves 0.2.22-beta alone', () {
+      final carplay = holding('carplay', {'skipVersions': ['0.2.22']});
+      expect(carplay.offered([r('0.2.22', pre: true), r('0.2.22-beta1', pre: true)])?.version, '0.2.22-beta1');
+    });
+
+    test('with every release held, nothing is offered', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.300.0'});
+      expect(browser.offered([r('5.306.0'), r('5.305.0')]), isNull);
+    });
+
+    test('holds read from the file and back; of the wrong type the entry is refused', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.305.0'});
+      expect(browser.skipVersions, ['5.306.0']);
+      expect(browser.maxVersion, '5.305.0');
+      expect(CatalogApp.fromJson(browser.toJson()).toJson(), browser.toJson());
+      expect(app('browser').skipVersions, isEmpty);
+      expect(app('browser').maxVersion, '');
+      expect(() => holding('browser', {'skipVersions': [5]}), throwsA(anything));
+      expect(() => holding('browser', {'skipVersions': '5.306.0'}), throwsA(anything));
+      expect(() => holding('browser', {'maxVersion': 5}), throwsA(anything));
+    });
+
+    test('holds: whether an installed version is a bad one', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.400.0'});
+      expect(browser.holds('5.306.0'), isTrue);
+      expect(browser.holds('5.401.0'), isTrue);
+      expect(browser.holds('5.305.0'), isFalse);
+      expect(app('browser').holds('5.306.0'), isFalse);
+    });
   });
 
 

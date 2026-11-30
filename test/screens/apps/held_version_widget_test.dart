@@ -1,0 +1,131 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_format.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
+import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
+
+/// A version of an app the catalogue holds riders off, on the head unit of
+/// a rider who has it: the tile says so, and offers the way back when a
+/// release to go back to is offered.
+void main() {
+  late ProviderContainer container;
+  late MockPlatformService platform;
+  Finder k(String id) => find.byKey(ValueKey(id));
+  final bundled = parseCatalog(CatalogStore.bundledJson)!;
+  final browser = appCatalog.firstWhere((a) => a.id == 'browser');
+
+  final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+  final heldJson = jsonEncode({
+    ...doc,
+    'apps': [
+      for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
+        e['id'] == 'browser' ? {...e, 'skipVersions': ['5.306.0']} : e,
+    ],
+  });
+
+  tearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  Release r(String v) => Release(version: v, title: v, prerelease: false, asset: 'duckduckgo-$v-play-release.apk');
+
+  Future<void> openApps(WidgetTester tester, {required List<String> releases, String installed = '5.306.0'}) async {
+    CatalogStore.set(mergeCatalog(parseCatalog(heldJson)!, bundled));
+    platform = MockPlatformService()
+      ..setInstalled(browser.package)
+      ..installedInfos[browser.package] =
+          ApkInfo(package: browser.package, versionCode: 1, versionName: installed, signer: browser.signer)
+      ..releaseLists[browser.releaseUrl] = [for (final v in releases) r(v)];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        platformServiceProvider.overrideWithValue(platform),
+        catalogPublicKeyProvider.overrideWithValue(''),
+        bundledCatalogProvider.overrideWithValue(heldJson),
+      ],
+      child: const OpenDashApp(),
+    ));
+    await tester.pump();
+    container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    container.read(vehicleProvider.notifier).setLocked(false);
+    await settle(tester);
+    container.read(appLauncherOpenProvider.notifier).open();
+    await settle(tester);
+    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await settle(tester);
+  }
+
+  Finder onTile(String text) => find.descendant(of: k('app-browser'), matching: find.text(text));
+
+  testWidgets('a bad version with a release to go back to: warned, and Go back after a confirm', (tester) async {
+    await openApps(tester, releases: ['5.306.0', '5.305.0']);
+    expect(onTile('This version has problems'), findsOneWidget);
+    expect(onTile('Go back to 5.305.0'), findsOneWidget);
+    expect(onTile('Update'), findsNothing);
+    expect(onTile("A fixed version isn't out yet"), findsNothing);
+
+    await tester.tap(k('app-rollback-browser'));
+    await settle(tester);
+    final dialog = k('rollback-dialog');
+    expect(dialog, findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('Going back removes Browser and its data, then installs 5.305.0.')),
+        findsOneWidget);
+    expect(platform.uninstallRequests, isEmpty, reason: 'not before the rider says so');
+
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Go back')));
+    await settle(tester);
+    expect(dialog, findsNothing);
+    expect(platform.uninstallRequests, [browser.package]);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('Cancel on the confirm does nothing', (tester) async {
+    await openApps(tester, releases: ['5.306.0', '5.305.0']);
+    await tester.tap(k('app-rollback-browser'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: k('rollback-dialog'), matching: find.text('Cancel')));
+    await settle(tester);
+    expect(k('rollback-dialog'), findsNothing);
+    expect(platform.uninstallRequests, isEmpty);
+    expect(onTile('Go back to 5.305.0'), findsOneWidget);
+  });
+
+  testWidgets('no release to go back to: warned, a fixed one is not out yet, and no button', (tester) async {
+    await openApps(tester, releases: ['5.306.0']);
+    expect(onTile('This version has problems'), findsOneWidget);
+    expect(onTile("A fixed version isn't out yet"), findsOneWidget);
+    expect(k('app-rollback-browser'), findsNothing);
+    expect(find.descendant(of: k('app-browser'), matching: find.textContaining('Go back')), findsNothing);
+  });
+
+  testWidgets('a version that is not held: an ordinary tile', (tester) async {
+    await openApps(tester, releases: ['5.306.0', '5.305.0'], installed: '5.305.0');
+    expect(onTile('This version has problems'), findsNothing);
+    expect(k('app-rollback-browser'), findsNothing);
+    expect(onTile('Launch'), findsOneWidget);
+  });
+
+  // Android's uninstall dialog, in OpenDash's own task as App info is, and
+  // the permission Android 9+ asks of an app that opens it.
+  test("the uninstall dialog opens in OpenDash's own task, with its permission declared", () {
+    final plugin = File('android/app/src/main/kotlin/in/abhijithvijayan/opendash/PlatformPlugin.kt').readAsStringSync();
+    final call = RegExp(r'"requestUninstall" -> (\w+)\(\s*result,\s*Intent\(Intent\.ACTION_DELETE, Uri\.parse\("package:').firstMatch(plugin);
+    expect(call?.group(1), 'openInOurTask');
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />'));
+  });
+}

@@ -77,6 +77,42 @@ void main() {
     expect(channelProblems(doc!, registered), isEmpty);
   });
 
+  test('version holds keep their rules', () {
+    expect(holdProblems(doc!), isEmpty);
+  });
+
+  group('the version hold rules catch', () {
+    const app = {'id': 'a', 'name': 'A', 'package': 'a'};
+    List<String> check(Map<String, Object?> holds) => holdProblems(CatalogDoc(schema: 1, issued: 1, apps: [{...app, ...holds}]));
+
+    test('nothing in a good entry', () {
+      expect(check({}), isEmpty);
+      expect(check({'skipVersions': ['1.100.59', '1.100.60-beta1'], 'maxVersion': '1.101.0'}), isEmpty);
+    });
+
+    test('a value that is not a version', () {
+      expect(check({'skipVersions': ['latest']}), isNotEmpty);
+      expect(check({'skipVersions': ['']}), isNotEmpty);
+      expect(check({'maxVersion': 'next'}), isNotEmpty);
+    });
+
+    test('a value of the wrong type', () {
+      expect(check({'skipVersions': '1.100.59'}), isNotEmpty);
+      expect(check({'skipVersions': [1]}), isNotEmpty);
+      expect(check({'maxVersion': 1}), isNotEmpty);
+    });
+
+    test('a version skipped twice, also when written differently', () {
+      expect(check({'skipVersions': ['1.100.59', '1.100.59']}), isNotEmpty);
+      expect(check({'skipVersions': ['1.100.59', 'v1.100.59']}), isNotEmpty);
+    });
+
+    test('maxVersion that is itself skipped', () {
+      expect(check({'skipVersions': ['1.99.0'], 'maxVersion': '1.99.0'}), isNotEmpty);
+      expect(check({'skipVersions': ['1.99.0-beta1'], 'maxVersion': '1.99.0'}), isEmpty);
+    });
+  });
+
   group('the channel and theme rules catch', () {
     const classic = {'id': 'classic', 'name': 'Classic'};
     const apex = {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40000};
@@ -177,6 +213,26 @@ List<String> channelProblems(CatalogDoc doc, Set<String> registered) {
   }
   for (final id in registered.difference(ids)) {
     problems.add('theme $id: in themeRegistry, missing from themes');
+  }
+  return problems;
+}
+
+/// What breaks the version hold rules (`skipVersions`, `maxVersion`) in
+/// [doc]; empty when nothing does. A value that is not a version would hold
+/// nothing, and one held twice over is a slip in the edit.
+List<String> holdProblems(CatalogDoc doc) {
+  final problems = <String>[];
+  bool isVersion(Object? v) => v is String && versionParts(v).numbers.isNotEmpty;
+  for (final e in doc.apps) {
+    final id = 'app ${e['id']}';
+    final skip = e['skipVersions'], max = e['maxVersion'];
+    if (skip != null && (skip is! List || !skip.every(isVersion))) problems.add('$id: skipVersions is a list of versions');
+    if (max != null && !isVersion(max)) problems.add('$id: maxVersion is a version');
+    final versions = [if (skip is List) ...skip.whereType<String>()];
+    for (var i = 0; i < versions.length; i++) {
+      if (versions.skip(i + 1).any((v) => versionSame(v, versions[i]))) problems.add('$id: ${versions[i]} skipped twice');
+    }
+    if (max is String && versions.any((v) => versionSame(v, max))) problems.add('$id: maxVersion $max is itself skipped');
   }
   return problems;
 }

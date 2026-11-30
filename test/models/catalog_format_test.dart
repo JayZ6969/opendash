@@ -155,6 +155,58 @@ void main() {
     });
   });
 
+  // Both apps decide with this which installed version is a bad one: OpenDash
+  // to go back from it, the companion to say so.
+  group('version holds', () {
+    test('a version listed in skipVersions is held, by version and not by text', () {
+      const e = {'skipVersions': ['1.100.59']};
+      expect(versionHeld(e, '1.100.59'), isTrue);
+      expect(versionHeld(e, 'v1.100.59'), isTrue, reason: 'a tag carries a v');
+      expect(versionHeld(e, '1.100.58'), isFalse);
+      expect(versionHeld(e, '1.100.590'), isFalse);
+    });
+
+    test('a pre-release label counts: 1.0.0-beta2 is not 1.0.0', () {
+      expect(versionHeld(const {'skipVersions': ['1.0.0']}, '1.0.0-beta2'), isFalse);
+      expect(versionHeld(const {'skipVersions': ['1.0.0-beta2']}, '1.0.0-beta2'), isTrue);
+      expect(versionHeld(const {'skipVersions': ['1.0.0-beta2']}, '1.0.0'), isFalse);
+      expect(versionHeld(const {'skipVersions': ['4.10-beta2']}, '4.10-Beta2'), isTrue);
+    });
+
+    test("a build name is not a label: Organic Maps' tag and its version name are the same version", () {
+      expect(versionHeld(const {'skipVersions': ['2026.11.11-39-android']}, '2026.11.11-39-Web'), isTrue);
+    });
+
+    test('anything newer than maxVersion is held; maxVersion itself is not', () {
+      const e = {'maxVersion': '1.99.0'};
+      expect(versionHeld(e, '1.99.0'), isFalse);
+      expect(versionHeld(e, '1.98.9'), isFalse);
+      expect(versionHeld(e, '1.99.1'), isTrue);
+      expect(versionHeld(e, '2.0'), isTrue);
+      expect(versionHeld(e, '1.99.0-beta1'), isFalse, reason: 'a pre-release of it is older');
+      expect(versionHeld(const {'maxVersion': '1.99.0-beta1'}, '1.99.0'), isTrue);
+    });
+
+    test('a version that is not one is not held by maxVersion: it cannot be compared', () {
+      expect(versionHeld(const {'maxVersion': '1.99.0'}, 'mock'), isFalse);
+      expect(versionHeld(const {'maxVersion': '1.99.0'}, ''), isFalse);
+    });
+
+    test('nothing held without the fields, or with fields of the wrong type', () {
+      expect(versionHeld(const {}, '1.0'), isFalse);
+      expect(versionHeld(const {'maxVersion': ''}, '9.0'), isFalse);
+      expect(versionHeld(const {'skipVersions': '1.0', 'maxVersion': 1}, '1.0'), isFalse);
+    });
+
+    test('versionNewer compares numbers, then the label', () {
+      expect(versionNewer('5.310.0', '5.303.0'), isTrue);
+      expect(versionNewer('0.2.22', '0.2.9'), isTrue);
+      expect(versionNewer('4.1.0', '4.1.0-beta2'), isTrue);
+      expect(versionNewer('4.0.0', '4.1.0-beta2'), isFalse);
+      expect(versionNewer('1.100.59', '1.100.59'), isFalse);
+    });
+  });
+
   test('notOlder', () {
     final doc = parseCatalog('{"schema":1,"issued":5,"apps":[]}')!;
     expect(notOlder(doc, 5), isTrue);

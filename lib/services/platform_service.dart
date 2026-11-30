@@ -69,6 +69,11 @@ abstract class PlatformService {
   /// Android's App info page for [packageName], with its Uninstall button.
   Future<bool> openAppInfo(String packageName);
 
+  /// Android's own "Uninstall this app?" dialog for [packageName]. True when
+  /// it opened; whether the rider confirmed is seen only in the package
+  /// being gone.
+  Future<bool> requestUninstall(String packageName);
+
   /// Android's Wi-Fi panel (Android 10+): the network list and its password
   /// prompt, without the rest of Android Settings.
   Future<bool> openWifiPanel();

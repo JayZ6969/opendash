@@ -63,6 +63,8 @@ class CatalogApp {
     this.releasesToSearch = 15,
     this.recommended = false,
     this.channel = 'stable',
+    this.skipVersions = const [],
+    this.maxVersion = '',
   }) : usableWhileRiding = usableWhileRiding || projection;
 
   /// An entry of the catalogue file (`catalog/catalog.json`). A field left out
@@ -106,6 +108,8 @@ class CatalogApp {
         releasesToSearch: j['releasesToSearch'] as int? ?? 15,
         recommended: j['recommended'] as bool? ?? false,
         channel: j['channel'] as String? ?? 'stable',
+        skipVersions: List<String>.unmodifiable(j['skipVersions'] as List? ?? const <String>[]),
+        maxVersion: j['maxVersion'] as String? ?? '',
       );
 
   Map<String, Object?> toJson() => {
@@ -135,6 +139,8 @@ class CatalogApp {
         'minOpenDash': minOpenDash,
         'icon': icon,
         'channel': channel,
+        'skipVersions': skipVersions,
+        'maxVersion': maxVersion,
       };
 
   /// The one to pick where two tiles do the same thing (Brave over
@@ -171,16 +177,27 @@ class CatalogApp {
   final int releasesToSearch;
 
   /// The newest of [releases] (newest first) that this app is installed
-  /// from: on its channel and carrying its APK.
+  /// from: on its channel, carrying its APK, and not held ([holds]).
   Release? offered(List<Release> releases) {
     for (final r in releases) {
       if (r.asset == null) continue;
       if (releaseTitle.isNotEmpty && !RegExp(releaseTitle).hasMatch(r.title)) continue;
       if (!previews && (r.prerelease || versionParts(r.version).pre.isNotEmpty)) continue;
+      if (holds(r.version)) continue;
       return r;
     }
     return null;
   }
+
+  /// Versions found bad in testing: never offered, and a rider on one is
+  /// offered the way back from it.
+  final List<String> skipVersions;
+
+  /// Nothing newer than this is offered; empty for no limit.
+  final String maxVersion;
+
+  /// Whether [version] is one riders are held off ([versionHeld]).
+  bool holds(String version) => versionHeld({'skipVersions': skipVersions, 'maxVersion': maxVersion}, version);
 
   /// Not offered: left off Apps (and, for OTA Shield, Settings → Updates)
   /// unless it is already on the head unit or on its way, so a rider who
@@ -309,19 +326,6 @@ class Release {
 
   /// That APK's size in bytes, where GitHub says.
   final int? size;
-}
-
-/// The numbers a version starts with, and its pre-release label if it has
-/// one. Any other label is the name of a build, not a version: Organic
-/// Maps tags `2026.11.11-39-android` and calls the app `2026.11.11-39-Web`,
-/// which was once offered as an update to itself. A pre-release label does
-/// count: an installed 4.0.0-beta2 is not the 4.0.0 release.
-({String numbers, String pre}) versionParts(String v) {
-  v = v.replaceFirst(RegExp(r'^[vV]\.?'), '');
-  final numbers = RegExp(r'^[0-9]+(?:[.\-][0-9]+)*').stringMatch(v) ?? '';
-  final pre =
-      RegExp(r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*', caseSensitive: false).stringMatch(v.substring(numbers.length)) ?? '';
-  return (numbers: numbers, pre: pre.toLowerCase());
 }
 
 const otaShieldPackage = 'com.hxmst.otablocker';

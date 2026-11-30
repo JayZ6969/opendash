@@ -8,6 +8,7 @@ import '../constants.dart';
 
 import '../services/log_privacy.dart';
 import '../models/app_catalog.dart';
+import '../models/catalog_format.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/mock_platform_service.dart';
@@ -184,7 +185,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (locked) _lockReturn();
     });
     // Listened, not watched: a rebuild would drop the downloads in flight.
-    ref.listen(catalogProvider, (_, _) => _refreshAll());
+    ref.listen(catalogProvider, (_, _) {
+      // A catalogue that holds other versions may offer another way back.
+      _rollbackTo.clear();
+      _refreshAll();
+    });
     _refreshAll();
     return {
       for (final app in appCatalog)
@@ -195,6 +200,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> _refreshAll() async {
     final platform = ref.read(platformServiceProvider);
     final updated = <String, AppStatus>{};
+    final held = <String, String>{};
     for (final app in appCatalog) {
       if (app.comingSoon || app.systemApp) {
         updated[app.id] = app.systemApp
@@ -215,6 +221,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
           ? AppStatus.installed
           : AppStatus.notInstalled;
       if (installed) _remember(app);
+      // Only an entry that holds versions costs the question.
+      if (installed && !app.revoked && (app.skipVersions.isNotEmpty || app.maxVersion.isNotEmpty)) {
+        final version = (await platform.installedInfo(app.package))?.versionName;
+        if (!ref.mounted) return;
+        if (version != null && app.holds(version)) held[app.id] = version;
+      }
     }
     // A download keeps running when the Apps screen closes; reopening it must
     // not paint that app as "not installed" mid-download.
@@ -236,13 +248,138 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       // been withdrawn since.
       if (value == AppStatus.updateAvailable &&
           updated[key] == AppStatus.installed &&
-          !revokedNow(key)) {
+          !revokedNow(key) &&
+          !(_entry(key)?.holds(_newer[key] ?? '') ?? false)) {
         updated[key] = value;
       }
     }
+    _held
+      ..clear()
+      ..addAll(held);
+    _rollbackTo.removeWhere((id, _) => !held.containsKey(id));
     state = updated;
     _dropGoneWayBack();
-    unawaited(_checkUpdates());
+    unawaited(_lookBackThenCheck());
+  }
+
+  /// The way back for each bad version found, then the usual update check,
+  /// which then finds the same answers in [_looked].
+  Future<void> _lookBackThenCheck() async {
+    for (final id in _held.keys.toList()) {
+      final app = _entry(id);
+      if (app == null || _rollbackTo.containsKey(id)) continue;
+      await _lookBack(app);
+      if (!ref.mounted) return;
+    }
+    await _checkUpdates();
+  }
+
+  /// Installed versions the catalogue holds riders off (`skipVersions`,
+  /// `maxVersion`), by app id.
+  final _held = <String, String>{};
+
+  /// The release each [_held] app would go back to, once GitHub has said.
+  final _rollbackTo = <String, String>{};
+
+  /// The installed version of [id] when the catalogue holds riders off it.
+  String? heldVersion(String id) => _held[id];
+
+  /// The release [rollback] would install for [id]; null when none is
+  /// offered (or GitHub has not said yet).
+  String? rollbackVersion(String id) => _rollbackTo[id];
+
+  /// What [app]'s bad version can move to. A release newer than it is an
+  /// ordinary update, which keeps the app's data; only an older one needs
+  /// the app removed first, as Android refuses a downgrade.
+  Future<void> _lookBack(CatalogApp app) async {
+    final from = _held[app.id];
+    if (from == null) return;
+    final Release? offered;
+    try {
+      offered = await _newest(app, app.assetFor(await _abis()));
+    } catch (_) {
+      return;
+    }
+    if (!ref.mounted || offered == null || _held[app.id] != from) return;
+    if (isNewer(offered.version, from)) {
+      if (state[app.id] == AppStatus.installed && _installedTag(app.id) != offered.version) {
+        _newer[app.id] = offered.version;
+        state = {...state, app.id: AppStatus.updateAvailable};
+      }
+      return;
+    }
+    _rollbackTo[app.id] = offered.version;
+    logEvent('apps', 'rollback', {'id': app.id, 'from': from, 'to': offered.version, 'step': 'offered'});
+    state = {...state};
+  }
+
+  /// Polled while Android's uninstall dialog is up, for at most
+  /// [uninstallWaitFor]. Back on the dashboard with the app still there for
+  /// [uninstallCancelAfter], the rider is taken to have cancelled.
+  static const uninstallWaitFor = Duration(minutes: 2);
+  static const uninstallCancelAfter = Duration(seconds: 10);
+  static const _uninstallPoll = Duration(seconds: 1);
+
+  /// The rollback waiting on its uninstall, and how long since the rider
+  /// came back from the dialog.
+  Object? _rollingBack;
+  Duration? _backFromUninstall;
+
+  /// Takes [app] back from a bad version to [rollbackVersion]: Android's
+  /// uninstall dialog, then, once the app is gone, the normal install of the
+  /// offered release (download, signer check, installer, held while moving
+  /// or locked). The app's data goes with it; the rider has been told.
+  /// Cancelled, nothing else happens.
+  Future<void> rollback(CatalogApp app) async {
+    final from = _held[app.id], to = _rollbackTo[app.id];
+    if (from == null || to == null || _rollingBack != null || _refuseRevoked(app)) return;
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_rollback', 'Stop to go back to an older ${app.name}')) {
+      return;
+    }
+    void step(String step) => logEvent('apps', 'rollback', {'id': app.id, 'from': from, 'to': to, 'step': step});
+    step('confirmed');
+    final platform = ref.read(platformServiceProvider);
+    final token = _rollingBack = Object();
+    _backFromUninstall = null;
+    final opened = await tracedPlatformCall('requestUninstall', () => platform.requestUninstall(app.package), args: app.package);
+    if (!ref.mounted) return;
+    if (!opened) {
+      _rollingBack = null;
+      step('not_opened');
+      ref.read(toastProvider.notifier).show("Couldn't remove ${app.name}", type: ToastType.error);
+      return;
+    }
+    step('uninstall_opened');
+    _outside = _systemFlow('system-uninstall', 'Uninstall');
+    var waited = Duration.zero;
+    while (platform.isInstalled(app.package)) {
+      await Future<void>.delayed(_uninstallPoll);
+      if (!ref.mounted || _rollingBack != token) return;
+      waited += _uninstallPoll;
+      final back = _backFromUninstall;
+      if (back != null) _backFromUninstall = back + _uninstallPoll;
+      if (!platform.isInstalled(app.package)) break;
+      final ended = waited >= uninstallWaitFor
+          ? 'timeout'
+          : (_backFromUninstall ?? Duration.zero) >= uninstallCancelAfter
+              ? 'cancelled'
+              : null;
+      if (ended != null) {
+        _rollingBack = null;
+        step(ended);
+        return;
+      }
+    }
+    _rollingBack = null;
+    step('removed');
+    _held.remove(app.id);
+    _rollbackTo.remove(app.id);
+    _newer.remove(app.id);
+    _downloaded.remove(app.id);
+    state = {...state, app.id: AppStatus.notInstalled};
+    // The entry as it is now; the one remembered for it (`appEntry`) stays
+    // for a catalogue that has since dropped it.
+    await install(_entry(app.id) ?? app);
   }
 
   /// Keeps [app]'s entry as last seen installed, for the catalogue to fall
@@ -291,7 +428,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<Release?> _newest(CatalogApp app, String asset) async {
     final now = AnalyticsLogger.instance.monoMicros;
     final seen = _looked[app.id];
-    if (seen != null && seen.asset == asset && now - seen.at < lookupKeptFor.inMicroseconds) return seen.release;
+    if (seen != null &&
+        seen.asset == asset &&
+        now - seen.at < lookupKeptFor.inMicroseconds &&
+        // Not one a catalogue since has held.
+        app.offered([seen.release]) == seen.release) {
+      return seen.release;
+    }
     final listed = await ref
         .read(platformServiceProvider)
         .appReleases(app.releaseUrl, asset: asset, count: app.releasesToSearch)
@@ -415,12 +558,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   /// A release tag against an installed version name: `v0.29.3` is 0.29.3,
   /// and a tag may carry more than the name does (`2026.11.11-39-android`).
-  static bool sameVersion(String tag, String versionName) {
-    if (versionName.isEmpty) return false;
-    final t = versionParts(tag);
-    final n = versionParts(versionName);
-    return t.numbers == n.numbers && t.pre == n.pre;
-  }
+  static bool sameVersion(String tag, String versionName) => versionSame(tag, versionName);
 
   /// Whether the release tagged [tag] is newer than the installed
   /// [versionName]. An older one is never an update: Android refuses the
@@ -428,21 +566,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// before pre-releases were left out) would be offered the older stable
   /// release at every check. A version that does not start with numbers is
   /// compared only for being different, as before.
-  static bool isNewer(String tag, String versionName) {
-    if (sameVersion(tag, versionName)) return false;
-    final t = versionParts(tag);
-    final n = versionParts(versionName);
-    if (t.numbers.isEmpty || n.numbers.isEmpty) return true;
-    final a = t.numbers.split(RegExp(r'[.\-]')).map(int.parse).toList();
-    final b = n.numbers.split(RegExp(r'[.\-]')).map(int.parse).toList();
-    for (var i = 0; i < a.length || i < b.length; i++) {
-      final x = i < a.length ? a[i] : 0;
-      final y = i < b.length ? b[i] : 0;
-      if (x != y) return x > y;
-    }
-    // The same numbers: the release is newer than a pre-release of it.
-    return t.pre.isEmpty && n.pre.isNotEmpty;
-  }
+  static bool isNewer(String tag, String versionName) => versionNewer(tag, versionName);
 
   /// The version [update] would fetch for [id], for the Apps screen.
   String? newerVersion(String id) => _newer[id];
@@ -455,6 +579,11 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final version = _newer[app.id];
     if (version == null || state[app.id] != AppStatus.updateAvailable) return;
     if (_refuseRevoked(app)) return;
+    if (app.holds(version)) {
+      _newer.remove(app.id);
+      state = {...state, app.id: AppStatus.installed};
+      return;
+    }
     if (refuseUnlessStopped(
       ref,
       ref.read(vehicleProvider),
@@ -963,6 +1092,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
     ref.read(presenceHoldProvider.notifier).set('launched', false);
+    if (_rollingBack != null) _backFromUninstall ??= Duration.zero;
     final outside = _outside;
     if (outside != null) {
       _outside = null;
