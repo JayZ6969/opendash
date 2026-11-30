@@ -155,6 +155,11 @@ abstract class PlatformService {
   /// `releases`, a list of them (see `SelfUpdate.check` in the Android code).
   Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag, bool beta = false});
 
+  /// GETs the text at [url], with `If-None-Match: etag` when given. `status`
+  /// is the HTTP status, or 0 for no answer or a body over 1 MB; `body` is
+  /// there on a 200.
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag});
+
   /// Posts the anonymous usage ping [ping] to [url], wrapped with a proof
   /// of work solved here (`{"ping": ping, "n": proof}`); the HTTP status,
   /// or 0 for no answer.

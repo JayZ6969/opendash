@@ -306,13 +306,20 @@ const otaShieldPackage = 'com.hxmst.otablocker';
 /// last. Which ones, from where and signed by whom is `catalog/apps.json`.
 List<CatalogApp> get appCatalog => CatalogStore.apps;
 
-/// Where [appCatalog] comes from: for now the copy the build carries.
+/// Where [appCatalog] comes from: the copy the build carries until
+/// `catalogProvider` sets the one it fetched or kept. [apps] is the same
+/// list between sets, so an entry can be found in it by identity.
 abstract final class CatalogStore {
-  static final List<CatalogApp> apps = List.unmodifiable([
+  static List<CatalogApp> _apps = _withSystemApps([
     ...parseCatalog(kBundledCatalogJson)!.apps.map(CatalogApp.fromJson),
-    androidSettingsApp,
-    stockDashboardApp,
   ]);
+
+  static List<CatalogApp> get apps => _apps;
+
+  static void set(List<CatalogApp> downloadable) => _apps = _withSystemApps(downloadable);
+
+  static List<CatalogApp> _withSystemApps(List<CatalogApp> downloadable) =>
+      List.unmodifiable([...downloadable, androidSettingsApp, stockDashboardApp]);
 }
 
 // Part of the system image, so never in the catalogue file: nothing can

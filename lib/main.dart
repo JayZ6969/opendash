@@ -52,6 +52,7 @@ import 'state/usage_ping.dart';
 import 'state/alert_state.dart';
 import 'state/access_state.dart';
 import 'state/apps_state.dart';
+import 'state/catalog_state.dart';
 import 'state/crash_recovery.dart';
 import 'state/theme_boot_guard.dart';
 import 'state/ui_alive.dart';
@@ -667,6 +668,8 @@ class _Root extends ConsumerWidget {
     // Its own update check, and what the companion phone app sends, run from
     // start-up, not from the first screen that shows the bell.
     ref.listen(otaProvider, (_, _) {});
+    // The list of apps: the kept copy at start, then the published one.
+    ref.listen(catalogProvider, (_, _) {});
     // The theme picked in the companion app at install, kept once.
     ref.listen(themeHandoffProvider, (_, _) {});
     // A widget subscription keeps the alert list recomputing as the vehicle

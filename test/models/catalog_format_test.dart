@@ -23,6 +23,13 @@ void main() {
     expect(parseCatalog('{"schema":2,"issued":2,"apps":[]}'), isNull);
   });
 
+  test('rejects a schema or issued below 1', () {
+    expect(parseCatalog('{"schema":1,"issued":0,"apps":[]}'), isNull);
+    expect(parseCatalog('{"schema":1,"issued":-3,"apps":[]}'), isNull);
+    expect(parseCatalog('{"schema":0,"issued":2,"apps":[]}'), isNull);
+    expect(parseCatalog('{"schema":1,"issued":1,"apps":[]}'), isNotNull);
+  });
+
   test('rejects malformed', () {
     expect(parseCatalog('<html>'), isNull);
     expect(parseCatalog('{}'), isNull);

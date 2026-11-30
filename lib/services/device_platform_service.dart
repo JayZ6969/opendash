@@ -259,6 +259,12 @@ class DevicePlatformService implements PlatformService {
   );
 
   @override
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchText', {'url': url, 'etag': etag}));
+    return (status: m['status'] as int? ?? 0, etag: m['etag'] as String?, body: m['body'] as String?);
+  }
+
+  @override
   Future<int> usagePing(String url, String ping) async =>
       await _invoke<int>('usagePing', {'url': url, 'body': ping}) ?? 0;
 

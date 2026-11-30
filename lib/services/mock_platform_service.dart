@@ -443,6 +443,20 @@ class MockPlatformService implements PlatformService {
     return usagePingStatus;
   }
 
+  /// What [fetchText] answers, by URL; a URL not in it has no answer. A
+  /// request carrying the ETag of a 200 answer gets a 304, as from a server.
+  final fetchAnswers = <String, ({int status, String? etag, String? body})>{};
+  final fetched = <String>[];
+
+  @override
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
+    fetched.add(url);
+    final a = fetchAnswers[url];
+    if (a == null) return (status: 0, etag: null, body: null);
+    if (a.status == 200 && etag != null && etag == a.etag) return (status: 304, etag: etag, body: null);
+    return a;
+  }
+
   @override
   Future<Map<String, Object?>> selfUpdateCheck(
     String repo, {

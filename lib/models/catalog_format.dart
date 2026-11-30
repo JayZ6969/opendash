@@ -46,7 +46,7 @@ CatalogDoc? parseCatalog(String json, {int maxSchema = kCatalogMaxSchema}) {
     if (doc is! Map<String, Object?>) return null;
     final schema = doc['schema'], issued = doc['issued'], apps = doc['apps'];
     if (schema is! int || issued is! int || apps is! List) return null;
-    if (schema > maxSchema) return null;
+    if (schema < 1 || schema > maxSchema || issued < 1) return null;
     final entries = <Map<String, Object?>>[];
     for (final a in apps) {
       if (a is! Map<String, Object?> || a['id'] is! String) return null;

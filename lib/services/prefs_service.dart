@@ -112,6 +112,12 @@ abstract final class PrefsKeys {
   static const updateSeen = 'updateSeen';
   static const updateSkipped = 'updateSkipped';
 
+  /// The last catalogue fetched that verified (`lib/state/catalog_state.dart`):
+  /// the file as served, its signature, and the ETag to ask with next time.
+  static const catalogJson = 'catalog.json';
+  static const catalogSig = 'catalog.sig';
+  static const catalogEtag = 'catalog.etag';
+
   /// The build sent from the companion phone app that has been toasted, so a
   /// restart doesn't toast it again.
   static const updateIncomingToasted = 'updateIncomingToasted';
