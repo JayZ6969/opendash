@@ -10,6 +10,8 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/whats_new.dart';
@@ -21,11 +23,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
 
-Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async {
+Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  await tester.pumpWidget(ProviderScope(
+    overrides: [if (themes != null) catalogThemesProvider.overrideWithValue(themes)],
+    child: const OpenDashApp(),
+  ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
   if (unlock) {
@@ -337,5 +342,48 @@ void main() {
 
   test('the guide for a theme whose choices match says nothing', () {
     expect(const HostChoices().changesFrom(const HostChoices()), isEmpty);
+  });
+
+  group('only selectable themes are offered', () {
+    const apexBeta = [
+      {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
+    ];
+
+    testWidgets('a beta theme is not offered to a stable rider; it is once they join beta', (tester) async {
+      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
+      final c = await boot(tester, themes: apexBeta);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(themeOfferProvider), isNull);
+      expect(card, findsNothing);
+      c.read(otaProvider.notifier).setBeta(true);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(themeOfferProvider), 'apex');
+      expect(card, findsOneWidget);
+    });
+
+    testWidgets('a withdrawn theme is not offered', (tester) async {
+      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(themeOfferProvider), isNull);
+    });
+
+    testWidgets('the current theme is never offered, beta or not', (tester) async {
+      await prefs({
+        PrefsKeys.usagePingCounted: true,
+        PrefsKeys.whatsNewSeen: appVersion,
+        PrefsKeys.updateBeta: true,
+        PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById('apex')).toJson()),
+      });
+      final c = await boot(tester, themes: apexBeta);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(c.read(themeOfferProvider), isNull);
+      c.read(otaProvider.notifier).setBeta(false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(themeOfferProvider), isNull);
+    });
   });
 }

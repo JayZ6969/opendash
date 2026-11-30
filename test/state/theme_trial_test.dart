@@ -7,8 +7,11 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/state/usage_ping.dart';
@@ -16,11 +19,14 @@ import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<ProviderContainer> boot(WidgetTester tester) async {
+Future<ProviderContainer> boot(WidgetTester tester, {List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  await tester.pumpWidget(ProviderScope(
+    overrides: [if (themes != null) catalogThemesProvider.overrideWithValue(themes)],
+    child: const OpenDashApp(),
+  ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
   c.read(vehicleProvider.notifier)
@@ -249,5 +255,68 @@ void main() {
     c.read(themeTrialProvider.notifier).keep();
     await tester.pump();
     expect(sent(), 'apex');
+  });
+
+  group('refused: a withdrawn theme, or one off the rider\'s channel', () {
+    List<Object?> refused() => [for (final e in AnalyticsLogger.instance.recent('theme', 'refused')) e['data']];
+
+    testWidgets('off the channel', (tester) async {
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(c.read(themeTrialProvider), isNull);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+      c.read(otaProvider.notifier).setBeta(true);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isTrue);
+    });
+
+    testWidgets('on a channel this build does not know, even for a beta rider', (tester) async {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+    });
+
+    testWidgets('withdrawn', (tester) async {
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(c.read(themeTrialProvider), isNull);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'withdrawn'},
+      ]);
+    });
+
+    testWidgets('for a newer OpenDash', (tester) async {
+      BuildInfo.number = 40000;
+      addTearDown(() => BuildInfo.number = null);
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'build'},
+      ]);
+    });
+
+    testWidgets('a rider who left beta on a beta theme can still try Classic', (tester) async {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
+      ]);
+      c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+      c.read(themeTrialProvider.notifier).keep();
+      c.read(otaProvider.notifier).setBeta(false);
+      expect(c.read(themeTrialProvider.notifier).start('classic', source: 'test'), isTrue);
+      expect(refused(), isEmpty);
+    });
   });
 }

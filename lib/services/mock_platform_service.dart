@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../constants.dart';
@@ -95,6 +96,26 @@ class MockPlatformService implements PlatformService {
   @override
   Future<bool> openAppInfo(String packageName) async {
     openedAppInfo.add(packageName);
+    return true;
+  }
+
+  /// The uninstall dialogs opened, by package. The rider confirms each
+  /// unless [uninstallConfirms] says otherwise, and the package goes after
+  /// [uninstallTakes]; a [uninstallHangs] dialog never removes it.
+  final uninstallRequests = <String>[];
+  bool uninstallConfirms = true;
+  bool uninstallHangs = false;
+  Duration uninstallTakes = const Duration(milliseconds: 300);
+
+  @override
+  Future<bool> requestUninstall(String packageName) async {
+    uninstallRequests.add(packageName);
+    if (uninstallConfirms && !uninstallHangs) {
+      unawaited(Future<void>.delayed(uninstallTakes, () {
+        _installed.remove(packageName);
+        installedInfos.remove(packageName);
+      }));
+    }
     return true;
   }
 

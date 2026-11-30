@@ -62,14 +62,18 @@ class CatalogApp {
     this.releaseTitle = '',
     this.releasesToSearch = 15,
     this.recommended = false,
+    this.channel = 'stable',
+    this.skipVersions = const [],
+    this.maxVersion = '',
   }) : usableWhileRiding = usableWhileRiding || projection;
 
   /// An entry of the catalogue file (`catalog/catalog.json`). A field left out
   /// takes the constructor's default, and one this build does not know is
-  /// ignored. Throws on a field of the wrong type or a pattern that does
-  /// not compile, here rather than at its first use, so the entry is
-  /// dropped on its own.
+  /// ignored. Throws on a field of the wrong type, a pattern that does
+  /// not compile or a channel this build does not know, here rather than
+  /// at its first use, so the entry is dropped on its own.
   factory CatalogApp.fromJson(Map<String, Object?> j) {
+    if (!channelOk(j)) throw FormatException('unknown channel', j['channel']);
     final app = CatalogApp._fromJson(j);
     for (final pattern in [app.asset, ...app.abiAssets.values, app.releaseTitle]) {
       RegExp(pattern);
@@ -103,6 +107,9 @@ class CatalogApp {
         releaseTitle: j['releaseTitle'] as String? ?? '',
         releasesToSearch: j['releasesToSearch'] as int? ?? 15,
         recommended: j['recommended'] as bool? ?? false,
+        channel: j['channel'] as String? ?? 'stable',
+        skipVersions: List<String>.unmodifiable(j['skipVersions'] as List? ?? const <String>[]),
+        maxVersion: j['maxVersion'] as String? ?? '',
       );
 
   Map<String, Object?> toJson() => {
@@ -131,6 +138,9 @@ class CatalogApp {
         'revoked': revoked,
         'minOpenDash': minOpenDash,
         'icon': icon,
+        'channel': channel,
+        'skipVersions': skipVersions,
+        'maxVersion': maxVersion,
       };
 
   /// The one to pick where two tiles do the same thing (Brave over
@@ -167,16 +177,27 @@ class CatalogApp {
   final int releasesToSearch;
 
   /// The newest of [releases] (newest first) that this app is installed
-  /// from: on its channel and carrying its APK.
+  /// from: on its channel, carrying its APK, and not held ([holds]).
   Release? offered(List<Release> releases) {
     for (final r in releases) {
       if (r.asset == null) continue;
       if (releaseTitle.isNotEmpty && !RegExp(releaseTitle).hasMatch(r.title)) continue;
       if (!previews && (r.prerelease || versionParts(r.version).pre.isNotEmpty)) continue;
+      if (holds(r.version)) continue;
       return r;
     }
     return null;
   }
+
+  /// Versions found bad in testing: never offered, and a rider on one is
+  /// offered the way back from it.
+  final List<String> skipVersions;
+
+  /// Nothing newer than this is offered; empty for no limit.
+  final String maxVersion;
+
+  /// Whether [version] is one riders are held off ([versionHeld]).
+  bool holds(String version) => versionHeld({'skipVersions': skipVersions, 'maxVersion': maxVersion}, version);
 
   /// Not offered: left off Apps (and, for OTA Shield, Settings → Updates)
   /// unless it is already on the head unit or on its way, so a rider who
@@ -189,16 +210,20 @@ class CatalogApp {
   /// The lowest OpenDash build code that may show it; 0 for any.
   final int minOpenDash;
 
+  /// `stable`, or `beta` for riders on the beta channel only.
+  final String channel;
+
   /// Which glyph of `app_icons.dart` its tile draws, where that is not the
   /// one named by [id]. Empty: the glyph for [id], or the first letter of
   /// [name] if there is none.
   final String icon;
 
   /// Whether its tile is on Apps. One that is on the head unit (or on its
-  /// way) always is, so a rider who has it can still find it; otherwise not
-  /// when it is [hidden], [revoked], or needs a newer OpenDash than [build].
-  bool shownWith(AppStatus? status, {required int build}) =>
-      (status != null && status != AppStatus.notInstalled) || (!hidden && !revoked && minOpenDash <= build);
+  /// way) always is, so a rider who has it can still find it; otherwise
+  /// [visibleOn] decides: not when it is [hidden], [revoked], beta for a
+  /// rider not on [beta], or needs a newer OpenDash than [build].
+  bool shownWith(AppStatus? status, {required int build, required bool beta}) =>
+      (status != null && status != AppStatus.notInstalled) || visibleOn(toJson(), beta: beta, build: build);
 
   /// For a button no wider than the boot button, where the full name was
   /// shrunk to fit: "Android Settings" came out about 11 px high on the
@@ -301,19 +326,6 @@ class Release {
 
   /// That APK's size in bytes, where GitHub says.
   final int? size;
-}
-
-/// The numbers a version starts with, and its pre-release label if it has
-/// one. Any other label is the name of a build, not a version: Organic
-/// Maps tags `2026.11.11-39-android` and calls the app `2026.11.11-39-Web`,
-/// which was once offered as an update to itself. A pre-release label does
-/// count: an installed 4.0.0-beta2 is not the 4.0.0 release.
-({String numbers, String pre}) versionParts(String v) {
-  v = v.replaceFirst(RegExp(r'^[vV]\.?'), '');
-  final numbers = RegExp(r'^[0-9]+(?:[.\-][0-9]+)*').stringMatch(v) ?? '';
-  final pre =
-      RegExp(r'(alpha|beta|rc|pre|dev)[.\-]?[0-9]*', caseSensitive: false).stringMatch(v.substring(numbers.length)) ?? '';
-  return (numbers: numbers, pre: pre.toLowerCase());
 }
 
 const otaShieldPackage = 'com.hxmst.otablocker';

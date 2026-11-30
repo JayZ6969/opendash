@@ -7,10 +7,15 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/themes/registry.dart';
 import 'package:opendash/state/theme_handoff.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
@@ -27,12 +32,15 @@ List<Map<String, Object?>> logged() => [
 void main() {
   late MockPlatformService platform;
 
-  Future<ProviderContainer> boot(WidgetTester tester) async {
+  Future<ProviderContainer> boot(WidgetTester tester, {List<Map<String, Object?>>? themes}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: [platformServiceProvider.overrideWithValue(platform)],
+      overrides: [
+        platformServiceProvider.overrideWithValue(platform),
+        if (themes != null) catalogThemesProvider.overrideWithValue(themes),
+      ],
       child: const OpenDashApp(),
     ));
     final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
@@ -149,5 +157,97 @@ void main() {
     await tester.pump(ThemeHandoff.lookEvery * 2);
     expect(c.read(storedThemeIdProvider), 'classic');
     expect(platform.themePending, isNotNull);
+  });
+
+  group('the catalogue decides what the phone may hand over', () {
+    const apexBeta = [
+      {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
+    ];
+    List<Object?> refused() => [for (final e in AnalyticsLogger.instance.recent('theme', 'refused')) e['data']];
+
+    testWidgets('a beta theme handed to a stable rider is refused, logged and acknowledged', (tester) async {
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: apexBeta);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(platform.themePending, isNull);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+      expect(logged().single, {'theme': 'apex', 'applied': false, 'reason': 'channel'});
+    });
+
+    testWidgets('a beta theme sent with the beta channel on install is applied: the channel is taken first', (tester) async {
+      platform.channelPending = jsonEncode({'v': 1, 'beta': true, 'from': 'companion'});
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: apexBeta);
+      expect(c.read(betaChannelProvider), isTrue);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(refused(), isEmpty);
+      expect(logged().single, {'theme': 'apex', 'applied': true, 'reason': 'kept'});
+    });
+
+    testWidgets('the same pair arriving after start (a first install) is applied too', (tester) async {
+      final c = await boot(tester, themes: apexBeta);
+      platform.channelPending = jsonEncode({'v': 1, 'beta': true, 'from': 'companion'});
+      platform.themePending = handoff('apex');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(c.read(betaChannelProvider), isTrue);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(refused(), isEmpty);
+    });
+
+    testWidgets('a theme on a channel this build does not know is refused, as off the channel', (tester) async {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'},
+      ]);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+    });
+
+    testWidgets('a theme for a newer OpenDash is refused', (tester) async {
+      BuildInfo.number = 40000;
+      addTearDown(() => BuildInfo.number = null);
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'minOpenDash': 40001},
+      ]);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'build'},
+      ]);
+    });
+
+    testWidgets('a withdrawn theme is refused', (tester) async {
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
+      ]);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'withdrawn'},
+      ]);
+    });
+
+    testWidgets('one naming the current theme is not refused, though it is off the channel now', (tester) async {
+      ThemeChoice.defaultsFor(themeById('apex')).save();
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: apexBeta);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(refused(), isEmpty);
+      expect(logged().single['applied'], isTrue);
+    });
+
+    testWidgets('Classic kept from the phone marks seen only what the rider could pick: a beta theme is still new on joining beta', (tester) async {
+      platform.themePending = handoff('classic');
+      final c = await boot(tester, themes: apexBeta);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(PrefsService.getString(PrefsKeys.themeSeen, '').split(','), isNot(contains('apex')));
+      c.read(otaProvider.notifier).setBeta(true);
+      expect(c.read(themeOfferProvider), 'apex');
+    });
   });
 }

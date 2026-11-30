@@ -7,17 +7,24 @@ import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/theme/dash_theme.dart';
 
 void main() {
   late ProviderContainer c;
   Finder k(String id) => find.byKey(ValueKey(id));
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {List<Map<String, Object?>>? themes}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [if (themes != null) catalogThemesProvider.overrideWithValue(themes)],
+      child: const OpenDashApp(),
+    ));
     await tester.pump();
     c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 3));
@@ -99,5 +106,50 @@ void main() {
     await tapCard(tester, 'theme-ember');
     expect(c.read(themeProvider), DashTheme.ember);
     expect(tester.takeException(), isNull);
+  });
+
+  group('the list follows the catalogue and the rider\'s channel', () {
+    const apexBeta = [
+      {'id': 'classic', 'name': 'Classic'},
+      {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
+    ];
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+    });
+    tearDown(PrefsService.resetForTest);
+
+    testWidgets('a beta theme is hidden from a stable rider and shown on beta', (tester) async {
+      await open(tester, themes: apexBeta);
+      expect(k('theme-family-classic'), findsOneWidget);
+      expect(k('theme-family-apex'), findsNothing);
+      c.read(otaProvider.notifier).setBeta(true);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(k('theme-family-apex'), findsOneWidget);
+    });
+
+    testWidgets('a withdrawn theme is not listed', (tester) async {
+      await open(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
+      ]);
+      expect(k('theme-family-classic'), findsOneWidget);
+      expect(k('theme-family-apex'), findsNothing);
+    });
+
+    testWidgets('leaving beta keeps the current beta theme listed, and kept', (tester) async {
+      await open(tester, themes: apexBeta);
+      c.read(otaProvider.notifier).setBeta(true);
+      c.read(themeTrialProvider.notifier).start('apex', source: 'test');
+      c.read(themeTrialProvider.notifier).keep();
+      c.read(otaProvider.notifier).setBeta(false);
+      c.read(settingsScreenOpenProvider.notifier).open();
+      await tester.pump();
+      c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(k('theme-family-apex'), findsOneWidget);
+      expect(k('theme-family-classic'), findsOneWidget);
+      expect(find.text('Try it'), findsOneWidget, reason: 'on Classic only: Apex is the one kept');
+    });
   });
 }

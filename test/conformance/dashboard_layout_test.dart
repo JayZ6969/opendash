@@ -441,7 +441,7 @@ double wcag(Color a, Color b) {
 }
 
 void _visitTwo(Dash d) {
-  final notes = notesFor(appVersion)!;
+  final notes = notesFor(whatsNewVersion)!;
   for (final id in ['true-range', 'connectivity']) {
     d.container.read(whatsNewVisitProvider.notifier).add(notes, id);
   }
@@ -704,6 +704,8 @@ final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
   setUpAll(loadDashFonts);
+  setUp(() => whatsNewVersion = '0.4.0');
+  tearDown(() => whatsNewVersion = appVersion);
   noticesAndLock();
 
   testWidgets('a theme with text under the status strip is caught, with nothing listed for it', (tester) async {

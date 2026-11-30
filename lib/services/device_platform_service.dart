@@ -118,6 +118,10 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('openAppInfo', packageName) ?? false;
 
   @override
+  Future<bool> requestUninstall(String packageName) async =>
+      await _invoke<bool>('requestUninstall', packageName) ?? false;
+
+  @override
   Future<bool> openWifiPanel() async =>
       await _invoke<bool>('openWifiPanel') ?? false;
 

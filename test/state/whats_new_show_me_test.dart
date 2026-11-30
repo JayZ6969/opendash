@@ -59,11 +59,17 @@ Future<ProviderContainer> boot(WidgetTester tester) async {
 void main() {
   // The real typeface: Apex's pages are laid out for it.
   setUpAll(loadDashFonts);
-  setUp(AnalyticsLogger.instance.resetForTest);
-  tearDown(PrefsService.resetForTest);
+  setUp(() {
+    whatsNewVersion = '0.4.0';
+    AnalyticsLogger.instance.resetForTest();
+  });
+  tearDown(() {
+    whatsNewVersion = appVersion;
+    PrefsService.resetForTest();
+  });
 
   test('every line of the newest notes is in the audit', () {
-    for (final n in notesFor(appVersion)!.items) {
+    for (final n in notesFor(whatsNewVersion)!.items) {
       for (final theme in ['classic', 'apex']) {
         for (final tr in [true, false]) {
           expect(() => target(n.id, theme: theme, trueRange: tr), returnsNormally, reason: n.id);

@@ -39,6 +39,98 @@ void main() {
     expect(parseCatalog('[1]'), isNull);
   });
 
+  group('themes', () {
+    test('a file without themes still reads, with none', () {
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[]}')!.themes, isEmpty);
+    });
+
+    test('themes that are not a list reject the file, as apps do', () {
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[],"themes":{"id":"classic"}}'), isNull);
+      expect(parseCatalog('{"schema":1,"issued":2,"apps":[],"themes":"classic"}'), isNull);
+    });
+
+    test('a theme entry without a string id is dropped on its own', () {
+      final doc = parseCatalog(
+        '{"schema":1,"issued":2,"apps":[],"themes":[{"id":"classic","name":"Classic"},{"name":"No id"},{"id":7},"apex",{"id":"apex","zzz":1}]}',
+      )!;
+      expect(doc.themes.map((t) => t['id']), ['classic', 'apex']);
+      expect(doc.themes.last['zzz'], 1);
+    });
+
+    test('the bundled copy lists classic stable and apex stable from 0.4.0', () {
+      final themes = {for (final t in parseCatalog(kBundledCatalogJson)!.themes) t['id']: t};
+      expect(isBeta(themes['classic']!), isFalse);
+      expect(themes['classic']!['minOpenDash'] ?? 0, 0);
+      expect(isBeta(themes['apex']!), isFalse);
+      expect(themes['apex']!['minOpenDash'], 40000);
+    });
+  });
+
+  group('channel', () {
+    test('isBeta only for "beta"', () {
+      expect(isBeta(const {'channel': 'beta'}), isTrue);
+      expect(isBeta(const {'channel': 'stable'}), isFalse);
+      expect(isBeta(const {}), isFalse);
+      expect(isBeta(const {'channel': 'Beta'}), isFalse);
+    });
+
+    test('channelOk: absent, stable or beta; anything else is not', () {
+      expect(channelOk(const {}), isTrue);
+      expect(channelOk(const {'channel': 'stable'}), isTrue);
+      expect(channelOk(const {'channel': 'beta'}), isTrue);
+      expect(channelOk(const {'channel': 'nightly'}), isFalse);
+      expect(channelOk(const {'channel': 1}), isFalse);
+      expect(channelOk(const {'channel': null}), isFalse);
+    });
+
+    test('the first channel-aware build is the first catalogue build', () {
+      expect(kFirstChannelBuild, 40001);
+      expect(kFirstCatalogBuild, 40001);
+    });
+  });
+
+  group('visibleOn', () {
+    const build = 40010;
+    bool on(Map<String, Object?> e, {bool beta = false, int b = build}) => visibleOn(e, beta: beta, build: b);
+
+    test('a plain entry is visible to every rider', () {
+      expect(on(const {'id': 'a'}), isTrue);
+      expect(on(const {'id': 'a'}, beta: true), isTrue);
+    });
+
+    for (final flag in ['hidden', 'revoked', 'withdrawn']) {
+      test('$flag hides it from both channels; false does not', () {
+        expect(on({'id': 'a', flag: true}), isFalse);
+        expect(on({'id': 'a', flag: true}, beta: true), isFalse);
+        expect(on({'id': 'a', flag: false}), isTrue);
+      });
+    }
+
+    test('beta entries only for a beta rider; stable for both', () {
+      const beta = {'id': 'a', 'channel': 'beta'};
+      const stable = {'id': 'a', 'channel': 'stable'};
+      expect(on(beta), isFalse);
+      expect(on(beta, beta: true), isTrue);
+      expect(on(stable), isTrue);
+      expect(on(stable, beta: true), isTrue);
+    });
+
+    test('minOpenDash against the build', () {
+      const e = {'id': 'a', 'minOpenDash': build};
+      expect(on(e, b: build - 1), isFalse);
+      expect(on(e, b: build), isTrue);
+      expect(on(e, b: build + 1), isTrue);
+      expect(on(const {'id': 'a'}, b: 0), isTrue, reason: 'no minimum is 0');
+    });
+
+    test('a beta entry for a newer build waits for both', () {
+      const e = {'id': 'a', 'channel': 'beta', 'minOpenDash': build};
+      expect(on(e, beta: true, b: build - 1), isFalse);
+      expect(on(e, b: build), isFalse);
+      expect(on(e, beta: true, b: build), isTrue);
+    });
+  });
+
   group('verifies an openssl signature', () {
     const dir = 'test/fixtures/catalog';
     final body = File('$dir/signed.json').readAsBytesSync();
@@ -60,6 +152,58 @@ void main() {
       expect(await verifyCatalog(body, sig, 'not base64!!'), isFalse);
       expect(await verifyCatalog(body, base64.encode([1, 2, 3]), key), isFalse);
       expect(await verifyCatalog(body, sig, ''), isFalse);
+    });
+  });
+
+  // Both apps decide with this which installed version is a bad one: OpenDash
+  // to go back from it, the companion to say so.
+  group('version holds', () {
+    test('a version listed in skipVersions is held, by version and not by text', () {
+      const e = {'skipVersions': ['1.100.59']};
+      expect(versionHeld(e, '1.100.59'), isTrue);
+      expect(versionHeld(e, 'v1.100.59'), isTrue, reason: 'a tag carries a v');
+      expect(versionHeld(e, '1.100.58'), isFalse);
+      expect(versionHeld(e, '1.100.590'), isFalse);
+    });
+
+    test('a pre-release label counts: 1.0.0-beta2 is not 1.0.0', () {
+      expect(versionHeld(const {'skipVersions': ['1.0.0']}, '1.0.0-beta2'), isFalse);
+      expect(versionHeld(const {'skipVersions': ['1.0.0-beta2']}, '1.0.0-beta2'), isTrue);
+      expect(versionHeld(const {'skipVersions': ['1.0.0-beta2']}, '1.0.0'), isFalse);
+      expect(versionHeld(const {'skipVersions': ['4.10-beta2']}, '4.10-Beta2'), isTrue);
+    });
+
+    test("a build name is not a label: Organic Maps' tag and its version name are the same version", () {
+      expect(versionHeld(const {'skipVersions': ['2026.11.11-39-android']}, '2026.11.11-39-Web'), isTrue);
+    });
+
+    test('anything newer than maxVersion is held; maxVersion itself is not', () {
+      const e = {'maxVersion': '1.99.0'};
+      expect(versionHeld(e, '1.99.0'), isFalse);
+      expect(versionHeld(e, '1.98.9'), isFalse);
+      expect(versionHeld(e, '1.99.1'), isTrue);
+      expect(versionHeld(e, '2.0'), isTrue);
+      expect(versionHeld(e, '1.99.0-beta1'), isFalse, reason: 'a pre-release of it is older');
+      expect(versionHeld(const {'maxVersion': '1.99.0-beta1'}, '1.99.0'), isTrue);
+    });
+
+    test('a version that is not one is not held by maxVersion: it cannot be compared', () {
+      expect(versionHeld(const {'maxVersion': '1.99.0'}, 'mock'), isFalse);
+      expect(versionHeld(const {'maxVersion': '1.99.0'}, ''), isFalse);
+    });
+
+    test('nothing held without the fields, or with fields of the wrong type', () {
+      expect(versionHeld(const {}, '1.0'), isFalse);
+      expect(versionHeld(const {'maxVersion': ''}, '9.0'), isFalse);
+      expect(versionHeld(const {'skipVersions': '1.0', 'maxVersion': 1}, '1.0'), isFalse);
+    });
+
+    test('versionNewer compares numbers, then the label', () {
+      expect(versionNewer('5.310.0', '5.303.0'), isTrue);
+      expect(versionNewer('0.2.22', '0.2.9'), isTrue);
+      expect(versionNewer('4.1.0', '4.1.0-beta2'), isTrue);
+      expect(versionNewer('4.0.0', '4.1.0-beta2'), isFalse);
+      expect(versionNewer('1.100.59', '1.100.59'), isFalse);
     });
   });
 

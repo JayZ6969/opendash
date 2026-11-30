@@ -103,6 +103,13 @@ class PlatformPlugin private constructor(
                 result,
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${call.arguments as String}")),
             )
+            // Android's uninstall dialog, for going back from a bad version
+            // of an app (REQUEST_DELETE_PACKAGES): in our task, so it returns
+            // to the dashboard.
+            "requestUninstall" -> openInOurTask(
+                result,
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:${call.arguments as String}")),
+            )
             // Android 10's Wi-Fi panel: networks, their password prompt and
             // nothing else of Android Settings (opened on the Gen 1 head unit
             // with `am start -a android.settings.panel.action.WIFI`).

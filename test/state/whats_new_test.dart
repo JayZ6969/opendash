@@ -11,6 +11,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -23,11 +24,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/stock.dart';
 
-Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async {
+Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  await tester.pumpWidget(ProviderScope(
+    overrides: [if (themes != null) catalogThemesProvider.overrideWithValue(themes)],
+    child: const OpenDashApp(),
+  ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
   if (unlock) {
@@ -46,11 +50,11 @@ final chip = find.byKey(const ValueKey('whats-new-return'));
 
 Map<String, Object?> last(String evt) => AnalyticsLogger.instance.recent('whats_new', evt).last['data']! as Map<String, Object?>;
 
-int indexOf(String id) => notesFor(appVersion)!.items.indexWhere((n) => n.id == id);
+int indexOf(String id) => notesFor(whatsNewVersion)!.items.indexWhere((n) => n.id == id);
 
 /// The lines with somewhere to go here not yet visited.
 int leftAfter(ProviderContainer c, Set<String> visited) =>
-    notesFor(appVersion)!.items.where((n) => showMeLabel(n, c.read(showMeHereProvider)) != null && !visited.contains(n.id)).length;
+    notesFor(whatsNewVersion)!.items.where((n) => showMeLabel(n, c.read(showMeHereProvider)) != null && !visited.contains(n.id)).length;
 
 Finder seenOn(String id) => find.descendant(of: find.byKey(ValueKey('whats-new-show-${indexOf(id)}')), matching: find.text('Seen'));
 
@@ -64,8 +68,14 @@ void main() {
     ThemeOffer.decideSeen(firstStart: first);
   }
 
-  setUp(AnalyticsLogger.instance.resetForTest);
-  tearDown(PrefsService.resetForTest);
+  setUp(() {
+    whatsNewVersion = '0.4.0';
+    AnalyticsLogger.instance.resetForTest();
+  });
+  tearDown(() {
+    whatsNewVersion = appVersion;
+    PrefsService.resetForTest();
+  });
 
   test('an install that ran before has seen no notes; a fresh one has seen this version', () async {
     await prefs({PrefsKeys.usagePingCounted: true});
@@ -73,7 +83,7 @@ void main() {
     await prefs({PrefsKeys.themeSeen: 'classic'});
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
     await prefs({});
-    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), whatsNewVersion);
     await prefs({PrefsKeys.whatsNewSeen: '0.3.9', PrefsKeys.usagePingCounted: true});
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0.3.9');
   });
@@ -87,7 +97,7 @@ void main() {
   });
 
   testWidgets('a version already seen gets no card', (tester) async {
-    await prefs({PrefsKeys.whatsNewSeen: appVersion, PrefsKeys.usagePingCounted: true});
+    await prefs({PrefsKeys.whatsNewSeen: whatsNewVersion, PrefsKeys.usagePingCounted: true});
     await boot(tester);
     expect(card, findsNothing);
   });
@@ -107,14 +117,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(card, findsOneWidget);
     expect(offerCard, findsNothing);
-    expect(find.text('Updated to $appVersion'), findsOneWidget);
-    expect(last('shown'), {'version': appVersion, 'via': 'card'});
+    expect(find.text('Updated to $whatsNewVersion'), findsOneWidget);
+    expect(last('shown'), {'version': whatsNewVersion, 'via': 'card'});
 
     await tester.tap(find.byKey(const ValueKey('whats-new-dismiss')));
     await tester.pump();
     expect(card, findsNothing);
-    expect(last('dismissed'), {'version': appVersion, 'via': 'card'});
-    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
+    expect(last('dismissed'), {'version': whatsNewVersion, 'via': 'card'});
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), whatsNewVersion);
     // The theme it carried is answered as the card's Not now would: the
     // dot on Settings → Display, and no second card.
     expect(AnalyticsLogger.instance.recent('theme', 'offered').single['data'], {'theme': 'apex', 'answer': 'not_now'});
@@ -130,7 +140,7 @@ void main() {
     await tester.pump();
     expect(list, findsOneWidget);
     expect(card, findsNothing);
-    expect(last('shown'), {'version': appVersion, 'via': 'list'});
+    expect(last('shown'), {'version': whatsNewVersion, 'via': 'list'});
 
     c.read(vehicleProvider.notifier).setLocked(true);
     await tester.pump(const Duration(seconds: 1));
@@ -182,7 +192,7 @@ void main() {
     expect(list, findsNothing);
     expect(card, findsNothing);
     expect(chip, findsNothing, reason: 'not over the trial');
-    expect(last('action'), {'version': appVersion, 'item': 'themes'});
+    expect(last('action'), {'version': whatsNewVersion, 'item': 'themes'});
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0', reason: 'a Show me is a detour, not a close');
     expect(AnalyticsLogger.instance.recent('theme', 'offered').single['data'], {'theme': 'apex', 'answer': 'try'});
     expect(AnalyticsLogger.instance.recent('theme', 'trial').last['data'], containsPair('source', 'whats_new'));
@@ -194,10 +204,26 @@ void main() {
     expect(card, findsNothing);
   });
 
+  for (final (what, entry) in [
+    ('beta, to a stable rider', {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001}),
+    ('withdrawn', {'id': 'apex', 'name': 'Apex', 'withdrawn': true}),
+    ('on a channel this build does not know', {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'}),
+  ]) {
+    testWidgets('the themes line has no Try when the theme may not be picked: $what', (tester) async {
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+      final c = await boot(tester, themes: [entry]);
+      final themes = notesFor(whatsNewVersion)!.items.firstWhere((n) => n.id == 'themes');
+      expect(showMeLabel(themes, c.read(showMeHereProvider)), isNull);
+      await tester.tap(find.byKey(const ValueKey('whats-new-open')));
+      await tester.pump();
+      expect(find.text('Try Apex'), findsNothing);
+    });
+  }
+
   testWidgets('each line wears its kind as a word, and the card counts them', (tester) async {
     await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
     final c = await boot(tester);
-    final items = notesFor(appVersion)!.items;
+    final items = notesFor(whatsNewVersion)!.items;
     int count(NoteKind k) => items.where((n) => n.kind == k).length;
     for (final k in NoteKind.values) {
       if (count(k) == 0) continue;
@@ -215,7 +241,7 @@ void main() {
     await prefs({
       PrefsKeys.whatsNewSeen: '0',
       PrefsKeys.usagePingCounted: true,
-      PrefsKeys.whatsNewVisited: '$appVersion|connectivity',
+      PrefsKeys.whatsNewVisited: '$whatsNewVersion|connectivity',
     });
     await boot(tester);
     await tester.pump(const Duration(milliseconds: 600));
@@ -246,7 +272,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(settingsScreenOpenProvider), isTrue);
     expect(c.read(settingsSectionProvider), SettingsSection.connectivity);
-    expect(last('action'), {'version': appVersion, 'item': 'connectivity'});
+    expect(last('action'), {'version': whatsNewVersion, 'item': 'connectivity'});
 
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump();
@@ -280,7 +306,7 @@ void main() {
     await tester.pump();
     expect(list, findsOneWidget);
     expect(chip, findsNothing);
-    expect(last('return'), {'version': appVersion, 'left': leftAfter(c, {'connectivity'})});
+    expect(last('return'), {'version': whatsNewVersion, 'left': leftAfter(c, {'connectivity'})});
     expect(seenOn('connectivity'), findsOneWidget);
     expect(seenOn('true-range'), findsNothing);
     expect(tester.widget<Text>(find.byKey(const ValueKey('whats-new-left'))).data, '${leftAfter(c, {'connectivity'})} left');
@@ -296,14 +322,14 @@ void main() {
     await tester.pump();
     expect(seenOn('connectivity'), findsOneWidget);
     expect(seenOn('true-range'), findsOneWidget);
-    expect(last('return'), {'version': appVersion, 'left': leftAfter(c, {'connectivity', 'true-range'})});
+    expect(last('return'), {'version': whatsNewVersion, 'left': leftAfter(c, {'connectivity', 'true-range'})});
 
     // Close: seen, and the way back goes with it.
     await tester.tap(find.byKey(const ValueKey('whats-new-close')));
     await tester.pump();
     expect(list, findsNothing);
-    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
-    expect(last('dismissed'), {'version': appVersion, 'via': 'list'});
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), whatsNewVersion);
+    expect(last('dismissed'), {'version': whatsNewVersion, 'via': 'list'});
     await tester.pump(const Duration(seconds: 1));
     expect(chip, findsNothing);
     expect(card, findsNothing);
@@ -350,7 +376,7 @@ void main() {
     await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
     final c = await boot(tester);
     final v = c.read(vehicleProvider.notifier);
-    final items = notesFor(appVersion)!.items;
+    final items = notesFor(whatsNewVersion)!.items;
     final myMode = items.singleWhere((n) => n.id == 'my-mode').text;
     final improved = items.where((n) => n.kind == NoteKind.improved).length;
 
@@ -369,7 +395,7 @@ void main() {
   });
 
   testWidgets('Settings → About has a row that opens the same list, and Close keeps it seen', (tester) async {
-    await prefs({PrefsKeys.whatsNewSeen: appVersion, PrefsKeys.themeSeen: 'classic,apex'});
+    await prefs({PrefsKeys.whatsNewSeen: whatsNewVersion, PrefsKeys.themeSeen: 'classic,apex'});
     final c = await boot(tester);
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump(const Duration(milliseconds: 600));
@@ -377,23 +403,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     final row = find.byKey(const ValueKey('about-whats-new'));
-    expect(find.descendant(of: row, matching: find.text("What's new in $appVersion")), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text("What's new in $whatsNewVersion")), findsOneWidget);
     await tester.ensureVisible(row);
     await tester.pump();
     await tester.tap(row);
     await tester.pump();
     expect(list, findsOneWidget);
-    expect(last('shown'), {'version': appVersion, 'via': 'about'});
+    expect(last('shown'), {'version': whatsNewVersion, 'via': 'about'});
     await tester.tap(find.byKey(const ValueKey('whats-new-close')));
     await tester.pump();
     expect(list, findsNothing);
     expect(c.read(settingsScreenOpenProvider), isTrue);
-    expect(last('dismissed'), {'version': appVersion, 'via': 'list'});
-    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), appVersion);
+    expect(last('dismissed'), {'version': whatsNewVersion, 'via': 'list'});
+    expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), whatsNewVersion);
   });
 
   testWidgets('an update with no new notes still gets the theme card', (tester) async {
-    await prefs({PrefsKeys.whatsNewSeen: appVersion, PrefsKeys.usagePingCounted: true});
+    await prefs({PrefsKeys.whatsNewSeen: whatsNewVersion, PrefsKeys.usagePingCounted: true});
     await boot(tester);
     expect(card, findsNothing);
     expect(offerCard, findsOneWidget);
@@ -431,7 +457,7 @@ void main() {
       expect(c.read(settingsScreenOpenProvider), isFalse, reason: 'the shade, not Settings');
       expect(list, findsNothing);
       expect(chip, findsNothing, reason: 'not over the open shade');
-      expect(last('action'), {'version': appVersion, 'item': 'quick-controls'});
+      expect(last('action'), {'version': whatsNewVersion, 'item': 'quick-controls'});
 
       c.read(controlPanelOpenProvider.notifier).close();
       await tester.pump(const Duration(milliseconds: 600));
@@ -444,7 +470,7 @@ void main() {
     testWidgets('never on the move, never over the lock screen', (tester) async {
       await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
       final c = await boot(tester);
-      final line = notesFor(appVersion)!.items.singleWhere((n) => n.id == 'quick-controls');
+      final line = notesFor(whatsNewVersion)!.items.singleWhere((n) => n.id == 'quick-controls');
       final list = c.read(whatsNewListProvider.notifier);
 
       list.open(via: 'card');
@@ -476,7 +502,7 @@ void main() {
     }
 
     Future<ProviderContainer> visited(WidgetTester tester) async {
-      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '$appVersion|connectivity'});
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewVisited: '$whatsNewVersion|connectivity'});
       final c = await boot(tester);
       await tester.pump(const Duration(milliseconds: 600));
       return c;

@@ -7,6 +7,7 @@ import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/new_apps_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Catalog extends CatalogNotifier {
@@ -26,7 +27,7 @@ void main() {
   late MockPlatformService platform;
   late _Catalog catalog;
 
-  Future<ProviderContainer> start(List<CatalogApp> apps, {Map<String, Object> prefs = const {}}) async {
+  Future<ProviderContainer> start(List<CatalogApp> apps, {Map<String, Object> prefs = const {}, bool beta = false}) async {
     SharedPreferences.setMockInitialValues(prefs);
     await PrefsService.init();
     platform = MockPlatformService();
@@ -34,6 +35,7 @@ void main() {
     final c = ProviderContainer(overrides: [
       platformServiceProvider.overrideWithValue(platform),
       catalogProvider.overrideWith(() => catalog),
+      betaChannelProvider.overrideWithValue(beta),
     ]);
     addTearDown(c.dispose);
     c.listen(newAppsProvider, (_, _) {});
@@ -56,6 +58,15 @@ void main() {
     expect(PrefsService.getString(PrefsKeys.appsSeen, '').split(','), unorderedEquals(['maps', 'weather']));
   });
 
+  for (final (beta, expected) in [(false, <String>{}), (true, {'weather'})]) {
+    test('a beta app is new ${beta ? 'to' : 'not to'} a ${beta ? 'beta' : 'stable'} rider', () async {
+      final b = CatalogApp.fromJson({..._app('weather').toJson(), 'channel': 'beta', 'minOpenDash': 0});
+      final c = await start([_app('maps')], prefs: {PrefsKeys.appsSeen: 'maps'}, beta: beta);
+      catalog.put([_app('maps'), b]);
+      expect(c.read(newAppsProvider), expected);
+    });
+  }
+
   test('un-hiding counts as new', () async {
     final c = await start([_app('maps'), _app('weather', hidden: true)]);
     expect(c.read(newAppsProvider), isEmpty);
@@ -70,5 +81,31 @@ void main() {
     await c.read(appManagerProvider.notifier).refresh();
     expect(c.read(appManagerProvider)['weather']?.present, isTrue);
     expect(c.read(newAppsProvider), isEmpty);
+  });
+
+  // Going back from a bad version removes the app for a moment: it was the
+  // rider's all along, not news.
+  test('an app seen installed is not new once it is removed', () async {
+    final c = await start([_app('maps'), _app('weather')], prefs: {PrefsKeys.appsSeen: 'maps'});
+    platform.setInstalled(_app('weather').package);
+    await c.read(appManagerProvider.notifier).refresh();
+    platform.setInstalled(_app('weather').package, installed: false);
+    await c.read(appManagerProvider.notifier).refresh();
+    expect(c.read(appManagerProvider)['weather'], AppStatus.notInstalled);
+    expect(c.read(newAppsProvider), isEmpty);
+    expect(PrefsService.getString(PrefsKeys.appsSeen, '').split(','), unorderedEquals(['maps', 'weather']));
+  });
+
+  test('before anything was recorded, an installed app does not start the record', () async {
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+    final platform = MockPlatformService()..setInstalled(_app('weather').package);
+    final c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(platform),
+      catalogProvider.overrideWith(() => _Catalog([_app('maps'), _app('weather')])),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(appManagerProvider.notifier).refresh();
+    expect(PrefsService.has(PrefsKeys.appsSeen), isFalse, reason: 'the first run records everything on offer itself');
   });
 }

@@ -26,6 +26,7 @@ import 'scooter_capabilities.dart';
 import 'screen_state.dart';
 import 'settings_state.dart';
 import 'theme_offer.dart';
+import 'theme_states.dart';
 import 'theme_trial.dart';
 import 'widget_panel_state.dart';
 
@@ -37,13 +38,18 @@ import 'widget_panel_state.dart';
 /// the offer, so one update never asks twice in a row.
 final whatsNewPendingProvider = NotifierProvider<WhatsNew, ReleaseNotes?>(WhatsNew.new);
 
+/// The version What's New reads its notes for: the app's own, except that
+/// tests pin it to a version whose notes they are written against. Anything
+/// that reads the notes of "this version" reads it here.
+String whatsNewVersion = appVersion;
+
 class WhatsNew extends Notifier<ReleaseNotes?> {
   /// Once per start, before anything of this run is stored: an install that
   /// ran before has seen no notes ("0"); a fresh install has nothing to be
   /// told and starts at this version.
   static void decideSeen() {
     if (PrefsService.has(PrefsKeys.whatsNewSeen)) return;
-    PrefsService.setString(PrefsKeys.whatsNewSeen, _ranBefore() ? '0' : appVersion);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, _ranBefore() ? '0' : whatsNewVersion);
   }
 
   /// A fresh install's first start: nothing decided yet and no sign of an
@@ -61,9 +67,9 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   @override
   ReleaseNotes? build() {
     if (!PrefsService.has(PrefsKeys.whatsNewSeen)) return null;
-    final notes = notesFor(appVersion);
+    final notes = notesFor(whatsNewVersion);
     if (notes == null) return null;
-    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, appVersion)) > 0 ? notes : null;
+    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, whatsNewVersion)) > 0 ? notes : null;
   }
 
   bool _cardLogged = false;
@@ -89,7 +95,7 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   void seen() {
     ref.read(whatsNewVisitProvider.notifier).clear();
     if (state == null) return;
-    PrefsService.setString(PrefsKeys.whatsNewSeen, appVersion);
+    PrefsService.setString(PrefsKeys.whatsNewSeen, whatsNewVersion);
     state = null;
     ref.read(themeOfferProvider.notifier).notNow();
   }
@@ -124,12 +130,13 @@ final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
 });
 
 /// What decides whether a Show me has anything to show: the rider's kept
-/// theme, the theme on screen, True Range, and DIY mode as the scooter
-/// has sent it.
-typedef ShowMeHere = ({String kept, DashSkin skin, bool trueRange, bool customRide});
+/// theme, the themes they may pick, the theme on screen, True Range, and
+/// DIY mode as the scooter has sent it.
+typedef ShowMeHere = ({String kept, Set<String> selectable, DashSkin skin, bool trueRange, bool customRide});
 
 final showMeHereProvider = Provider<ShowMeHere>((ref) => (
       kept: ref.watch(storedThemeIdProvider),
+      selectable: {for (final t in ref.watch(selectableThemesProvider)) t.id},
       skin: ref.watch(activeSkinProvider),
       trueRange: ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange))),
       customRide: ref.watch(vehicleProvider.select((v) => v.customRide.known)),
@@ -140,7 +147,8 @@ final showMeHereProvider = Provider<ShowMeHere>((ref) => (
 String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       null => null,
       // On the theme already: it is what the rider is looking at.
-      ShowMe.tryTheme => here.kept == n.theme ? null : 'Try ${themeById(n.theme!).name}',
+      // Beta, withdrawn or on an unknown channel: the trial would refuse it.
+      ShowMe.tryTheme => here.kept == n.theme || !here.selectable.contains(n.theme) ? null : 'Try ${themeById(n.theme!).name}',
       ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
       // Its figures are in Diagnostics only while it is on.
       ShowMe.trueRange => here.trueRange ? 'Show me' : null,
@@ -206,8 +214,12 @@ final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
 
 /// The dash on our own screen with nothing else open, unlocked, proven
 /// stopped, and nothing asking for the rider's attention: where a card
-/// about the app itself may come up.
-final homeCalmProvider = Provider<bool>((ref) {
+/// about the app itself may come up. A theme taken off is told first.
+final homeCalmProvider = Provider<bool>((ref) => ref.watch(homeQuietProvider) && ref.watch(themeWithdrawalProvider) == null);
+
+/// [homeCalmProvider] before the "taken off" dialog: the gate that dialog
+/// itself goes by.
+final homeQuietProvider = Provider<bool>((ref) {
   final home = switch (ref.watch(screenStateProvider)) {
         ScreenState.parked || ScreenState.ready => true,
         _ => false,
@@ -249,7 +261,7 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
   bool get _canOpen => !ridingOrLocked(ref) && ref.read(ownScreenVisibleProvider);
 
   void open({required String via}) {
-    final notes = ref.read(whatsNewVisitProvider)?.notes ?? ref.read(whatsNewPendingProvider) ?? notesFor(appVersion);
+    final notes = ref.read(whatsNewVisitProvider)?.notes ?? ref.read(whatsNewPendingProvider) ?? notesFor(whatsNewVersion);
     if (notes == null || !_canOpen) return;
     logEvent('whats_new', 'shown', {'version': notes.version, 'via': via});
     state = notes;

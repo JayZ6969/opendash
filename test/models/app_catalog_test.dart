@@ -57,10 +57,10 @@ void main() {
 
     test('OTA Shield is offered to nobody new, but stays for a rider who has it', () {
       final shield = appCatalog.firstWhere((a) => a.id == CatalogApp.otaShieldId);
-      expect(shield.shownWith(null, build: 0), isFalse);
-      expect(shield.shownWith(AppStatus.notInstalled, build: 0), isFalse);
+      expect(shield.shownWith(null, build: 0, beta: false), isFalse);
+      expect(shield.shownWith(AppStatus.notInstalled, build: 0, beta: false), isFalse);
       for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
-        expect(shield.shownWith(s, build: 0), isTrue, reason: s.name);
+        expect(shield.shownWith(s, build: 0, beta: false), isTrue, reason: s.name);
       }
       expect(appCatalog.where((a) => a.hidden).map((a) => a.id), [CatalogApp.otaShieldId]);
     });
@@ -73,19 +73,30 @@ void main() {
     ]) {
       test('$what app shows only when installed', () {
         final app = CatalogApp.fromJson(entry);
-        expect(app.shownWith(null, build: 500), isFalse);
-        expect(app.shownWith(AppStatus.notInstalled, build: 500), isFalse);
+        expect(app.shownWith(null, build: 500, beta: false), isFalse);
+        expect(app.shownWith(AppStatus.notInstalled, build: 500, beta: false), isFalse);
         for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
-          expect(app.shownWith(s, build: 500), isTrue, reason: s.name);
+          expect(app.shownWith(s, build: 500, beta: false), isTrue, reason: s.name);
         }
       });
     }
 
     test('an app for a newer OpenDash shows once the build is new enough', () {
       final app = CatalogApp.fromJson({...weather.toJson(), 'minOpenDash': 600});
-      expect(app.shownWith(null, build: 599), isFalse);
-      expect(app.shownWith(null, build: 600), isTrue);
-      expect(weather.shownWith(null, build: 0), isTrue);
+      expect(app.shownWith(null, build: 599, beta: false), isFalse);
+      expect(app.shownWith(null, build: 600, beta: false), isTrue);
+      expect(weather.shownWith(null, build: 0, beta: false), isTrue);
+    });
+
+    test('a beta app is for beta riders; one that is installed stays for everyone', () {
+      final beta = CatalogApp.fromJson({...weather.toJson(), 'channel': 'beta', 'minOpenDash': 40001});
+      expect(beta.shownWith(null, build: 40001, beta: false), isFalse);
+      expect(beta.shownWith(AppStatus.notInstalled, build: 40001, beta: false), isFalse);
+      expect(beta.shownWith(null, build: 40001, beta: true), isTrue);
+      expect(beta.shownWith(null, build: 40000, beta: true), isFalse);
+      for (final s in AppStatus.values.where((s) => s != AppStatus.notInstalled)) {
+        expect(beta.shownWith(s, build: 40001, beta: false), isTrue, reason: s.name);
+      }
     });
 
     test('the rider is told where an app comes from', () {
@@ -188,6 +199,49 @@ void main() {
     test("Organic Maps' build name is not a pre-release label", () {
       expect(app('maps').offered([r('2026.11.11-39-android')])?.version, '2026.11.11-39-android');
     });
+
+    CatalogApp holding(String id, Map<String, Object?> holds) => CatalogApp.fromJson({...app(id).toJson(), ...holds});
+
+    test('a version in skipVersions is passed over for the next one down', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0', 'v5.305.0']});
+      expect(browser.offered([r('5.306.0'), r('5.305.0'), r('5.304.1')])?.version, '5.304.1');
+      expect(browser.offered([r('5.307.0'), r('5.306.0')])?.version, '5.307.0', reason: 'a fixed release after it is offered');
+    });
+
+    test('nothing newer than maxVersion is offered', () {
+      final browser = holding('browser', {'maxVersion': '5.305.0'});
+      expect(browser.offered([r('5.307.0'), r('5.306.0'), r('5.305.0'), r('5.304.0')])?.version, '5.305.0');
+    });
+
+    test('a skipped release keeps its pre-release apart: skipping 0.2.22 leaves 0.2.22-beta alone', () {
+      final carplay = holding('carplay', {'skipVersions': ['0.2.22']});
+      expect(carplay.offered([r('0.2.22', pre: true), r('0.2.22-beta1', pre: true)])?.version, '0.2.22-beta1');
+    });
+
+    test('with every release held, nothing is offered', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.300.0'});
+      expect(browser.offered([r('5.306.0'), r('5.305.0')]), isNull);
+    });
+
+    test('holds read from the file and back; of the wrong type the entry is refused', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.305.0'});
+      expect(browser.skipVersions, ['5.306.0']);
+      expect(browser.maxVersion, '5.305.0');
+      expect(CatalogApp.fromJson(browser.toJson()).toJson(), browser.toJson());
+      expect(app('browser').skipVersions, isEmpty);
+      expect(app('browser').maxVersion, '');
+      expect(() => holding('browser', {'skipVersions': [5]}), throwsA(anything));
+      expect(() => holding('browser', {'skipVersions': '5.306.0'}), throwsA(anything));
+      expect(() => holding('browser', {'maxVersion': 5}), throwsA(anything));
+    });
+
+    test('holds: whether an installed version is a bad one', () {
+      final browser = holding('browser', {'skipVersions': ['5.306.0'], 'maxVersion': '5.400.0'});
+      expect(browser.holds('5.306.0'), isTrue);
+      expect(browser.holds('5.401.0'), isTrue);
+      expect(browser.holds('5.305.0'), isFalse);
+      expect(app('browser').holds('5.306.0'), isFalse);
+    });
   });
 
 
@@ -228,12 +282,22 @@ void main() {
       expect(CatalogApp.fromJson(ok).abiAssets, {'arm64-v8a': r'Bravearm64Universal\.apk'});
     });
 
+    test('channel: stable by default, beta kept, anything else refused when read', () {
+      final ok = app('brave').toJson()..remove('channel');
+      expect(CatalogApp.fromJson(ok).channel, 'stable');
+      expect(CatalogApp.fromJson({...ok, 'channel': 'beta'}).channel, 'beta');
+      expect(CatalogApp.fromJson({...ok, 'channel': 'beta'}).toJson()['channel'], 'beta');
+      expect(() => CatalogApp.fromJson({...ok, 'channel': 'nightly'}), throwsA(anything));
+      expect(() => CatalogApp.fromJson({...ok, 'channel': 1}), throwsA(anything));
+    });
+
     test('omitted fields take the constructor defaults', () {
       final a = CatalogApp.fromJson({'id': 'x', 'name': 'X', 'package': 'x', 'description': '', 'releaseUrl': '', 'license': ''});
       const b = CatalogApp(id: 'x', name: 'X', package: 'x', description: '', releaseUrl: '', license: '');
       expect(a.toJson(), b.toJson());
       expect(a.releasesToSearch, 15);
       expect(a.requiresPhone, isNull);
+      expect(a.channel, 'stable');
     });
 
     testWidgets('unknown id gets the letter tile', (tester) async {

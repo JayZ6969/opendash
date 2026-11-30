@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:cryptography/dart.dart' show DartSha256;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_catalog.dart';
@@ -22,6 +23,33 @@ final bundledCatalogProvider = Provider<String>((_) => CatalogStore.bundledJson)
 
 /// The apps OpenDash offers, as [appCatalog] has them.
 final catalogProvider = NotifierProvider<CatalogNotifier, List<CatalogApp>>(CatalogNotifier.new);
+
+/// The theme entries of the catalogue in use, as written: the bundled
+/// copy's until a fetched one is kept. Every accepted copy gives
+/// [catalogProvider] a new list, so watching it is enough to follow them.
+final catalogThemesProvider = Provider<List<Map<String, Object?>>>((ref) {
+  ref.watch(catalogProvider);
+  return ref.read(catalogProvider.notifier).themes;
+});
+
+/// SHA-256 of [json]'s bytes, in hex: the mark of a copy that verified.
+String catalogDigest(String json) =>
+    [for (final b in const DartSha256().hashSync(utf8.encode(json)).bytes) b.toRadixString(16).padLeft(2, '0')].join();
+
+/// The theme entries the boot path goes by, before anything can check a
+/// signature: the kept copy if those exact bytes verified on an earlier run
+/// and it is not older than [bundledJson], else the bundled copy's. Trusting
+/// a copy a new key would refuse only ever moves a rider to Classic.
+List<Map<String, Object?>> bootCatalogThemes({String? bundledJson}) {
+  final bundled = parseCatalog(bundledJson ?? CatalogStore.bundledJson)!;
+  final json = PrefsService.getString(PrefsKeys.catalogJson, '');
+  final mark = PrefsService.getString(PrefsKeys.catalogVerified, '');
+  if (json.isNotEmpty && mark.isNotEmpty && mark == catalogDigest(json)) {
+    final doc = parseCatalog(json);
+    if (doc != null && notOlder(doc, bundled.issued)) return doc.themes;
+  }
+  return bundled.themes;
+}
 
 /// [doc]'s entries, then every entry the code reads by id that [doc] left
 /// out, taken from [bundled] and hidden: a catalogue can hide those, not
@@ -112,6 +140,14 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   int get _issued => max(_held?.issued ?? 0, _bundled.issued);
 
+  /// [bootCatalogThemes] until the kept copy is checked: what the boot
+  /// path went by, so nothing reads the bundled copy's themes over a kept
+  /// copy that verified before, and moves a rider off a theme it has back.
+  List<Map<String, Object?>>? _bootThemes;
+
+  /// The theme entries of the catalogue in use.
+  List<Map<String, Object?>> get themes => _bootThemes ?? (_held ?? _bundled).themes;
+
   @override
   List<CatalogApp> build() {
     ref.onDispose(() {
@@ -119,7 +155,10 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
       _retry?.cancel();
       _wifi?.cancel();
     });
-    _bundled = parseCatalog(ref.read(bundledCatalogProvider))!;
+    final bundledJson = ref.read(bundledCatalogProvider);
+    _bundled = parseCatalog(bundledJson)!;
+    _listed = {for (final e in _bundled.apps) e['id']! as String};
+    _bootThemes = bootCatalogThemes(bundledJson: bundledJson);
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     ref.listen(vehicleProvider.select((v) => v.wifiConnected), (was, now) {
       if (was == false && now) {
@@ -145,11 +184,26 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     if (doc == null || !notOlder(doc, _bundled.issued)) return null;
     final sig = PrefsService.getString(PrefsKeys.catalogSig, '');
     final ok = await verifyCatalog(utf8.encode(json), sig, ref.read(catalogPublicKeyProvider));
+    await (ok ? _mark(json) : PrefsService.remove(PrefsKeys.catalogVerified));
     return ok ? doc : null;
   }
 
+  static Future<void> _mark(String json) async {
+    final digest = catalogDigest(json);
+    if (PrefsService.getString(PrefsKeys.catalogVerified, '') != digest) {
+      await PrefsService.setString(PrefsKeys.catalogVerified, digest);
+    }
+  }
+
+  /// Whether [id] is an entry of the catalogue in use as written: not one
+  /// kept only because a rider has it, or put back because the code needs it.
+  bool lists(String id) => _listed.contains(id);
+  Set<String> _listed = const {};
+
   void _use(CatalogDoc? doc) {
+    _bootThemes = null;
     _held = doc;
+    _listed = {for (final e in (doc ?? _bundled).apps) e['id']! as String};
     CatalogStore.set(mergeCatalog(doc ?? _bundled, _bundled, remembered: rememberedApps()));
     state = CatalogStore.apps;
   }
@@ -204,6 +258,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
     if (!notOlder(doc, _issued)) return _reject('older', issued: doc.issued);
     await PrefsService.setString(PrefsKeys.catalogJson, body);
     await PrefsService.setString(PrefsKeys.catalogSig, signature);
+    // Last: a run cut short before this leaves the new bytes unmarked, and
+    // the next boot goes by the bundled copy.
+    await _mark(body);
     final newEtag = file.etag;
     await (newEtag == null
         ? PrefsService.remove(PrefsKeys.catalogEtag)
