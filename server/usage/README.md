@@ -40,29 +40,26 @@ npx wrangler d1 execute opendash-usage --remote --file schema.sql
 #   npx wrangler d1 execute opendash-usage --remote --file migrations-0002-android.sql
 # Each later migrations-000N-*.sql once, in order, before deploying the
 # Worker that writes its column (0005: the theme in use).
-npx wrangler secret put STATS_TOKEN          # any long random string
-npx wrangler deploy --var VIA:legacy
+npx wrangler secret put STATS_TOKEN --name "$USAGE_WORKER"   # any long random string; keep it, it cannot be read back
+npx wrangler deploy --name "$USAGE_WORKER" --var VIA:v2
 ```
 
-### Two deployments
+`$USAGE_WORKER` is the Worker's name, kept out of this repository (it is
+in the Cloudflare dashboard). `wrangler.toml` names no Worker on purpose:
+a deploy without `--name` fails rather than create or update another one.
+Every deploy of a change to `src/` goes to it, after the migration that
+adds the change's column.
+
+### The old address
 
 The address built into apps before 0.3.4 was in the source, and forks
 copied it. Since 0.3.4 the address comes from the release workflow only,
-and points at a second deployment of the same Worker, under a name kept
-out of this repository. Both write to the same database; each row's `via`
-says which took it, so forks and not-yet-updated installs can be told
-apart. Deploy the same code to both:
-
-```bash
-npx wrangler d1 execute opendash-usage --remote --file migrations-0003-via.sql   # once
-npx wrangler deploy --var VIA:legacy                    # the old address
-npx wrangler deploy --name "$USAGE_WORKER" --var VIA:v2 # the current one
-```
-
-`$USAGE_WORKER` is the second Worker's name (in the Cloudflare dashboard).
-It has no `STATS_TOKEN`: read the numbers from the old address, which sees
-the same database. The old one can be deleted once few `legacy` rows come
-in from released versions.
+and points at the Worker above; each row's `via` says which deployment
+took it (`legacy` for the old one, `v2` for this). The old Worker was
+retired on 2026-11-30, when all 825 rows had come in through `v2` and
+none through it: `npx wrangler delete --name opendash-usage` removes it
+and leaves the database alone (decline if asked to delete bound
+resources).
 
 Set the deployed address followed by `/v1/ping` as the repository secret
 `USAGE_PING_URL` (Settings → Secrets and variables → Actions; a variable of
@@ -74,8 +71,13 @@ For a release built by hand: `USAGE_PING_URL=… scripts/release.sh <version>`.
 ## Read the numbers
 
 ```bash
-curl -s -H "Authorization: Bearer $STATS_TOKEN" https://<worker>/v1/stats | jq
+curl -sS -H "Authorization: Bearer $STATS_TOKEN" https://<worker>/v1/stats | jq
 ```
+
+`<worker>` is the address in `USAGE_PING_URL`, without `/v1/ping`. Some
+DNS filters block `workers.dev` addresses and answer with a block page
+whose certificate curl refuses; `--doh-url https://1.1.1.1/dns-query`
+gets past one for this request.
 
 Or ask D1 directly:
 
