@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,5 +91,14 @@ void main() {
     container.read(appManagerProvider.notifier).refresh();
     await settle(tester);
     expect(k('app-weather'), findsNothing);
+  });
+
+  // The head unit has no Back or Home: App info joins OpenDash's own task,
+  // as the other Android pages do, so its back arrow returns to the
+  // dashboard. With NEW_TASK it could join a Settings task left open.
+  test("App info opens in OpenDash's own task", () {
+    final plugin = File('android/app/src/main/kotlin/in/abhijithvijayan/opendash/PlatformPlugin.kt').readAsStringSync();
+    final call = RegExp(r'"openAppInfo" -> (\w+)\(').firstMatch(plugin);
+    expect(call?.group(1), 'openInOurTask');
   });
 }

@@ -97,7 +97,12 @@ class PlatformPlugin private constructor(
                 Intent(Settings.ACTION_WIRELESS_SETTINGS),
             )
             "openNotificationAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            "openAppInfo" -> openAppInfo(call.arguments as String, result)
+            // App info of a withdrawn app, for its Uninstall button: in our
+            // task like the pages above, so Back comes to the dashboard.
+            "openAppInfo" -> openInOurTask(
+                result,
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${call.arguments as String}")),
+            )
             // Android 10's Wi-Fi panel: networks, their password prompt and
             // nothing else of Android Settings (opened on the Gen 1 head unit
             // with `am start -a android.settings.panel.action.WIFI`).
@@ -442,19 +447,6 @@ class PlatformPlugin private constructor(
             }
         }
         result.success(false)
-    }
-
-    /// The App info page of [packageName], with its Uninstall button.
-    private fun openAppInfo(packageName: String, result: MethodChannel.Result) {
-        try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            activity.startActivity(intent)
-            result.success(true)
-        } catch (_: Exception) {
-            result.success(false)
-        }
     }
 
     private fun openHomeSettings(result: MethodChannel.Result) {
