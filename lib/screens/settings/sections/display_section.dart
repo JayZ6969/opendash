@@ -260,20 +260,21 @@ class _ShortcutChoice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final shown = ref.watch(shortcutAppProvider);
     final status = ref.watch(appManagerProvider);
+    final choices = ref.watch(shortcutChoicesProvider);
     final skin = ref.watch(activeSkinProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ChipRow<String>(
           key: const ValueKey('shortcut-key-choice'),
-          options: [for (final a in shortcutChoices) a.id, shortcutNone],
+          options: [for (final a in choices) a.id, shortcutNone],
           value: shown?.id ?? shortcutNone,
           label: (id) {
             if (id == shortcutNone) return 'None';
-            final a = shortcutChoices.firstWhere((a) => a.id == id);
+            final a = choices.firstWhere((a) => a.id == id);
             // Two apps can share a plain name (Brave and DuckDuckGo are both
             // "Browser"): the picker says which.
-            final twin = shortcutChoices.where((o) => o.name == a.name).length > 1;
+            final twin = choices.where((o) => o.name == a.name).length > 1;
             final name = twin ? '${a.name} (${a.appName})' : a.name;
             return (status[id]?.present ?? false) ? name : '$name, not installed';
           },
@@ -283,7 +284,7 @@ class _ShortcutChoice extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
             'One tap on the dashboard, ${skin.id == 'classic' ? 'beside the trunk' : 'in the bottom row'}. '
-            '${_andList([for (final a in shortcutChoices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped.',
+            '${_andList([for (final a in choices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped.',
             key: const ValueKey('shortcut-key-description'),
             style: DashText.caption(18, color: DashColors.ash),
           ),

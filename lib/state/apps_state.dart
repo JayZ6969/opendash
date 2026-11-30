@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../services/mock_platform_service.dart';
 import '../services/platform_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/recovery_service.dart';
+import 'catalog_state.dart';
 import 'dash_island.dart';
 import 'passcode_gate.dart';
 import 'presence_hold.dart';
@@ -147,6 +149,10 @@ final appManagerProvider =
 /// screen behind the app. Not Android's own screens or the stock dashboard.
 bool islandSwitchable(CatalogApp app) => app.downloadable && !app.passcode;
 
+/// Withdrawn in the catalogue as it is now, whatever an older copy of the
+/// entry in hand says. OpenDash opens, installs and updates none of these.
+bool revokedNow(String id) => appCatalog.any((a) => a.id == id && a.revoked);
+
 class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   static const recentKept = 6;
   List<String>? _recent;
@@ -177,6 +183,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (locked) _lockReturn();
     });
+    // Listened, not watched: a rebuild would drop the downloads in flight.
+    ref.listen(catalogProvider, (_, _) => _refreshAll());
     _refreshAll();
     return {
       for (final app in appCatalog)
@@ -206,6 +214,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       updated[app.id] = installed
           ? AppStatus.installed
           : AppStatus.notInstalled;
+      if (installed) _remember(app);
     }
     // A download keeps running when the Apps screen closes; reopening it must
     // not paint that app as "not installed" mid-download.
@@ -223,15 +232,33 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
           updated[key] = value;
         }
       }
-      // A newer release found earlier is still newer.
+      // A newer release found earlier is still newer, unless the app has
+      // been withdrawn since.
       if (value == AppStatus.updateAvailable &&
-          updated[key] == AppStatus.installed) {
+          updated[key] == AppStatus.installed &&
+          !revokedNow(key)) {
         updated[key] = value;
       }
     }
     state = updated;
     _dropGoneWayBack();
     unawaited(_checkUpdates());
+  }
+
+  /// Keeps [app]'s entry as last seen installed, for the catalogue to fall
+  /// back on if a later one drops it (`mergeCatalog`). Written only when it
+  /// changed.
+  void _remember(CatalogApp app) {
+    final key = '${PrefsKeys.appEntry}.${app.id}';
+    final json = jsonEncode(app.toJson());
+    if (PrefsService.getString(key, '') != json) PrefsService.setString(key, json);
+  }
+
+  /// Logs and refuses opening, installing or updating a withdrawn app.
+  bool _refuseRevoked(CatalogApp app) {
+    if (!app.revoked && !revokedNow(app.id)) return false;
+    logEvent('apps', 'refused', {'id': app.id, 'reason': 'revoked'});
+    return true;
   }
 
   /// The processor types this head unit runs, most preferred first; empty
@@ -334,7 +361,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (last != null && now - last < updateCheckEvery.inMicroseconds) return;
     _updatesCheckedAtMicros = now;
     final platform = ref.read(platformServiceProvider);
-    for (final app in appCatalog.where((a) => a.downloadable && a.pinned)) {
+    // A withdrawn app is not trusted for an update, so GitHub is not asked.
+    for (final app in appCatalog.where((a) => a.downloadable && a.pinned && !a.revoked)) {
       if (!ref.mounted) return;
       if (state[app.id] != AppStatus.installed) continue;
       try {
@@ -426,6 +454,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> update(CatalogApp app) async {
     final version = _newer[app.id];
     if (version == null || state[app.id] != AppStatus.updateAvailable) return;
+    if (_refuseRevoked(app)) return;
     if (refuseUnlessStopped(
       ref,
       ref.read(vehicleProvider),
@@ -568,7 +597,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(presenceHoldProvider.notifier).set('install', _awaitingInstaller.isNotEmpty);
 
   Future<void> install(CatalogApp app) async {
-    if (app.comingSoon) return;
+    if (app.comingSoon || _refuseRevoked(app)) return;
     final current = state[app.id];
     if (current == AppStatus.queued ||
         current == AppStatus.downloading ||
@@ -741,6 +770,25 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     return null;
   }
 
+  /// [id]'s entry in the catalogue as it is now. Null once a newer
+  /// catalogue dropped it: one that is not on the head unit has no kept
+  /// entry to fall back on.
+  CatalogApp? _entry(String id) => appCatalog.where((a) => a.id == id).firstOrNull;
+
+  /// Lets go of [id], dropped from the catalogue between a download and its
+  /// installer: no tile is left to show it on.
+  void _forgetDropped(String id) {
+    logEvent('apps', 'dropped', {'id': id});
+    _notOffered.remove(id);
+    _downloaded.remove(id);
+    _updateFiles.remove(id);
+    _newer.remove(id);
+    _updatingFrom.remove(id);
+    _installerOpenedAt.remove(id);
+    if (_awaitingInstaller.remove(id)) _holdForInstaller();
+    state = {...state}..remove(id);
+  }
+
   /// The next downloaded app whose installer is still owed, if it may open.
   Future<void> _offerNext() async {
     for (final id in _notOffered.toList()) {
@@ -749,10 +797,16 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         _notOffered.remove(id);
         continue;
       }
+      final app = _entry(id);
+      if (app == null) {
+        _forgetDropped(id);
+        await ref.read(platformServiceProvider).deleteFile(path);
+        continue;
+      }
       // The rider tapped Install for it while another installer was up:
       // the queue going on, not an installer opening by itself.
       if (await _installFrom(
-        appCatalog.firstWhere((a) => a.id == id),
+        app,
         path,
         auto: true,
         quiet: true,
@@ -812,6 +866,18 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   }) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
+    // Withdrawn while it downloaded or waited its turn: the file goes, not
+    // to the installer.
+    if (_refuseRevoked(app)) {
+      _notOffered.remove(app.id);
+      _downloaded.remove(app.id);
+      _updateFiles.remove(app.id);
+      _newer.remove(app.id);
+      await platform.deleteFile(path);
+      state = {...state, app.id: update ? AppStatus.installed : AppStatus.notInstalled};
+      toast.show('${app.name} can no longer be trusted. ${update ? 'Not updating' : 'Not installing'}', type: ToastType.warning);
+      return false;
+    }
     final waiting = update ? AppStatus.updateAvailable : AppStatus.ready;
     final held = _installerHeld(auto: auto);
     if (held != null) {
@@ -945,7 +1011,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       );
     }
     for (final id in _awaitingInstaller.toList()) {
-      final app = appCatalog.firstWhere((a) => a.id == id);
+      final app = _entry(id);
+      // The file stays: the installer may still be reading it. OpenDash
+      // empties the folder at its next start.
+      if (app == null) {
+        _forgetDropped(id);
+        continue;
+      }
       final installed = await tracedPlatformCall(
         'isInstalled',
         () => platform.isInstalled(app.package),
@@ -1018,6 +1090,24 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// our own task: its back arrow returns here, and the island's
   /// "‹ OpenDash" is over it where Android lets it show.
   void openSystemPage(String page, String name) {
+    final platform = ref.read(platformServiceProvider);
+    final (method, open) = switch (page) {
+      'hotspot' => ('openHotspotSettings', platform.openHotspotSettings),
+      'usage_access' => ('openUsageAccessSettings', platform.openUsageAccessSettings),
+      _ => ('openNotificationAccessSettings', platform.openNotificationAccessSettings),
+    };
+    _openGated(page, name, method, open);
+  }
+
+  /// Android's App info page for [app], where a rider removes an app the
+  /// catalogue has withdrawn. Behind the passcode like Android Settings:
+  /// the same page can also clear the app's data or switch it off.
+  void openAppInfo(CatalogApp app) {
+    final platform = ref.read(platformServiceProvider);
+    _openGated('app_info', 'App info for ${app.name}', 'openAppInfo', () => platform.openAppInfo(app.package));
+  }
+
+  void _openGated(String page, String name, String method, Future<bool> Function() open) {
     if (refuseUnlessStopped(
       ref,
       ref.read(vehicleProvider),
@@ -1031,21 +1121,6 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         .request(
           purpose: 'Enter passcode to open $name',
           onSuccess: () async {
-            final platform = ref.read(platformServiceProvider);
-            final (method, open) = switch (page) {
-              'hotspot' => (
-                'openHotspotSettings',
-                platform.openHotspotSettings,
-              ),
-              'usage_access' => (
-                'openUsageAccessSettings',
-                platform.openUsageAccessSettings,
-              ),
-              _ => (
-                'openNotificationAccessSettings',
-                platform.openNotificationAccessSettings,
-              ),
-            };
             final ok = await tracedPlatformCall(method, open);
             logEvent('apps', 'system_page', {'page': page, 'opened': ok});
             if (!ok) {
@@ -1140,6 +1215,19 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> launch(CatalogApp app) async {
     if (app.comingSoon) {
       ref.read(toastProvider.notifier).show('Coming soon');
+      return;
+    }
+    // Whatever asked (the shortcut key, the island, a way back), a withdrawn
+    // app is not opened: its tile on Apps says why and how to remove it.
+    if (_refuseRevoked(app)) {
+      if (!refuseUnlessStopped(
+        ref,
+        ref.read(vehicleProvider),
+        'app_revoked',
+        '${app.name} is no longer safe to keep. Remove it from Apps when stopped',
+      )) {
+        ref.read(appLauncherOpenProvider.notifier).open(focus: app.id);
+      }
       return;
     }
     // Known before the tap where it can be: a launch that cannot work is
@@ -1386,7 +1474,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   void _offerWayBack(CatalogApp? app) {
     if (app == null ||
         app.id == CatalogApp.stockDashboardId ||
-        !appCatalog.contains(app)) {
+        !appCatalog.any((a) => a.id == app.id)) {
       return;
     }
     ref.read(projectionResumeProvider.notifier).offer(app);

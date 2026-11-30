@@ -6,6 +6,8 @@ import '../../models/app_catalog.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/access_state.dart';
 import '../../state/apps_state.dart';
+import '../../state/catalog_state.dart';
+import '../../state/new_apps_state.dart';
 import '../../state/ota_shield_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -18,6 +20,7 @@ import '../../screens/settings/widgets.dart';
 import 'app_icons.dart';
 import '../../widgets/controls/apps_swipe_zone.dart';
 import '../../services/analytics_logger.dart';
+import '../../services/build_info.dart';
 
 class AppLauncherScreen extends ConsumerWidget {
   const AppLauncherScreen({super.key});
@@ -75,6 +78,30 @@ class _BodyState extends ConsumerState<_Body> {
   }
   bool _stockDialog = false;
 
+  /// New apps shown on this visit. They go to [NewAppsNotifier.seen] when
+  /// first shown, so they are old news next visit, but keep their mark
+  /// until Apps is closed.
+  final _marked = <String>{};
+
+  void _noteNew(Iterable<String> ids) {
+    final fresh = ids.where((id) => !_marked.contains(id)).toList();
+    if (fresh.isEmpty) return;
+    _marked.addAll(fresh);
+    // Not during build: it changes what the rail watches.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(newAppsProvider.notifier).seen(fresh);
+    });
+  }
+
+  /// A withdrawn app the rider has, whose tile was tapped.
+  CatalogApp? _revokedApp;
+
+  void _closeRevoked(String button) {
+    uiModalButton('app_revoked', button);
+    logModalDismiss('app_revoked', reason: 'user', extra: {'button': button, 'id': _revokedApp?.id});
+    setState(() => _revokedApp = null);
+  }
+
   /// Notification access, which is what puts a projection app's music on
   /// the dashboard. True until the platform says otherwise, so the hint
   /// never flashes up for a rider who has allowed it.
@@ -130,11 +157,14 @@ class _BodyState extends ConsumerState<_Body> {
   Widget build(BuildContext context) {
     final theme = ref.watch(uiThemeProvider);
     final statuses = ref.watch(appManagerProvider);
+    final catalog = ref.watch(catalogProvider);
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     // Removed or turned off on this scooter: no tile that cannot open.
     final stockGone = ref.watch(stockMissingProvider) != null;
     final focus = ref.watch(appsFocusProvider);
     final section = ref.watch(appsSectionProvider);
+    final fresh = ref.watch(newAppsProvider);
+    _noteNew(catalog.where((a) => a.section == section && fresh.contains(a.id)).map((a) => a.id));
 
     return GestureDetector(
       // A flick down puts the drawer away; taps on the tiles are not taken.
@@ -165,8 +195,9 @@ class _BodyState extends ConsumerState<_Body> {
                       key: ValueKey('apps-section-${s.name}'),
                       label: s.label,
                       active: s == section,
-                      // An update waiting is shown where its tile is.
-                      badge: s != section && appCatalog.any((a) => a.section == s && statuses[a.id] == AppStatus.updateAvailable),
+                      // An update waiting, or an app not yet seen, is shown where its tile is.
+                      badge: s != section &&
+                          catalog.any((a) => a.section == s && (statuses[a.id] == AppStatus.updateAvailable || fresh.contains(a.id))),
                       badgeKey: 'apps-section-badge-${s.name}',
                       onTap: () {
                         uiTap('apps-section', {'section': s.name});
@@ -183,7 +214,7 @@ class _BodyState extends ConsumerState<_Body> {
                       label: 'Ola dashboard',
                       icon: Icons.speed_rounded,
                       active: false,
-                      onTap: () => _launch(appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
+                      onTap: () => _launch(catalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
                     ),
                   ],
                 ],
@@ -230,11 +261,12 @@ class _BodyState extends ConsumerState<_Body> {
                     spacing: AppLauncherScreen.gap,
                     runSpacing: AppLauncherScreen.gap,
                     children: [
-                      for (final app in appCatalog.where((a) => a.section == section && a.shownWith(statuses[a.id])))
+                      for (final app in catalog.where((a) => a.section == section && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0)))
                         _AppCard(
                           key: ValueKey('app-${app.id}'),
                           app: app,
                           focused: focus == app.id,
+                          isNew: _marked.contains(app.id),
                           status: statuses[app.id] ?? AppStatus.notInstalled,
                           // Already downloaded and checked: nothing left to
                           // ask before the installer, which asks itself.
@@ -261,6 +293,11 @@ class _BodyState extends ConsumerState<_Body> {
                                 () => ref.read(appManagerProvider.notifier).update(app));
                           },
                           newerVersion: ref.read(appManagerProvider.notifier).newerVersion(app.id),
+                          onRevoked: () {
+                            uiTap('app-revoked', {'id': app.id});
+                            logModalShow('app_revoked', reason: app.id);
+                            setState(() => _revokedApp = app);
+                          },
                         ),
                     ],
                   ),
@@ -332,6 +369,25 @@ class _BodyState extends ConsumerState<_Body> {
                 },
               ),
             ),
+          if (_revokedApp case final app?)
+            Positioned.fill(
+              key: const ValueKey('revoked-dialog'),
+              child: ConfirmCard(
+                width: 520,
+                title: 'Remove ${app.name}',
+                titleColor: DashColors.warning,
+                body: '${app.name} has been taken off OpenDash\'s list of apps because it can no longer be trusted. '
+                    'It gets no more updates, and it is safest to remove it.\n\n'
+                    'Remove asks for your passcode, then opens its page in Android. Tap Uninstall there.',
+                primaryLabel: 'Remove',
+                onPrimary: () {
+                  _closeRevoked('remove');
+                  ref.read(appManagerProvider.notifier).openAppInfo(app);
+                },
+                secondaryLabel: 'Not now',
+                onSecondary: () => _closeRevoked('not_now'),
+              ),
+            ),
           if (_stockDialog)
             Positioned.fill(
               key: const ValueKey('stock-dashboard-dialog'),
@@ -368,8 +424,13 @@ class _AppCard extends ConsumerStatefulWidget {
     this.onUpdate,
     this.onCancel,
     this.newerVersion,
+    this.onRevoked,
     this.focused = false,
+    this.isNew = false,
   });
+
+  /// Not seen on Apps before this visit.
+  final bool isNew;
 
   /// The tile Apps was opened on from the dashboard ("GET MAPS").
   final bool focused;
@@ -385,6 +446,9 @@ class _AppCard extends ConsumerStatefulWidget {
   /// The release an Update would fetch, when there is one.
   final String? newerVersion;
 
+  /// Says why a withdrawn app should go, and leads to removing it.
+  final VoidCallback? onRevoked;
+
   @override
   ConsumerState<_AppCard> createState() => _AppCardState();
 }
@@ -399,6 +463,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
     final status = widget.status;
     final isBusy = status == AppStatus.queued || status == AppStatus.downloading || status == AppStatus.installing;
     final look = SettingsLook.of(context);
+    // Withdrawn from the catalogue, and still on the head unit: the tile
+    // leads to removing it, not to opening or updating it.
+    final revoked = app.revoked && status.present;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -413,7 +480,9 @@ class _AppCardState extends ConsumerState<_AppCard> {
               // update waiting does not stop that), or offer to install it.
               // Tapping the tile of an app that was not installed used to do
               // nothing.
-              if (status.present) {
+              if (revoked) {
+                widget.onRevoked?.call();
+              } else if (status.present) {
                 widget.onLaunch?.call();
               } else {
                 widget.onInstall?.call();
@@ -449,7 +518,7 @@ class _AppCardState extends ConsumerState<_AppCard> {
                       borderRadius: BorderRadius.circular((look.radius ?? DashRadius.card) - 2),
                       border: Border.all(color: theme.slate, width: 1),
                     ),
-                    child: Center(child: AppIcon(appId: app.id, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
+                    child: Center(child: AppIcon(app: app, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -489,17 +558,28 @@ class _AppCardState extends ConsumerState<_AppCard> {
                 style: DashText.caption(18, color: theme.ash),
               ),
               const Spacer(),
-              if (app.recommended || app.requiresPhone != null) ...[
+              if (!revoked && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
+                    if (widget.isNew) _Tag('New', key: ValueKey('app-new-${app.id}'), color: look.accentColor),
                     if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
                     if (app.requiresPhone case final phone?) _Tag(phone, color: theme.ash),
                   ],
                 ),
                 const SizedBox(height: 10),
               ],
+              // In two lines where it needs them, without the tile's tags.
+              if (revoked)
+                Text(
+                  'No longer safe to keep. Tap to remove',
+                  key: ValueKey('app-revoked-${app.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(18, color: DashColors.warning),
+                )
+              else
               SizedBox(
                 height: 36,
                 child: Row(

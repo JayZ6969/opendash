@@ -1,13 +1,18 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/shortcut_key.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,16 +22,29 @@ void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  Future<ProviderContainer> start({List<String> installed = const [], Map<String, Object> prefs = const {}, String theme = 'apex'}) async {
+  final bundled = parseCatalog(CatalogStore.bundledJson)!;
+  tearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+
+  late MockPlatformService platform;
+
+  Future<ProviderContainer> start({
+    List<String> installed = const [],
+    Map<String, Object> prefs = const {},
+    String theme = 'apex',
+    String? bundledJson,
+    String catalogKey = '',
+  }) async {
     SharedPreferences.setMockInitialValues(prefs);
     await PrefsService.init();
-    final platform = MockPlatformService();
+    platform = MockPlatformService();
     for (final id in installed) {
       platform.setInstalled(app(id).package);
     }
     final c = ProviderContainer(overrides: [
       platformServiceProvider.overrideWithValue(platform),
       chosenSkinProvider.overrideWithValue(themeById(theme)),
+      catalogPublicKeyProvider.overrideWithValue(catalogKey),
+      if (bundledJson != null) bundledCatalogProvider.overrideWithValue(bundledJson),
     ]);
     addTearDown(c.dispose);
     c.listen(shortcutAppProvider, (_, _) {});
@@ -35,11 +53,48 @@ void main() {
   }
 
   group('choices', () {
-    test('the apps that make sense as one tap: the ride apps first, nothing behind the passcode or built in', () {
-      expect([for (final a in shortcutChoices) a.id], ['android-auto', 'carplay', 'maps', 'brave', 'browser', 'newpipe', 'weather', 'localsend']);
-      for (final a in shortcutChoices) {
-        expect(a.passcode || a.systemApp || a.hiddenUnlessInstalled || a.comingSoon, isFalse, reason: a.id);
+    test('the apps that make sense as one tap: the ride apps first, nothing behind the passcode or built in', () async {
+      final c = await start();
+      final choices = c.read(shortcutChoicesProvider);
+      expect([for (final a in choices) a.id], ['android-auto', 'carplay', 'maps', 'brave', 'browser', 'newpipe', 'weather', 'localsend']);
+      for (final a in choices) {
+        expect(a.passcode || a.systemApp || a.hidden || a.comingSoon, isFalse, reason: a.id);
       }
+    });
+
+    test('not a withdrawn app or one for a newer OpenDash, for a rider who does not have it', () async {
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      final json = jsonEncode({
+        ...doc,
+        'apps': [
+          for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
+            e['id'] == 'weather'
+                ? {...e, 'revoked': true}
+                : e['id'] == 'browser'
+                    ? {...e, 'minOpenDash': 999999}
+                    : e,
+        ],
+      });
+      final c = await start(bundledJson: json, prefs: {PrefsKeys.shortcutKey: 'weather'});
+      await pumpEventQueue();
+      final ids = [for (final a in c.read(shortcutChoicesProvider)) a.id];
+      expect(ids, isNot(contains('weather')));
+      expect(ids, isNot(contains('browser')));
+      expect(ids, contains('brave'));
+      expect(c.read(shortcutAppProvider)?.id, 'maps', reason: 'a stored withdrawn app reads as the default');
+    });
+
+    test('they follow the catalogue as it is fetched', () async {
+      const dir = 'test/fixtures/catalog';
+      String fx(String name) => File('$dir/$name').readAsStringSync();
+      final c = await start(catalogKey: fx('test_key.pub.b64').trim());
+      await pumpEventQueue();
+      expect([for (final a in c.read(shortcutChoicesProvider)) a.id], contains('weather'));
+      platform.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: fx('no_weather.json'));
+      platform.fetchAnswers['$kCatalogUrl.sig'] = (status: 200, etag: null, body: fx('no_weather.json.sig'));
+      await c.read(catalogProvider.notifier).refresh();
+      await pumpEventQueue();
+      expect([for (final a in c.read(shortcutChoicesProvider)) a.id], isNot(contains('weather')));
     });
   });
 

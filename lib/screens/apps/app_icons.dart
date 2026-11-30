@@ -5,14 +5,55 @@ import 'package:flutter/widgets.dart';
 import '../../models/app_catalog.dart';
 
 class AppIcon extends StatelessWidget {
-  const AppIcon({super.key, required this.appId, required this.color, this.size = 64});
-  final String appId;
+  const AppIcon({super.key, required this.app, required this.color, this.size = 64});
+  final CatalogApp app;
   final Color color;
   final double size;
 
+  /// The ids drawn below; [CatalogApp.icon] may name one of them.
+  static const glyphs = {
+    'android-auto',
+    'carplay',
+    CatalogApp.androidSettingsId,
+    'brave',
+    'browser',
+    'maps',
+    'newpipe',
+    'weather',
+    'localsend',
+    'file-manager',
+    'terminal',
+    CatalogApp.otaShieldId,
+    CatalogApp.stockDashboardId,
+  };
+
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _AppIconPainter(appId, color));
+  Widget build(BuildContext context) {
+    final glyph = app.icon.isEmpty ? app.id : app.icon;
+    if (glyphs.contains(glyph)) {
+      return CustomPaint(size: Size.square(size), painter: _AppIconPainter(glyph, color));
+    }
+    // An app added to the catalogue after this build: its first letter in
+    // a rounded square, drawn in the same stroke as the glyphs.
+    return SizedBox.square(
+      dimension: size,
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: color, width: size * 0.06),
+            borderRadius: BorderRadius.circular(size * 0.18),
+          ),
+          child: Center(
+            child: Text(
+              app.name.isEmpty ? '?' : app.name.characters.first.toUpperCase(),
+              style: TextStyle(color: color, fontSize: size * 0.4, fontWeight: FontWeight.w600, height: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AppIconPainter extends CustomPainter {

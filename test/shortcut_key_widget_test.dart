@@ -119,15 +119,15 @@ void main() {
       });
 
       testWidgets('every choice, installed or not, is written whole at the riding size', (tester) async {
-        final c = await boot(tester, theme, installed: [for (final a in shortcutChoices) a.id]);
+        final c = await boot(tester, theme, installed: [for (final a in shortcutChoicesFor(appCatalog, const {})) a.id]);
         for (final installed in [true, false]) {
           if (!installed) {
-            for (final a in shortcutChoices) {
+            for (final a in shortcutChoicesFor(appCatalog, const {})) {
               (c.read(platformServiceProvider) as MockPlatformService).setInstalled(a.package, installed: false);
             }
             await c.read(appManagerProvider.notifier).refresh();
           }
-          for (final a in shortcutChoices) {
+          for (final a in shortcutChoicesFor(appCatalog, const {})) {
             c.read(shortcutChoiceProvider.notifier).choose(a.id);
             await settle(tester);
             final texts = find.descendant(of: k('shortcut-key'), matching: find.byType(Text));

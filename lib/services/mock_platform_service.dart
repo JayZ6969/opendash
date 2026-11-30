@@ -90,6 +90,14 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  final openedAppInfo = <String>[];
+
+  @override
+  Future<bool> openAppInfo(String packageName) async {
+    openedAppInfo.add(packageName);
+    return true;
+  }
+
   @override
   Future<bool> openNotificationAccessSettings() async {
     systemPages.add('notification_access');
@@ -215,6 +223,9 @@ class MockPlatformService implements PlatformService {
   /// Called at each question to GitHub, for a test that counts them.
   void Function()? onReleases;
 
+  /// The release lists asked for, in order.
+  final releasesAsked = <String>[];
+
   /// Unless a test says otherwise, the newest release is the one that is
   /// installed (or "mock" when nothing is), so nothing looks out of date.
   @override
@@ -224,6 +235,7 @@ class MockPlatformService implements PlatformService {
     int count = 15,
   }) async {
     onReleases?.call();
+    releasesAsked.add(url);
     if (releasesUnreachable) return null;
     final list = releaseLists[url];
     if (list != null) return list.take(count).toList();
@@ -441,6 +453,20 @@ class MockPlatformService implements PlatformService {
   Future<int> usagePingStaged(String url, String body) async {
     usageRequests.add(body);
     return usagePingStatus;
+  }
+
+  /// What [fetchText] answers, by URL; a URL not in it has no answer. A
+  /// request carrying the ETag of a 200 answer gets a 304, as from a server.
+  final fetchAnswers = <String, ({int status, String? etag, String? body})>{};
+  final fetched = <String>[];
+
+  @override
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
+    fetched.add(url);
+    final a = fetchAnswers[url];
+    if (a == null) return (status: 0, etag: null, body: null);
+    if (a.status == 200 && etag != null && etag == a.etag) return (status: 304, etag: etag, body: null);
+    return a;
   }
 
   @override

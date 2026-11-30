@@ -909,7 +909,7 @@ class _ShortcutKey extends ConsumerWidget {
               enabled: enabled,
               size: size,
               style: style!,
-              glyph: (color) => installed ? AppIcon(appId: app.id, color: color, size: 28) : Icon(Icons.download_rounded, size: 28, color: color),
+              glyph: (color) => installed ? AppIcon(app: app, color: color, size: 28) : Icon(Icons.download_rounded, size: 28, color: color),
               label: installed ? app.chipName : 'Get ${app.chipName}',
             ),
     );
@@ -943,7 +943,7 @@ class _ClassicShortcutFace extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            installed ? AppIcon(appId: app.id, color: theme.bone, size: 32) : Icon(Icons.download_rounded, size: 26, color: theme.bone),
+            installed ? AppIcon(app: app, color: theme.bone, size: 32) : Icon(Icons.download_rounded, size: 26, color: theme.bone),
             SizedBox(height: installed ? 10 : 2),
             if (!installed) Text('Get', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.ash)),
             Text(app.chipName, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.bone)),

@@ -1,28 +1,34 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late ProviderContainer c;
   late MockPlatformService mockPlatform;
 
   /// [launchable]: the apps these tests open are installed.
-  void setUp_({bool launchable = false}) {
+  void setUp_({bool launchable = false, String catalogKey = '', String? bundledJson}) {
     mockPlatform = MockPlatformService();
     if (launchable) {
       for (final a in appCatalog.where((a) => a.downloadable)) {
@@ -30,7 +36,11 @@ void main() {
       }
     }
     c = ProviderContainer(
-      overrides: [platformServiceProvider.overrideWithValue(mockPlatform)],
+      overrides: [
+        platformServiceProvider.overrideWithValue(mockPlatform),
+        catalogPublicKeyProvider.overrideWithValue(catalogKey),
+        if (bundledJson != null) bundledCatalogProvider.overrideWithValue(bundledJson),
+      ],
     );
     for (final p in [
       sessionProvider, toastProvider, appManagerProvider, mockAppProvider,
@@ -63,6 +73,24 @@ void main() {
       for (final app in appCatalog) {
         expect(statuses[app.id], app.systemApp ? AppStatus.installed : AppStatus.notInstalled, reason: app.id);
       }
+    });
+
+    test('an app a fetched catalogue adds gets a status', () {
+      const dir = 'test/fixtures/catalog';
+      String fx(String name) => File('$dir/$name').readAsStringSync();
+      final bundled = parseCatalog(CatalogStore.bundledJson)!;
+      addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
+      fakeAsync((async) {
+        setUp_(catalogKey: fx('test_key.pub.b64').trim());
+        async.elapse(const Duration(milliseconds: 100));
+        expect(c.read(appManagerProvider), isNot(contains('zzz')));
+        mockPlatform.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: fx('offered.json'));
+        mockPlatform.fetchAnswers['$kCatalogUrl.sig'] = (status: 200, etag: null, body: fx('offered.json.sig'));
+        c.read(catalogProvider.notifier).refresh();
+        async.elapse(const Duration(milliseconds: 100));
+        expect(appCatalog.map((a) => a.id), contains('zzz'));
+        expect(c.read(appManagerProvider)['zzz'], AppStatus.notInstalled);
+      });
     });
 
     test('refresh keeps system apps installed without asking the platform', () {
@@ -206,6 +234,91 @@ void main() {
           n.onResume();
           async.flushMicrotasks();
           expect(mockPlatform.installs, 2, reason: 'once: after that only the rider\'s tap opens it');
+        });
+      });
+    });
+
+    group('a catalogue that changes mid-install', () {
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      final localsend = appCatalog.firstWhere((a) => a.id == 'localsend');
+      final before = appCatalog;
+      tearDown(() => CatalogStore.set([for (final a in before.where((a) => a.downloadable)) a]));
+      void catalogue(List<CatalogApp> Function(List<CatalogApp> apps) change) =>
+          CatalogStore.set(change([for (final a in appCatalog.where((a) => a.downloadable)) a]));
+
+      test('an app dropped while it waited for its installer is let go, and the next one is still offered', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+          n.install(weather);
+          n.install(localsend);
+          n.install(maps);
+          async.elapse(const Duration(seconds: 20));
+          expect(mockPlatform.installs, 1);
+          catalogue((apps) => [for (final a in apps) if (a.id != localsend.id) a]);
+          mockPlatform.setInstalled(weather.package);
+          n.onResume();
+          async.elapse(const Duration(seconds: 1));
+          expect(c.read(appManagerProvider), isNot(contains(localsend.id)));
+          expect(mockPlatform.deleted, contains('/mock/cache/apks/${localsend.id}.apk'));
+          expect(mockPlatform.installs, 2, reason: 'Maps, next in line');
+          expect(c.read(appManagerProvider)[maps.id], AppStatus.installing);
+        });
+      });
+
+      test('an app dropped while its installer was up: the rider is no longer held present for it', () {
+        fakeAsync((async) {
+          AnalyticsLogger.instance.resetForTest();
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          async.elapse(const Duration(seconds: 5));
+          expect(c.read(presenceHoldProvider), contains('install'));
+          catalogue((apps) => [for (final a in apps) if (a.id != weather.id) a]);
+          n.onResume();
+          async.flushMicrotasks();
+          expect(c.read(presenceHoldProvider), isEmpty);
+          expect(c.read(appManagerProvider), isNot(contains(weather.id)));
+          expect(AnalyticsLogger.instance.recent('apps', 'dropped').single['data'], {'id': weather.id});
+        });
+      });
+
+      test('an app withdrawn while it downloaded never reaches the installer, and its file goes', () {
+        fakeAsync((async) {
+          setUp_();
+          final toasts = <String>[];
+          c.listen(toastProvider, (_, t) {
+            if (t != null) toasts.add(t.message);
+          });
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          async.flushMicrotasks();
+          expect(c.read(appManagerProvider)[weather.id], AppStatus.downloading);
+          catalogue((apps) => [for (final a in apps) a.id == weather.id ? CatalogApp.fromJson({...a.toJson(), 'revoked': true}) : a]);
+          async.elapse(const Duration(seconds: 5));
+          expect(mockPlatform.installs, 0);
+          expect(c.read(appManagerProvider)[weather.id], AppStatus.notInstalled);
+          expect(mockPlatform.deleted, ['/mock/cache/apks/${weather.id}.apk']);
+          expect(toasts.last, 'Weather can no longer be trusted. Not installing');
+        });
+      });
+
+      test('an app withdrawn while it waited its turn is not offered when the queue goes on', () {
+        fakeAsync((async) {
+          setUp_();
+          final n = c.read(appManagerProvider.notifier);
+          n.install(weather);
+          n.install(localsend);
+          async.elapse(const Duration(seconds: 20));
+          expect(c.read(appManagerProvider)[localsend.id], AppStatus.ready);
+          catalogue((apps) => [for (final a in apps) a.id == localsend.id ? CatalogApp.fromJson({...a.toJson(), 'revoked': true}) : a]);
+          mockPlatform.setInstalled(weather.package);
+          n.onResume();
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.installs, 1);
+          expect(c.read(appManagerProvider)[localsend.id], AppStatus.notInstalled);
+          expect(mockPlatform.deleted, contains('/mock/cache/apks/${localsend.id}.apk'));
         });
       });
     });
@@ -857,6 +970,129 @@ void main() {
           expect(c.read(toastProvider)!.type, ToastType.warning);
           expect(c.read(toastProvider)!.message, contains('unverified'));
           expect(refused()['reason'], 'unpinned');
+        });
+      });
+    });
+
+    group('hidden, revoked and removed apps stay with riders who have them', () {
+      const dir = 'test/fixtures/catalog';
+      String fx(String name) => File('$dir/$name').readAsStringSync();
+      final bundled = parseCatalog(CatalogStore.bundledJson)!;
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      final browser = appCatalog.firstWhere((a) => a.id == 'browser');
+
+      setUp(() async {
+        AnalyticsLogger.instance.resetForTest();
+        SharedPreferences.setMockInitialValues({});
+        await PrefsService.init();
+      });
+      tearDown(() {
+        PrefsService.resetForTest();
+        CatalogStore.set(mergeCatalog(bundled, bundled));
+      });
+
+      test('deleted entry survives restart for an installed app', () {
+        fakeAsync((async) {
+          setUp_();
+          mockPlatform.setInstalled(weather.package);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(milliseconds: 100));
+          expect(PrefsService.getString('${PrefsKeys.appEntry}.weather', ''), jsonEncode(weather.toJson()));
+          expect(PrefsService.has('${PrefsKeys.appEntry}.browser'), isFalse, reason: 'only what is installed');
+          c.dispose();
+
+          // A new start, where the fetched catalogue no longer has it.
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+          setUp_(catalogKey: fx('test_key.pub.b64').trim());
+          mockPlatform.setInstalled(weather.package);
+          mockPlatform.fetchAnswers[kCatalogUrl] = (status: 200, etag: null, body: fx('no_weather.json'));
+          mockPlatform.fetchAnswers['$kCatalogUrl.sig'] = (status: 200, etag: null, body: fx('no_weather.json.sig'));
+          async.elapse(const Duration(seconds: 1));
+          final kept = appCatalog.firstWhere((a) => a.id == 'weather');
+          expect(kept.hidden, isTrue);
+          expect(kept.shownWith(c.read(appManagerProvider)['weather'], build: 0), isTrue);
+
+          mockPlatform.releasesAsked.clear();
+          async.elapse(const Duration(minutes: 31));
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.releasesAsked, contains(weather.releaseUrl));
+        });
+      });
+
+      test('revoked: no update check, no install', () {
+        final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+        final revokedJson = jsonEncode({
+          ...doc,
+          'apps': [
+            for (final e in (doc['apps']! as List).cast<Map<String, Object?>>())
+              e['id'] == 'weather' ? {...e, 'revoked': true} : e,
+          ],
+        });
+        CatalogStore.set(mergeCatalog(parseCatalog(revokedJson)!, bundled));
+        fakeAsync((async) {
+          setUp_(bundledJson: revokedJson);
+          mockPlatform
+            ..setInstalled(weather.package)
+            ..setInstalled(browser.package);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          expect(appCatalog.firstWhere((a) => a.id == 'weather').revoked, isTrue);
+          expect(mockPlatform.releasesAsked, contains(browser.releaseUrl), reason: 'the others are checked');
+          expect(mockPlatform.releasesAsked, isNot(contains(weather.releaseUrl)));
+
+          mockPlatform.setInstalled(weather.package, installed: false);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          c.read(appManagerProvider.notifier).install(appCatalog.firstWhere((a) => a.id == 'weather'));
+          async.elapse(const Duration(seconds: 2));
+          expect(mockPlatform.downloads, 0);
+          expect(mockPlatform.releasesAsked, isNot(contains(weather.releaseUrl)));
+          final refused = AnalyticsLogger.instance.recent('apps', 'refused').single['data']! as Map;
+          expect(refused, {'id': 'weather', 'reason': 'revoked'});
+        });
+      });
+
+      test('a revoked app is never opened: its Apps tile is shown instead', () {
+        final revoked = CatalogApp.fromJson({...weather.toJson(), 'revoked': true});
+        fakeAsync((async) {
+          setUp_();
+          mockPlatform.setInstalled(weather.package);
+          c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          CatalogStore.set([for (final a in appCatalog.where((a) => a.downloadable)) a.id == 'weather' ? revoked : a]);
+          // An older copy of the entry, as the island or a way back holds it.
+          c.read(appManagerProvider.notifier).launch(weather);
+          async.elapse(const Duration(seconds: 1));
+          expect(mockPlatform.launched, isEmpty);
+          expect(c.read(mockAppProvider), isNull);
+          expect(c.read(outsideAppProvider), isNull);
+          expect((AnalyticsLogger.instance.recent('apps', 'refused').single['data']! as Map), {'id': 'weather', 'reason': 'revoked'});
+          expect(c.read(appLauncherOpenProvider), isTrue);
+          expect(c.read(appsFocusProvider), 'weather');
+        });
+      });
+
+      test('a revoked app is not updated, even with an update found before', () {
+        fakeAsync((async) {
+          setUp_();
+          mockPlatform
+            ..setInstalled(weather.package)
+            ..installedInfos[weather.package] =
+                ApkInfo(package: weather.package, versionCode: 1, versionName: '1.0.0', signer: weather.signer)
+            ..latest[weather.releaseUrl] = (version: '2.0.0', asset: 'breezy-weather-v2.0.0_standard.apk');
+          c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+          c.read(appManagerProvider.notifier).refresh();
+          async.elapse(const Duration(seconds: 1));
+          expect(c.read(appManagerProvider)['weather'], AppStatus.updateAvailable);
+
+          final revoked = CatalogApp.fromJson({...weather.toJson(), 'revoked': true});
+          CatalogStore.set([for (final a in appCatalog.where((a) => a.downloadable)) a.id == 'weather' ? revoked : a]);
+          c.read(appManagerProvider.notifier).update(revoked);
+          async.elapse(const Duration(seconds: 2));
+          expect(mockPlatform.downloads, 0);
+          expect((AnalyticsLogger.instance.recent('apps', 'refused').single['data']! as Map)['reason'], 'revoked');
         });
       });
     });

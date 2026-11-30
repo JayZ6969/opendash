@@ -114,6 +114,10 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('openHotspotSettings') ?? false;
 
   @override
+  Future<bool> openAppInfo(String packageName) async =>
+      await _invoke<bool>('openAppInfo', packageName) ?? false;
+
+  @override
   Future<bool> openWifiPanel() async =>
       await _invoke<bool>('openWifiPanel') ?? false;
 
@@ -257,6 +261,12 @@ class DevicePlatformService implements PlatformService {
       'beta': beta,
     }),
   );
+
+  @override
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchText', {'url': url, 'etag': etag}));
+    return (status: m['status'] as int? ?? 0, etag: m['etag'] as String?, body: m['body'] as String?);
+  }
 
   @override
   Future<int> usagePing(String url, String ping) async =>

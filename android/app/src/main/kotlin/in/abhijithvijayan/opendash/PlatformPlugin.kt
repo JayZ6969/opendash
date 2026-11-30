@@ -40,6 +40,7 @@ class PlatformPlugin private constructor(
             "ro.sf.lcd_density", "gsm.version.baseband",
         )
         private const val CHANNEL = "in.abhijithvijayan.opendash.platform"
+        private const val FETCH_TEXT_CAP = 1L shl 20
 
         // Both: on Android 9 and 10 an APK file read with the newer flag
         // alone can come back with no signing info.
@@ -96,6 +97,12 @@ class PlatformPlugin private constructor(
                 Intent(Settings.ACTION_WIRELESS_SETTINGS),
             )
             "openNotificationAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            // App info of a withdrawn app, for its Uninstall button: in our
+            // task like the pages above, so Back comes to the dashboard.
+            "openAppInfo" -> openInOurTask(
+                result,
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${call.arguments as String}")),
+            )
             // Android 10's Wi-Fi panel: networks, their password prompt and
             // nothing else of Android Settings (opened on the Gen 1 head unit
             // with `am start -a android.settings.panel.action.WIFI`).
@@ -130,6 +137,14 @@ class PlatformPlugin private constructor(
                 val beta = call.argument<Boolean>("beta") == true
                 Thread {
                     val answer = SelfUpdate.check(repo, etag, beta)
+                    activity.runOnUiThread { result.success(answer) }
+                }.start()
+            }
+            "fetchText" -> {
+                val url = call.argument<String>("url")!!
+                val etag = call.argument<String>("etag")
+                Thread {
+                    val answer = fetchText(url, etag)
                     activity.runOnUiThread { result.success(answer) }
                 }.start()
             }
@@ -596,6 +611,23 @@ class PlatformPlugin private constructor(
     /// spinner. A download keeps the long limits; its read timeout is per
     /// read, so only a stalled transfer runs into it.
     private fun request(url: String) = okhttp3.Request.Builder().url(url).header("User-Agent", "OpenDash")
+
+    /// A small text file (the app catalogue and its signature): `status`,
+    /// `etag`, and `body` on a 200. Status 0 for no answer, or for a body
+    /// over [FETCH_TEXT_CAP], which no catalogue comes near.
+    private fun fetchText(url: String, etag: String?): Map<String, Any?> = try {
+        val builder = request(url)
+        if (etag != null) builder.header("If-None-Match", etag)
+        Net.quick.newCall(builder.build()).execute().use { response ->
+            val tag = response.header("ETag")
+            if (response.code != 200) return@use mapOf<String, Any?>("status" to response.code, "etag" to tag)
+            val body = response.body!!
+            if (body.source().request(FETCH_TEXT_CAP + 1)) return@use mapOf<String, Any?>("status" to 0, "error" to "too-large")
+            mapOf<String, Any?>("status" to 200, "etag" to tag, "body" to body.string())
+        }
+    } catch (e: Exception) {
+        mapOf<String, Any?>("status" to 0, "error" to e.javaClass.simpleName)
+    }
 
     /// `https://github.com/<owner>/<repo>/releases` → the first non-debug
     /// `.apk` asset of the release tagged for [version], never a newer one

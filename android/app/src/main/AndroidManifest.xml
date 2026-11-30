@@ -133,10 +133,16 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Every app with a launcher icon: on Android 11 and later (a Gen 3
+             head unit) a package not visible here reads as not installed,
+             and an app added to the list Apps fetches needs no release. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Apps' list as the build carries it, named as well. -->
         <package android:name="com.andrerinas.headunitrevived" />
         <package android:name="com.shihab.diplay" />
-        <!-- The rest of Apps' catalog: on Android 11 and later (a Gen 3
-             head unit) a package not named here reads as not installed. -->
         <package android:name="com.duckduckgo.mobile.android" />
         <package android:name="app.organicmaps.web" />
         <package android:name="org.schabi.newpipe" />
