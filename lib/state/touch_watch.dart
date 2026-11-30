@@ -16,6 +16,10 @@ enum TouchLoss {
   /// Fingers reach OpenDash's window (Android says so) but the dashboard
   /// gets none of them.
   notReachingDashboard,
+
+  /// The touch controller is busy (its interrupts climb) and no touch
+  /// reaches OpenDash's window: the panel works, Android does not deliver.
+  notReachingApp,
 }
 
 /// Android's side (`TouchWatch.kt`): what it reports, and a way to ask.
@@ -60,7 +64,12 @@ class TouchWatch extends Notifier<TouchLoss?> {
   /// Touches in a row that Android saw and the dashboard did not.
   static const missesToTell = 3;
 
+  /// A touchscreen Android drops and lists again within this is not lost:
+  /// at every boot it went for 0.6 s (with a touchscreen config change).
+  static const goneFor = Duration(seconds: 3);
+
   int? _screens;
+  Timer? _goneCheck;
   bool _sawScreen = false;
   bool _dashboardTouched = false;
   Timer? _touchedFor;
@@ -77,6 +86,7 @@ class TouchWatch extends Notifier<TouchLoss?> {
     ref.onDispose(() {
       bridge.onEvent = null;
       _touchedFor?.cancel();
+      _goneCheck?.cancel();
       for (final t in _checks) {
         t.cancel();
       }
@@ -97,7 +107,7 @@ class TouchWatch extends Notifier<TouchLoss?> {
     _touchedFor?.cancel();
     _touchedFor = Timer(answerWithin + answerWithin ~/ 2, () => _dashboardTouched = false);
     _misses = 0;
-    if (state == TouchLoss.notReachingDashboard) _recover();
+    if (state == TouchLoss.notReachingDashboard || state == TouchLoss.notReachingApp) _recover();
   }
 
   void _onEvent(String method, Map<Object?, Object?> args) {
@@ -118,12 +128,24 @@ class TouchWatch extends Notifier<TouchLoss?> {
         _screens = count;
         if (count > 0) {
           _sawScreen = true;
+          _goneCheck?.cancel();
+          _goneCheck = null;
           if (state == TouchLoss.screenGone) _recover();
         } else if (_sawScreen && before != 0 && state != TouchLoss.screenGone) {
-          // Only a screen that was there and went: a head unit that never
-          // listed one would otherwise carry the notice for good.
-          _lose(TouchLoss.screenGone, {'why': args['why']});
+          // Only a screen that was there and went, and stays gone: a head
+          // unit that never listed one would otherwise carry the notice for
+          // good, and every boot drops it for a moment.
+          final cause = args['why'];
+          _goneCheck?.cancel();
+          _goneCheck = Timer(goneFor, () {
+            _goneCheck = null;
+            if (_screens == 0 && state == null) _lose(TouchLoss.screenGone, {'cause': cause});
+          });
         }
+      case 'irq_without_touch':
+        if (state == null) _lose(TouchLoss.notReachingApp, {'irq_per_s': args['irq_per_s']});
+      case 'irq_ok':
+        if (state == TouchLoss.notReachingApp) _recover();
     }
   }
 

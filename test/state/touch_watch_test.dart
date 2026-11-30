@@ -73,14 +73,42 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  test('a touchscreen that was there and went is told; it coming back clears it', () {
+  testWidgets('a touchscreen that was there and stays gone 3 s is told; it coming back clears it', (tester) async {
     bridge.send('screens', {'count': 1, 'why': 'start'});
-    expect(c.read(touchWatchProvider), isNull);
     bridge.send('screens', {'count': 0, 'why': 'removed'});
+    await tester.pump(const Duration(seconds: 2));
+    expect(c.read(touchWatchProvider), isNull);
+    await tester.pump(const Duration(seconds: 2));
     expect(c.read(touchWatchProvider), TouchLoss.screenGone);
+    final lost = AnalyticsLogger.instance.recent('touch', 'lost').single['data'] as Map;
+    expect(lost['why'], 'screenGone');
+    expect(lost['cause'], 'removed');
     bridge.send('screens', {'count': 1, 'why': 'added'});
     expect(c.read(touchWatchProvider), isNull);
     expect(AnalyticsLogger.instance.recent('touch', 'back').single['data'], containsPair('why', 'screenGone'));
+    await tester.pump(const Duration(seconds: 25));
+  });
+
+  testWidgets("the boot's moment without a touchscreen says nothing", (tester) async {
+    bridge.send('screens', {'count': 1, 'why': 'start'});
+    bridge.send('screens', {'count': 0, 'why': 'removed'});
+    await tester.pump(const Duration(milliseconds: 600));
+    bridge.send('screens', {'count': 1, 'why': 'added'});
+    await tester.pump(const Duration(seconds: 5));
+    expect(c.read(touchWatchProvider), isNull);
+    expect(AnalyticsLogger.instance.recent('touch', 'lost'), isEmpty);
+  });
+
+  testWidgets('a busy touch controller with nothing reaching the window is told, until a touch arrives', (tester) async {
+    bridge.send('irq_without_touch', {'irq_per_s': 80});
+    expect(c.read(touchWatchProvider), TouchLoss.notReachingApp);
+    expect(AnalyticsLogger.instance.recent('touch', 'lost').single['data'], containsPair('irq_per_s', 80));
+    bridge.send('irq_ok');
+    expect(c.read(touchWatchProvider), isNull);
+    bridge.send('irq_without_touch', {'irq_per_s': 60});
+    watch().dashboardTouched();
+    expect(c.read(touchWatchProvider), isNull);
+    await tester.pump(const Duration(seconds: 25));
   });
 
   test('a head unit that never lists a touchscreen gets no notice', () {
@@ -97,7 +125,8 @@ void main() {
     expect(find.byKey(const ValueKey('touch-lost')), findsNothing);
     bridge.send('screens', {'count': 1});
     bridge.send('screens', {'count': 0});
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text(TouchLostNotice.messageFor(TouchLoss.screenGone)), findsOneWidget);
     expect(find.byKey(const ValueKey('touch-lost')).hitTestable(), findsNothing);
     bridge.send('screens', {'count': 1});

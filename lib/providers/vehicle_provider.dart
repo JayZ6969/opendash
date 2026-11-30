@@ -1352,9 +1352,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (rawHeadUnitPower is bool) {
       if (rawHeadUnitPower != prevHeadUnitPower) {
         _powerFlagMicros = AnalyticsLogger.instance.monoMicros;
-        // The value, not only that it moved: beside `touch.*` it says
-        // whether the scooter was about to cut the head unit's power.
-        logEvent('hhmis', 'head_unit_power', {'on': rawHeadUnitPower, 'from': prevHeadUnitPower});
       }
       if (rawHeadUnitPower) {
         _sawHeadUnitPowerTrue = true;
