@@ -1,0 +1,177 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
+
+import '../themes/host_test_themes.dart';
+import 'support.dart';
+
+/// Data at its edges, for every theme, with nothing asked of the theme's
+/// author: a theme that throws, overflows or hands over to Classic on any of
+/// these does not ship. The scenes in `dashboard_layout_test.dart` are
+/// the rides riders have; these are the ones nobody drew a mock-up for.
+typedef Extreme = void Function(Dash d);
+
+final long = List.filled(12, 'Thiruvananthapuram').join(' ');
+
+void riding(Dash d) {
+  d.vehicle.setVehicleState(VehicleState.ready);
+  d.vehicle.setSideStand(false);
+}
+
+void edit(Dash d, VehicleData Function(VehicleData) f) => d.vehicle.state = f(d.vehicle.state);
+
+final dashboard = <String, Extreme>{
+  'three-digit speed at full power': (d) {
+    riding(d);
+    d.vehicle.setSpeed(199);
+    d.vehicle.setPower(99.9);
+  },
+  'full regen': (d) {
+    riding(d);
+    d.vehicle.setSpeed(40);
+    d.vehicle.setRegenActive(true);
+    d.vehicle.setPower(-30);
+  },
+  'an empty battery and no range': (d) {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setBattery(0);
+    edit(d, (v) => v.copyWith(range: 0));
+  },
+  'a full battery, the longest range and odometer': (d) {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setBattery(100);
+    edit(d, (v) => v.copyWith(range: 999));
+    d.vehicle.setOdometer(999999);
+    d.vehicle.setTrip(99999.9);
+  },
+  'nothing known yet': (d) {
+    edit(d, (v) => v.copyWith(socSeen: false, rangeSeen: false, odometer: 0, tripMeter: 0));
+  },
+  'stale data on the move': (d) {
+    riding(d);
+    d.vehicle.setSpeed(60);
+    edit(d, (v) => v.copyWith(hhmisStale: true));
+  },
+  'every name as long as it gets': (d) {
+    riding(d);
+    d.vehicle.setSpeed(30);
+    d.vehicle.setBtConnected(true, name: long);
+    d.vehicle.setMediaPlaying(true);
+    edit(d, (v) => v.copyWith(songTitle: long, songArtist: long));
+    d.vehicle.setNavDirection(long, distance: '1288.5 km');
+  },
+  'every alert and tell-tale at once': (d) {
+    riding(d);
+    d.vehicle.setSpeed(25);
+    d.vehicle.setBattery(3);
+    d.vehicle.setFault(true);
+    d.vehicle.setFaultCode('P0A1F');
+    d.vehicle.setDerating(true);
+    d.vehicle.setBrakeWorn(true);
+    d.vehicle.setThermalWarning(true);
+    d.vehicle.setLimpMode(true);
+    d.vehicle.setServiceIndicator(true);
+    d.vehicle.setHighBeam(true);
+    d.vehicle.setTurnLeft(true);
+    d.vehicle.setTurnRight(true);
+    d.vehicle.setCruise(CruiseMode.active);
+    d.vehicle.setTrunkOpen(true);
+  },
+  'a call from a long name': (d) {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setBtConnected(true, name: long);
+    edit(d, (v) => v.copyWith(callerName: long));
+    d.vehicle.setCallActive(true);
+  },
+};
+
+final lock = <String, Extreme>{
+  'locked, empty and stale': (d) {
+    d.vehicle.setBattery(0);
+    edit(d, (v) => v.copyWith(range: 0, hhmisStale: true));
+  },
+  'locked, nothing known yet': (d) => edit(d, (v) => v.copyWith(socSeen: false, rangeSeen: false)),
+  'locked, full and charging': (d) {
+    d.vehicle.setBattery(100);
+    edit(d, (v) => v.copyWith(range: 999));
+    d.vehicle.setCharging(true);
+  },
+};
+
+final charging = <String, Extreme>{
+  'charging from empty': (d) {
+    d.vehicle.setBattery(0);
+    edit(d, (v) => v.copyWith(range: 0));
+  },
+  'charging, full and the longest range': (d) {
+    d.vehicle.setBattery(100);
+    edit(d, (v) => v.copyWith(range: 999));
+    d.vehicle.setChargerState(ChargingState.complete);
+  },
+  'charging, stale': (d) => edit(d, (v) => v.copyWith(hhmisStale: true)),
+};
+
+void main() {
+  setUpAll(loadDashFonts);
+
+  for (final theme in <DashSkin>[...themeRegistry, ...hostTestThemes]) {
+    final palettes = [theme.defaultNight, ?theme.defaultDay];
+    for (final palette in palettes) {
+      for (final profile in profiles) {
+        for (final (where, extremes) in [('dash', dashboard), ('lock', lock), ('charging', charging)]) {
+          for (final MapEntry(key: name, value: extreme) in extremes.entries) {
+            testWidgets('${theme.id}: $name at ${profile.name} on ${palette.id}', (tester) async {
+              final d = await Dash.boot(tester, profile, theme: theme);
+              d.container.read(themeProvider.notifier).setTheme(palette.palette);
+              if (where == 'lock') d.vehicle.setLocked(true);
+              if (where == 'charging') d.vehicle.setCharging(true);
+              await d.settle();
+              extreme(d);
+              await d.settle();
+              await tester.pump(const Duration(seconds: 2));
+              await d.settle();
+
+              expect(tester.takeException(), isNull);
+              expect(d.container.read(themeFailureProvider), isNull, reason: 'handed over to Classic');
+              expect(d.container.read(activeSkinProvider).id, theme.id);
+              expect(d.container.read(crashRecoveryProvider).consecutiveCrashes, 0);
+            });
+          }
+        }
+      }
+    }
+  }
+
+  testWidgets('a theme that overflows on long text is caught', (tester) async {
+    final d = await Dash.boot(tester, profiles.first, theme: const _Overflows());
+    d.vehicle.setMediaPlaying(true);
+    edit(d, (v) => v.copyWith(songTitle: long));
+    await d.settle();
+    expect(tester.takeException(), isA<FlutterError>());
+  });
+}
+
+/// A theme that lays the song out in a fixed row: what the long names catch.
+class _Overflows extends DashSkin {
+  const _Overflows();
+  @override
+  String get id => 'test-overflows';
+  @override
+  String get name => 'Overflows';
+  @override
+  List<PaletteSpec> get palettes => classicTheme.palettes;
+  @override
+  List<ProtectedRegion> get protectedRegions => const [];
+  @override
+  Widget buildCluster(ClusterKit kit) => kit.media(
+        (_, m) => Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 200, child: Row(children: [Text(m.title, softWrap: false)])),
+        ),
+      );
+}
