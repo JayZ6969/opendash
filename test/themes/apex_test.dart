@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
@@ -81,6 +82,25 @@ void main() {
     expect(c.read(vehicleProvider).trunkOpen, isFalse);
     expect(c.read(tripResetProvider), isFalse);
     expect(c.read(modePickerOpenProvider), isFalse);
+  });
+
+  testWidgets('riding: the keys stand back without a layer each', (tester) async {
+    final c = await boot(tester);
+    ride(c, 40);
+    await settle(tester);
+    Iterable<Layer> walk(Layer l) sync* {
+      yield l;
+      if (l is ContainerLayer) {
+        for (var k = l.firstChild; k != null; k = k.nextSibling) {
+          yield* walk(k);
+        }
+      }
+    }
+
+    // An Opacity under 1 is an offscreen pass on every frame on Impeller:
+    // in 0.4.0 Apex's four dimmed keys were four of them on every ride frame.
+    final faded = walk(tester.binding.renderViews.single.debugLayer!).whereType<OpacityLayer>().where((l) => (l.alpha ?? 255) < 255);
+    expect(faded, isEmpty);
   });
 
   testWidgets('reverse shows R; hill hold shows H', (tester) async {

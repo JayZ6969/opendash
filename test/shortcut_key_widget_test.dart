@@ -63,8 +63,7 @@ Future<void> ride(WidgetTester tester, ProviderContainer c, int speed) async {
   await settle(tester);
 }
 
-double opacity(WidgetTester tester) =>
-    tester.widget<AnimatedOpacity>(find.descendant(of: k('shortcut-key'), matching: find.byType(AnimatedOpacity)).first).opacity;
+double opacity(WidgetTester tester) => keyStrength(tester, k('shortcut-key'));
 
 String? toast(ProviderContainer c) => c.read(toastProvider)?.message;
 

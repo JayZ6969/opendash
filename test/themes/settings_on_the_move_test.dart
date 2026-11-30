@@ -81,8 +81,7 @@ void main() {
   group("the kit's keys that wait for a stop look it on the move and say why", () {
     final apex = themeById('apex');
 
-    double opacity(WidgetTester tester, String key) =>
-        tester.widget<AnimatedOpacity>(find.descendant(of: k(key), matching: find.byType(AnimatedOpacity)).first).opacity;
+    double opacity(WidgetTester tester, String key) => keyStrength(tester, k(key));
 
     testWidgets('SETTINGS dims and does nothing on the move: no toast to read', (tester) async {
       final c = await boot(tester, apex);

@@ -554,12 +554,12 @@ class ApexBottomRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
-    final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26);
+    final key = ControlStyle(fill: p.inkLift, foreground: p.bone, radius: 4, fontFamily: ApexType.family, labelSize: 26, onGround: true);
     return SizedBox(
       width: width,
       child: kit.shortcutKey(
         size: const Size(shortcutWidth, ApexLayout.rowHeight),
-        style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brandIn(p), radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brandIn(p)),
+        style: ControlStyle(fill: p.inkLift, foreground: ApexTheme.brandIn(p), radius: 4, fontFamily: ApexType.family, labelSize: 26, border: ApexTheme.brandIn(p), onGround: true),
         (context, shortcut) => Row(
           children: [
             Expanded(child: _MediaTab(kit)),

@@ -661,11 +661,17 @@ enum RowShape { rounded, slanted }
 /// How a core control is drawn. Colours only from the theme's palette; the
 /// control keeps its own size floor, gating and logging.
 class ControlStyle {
-  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24, this.upperCase = true});
+  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24, this.upperCase = true, this.onGround = false});
   final Color? fill;
   final Color? foreground;
   final double radius;
   final Color? border;
+
+  /// The key stands right on core's background, nothing between. On a
+  /// solid one, a key that stands back on the move blends its colours
+  /// toward it instead of fading: the same pixels, without the offscreen
+  /// layer per key on every frame that a fade costs on the head unit.
+  final bool onGround;
 
   /// A bundled family for the key's label; null keeps Archivo.
   final String? fontFamily;

@@ -179,3 +179,12 @@ class Dash {
 
   static String _fmt(Rect r) => '(${r.left.round()},${r.top.round()} ${r.width.round()}x${r.height.round()})';
 }
+
+/// How strongly a core key under [key] is drawn: its fade, or, for a key a
+/// theme stands on a solid ground, the level its colours blend to.
+double keyStrength(WidgetTester tester, Finder key) {
+  final fades = find.descendant(of: key, matching: find.byType(AnimatedOpacity));
+  if (fades.evaluate().isNotEmpty) return tester.widget<AnimatedOpacity>(fades.first).opacity;
+  final blends = find.descendant(of: key, matching: find.byWidgetPredicate((w) => w is TweenAnimationBuilder<double>));
+  return tester.widget<TweenAnimationBuilder<double>>(blends.first).tween.end!;
+}

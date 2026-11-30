@@ -100,7 +100,7 @@ void main() {
       ride(c, 30);
       await settle(tester);
       expect(find.descendant(of: k('shortcut-key'), matching: find.text('MAPS')), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(find.descendant(of: k('shortcut-key'), matching: find.byType(AnimatedOpacity))).opacity, 1);
+      expect(keyStrength(tester, k('shortcut-key')), 1);
       await tester.tap(k('shortcut-key'));
       await settle(tester);
       expect(c.read(mockAppProvider)?.id, 'maps');
