@@ -100,5 +100,7 @@ void main() {
     await tester.pump();
     expect(find.text(TouchLostNotice.messageFor(TouchLoss.screenGone)), findsOneWidget);
     expect(find.byKey(const ValueKey('touch-lost')).hitTestable(), findsNothing);
+    bridge.send('screens', {'count': 1});
+    await tester.pump(const Duration(seconds: 1));
   });
 }

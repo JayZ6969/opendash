@@ -7,6 +7,7 @@ import 'toast_overlay.dart';
 
 /// Says so while the rider's touches are not getting through: a tap on it
 /// could not land anyway, so it asks for none and goes once touch is back.
+/// After a while it says what the rider can do ([touchHintProvider]).
 /// Where a toast would go ([messagePlaceProvider]); toasts come from taps,
 /// so none competes with it.
 class TouchLostNotice extends ConsumerWidget {
@@ -20,6 +21,10 @@ class TouchLostNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loss = ref.watch(touchWatchProvider);
+    final hint = ref.watch(touchHintProvider);
+    ref.listen(touchHintProvider, (_, h) {
+      if (h != null) ref.read(touchWatchProvider.notifier).noteHinted(h.where);
+    });
     final place = ref.watch(messagePlaceProvider);
     return Positioned(
       left: place.centerX - 640,
@@ -37,7 +42,7 @@ class TouchLostNotice extends ConsumerWidget {
                   ? const SizedBox.shrink()
                   : ToastPill(
                       key: const ValueKey('touch-lost'),
-                      toast: ToastData(id: -1, message: messageFor(loss), type: ToastType.warning, duration: Duration.zero),
+                      toast: ToastData(id: -1, message: hint?.message ?? messageFor(loss), type: ToastType.warning, duration: Duration.zero),
                     ),
             ),
           ),
