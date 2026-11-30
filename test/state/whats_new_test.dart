@@ -11,6 +11,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -23,11 +24,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/stock.dart';
 
-Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true}) async {
+Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  await tester.pumpWidget(ProviderScope(
+    overrides: [if (themes != null) catalogThemesProvider.overrideWithValue(themes)],
+    child: const OpenDashApp(),
+  ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
   if (unlock) {
@@ -193,6 +197,22 @@ void main() {
     expect(chip, findsOneWidget);
     expect(card, findsNothing);
   });
+
+  for (final (what, entry) in [
+    ('beta, to a stable rider', {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001}),
+    ('withdrawn', {'id': 'apex', 'name': 'Apex', 'withdrawn': true}),
+    ('on a channel this build does not know', {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'}),
+  ]) {
+    testWidgets('the themes line has no Try when the theme may not be picked: $what', (tester) async {
+      await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+      final c = await boot(tester, themes: [entry]);
+      final themes = notesFor(appVersion)!.items.firstWhere((n) => n.id == 'themes');
+      expect(showMeLabel(themes, c.read(showMeHereProvider)), isNull);
+      await tester.tap(find.byKey(const ValueKey('whats-new-open')));
+      await tester.pump();
+      expect(find.text('Try Apex'), findsNothing);
+    });
+  }
 
   testWidgets('each line wears its kind as a word, and the card counts them', (tester) async {
     await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});

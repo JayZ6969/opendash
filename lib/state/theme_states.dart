@@ -11,7 +11,8 @@ import 'ota_state.dart';
 class ThemeState {
   const ThemeState({this.channel = 'stable', this.withdrawn = false, this.message = ''});
 
-  /// `stable` or `beta`.
+  /// `stable` or `beta`; anything else is a channel this build does not
+  /// know, which nobody may pick ([themeRefusalProvider]).
   final String channel;
 
   /// Taken off: nobody may pick it, and whoever has it is moved to Classic.
@@ -21,6 +22,8 @@ class ThemeState {
   final String message;
 
   bool get beta => channel == 'beta';
+
+  bool get channelKnown => channel == 'stable' || channel == 'beta';
 
   @override
   bool operator ==(Object other) =>
@@ -32,20 +35,18 @@ class ThemeState {
 }
 
 /// Every registered theme's state, by id, from the catalogue in use. One the
-/// catalogue leaves out (or has on a channel this build does not know) is
-/// stable and not withdrawn; a catalogue id this build has no theme for is
-/// ignored. Classic is the fallback, so nothing the catalogue says can take
-/// it away.
+/// catalogue leaves out is stable and not withdrawn; one it has on a channel
+/// this build does not know keeps that channel and fails closed (a newer
+/// channel is never taken for stable). A catalogue id this build has no
+/// theme for is ignored. Classic is the fallback, so nothing the catalogue
+/// says can take it away.
 final themeStatesProvider = Provider<Map<String, ThemeState>>((ref) {
-  final byId = {
-    for (final e in ref.watch(catalogThemesProvider))
-      if (channelOk(e)) e['id']: e,
-  };
+  final byId = {for (final e in ref.watch(catalogThemesProvider)) e['id']: e};
   return {
     for (final t in themeRegistry)
       t.id: switch (byId[t.id]) {
         final e? when t.id != classicTheme.id => ThemeState(
-            channel: isBeta(e) ? 'beta' : 'stable',
+            channel: channelOk(e) ? (isBeta(e) ? 'beta' : 'stable') : '${e['channel']}',
             withdrawn: e['withdrawn'] == true,
             message: e['message'] is String ? e['message']! as String : '',
           ),
@@ -55,13 +56,15 @@ final themeStatesProvider = Provider<Map<String, ThemeState>>((ref) {
 });
 
 /// Why [id] may not be picked now: `withdrawn`, `channel` (a beta theme for a
-/// stable rider), or null when it may. The rider's own theme is never off
-/// their channel: leaving beta keeps it.
+/// stable rider, or a channel this build does not know), or null when it
+/// may. The rider's own theme is never off their channel: leaving beta
+/// keeps it.
 final themeRefusalProvider = Provider.family<String?, String>((ref, id) {
   final state = ref.watch(themeStatesProvider)[id];
   if (state == null) return null;
   if (state.withdrawn) return 'withdrawn';
-  if (state.beta && !ref.watch(betaChannelProvider) && id != ref.watch(storedThemeIdProvider)) return 'channel';
+  final onChannel = state.channelKnown && (!state.beta || ref.watch(betaChannelProvider));
+  if (!onChannel && id != ref.watch(storedThemeIdProvider)) return 'channel';
   return null;
 });
 

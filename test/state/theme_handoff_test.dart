@@ -175,6 +175,18 @@ void main() {
       expect(logged().single, {'theme': 'apex', 'applied': false, 'reason': 'channel'});
     });
 
+    testWidgets('a theme on a channel this build does not know is refused, as off the channel', (tester) async {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      platform.themePending = handoff('apex');
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'},
+      ]);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+    });
+
     testWidgets('a withdrawn theme is refused', (tester) async {
       platform.themePending = handoff('apex');
       final c = await boot(tester, themes: const [

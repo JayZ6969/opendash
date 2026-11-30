@@ -272,6 +272,17 @@ void main() {
       expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isTrue);
     });
 
+    testWidgets('on a channel this build does not know, even for a beta rider', (tester) async {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      final c = await boot(tester, themes: const [
+        {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'},
+      ]);
+      expect(c.read(themeTrialProvider.notifier).start('apex', source: 'test'), isFalse);
+      expect(refused(), [
+        {'theme': 'apex', 'reason': 'channel'},
+      ]);
+    });
+
     testWidgets('withdrawn', (tester) async {
       final c = await boot(tester, themes: const [
         {'id': 'apex', 'name': 'Apex', 'withdrawn': true},

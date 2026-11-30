@@ -57,8 +57,36 @@ void main() {
     expect(selectable(c), ['classic', 'apex']);
   });
 
-  test('an entry on a channel this build does not know is dropped: its theme counts as missing', () {
-    expect(start([{'id': 'apex', 'name': 'Apex', 'channel': 'nightly'}]).read(themeStatesProvider)['apex'], const ThemeState());
+  group('a channel this build does not know fails closed', () {
+    const apexNightly = {'id': 'apex', 'name': 'Apex', 'channel': 'nightly'};
+
+    test('kept as it is, not taken for stable', () {
+      final s = start([apexNightly]).read(themeStatesProvider)['apex']!;
+      expect(s, const ThemeState(channel: 'nightly'));
+      expect(s.beta, isFalse);
+    });
+
+    test('refused to stable and beta riders alike, as off their channel', () {
+      for (final beta in [false, true]) {
+        final c = start([apexNightly], beta: beta);
+        expect(c.read(themeRefusalProvider('apex')), 'channel', reason: 'beta: $beta');
+        expect(selectable(c), ['classic'], reason: 'beta: $beta');
+      }
+    });
+
+    test('listed only as the rider\'s current theme', () {
+      final c = start([apexNightly], kept: 'apex');
+      expect(c.read(themeRefusalProvider('apex')), isNull);
+      expect(selectable(c), ['classic', 'apex']);
+    });
+
+    test('a channel that is not even a string is refused too', () {
+      expect(start([{'id': 'apex', 'name': 'Apex', 'channel': 2}], beta: true).read(themeRefusalProvider('apex')), 'channel');
+    });
+
+    test('Classic is exempt', () {
+      expect(selectable(start([{'id': 'classic', 'name': 'Classic', 'channel': 'nightly'}])), contains('classic'));
+    });
   });
 
   test('Classic is always selectable, whatever the catalogue says of it', () {

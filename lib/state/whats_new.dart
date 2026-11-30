@@ -26,6 +26,7 @@ import 'scooter_capabilities.dart';
 import 'screen_state.dart';
 import 'settings_state.dart';
 import 'theme_offer.dart';
+import 'theme_states.dart';
 import 'theme_trial.dart';
 import 'widget_panel_state.dart';
 
@@ -124,12 +125,13 @@ final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
 });
 
 /// What decides whether a Show me has anything to show: the rider's kept
-/// theme, the theme on screen, True Range, and DIY mode as the scooter
-/// has sent it.
-typedef ShowMeHere = ({String kept, DashSkin skin, bool trueRange, bool customRide});
+/// theme, the themes they may pick, the theme on screen, True Range, and
+/// DIY mode as the scooter has sent it.
+typedef ShowMeHere = ({String kept, Set<String> selectable, DashSkin skin, bool trueRange, bool customRide});
 
 final showMeHereProvider = Provider<ShowMeHere>((ref) => (
       kept: ref.watch(storedThemeIdProvider),
+      selectable: {for (final t in ref.watch(selectableThemesProvider)) t.id},
       skin: ref.watch(activeSkinProvider),
       trueRange: ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange))),
       customRide: ref.watch(vehicleProvider.select((v) => v.customRide.known)),
@@ -140,7 +142,8 @@ final showMeHereProvider = Provider<ShowMeHere>((ref) => (
 String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       null => null,
       // On the theme already: it is what the rider is looking at.
-      ShowMe.tryTheme => here.kept == n.theme ? null : 'Try ${themeById(n.theme!).name}',
+      // Beta, withdrawn or on an unknown channel: the trial would refuse it.
+      ShowMe.tryTheme => here.kept == n.theme || !here.selectable.contains(n.theme) ? null : 'Try ${themeById(n.theme!).name}',
       ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
       // Its figures are in Diagnostics only while it is on.
       ShowMe.trueRange => here.trueRange ? 'Show me' : null,
