@@ -81,8 +81,9 @@ class OtaRelease {
         sha is! String ||
         sha.length < 6 ||
         apk is! String ||
-        apk.isEmpty)
+        apk.isEmpty) {
       return null;
+    }
     return OtaRelease(
       version: m['version'] is String ? m['version'] as String : '',
       build: build,
@@ -401,8 +402,9 @@ class OtaNotifier extends Notifier<OtaData> {
     if (installed is int && installed > 0) _installed = installed;
     // A release found earlier that this build already is, or has passed.
     final found = state.release;
-    if (found != null && !_newer(found) && state.status == OtaStatus.available)
+    if (found != null && !_newer(found) && state.status == OtaStatus.available) {
       _forget();
+    }
     final to = record['to'];
     if (to is! int || to == 0) return;
     final from = record['from'];
@@ -411,8 +413,9 @@ class OtaNotifier extends Notifier<OtaData> {
       logEvent('selfupdate', 'fallback_stock', {'starts': starts});
     }
     if (_installed == to) {
-      if (starts is int && starts > 1)
+      if (starts is int && starts > 1) {
         logEvent('selfupdate', 'unconfirmed', {'starts': starts});
+      }
       state = state.copyWith(pendingBuild: to);
       _confirmTimer = Timer(confirmAfter, () async {
         logEvent('selfupdate', 'confirmed', {
@@ -490,8 +493,9 @@ class OtaNotifier extends Notifier<OtaData> {
     }
     if (state.checking) return;
     if (state.status == OtaStatus.downloading ||
-        state.status == OtaStatus.installing)
+        state.status == OtaStatus.installing) {
       return;
+    }
     final v = ref.read(vehicleProvider);
     String? held;
     // A locked scooter is not being ridden, though its data has gone quiet
@@ -510,8 +514,9 @@ class OtaNotifier extends Notifier<OtaData> {
     } else if (auto) {
       final last = state.checkedAtMs;
       final now = TrustedClock.now().millisecondsSinceEpoch;
-      if (last != null && now >= last && now - last < checkEvery.inMilliseconds)
+      if (last != null && now >= last && now - last < checkEvery.inMilliseconds) {
         held = 'recent';
+      }
     }
     if (auto) {
       // Held for a ride or the clock: asked again sooner than the hour.
@@ -531,13 +536,14 @@ class OtaNotifier extends Notifier<OtaData> {
         'held': held,
         'beta': state.beta,
       });
-      if (!auto)
+      if (!auto) {
         _toast(
           held == 'clock'
               ? 'The clock is not set yet. Try again in a minute'
               : 'Stop before checking for updates',
           warning: true,
         );
+      }
       return;
     }
     final beta = state.beta;
@@ -577,8 +583,9 @@ class OtaNotifier extends Notifier<OtaData> {
         installed: _installed,
       );
       newer = release != null;
-      if (answer['etag'] is String)
+      if (answer['etag'] is String) {
         PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
+      }
       if (newer) {
         PrefsService.setString(
           PrefsKeys.updateFound,
@@ -671,8 +678,9 @@ class OtaNotifier extends Notifier<OtaData> {
     unawaited(_takeChannel());
     if (_incomingBusy || state.checking) return;
     if (state.status == OtaStatus.downloading ||
-        state.status == OtaStatus.installing)
+        state.status == OtaStatus.installing) {
       return;
+    }
     _incomingBusy = true;
     try {
       await _takeIncoming();
@@ -732,8 +740,9 @@ class OtaNotifier extends Notifier<OtaData> {
           sha is! String ||
           sha.length < 6 ||
           apk is! String ||
-          apk.isEmpty)
+          apk.isEmpty) {
         return null;
+      }
       String text(String k) => m[k] is String ? m[k] as String : '';
       final notes = text('notes');
       return (
@@ -778,13 +787,15 @@ class OtaNotifier extends Notifier<OtaData> {
     if (release.build <= _installed) return drop('obsolete');
     // The phone sends a skipped build by itself only when it read OpenDash's
     // answer before the skip; the rider's skip stands.
-    if (!sent.manual && release.build == state.skippedBuild)
+    if (!sent.manual && release.build == state.skippedBuild) {
       return drop('skipped');
+    }
     final current = state.release;
     // Already offered, or a newer one found here: nothing to copy.
     if (state.status == OtaStatus.ready &&
-        (current?.build ?? 0) >= release.build)
+        (current?.build ?? 0) >= release.build) {
       return;
+    }
     if ((state.status == OtaStatus.available ||
             state.status == OtaStatus.failed) &&
         current != null &&
@@ -792,8 +803,9 @@ class OtaNotifier extends Notifier<OtaData> {
       return drop('older');
     }
     // Android refused this one in this run: copying it in again won't change that.
-    if (state.status == OtaStatus.failed && current?.build == release.build)
+    if (state.status == OtaStatus.failed && current?.build == release.build) {
       return;
+    }
     final path = await _platform.companionIncomingCopy(release.build);
     if (path == null || !ref.mounted) return;
     if (_busy) {
@@ -832,8 +844,9 @@ class OtaNotifier extends Notifier<OtaData> {
     // An earlier build from the phone that this one replaces.
     if (replaced != null &&
         replaced != path &&
-        replaced.contains('opendash-incoming'))
+        replaced.contains('opendash-incoming')) {
       await _platform.deleteFile(replaced);
+    }
     final toast =
         PrefsService.getInt(PrefsKeys.updateIncomingToasted, 0) !=
             release.build &&
@@ -861,8 +874,9 @@ class OtaNotifier extends Notifier<OtaData> {
     final release = state.release;
     if (release == null ||
         (state.status != OtaStatus.available &&
-            state.status != OtaStatus.failed))
+            state.status != OtaStatus.failed)) {
       return;
+    }
     state = state.copyWith(
       status: OtaStatus.downloading,
       progress: 0,
@@ -992,8 +1006,9 @@ class OtaNotifier extends Notifier<OtaData> {
     final v = ref.read(vehicleProvider);
     if (v.locked) return 'locked';
     if (ref.read(ridingLockoutProvider)) return 'riding';
-    if (!v.provenStopped)
+    if (!v.provenStopped) {
       return v.speed > 0 ? 'moving' : (v.speedUntrustedReason ?? 'untrusted');
+    }
     if (v.vehicleState != VehicleState.parked) return 'not_parked';
     if (v.hyperCharging) return 'fast_charging';
     if (v.callActive) return 'call';
@@ -1015,8 +1030,9 @@ class OtaNotifier extends Notifier<OtaData> {
   void startInstall() {
     final release = state.release;
     final path = _path;
-    if (state.status != OtaStatus.ready || release == null || path == null)
+    if (state.status != OtaStatus.ready || release == null || path == null) {
       return;
+    }
     final refusal = installRefusal();
     if (refusal != null) {
       logEvent('selfupdate', 'refused', {'reason': refusal});

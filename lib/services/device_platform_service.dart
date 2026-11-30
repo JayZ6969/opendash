@@ -45,11 +45,12 @@ class DevicePlatformService implements PlatformService {
       // A direct read holds the thread that builds frames: one that takes
       // this long does not belong among them.
       final took = AnalyticsLogger.instance.monoMicros - started;
-      if (took >= directSlowMicros)
+      if (took >= directSlowMicros) {
         logEvent('platform', 'direct_slow', {
           'method': method,
           'took_ms': took ~/ 1000,
         });
+      }
       return result;
     } catch (e) {
       logEvent('platform', 'error', {

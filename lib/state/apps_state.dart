@@ -212,8 +212,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     for (final MapEntry(:key, :value) in state.entries) {
       if (value == AppStatus.queued ||
           value == AppStatus.downloading ||
-          value == AppStatus.installing)
+          value == AppStatus.installing) {
         updated[key] = value;
+      }
       if (value == AppStatus.ready) {
         if (updated[key] == AppStatus.installed) {
           _downloaded.remove(key);
@@ -224,8 +225,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       }
       // A newer release found earlier is still newer.
       if (value == AppStatus.updateAvailable &&
-          updated[key] == AppStatus.installed)
+          updated[key] == AppStatus.installed) {
         updated[key] = value;
+      }
     }
     state = updated;
     _dropGoneWayBack();
@@ -292,8 +294,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<void> _logNetwork() async {
     final now = AnalyticsLogger.instance.monoMicros;
     final last = _networkLoggedAtMicros;
-    if (last != null && now - last < const Duration(minutes: 1).inMicroseconds)
+    if (last != null && now - last < const Duration(minutes: 1).inMicroseconds) {
       return;
+    }
     _networkLoggedAtMicros = now;
     try {
       final networks = await ref.read(platformServiceProvider).networkCheck();
@@ -341,9 +344,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         // No answer is not "nothing newer": ask again sooner, but not at
         // every return to the dashboard, which is when GitHub is least
         // likely to have changed its mind (its hourly limit, a dead link).
-        if (latest == null)
+        if (latest == null) {
           _updatesCheckedAtMicros =
               now - (updateCheckEvery - retryCheckAfter).inMicroseconds;
+        }
         final newer =
             latest != null &&
             installed != null &&
@@ -427,8 +431,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'app_update',
       'Stop to update ${app.name}',
-    ))
+    )) {
       return;
+    }
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
     void refuse(String reason, String message) {
@@ -473,11 +478,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (refusal != null) return drop(refusal.$1, refusal.$2);
     final file = await platform.apkInfo(path);
     final installed = await platform.installedInfo(app.package);
-    if (file == null || installed == null)
+    if (file == null || installed == null) {
       return drop(
         'unreadable',
         "Couldn't check the ${app.name} update. Not installing",
       );
+    }
     if (file.signer != installed.signer) {
       return drop(
         'signer',
@@ -566,8 +572,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final current = state[app.id];
     if (current == AppStatus.queued ||
         current == AppStatus.downloading ||
-        current == AppStatus.installing)
+        current == AppStatus.installing) {
       return;
+    }
     final toast = ref.read(toastProvider.notifier);
 
     // Nothing reaches the
@@ -673,11 +680,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         ok: (r) => r != null,
       );
       if (cancelled()) return null;
-      if (latest == null)
+      if (latest == null) {
         return failed(
           'release',
           "Couldn't find ${app.name} to download. Check the connection",
         );
+      }
       final path = await tracedPlatformCall(
         'downloadFile',
         () => platform.downloadFile(
@@ -689,8 +697,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         args: app.releaseUrl,
       );
       if (cancelled()) return null;
-      if (path == null)
+      if (path == null) {
         return failed('download', '${app.name}: download failed');
+      }
       final refusal = await _refusal(
         app,
         path,
@@ -721,12 +730,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (v.locked) return 'locked';
     if (_outside != null ||
         _awaitingPermission != null ||
-        !ref.read(ownScreenVisibleProvider))
+        !ref.read(ownScreenVisibleProvider)) {
       return 'busy';
+    }
     if (auto &&
         v.vehicleState != VehicleState.parked &&
-        v.vehicleState != VehicleState.charging)
+        v.vehicleState != VehicleState.charging) {
       return 'not_parked';
+    }
     return null;
   }
 
@@ -768,13 +779,15 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       'package': file?.package == app.package,
       'signer': file?.signer != null && file?.signer == app.signer,
     });
-    if (file == null)
+    if (file == null) {
       return (
         'unreadable',
         "Couldn't check the ${app.name} download. Not installing",
       );
-    if (file.package != app.package)
+    }
+    if (file.package != app.package) {
       return ('package', "That download isn't ${app.name}. Not installing");
+    }
     if (file.signer == null || file.signer != app.signer) {
       return (
         'signer',
@@ -1010,8 +1023,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'system_page',
       'Stop to open $name',
-    ))
+    )) {
       return;
+    }
     ref
         .read(passcodeGateProvider.notifier)
         .request(
@@ -1054,8 +1068,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       ref.read(vehicleProvider),
       'wifi_panel',
       'Stop to choose a Wi-Fi network',
-    ))
+    )) {
       return;
+    }
     final ok = await tracedPlatformCall(
       'openWifiPanel',
       ref.read(platformServiceProvider).openWifiPanel,
@@ -1371,8 +1386,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   void _offerWayBack(CatalogApp? app) {
     if (app == null ||
         app.id == CatalogApp.stockDashboardId ||
-        !appCatalog.contains(app))
+        !appCatalog.contains(app)) {
       return;
+    }
     ref.read(projectionResumeProvider.notifier).offer(app);
   }
 
@@ -1383,8 +1399,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       platform.bringToFront,
     ).catchError((Object _) => false);
     // The mock has no real app in front, only the mock-app sheet.
-    if (platform is MockPlatformService)
+    if (platform is MockPlatformService) {
       ref.read(mockAppProvider.notifier).close();
+    }
   }
 
   /// The dashboard's "Back to …" button: an app for the ride

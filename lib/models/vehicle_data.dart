@@ -53,8 +53,9 @@ class ScooterPeaks {
         g <= this.regenLimitW &&
         r <= this.rpm &&
         t <= this.torque &&
-        km <= this.rangeKm)
+        km <= this.rangeKm) {
       return this;
+    }
     return ScooterPeaks(
       dischargeLimitW: d > this.dischargeLimitW ? d : this.dischargeLimitW,
       regenLimitW: g > this.regenLimitW ? g : this.regenLimitW,
@@ -89,8 +90,9 @@ class ScooterPeaks {
     // what it learned.
     if ((p.length != 5 && p.length != 6) ||
         p[0] != _schema ||
-        p.any((x) => x == null || x < 0))
+        p.any((x) => x == null || x < 0)) {
       return const ScooterPeaks();
+    }
     return ScooterPeaks(
       dischargeLimitW: p[1]!,
       regenLimitW: p[2]!,

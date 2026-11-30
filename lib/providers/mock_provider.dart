@@ -375,8 +375,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void _syncClock() {
     final trusted = TrustedClock.tick(_clockContext);
-    if (_clockTrusted != null && _clockTrusted != trusted)
+    if (_clockTrusted != null && _clockTrusted != trusted) {
       onClockTrust(trusted);
+    }
     _clockTrusted = trusted;
     final t = _now();
     if (t != state.time) state = state.copyWith(time: t);
@@ -682,8 +683,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void setChargerState(ChargingState cs) {
     final plugged = cs != ChargingState.normal && cs != ChargingState.low;
-    if (!plugged && state.chargingState == ChargingState.charging)
+    if (!plugged && state.chargingState == ChargingState.charging) {
       _toast('Charger disconnected', ToastType.info);
+    }
     state = _withAutoLights(
       state.copyWith(
         chargingState: cs,
@@ -856,8 +858,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
     // On the scooter reverse is a motor-on state of its own, entered from
     // park; here it goes back to where it came from.
     final entering = !state.reverse;
-    if (entering)
+    if (entering) {
       _reverseFromParked = state.vehicleState == VehicleState.parked;
+    }
     state = state.copyWith(
       reverse: entering,
       vehicleState: entering
