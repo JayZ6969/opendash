@@ -16,6 +16,10 @@ import '../services/prefs_service.dart';
 /// was given none, which then keeps to the copy it carries.
 final catalogPublicKeyProvider = Provider<String>((_) => kCatalogPublicKey);
 
+/// The catalogue the build carries: what is shown until a signed one is
+/// kept, and the oldest one that may replace it. Tests override it.
+final bundledCatalogProvider = Provider<String>((_) => kBundledCatalogJson);
+
 /// The apps OpenDash offers, as [appCatalog] has them.
 final catalogProvider = NotifierProvider<CatalogNotifier, List<CatalogApp>>(CatalogNotifier.new);
 
@@ -60,7 +64,7 @@ List<CatalogApp> _entries(CatalogDoc doc) {
 class CatalogNotifier extends Notifier<List<CatalogApp>> {
   static const refreshEvery = Duration(hours: 6);
 
-  static final _bundled = parseCatalog(kBundledCatalogJson)!;
+  late CatalogDoc _bundled;
 
   Timer? _timer;
   bool _busy = false;
@@ -73,6 +77,7 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
   @override
   List<CatalogApp> build() {
     ref.onDispose(() => _timer?.cancel());
+    _bundled = parseCatalog(ref.read(bundledCatalogProvider))!;
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     _start();
     return CatalogStore.apps;

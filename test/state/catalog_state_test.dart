@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -57,6 +58,7 @@ void main() {
     void Function(FakeAsync async, ProviderContainer c, MockPlatformService p) body, {
     void Function(MockPlatformService p)? before,
     String? publicKey,
+    String? bundledJson,
   }) {
     fakeAsync((async) {
       final p = MockPlatformService();
@@ -65,6 +67,7 @@ void main() {
         overrides: [
           platformServiceProvider.overrideWithValue(p),
           catalogPublicKeyProvider.overrideWithValue(publicKey ?? key),
+          if (bundledJson != null) bundledCatalogProvider.overrideWithValue(bundledJson),
         ],
       );
       c.listen(catalogProvider, (_, _) {});
@@ -136,10 +139,29 @@ void main() {
     });
   });
 
+  // v2's apps (zzz, no newpipe) as a build that carries issued 5.
+  String bundled5() => jsonEncode({...jsonDecode(fx('v2.json')) as Map<String, Object?>, 'issued': 5});
+
   test('newer bundled copy beats older cache', () {
+    cache('v3');
+    run(bundledJson: bundled5(), (async, c, p) {
+      expect(ids(), contains('zzz'));
+      expect(ids(), isNot(contains('newpipe')), reason: 'the signed cache, issued 3, is older');
+    });
+  });
+
+  test('a cache that does not parse is not used', () {
     cache('v0');
     run((async, c, p) {
       expect(ids(), bundledIds);
+    });
+  });
+
+  test('fetched copy older than bundled is rejected', () {
+    run(bundledJson: bundled5(), before: (p) => serve(p, 'v4'), (async, c, p) {
+      expect(log('rejected').single, {'issued': 4, 'reason': 'older'});
+      expect(ids(), isNot(contains('newpipe')));
+      expect(PrefsService.has(PrefsKeys.catalogJson), isFalse);
     });
   });
 
