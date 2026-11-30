@@ -6,9 +6,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/screens/dashboard/dashboard_screen.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/widgets/controls/control_panel.dart';
+import 'package:opendash/widgets/overlays/nav_bar.dart';
+import 'package:opendash/widgets/status_bar/status_bar.dart';
 
 /// The two panels in the install reports: Gen 1 at 1280×768 and density 236,
 /// Gen 2 and 3 at 800×480 and density 165. Both are 7 inch and 5:3.
@@ -110,6 +114,26 @@ class Dash {
       for (final e in find.descendant(of: of, matching: find.byWidgetPredicate((w) => w is RichText || w is CustomPaint)).evaluate())
         if (e.renderObject case final RenderBox box when box.hasSize && !box.size.isEmpty && !_hidden(box) && !skipped(box))
           Rect.fromPoints(box.localToGlobal(Offset.zero) * _scale, box.localToGlobal(box.size.bottomRight(Offset.zero)) * _scale),
+    ];
+  }
+
+  /// The theme's own text that one of core's standing layers lies over: the
+  /// status strip, the tell-tales, the quick controls at rest, the turn
+  /// signals and the nav bar. Found from what is drawn, so a theme's author
+  /// lists nothing for it. Meant for a dash with no panel pulled out.
+  List<String> themeTextUnderCore() {
+    final text = [
+      for (final e in find.descendant(of: find.byKey(const ValueKey('theme-cluster')), matching: find.byType(RichText)).evaluate())
+        if (e.renderObject case final RenderParagraph p when p.hasSize && !p.size.isEmpty && !_hidden(p) && p.text.toPlainText().trim().isNotEmpty)
+          (p.text.toPlainText(), Rect.fromPoints(p.localToGlobal(Offset.zero) * _scale, p.localToGlobal(p.size.bottomRight(Offset.zero)) * _scale)),
+    ];
+    return [
+      for (final layer in [StatusBar, HostTelltales, ControlPanel, TurnCorners, NavBar])
+        for (final c in drawnUnder(find.byType(layer)))
+          for (final (s, r) in text)
+            // A line box carries room above and below its glyphs: a pixel and
+            // a half of it touching is not text covered.
+            if (r.deflate(1.5).overlaps(c.deflate(1.5))) '"$s" ${_fmt(r)} under $layer ${_fmt(c)}',
     ];
   }
 

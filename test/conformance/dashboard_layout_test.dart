@@ -706,6 +706,11 @@ void main() {
   setUpAll(loadDashFonts);
   noticesAndLock();
 
+  testWidgets('a theme with text under the status strip is caught, with nothing listed for it', (tester) async {
+    final d = await Dash.boot(tester, profiles.first, theme: const _UnderTheStrip());
+    expect(d.themeTextUnderCore(), [contains('"88:88"')]);
+  });
+
   test('every registered theme has its regions and taps listed', () {
     for (final t in themeRegistry) {
       expect(regionsFor, contains(t.id));
@@ -1096,6 +1101,7 @@ void main() {
           // the open mode picker over the battery panel.
           final open = d.container.read(controlPanelOpenProvider);
           final picker = d.container.read(modePickerOpenProvider);
+          if (!open && !picker) expect(d.themeTextUnderCore(), isEmpty);
           final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
           if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
           if (name.startsWith("the way back to what's new")) {
@@ -1282,4 +1288,19 @@ void noticesAndLock() {
       });
     }
   });
+}
+
+/// Its clock at the top edge, where core's status strip is.
+class _UnderTheStrip extends DashSkin {
+  const _UnderTheStrip();
+  @override
+  String get id => 'test-under-the-strip';
+  @override
+  String get name => 'Under the strip';
+  @override
+  List<PaletteSpec> get palettes => classicTheme.palettes;
+  @override
+  List<ProtectedRegion> get protectedRegions => const [];
+  @override
+  Widget buildCluster(ClusterKit kit) => const Stack(children: [Positioned(left: 600, top: 8, child: Text('88:88', style: TextStyle(fontSize: 40)))]);
 }
