@@ -83,6 +83,8 @@ void installErrorHandlers(ProviderContainer container) {
   };
   PlatformDispatcher.instance.onError = (error, stack) {
     logEvent('error', 'platform', {'error': error.toString(), 'stack': stackHead(stack)});
+    // A theme's timer or future, as much the theme's as a throw in its build.
+    if (claimThemeFailure(container, error, stack)) return true;
     Future.microtask(() => container.read(appErrorProvider.notifier).report(error, stack));
     return true;
   };
