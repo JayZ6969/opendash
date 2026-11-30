@@ -23,6 +23,7 @@ import '../../theme/tokens.dart';
 import 'performance_page.dart';
 import 'trip_stats_page.dart';
 import '../../services/analytics_logger.dart';
+import '../controls/edge_swipe.dart';
 
 /// Swipeable pages where the battery ring used to be. Page 0 is the ring.
 class WidgetPanel extends ConsumerStatefulWidget {
@@ -79,33 +80,61 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
   static const _pageCycle = WidgetPage.count * 1000;
   final _controller = PageController(initialPage: _pageCycle);
 
-  // Where and when a finger went down on the panel, for `ui.swipe_attempt`.
-  Offset? _down;
-  int _downMicros = 0;
+  // Where and when a finger went down on the panel, in the panel's own
+  // (design) pixels and by the events' clock, and the page it was on.
+  int? _pointer;
+  Offset _down = Offset.zero;
+  Duration _downTime = Duration.zero;
+  int _fromPage = _pageCycle;
 
-  /// Every sideways drag on the panel, whether or not it turned the page:
-  /// `ui.swipe` only records the ones that did. The pair shows how many
-  /// tries a page turn takes, parked against riding (it felt harder on the
-  /// move, with the same gesture code).
-  void _logAttempt(Offset up, {required bool cancelled}) {
-    final down = _down;
-    _down = null;
-    if (down == null) return;
-    final dx = up.dx - down.dx;
-    final dy = up.dy - down.dy;
-    if (dx.abs() < 12 || dx.abs() < dy.abs()) return;
-    final ms = (AnalyticsLogger.instance.monoMicros - _downMicros) / 1000;
-    final width = context.size?.width ?? WidgetPanel.width;
+  /// A page change the panel was told to make (a dot, the lock reset), not
+  /// one a finger made: no `ui.swipe`, and no page set on the way through.
+  bool _driven = false;
+
+  /// A fifth of the panel turns the page, however slowly, as a flick does.
+  /// PageView alone wants half the panel or a fling, and on the head unit
+  /// a release almost never counts as a fling: of 13 sideways drags while
+  /// riding on 2026-11-30, the 3 that turned were the 3 past half the
+  /// panel, and 0.47 of it at 850 px/s did not (logged as 0.32 at 574: the
+  /// log measured the finger in logical pixels, a 1.475th of design ones).
+  static const turnFraction = 0.2;
+
+  void _onDown(PointerDownEvent e) {
+    if (_pointer != null) return;
+    _pointer = e.pointer;
+    _down = e.localPosition;
+    _downTime = e.timeStamp;
+    _fromPage = _controller.hasClients ? (_controller.page ?? _pageCycle.toDouble()).round() : _pageCycle;
+  }
+
+  /// Every sideways drag on the panel is logged as `ui.swipe_attempt`,
+  /// whether or not it turned the page: `ui.swipe` only records the ones
+  /// that did. The pair shows how many tries a page turn takes, parked
+  /// against riding.
+  void _onUp(PointerEvent e, {required bool cancelled}) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    final d = e.localPosition - _down;
+    final read = SwipeRead(d.dx, d.dy, (e.timeStamp - _downTime).inMicroseconds / 1000);
+    if (!read.isStroke) return;
+    const width = WidgetPanel.width;
     logEvent('ui', 'swipe_attempt', {
       'target': 'widget-panel',
       'from': ref.read(widgetPageProvider),
-      'dx_fraction': (dx / width * 100).round() / 100,
-      'ms': ms.round(),
-      'px_per_s': ms <= 0
-          ? 0
-          : (dx.abs() / width * WidgetPanel.width / ms * 1000).round(),
+      'dx_fraction': (read.along / width * 100).round() / 100,
+      'ms': read.ms.round(),
+      'px_per_s': read.speed.round(),
       'cancelled': cancelled,
       'riding': ref.read(ridingLockoutProvider),
+    });
+    if (cancelled) return;
+    final forward = read.along < 0;
+    if (!read.reaches(width * turnFraction, direction: forward ? -1 : 1)) return;
+    final target = _fromPage + (forward ? 1 : -1);
+    // After the page view's own end of the drag, which would settle back.
+    scheduleMicrotask(() {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.animateToPage(target, duration: DashMotion.normal, curve: Curves.easeOut);
     });
   }
 
@@ -126,11 +155,14 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
       final target =
           current + ((page - current % WidgetPage.count) % WidgetPage.count);
       if (target != current) {
-        _controller.animateToPage(
-          target,
-          duration: DashMotion.normal,
-          curve: Curves.easeOut,
-        );
+        _driven = true;
+        _controller
+            .animateToPage(
+              target,
+              duration: DashMotion.normal,
+              curve: Curves.easeOut,
+            )
+            .whenComplete(() => _driven = false);
       }
     });
     final page = ref.watch(widgetPageProvider);
@@ -160,13 +192,9 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
               ),
               child: Listener(
                 behavior: HitTestBehavior.translucent,
-                onPointerDown: (e) {
-                  _down = e.position;
-                  _downMicros = AnalyticsLogger.instance.monoMicros;
-                },
-                onPointerUp: (e) => _logAttempt(e.position, cancelled: false),
-                onPointerCancel: (e) =>
-                    _logAttempt(e.position, cancelled: true),
+                onPointerDown: _onDown,
+                onPointerUp: (e) => _onUp(e, cancelled: false),
+                onPointerCancel: (e) => _onUp(e, cancelled: true),
                 // A page sliding in crossed the 40 px to the left of the
                 // content, which is where the dial's "100" and "120" are:
                 // it was drawn over them for the length of the swipe.
@@ -189,6 +217,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                   // 1-2 px of horizontal movement instead of ~18.
                   dragStartBehavior: DragStartBehavior.down,
                   onPageChanged: (page) {
+                    if (_driven) return;
                     final visiblePage = page % WidgetPage.count;
                     uiSwipe('widget-panel', {
                       'from': ref.read(widgetPageProvider),

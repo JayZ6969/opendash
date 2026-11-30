@@ -348,4 +348,68 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // 2026-11-30, Classic, riding: 10 of 13 sideways drags did not turn the
+  // page, 0.47 of the panel at 850 design px/s among them. The head unit's
+  // own scale: 1280x768 physical at 236 dpi.
+  group('on the head unit\'s scale', () {
+    const dpr = 1.475;
+    Future<void> pumpHeadUnit(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 768);
+      tester.view.devicePixelRatio = dpr;
+      addTearDown(tester.view.reset);
+      await pumpApp(tester);
+    }
+
+    /// A sideways drag on the panel of [dx] design px over [ms].
+    Future<void> drag(WidgetTester tester, double dx, int ms) async {
+      await tester.timedDrag(find.byType(PageView), Offset(dx / dpr, 0), Duration(milliseconds: ms));
+      await settle(tester);
+    }
+
+    List<Map<Object?, Object?>> swipes() => [for (final e in AnalyticsLogger.instance.recent('ui', 'swipe')) e['data']! as Map];
+
+    for (final riding in [false, true]) {
+      testWidgets('${riding ? 'riding' : 'parked'}: a slow drag of a quarter of the panel turns the page, either way', (tester) async {
+        await pumpHeadUnit(tester);
+        if (riding) {
+          v()
+            ..setVehicleState(VehicleState.ready)
+            ..setSideStand(false)
+            ..setSpeed(30);
+          await settle(tester);
+        }
+        await drag(tester, -75, 1000);
+        expect(container.read(widgetPageProvider), 1);
+        expect(swipes().last, {'target': 'widget-panel', 'from': 0, 'to': 1});
+        await drag(tester, 75, 1000);
+        expect(container.read(widgetPageProvider), 0);
+      });
+    }
+
+    testWidgets('a quick flick turns it, short as it is; a short slow drag does not', (tester) async {
+      await pumpHeadUnit(tester);
+      await drag(tester, -40, 800);
+      expect(container.read(widgetPageProvider), 0);
+      final a = AnalyticsLogger.instance.recent('ui', 'swipe_attempt').last['data']! as Map;
+      expect(a['dx_fraction'], closeTo(-0.13, 0.011), reason: 'of the panel, in design pixels');
+      expect(a['px_per_s'] as int, closeTo(50, 3));
+      await drag(tester, -48, 80);
+      expect(container.read(widgetPageProvider), 1);
+    });
+
+    testWidgets('a dot tap turns the page and logs the tap, not a swipe', (tester) async {
+      await pumpHeadUnit(tester);
+      await tester.tap(k('dot-1'));
+      await settle(tester);
+      expect(container.read(widgetPageProvider), 1);
+      expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], {'target': 'widget-dot', 'to': 1, 'from': 0});
+      await tester.tap(k('dot-0'));
+      await settle(tester);
+      await tester.tap(k('dot-2'));
+      await settle(tester);
+      expect(container.read(widgetPageProvider), 2, reason: 'not left on the page it passed');
+      expect(swipes(), isEmpty);
+    });
+  });
 }

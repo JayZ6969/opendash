@@ -160,7 +160,7 @@ void main() {
       expect(k('tt-positionLight'), findsNothing);
       await tester.tap(k('ctl-handle'));
       await settle(tester);
-      expect(k('ctl-beam'), findsNothing, reason: 'no DRL switch: it never moved the lamp');
+      expect(tester.widget<ControlButton>(k('ctl-beam')).enabled, isFalse, reason: 'no DRL switch: it never moved the lamp');
     });
   });
 

@@ -320,9 +320,14 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
             },
             icon: (fg) => Icon(Icons.warning_amber_rounded, size: 42, color: fg),
           ),
-        // High beam only, while the headlamp is lit. The DRL switch it
-        // also was before riding never moved the lamp (on Gen 1 and on
-        // MoveOS 5), and the indicators are the handlebar's.
+        // Always there, so the high beam is never a trip to another app
+        // away (2026-11-30: the owner's handlebar button is broken, and
+        // every pull at a stop found no key). With the lamp lit it switches
+        // the high beam, or pauses a smart headlight that holds it. With
+        // the lamp out the only thing it moves is the smart headlight: a
+        // pause for the ride ahead, or its end. The DRL switch it also was
+        // before riding never moved the lamp (on Gen 1 and on MoveOS 5),
+        // and the indicators are the handlebar's.
         if (headlamp)
           QuickKey(
             id: 'ctl-beam',
@@ -345,6 +350,32 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
                   }
                 : null,
             icon: (fg) => BeamIcon(high: highBeam, on: true, color: fg),
+          )
+        else
+          QuickKey(
+            id: 'ctl-beam',
+            enabled: smartHeadlight != SmartHeadlight.off,
+            caption: switch (smartHeadlight) {
+              SmartHeadlight.auto => 'AUTO',
+              SmartHeadlight.paused => 'PAUSED',
+              SmartHeadlight.off => 'OFF',
+            },
+            captionColor: smartHeadlight == SmartHeadlight.auto ? DashColors.bone : null,
+            onTap: () {
+              uiTap('ctl-beam', {'smart': smartHeadlight.name, 'lit': false});
+              if (smartHeadlight == SmartHeadlight.paused) {
+                n.resumeSmartHeadlight();
+              } else {
+                n.pauseSmartHeadlight();
+              }
+            },
+            onLongPress: smartHeadlight == SmartHeadlight.paused
+                ? () {
+                    uiLongPress('ctl-beam');
+                    n.resumeSmartHeadlight();
+                  }
+                : null,
+            icon: (fg) => BeamIcon(high: true, on: false, color: fg),
           ),
       ],
     [

@@ -59,6 +59,10 @@ class AppLauncherOpen extends Notifier<bool> {
   void openBySwipe() {
     open();
     uiSwipe('apps-swipe-up', {'opened': state});
+    // As the Apps key says it; refused in silence, the swipe looked broken.
+    if (!state && ref.read(ridingLockoutProvider)) {
+      ref.read(toastProvider.notifier).show('Apps open when the scooter is stopped');
+    }
   }
 }
 

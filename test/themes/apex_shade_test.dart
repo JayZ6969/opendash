@@ -162,12 +162,16 @@ void main() {
       await settle(tester);
       expect(c.read(vehicleProvider).highBeam, isTrue);
       expect(text('ctl-beam-label'), 'HIGH');
-      // With the lamp off there is no beam key, as on the edge panel.
+      // With the lamp off and no smart headlight the key stays, and moves
+      // nothing, as on the edge panel.
       c.read(vehicleProvider.notifier)
         ..setHighBeam(false)
         ..setLowBeam(false);
       await settle(tester);
-      expect(k('ctl-beam'), findsNothing);
+      expect(text('ctl-beam-label'), 'OFF');
+      await tester.tap(k('ctl-beam'), warnIfMissed: false);
+      await settle(tester);
+      expect(c.read(vehicleProvider).highBeam, isFalse);
       // Restart waits for park, as on the edge panel, then asks the passcode.
       final restart = tester.widget<AnimatedOpacity>(find.descendant(of: k('ctl-restart'), matching: find.byType(AnimatedOpacity)));
       expect(restart.opacity, lessThan(1));

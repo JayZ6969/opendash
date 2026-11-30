@@ -74,6 +74,7 @@ import 'widgets/controls/apps_swipe_zone.dart';
 import 'state/safety_watchdog.dart';
 import 'state/screen_state.dart';
 import 'widgets/controls/control_panel.dart';
+import 'widgets/controls/edge_swipe.dart';
 import 'theme/colors.dart';
 import 'theme/typography.dart';
 import 'widgets/overlays/unchecked_scooter_dialog.dart';
@@ -558,8 +559,8 @@ class _ChromeState extends ConsumerState<_Chrome> {
   /// Stays mounted through the slide-out so the strip leaves the way it came.
   bool _toolbarMounted = false;
 
-  /// Where a pull on the strip started, for a pull from its right half.
-  double _pullFrom = 0;
+  /// How far under the strip a pull may start.
+  static const pullBelowStrip = 48.0;
 
   @override
   Widget build(BuildContext context) {
@@ -570,6 +571,15 @@ class _ChromeState extends ConsumerState<_Chrome> {
     final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
     final bottom = ref.watch(stripAtBottomProvider);
     final swipeUp = bottom && ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.swipeUp)));
+    // A theme that pulls its quick controls from the top: a pull down
+    // anywhere on the strip, or on its right half.
+    final pulls = !collapsed && !bottom && pull != QuickControlsPull.rightEdge;
+    bool fromRight(Offset start) => pull != QuickControlsPull.topRightPull || start.dx >= 640;
+    void open() {
+      uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
+      ref.read(controlPanelOpenProvider.notifier).open();
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -610,32 +620,38 @@ class _ChromeState extends ConsumerState<_Chrome> {
           child: GestureDetector(
             behavior: peek ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
             onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
-            // A theme that pulls its quick controls from the top: a pull down
-            // anywhere on the strip, or on its right half. The strip's own
-            // cells still take taps.
-            onVerticalDragStart: pull == QuickControlsPull.topRightPull ? (d) => _pullFrom = d.localPosition.dx : null,
-            onVerticalDragEnd: !collapsed && !bottom && pull != QuickControlsPull.rightEdge
-                ? (d) {
-                    if (pull == QuickControlsPull.topRightPull && _pullFrom < 640) return;
-                    if ((d.primaryVelocity ?? 0) > ControlPanel.swipeVelocity) {
-                      uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
-                      ref.read(controlPanelOpenProvider.notifier).open();
-                    }
-                  }
-                : null,
+            // The strip's own cells still take taps.
             child: RepaintBoundary(
               child: ColoredBox(
                 color: ref.watch(uiThemeProvider).ink,
                 // At the bottom edge the swipe up into Apps starts on the
-                // strip itself; it takes only an upward drag, so the cells
-                // under it still take their taps.
+                // strip itself; it only listens, so the cells under it
+                // still take their taps.
                 child: swipeUp
                     ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
-                    : StatusBar(arrows: !bottom),
+                    : EdgeSwipe(
+                        key: const ValueKey('ctl-pull-zone'),
+                        target: 'ctl-pull',
+                        down: true,
+                        accepts: (start) => pulls && fromRight(start),
+                        onSwipe: open,
+                        child: StatusBar(arrows: !bottom),
+                      ),
               ),
             ),
           ),
         ),
+        // The pull may also start just under the strip, on the dashboard
+        // with the controls closed: a finger aimed at the strip's edge often
+        // lands below it. It only listens, so what lies there keeps its taps.
+        if (pulls && !overlay && !ref.watch(controlPanelOpenProvider))
+          Positioned(
+            left: 0,
+            right: 0,
+            top: StatusBar.height,
+            height: pullBelowStrip,
+            child: EdgeSwipe(key: const ValueKey('ctl-pull-below'), target: 'ctl-pull', down: true, accepts: fromRight, onSwipe: open),
+          ),
       ],
     );
   }

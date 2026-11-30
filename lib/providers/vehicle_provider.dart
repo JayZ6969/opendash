@@ -2402,6 +2402,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
     toast('Smart headlight resumed');
   }
 
+  /// The beam key with the lamp out (at a stop): the pause [toggleHighBeam]
+  /// makes, minus the highBeamOff for a lamp that is not lit. It lasts
+  /// through the ride ahead and ends at the lock, as every pause does.
+  @override
+  void pauseSmartHeadlight() {
+    if (state.smartHeadlight != SmartHeadlight.auto) return;
+    _setSmartHeadlightPaused(true, 'stop_tap');
+    _send('sendBoolCmd', {'cmd': HhmisCmd.triggerSmartLight, 'value': false});
+    _int(HhmisCmd.features[RidingFeature.smartHeadlight]!, 0, onSent: 'Smart headlight paused for the ride');
+  }
+
   /// Stock HHMIC sends PROJECT_LOADED once its UI is up; 3 s later HHMIS
   /// sends HMI_Wakeup_pass to the VCU and re-pumps ride and UI data. With
   /// HHMIC killed at our start (and later disabled) nobody else sends it.
