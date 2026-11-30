@@ -22,6 +22,7 @@ import 'fonts.dart';
 import 'frame.dart';
 import 'reel_timeline.dart';
 import 'thumbnail_timeline.dart';
+import 'theme_update_reel_timeline.dart';
 import 'timeline.dart';
 
 const frameStep = Duration(microseconds: 1000000 ~/ 60);
@@ -30,11 +31,24 @@ const frameStep = Duration(microseconds: 1000000 ~/ 60);
 const full = bool.fromEnvironment('OPENDASH_VIDEO_FULL');
 /// The vertical cut for Shorts and Reels instead of the landscape video.
 const reel = bool.fromEnvironment('OPENDASH_VIDEO_REEL');
+const themeUpdateReel = bool.fromEnvironment('OPENDASH_THEME_UPDATE_REEL');
 
 /// One still per thumbnail look instead of a video.
 const thumb = bool.fromEnvironment('OPENDASH_THUMBNAIL');
-const out = thumb ? (reel ? 'build/launch_video/thumbs-reel' : 'build/launch_video/thumbs') : reel ? 'build/launch_video/reel' : 'build/launch_video';
-final scenes = thumb ? thumbnails : reel ? reelTimeline : timeline;
+const out = thumb
+    ? (reel ? 'build/launch_video/thumbs-reel' : 'build/launch_video/thumbs')
+    : themeUpdateReel
+        ? 'build/launch_video/theme-reel'
+        : reel
+            ? 'build/launch_video/reel'
+            : 'build/launch_video';
+final scenes = thumb
+    ? thumbnails
+    : themeUpdateReel
+        ? themeUpdateReelTimeline
+        : reel
+            ? reelTimeline
+            : timeline;
 
 /// OpenDash Companion's filmed install (its tool/promo/render_test.dart).
 const companionFilm = String.fromEnvironment('OPENDASH_COMPANION_FILM', defaultValue: '../opendash-companion/build/promo');
