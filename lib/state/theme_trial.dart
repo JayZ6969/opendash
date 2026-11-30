@@ -117,6 +117,9 @@ void keepTheme(Ref ref, String themeId) {
     themeId,
   };
   PrefsService.setString(PrefsKeys.themeSeen, seen.join(','));
+  // Picked again: should it be taken off again, the rider is told again.
+  final told = PrefsService.getString(PrefsKeys.themeWithdrawnShown, '').split(',').where((s) => s.isNotEmpty).toList();
+  if (told.remove(themeId)) PrefsService.setString(PrefsKeys.themeWithdrawnShown, told.join(','));
   ref.read(storedThemeIdProvider.notifier).set(themeId);
   ref.read(themeProvider.notifier).show(next.shownPalette);
   ref.invalidate(dayNightStylesProvider);

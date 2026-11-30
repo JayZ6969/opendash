@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -109,48 +110,94 @@ final selectableThemesProvider = Provider<List<DashSkin>>((ref) => [
         if (ref.watch(themeRefusalProvider(t.id)) == null) t,
     ]);
 
+/// A theme taken off whose dialog waits for the rider's OK, as it was when
+/// taken off: its name and message are kept with it, so a restart into a
+/// catalogue or a build that no longer has them still tells the same thing.
+class WithdrawnNotice {
+  const WithdrawnNotice({required this.theme, required this.name, this.message = ''});
+
+  /// As kept under [PrefsKeys.themeWithdrawnPending]; null for nothing, or
+  /// for nothing that reads.
+  static WithdrawnNotice? fromPrefs() {
+    final raw = PrefsService.getString(PrefsKeys.themeWithdrawnPending, '');
+    if (raw.isEmpty) return null;
+    try {
+      final json = jsonDecode(raw);
+      if (json is Map && json['theme'] is String && json['name'] is String) {
+        return WithdrawnNotice(
+          theme: json['theme']! as String,
+          name: json['name']! as String,
+          message: json['message'] is String ? json['message']! as String : '',
+        );
+      }
+    } on FormatException {
+      // Below.
+    }
+    return null;
+  }
+
+  final String theme;
+  final String name;
+
+  /// Empty for the default line.
+  final String message;
+
+  String toJson() => jsonEncode({'theme': theme, 'name': name, 'message': message});
+
+  @override
+  bool operator ==(Object other) =>
+      other is WithdrawnNotice && other.theme == theme && other.name == name && other.message == message;
+  @override
+  int get hashCode => Object.hash(theme, name, message);
+}
+
 /// A theme the catalogue took off, moving its rider to Classic: at boot
 /// ([atBoot]) or at the first moment the scooter is not moving, never on
-/// the move. The state is the id whose dialog waits for the rider's OK.
-final themeWithdrawalProvider = NotifierProvider<ThemeWithdrawal, String?>(ThemeWithdrawal.new);
+/// the move. The state is the notice whose dialog waits for the rider's OK.
+final themeWithdrawalProvider = NotifierProvider<ThemeWithdrawal, WithdrawnNotice?>(ThemeWithdrawal.new);
 
-class ThemeWithdrawal extends Notifier<String?> {
+class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   /// Before the container is built, so the first frame never draws a theme
   /// taken off. Goes by [bootCatalogThemes]: no signature can be checked
   /// here, so a kept copy counts only if it verified on an earlier run.
   static void atBoot({String? bundledJson}) {
     final id = ThemeChoice.load().theme;
-    final states = themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson), build: BuildInfo.number);
-    if (states[id]?.takenOff ?? false) _withdraw(id, at: 'boot');
+    final state = themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson), build: BuildInfo.number)[id];
+    if (state?.takenOff ?? false) _withdraw(id, state!.message, at: 'boot');
   }
 
   /// Stores Classic for a rider on [id], with Classic's own choices as they
-  /// were kept; offers [id] again once it is back; raises its dialog unless
-  /// this rider was told about [id] before. True when it raised it.
-  static bool _withdraw(String id, {required String at}) {
-    if (id == classicTheme.id) return false;
-    ThemeChoice.load().switchTo(classicTheme.id).save();
+  /// were kept, on the side of the day shown when [light] is known (as a
+  /// Keep does); offers [id] again once it is back; raises its dialog with
+  /// [message] unless this rider was told about [id] since they last picked
+  /// it. The notice when it raised it.
+  static WithdrawnNotice? _withdraw(String id, String message, {required String at, bool? light}) {
+    if (id == classicTheme.id) return null;
+    var next = ThemeChoice.load().switchTo(classicTheme.id);
+    final side = light == null ? null : (light ? next.day : next.night);
+    if (side != null) next = next.copyWith(palette: side);
+    next.save();
     List<String> list(String key) => PrefsService.getString(key, '').split(',').where((s) => s.isNotEmpty).toList();
     PrefsService.setString(PrefsKeys.themeSeen, (list(PrefsKeys.themeSeen)..remove(id)).join(','));
     final shown = list(PrefsKeys.themeWithdrawnShown);
     final tell = !shown.contains(id);
-    if (tell) {
+    final notice = tell ? WithdrawnNotice(theme: id, name: themeById(id).name, message: message) : null;
+    if (notice != null) {
       PrefsService.setString(PrefsKeys.themeWithdrawnShown, [...shown, id].join(','));
-      PrefsService.setString(PrefsKeys.themeWithdrawnPending, id);
+      PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
     }
     logEvent('theme', 'withdrawn', {'theme': id, 'at': at, 'dialog': tell});
-    return tell;
+    return notice;
   }
 
   @override
-  String? build() {
+  WithdrawnNotice? build() {
     ref.listen(themeStatesProvider, (_, _) => _check());
     ref.listen(storedThemeIdProvider, (_, _) => _check());
     ref.listen(ridingLockoutProvider, (_, _) => _check());
     // Providers may not change while this one builds.
     Future.microtask(_check);
-    final pending = PrefsService.getString(PrefsKeys.themeWithdrawnPending, '');
-    return pending.isEmpty ? null : pending;
+    return WithdrawnNotice.fromPrefs();
   }
 
   void _check() {
@@ -159,29 +206,32 @@ class ThemeWithdrawal extends Notifier<String?> {
     final trial = ref.read(themeTrialProvider);
     if (trial != null && (states[trial.to]?.takenOff ?? false)) ref.read(themeTrialProvider.notifier).revert('withdrawn');
     final id = ref.read(storedThemeIdProvider);
-    if (!(states[id]?.takenOff ?? false) || id == classicTheme.id) return;
+    final taken = states[id];
+    if (taken == null || !taken.takenOff || id == classicTheme.id) return;
     if (ref.read(themeGuideProvider)?.theme == id) ref.read(themeGuideProvider.notifier).close();
-    final tell = _withdraw(id, at: 'stop');
+    final notice = _withdraw(id, taken.message, at: 'stop', light: ref.read(themeProvider).isLight);
     ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
     ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);
     ref.invalidate(dayNightStylesProvider);
-    if (tell) state = id;
+    if (notice != null) state = notice;
   }
 
   void ok() {
-    final id = state;
-    if (id == null) return;
+    final notice = state;
+    if (notice == null) return;
     PrefsService.remove(PrefsKeys.themeWithdrawnPending);
-    logEvent('theme', 'withdrawn_seen', {'theme': id});
+    logEvent('theme', 'withdrawn_seen', {'theme': notice.theme});
     state = null;
   }
 }
 
 /// The "taken off" dialog may be up now: our home screen, unlocked, proven
 /// stopped and nothing else asking. A ride hides it until the next stop.
-final themeWithdrawnCardProvider = Provider<({String theme, String message})?>((ref) {
-  final id = ref.watch(themeWithdrawalProvider);
-  if (id == null || !ref.watch(homeQuietProvider)) return null;
-  final message = ref.watch(themeStatesProvider)[id]?.message ?? '';
-  return (theme: id, message: message.isEmpty ? "It's being fixed. Your dashboard is back on Classic." : message);
+final themeWithdrawnCardProvider = Provider<({String name, String message})?>((ref) {
+  final notice = ref.watch(themeWithdrawalProvider);
+  if (notice == null || !ref.watch(homeQuietProvider)) return null;
+  return (
+    name: notice.name,
+    message: notice.message.isEmpty ? "It's being fixed. Your dashboard is back on Classic." : notice.message,
+  );
 });

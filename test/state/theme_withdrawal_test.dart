@@ -17,6 +17,7 @@ import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/theme_offer.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/theme_states.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/themes/registry.dart';
@@ -65,6 +66,11 @@ Future<void> stop(WidgetTester tester, ProviderContainer c) async {
   await tester.pump(const Duration(seconds: 3));
 }
 
+String? pendingId() {
+  final raw = PrefsService.getString(PrefsKeys.themeWithdrawnPending, '');
+  return raw.isEmpty ? null : (jsonDecode(raw) as Map)['theme'] as String?;
+}
+
 Set<String> list(String key) => PrefsService.getString(key, '').split(',').where((s) => s.isNotEmpty).toSet();
 
 /// A classic palette other than its default, so keeping it can be seen.
@@ -101,8 +107,9 @@ void main() {
     expect(c.read(activeSkinProvider).id, 'classic');
     final choice = ThemeChoice.load();
     expect(choice.theme, 'classic');
-    expect((choice.toJson()..remove('v')..remove('theme')..remove('others')),
-        (Map.of(classicKept)..remove('v')..remove('theme')), reason: "Classic's choices are kept as stored");
+    expect((choice.toJson()..remove('v')..remove('theme')..remove('others')..remove('palette')),
+        (Map.of(classicKept)..remove('v')..remove('theme')..remove('palette')), reason: "Classic's choices are kept as stored");
+    expect(choice.palette, c.read(themeProvider).isLight ? choice.day : choice.night, reason: 'on the side of the day shown');
     expect(choice.accents, {'ECO': 0xFF00FF00});
     expect(list(PrefsKeys.themeSeen), {'classic'});
     expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
@@ -132,7 +139,7 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('the dialog shows once per id', (tester) async {
+  testWidgets('the dialog shows once per withdrawal: picked again and taken off again, it is told again', (tester) async {
     keptApex();
     final c = await boot(tester);
     c.read(_themes.notifier).set([apexWithdrawn]);
@@ -140,9 +147,12 @@ void main() {
     await tester.tap(ok);
     await tester.pump();
 
-    // Fixed, kept again, then taken off again: switched, but not told twice.
+    // Back in the catalogue, but nothing picked: still told about once.
     c.read(_themes.notifier).set([]);
     await tester.pump();
+    expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
+
+    // Kept again, then taken off again: switched, and told again.
     c.read(themeTrialProvider.notifier).start('apex', source: 'test');
     c.read(themeTrialProvider.notifier).keep();
     await tester.pump(const Duration(seconds: 1));
@@ -151,10 +161,50 @@ void main() {
       await tester.pump();
     }
     expect(c.read(storedThemeIdProvider), 'apex');
+    expect(list(PrefsKeys.themeWithdrawnShown), isEmpty);
     c.read(_themes.notifier).set([apexWithdrawn]);
     await tester.pump(const Duration(seconds: 1));
     expect(c.read(storedThemeIdProvider), 'classic');
-    expect(card, findsNothing);
+    expect(card, findsOneWidget);
+    expect(find.text('Apex was taken off'), findsOneWidget);
+  });
+
+  testWidgets('the live switch keeps the side of the day shown: Apex by day goes to Classic by day', (tester) async {
+    keptApex();
+    final apexDay = ThemeChoice.load();
+    apexDay.copyWith(palette: apexDay.day).save();
+    final c = await boot(tester);
+    expect(c.read(themeProvider).isLight, isTrue);
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    final choice = ThemeChoice.load();
+    expect(choice.theme, 'classic');
+    expect(choice.palette, choice.day);
+    expect(c.read(themeProvider).isLight, isTrue);
+    expect(choice.night, classicOther(), reason: "Classic's other choices are kept");
+    expect(choice.accents, {'ECO': 0xFF00FF00});
+  });
+
+  testWidgets('the dialog waiting at a restart names the theme and says its message, as when it was taken off', (tester) async {
+    keptApex();
+    final c = await boot(tester);
+    c.read(_themes.notifier).set([apexWithdrawn]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsOneWidget);
+
+    // A restart into a catalogue that says nothing of Apex any more.
+    await tester.pumpWidget(const SizedBox());
+    final again = await boot(tester);
+    expect(again.read(themeWithdrawalProvider)?.theme, 'apex');
+    expect(find.text('Apex was taken off'), findsOneWidget);
+    expect(find.text('Gauges drift; a fix is coming.'), findsOneWidget);
+  });
+
+  testWidgets('a waiting dialog for a theme this build no longer has names it, not Classic', (tester) async {
+    PrefsService.setString(PrefsKeys.themeWithdrawnPending, jsonEncode({'theme': 'neon', 'name': 'Neon', 'message': ''}));
+    await boot(tester);
+    expect(find.text('Neon was taken off'), findsOneWidget);
+    expect(find.text("It's being fixed. Your dashboard is back on Classic."), findsOneWidget);
   });
 
   testWidgets('un-withdrawing does not switch back, but offers the theme again', (tester) async {
@@ -218,7 +268,7 @@ void main() {
       keptApex();
       ThemeWithdrawal.atBoot(bundledJson: bundled);
       expect(ThemeChoice.load().theme, 'classic');
-      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), contains('apex'));
+      expect(pendingId(), 'apex');
     });
   });
 
@@ -271,7 +321,7 @@ void main() {
       expect(ThemeChoice.load().palette, classicOther());
       expect(list(PrefsKeys.themeSeen), {'classic'});
       expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
-      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), 'apex');
+      expect(pendingId(), 'apex');
 
       // The first frame draws Classic; the dialog waits for a calm stop.
       final c = await boot(tester, catalogue: false);
@@ -351,7 +401,7 @@ void main() {
       keptApex();
       ThemeWithdrawal.atBoot(bundledJson: bundled);
       expect(ThemeChoice.load().theme, 'classic');
-      expect(PrefsService.getString(PrefsKeys.themeWithdrawnPending, ''), 'apex');
+      expect(pendingId(), 'apex');
     });
   });
 }

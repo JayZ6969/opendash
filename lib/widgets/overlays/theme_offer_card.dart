@@ -184,7 +184,7 @@ class ThemeWithdrawnCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${themeById(told.theme).name} was taken off', style: DashText.value(30, color: p.bone)),
+            Text('${told.name} was taken off', style: DashText.value(30, color: p.bone)),
             const SizedBox(height: 10),
             Text(told.message, style: DashText.caption(22, color: p.ash)),
             const SizedBox(height: 20),
