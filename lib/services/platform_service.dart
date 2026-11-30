@@ -185,6 +185,14 @@ abstract class PlatformService {
   Map<String, Object?> updateRecord();
   Future<void> updateRecordClear({bool resultOnly = false});
 
+  /// The UI answers, with [theme] on screen: sent every second for the
+  /// Android watchdog (`UiWatchdog.kt`), which notes a dash frozen for 5 s.
+  void uiAlive(String theme);
+
+  /// The theme on screen when the last process froze and never came back,
+  /// once; null when none did.
+  Future<String?> uiHangTake();
+
   // ---- updates the companion phone app sends (`companion/` in the external files dir) ----
 
   /// Writes OpenDash's answer for the companion app (`companion/accepts.json`).

@@ -61,6 +61,10 @@ abstract final class PrefsKeys {
   /// since (`ThemeBootGuard`).
   static const themeStrikes = 'theme.strikes';
 
+  /// `<themeId>:<n>`: times the dash froze on the kept theme and never came
+  /// back, as the Android watchdog saw it (`ThemeBootGuard`).
+  static const themeHangs = 'theme.hangs';
+
   /// The theme `ThemeBootGuard` set aside at boot, until the rider is told.
   static const themeSetAside = 'theme.setAside';
   static const use24h = 'use24h';

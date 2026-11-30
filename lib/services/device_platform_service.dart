@@ -295,6 +295,12 @@ class DevicePlatformService implements PlatformService {
       _invoke<bool>('updateRecordClear', resultOnly ? 'result' : 'all');
 
   @override
+  void uiAlive(String theme) => _invoke<void>('uiAlive', theme);
+
+  @override
+  Future<String?> uiHangTake() => _invoke<String>('uiHangTake');
+
+  @override
   Future<void> companionPublish(String json) =>
       _invoke<bool>('companionPublish', json);
 

@@ -15,38 +15,50 @@ import 'toast_state.dart';
 /// power cut mid-start) and a theme that fails every session. A boot counts
 /// against the kept theme until it has been on screen for [stableAfter]
 /// without failing, or the screen has gone to sleep with it up; after
-/// [limit] boots like that in a row, the next one starts on Classic.
+/// [limit] boots like that in a row, the next one starts on Classic. A dash
+/// that froze on it and never came back (the Android watchdog, `hung`)
+/// counts as well, however long it had run, and is not cleared by a good
+/// session: [limit] of those and it is set aside too.
 class ThemeBootGuard {
   static const limit = 2;
   static const stableAfter = Duration(seconds: 30);
 
   /// Before the container is built, so nothing has read the choice yet.
-  static void atBoot() {
+  static void atBoot({String? hung}) {
     final choice = ThemeChoice.load();
     if (choice.theme == classicTheme.id) {
       PrefsService.remove(PrefsKeys.themeStrikes);
+      PrefsService.remove(PrefsKeys.themeHangs);
       return;
     }
-    final boots = _strikes(choice.theme);
-    if (boots >= limit) {
+    final boots = _count(PrefsKeys.themeStrikes, choice.theme);
+    var hangs = _count(PrefsKeys.themeHangs, choice.theme);
+    if (hung == choice.theme) {
+      hangs++;
+      logEvent('theme', 'hang_counted', {'theme': choice.theme, 'hangs': hangs});
+    }
+    if (boots >= limit || hangs >= limit) {
       choice.switchTo(classicTheme.id).save();
       PrefsService.remove(PrefsKeys.themeStrikes);
+      PrefsService.remove(PrefsKeys.themeHangs);
       PrefsService.setString(PrefsKeys.themeSetAside, choice.theme);
-      logEvent('theme', 'set_aside', {'theme': choice.theme, 'boots': boots});
+      logEvent('theme', 'set_aside', {'theme': choice.theme, if (boots >= limit) 'boots': boots else 'hangs': hangs});
       return;
     }
     PrefsService.setString(PrefsKeys.themeStrikes, '${choice.theme}:${boots + 1}');
+    if (hangs > 0) PrefsService.setString(PrefsKeys.themeHangs, '${choice.theme}:$hangs');
   }
 
-  static int _strikes(String themeId) {
-    final raw = PrefsService.getString(PrefsKeys.themeStrikes, '');
+  /// A `<themeId>:<n>` count, 0 when it is another theme's.
+  static int _count(String key, String themeId) {
+    final raw = PrefsService.getString(key, '');
     final at = raw.lastIndexOf(':');
     if (at < 0 || raw.substring(0, at) != themeId) return 0;
     return int.tryParse(raw.substring(at + 1)) ?? 0;
   }
 
   static void _stable(String themeId) {
-    if (_strikes(themeId) > 0) PrefsService.remove(PrefsKeys.themeStrikes);
+    if (_count(PrefsKeys.themeStrikes, themeId) > 0) PrefsService.remove(PrefsKeys.themeStrikes);
   }
 }
 
@@ -63,7 +75,7 @@ final themeBootGuardProvider = Provider<void>((ref) {
       PrefsService.remove(PrefsKeys.themeSetAside);
       ref
           .read(toastProvider.notifier)
-          .show('$name kept OpenDash from starting; back on Classic', type: ToastType.warning, duration: const Duration(seconds: 8));
+          .show('$name stopped working; back on Classic', type: ToastType.warning, duration: const Duration(seconds: 8));
     });
   }
 

@@ -19,8 +19,8 @@ Future<void> kept(String theme, {String? palette}) async {
 }
 
 /// A boot as `main` does it: the guard first, then a fresh container.
-ProviderContainer boot() {
-  ThemeBootGuard.atBoot();
+ProviderContainer boot({String? hung}) {
+  ThemeBootGuard.atBoot(hung: hung);
   final c = ProviderContainer();
   c.read(themeBootGuardProvider);
   return c;
@@ -55,7 +55,7 @@ void main() {
     expect(ThemeChoice.load().theme, 'classic');
     expect(c.read(activeSkinProvider).id, 'classic');
     expect(AnalyticsLogger.instance.recent('theme', 'set_aside').single['data'], {'theme': 'apex', 'boots': ThemeBootGuard.limit});
-    expect(c.read(toastProvider)?.message, 'Apex kept OpenDash from starting; back on Classic');
+    expect(c.read(toastProvider)?.message, 'Apex stopped working; back on Classic');
 
     final again = boot();
     addTearDown(again.dispose);
@@ -123,5 +123,38 @@ void main() {
     final c = boot();
     addTearDown(c.dispose);
     expect(c.read(activeSkinProvider).id, 'apex');
+  });
+
+  group('a dash that froze and never came back (the Android watchdog)', () {
+    test('counts against the theme on screen, however long it had run: twice, and it is set aside', () {
+      fakeAsync((async) {
+        kept('apex');
+        async.flushMicrotasks();
+        // A long ride each time, so the boot count is cleared.
+        var c = boot();
+        async.elapse(ThemeBootGuard.stableAfter);
+        c.dispose();
+        c = boot(hung: 'apex');
+        async.elapse(ThemeBootGuard.stableAfter);
+        expect(c.read(activeSkinProvider).id, 'apex');
+        c.dispose();
+        c = boot(hung: 'apex');
+        async.flushMicrotasks();
+        expect(c.read(activeSkinProvider).id, 'classic');
+        expect(AnalyticsLogger.instance.recent('theme', 'set_aside').single['data'], {'theme': 'apex', 'hangs': ThemeBootGuard.limit});
+        c.dispose();
+      });
+    });
+
+    test('a freeze on Classic, or on a theme no longer kept, counts nothing against the kept one', () async {
+      await kept('apex');
+      for (var i = 0; i < ThemeBootGuard.limit + 1; i++) {
+        final c = boot(hung: i.isEven ? 'classic' : 'test-gone');
+        c.read(sessionProvider.notifier).sleep();
+        c.read(themeBootGuardProvider);
+        expect(c.read(activeSkinProvider).id, 'apex', reason: 'boot $i');
+        c.dispose();
+      }
+    });
   });
 }

@@ -54,6 +54,7 @@ import 'state/access_state.dart';
 import 'state/apps_state.dart';
 import 'state/crash_recovery.dart';
 import 'state/theme_boot_guard.dart';
+import 'state/ui_alive.dart';
 import 'state/energy_used_state.dart';
 import 'state/error_state.dart';
 import 'state/fault_history_state.dart';
@@ -185,9 +186,15 @@ Future<void> main() async {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+  // A dash that froze and never came back, as the Android watchdog saw it.
+  _hungAtBoot = await defaultPlatformService().uiHangTake();
+  if (_hungAtBoot != null) logEvent('app', 'ui_hang_last_run', {'theme': _hungAtBoot});
   AppErrorNotifier.onRestart = _start;
   _start();
 }
+
+/// The theme the last process froze on, for the first [_start] only.
+String? _hungAtBoot;
 
 /// The bundled typefaces and the Apex theme's MIT original are not
 /// packages, so Flutter's NOTICES do not carry their licences; Settings →
@@ -291,11 +298,13 @@ void _start() {
   ErrorWidget.builder = (_) => ColoredBox(color: DashColors.ink);
   // Before anything reads the theme: one that keeps OpenDash from starting
   // is set aside here.
-  ThemeBootGuard.atBoot();
+  ThemeBootGuard.atBoot(hung: _hungAtBoot);
+  _hungAtBoot = null;
   final container = ProviderContainer();
   _currentContainer = container;
   installErrorHandlers(container);
   container.read(themeBootGuardProvider);
+  container.read(uiAliveProvider);
   installAnalyticsTransitions(container);
   FrameStats(
     moving: () => container.read(vehicleProvider).speed > 0,
