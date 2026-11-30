@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/ota_shield.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -86,7 +85,7 @@ void main() {
   testWidgets('a fetched catalogue that offers it shows it, and a new app on Apps', (tester) async {
     const dir = 'test/fixtures/catalog';
     String fx(String name) => File('$dir/$name').readAsStringSync();
-    final bundled = parseCatalog(kBundledCatalogJson)!;
+    final bundled = parseCatalog(CatalogStore.bundledJson)!;
     addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
     await pumpApp(tester, catalogKey: fx('test_key.pub.b64').trim());
     container.read(appLauncherOpenProvider.notifier).open();

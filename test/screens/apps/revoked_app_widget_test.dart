@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -20,9 +19,9 @@ void main() {
   late ProviderContainer container;
   late MockPlatformService platform;
   Finder k(String id) => find.byKey(ValueKey(id));
-  final bundled = parseCatalog(kBundledCatalogJson)!;
+  final bundled = parseCatalog(CatalogStore.bundledJson)!;
 
-  final doc = jsonDecode(kBundledCatalogJson) as Map<String, Object?>;
+  final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
   final revokedJson = jsonEncode({
     ...doc,
     'apps': [

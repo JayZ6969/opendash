@@ -5,7 +5,6 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -21,7 +20,7 @@ void main() {
   String fx(String name) => File('$dir/$name').readAsStringSync();
   final key = fx('test_key.pub.b64').trim();
   const sigUrl = '$kCatalogUrl.sig';
-  final bundled = parseCatalog(kBundledCatalogJson)!;
+  final bundled = parseCatalog(CatalogStore.bundledJson)!;
   final bundledIds = [
     ...bundled.apps.map((a) => a['id']),
     CatalogApp.androidSettingsId,
@@ -267,6 +266,20 @@ void main() {
       expect(ids(), bundledIds);
       expect(appCatalog.singleWhere((a) => a.id == CatalogApp.androidSettingsId), same(androidSettingsApp));
     });
+  });
+
+  test('an entry that would fail later, at a download, is dropped while the catalogue is read', () {
+    final weather = appCatalog.singleWhere((a) => a.id == 'weather').toJson();
+    final doc = CatalogDoc(schema: 1, issued: 2, apps: [
+      {...weather, 'id': 'bad-abi', 'package': 'p.abi', 'abiAssets': {'arm64-v8a': 7}},
+      {...weather, 'id': 'bad-title', 'package': 'p.title', 'releaseTitle': '(v'},
+      weather,
+    ]);
+    final merged = [for (final a in mergeCatalog(doc, bundled)) a.id];
+    expect(merged, isNot(contains('bad-abi')));
+    expect(merged, isNot(contains('bad-title')));
+    expect(merged, contains('weather'));
+    expect([for (final e in log('dropped')) e['id']], ['bad-abi', 'bad-title']);
   });
 
   test('unreachable', () {

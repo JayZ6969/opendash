@@ -6,10 +6,10 @@ import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 
 void main() {
+  // The build starts from it: one that does not parse would stop OpenDash.
   test('parses the bundled copy', () {
     final doc = parseCatalog(kBundledCatalogJson)!;
-    expect(doc.schema, 1);
-    expect(doc.apps.map((a) => a['id']), containsAll(kRequiredCatalogIds));
+    expect(doc.apps.map((a) => a['id']), containsAll({...kRequiredCatalogIds, ...kLegacyCatalogIds}));
   });
 
   test('ignores unknown fields', () {

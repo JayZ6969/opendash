@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/screens/apps/app_icons.dart';
 
+// appCatalog here is the frozen copy every test runs against
+// (test/fixtures/catalog/bundled.json, set in flutter_test_config.dart), so
+// what these pin is that copy, not catalog/apps.json: changing the app list
+// fails none of them. The real file's rules are test/catalog/.
 void main() {
   group('App catalog', () {
     test('catalog has entries', () {
@@ -207,6 +211,21 @@ void main() {
       for (final a in appCatalog) {
         expect(CatalogApp.fromJson(a.toJson()).toJson(), a.toJson(), reason: a.id);
       }
+    });
+
+    // A fetched entry that would throw on first use is refused while it is
+    // read, so the catalogue drops it alone (`mergeCatalog`).
+    test('an entry whose patterns or ABI builds do not read is refused when read', () {
+      final ok = app('brave').toJson();
+      for (final (what, bad) in [
+        ('an ABI build that is not a name', {...ok, 'abiAssets': {'arm64-v8a': 7}}),
+        ('an asset pattern that does not compile', {...ok, 'asset': 'Brave(\\.apk'}),
+        ('an ABI pattern that does not compile', {...ok, 'abiAssets': {'arm64-v8a': '[arm'}}),
+        ('a title pattern that does not compile', {...ok, 'releaseTitle': '^Release (v'}),
+      ]) {
+        expect(() => CatalogApp.fromJson(bad), throwsA(anything), reason: what);
+      }
+      expect(CatalogApp.fromJson(ok).abiAssets, {'arm64-v8a': r'Bravearm64Universal\.apk'});
     });
 
     test('omitted fields take the constructor defaults', () {

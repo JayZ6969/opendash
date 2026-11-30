@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/auto_brightness.dart';
 import 'package:opendash/state/riding_lockout.dart';
@@ -15,5 +17,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
   AccessNotifier.debugAskAfterUnlock = false;
   RidingLockout.settle = Duration.zero;
+  // A frozen copy of catalog/apps.json, so changing the app list (which
+  // needs no release) never turns a test red. test/catalog/ checks the
+  // real file.
+  CatalogStore.debugUseBundled(File('test/fixtures/catalog/bundled.json').readAsStringSync());
   await testMain();
 }

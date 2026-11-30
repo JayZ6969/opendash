@@ -66,8 +66,18 @@ class CatalogApp {
 
   /// An entry of the catalogue file (`catalog/apps.json`). A field left out
   /// takes the constructor's default, and one this build does not know is
-  /// ignored.
-  factory CatalogApp.fromJson(Map<String, Object?> j) => CatalogApp(
+  /// ignored. Throws on a field of the wrong type or a pattern that does
+  /// not compile, here rather than at its first use, so the entry is
+  /// dropped on its own.
+  factory CatalogApp.fromJson(Map<String, Object?> j) {
+    final app = CatalogApp._fromJson(j);
+    for (final pattern in [app.asset, ...app.abiAssets.values, app.releaseTitle]) {
+      RegExp(pattern);
+    }
+    return app;
+  }
+
+  factory CatalogApp._fromJson(Map<String, Object?> j) => CatalogApp(
         id: j['id']! as String,
         name: j['name']! as String,
         package: j['package']! as String,
@@ -83,7 +93,7 @@ class CatalogApp {
         passcode: j['passcode'] as bool? ?? false,
         asset: j['asset'] as String? ?? '',
         appName: j['appName'] as String? ?? '',
-        abiAssets: (j['abiAssets'] as Map<String, Object?>? ?? const {}).cast<String, String>(),
+        abiAssets: Map<String, String>.unmodifiable(Map<String, String>.from(j['abiAssets'] as Map? ?? const {})),
         shortName: j['shortName'] as String? ?? '',
         hidden: j['hidden'] as bool? ?? false,
         revoked: j['revoked'] as bool? ?? false,
@@ -316,11 +326,24 @@ List<CatalogApp> get appCatalog => CatalogStore.apps;
 /// `catalogProvider` sets the one it fetched or kept. [apps] is the same
 /// list between sets, so an entry can be found in it by identity.
 abstract final class CatalogStore {
-  static List<CatalogApp> _apps = _withSystemApps([
-    ...parseCatalog(kBundledCatalogJson)!.apps.map(CatalogApp.fromJson),
-  ]);
+  /// The catalogue the build carries: [kBundledCatalogJson], or the frozen
+  /// copy tests set ([debugUseBundled]).
+  static String get bundledJson => _bundledJson;
+  static String _bundledJson = kBundledCatalogJson;
+
+  static List<CatalogApp> _apps = _bundledApps();
 
   static List<CatalogApp> get apps => _apps;
+
+  /// Tests run against a copy of their own, so that editing
+  /// `catalog/apps.json` turns no test red (test/flutter_test_config.dart).
+  static void debugUseBundled(String json) {
+    _bundledJson = json;
+    _apps = _bundledApps();
+  }
+
+  static List<CatalogApp> _bundledApps() =>
+      _withSystemApps([...parseCatalog(_bundledJson)!.apps.map(CatalogApp.fromJson)]);
 
   /// An entry that has not changed stays the same object, so an app opened
   /// before the catalogue was fetched again still has its way back.

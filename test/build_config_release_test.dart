@@ -242,6 +242,10 @@ void main() {
 
       expect(check, isNot(contains('secrets.')));
       expect(check, isNot(contains('environment:')));
+      // The list's own rules, not tests that pin which apps are in it.
+      expect(check, contains('dart run tool/catalog_embed.dart --check'));
+      expect(check, contains('flutter test test/catalog/'));
+      expect(RegExp(r'flutter test(?! test/catalog/\n)').hasMatch(check), isFalse);
 
       expect(sign, contains('needs: check'));
       expect(sign, contains(onMainOnly));

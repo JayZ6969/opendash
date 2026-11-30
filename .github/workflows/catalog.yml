@@ -68,7 +68,9 @@ jobs:
 
       - run: flutter pub get
       - run: dart run tool/catalog_embed.dart --check
-      - run: flutter test test/models/
+      # The file's rules only. No other test reads it (they run against a
+      # frozen copy), so adding, hiding or changing an app never fails one.
+      - run: flutter test test/catalog/
 
       # The live copy is what dashboards have. One with the same or a higher
       # `issued` would make them ignore this file. None yet (404) is the

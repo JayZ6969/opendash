@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -23,7 +22,7 @@ void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  final bundled = parseCatalog(kBundledCatalogJson)!;
+  final bundled = parseCatalog(CatalogStore.bundledJson)!;
   tearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
 
   late MockPlatformService platform;
@@ -64,7 +63,7 @@ void main() {
     });
 
     test('not a withdrawn app or one for a newer OpenDash, for a rider who does not have it', () async {
-      final doc = jsonDecode(kBundledCatalogJson) as Map<String, Object?>;
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
       final json = jsonEncode({
         ...doc,
         'apps': [

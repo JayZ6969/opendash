@@ -6,7 +6,6 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -79,7 +78,7 @@ void main() {
     test('an app a fetched catalogue adds gets a status', () {
       const dir = 'test/fixtures/catalog';
       String fx(String name) => File('$dir/$name').readAsStringSync();
-      final bundled = parseCatalog(kBundledCatalogJson)!;
+      final bundled = parseCatalog(CatalogStore.bundledJson)!;
       addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
       fakeAsync((async) {
         setUp_(catalogKey: fx('test_key.pub.b64').trim());
@@ -893,7 +892,7 @@ void main() {
     group('hidden, revoked and removed apps stay with riders who have them', () {
       const dir = 'test/fixtures/catalog';
       String fx(String name) => File('$dir/$name').readAsStringSync();
-      final bundled = parseCatalog(kBundledCatalogJson)!;
+      final bundled = parseCatalog(CatalogStore.bundledJson)!;
       final weather = appCatalog.firstWhere((a) => a.id == 'weather');
       final browser = appCatalog.firstWhere((a) => a.id == 'browser');
 
@@ -937,7 +936,7 @@ void main() {
       });
 
       test('revoked: no update check, no install', () {
-        final doc = jsonDecode(kBundledCatalogJson) as Map<String, Object?>;
+        final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
         final revokedJson = jsonEncode({
           ...doc,
           'apps': [

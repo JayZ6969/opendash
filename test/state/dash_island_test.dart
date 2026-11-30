@@ -2,7 +2,6 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/models/catalog_bundled.g.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -833,7 +832,7 @@ void main() {
     });
 
     test('a withdrawn app is not offered, even installed and opened lately', () {
-      final bundled = parseCatalog(kBundledCatalogJson)!;
+      final bundled = parseCatalog(CatalogStore.bundledJson)!;
       addTearDown(() => CatalogStore.set(mergeCatalog(bundled, bundled)));
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);

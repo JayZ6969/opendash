@@ -5,7 +5,6 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_catalog.dart';
-import '../models/catalog_bundled.g.dart';
 import '../models/catalog_format.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
@@ -18,7 +17,7 @@ final catalogPublicKeyProvider = Provider<String>((_) => kCatalogPublicKey);
 
 /// The catalogue the build carries: what is shown until a signed one is
 /// kept, and the oldest one that may replace it. Tests override it.
-final bundledCatalogProvider = Provider<String>((_) => kBundledCatalogJson);
+final bundledCatalogProvider = Provider<String>((_) => CatalogStore.bundledJson);
 
 /// The apps OpenDash offers, as [appCatalog] has them.
 final catalogProvider = NotifierProvider<CatalogNotifier, List<CatalogApp>>(CatalogNotifier.new);
