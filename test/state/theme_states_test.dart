@@ -1,0 +1,111 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/theme_states.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+  });
+  tearDown(PrefsService.resetForTest);
+
+  ProviderContainer start(List<Map<String, Object?>> themes, {bool beta = false, String kept = 'classic'}) {
+    ThemeChoice.defaultsFor(themeById(kept)).save();
+    final c = ProviderContainer(overrides: [
+      catalogThemesProvider.overrideWithValue(themes),
+      betaChannelProvider.overrideWithValue(beta),
+    ]);
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  List<String> selectable(ProviderContainer c) => [for (final t in c.read(selectableThemesProvider)) t.id];
+
+  const apexBeta = {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001};
+  const apexWithdrawn = {'id': 'apex', 'name': 'Apex', 'withdrawn': true, 'message': 'Gauges drift; a fix is coming.'};
+
+  test('states cover every registered theme; one the catalogue leaves out is stable and not withdrawn', () {
+    final s = start([apexBeta]).read(themeStatesProvider);
+    expect(s.keys, unorderedEquals(themeRegistry.map((t) => t.id)));
+    expect(s['classic'], const ThemeState());
+    expect(s['apex'], const ThemeState(channel: 'beta'));
+    expect(start([]).read(themeStatesProvider)['apex'], const ThemeState());
+  });
+
+  test('a withdrawn theme carries its message', () {
+    expect(start([apexWithdrawn]).read(themeStatesProvider)['apex'],
+        const ThemeState(withdrawn: true, message: 'Gauges drift; a fix is coming.'));
+  });
+
+  test('a catalogue theme id not in the registry is ignored', () {
+    final c = start([
+      {'id': 'neon', 'name': 'Neon', 'minOpenDash': 50000},
+      {'id': 'neon-beta', 'name': 'Neon', 'channel': 'beta', 'minOpenDash': 50000},
+    ], beta: true);
+    expect(c.read(themeStatesProvider).keys, isNot(contains('neon')));
+    expect(selectable(c), ['classic', 'apex']);
+  });
+
+  test('an entry on a channel this build does not know is dropped: its theme counts as missing', () {
+    expect(start([{'id': 'apex', 'name': 'Apex', 'channel': 'nightly'}]).read(themeStatesProvider)['apex'], const ThemeState());
+  });
+
+  test('Classic is always selectable, whatever the catalogue says of it', () {
+    final c = start([
+      {'id': 'classic', 'name': 'Classic', 'channel': 'beta', 'withdrawn': true},
+    ]);
+    expect(selectable(c), contains('classic'));
+  });
+
+  test('a beta theme is selectable on the beta channel only', () {
+    expect(selectable(start([apexBeta])), ['classic']);
+    expect(selectable(start([apexBeta], beta: true)), ['classic', 'apex']);
+  });
+
+  test('a withdrawn theme is selectable by nobody, not even the rider on it', () {
+    expect(selectable(start([apexWithdrawn], beta: true)), ['classic']);
+    expect(selectable(start([apexWithdrawn], kept: 'apex')), ['classic']);
+  });
+
+  test('leaving beta keeps the current beta theme', () {
+    expect(selectable(start([apexBeta], kept: 'apex')), ['classic', 'apex']);
+  });
+
+  test('refusals say why: withdrawn, or off the channel; never for the current theme or Classic', () {
+    final stable = start([apexBeta]);
+    expect(stable.read(themeRefusalProvider('apex')), 'channel');
+    expect(stable.read(themeRefusalProvider('classic')), isNull);
+    expect(start([apexBeta], kept: 'apex').read(themeRefusalProvider('apex')), isNull);
+    expect(start([apexBeta], beta: true).read(themeRefusalProvider('apex')), isNull);
+    expect(start([apexWithdrawn], beta: true).read(themeRefusalProvider('apex')), 'withdrawn');
+  });
+
+  test("the states follow the catalogue in use: the bundled copy's until a fetched one is kept", () {
+    final c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(MockPlatformService()),
+      // No key: nothing is fetched, so the bundled copy stays.
+      catalogPublicKeyProvider.overrideWithValue(''),
+      bundledCatalogProvider.overrideWithValue(jsonEncode({
+        ...jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>,
+        'themes': [
+          {'id': 'classic', 'name': 'Classic'},
+          apexBeta,
+          {'id': 'neon', 'name': 'Neon', 'minOpenDash': 50000},
+        ],
+      })),
+    ]);
+    addTearDown(c.dispose);
+    expect(c.read(themeStatesProvider), {'classic': const ThemeState(), 'apex': const ThemeState(channel: 'beta')});
+  });
+}

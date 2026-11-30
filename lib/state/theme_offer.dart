@@ -10,11 +10,13 @@ import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'theme_choice.dart';
+import 'theme_states.dart';
 import 'theme_trial.dart';
 import 'whats_new.dart';
 
-/// A registered theme the rider has never been offered (`PrefsKeys.themeSeen`)
-/// and does not use. One card, once, per theme an update brings.
+/// A theme the rider may pick ([selectableThemesProvider]), has never been
+/// offered (`PrefsKeys.themeSeen`) and does not use. One card, once, per
+/// theme an update (or the catalogue, or joining beta) brings.
 final themeOfferProvider = NotifierProvider<ThemeOffer, String?>(ThemeOffer.new);
 
 class ThemeOffer extends Notifier<String?> {
@@ -41,7 +43,7 @@ class ThemeOffer extends Notifier<String?> {
     if (!PrefsService.has(PrefsKeys.themeSeen)) return null;
     final seen = PrefsService.getString(PrefsKeys.themeSeen, '').split(',').toSet();
     final kept = ref.watch(storedThemeIdProvider);
-    for (final t in themeRegistry) {
+    for (final t in ref.watch(selectableThemesProvider)) {
       if (t.id != kept && t.id != classicTheme.id && !seen.contains(t.id)) return t.id;
     }
     return null;

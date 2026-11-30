@@ -12,6 +12,7 @@ import 'safety_screen.dart';
 import 'theme_choice.dart';
 import 'theme_offer.dart';
 import 'theme_state.dart';
+import 'theme_states.dart';
 import 'toast_state.dart';
 
 /// A theme on screen for a few seconds before the rider keeps it. Nothing
@@ -48,11 +49,17 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
   }
 
   /// Puts [themeId] on screen for [length] seconds. Refused unless the
-  /// scooter is unlocked and proven stopped.
+  /// scooter is unlocked and proven stopped, and for a theme the rider may
+  /// not pick (withdrawn, or off their channel).
   bool start(String themeId, {required String source}) {
     final v = ref.read(vehicleProvider);
     final current = ref.read(storedThemeIdProvider);
     if (themeId == (state?.to ?? current)) return false;
+    final refusal = ref.read(themeRefusalProvider(themeId));
+    if (refusal != null) {
+      logEvent('theme', 'refused', {'theme': themeId, 'reason': refusal});
+      return false;
+    }
     if (v.locked || !v.provenStopped) {
       logEvent('theme', 'trial', {'theme': themeId, 'source': source, 'allowed': false});
       ref.read(toastProvider.notifier).show('Stop to try a theme');
@@ -102,7 +109,14 @@ void keepTheme(Ref ref, String themeId) {
   final side = ref.read(themeProvider).isLight ? next.day : next.night;
   if (side != null) next = next.copyWith(palette: side);
   next.save();
-  PrefsService.setString(PrefsKeys.themeSeen, themeRegistry.map((t) => t.id).join(','));
+  // Only what the rider could pick here: a beta theme a stable rider never
+  // saw is still new to them once they join beta, or once it is stable.
+  final seen = {
+    ...PrefsService.getString(PrefsKeys.themeSeen, '').split(',').where((s) => s.isNotEmpty),
+    for (final t in ref.read(selectableThemesProvider)) t.id,
+    themeId,
+  };
+  PrefsService.setString(PrefsKeys.themeSeen, seen.join(','));
   ref.read(storedThemeIdProvider.notifier).set(themeId);
   ref.read(themeProvider.notifier).show(next.shownPalette);
   ref.invalidate(dayNightStylesProvider);

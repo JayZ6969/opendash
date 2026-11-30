@@ -7,18 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../state/active_theme.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
+import '../../../state/theme_states.dart';
 import '../../../state/theme_trial.dart';
 import '../../../themes/apex/apex_theme.dart' show ApexTheme;
 import '../../../themes/engine/theme_api.dart' show DashSkin;
-import '../../../themes/registry.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/dash_theme.dart';
 import '../../../theme/typography.dart';
 import '../../../theme/tokens.dart';
 
-/// The themes OpenDash offers. The one kept is selected; tapping another
-/// tries it on the dash for a few seconds (`ThemeTrialNotifier`): nothing
-/// changes for good until the rider keeps it.
+/// The themes the rider may pick ([selectableThemesProvider]). The one kept
+/// is selected; tapping another tries it on the dash for a few seconds
+/// (`ThemeTrialNotifier`): nothing changes for good until the rider keeps it.
 class ThemeList extends ConsumerWidget {
   const ThemeList({super.key});
 
@@ -30,7 +30,7 @@ class ThemeList extends ConsumerWidget {
       spacing: 14,
       runSpacing: 16,
       children: [
-        for (final t in themeRegistry)
+        for (final t in ref.watch(selectableThemesProvider))
           _Card(
             key: ValueKey('theme-family-${t.id}'),
             label: t.name,

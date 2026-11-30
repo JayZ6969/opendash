@@ -23,6 +23,14 @@ final bundledCatalogProvider = Provider<String>((_) => CatalogStore.bundledJson)
 /// The apps OpenDash offers, as [appCatalog] has them.
 final catalogProvider = NotifierProvider<CatalogNotifier, List<CatalogApp>>(CatalogNotifier.new);
 
+/// The theme entries of the catalogue in use, as written: the bundled
+/// copy's until a fetched one is kept. Every accepted copy gives
+/// [catalogProvider] a new list, so watching it is enough to follow them.
+final catalogThemesProvider = Provider<List<Map<String, Object?>>>((ref) {
+  ref.watch(catalogProvider);
+  return ref.read(catalogProvider.notifier).themes;
+});
+
 /// [doc]'s entries, then every entry the code reads by id that [doc] left
 /// out, taken from [bundled] and hidden: a catalogue can hide those, not
 /// take them away. Then the [remembered] entries of apps riders have that
@@ -111,6 +119,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
   CatalogDoc? _held;
 
   int get _issued => max(_held?.issued ?? 0, _bundled.issued);
+
+  /// The theme entries of the catalogue in use.
+  List<Map<String, Object?>> get themes => (_held ?? _bundled).themes;
 
   @override
   List<CatalogApp> build() {

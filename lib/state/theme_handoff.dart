@@ -7,6 +7,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
+import 'theme_states.dart';
 import 'theme_trial.dart';
 
 final themeHandoffProvider = NotifierProvider<ThemeHandoff, void>(ThemeHandoff.new);
@@ -71,6 +72,13 @@ class ThemeHandoff extends Notifier<void> {
         logEvent('theme', 'handoff', {'theme': theme, 'applied': applied, 'reason': reason});
     if (theme == null) return log(false, 'unreadable');
     if (!themeRegistry.any((t) => t.id == theme)) return log(false, 'unknown_theme');
+    // One naming the rider's own theme changes nothing, so it is never
+    // refused, even withdrawn: that switch is the withdrawal's.
+    final refusal = theme == ref.read(storedThemeIdProvider) ? null : ref.read(themeRefusalProvider(theme));
+    if (refusal != null) {
+      logEvent('theme', 'refused', {'theme': theme, 'reason': refusal});
+      return log(false, refusal);
+    }
     if (_riderChose) return log(false, 'rider_chose');
     ref.read(themeTrialProvider.notifier).revert('companion');
     _applying = true;
