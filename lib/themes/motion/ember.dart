@@ -1,0 +1,157 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../engine/theme_api.dart';
+import 'motion_art.dart';
+import 'motion_theme.dart';
+import 'palettes.dart';
+
+/// Ember: a capsule of light over a sunset road. Ticks around its edge
+/// light with the speed, the road's lines run toward the horizon faster as
+/// you ride, and the hills drift by. A mode change washes the sky in the new
+/// colour from the horizon up.
+class EmberTheme extends MotionTheme {
+  const EmberTheme();
+
+  @override
+  String get id => 'ember';
+  @override
+  String get name => 'Ember';
+
+  @override
+  List<PaletteSpec> get palettes => [
+    PaletteSpec(
+      'ember-dusk',
+      motionNight(
+        'Ember Dusk',
+        ink: const Color(0xFF0C0605),
+        inkLift: const Color(0xFF1B1210),
+        slate: const Color(0xFF33221E),
+        brand: const Color(0xFFFF5A1F),
+      ),
+    ),
+    PaletteSpec('ember-day', motionDay('Ember Day', ink: const Color(0xFFF3EEEA), slate: const Color(0xFFDDD2CB), brand: const Color(0xFFD9531A))),
+  ];
+
+  @override
+  BackgroundSpec background(DashPalette p) => motionGround(p, amount: p.isLight ? 0.06 : 0.14);
+
+  @override
+  MotionArt createArt() => EmberArt();
+}
+
+class EmberArt extends MotionArt {
+  double _road = 0, _hills = 0;
+
+  static const _w = 940.0, _h = 248.0;
+  static const _ticks = 180;
+
+  Path _capsule(Offset c, double w, double h) =>
+      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: w, height: h), Radius.circular(h / 2)));
+
+  /// The point [s] (0..1) along the capsule's edge, clockwise from the left
+  /// end's middle, and the outward normal.
+  (Offset, Offset) _edge(Offset c, double w, double h, double s) {
+    final r = h / 2, a = (w - h) / 2, len = 4 * a + 2 * math.pi * r;
+    var d = (s % 1) * len;
+    // Left half circle, from its middle up to the top.
+    if (d < math.pi * r / 2) {
+      final an = math.pi + d / r;
+      return (Offset(c.dx - a + math.cos(an) * r, c.dy + math.sin(an) * r), Offset(math.cos(an), math.sin(an)));
+    }
+    d -= math.pi * r / 2;
+    if (d < 2 * a) return (Offset(c.dx - a + d, c.dy - r), const Offset(0, -1));
+    d -= 2 * a;
+    if (d < math.pi * r) {
+      final an = -math.pi / 2 + d / r;
+      return (Offset(c.dx + a + math.cos(an) * r, c.dy + math.sin(an) * r), Offset(math.cos(an), math.sin(an)));
+    }
+    d -= math.pi * r;
+    if (d < 2 * a) return (Offset(c.dx + a - d, c.dy + r), const Offset(0, 1));
+    d -= 2 * a;
+    final an = math.pi / 2 + d / r;
+    return (Offset(c.dx - a + math.cos(an) * r, c.dy + math.sin(an) * r), Offset(math.cos(an), math.sin(an)));
+  }
+
+  @override
+  void paint(Canvas c, ArtInput a, double dt) {
+    final p = a.palette, n = speed, ctr = MotionLayout.center + const Offset(0, 40);
+    final dir = a.reverse ? -1.0 : 1.0;
+    _road += dt * (.2 + n * 3.2) * dir;
+    _hills += dt * (.01 + n * .12) * dir;
+    final shape = _capsule(ctr, _w, _h);
+    final horizon = ctr.dy + 40;
+    final top = ctr.dy - _h / 2, bottom = ctr.dy + _h / 2;
+
+    c.save();
+    c.clipPath(shape);
+    // The sky: the colour rising from the horizon, a new mode washing up.
+    final wash = change < 1.4 ? easeOut(change / 1.4) : 1.0;
+    final skyA = (a.light ? .16 : .26) + .1 * (a.regen ? 0 : power);
+    c.drawRect(Rect.fromLTRB(0, top, 1280, horizon), Paint()..shader = linearV(top, horizon, [withA(previous, 0), withA(previous, skyA)]));
+    if (wash < 1) {
+      final y = horizon - (horizon - top) * wash;
+      c.drawRect(Rect.fromLTRB(0, y, 1280, horizon), Paint()..shader = linearV(y, horizon, [withA(accent, 0), withA(accent, skyA)]));
+    } else {
+      c.drawRect(Rect.fromLTRB(0, top, 1280, horizon), Paint()..shader = linearV(top, horizon, [withA(accent, 0), withA(accent, skyA)]));
+    }
+    // The sun on the horizon.
+    glowSpot(c, Offset(ctr.dx, horizon), 150, tint, a.light ? .25 : .4);
+    // Hills, two ranges drifting at their own pace.
+    for (final (depth, alpha) in [(0.5, a.light ? .10 : .22), (1.0, a.light ? .16 : .38)]) {
+      final hills = Path()..moveTo(0, horizon);
+      for (var x = 0.0; x <= 1280; x += 16) {
+        final t = x / 1280 * 6 + _hills * depth * 6;
+        final y = horizon - (10 + 14 * depth) * (1 + math.sin(t) * .6 + math.sin(t * 2.3 + 1) * .4) * .7;
+        hills.lineTo(x, y);
+      }
+      hills
+        ..lineTo(1280, horizon)
+        ..close();
+      c.drawPath(hills, Paint()..color = withA(p.isLight ? p.bone : const Color(0xFF000000), alpha));
+    }
+    c.drawLine(Offset(ctr.dx - _w / 2, horizon), Offset(ctr.dx + _w / 2, horizon), Paint()..color = withA(tint, .6));
+    // The road, running to the horizon.
+    final vp = Offset(ctr.dx, horizon);
+    final edgeP = Paint()
+      ..strokeWidth = 1.4
+      ..color = withA(tint, .45);
+    c.drawLine(vp, Offset(ctr.dx - 300, bottom), edgeP);
+    c.drawLine(vp, Offset(ctr.dx + 300, bottom), edgeP);
+    final dash = Paint()..color = withA(p.isLight ? p.bone : const Color(0xFFFFFFFF), .5);
+    for (var i = 0; i < 6; i++) {
+      final z = ((i + _road) % 6) / 6;
+      final z2 = math.min(1.0, z + .07);
+      final y0 = horizon + (bottom - horizon) * z * z, y1 = horizon + (bottom - horizon) * z2 * z2;
+      final w0 = 1 + 5 * z;
+      c.drawRect(Rect.fromLTRB(ctr.dx - w0 / 2, y0, ctr.dx + w0 / 2, y1), dash);
+    }
+    c.restore();
+
+    // The rim and its ticks: lit with the speed, clockwise from the left.
+    final bk = easeOut(booting(1.6));
+    c.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = withA(tint, .5),
+    );
+    final lit = Paint()
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = tint;
+    final off = Paint()
+      ..strokeWidth = 2
+      ..color = withA(tint, .2);
+    for (var i = 0; i < _ticks; i++) {
+      final s = i / _ticks;
+      if (s > bk) break;
+      final (o, nrm) = _edge(ctr, _w + 22, _h + 22, s);
+      final on = s <= n * .5;
+      final len = on ? 14.0 : 8.0;
+      c.drawLine(o, o + nrm * len, on ? lit : off);
+    }
+  }
+}

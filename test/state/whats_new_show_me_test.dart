@@ -80,7 +80,8 @@ void main() {
           SharedPreferences.setMockInitialValues({
             PrefsKeys.whatsNewSeen: '0',
             PrefsKeys.usagePingCounted: true,
-            PrefsKeys.themeSeen: 'classic,apex',
+            // Every theme seen: the audit is of the notes' own lines.
+            PrefsKeys.themeSeen: themeRegistry.map((t) => t.id).join(','),
             PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById(theme)).toJson()),
           });
           await PrefsService.init();
