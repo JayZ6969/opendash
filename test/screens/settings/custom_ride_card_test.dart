@@ -81,7 +81,7 @@ void main() {
     await n.saveCustomRide(topSpeedKmh: 80, powerPercent: 60, throttle: 2, regen: 2);
     await tester.pump(const Duration(milliseconds: 300));
     Slider speed() => tester.widget<Slider>(find.descendant(of: k('custom-ride-speed'), matching: find.byType(Slider)));
-    expect((speed().min, speed().max), (50.0, 125.0));
+    expect((speed().min, speed().max), (40.0, 125.0));
     expect(find.text('Up to 80 km/h at 60 % power'), findsOneWidget);
 
     // The + at the cap goes nowhere, and a drag past it stops at it.
@@ -93,16 +93,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(speed().value, 80.0);
 
-    // Power at its lowest: the cap is the scale's start, and the slider is still there.
+    // Power at its lowest: the cap is 50, and 40 and 45 are still there below it.
     final powerMinus = find.descendant(of: k('custom-ride-power'), matching: find.byType(GestureDetector)).first;
     for (var i = 0; i < 3; i++) {
       await tester.tap(powerMinus);
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('30 %'), findsOneWidget);
-    expect((speed().min, speed().max, speed().value), (50.0, 125.0, 50.0));
+    expect((speed().min, speed().max, speed().value), (40.0, 125.0, 50.0));
     expect(speed().onChanged, isNotNull);
     expect(find.text('Up to 50 km/h at 30 % power'), findsOneWidget);
+    final speedMinus = find.descendant(of: k('custom-ride-speed'), matching: find.byType(GestureDetector)).first;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(speedMinus);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(speed().value, 40.0, reason: 'the stock scale starts at 40, and the - stops there');
+    speed().onChanged!(50);
+    await tester.pump(const Duration(milliseconds: 200));
 
     // Back to full power: the scale has not moved, nor has the top speed.
     final powerPlus = find.descendant(of: k('custom-ride-power'), matching: find.byType(GestureDetector)).last;
@@ -111,7 +119,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('100 %'), findsOneWidget);
-    expect((speed().min, speed().max, speed().value), (50.0, 125.0, 50.0));
+    expect((speed().min, speed().max, speed().value), (40.0, 125.0, 50.0));
     expect(k('custom-ride-speed-cap'), findsNothing);
     expect(tester.takeException(), isNull);
   });
