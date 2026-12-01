@@ -104,7 +104,7 @@ for (variant in listOf("Debug", "Profile", "Release")) {
     // Every task of this variant that reads the assets waits for the copy
     // (merging them, and lint's view of them in a release build).
     tasks.configureEach {
-        if (name != bundle.name && name.contains(variant) && (name.contains("Assets") || name.contains("Lint"))) dependsOn(bundle)
+        if (name != bundle.name && name.contains(variant) && (name.contains("Assets", ignoreCase = true) || name.contains("lint", ignoreCase = true))) dependsOn(bundle)
     }
 }
 

@@ -395,7 +395,7 @@ class HelperService : AccessibilityService() {
         shown.buttons.forEachIndexed { i, b ->
             val primary = i == 0
             val v = buttonFor(l, b, primary)
-            buttons.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (primary) 1.35f else 1f).apply {
+            buttons.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (primary && shown.body == Body.NONE) 1.35f else 1f).apply {
                 if (i > 0) marginStart = l.px(8f)
             })
         }
