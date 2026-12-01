@@ -32,6 +32,13 @@ class RulesTest {
     }
 
     @Test
+    fun moreOpensTheIslandsPanelOnlyStoppedAndOnlyWithAnIsland() {
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), row(alive(carplay).copy(islandShowing = true)).buttons)
+        assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true)).buttons)
+        assertFalse(Button.MORE in row(alive()).buttons)
+    }
+
+    @Test
     fun movingDropsBack() {
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(moving = true)).buttons)
     }

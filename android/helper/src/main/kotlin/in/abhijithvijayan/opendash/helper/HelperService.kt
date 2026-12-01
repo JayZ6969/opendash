@@ -467,7 +467,7 @@ class HelperService : AccessibilityService() {
         }
         shown.buttons.forEachIndexed { i, b ->
             val primary = i == 0
-            val v = buttonFor(l, b, primary)
+            val v = buttonFor(l, b, primary, shown.buttons.size)
             buttons.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (primary && shown.body == Body.NONE) 1.35f else 1f).apply {
                 if (i > 0) marginStart = l.px(8f)
             })
@@ -485,21 +485,34 @@ class HelperService : AccessibilityService() {
         addView(l.text(22f, l.ink).apply { text = words })
     }
 
-    private fun buttonFor(l: Look, b: Button, primary: Boolean): View = when (b) {
-        Button.DASHBOARD -> l.button("Dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, 22f) { openDashboard("dashboard") }
-        Button.OPEN_DASHBOARD -> l.button("Open dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, 22f) { openDashboard("open") }
-        Button.BACK -> l.button("Back", Glyph.Kind.BACK, primary, 64f, 88f, 22f) {
+    /// Three buttons share the island's width: a size down and tighter
+    /// padding, so every word stays whole ("Dashb…" was seen).
+    private fun buttonFor(l: Look, b: Button, primary: Boolean, count: Int = 2): View {
+        val size = if (count >= 3) 20f else 22f
+        val pad = if (count >= 3) 12f else 18f
+        return buttonOf(l, b, primary, size, pad)
+    }
+
+    private fun buttonOf(l: Look, b: Button, primary: Boolean, size: Float, pad: Float): View = when (b) {
+        Button.DASHBOARD -> l.button("Dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, size, pad) { openDashboard("dashboard") }
+        Button.OPEN_DASHBOARD -> l.button("Open dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, size, pad) { openDashboard("open") }
+        Button.BACK -> l.button("Back", Glyph.Kind.BACK, primary, 64f, 88f, size, pad) {
             touched()
             Hub.tap("back")
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
-        Button.ROTATE -> l.button("Rotate", Glyph.Kind.ROTATE, primary, 64f, 88f, 22f) {
+        Button.MORE -> l.button("More", Glyph.Kind.MORE, primary, 64f, 88f, size, pad) {
+            touched()
+            // OpenDash opens the panel as a tap on the island does.
+            Hub.tap("more")
+        }
+        Button.ROTATE -> l.button("Rotate", Glyph.Kind.ROTATE, primary, 64f, 88f, size, pad) {
             touched()
             Hub.tap("rotate")
             setLock(true, again = true)
             update()
         }
-        Button.STOCK_DASHBOARD -> l.button("Stock dashboard", null, primary, 64f, 88f, 22f) { openStock() }
+        Button.STOCK_DASHBOARD -> l.button("Stock dashboard", null, primary, 64f, 88f, size, pad) { openStock() }
     }
 
     private fun tabView(): View {

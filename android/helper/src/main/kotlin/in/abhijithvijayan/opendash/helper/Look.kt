@@ -64,7 +64,7 @@ class Look(private val context: Context, val f: Float, state: android.os.Bundle)
 
     /// A labelled button: drawn [drawn] tall, touched over [touch] (the
     /// difference is transparent inset above and below).
-    fun button(label: String, glyph: Glyph.Kind?, primary: Boolean, drawn: Float, touch: Float, textSize: Float, onTap: () -> Unit): LinearLayout {
+    fun button(label: String, glyph: Glyph.Kind?, primary: Boolean, drawn: Float, touch: Float, textSize: Float, pad: Float = 18f, onTap: () -> Unit): LinearLayout {
         val fg = if (primary) primaryInk else ink
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -72,8 +72,8 @@ class Look(private val context: Context, val f: Float, state: android.os.Bundle)
             val inset = px((touch - drawn) / 2)
             background = InsetDrawable(rounded(if (primary) primaryFill else secondaryFill, 22f, if (primary) 0 else hair), 0, inset, 0, inset)
             minimumHeight = px(touch)
-            setPadding(px(18f), 0, px(18f), 0)
-            if (glyph != null) addView(Glyph(context, glyph, fg), LinearLayout.LayoutParams(px(26f), px(22f)).apply { marginEnd = px(10f) })
+            setPadding(px(pad), 0, px(pad), 0)
+            if (glyph != null) addView(Glyph(context, glyph, fg), LinearLayout.LayoutParams(px(26f * textSize / 22f), px(22f * textSize / 22f)).apply { marginEnd = px(if (pad < 18f) 8f else 10f) })
             addView(text(textSize, fg, weight = if (primary) 650 else 550).apply {
                 text = label
                 maxLines = 1
@@ -95,7 +95,7 @@ class Look(private val context: Context, val f: Float, state: android.os.Bundle)
 /// OpenDash"), rotate, and the restart spinner.
 @SuppressLint("ViewConstructor")
 class Glyph(context: Context, private val kind: Kind, tint: Int) : View(context) {
-    enum class Kind { DIAL, BACK, ROTATE, SPINNER, CLOSE }
+    enum class Kind { DIAL, BACK, MORE, ROTATE, SPINNER, CLOSE }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.style = Paint.Style.STROKE
@@ -157,6 +157,12 @@ class Glyph(context: Context, private val kind: Kind, tint: Int) : View(context)
                 oval.set(10f, 9f, 20f, 19f)
                 path.arcTo(oval, -90f, 180f)
                 path.lineTo(10f, 19f)
+                canvas.drawPath(path, paint)
+            }
+            Kind.MORE -> {
+                path.moveTo(7f, 7f)
+                path.lineTo(13f, 13f)
+                path.lineTo(19f, 7f)
                 canvas.drawPath(path, paint)
             }
             Kind.ROTATE -> {

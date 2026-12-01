@@ -57,7 +57,12 @@ object HelperBridge {
                 if (was != (connected to accessibilityOn)) Analytics.log("helper", "link", mapOf("state" to "welcome", "version" to version, "a11y" to accessibilityOn))
                 tell()
             }
-            HelperContract.MSG_TAP -> Analytics.log("ui", "tap", mapOf("id" to "helper-${d.getString(HelperContract.K_ID)}"))
+            HelperContract.MSG_TAP -> {
+                val id = d.getString(HelperContract.K_ID)
+                Analytics.log("ui", "tap", mapOf("id" to "helper-$id"))
+                // The row's More: the island's panel, as a tap on the island opens it.
+                if (id == "more") DashIsland.helperTap("row")
+            }
             HelperContract.MSG_RECOVERY -> Analytics.log("helper", "recovery", mapOf(
                 "cause" to d.getString(HelperContract.K_CAUSE),
                 "shown_at" to d.getLong(HelperContract.K_SHOWN_AT),
