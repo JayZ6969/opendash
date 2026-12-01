@@ -26,7 +26,12 @@ CREATE TABLE IF NOT EXISTS pings (
   abi      TEXT    NOT NULL DEFAULT '',
   ram_gb   TEXT    NOT NULL DEFAULT '', -- rounded
   fw       TEXT    NOT NULL DEFAULT '', -- firmware build
-  patch    TEXT    NOT NULL DEFAULT ''  -- Android security patch
+  patch    TEXT    NOT NULL DEFAULT '', -- Android security patch
+  -- The head unit's eMMC (0.5 on), '' before or unknown.
+  emmc_chip TEXT   NOT NULL DEFAULT '', -- the chip's model, e.g. GX6BAB
+  emmc_year TEXT   NOT NULL DEFAULT '', -- the year it was made
+  emmc_life TEXT   NOT NULL DEFAULT '', -- worse life estimate: 1-10 tenths used, 11 past it
+  emmc_eol  TEXT   NOT NULL DEFAULT ''  -- spare blocks: 1 normal, 2 warning, 3 urgent
 );
 CREATE UNIQUE INDEX IF NOT EXISTS pings_proof ON pings (proof);
 CREATE INDEX IF NOT EXISTS pings_week ON pings (week);

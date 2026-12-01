@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'dart:math' as math;
 import 'dart:async';
+import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
 import 'state/touch_test.dart';
@@ -833,6 +834,7 @@ class _Root extends ConsumerWidget {
             const ThemeWithdrawnCard(),
             const ThemeGuideCard(),
             const WhatsNewOverlay(),
+            const StorageWarningCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),

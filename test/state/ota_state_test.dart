@@ -929,6 +929,7 @@ void main() {
           'android',
           'theme',
           ...hardwareKeys,
+          ...storageKeys,
         });
         o.setAuto(false);
         expect(published(p)['auto'], false);

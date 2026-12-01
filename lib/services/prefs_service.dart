@@ -250,6 +250,9 @@ abstract final class PrefsKeys {
   /// Minutes of bus logging left; the log runs only while this is above 0.
   static const busLogMinutesLeft = 'busLogMinutesLeft';
 
+  /// The eMMC spare-block level (2 or 3) the rider was last told about.
+  static const storageWarned = 'storageWarned';
+
   /// The "Trip has never been reset" hint has been tapped, or the trip reset.
   static const tripHintDone = 'tripHintDone';
 
