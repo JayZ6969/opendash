@@ -528,9 +528,9 @@ object DashIsland {
                 gradientFor = h
                 glassLight = light
                 glass = if (light) {
-                    LinearGradient(0f, 0f, 0f, h, Color.argb(230, 255, 255, 255), Color.argb(219, 238, 241, 245), Shader.TileMode.CLAMP)
+                    LinearGradient(0f, 0f, 0f, h, Color.argb(250, 255, 255, 255), Color.argb(246, 238, 241, 245), Shader.TileMode.CLAMP)
                 } else {
-                    LinearGradient(0f, 0f, 0f, h, Color.argb(214, 30, 35, 44), Color.argb(224, 12, 15, 20), Shader.TileMode.CLAMP)
+                    LinearGradient(0f, 0f, 0f, h, Color.argb(246, 30, 35, 44), Color.argb(250, 12, 15, 20), Shader.TileMode.CLAMP)
                 }
                 val (a0, a1, a2, a3) = if (light) listOf(255, 128, 51, 178) else listOf(87, 20, 8, 31)
                 edge = LinearGradient(
@@ -543,8 +543,11 @@ object DashIsland {
             canvas.save()
             canvas.translate(0f, rect.top)
             tmp.set(rect.left, 0f, rect.right, h)
+            // A paint's own alpha scales its shader: left at the last chip's
+            // 9 % it drew the open panel almost clear over the app behind.
+            fill.color = Color.BLACK
             fill.shader = glass
-            fill.setShadowLayer(8f, 0f, 4f, if (light) Color.argb(56, 10, 15, 25) else Color.argb(77, 0, 0, 0))
+            fill.setShadowLayer(10f, 0f, 3f, if (light) Color.argb(110, 10, 15, 25) else Color.argb(150, 0, 0, 0))
             canvas.drawRoundRect(tmp, radius, radius, fill)
             fill.clearShadowLayer()
             fill.shader = null
@@ -556,7 +559,9 @@ object DashIsland {
             canvas.restore()
             stroke.shader = null
             stroke.strokeWidth = 1f
-            stroke.color = if (light) Color.argb(36, 26, 29, 35) else Color.argb(115, 0, 0, 0)
+            // Dark glass gets a light outline: a black one vanished over a
+            // black app.
+            stroke.color = if (light) Color.argb(80, 26, 29, 35) else Color.argb(56, 255, 255, 255)
             canvas.drawRoundRect(tmp, radius, radius, stroke)
             tmp.inset(1.25f, 1.25f)
             stroke.shader = edge
@@ -636,18 +641,18 @@ object DashIsland {
             var unitWidth = 0f
             if (unit.isNotEmpty()) {
                 text.typeface = caption
-                text.textSize = 17f
+                text.textSize = 20f
                 text.color = ash
-                canvas.drawText(unit, x, mid + 18f, text)
+                canvas.drawText(unit, x, mid + 20f, text)
                 unitWidth = text.measureText(unit)
             }
             // The drive mode in words, above the unit, in the mode's colour.
             val mode = if (stale) "" else str("mode")
             if (mode.isNotEmpty()) {
                 text.typeface = label
-                text.textSize = 13f
+                text.textSize = 20f
                 text.color = int("accent")
-                canvas.drawText(mode, x, mid - 3f, text)
+                canvas.drawText(mode, x, mid - 4f, text)
                 unitWidth = maxOf(unitWidth, text.measureText(mode))
             }
             x += unitWidth
@@ -675,7 +680,7 @@ object DashIsland {
                 canvas.drawText(value, x, mid + 11f, text)
                 x += text.measureText(value) + 3f
                 text.typeface = caption
-                text.textSize = 17f
+                text.textSize = 20f
                 text.color = ash
                 canvas.drawText("%", x, mid + 11f, text)
                 x += text.measureText("%") + 14f
@@ -721,7 +726,7 @@ object DashIsland {
             if (note.isNotEmpty()) {
                 val strong = stale || bool("noteStrong")
                 text.typeface = if (strong) label else caption
-                text.textSize = if (strong) 20f else 17f
+                text.textSize = 20f
                 text.color = if (stale) warning else int("noteColor")
                 // All of it or none: "115 km" cut to "11…" says the wrong
                 // thing (seen in the Chrome preview). The open
@@ -737,7 +742,7 @@ object DashIsland {
             val message = sub["text"] as? String ?: ""
             val bar = (sub["bar"] as? Number)?.toFloat()
             text.typeface = label
-            text.textSize = 19f
+            text.textSize = 20f
             text.color = bone
             if (bar == null) {
                 canvas.drawText(TextUtils.ellipsize(message, text, end - from, TextUtils.TruncateAt.END).toString(), from, mid + 6.5f, text)
@@ -791,7 +796,8 @@ object DashIsland {
             if (badge.isNotEmpty()) {
                 text.typeface = numeral
                 text.textSize = 30f
-                text.color = if (priority == "critical") Color.WHITE else Color.rgb(20, 22, 26)
+                // The light island's warning amber is dark: black on it did not read.
+                text.color = if (Color.luminance(disc) < 0.3f) Color.WHITE else Color.rgb(20, 22, 26)
                 canvas.drawText(badge, x0 + 52f - text.measureText(badge) / 2, mid + 11f, text)
             }
 
@@ -805,7 +811,7 @@ object DashIsland {
             canvas.drawText(title, textLeft, if (body.isEmpty()) mid + 10f else mid - 2f, text)
             if (body.isNotEmpty()) {
                 text.typeface = caption
-                text.textSize = 19f
+                text.textSize = 20f
                 text.color = ash
                 canvas.drawText(TextUtils.ellipsize(body, text, room, TextUtils.TruncateAt.END).toString(), textLeft, mid + 24f, text)
             }
@@ -839,7 +845,7 @@ object DashIsland {
                     }
                     val caption = c["label"] as? String ?: ""
                     text.typeface = label
-                    text.textSize = 18f
+                    text.textSize = 20f
                     text.color = ink
                     canvas.drawText(caption, tmp.centerX() - text.measureText(caption) / 2, tmp.top + 84f, text)
                     if (enabled) hits.add(RectF(tmp) to id)
