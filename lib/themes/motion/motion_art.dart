@@ -30,6 +30,7 @@ class ArtInput {
     required this.kind,
     required this.riding,
     this.entrance = 1,
+    this.ground,
   });
 
   final DashPalette palette;
@@ -57,8 +58,29 @@ class ArtInput {
   /// Settings) shows at once.
   final double entrance;
 
+  /// The theme's ground under the art (null: the palette's ink).
+  final BackgroundSpec? ground;
+
   bool get light => palette.isLight;
   bool get reverse => kind == HeroKind.reverse;
+
+  /// The ground's colour at [y] on the canvas, for a veil that matches it.
+  Color groundAt(double y) => switch (ground) {
+    SolidBackground(:final color) => color,
+    GradientBackground(:final colors, :final stops) => _along(colors, stops, clampD(y / 768, 0, 1)),
+    _ => palette.ink,
+  };
+
+  static Color _along(List<Color> colors, List<double>? stops, double t) {
+    final at = stops ?? [for (var i = 0; i < colors.length; i++) i / (colors.length - 1)];
+    for (var i = 1; i < colors.length; i++) {
+      if (t <= at[i]) {
+        final span = at[i] - at[i - 1];
+        return Color.lerp(colors[i - 1], colors[i], span <= 0 ? 1 : (t - at[i - 1]) / span)!;
+      }
+    }
+    return colors.last;
+  }
 }
 
 /// One theme's drawing and the state it keeps between frames (phases,
@@ -135,6 +157,11 @@ abstract class MotionArt {
       (power - a.power).abs() < 1e-3 &&
       (calm - (a.riding ? 1 : 0)).abs() < 1e-3;
 
+  /// How much of the art is veiled behind the readouts ([readoutFields]),
+  /// 0..1: an art that runs behind them dims there, in the ground's own
+  /// colour with a soft edge, so the numbers lead.
+  double get veil => 0;
+
   /// Soft light drawn everywhere, the mode badge's field included.
   void paintUnder(Canvas c, ArtInput a) {}
 
@@ -209,6 +236,21 @@ class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin
 /// Where no art is drawn: the mode badge.
 const clearField = Rect.fromLTWH(530, 190, 220, 92);
 
+/// What a veil covers: the battery and the range (their figures and
+/// captions, not the whole column), and the speed with its unit line. The
+/// figures row needs none: no art reaches below [artFloor].
+const readoutFields = [
+  Rect.fromLTRB(84, 296, 292, 416),
+  Rect.fromLTRB(988, 296, 1196, 416),
+  Rect.fromLTRB(488, 288, 792, 488),
+];
+
+/// How far a veil's edge fades.
+const veilFeather = 32.0;
+
+/// Where the art ends: 16 px over the figures (MotionLayout.figuresTop 568).
+const artFloor = 552.0;
+
 // The mode's word keeps a clear field: art under a 28 px word drowns it.
 final _outsideClearField = Path.combine(
   PathOperation.difference,
@@ -237,6 +279,12 @@ class _ArtPainter extends CustomPainter {
     art.paintUnder(canvas, a);
     canvas.clipPath(_outsideClearField);
     art.paint(canvas, a, dt);
+    final veil = art.veil;
+    if (veil > 0) {
+      for (final r in readoutFields) {
+        softRect(canvas, r, veilFeather, withA(a.groundAt(r.center.dy), veil));
+      }
+    }
     canvas.restore();
   }
 
@@ -282,6 +330,29 @@ void strokeArc(
     pass(width + glow / 2, withA(color, .18));
   }
   pass(width, color);
+}
+
+/// [r] filled with [color], its edge fading out over [feather] outside it:
+/// nine pieces, each pixel drawn once, no blur and no layer.
+void softRect(Canvas c, Rect r, double feather, Color color) {
+  final clear = withA(color, 0);
+  final f = feather;
+  c.drawRect(r, Paint()..color = color);
+  void strip(Rect at, Offset from, Offset to) =>
+      c.drawRect(at, Paint()..shader = ui.Gradient.linear(from, to, [color, clear]));
+  strip(Rect.fromLTRB(r.left, r.top - f, r.right, r.top), Offset(0, r.top), Offset(0, r.top - f));
+  strip(Rect.fromLTRB(r.left, r.bottom, r.right, r.bottom + f), Offset(0, r.bottom), Offset(0, r.bottom + f));
+  strip(Rect.fromLTRB(r.left - f, r.top, r.left, r.bottom), Offset(r.left, 0), Offset(r.left - f, 0));
+  strip(Rect.fromLTRB(r.right, r.top, r.right + f, r.bottom), Offset(r.right, 0), Offset(r.right + f, 0));
+  for (final corner in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+    final box = Rect.fromLTRB(
+      corner.dx == r.left ? r.left - f : r.right,
+      corner.dy == r.top ? r.top - f : r.bottom,
+      corner.dx == r.left ? r.left : r.right + f,
+      corner.dy == r.top ? r.top : r.bottom + f,
+    );
+    c.drawRect(box, Paint()..shader = ui.Gradient.radial(corner, f, [color, clear]));
+  }
 }
 
 /// 1 above [y] - 24, 0 from [y] down: a soft edge for art that must stop

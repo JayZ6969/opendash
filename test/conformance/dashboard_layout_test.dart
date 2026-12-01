@@ -432,9 +432,9 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
     r != 'alert-banner' &&
     (d.rect(r)?.overlaps(panel) ?? false);
 
-/// The Motion themes (Pulse, Ember): one layout, each with its own art,
+/// The Motion themes (Pulse, Ember, Blades, Ribbon, Terrain): one layout, each with its own art,
 /// the quick shade from the top, and core's charging screen.
-const motionThemeIds = ['pulse', 'ember'];
+const motionThemeIds = ['pulse', 'ember', 'blades', 'ribbon', 'terrain'];
 final motionRegions = [
   'status-clock',
   'status-apps',
