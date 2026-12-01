@@ -64,12 +64,22 @@ class ArtInput {
   bool get light => palette.isLight;
   bool get reverse => kind == HeroKind.reverse;
 
-  /// The ground's colour at [y] on the canvas, for a veil that matches it.
-  Color groundAt(double y) => switch (ground) {
+  /// The ground's colour at [at] on the 1280x768 canvas, for a veil that
+  /// matches it, whichever way its gradient runs.
+  Color groundAt(Offset at) => switch (ground) {
     SolidBackground(:final color) => color,
-    GradientBackground(:final colors, :final stops) => _along(colors, stops, clampD(y / 768, 0, 1)),
+    GradientBackground(:final colors, :final stops, :final begin, :final end) =>
+      _along(colors, stops, _t(Alignment(at.dx / 640 - 1, at.dy / 384 - 1), begin, end)),
     _ => palette.ink,
   };
+
+  /// Where [p] falls between [begin] (0) and [end] (1).
+  static double _t(Alignment p, Alignment begin, Alignment end) {
+    final dx = end.x - begin.x, dy = end.y - begin.y;
+    final len = dx * dx + dy * dy;
+    if (len == 0) return 0;
+    return clampD(((p.x - begin.x) * dx + (p.y - begin.y) * dy) / len, 0, 1);
+  }
 
   static Color _along(List<Color> colors, List<double>? stops, double t) {
     final at = stops ?? [for (var i = 0; i < colors.length; i++) i / (colors.length - 1)];
@@ -236,14 +246,32 @@ class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin
 /// Where no art is drawn: the mode badge.
 const clearField = Rect.fromLTWH(530, 190, 220, 92);
 
-/// What a veil covers: the battery and the range (their figures and
-/// captions, not the whole column), and the speed with its unit line. The
-/// figures row needs none: no art reaches below [artFloor].
+/// What a veil keeps clear: the battery, the range and the speed with its
+/// unit line, each the whole box the dash protects for it
+/// (`MotionTheme.protectedRegions`). Inside, no art at all: the figures
+/// stand on the ground itself; around, the art fades in over [veilFeather].
+/// Dimmed art left inside once made most of a box faint art and its digits
+/// a few per cent of what was drawn there (Blades by day, 3.4:1 measured on
+/// CI's Linux against 7.2:1 on macOS, 2026-12-01).
 const readoutFields = [
-  Rect.fromLTRB(84, 296, 292, 416),
-  Rect.fromLTRB(988, 296, 1196, 416),
-  Rect.fromLTRB(488, 288, 792, 488),
+  Rect.fromLTWH(96, 300, 280, 112),
+  Rect.fromLTWH(904, 300, 280, 112),
+  Rect.fromLTRB(440, 284, 840, 484),
 ];
+
+final _outsideReadouts = Path.combine(
+  PathOperation.difference,
+  Path()..addRect(Offset.zero & const Size(1280, 768)),
+  Path()..addPath(_fields(), Offset.zero),
+);
+
+Path _fields() {
+  final p = Path();
+  for (final r in readoutFields) {
+    p.addRect(r);
+  }
+  return p;
+}
 
 /// How far a veil's edge fades.
 const veilFeather = 32.0;
@@ -278,11 +306,12 @@ class _ArtPainter extends CustomPainter {
     canvas.scale(size.width / 1280, size.height / 768);
     art.paintUnder(canvas, a);
     canvas.clipPath(_outsideClearField);
-    art.paint(canvas, a, dt);
     final veil = art.veil;
+    if (veil > 0) canvas.clipPath(_outsideReadouts);
+    art.paint(canvas, a, dt);
     if (veil > 0) {
       for (final r in readoutFields) {
-        softRect(canvas, r, veilFeather, withA(a.groundAt(r.center.dy), veil));
+        softRect(canvas, r, veilFeather, withA(a.groundAt(r.center), veil), fill: false);
       }
     }
     canvas.restore();
@@ -334,10 +363,10 @@ void strokeArc(
 
 /// [r] filled with [color], its edge fading out over [feather] outside it:
 /// nine pieces, each pixel drawn once, no blur and no layer.
-void softRect(Canvas c, Rect r, double feather, Color color) {
+void softRect(Canvas c, Rect r, double feather, Color color, {bool fill = true}) {
   final clear = withA(color, 0);
   final f = feather;
-  c.drawRect(r, Paint()..color = color);
+  if (fill) c.drawRect(r, Paint()..color = color);
   void strip(Rect at, Offset from, Offset to) =>
       c.drawRect(at, Paint()..shader = ui.Gradient.linear(from, to, [color, clear]));
   strip(Rect.fromLTRB(r.left, r.top - f, r.right, r.top), Offset(0, r.top), Offset(0, r.top - f));
