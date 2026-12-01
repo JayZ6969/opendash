@@ -114,7 +114,15 @@ class _EdgeSwipeState extends State<EdgeSwipe> {
       },
       onPointerUp: _up,
       onPointerCancel: (e) {
-        if (e.pointer == _pointer) _pointer = null;
+        if (e.pointer != _pointer) return;
+        _pointer = null;
+        // Android took the stroke back (2026-11-30: a rider's swipes up
+        // opened nothing and left no attempt in the log).
+        logEvent('ui', 'swipe_attempt', {
+          'target': widget.target,
+          'cancelled': true,
+          'ms': (e.timeStamp - _startTime).inMilliseconds,
+        });
       },
       child: widget.child,
     );
