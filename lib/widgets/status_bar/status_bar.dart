@@ -46,9 +46,13 @@ class StatusBar extends ConsumerWidget {
 
   // Apps and Settings sit with the connectivity icons, clear of the clock:
   // the left of the strip is the scooter's own tell-tales, which come and go.
-  // At the touch floor: with the hotspot icon a wider cell ran Apps into a
-  // two-digit hour's clock at 1280 wide.
-  static const _systemCell = DashTouch.control;
+  static const _systemCell = 72.0;
+
+  // The right group ends where the right turn arrow's box begins
+  // (TurnCorners: 40 from the edge, 56 wide). 16 px further out than it
+  // was, so the hotspot icon fits without Apps reaching a two-digit hour's
+  // clock ("12:00 AM", the widest) at 1280 wide.
+  static const _rightGroupInset = 96.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -204,7 +208,7 @@ class StatusBar extends ConsumerWidget {
             ),
           ),
           Positioned(
-            right: 112,
+            right: _rightGroupInset,
             top: 0,
             child: Row(
               children: [
