@@ -1,6 +1,6 @@
-// Motion: six themes whose art moves with the ride (Pulse, Blades, Ribbon,
-// Ember, Warp, Terrain), first drawn as full layouts for S1 Dash, a fork of
-// OpenDash, and brought here as themes. They share one layout: the mode and
+// Motion: themes whose art moves with the ride (Pulse, Ember), first drawn
+// as full layouts for S1 Dash, a fork of OpenDash, and brought here as
+// themes. They share one layout: the mode and
 // the speed in the middle, the battery to the left, the range to the right,
 // the trip and figures under them, core's keys along the bottom. Each draws
 // its own art behind that, and none paints its own ground.

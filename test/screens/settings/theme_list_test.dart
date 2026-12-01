@@ -150,7 +150,8 @@ void main() {
       expect(c.read(storedThemeIdProvider), 'apex');
       expect(k('theme-family-apex'), findsOneWidget);
       expect(k('theme-family-classic'), findsOneWidget);
-      expect(find.text('Try it'), findsOneWidget, reason: 'on Classic only: Apex is the one kept');
+      expect(find.descendant(of: k('theme-family-classic'), matching: find.text('Try it')), findsOneWidget, reason: 'Classic is offered: Apex is the one kept');
+      expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Try it')), findsNothing);
     });
   });
 }
