@@ -24,6 +24,15 @@ import 'trusted_clock.dart';
 /// unit (13 x 10 MB) in `<externalFilesDir>/analytics/`. Sized for ~6+ h
 /// of continuous riding at 1 Hz heartbeat (empirical: ~300 KB/min active)
 /// so a 2 h ride never rotates the start out before `adb pull`.
+///
+/// Flash wear: the timer hands lines to the kernel every [flushInterval]
+/// without a sync, so a crash or a kill loses nothing (the kernel holds
+/// them) and the kernel writes them out in large blocks. A sync on every
+/// write forced a page and its file system records to the eMMC every
+/// second. [flush] (what the code calls before a restart) syncs, and a
+/// [syncCats] event goes to the kernel at once and is synced on the next
+/// tick (once a tick however many come), so a power cut loses at most the
+/// kernel's own writeback delay.
 class AnalyticsLogger {
   AnalyticsLogger({
     this.maxFileBytes = defaultMaxFileBytes,
@@ -42,6 +51,10 @@ class AnalyticsLogger {
   static const ringSize = 500;
   static const maxStringLength = 200;
   static const maxListLength = 20;
+
+  /// Events written at once and synced on the next tick: what a death, a
+  /// restart or a recovery leaves behind is what a log is pulled for.
+  static const syncCats = {'error', 'recovery'};
 
   final int maxFileBytes;
   final int generations;
@@ -66,6 +79,7 @@ class AnalyticsLogger {
   Timer? _timer;
   Future<void> _io = Future.value();
   int _rotations = 0;
+  bool _syncDue = false;
 
   bool get enabled => _enabled;
 
@@ -142,7 +156,13 @@ class AnalyticsLogger {
       ]);
       _carryFrom = null;
       _timer?.cancel();
-      _timer = Timer.periodic(flushInterval, (_) => flush());
+      _timer = Timer.periodic(flushInterval, (_) {
+        // A sync covers the whole file, so one owed waits for the next lines.
+        if (_pending.isEmpty) return;
+        final sync = _syncDue;
+        _syncDue = false;
+        flush(sync: sync);
+      });
       final lost = _lostAtMicros;
       if (lost != null) {
         _lostAtMicros = null;
@@ -215,28 +235,34 @@ class AnalyticsLogger {
       }
       if (_file == null) return;
       _pending.add(jsonEncode(event));
-      if (_pending.length >= flushAt) flush();
+      if (syncCats.contains(cat)) {
+        _syncDue = true;
+        flush(sync: false);
+      } else if (_pending.length >= flushAt) {
+        flush(sync: false);
+      }
     } catch (e) {
       debugPrint('[analytics] log failed: $e');
     }
   }
 
-  /// Writes everything buffered. Returns how many events were handed to
-  /// the file, whether or not the write then succeeded.
-  Future<int> flush() {
+  /// Writes everything buffered, and with [sync] waits for it to reach the
+  /// eMMC. Returns how many events were handed to the file, whether or not
+  /// the write then succeeded.
+  Future<int> flush({bool sync = true}) {
     if (_pending.isEmpty || _file == null) return Future.value(0);
     final chunk = _pending.toList();
     _pending.clear();
-    _io = _io.then((_) => _write(chunk));
+    _io = _io.then((_) => _write(chunk, sync));
     return _io.then((_) => chunk.length);
   }
 
-  Future<void> _write(List<String> lines) async {
+  Future<void> _write(List<String> lines, bool sync) async {
     final file = _file;
     if (file == null) return;
     try {
       final text = '${lines.join('\n')}\n';
-      await file.writeAsString(text, mode: FileMode.append, flush: true).timeout(writeTimeout);
+      await file.writeAsString(text, mode: FileMode.append, flush: sync).timeout(writeTimeout);
       _bytes += utf8.encode(text).length;
       if (_bytes > maxFileBytes) {
         await _rotate();

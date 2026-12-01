@@ -14,8 +14,11 @@ import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 
 class BusLogStatus {
-  const BusLogStatus({this.enabled = false, this.active = false, this.frames = 0, this.changed = 0, this.bursts = 0, this.path});
+  const BusLogStatus({this.enabled = false, this.minutesLeft = 0, this.active = false, this.frames = 0, this.changed = 0, this.bursts = 0, this.path});
   final bool enabled;
+
+  /// Minutes of logging before it turns itself off.
+  final int minutesLeft;
   final bool active;
   final int frames;
   final int changed;
@@ -33,9 +36,11 @@ final busLogProvider = NotifierProvider<BusLogNotifier, BusLogStatus>(BusLogNoti
 
 /// Settings → Developer → "Bus log" (`BusLog`): the whole bus while the
 /// app is in front, for testing on a scooter OpenDash has not been checked
-/// on. On by default ([enabledByDefault]) so every test build is logging
-/// from the first boot; it stays on across restarts, and the switch turns
-/// it off for good once set. While it is on the battery stream reads the
+/// on. Off until the rider turns it on, and then only for [window] of
+/// logging (counted while it runs, across restarts), after which it turns
+/// itself off: it is the most OpenDash writes to the head unit's eMMC (up
+/// to ~20 MB an hour and ~3 MB a burst), and an eMMC wears out by what is
+/// written to it. While it is on the battery stream reads the
 /// whole bus (the dump) instead of the fifteen frames it normally asks for.
 ///
 /// What makes a burst: a command sent (not the ones the app sends on its
@@ -50,9 +55,8 @@ final busLogProvider = NotifierProvider<BusLogNotifier, BusLogStatus>(BusLogNoti
 // TODO(bus-log): still open — whether the dump carries the frames the head unit itself sends (0x6BC): a
 // command's burst shows it if it does.
 class BusLogNotifier extends Notifier<BusLogStatus> {
-  /// Logging is on from the first boot of a build nobody has ridden yet;
-  /// the rider turns it off in Settings once the scooter is understood.
-  static const enabledByDefault = true;
+  /// How long one turn-on logs for.
+  static const window = Duration(hours: 2);
 
   static const statsEvery = Duration(seconds: 60);
   static const refreshEvery = Duration(seconds: 2);
@@ -77,14 +81,22 @@ class BusLogNotifier extends Notifier<BusLogStatus> {
     ref.listen(vehicleProvider.select((v) => v.isCharging), (prev, next) {
       if (prev != null && prev != next) _trigger(next ? 'charge_start' : 'charge_end');
     });
-    final enabled = PrefsService.getBool(PrefsKeys.busLog, enabledByDefault);
+    // The old switch was on by default and stayed on: what it left set is
+    // not the rider's choice now.
+    PrefsService.remove(PrefsKeys.busLog);
+    _minutesLeft = PrefsService.getInt(PrefsKeys.busLogMinutesLeft, 0).clamp(0, window.inMinutes);
+    final enabled = _minutesLeft > 0;
     if (enabled) _start();
     return _status(enabled);
   }
 
+  int _minutesLeft = 0;
+
+  /// On starts a fresh [window]; off ends it.
   void setEnabled(bool on) {
-    PrefsService.setBool(PrefsKeys.busLog, on);
-    logEvent('bus', on ? 'enabled' : 'disabled', {});
+    _minutesLeft = on ? window.inMinutes : 0;
+    PrefsService.setInt(PrefsKeys.busLogMinutesLeft, _minutesLeft);
+    logEvent('bus', on ? 'enabled' : 'disabled', on ? {'minutes': _minutesLeft} : {});
     if (on) {
       _start();
     } else {
@@ -95,10 +107,32 @@ class BusLogNotifier extends Notifier<BusLogStatus> {
 
   BusLogStatus _status(bool enabled) {
     final b = _diag?.busLogStatus.value ?? const CanBusLogStatus();
-    return BusLogStatus(enabled: enabled, active: b.active, frames: b.frames, changed: b.changed, bursts: b.bursts, path: b.path);
+    return BusLogStatus(
+      enabled: enabled,
+      minutesLeft: _minutesLeft,
+      active: b.active,
+      frames: b.frames,
+      changed: b.changed,
+      bursts: b.bursts,
+      path: b.path,
+    );
   }
 
   void _onStatus() => state = _status(state.enabled);
+
+  /// A minute of logging spent; at none left the log turns itself off.
+  void _tick() {
+    if (!_started) return;
+    _minutesLeft = (_minutesLeft - 1).clamp(0, window.inMinutes);
+    PrefsService.setInt(PrefsKeys.busLogMinutesLeft, _minutesLeft);
+    if (_minutesLeft > 0) {
+      state = _status(true);
+      return;
+    }
+    logEvent('bus', 'expired', {'minutes': window.inMinutes});
+    _stop();
+    state = _status(false);
+  }
 
   void _trigger(String reason) {
     if (_started) _diag?.send(CanBusLogTrigger(reason, AnalyticsLogger.instance.monoMicros));
@@ -134,7 +168,10 @@ class BusLogNotifier extends Notifier<BusLogStatus> {
     _statsFrames = 0;
     _statsChanged = 0;
     _statsMicros = AnalyticsLogger.instance.monoMicros;
-    _stats = Timer.periodic(statsEvery, (_) => _emitStats());
+    _stats = Timer.periodic(statsEvery, (_) {
+      _emitStats();
+      _tick();
+    });
     _refresh = Timer.periodic(refreshEvery, (_) => diag.send(CanUpdateWallClock(wallClockOffsetMicros())));
     if (AnalyticsLogger.instance.recent('recovery', 'crash_count_restored').isNotEmpty) _trigger('crash_restart');
   }

@@ -5,6 +5,7 @@ import 'package:grpc/grpc.dart';
 
 import 'analytics_logger.dart';
 import 'head_unit_memory.dart';
+import 'storage_wear.dart';
 import 'uds_dtc.dart';
 import 'wifican_codec.dart';
 
@@ -183,6 +184,42 @@ class RecoveryService {
     } catch (e) {
       debugPrint('[recovery] head_unit_memory failed: $e');
       logEvent('diag', 'head_unit_memory', {'ok': false, 'error': e.toString()});
+      return null;
+    } finally {
+      await client?.shutdown();
+    }
+  }
+
+  /// Read-only: every process's written bytes, twice [window] apart, as
+  /// hourly rates for Diagnostics → Storage; null when the service did
+  /// not answer. Only on the rider's tap.
+  Future<List<ProcessWrites>?> readHeadUnitWrites({Duration window = const Duration(seconds: 30)}) async {
+    RecoveryClient? client;
+    try {
+      client = _clientFactory(host, port);
+      Future<Map<int, (String, int)>> once() async {
+        final r = await client!.execute(HeadUnitWrites.command, const Duration(seconds: 20));
+        if (!r.ok) throw StateError('refused');
+        return HeadUnitWrites.parse(r.message);
+      }
+
+      final a = await once();
+      final start = AnalyticsLogger.instance.monoMicros;
+      await Future<void>.delayed(window);
+      final b = await once();
+      final seconds = (AnalyticsLogger.instance.monoMicros - start) / 1e6;
+      final rates = HeadUnitWrites.rates(a, b, seconds);
+      logEvent('diag', 'head_unit_writes', {
+        'ok': b.isNotEmpty,
+        'processes': b.length,
+        'window_s': seconds.round(),
+        'total_mb_h': rates.fold<int>(0, (s, p) => s + p.bytesPerHour) ~/ 1000000,
+        'top': [for (final p in rates.take(8)) '${HeadUnitWrites.loggable(p.name)}:${p.mbPerHour}'],
+      });
+      return b.isEmpty ? null : rates;
+    } catch (e) {
+      debugPrint('[recovery] head_unit_writes failed: $e');
+      logEvent('diag', 'head_unit_writes', {'ok': false, 'error': e.toString()});
       return null;
     } finally {
       await client?.shutdown();

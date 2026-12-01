@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'analytics_logger.dart';
 import 'memory_stats.dart';
+import 'storage_wear.dart';
 
 /// `app.memory` every [period]: our RSS from `dart:io` and the system's
 /// headroom from `/proc/meminfo` (world-readable, no permission). A HOME
@@ -32,6 +33,7 @@ class AnalyticsHealthSampler {
     this.meminfoPath = '/proc/meminfo',
     this.procSelf = '/proc/self',
     this.mapEvery = 20,
+    this.wearEvery = 1440,
     int Function()? rss,
     int Function()? maxRss,
   })  : _rss = rss ?? (() => ProcessInfo.currentRss),
@@ -45,6 +47,12 @@ class AnalyticsHealthSampler {
 
   /// `app.memory_map` every this many samples (5 min at 15 s); 0 never.
   final int mapEvery;
+
+  /// `storage.wear` (`StorageWear`) at the first sample and every this
+  /// many after (6 h at 15 s); 0 never. A pulled log then says how worn the
+  /// head unit's eMMC is and how fast it is being written.
+  final int wearEvery;
+  int _wearSamples = 0;
   int _samples = 0;
   bool _mapping = false;
   final int Function() _rss;
@@ -90,6 +98,9 @@ class AnalyticsHealthSampler {
       debugPrint('[analytics] memory sample failed: $e');
     }
     if (mapEvery > 0 && _samples++ % mapEvery == 0) unawaited(sampleMap());
+    if (wearEvery > 0 && _wearSamples++ % wearEvery == 0) {
+      unawaited(StorageWear.read().then((w) => logEvent('storage', 'wear', w.toLog()), onError: (_) {}));
+    }
   }
 
   /// `app.memory_map`: `/proc/self/smaps` summed by owner, on a background

@@ -287,14 +287,24 @@ class _BusLogPanel extends ConsumerWidget {
           key: const ValueKey('bus-log-toggle'),
           label: 'Bus log',
           caption: 'Keeps every change on the scooter\'s bus, and the minute around each command, fault, ride and charge, '
-              'in files beside the log, for testing on a scooter OpenDash has not been checked on. They may hold the '
-              'scooter\'s identifiers: share them only with someone you trust.',
+              'in files beside the log, for testing on a scooter OpenDash has not been checked on. It writes up to '
+              '20 MB an hour to the head unit\'s storage, which wears out with writing, so it turns itself off after '
+              '${BusLogNotifier.window.inHours} hours of logging. The files may hold the scooter\'s identifiers: share '
+              'them only with someone you trust.',
           value: b.enabled,
           onChanged: (on) {
             uiTap('bus-log-toggle', {'on': on});
             ref.read(busLogProvider.notifier).setEnabled(on);
           },
         ),
+        if (b.enabled) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Turns itself off in ${b.minutesLeft ~/ 60} h ${b.minutesLeft % 60} min of logging',
+            key: const ValueKey('bus-log-left'),
+            style: DashText.caption(18, color: DashColors.bone),
+          ),
+        ],
         if (b.active) ...[
           const SizedBox(height: 6),
           Text(
