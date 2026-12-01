@@ -58,6 +58,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // On stable the new ones are not listed; on Classic, Apex still is.
       'new-themes' => theme == 'apex' ? null : ['theme-list-top', 'theme-family-classic'],
       'theme-cards' || 'theme-trying' || 'entrance' => null,
+      // 0.5.0-beta.4: the helper's lines lead to nothing on OpenDash's own screens.
+      'helper' || 'recovery' || 'updating' || 'landscape' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
@@ -88,7 +90,7 @@ void main() {
   });
 
   // Each version's own notes, as a rider updating to it sees them.
-  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3'];
+  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4'];
 
   test('every line of every audited version is in the audit, and the newest notes are audited', () {
     expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));
