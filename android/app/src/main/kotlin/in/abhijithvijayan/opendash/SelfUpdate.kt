@@ -101,6 +101,10 @@ object SelfUpdate {
             "url" to release.optString("html_url"),
             "published" to release.optString("published_at"),
             "release" to text,
+            // It has the file and it could not be read (a timeout on the
+            // scooter's network): Dart must not take the list for the whole
+            // truth. Seen 2026-12-01: beta.2 offered while beta.3 was out.
+            "release_failed" to (facts.isNotEmpty() && text == null),
             "apk_url" to apk?.optString("browser_download_url"),
             "apk_size" to apk?.optLong("size"),
         )

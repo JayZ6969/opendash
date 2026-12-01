@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants.dart';
+import '../models/release_notes.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
@@ -582,26 +583,42 @@ class OtaNotifier extends Notifier<OtaData> {
     final status = answer['status'] is int ? answer['status'] as int : 0;
     final answered = status == 200 || status == 304;
     var newer = state.status != OtaStatus.upToDate;
+    String? unread;
     if (status == 200) {
       final list = answer['releases'];
+      final entries = list is List
+          ? [
+              for (final m in list)
+                if (m is Map) {for (final e in m.entries) '${e.key}': e.value},
+            ]
+          : [answer];
       final release = newest(
-        list is List
-            ? [
-                for (final m in list)
-                  if (m is Map)
-                    ?OtaRelease.fromCheck({
-                      for (final e in m.entries) '${e.key}': e.value,
-                    }),
-              ]
-            : [?OtaRelease.fromCheck(answer)],
+        [for (final m in entries) ?OtaRelease.fromCheck(m)],
         beta: beta,
         installed: _installed,
       );
-      newer = release != null;
-      if (answer['etag'] is String) {
-        PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
+      // A release GitHub lists whose facts could not be fetched (a timeout
+      // on the scooter's network) and that is newer than anything read:
+      // the answer is not the whole truth. Nothing older is offered in its
+      // place, and the ETag is not kept, so the next check reads it all
+      // again. Seen 2026-12-01: beta.2 offered while beta.3 was out, and a
+      // "not modified" kept it.
+      for (final m in entries) {
+        if (m['release_failed'] != true || (!beta && m['prerelease'] == true)) continue;
+        final v = '${m['tag']}'.replaceFirst(RegExp('^v'), '');
+        if (compareVersions(v, release?.version ?? appVersion) > 0 && (unread == null || compareVersions(v, unread) > 0)) unread = v;
       }
-      if (newer) {
+      if (unread != null) {
+        logEvent('selfupdate', 'incomplete', {'unread': unread, 'beta': beta});
+      } else {
+        newer = release != null;
+        if (answer['etag'] is String) {
+          PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
+        }
+      }
+      if (unread != null) {
+        // Leave what was offered before as it was.
+      } else if (release != null) {
         PrefsService.setString(
           PrefsKeys.updateFound,
           jsonEncode(release.toJson()),
@@ -641,13 +658,20 @@ class OtaNotifier extends Notifier<OtaData> {
       unreachable: !answered,
     );
     if (!auto) {
+      // A release the rider skipped is not announced again: a "not
+      // modified" after a skip used to say it was available.
+      final skippedOnly = state.status == OtaStatus.available && !state.offered;
       _toast(
         !answered
             ? 'Could not reach GitHub'
-            : newer
+            : unread != null
+            ? 'Could not read OpenDash $unread from GitHub. Try again in a minute.'
+            : state.offered
             ? 'OpenDash ${state.versionName} is available'
+            : skippedOnly
+            ? 'Nothing newer than OpenDash ${state.versionName}, which you skipped'
             : 'OpenDash is up to date',
-        warning: !answered,
+        warning: !answered || unread != null,
       );
     }
   }
