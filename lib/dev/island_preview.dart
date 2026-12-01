@@ -203,8 +203,8 @@ class _IslandPainter extends CustomPainter {
     canvas.drawRRect(
       rr.shift(const Offset(0, 4)),
       Paint()
-        ..color = light ? const Color(0x380A0F19) : const Color(0x4D000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+        ..color = light ? const Color(0x6E0A0F19) : const Color(0x96000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
     );
     canvas.drawRRect(
       rr,
@@ -213,8 +213,8 @@ class _IslandPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: light
-              ? const [Color(0xE6FFFFFF), Color(0xDBEEF1F5)]
-              : const [Color(0xD61E232C), Color(0xE00C0F14)],
+              ? const [Color(0xFAFFFFFF), Color(0xF6EEF1F5)]
+              : const [Color(0xF61E232C), Color(0xFA0C0F14)],
         ).createShader(rect),
     );
     canvas.drawRRect(
@@ -222,7 +222,7 @@ class _IslandPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = light ? const Color(0x241A1D23) : const Color(0x73000000),
+        ..color = light ? const Color(0x501A1D23) : const Color(0x38FFFFFF),
     );
     canvas.drawRRect(
       rr.deflate(1.25),
@@ -281,10 +281,10 @@ class _IslandPainter extends CustomPainter {
     x += 17;
     x += _text(canvas, m['speed'] as String? ?? '', x, mid + 18, 50, 600, bone, width: 125) + 7;
     final unit = m['unit'] as String? ?? '';
-    var unitWidth = unit.isEmpty ? 0.0 : _text(canvas, unit, x, mid + 18, 17, 400, ash);
+    var unitWidth = unit.isEmpty ? 0.0 : _text(canvas, unit, x, mid + 20, 20, 400, ash);
     final mode = m['mode'] as String? ?? '';
     if (mode.isNotEmpty) {
-      final w = _text(canvas, mode, x, mid - 3, 13, 600, _c('accent'));
+      final w = _text(canvas, mode, x, mid - 4, 20, 600, _c('accent'));
       if (w > unitWidth) unitWidth = w;
     }
     x += unitWidth;
@@ -308,7 +308,7 @@ class _IslandPainter extends CustomPainter {
       );
       x += 43;
       x += _text(canvas, '$soc', x, mid + 11, 30, 600, bone, width: 125) + 3;
-      x += _text(canvas, '%', x, mid + 11, 17, 400, ash) + 14;
+      x += _text(canvas, '%', x, mid + 11, 20, 400, ash) + 14;
     }
 
     var right = w - 62;
@@ -338,8 +338,8 @@ class _IslandPainter extends CustomPainter {
     }
     final note = m['note'] as String? ?? '';
     final strong = _b('noteStrong');
-    if (note.isNotEmpty && IslandLayout.measure(note, strong ? 20 : 17, strong ? 600 : 400) <= right - x - 6) {
-      _text(canvas, note, x, mid + 7, strong ? 20 : 17, strong ? 600 : 400, _c('noteColor'));
+    if (note.isNotEmpty && IslandLayout.measure(note, 20, strong ? 600 : 400) <= right - x - 6) {
+      _text(canvas, note, x, mid + 7, 20, strong ? 600 : 400, _c('noteColor'));
     }
   }
 
@@ -350,19 +350,19 @@ class _IslandPainter extends CustomPainter {
     final text = sub['text'] as String? ?? '';
     final bar = (sub['bar'] as num?)?.toDouble();
     if (bar == null) {
-      _text(canvas, text, from, mid + 6.5, 19, 600, bone, maxWidth: end - from);
+      _text(canvas, text, from, mid + 6.5, 20, 600, bone, maxWidth: end - from);
       return;
     }
-    final left = from + _text(canvas, text, from, mid + 6.5, 19, 600, bone) + 18;
+    final left = from + _text(canvas, text, from, mid + 6.5, 20, 600, bone) + 18;
     final percent = '${(bar * 100).toInt()}%';
-    final pw = IslandLayout.measure(percent, 19, 600, width: 125);
+    final pw = IslandLayout.measure(percent, 20, 600, width: 125);
     final right = end - pw - 14;
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(left, mid - 3, right, mid + 3), const Radius.circular(3)), Paint()..color = hair);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTRB(left, mid - 3, left + (right - left) * bar.clamp(0, 1), mid + 3), const Radius.circular(3)),
       Paint()..color = bone,
     );
-    _text(canvas, percent, end - pw, mid + 6.5, 19, 600, bone, width: 125);
+    _text(canvas, percent, end - pw, mid + 6.5, 20, 600, bone, width: 125);
   }
 
   void _attention(Canvas canvas, Map att, Size size, Color bone, Color ash, Color hair) {
@@ -376,17 +376,18 @@ class _IslandPainter extends CustomPainter {
           primary ? (_b('light') ? const Color(0xFFFFFFFF) : const Color(0xFF0B0D11)) : bone);
     }
     final p = att['priority'];
-    canvas.drawCircle(Offset(52, mid), 26, Paint()..color = p == 'critical' ? _c('critical') : p == 'warning' ? _c('warning') : ash);
+    final disc = p == 'critical' ? _c('critical') : p == 'warning' ? _c('warning') : ash;
+    canvas.drawCircle(Offset(52, mid), 26, Paint()..color = disc);
     final badge = att['badge'] as String? ?? '';
     if (badge.isNotEmpty) {
       _text(canvas, badge, 52 - IslandLayout.measure(badge, 30, 600, width: 125) / 2, mid + 11, 30, 600,
-          p == 'critical' ? const Color(0xFFFFFFFF) : const Color(0xFF14161A),
+          disc.computeLuminance() < 0.3 ? const Color(0xFFFFFFFF) : const Color(0xFF14161A),
           width: 125);
     }
     final room = (layout.textRight == 0 ? size.width - 20 : layout.textRight) - 96;
     final body = att['body'] as String? ?? '';
     _text(canvas, att['title'] as String? ?? '', 96, body.isEmpty ? mid + 10 : mid - 2, 28, 600, bone, maxWidth: room);
-    if (body.isNotEmpty) _text(canvas, body, 96, mid + 24, 19, 400, ash, maxWidth: room);
+    if (body.isNotEmpty) _text(canvas, body, 96, mid + 24, 20, 400, ash, maxWidth: room);
   }
 
   void _expanded(Canvas canvas, Color bone, Color hair) {
@@ -406,7 +407,7 @@ class _IslandPainter extends CustomPainter {
           _boot(canvas, rect.center.dx, rect.top + 38, ink);
       }
       final label = c['label'] as String? ?? '';
-      _text(canvas, label, rect.center.dx - IslandLayout.measure(label, 18, 600) / 2, rect.top + 84, 18, 600, ink);
+      _text(canvas, label, rect.center.dx - IslandLayout.measure(label, 20, 600) / 2, rect.top + 84, 20, 600, ink);
     }
     final back = layout.back;
     if (back != null) {
