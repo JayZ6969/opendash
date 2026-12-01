@@ -72,6 +72,21 @@ class PulseArt extends MotionArt {
   @override
   bool get ambient => true;
 
+  // The speed's digits keep a clear field, as the mode badge does: no dots
+  // within 16 px of the hero, fading in over the next 24 px.
+  static final _hero = MotionLayout.hero.inflate(16);
+  static const _heroR = 24.0, _heroFadeLen = 24.0;
+
+  /// 0 inside the hero's field, 1 from [_heroFadeLen] outside it: the
+  /// distance to a rounded rect.
+  static double _heroFade(Offset o) {
+    final hw = _hero.width / 2 - _heroR, hh = _hero.height / 2 - _heroR;
+    final dx = math.max((o.dx - _hero.center.dx).abs() - hw, 0.0);
+    final dy = math.max((o.dy - _hero.center.dy).abs() - hh, 0.0);
+    final d = math.sqrt(dx * dx + dy * dy) - _heroR;
+    return clampD(d / _heroFadeLen, 0, 1);
+  }
+
   /// A warm light behind the speed, between the mode badge and the
   /// figures, so neither has the glow under it.
   @override
@@ -103,7 +118,9 @@ class PulseArt extends MotionArt {
       _ring[k] += dt * rot * (k.isOdd ? 1 : -1) * (1 + n * 1.5) * turn;
     }
     final b = burst, swing = .45 * ambientAmp;
-    _lit.color = withA(dot, .95);
+    // On the move the disc reads at about half its parked strength: the
+    // number, not the art, is the loudest thing on screen.
+    final gain = lerpD(1, .5, calm);
     for (final d in _dots) {
       final on = clampD(t * 10 - d.k, 0, 1);
       if (on <= 0) continue;
@@ -112,9 +129,13 @@ class PulseArt extends MotionArt {
       final r = d.r + b * (30 + d.k * 10) * (.5 + d.q);
       final sz = d.s * (.6 + .55 * w * (.35 + n)) * on;
       final rel = ((ang - a0) % (math.pi * 2) + math.pi * 2) % (math.pi * 2);
+      final at = Offset(ctr.dx + math.cos(ang) * r, ctr.dy + math.sin(ang) * r);
+      final clear = _heroFade(at);
+      if (clear <= 0) continue;
       final lit = rel <= sw;
-      if (!lit) _off.color = withA(dot, .16 + .08 * w);
-      c.drawCircle(Offset(ctr.dx + math.cos(ang) * r, ctr.dy + math.sin(ang) * r), math.max(.3, sz), lit ? _lit : _off);
+      final paint = lit ? _lit : _off;
+      paint.color = withA(dot, (lit ? .95 : .16 + .08 * w) * gain * clear);
+      c.drawCircle(at, math.max(.3, sz), paint);
     }
 
     if (change < changeSpan) {

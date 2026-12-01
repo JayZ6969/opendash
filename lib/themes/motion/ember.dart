@@ -44,7 +44,12 @@ class EmberTheme extends MotionTheme {
 class EmberArt extends MotionArt {
   double _road = 0, _hills = 0;
 
-  static const _w = 940.0, _h = 248.0;
+  // Between the battery and the range (x 96..376, 904..1184), 24 px clear
+  // of each with the ticks: the rim plus 11 px gap and 14 px tick reaches
+  // x 400..880. Tall enough to frame the speed's three digits, and its top
+  // under the mode badge's clear field so the rim is never notched.
+  static const _w = 430.0, _h = 216.0;
+  static const _ctr = Offset(640, 392);
   static const _ticks = 180;
 
   @override
@@ -79,7 +84,7 @@ class EmberArt extends MotionArt {
 
   @override
   void paint(Canvas c, ArtInput a, double dt) {
-    final p = a.palette, n = speed, ctr = MotionLayout.center + const Offset(0, 40);
+    final p = a.palette, n = speed, ctr = _ctr;
     final dir = a.reverse ? -1.0 : 1.0;
     _road += dt * (.2 + n * 3.2) * ambientRate * dir;
     _hills += dt * (.01 + n * .12) * ambientRate * dir;
@@ -100,7 +105,7 @@ class EmberArt extends MotionArt {
       c.drawRect(Rect.fromLTRB(0, top, 1280, horizon), Paint()..shader = linearV(top, horizon, [withA(accent, 0), withA(accent, skyA)]));
     }
     // The sun on the horizon.
-    glowSpot(c, Offset(ctr.dx, horizon), 150, tint, a.light ? .25 : .4);
+    glowSpot(c, Offset(ctr.dx, horizon), 120, tint, a.light ? .25 : .4);
     // Hills, two ranges drifting at their own pace.
     for (final (depth, alpha) in [(0.5, a.light ? .10 : .22), (1.0, a.light ? .16 : .38)]) {
       final hills = Path()..moveTo(0, horizon);
@@ -120,8 +125,8 @@ class EmberArt extends MotionArt {
     final edgeP = Paint()
       ..strokeWidth = 1.4
       ..color = withA(tint, .45);
-    c.drawLine(vp, Offset(ctr.dx - 300, bottom), edgeP);
-    c.drawLine(vp, Offset(ctr.dx + 300, bottom), edgeP);
+    c.drawLine(vp, Offset(ctr.dx - 130, bottom), edgeP);
+    c.drawLine(vp, Offset(ctr.dx + 130, bottom), edgeP);
     final dash = Paint()..color = withA(p.isLight ? p.bone : const Color(0xFFFFFFFF), lerpD(.5, .3, calm));
     for (var i = 0; i < 6; i++) {
       final z = ((i + _road) % 6) / 6;
