@@ -240,7 +240,16 @@ Future<void> _startAnalytics() async {
   } catch (e) {
     debugPrint('[analytics] platform lookup failed: $e');
   }
-  await logger.init(enabled: PrefsService.getBool(PrefsKeys.analyticsEnabled, true), directory: dir);
+  await logger.init(
+    enabled: PrefsService.getBool(PrefsKeys.analyticsEnabled, true),
+    directory: dir,
+    lookup: !kIsWeb && Platform.isAndroid
+        ? () {
+            final path = defaultPlatformService().externalFilesDir();
+            return path == null ? null : Directory(path);
+          }
+        : null,
+  );
   if (dir == null) debugPrint('[analytics] no external dir; events stay in memory');
   installAnalyticsBridge();
   logger.log('app', 'start', {

@@ -682,9 +682,9 @@ class _BarPainter extends CustomPainter {
 
 /// One range figure and one caption. Which figure it is (the scooter's own
 /// or the one learned from past rides) is not the rider's problem at a
-/// glance; a tap shows the scooter's estimate and how much the learned one
-/// rests on, for [peekFor].
-class _RangeDisplay extends ConsumerStatefulWidget {
+/// glance; a tap shows the scooter's estimate in its place, at its size
+/// (`RangePeek`, as on every theme).
+class _RangeDisplay extends ConsumerWidget {
   const _RangeDisplay({
     required this.range,
     this.staleKm,
@@ -698,130 +698,74 @@ class _RangeDisplay extends ConsumerStatefulWidget {
   final bool useMiles;
   final DashTheme theme;
 
-  static const peekFor = Duration(seconds: 4);
-
   @override
-  ConsumerState<_RangeDisplay> createState() => _RangeDisplayState();
-}
-
-class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
-  Timer? _peek;
-
-  @override
-  void dispose() {
-    _peek?.cancel();
-    super.dispose();
-  }
-
-  void _tap() {
-    if (widget.range.kind != RangeKind.trueRange) return;
-    uiTap('range-peek');
-    _peek?.cancel();
-    setState(
-      () => _peek = Timer(
-        _RangeDisplay.peekFor,
-        () => setState(() => _peek = null),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final range = widget.range;
-    final theme = widget.theme;
-    final useMiles = widget.useMiles;
-    final stale = range.km == null ? widget.staleKm : null;
-    final km = range.shownKm;
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The scooter's figure in the learned one's place, at its size: drawn
+    // smaller in the same box it was unreadable, and under the caption it
+    // ran into the page dots (owner, 2026-12-01).
+    final peeking = ref.watch(rangePeekProvider) && range.kind == RangeKind.trueRange;
+    final stockKm = ref.watch(trueRangeProvider.select((t) => t.stockRangeKm));
+    final stale = range.km == null ? staleKm : null;
+    final km = peeking ? stockKm : range.shownKm;
     final limp = range.kind == RangeKind.limp;
     final valueStyle = DashText.value(
       52,
       // Critical, as the limp mode alert and the lock screen.
       color: limp
           ? theme.critical
-          : range.approx || stale != null
+          : !peeking && (range.approx || stale != null)
           ? theme.ash
           : theme.bone,
     );
-    final peeking = _peek != null && range.kind == RangeKind.trueRange;
-    final learned = ref.watch(trueRangeProvider);
 
     return GestureDetector(
       key: const ValueKey('range'),
       behavior: HitTestBehavior.opaque,
-      onTap: _tap,
-      // The peek takes the figure's place, at its size, for [peekFor]: drawn
-      // under the caption it ran into the page dots (owner, 2026-12-01).
-      child: Stack(
-        alignment: Alignment.center,
+      onTap: ref.read(rangePeekProvider.notifier).tap,
+      child: Column(
         children: [
-          Visibility(
-            visible: !peeking,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: Column(
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    if (km == null && stale != null)
-                      Text(
-                        '${toDisplayDistance(stale, useMiles)}',
-                        key: const ValueKey('range-stale'),
-                        style: valueStyle,
-                      )
-                    else if (km == null)
-                      Text(
-                        '—',
-                        key: const ValueKey('range-unknown'),
-                        style: valueStyle,
-                      )
-                    else
-                      AnimatedValue(
-                        key: ValueKey(limp ? 'range-limp' : 'range-value'),
-                        value: toDisplayDistance(km, useMiles).toDouble(),
-                        style: valueStyle,
-                      ),
-                    const SizedBox(width: 8),
-                    Text(
-                      distanceUnit(useMiles),
-                      style: DashText.caption(24, color: theme.ash),
-                    ),
-                  ],
-                ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              if (km == null && stale != null)
                 Text(
-                  limp ? 'limp range' : 'range',
-                  key: const ValueKey('range-caption'),
-                  style: DashText.caption(
-                    18,
-                    color: limp ? theme.critical : theme.ash,
-                  ),
+                  '${toDisplayDistance(stale, useMiles)}',
+                  key: const ValueKey('range-stale'),
+                  style: valueStyle,
+                )
+              else if (km == null)
+                Text(
+                  '—',
+                  key: const ValueKey('range-unknown'),
+                  style: valueStyle,
+                )
+              else
+                AnimatedValue(
+                  key: ValueKey(limp ? 'range-limp' : 'range-value'),
+                  value: toDisplayDistance(km, useMiles).toDouble(),
+                  style: valueStyle,
                 ),
-              ],
+              const SizedBox(width: 8),
+              Text(
+                distanceUnit(useMiles),
+                style: DashText.caption(24, color: theme.ash),
+              ),
+            ],
+          ),
+          Text(
+            limp
+                ? 'limp range'
+                : peeking
+                ? 'by scooter'
+                : 'range',
+            key: ValueKey(peeking ? 'range-peek' : 'range-caption'),
+            style: DashText.caption(
+              18,
+              color: limp ? theme.critical : theme.ash,
             ),
           ),
-          if (peeking)
-            Positioned.fill(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Scooter estimates ${toDisplayDistance(learned.stockRangeKm, useMiles)} ${distanceUnit(useMiles)}',
-                      key: const ValueKey('range-peek'),
-                      style: DashText.caption(18, color: theme.bone),
-                    ),
-                    Text(
-                      'Learned from ${learned.ridesUsed} ${learned.ridesUsed == 1 ? 'ride' : 'rides'}',
-                      style: DashText.caption(18, color: theme.ash),
-                    ),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
     );

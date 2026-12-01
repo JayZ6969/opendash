@@ -1170,10 +1170,20 @@ class VehicleData {
   /// number. True in the mock, where the dev slider is the sensor.
   final bool ambientUsable;
 
+  /// Whether any scooter's light reading is acted on. Off since 2026-12-01:
+  /// no scooter seen so far has a light sensor behind the value, and
+  /// `AmbientHealth` passed two of them. The owner's Gen 1 (4.6.14) echoes
+  /// the screen brightness, and the profile's 91 replayed at unlock read as
+  /// a second level, so auto brightness went to 99 at 22:00. A Gen 3
+  /// (7.1.30) reads 90 at noon and at 03:00. The readings are still watched
+  /// and logged (`sensor.ambient_health`, heartbeat `ambient`) so it can be
+  /// switched on again per scooter once a real sensor is seen.
+  static bool actOnAmbient = false;
+
   /// The light reading when there is one worth acting on, otherwise null
   /// and the caller falls back to the time of day.
   int? get ambientReading =>
-      ambientKnown && ambientUsable ? ambientBrightness : null;
+      actOnAmbient && ambientKnown && ambientUsable ? ambientBrightness : null;
   final bool serviceIndicator;
 
   /// TODO(service-indicator): HVDP does not read bit 43 of 0x353, so the decoded

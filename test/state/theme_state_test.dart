@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -35,7 +36,14 @@ void main() {
     test('JSON carries the mode and reads the legacy enabled flag', () {
       expect(const AutoDarkMode(mode: AutoThemeMode.ambientSensor).toJson()['mode'], 'ambientSensor');
       expect(AutoDarkMode.fromJsonObject({'enabled': true, 'darkAfter': '18:30', 'lightAfter': '06:30'}).mode, AutoThemeMode.timeBased);
+      // While no light reading is acted on, a saved sensor choice reads as
+      // the schedule it falls back to, and is not offered.
+      expect(AutoDarkMode.fromJsonObject({'mode': 'ambientSensor', 'darkAfter': '18:30', 'lightAfter': '06:30'}).mode, AutoThemeMode.timeBased);
+      expect(AutoThemeMode.offered, [AutoThemeMode.off, AutoThemeMode.timeBased]);
+      VehicleData.actOnAmbient = true;
+      addTearDown(() => VehicleData.actOnAmbient = false);
       expect(AutoDarkMode.fromJsonObject({'mode': 'ambientSensor', 'darkAfter': '18:30', 'lightAfter': '06:30'}).mode, AutoThemeMode.ambientSensor);
+      expect(AutoThemeMode.offered, AutoThemeMode.values);
       expect(AutoDarkMode.fromJsonObject({'mode': 'sideways', 'darkAfter': '18:30', 'lightAfter': '06:30'}).mode, AutoThemeMode.off);
     });
   });
@@ -43,6 +51,10 @@ void main() {
   group('ambient sensor auto theme', () {
     late ProviderContainer c;
     late AutoThemeScheduler s;
+
+    // The sensor path, kept for a scooter with a real sensor.
+    setUp(() => VehicleData.actOnAmbient = true);
+    tearDown(() => VehicleData.actOnAmbient = false);
 
     setUp(() {
       // Pin the clock so time-based evaluation is deterministic

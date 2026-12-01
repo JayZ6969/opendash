@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -172,6 +173,39 @@ void main() {
       expect(brightness(), 100);
     });
 
+    // Unlocking again with the profile's level unchanged, the scooter
+    // said nothing and put 91 back on the screen: auto brightness thought
+    // it was at 19 for a whole night ride (owner, 2026-12-01).
+    test('is answered at every unlock, same level or not, and again a moment later', () {
+      fakeAsync((async) {
+        final sent = <int>[];
+        c.dispose();
+        c = ProviderContainer(overrides: [vehicleProvider.overrideWith(() => _Sends(sent))]);
+        AutoBrightness.clock = () => _at(22);
+        c.listen(toastProvider, (_, _) {});
+        c.read(autoBrightnessProvider);
+        final v = c.read(vehicleProvider.notifier);
+        v.setAmbientUsable(false);
+        v.setLocked(false);
+        c.read(ridingSettingsProvider.notifier).forceFeature(RidingFeature.autoBrightness, true);
+        async.flushMicrotasks();
+        expect(brightness(), 30);
+        v.setLocked(true);
+        async.elapse(const Duration(minutes: 5));
+        sent.clear();
+        v.setLocked(false);
+        expect(sent, [30], reason: 'the level is already 30 here, and is sent anyway');
+        async.elapse(AutoBrightness.unlockResend);
+        expect(sent, [30, 30], reason: 'in case the replay lands after the first');
+        v.setLocked(true);
+        v.setLocked(false);
+        v.setLocked(true);
+        sent.clear();
+        async.elapse(AutoBrightness.unlockResend);
+        expect(sent, isEmpty, reason: 'nothing to a locked scooter');
+      });
+    });
+
     test('stands with auto off', () {
       start(now: _at(0, 34));
       c.read(ridingSettingsProvider.notifier).forceFeature(RidingFeature.autoBrightness, false);
@@ -220,4 +254,12 @@ void main() {
       expect(c.read(autoBrightnessProvider).boost, isNull);
     });
   });
+}
+
+class _Sends extends VehicleNotifier {
+  _Sends(this.sent);
+  final List<int> sent;
+
+  @override
+  void setBrightness(int level, {bool persist = true}) => sent.add(level);
 }

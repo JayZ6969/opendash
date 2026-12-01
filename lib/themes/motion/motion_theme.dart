@@ -330,7 +330,7 @@ class _Range extends StatelessWidget {
       key: const ValueKey('motion-range'),
       value: r.value == null ? '--' : '${r.approx ? '~' : ''}${r.value}',
       unit: r.unit,
-      caption: r.limp ? 'LIMP RANGE' : 'RANGE',
+      caption: r.limp ? 'LIMP RANGE' : r.word,
       color: r.limp ? p.warning : (r.seen ? p.bone : p.ash),
       p: p,
       alignEnd: true,

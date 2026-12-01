@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
+import '../models/vehicle_data.dart';
 import '../services/prefs_service.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
@@ -244,6 +245,11 @@ enum AutoThemeMode {
 
   const AutoThemeMode(this.label);
   final String label;
+
+  /// The choices Settings offers: the sensor only while a light reading is
+  /// acted on (`VehicleData.actOnAmbient`).
+  static List<AutoThemeMode> get offered =>
+      [for (final m in values) if (m != ambientSensor || VehicleData.actOnAmbient) m];
 }
 
 class AutoDarkMode {
@@ -312,7 +318,10 @@ class AutoDarkMode {
     final modeName = json['mode'];
     final mode = AutoThemeMode.values.cast<AutoThemeMode?>().firstWhere((m) => m!.name == modeName, orElse: () => null) ??
         (json['enabled'] == true ? AutoThemeMode.timeBased : AutoThemeMode.off);
-    return AutoDarkMode(mode: mode, darkAfter: dark, lightAfter: light);
+    // While no light reading is acted on (`VehicleData.actOnAmbient`) the
+    // sensor choice is the schedule, and says so.
+    final shown = mode == AutoThemeMode.ambientSensor && !VehicleData.actOnAmbient ? AutoThemeMode.timeBased : mode;
+    return AutoDarkMode(mode: shown, darkAfter: dark, lightAfter: light);
   }
 }
 

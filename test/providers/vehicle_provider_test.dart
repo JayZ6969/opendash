@@ -1845,6 +1845,8 @@ void main() {
 
   test('CAN ambient drives auto brightness on the device', () {
     // On a scooter whose sensor has shown itself to work.
+    VehicleData.actOnAmbient = true;
+    addTearDown(() => VehicleData.actOnAmbient = false);
     AidlVehicleNotifier.debugAmbientHealth = AmbientHealth.proven;
     addTearDown(() => AidlVehicleNotifier.debugAmbientHealth = null);
     final h = _Harness();

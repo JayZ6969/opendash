@@ -108,7 +108,7 @@ class DisplaySection extends ConsumerWidget {
         const SectionHeader('Auto theme'),
         ChipRow<AutoThemeMode>(
           key: const ValueKey('auto-theme-mode'),
-          options: AutoThemeMode.values,
+          options: AutoThemeMode.offered,
           value: auto.mode,
           label: (m) => m.label,
           onSelected: ref.read(autoDarkModeProvider.notifier).setMode,

@@ -44,6 +44,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind
 import '../../widgets/overlays/nav_bar.dart' show TurnIcon, turnKindFor;
 import '../../models/app_catalog.dart';
 import '../../state/range_readout.dart';
+import '../../state/battery_health_state.dart' show trueRangeProvider;
 import '../../state/settings_state.dart';
 import '../../state/toast_state.dart';
 import '../../theme/typography.dart';
@@ -99,7 +100,14 @@ class CoreKit implements ClusterKit {
   @override
   Widget battery(Widget Function(BuildContext, BatteryView) builder) => _read('battery', batteryViewProvider, builder);
   @override
-  Widget range(Widget Function(BuildContext, RangeView) builder) => _read('range', rangeViewProvider, builder);
+  Widget range(Widget Function(BuildContext, RangeView) builder) => Consumer(
+        builder: (context, ref, child) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: ref.read(rangePeekProvider.notifier).tap,
+          child: child,
+        ),
+        child: _read('range', rangeViewProvider, builder),
+      );
   @override
   Widget clock(Widget Function(BuildContext, String) builder) =>
       ClockGestures(child: _read('clock', vehicleProvider.select((v) => v.time), builder));
@@ -269,6 +277,15 @@ final batteryViewProvider = Provider<BatteryView>((ref) {
 final rangeViewProvider = Provider<RangeView>((ref) {
   final r = ref.watch(rangeReadoutProvider);
   final useMiles = ref.watch(useMilesProvider);
+  if (ref.watch(rangePeekProvider) && r.kind == RangeKind.trueRange) {
+    return RangeView(
+      value: toDisplayDistance(ref.watch(trueRangeProvider.select((t) => t.stockRangeKm)), useMiles),
+      unit: distanceUnit(useMiles).toUpperCase(),
+      approx: false,
+      limp: false,
+      peek: true,
+    );
+  }
   final km = r.shownKm ?? ref.watch(staleRangeProvider);
   return RangeView(
     value: km == null ? null : toDisplayDistance(km, useMiles),

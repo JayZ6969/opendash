@@ -105,7 +105,7 @@ class CockpitChargingFace extends StatelessWidget {
                   Text(r.value == null ? '—' : '${r.value}',
                       key: const ValueKey('cockpit-charge-range'), style: CockpitType.style(36, levelColor(r.level, p, r.approx || r.seen ? p.ash : p.bone))),
                   const SizedBox(width: 8),
-                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}'.toUpperCase(), style: CockpitType.style(22, levelColor(r.level, p, p.ash), spacing: 1.2)),
+                  Text('${r.unit} ${r.word}'.toUpperCase(), style: CockpitType.style(22, levelColor(r.level, p, p.ash), spacing: 1.2)),
                 ],
               )),
           ),
