@@ -17,14 +17,16 @@ final hotspotProvider = NotifierProvider<HotspotNotifier, bool>(HotspotNotifier.
 /// scooter's hotspot, a long press opens Android's hotspot page.
 ///
 /// Android has no public call for the switch (`Hotspot.kt`). It needs
-/// "Modify system settings" (`Access.hotspot`), which is asked for once and
-/// then the switch goes ahead; where Android refuses anyway, its own page,
+/// "Modify system settings" (`Access.hotspot`), asked for at each tap until
+/// it is on, and then the switch goes ahead; where Android refuses anyway, its own page,
 /// which has the switch, opens instead.
 class HotspotNotifier extends Notifier<bool> {
   @override
   bool build() => false;
 
-  Future<void> toggle(String from) async {
+  /// [retry]: the switch after the access was just granted. Refused for
+  /// the access again then, it is not asked a second time: Android's page.
+  Future<void> toggle(String from, {bool retry = false}) async {
     if (state) return;
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'hotspot', 'Stop to switch the hotspot')) return;
     final on = !ref.read(vehicleProvider).hotspotOn;
@@ -37,13 +39,16 @@ class HotspotNotifier extends Notifier<bool> {
       if (ref.mounted) state = false;
     }
     if (!ref.mounted) return;
-    logEvent('hotspot', 'toggle', {'on': on, 'from': from, 'result': result.name});
+    logEvent('hotspot', 'toggle', {'on': on, 'from': from, 'result': result.name, 'retry': retry});
     switch (result) {
       case HotspotSwitch.ok:
         // Off the scooter nothing broadcasts the change.
         if (platform is MockPlatformService) ref.read(vehicleProvider.notifier).setHotspot(on);
         ref.read(toastProvider.notifier).show(on ? 'Turning hotspot on' : 'Hotspot off');
+      case HotspotSwitch.noAccess when retry:
+        openPage();
       case HotspotSwitch.noAccess:
+        // Asked every time until it is on: "Not now" decides only this tap.
         await ref.read(accessProvider.notifier).ask(
           title: 'Switch the hotspot from here',
           accesses: const [Access.hotspot],
@@ -52,7 +57,7 @@ class HotspotNotifier extends Notifier<bool> {
           scope: 'hotspot',
           then: () {
             // Granted: switch, once. Still refused: Android's page.
-            if (ref.read(accessProvider).has(Access.hotspot)) toggle(from);
+            if (ref.read(accessProvider).has(Access.hotspot)) toggle(from, retry: true);
           },
         );
       case HotspotSwitch.failed:

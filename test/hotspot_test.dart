@@ -74,6 +74,36 @@ void main() {
     expect(hotspot(), isTrue);
   });
 
+  testWidgets('"Not now" decides only that tap: the next one asks again', (tester) async {
+    await pumpApp(tester);
+    platform.writeSettings = false;
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(k('status-hotspot'));
+      await settle(tester);
+      expect(container.read(accessProvider).request?.accesses, [Access.hotspot]);
+      container.read(accessProvider.notifier).done();
+      await settle(tester);
+    }
+    expect(hotspot(), isFalse);
+    expect(platform.systemPages, isEmpty);
+  });
+
+  testWidgets('granted and still refused for it: the page, not the prompt again', (tester) async {
+    await pumpApp(tester);
+    platform.writeSettings = false;
+    await tester.tap(k('status-hotspot'));
+    await settle(tester);
+    // The grant is reported, yet the switch still says no access.
+    platform.writeSettings = true;
+    platform.hotspotResult = HotspotSwitch.noAccess;
+    container.read(accessProvider.notifier).done();
+    await settle(tester);
+    await container.read(hotspotProvider.notifier).toggle('test', retry: true);
+    await settle(tester);
+    expect(container.read(accessProvider).request, isNull);
+    expect(container.read(passcodeGateProvider).open, isTrue);
+  });
+
   testWidgets("refused by Android: its hotspot page, behind the passcode", (tester) async {
     await pumpApp(tester);
     platform.hotspotResult = HotspotSwitch.failed;
