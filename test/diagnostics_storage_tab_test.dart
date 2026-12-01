@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,5 +99,39 @@ void main() {
     final tab = tester.getRect(k('diag-tab-storage'));
     final service = tester.getRect(k('diag-service-mode'));
     expect(tab.right, lessThan(service.left - 48));
+  });
+
+  testWidgets('with the real typeface every label is shown whole and the values stand in one column', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    StorageTab.readWriters = () async => const [
+          ProcessWrites('com.olaelectric.dataaggregator', 500000000),
+          ProcessWrites('/vendor/bin/hw/android.hardware.health@2.1-service', 40000000),
+        ];
+    await openStorage(tester);
+    await tester.tap(k('diag-storage-read'));
+    await settle(tester);
+    const labels = [
+      'Written since the head unit started',
+      'Of which OpenDash, since it started',
+      'com.olaelectric.dataaggregator',
+      '/vendor/bin/hw/android.hardware.health@2.1-service',
+    ];
+    for (final label in labels) {
+      final p = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(p.maxLines, isNull, reason: label);
+      expect(p.didExceedMaxLines, isFalse, reason: label);
+      expect(p.overflow, TextOverflow.clip, reason: label);
+    }
+    // The longest fixed label keeps to one line.
+    expect(tester.getSize(find.text('Written since the head unit started')).height, lessThan(30));
+    final lefts = {
+      for (final v in ['GX6BAB · made 01/2023', '148.1 GB in 46 h · 77.0 GB a day', '99 MB', '500 MB', '40 MB'])
+        tester.getTopLeft(find.text(v)).dx,
+    };
+    expect(lefts, hasLength(1));
+    for (final label in labels) {
+      expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(lefts.single), reason: label);
+    }
   });
 }

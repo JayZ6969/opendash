@@ -203,29 +203,50 @@ extension on String {
 }
 
 /// A label, a value and, when it means something, a green / red dot.
+/// The label column is one width on every Diagnostics page, so the values
+/// stand in one column; a label longer than it wraps, never cut short.
 class DiagLine extends StatelessWidget {
   const DiagLine(this.label, this.value, {super.key, required this.ok});
   final String label;
   final String value;
   final bool? ok;
 
+  /// Holds the longest fixed label ("Written since the head unit started")
+  /// on one line with room to spare.
+  static const labelWidth = 320.0;
+
+  /// One line of text and its padding make the 40 a row has always been;
+  /// a wrapped line adds 22.
+  static const _line = 22.0;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 40,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: (40 - _line) / 2),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
               width: 18,
+              height: _line,
               child: ok == null
                   ? null
-                  : Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: ok! ? DashColors.eco : DashColors.critical),
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: ok! ? DashColors.eco : DashColors.critical),
+                      ),
                     ),
             ),
-            SizedBox(width: 240, child: Text(label, style: DashText.caption(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Expanded(child: Text(value, style: DashText.value(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            SizedBox(
+              width: labelWidth,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Text(label, style: DashText.caption(18).copyWith(height: _line / 18)),
+              ),
+            ),
+            Expanded(child: Text(value, style: DashText.value(18).copyWith(height: _line / 18))),
           ],
         ),
       );
