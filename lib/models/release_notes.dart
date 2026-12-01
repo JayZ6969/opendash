@@ -36,6 +36,9 @@ enum NoteKind {
 enum NoteNeed {
   /// The rider's own ride mode, DIY or My Mode (MoveOS 5 and later).
   customRide,
+
+  /// The low-battery "Got it" the scooter waits for (MoveOS 5 and later).
+  lowBatteryAck,
 }
 
 class ReleaseNote {
@@ -64,13 +67,22 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.5.0-beta.1': ReleaseNotes('0.5.0-beta.1', [
-    // No Show me: none of these lands on one place.
-    ReleaseNote('app-list', 'Apps can now arrive between updates, marked New on Apps.', kind: NoteKind.added),
-    ReleaseNote('beta-items', 'On Beta updates, new apps and themes reach you before everyone else.', kind: NoteKind.added),
-    ReleaseNote('theme-pulled', 'If a theme is taken off for a fix, you go back to Classic at a stop and are told why.',
+    // No Show me: the terms come up by themselves, the hotspot key is in
+    // the status bar, and the rest lands on no one place.
+    ReleaseNote('terms', 'Terms of use: read and accept them once, at a stop, to keep using OpenDash.',
+        kind: NoteKind.added),
+    ReleaseNote('low-battery-ack', 'Low battery: tap Got it to ride on, as on the stock dashboard.',
+        kind: NoteKind.added, needs: NoteNeed.lowBatteryAck),
+    ReleaseNote('hotspot', 'A hotspot key beside Wi-Fi: tap to switch it, hold to open its settings.',
+        kind: NoteKind.added),
+    ReleaseNote('passcode', 'After the right passcode, Settings asks for it again only after two minutes.',
         kind: NoteKind.improved),
-    ReleaseNote('kept-apps', 'An app taken off the list keeps working, and updating, for riders who have it.',
+    ReleaseNote('telltales', 'Tell-tales in standard colours: turn signals green, high beam blue.',
         kind: NoteKind.improved),
+    ReleaseNote('app-list', 'Apps and themes can now arrive between updates; a bad app version is held back.',
+        kind: NoteKind.improved),
+    ReleaseNote('fixes', 'Memory: OpenDash frees itself when locked; also speed, lock screen and island fixes.',
+        kind: NoteKind.fixed),
   ]),
   '0.4.0': ReleaseNotes('0.4.0', [
     ReleaseNote('themes', 'Themes. Try Apex, light by day and dark at night, before you keep it.',

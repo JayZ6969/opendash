@@ -112,6 +112,7 @@ List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered, ScooterCapabilit
         if (switch (n.needs) {
           null => true,
           NoteNeed.customRide => scooter.customRide,
+          NoteNeed.lowBatteryAck => scooter.lowBatteryAck,
         })
           n,
     ];
