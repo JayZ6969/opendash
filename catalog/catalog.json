@@ -165,6 +165,12 @@
       "name": "Apex",
       "blurb": "Bold, segmented, orange; light by day",
       "minOpenDash": 40000
+    },
+    {
+      "id": "cockpit",
+      "name": "Cockpit",
+      "blurb": "Twin chevrons around a big speed; light by day",
+      "channel": "beta"
     }
   ]
 }
