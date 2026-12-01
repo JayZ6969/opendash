@@ -163,6 +163,12 @@ jobs:
           fi
           scripts/release.sh "$VERSION"
 
+      # The rider's part of the release text, from the What's new lines: the
+      # update screen shows only what is between its markers, and GitHub's
+      # generated notes follow it on the release page.
+      - name: Rider notes
+        run: dart run scripts/rider_notes.dart "$VERSION" > dist/rider-notes.md
+
       - name: Remove the signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/opendash-release.jks" android/key.properties
@@ -175,6 +181,7 @@ jobs:
           path: |
             dist/opendash-${{ env.VERSION }}.apk
             dist/opendash-release.json
+            dist/rider-notes.md
           if-no-files-found: error
           retention-days: 1
 
@@ -199,7 +206,7 @@ jobs:
           case "$VERSION" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
           gh release create "v$VERSION" "dist/opendash-$VERSION.apk" dist/opendash-release.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "OpenDash $VERSION" --generate-notes --draft $PRE
+            --title "OpenDash $VERSION" --notes-file dist/rider-notes.md --generate-notes --draft $PRE
           echo "A draft release v$VERSION is waiting on the Releases page. Read it, then publish it." >> "$GITHUB_STEP_SUMMARY"
           cat dist/opendash-release.json >> "$GITHUB_STEP_SUMMARY"
 

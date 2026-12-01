@@ -818,17 +818,31 @@ void main() {
 
   group('riderNotes', () {
     test('the marked part, without the markers or the rest', () {
-      expect(riderNotes('<!-- app -->\r\n- One\r\n- Two\r\n<!-- /app -->\r\n\n---\n## Detail\n- More'), '- One\n- Two');
+      expect(riderNotes('<!-- app -->\r\n- One\r\n- Two\r\n<!-- /app -->\r\n\n---\n## Detail\n- More'), '• One\n• Two');
       expect(riderNotes('<!--app-->A<!--  /app  -->B'), 'A');
-      expect(riderNotes('Summary.\n- One\n<!-- /app -->\n## Detail'), 'Summary.\n- One');
+      expect(riderNotes('Summary.\n- One\n<!-- /app -->\n## Detail'), 'Summary.\n• One');
     });
 
-    test('without markers, the text from the top, comments dropped, capped', () {
-      expect(riderNotes('Plain notes.\n<!-- for us -->\n- a'), 'Plain notes.\n\n- a');
-      final long = 'x' * (riderNotesCap + 500);
-      expect(riderNotes(long), hasLength(riderNotesCap));
-      expect(riderNotes('<!-- app -->$long<!-- /app -->'), hasLength(riderNotesCap));
+    test('without markers, nothing: GitHub\'s generated notes are not for riders', () {
+      const generated = "## What's Changed\n* fix(x): a thing by @someone in https://github.com/o/r/pull/1\n\n"
+          '**Full Changelog**: https://github.com/o/r/compare/v0.4.0...v0.5.0-beta.1';
+      expect(riderNotes(generated), '', reason: 'shown as raw markdown on 2026-12-01');
+      expect(riderNotes('Plain notes.\n<!-- for us -->\n- a'), '');
       expect(riderNotes(''), '');
+    });
+
+    test('markdown in the marked part reads as plain text', () {
+      expect(
+        riderNotes('<!-- app -->\n## New\n\n* **Hotspot** key: see [the guide](https://x.invalid)\n- `Memory` tab\n\n---\n<!-- /app -->'),
+        'New\n\n• Hotspot key: see the guide\n• Memory tab',
+      );
+      expect(riderNotes('<!-- app -->NEW  Low battery: tap Got it.\n\nFIXED  Island.<!-- /app -->'),
+          'NEW  Low battery: tap Got it.\n\nFIXED  Island.', reason: 'plain text passes as it is');
+    });
+
+    test('capped', () {
+      final long = 'x' * (riderNotesCap + 500);
+      expect(riderNotes('<!-- app -->$long<!-- /app -->'), hasLength(riderNotesCap));
     });
 
     test('a GitHub check keeps only the marked part', () {
@@ -849,7 +863,7 @@ void main() {
       String sha = 'c0ffee',
       String version = '0.3.0',
       bool manual = false,
-      String notes = 'Sent from the phone.',
+      String notes = '<!-- app -->Sent from the phone.<!-- /app -->\n## What\'s Changed',
     }) => jsonEncode({
       'version': version,
       'build': build,
@@ -866,7 +880,7 @@ void main() {
       String signer = MockPlatformService.ownSigner,
       bool manual = false,
       String version = '0.3.0',
-      String notes = 'Sent from the phone.',
+      String notes = '<!-- app -->Sent from the phone.<!-- /app -->\n## What\'s Changed',
     }) {
       p.incoming = sent(
         build: build,

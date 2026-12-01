@@ -149,8 +149,8 @@ echo "APK SHA-256: $SHA256"
 echo
 if [[ "$VERSION" == *-* ]]; then
   echo "To publish, as a pre-release (offered only to riders on the beta channel):"
-  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <notes.md> --prerelease"
+  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <(dart run scripts/rider_notes.dart $VERSION) --generate-notes --prerelease"
 else
   echo "To publish, as a full release (offered to every rider, beta channel included):"
-  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <notes.md>"
+  echo "  gh release create v$VERSION dist/$APK dist/opendash-release.json --title \"OpenDash $VERSION\" --notes-file <(dart run scripts/rider_notes.dart $VERSION) --generate-notes"
 fi
