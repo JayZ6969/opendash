@@ -595,6 +595,14 @@ abstract class ClusterKit {
   /// parked, reverse).
   Widget look(Widget Function(BuildContext, DashPalette palette, Color accent) builder);
 
+  /// The cluster's entrance, 0 to 1 over 1.2 s, then 1: at start and at
+  /// each unlock, standing still only, never on a way back from a page.
+  /// Core decides when; the theme decides how its art, arcs and needles
+  /// arrive. Readouts are never staged: a speed, battery or range shows
+  /// what the scooter says from the first frame, never a count-up or a
+  /// sweep through numbers it did not send.
+  Widget entrance(Widget Function(BuildContext, double t) builder);
+
   // Controls. Core's gesture, gate, log and size floor around what the
   // theme draws or styles. None takes a callback from the theme.
 

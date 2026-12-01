@@ -15,6 +15,7 @@ class ScooterPeaks {
     this.rpm = 0,
     this.torque = 0,
     this.rangeKm = 0,
+    this.speedKmh = 0,
   });
 
   /// Pack watts, rounded up to 100.
@@ -36,6 +37,14 @@ class ScooterPeaks {
   /// good.
   static const rangeCeilingKm = 1000;
 
+  /// The highest trusted speed it has reported, in km/h: what a theme's
+  /// speed dial is drawn to (`speedDialMaxKmh`).
+  final int speedKmh;
+
+  /// A speed at or past this is a glitch, not a ride: kept, it would set
+  /// every speed dial's scale for good.
+  static const speedCeilingKmh = 200;
+
   /// Folds one reading in; returns this when nothing grew.
   ScooterPeaks seen({
     required int dischargeLimitW,
@@ -43,17 +52,20 @@ class ScooterPeaks {
     required int rpm,
     required double torque,
     int rangeKm = 0,
+    int speedKmh = 0,
   }) {
     final d = _up(dischargeLimitW, 100);
     final g = _up(regenLimitW, 100);
     final r = rpm.abs();
     final t = torque.isFinite ? torque.abs().ceil() : 0;
     final km = rangeKm < rangeCeilingKm ? rangeKm : 0;
+    final v = speedKmh < speedCeilingKmh ? speedKmh : 0;
     if (d <= this.dischargeLimitW &&
         g <= this.regenLimitW &&
         r <= this.rpm &&
         t <= this.torque &&
-        km <= this.rangeKm) {
+        km <= this.rangeKm &&
+        v <= this.speedKmh) {
       return this;
     }
     return ScooterPeaks(
@@ -62,6 +74,7 @@ class ScooterPeaks {
       rpm: r > this.rpm ? r : this.rpm,
       torque: t > this.torque ? t : this.torque,
       rangeKm: km > this.rangeKm ? km : this.rangeKm,
+      speedKmh: v > this.speedKmh ? v : this.speedKmh,
     );
   }
 
@@ -80,7 +93,7 @@ class ScooterPeaks {
   static const _schema = 2;
 
   String encode() =>
-      '$_schema|$dischargeLimitW|$regenLimitW|$rpm|$torque|$rangeKm';
+      '$_schema|$dischargeLimitW|$regenLimitW|$rpm|$torque|$rangeKm|$speedKmh';
 
   static ScooterPeaks decode(String raw) {
     final p = raw.split('|').map(int.tryParse).toList();
@@ -88,7 +101,8 @@ class ScooterPeaks {
     // schema is dropped: re-learning takes one ride.
     // The range came later, as a sixth field: a save without it keeps
     // what it learned.
-    if ((p.length != 5 && p.length != 6) ||
+    // The top speed came later still, as a seventh.
+    if ((p.length < 5 || p.length > 7) ||
         p[0] != _schema ||
         p.any((x) => x == null || x < 0)) {
       return const ScooterPeaks();
@@ -98,7 +112,8 @@ class ScooterPeaks {
       regenLimitW: p[2]!,
       rpm: p[3]!,
       torque: p[4]!,
-      rangeKm: p.length == 6 ? p[5]! : 0,
+      rangeKm: p.length >= 6 ? p[5]! : 0,
+      speedKmh: p.length == 7 ? p[6]! : 0,
     );
   }
 
@@ -109,11 +124,12 @@ class ScooterPeaks {
       other.regenLimitW == regenLimitW &&
       other.rpm == rpm &&
       other.torque == torque &&
-      other.rangeKm == rangeKm;
+      other.rangeKm == rangeKm &&
+      other.speedKmh == speedKmh;
 
   @override
   int get hashCode =>
-      Object.hash(dischargeLimitW, regenLimitW, rpm, torque, rangeKm);
+      Object.hash(dischargeLimitW, regenLimitW, rpm, torque, rangeKm, speedKmh);
 }
 
 /// The rider's own ride mode (MoveOS 5: events 178 to 188). Set from the

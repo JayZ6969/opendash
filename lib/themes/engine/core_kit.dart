@@ -85,6 +85,11 @@ class CoreKit implements ClusterKit {
   @override
   Widget hero(Widget Function(BuildContext, HeroView) builder) => _read('hero', heroViewProvider, builder);
   @override
+  Widget entrance(Widget Function(BuildContext, double t) builder) {
+    placed.add('entrance');
+    return _Entrance(builder);
+  }
+  @override
   Widget power(Widget Function(BuildContext, PowerView) builder) => _read('power', powerViewProvider, builder);
   @override
   Widget mode(Widget Function(BuildContext, ModeView) builder) => _read('mode', modeViewProvider, builder);
@@ -189,33 +194,39 @@ final heroViewProvider = Provider<HeroView>((ref) {
         stale: v.hhmisStale,
         assist: v.parkAssist,
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
+        peak: v.peaks.speedKmh,
       )));
   final unit = speedUnit(useMiles).toUpperCase();
+  final dialMax = speedDialMax(v.peak, useMiles);
+  final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
+  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
+      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
-  if (v.stale) return HeroView(kind: HeroKind.speed, text: '—', unit: unit, stale: true, word: StateWord.noData, wordText: 'NO DATA');
+  if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
   // Reverse is a safety state and wins over everything else.
-  if (v.reverse) return HeroView(kind: HeroKind.reverse, text: 'R', unit: unit, stale: false, word: StateWord.reverse, wordText: 'REVERSE');
+  if (v.reverse) return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE');
   if (v.speed == 0 && v.state == VehicleState.parked) {
-    return HeroView(kind: HeroKind.park, text: 'P', unit: unit, stale: false, word: StateWord.parked, wordText: 'PARKED');
+    return hero(kind: HeroKind.park, text: 'P', word: StateWord.parked, wordText: 'PARKED');
   }
-  if (v.speed == 0 && v.hold) return HeroView(kind: HeroKind.hold, text: 'H', unit: unit, stale: false, word: StateWord.hillHold, wordText: 'HILL HOLD');
+  if (v.speed == 0 && v.hold) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
   final (StateWord? word, String? text) = switch (v) {
     _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
-    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _) =>
+    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _, peak: _) =>
       (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
     _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
   };
-  return HeroView(
-    kind: HeroKind.speed,
-    text: '${toDisplayDistance(v.speed, useMiles)}',
-    unit: unit,
-    stale: false,
-    word: word,
-    wordText: text,
-  );
+  return hero(kind: HeroKind.speed, text: '${toDisplayDistance(v.speed, useMiles)}', word: word, wordText: text);
 });
+
+/// The top of a theme's speed dial, in the rider's unit: the fastest this
+/// scooter has gone (`ScooterPeaks.speedKmh`), never under 80 km/h so a
+/// first ride does not fill the dial, rounded up to 20 for the ticks.
+int speedDialMax(int peakKmh, bool useMiles) {
+  final top = toDisplayDistanceD(math.max(peakKmh, 80).toDouble(), useMiles);
+  return ((top / 20).ceil() * 20);
+}
 
 final powerViewProvider = Provider<PowerView>((ref) {
   final (power, maxPower, maxRegen, regenActive, limited) = ref.watch(vehicleProvider
@@ -1328,4 +1339,100 @@ class BackgroundLayer extends StatelessWidget {
           ),
         ImageBackground() => throw UnimplementedError('image backgrounds are not built'),
       };
+}
+
+
+// ---------------------------------------------------------------- entrance
+
+/// When the cluster makes its entrance: once the dashboard first shows
+/// unlocked and standing still, and at every unlock standing still. Never
+/// on a way back from Settings or Apps, never on the move. The state counts
+/// entrances due; [claim] marks one played, so a cluster built again plays
+/// nothing.
+class ClusterEntrance extends Notifier<int> {
+  int _played = 0;
+
+  @override
+  int build() {
+    ref.listen(vehicleProvider.select((v) => v.locked), (was, locked) {
+      if (was == true && !locked && ref.read(vehicleProvider).provenStopped) state++;
+    });
+    final v = ref.read(vehicleProvider);
+    return !v.locked && v.provenStopped ? 1 : 0;
+  }
+
+  bool claim() {
+    if (state <= _played) return false;
+    _played = state;
+    return true;
+  }
+}
+
+final clusterEntranceProvider = NotifierProvider<ClusterEntrance, int>(ClusterEntrance.new);
+
+/// How long an entrance runs: a glance, over before a rider is ready to go.
+const clusterEntranceLength = Duration(milliseconds: 1200);
+
+/// Runs the entrance the cluster under it reads through [ClusterKit.entrance]:
+/// 0 to 1 over [clusterEntranceLength], 1 the rest of the time. Cut to the
+/// end the moment the scooter is not proven stopped.
+class EntranceHost extends ConsumerStatefulWidget {
+  const EntranceHost({super.key, required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<EntranceHost> createState() => _EntranceHostState();
+}
+
+class _EntranceHostState extends ConsumerState<EntranceHost> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: clusterEntranceLength, value: 1);
+
+  void _maybePlay() {
+    if (!mounted) return;
+    final n = ref.read(clusterEntranceProvider.notifier);
+    if (!n.claim()) return;
+    if (!ref.read(vehicleProvider).provenStopped) return;
+    _c.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePlay());
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(clusterEntranceProvider, (_, _) => _maybePlay());
+    ref.listen(vehicleProvider.select((v) => v.provenStopped), (_, stopped) {
+      if (!stopped && _c.isAnimating) _c.value = 1;
+    });
+    return _EntranceScope(animation: _c, child: widget.child);
+  }
+}
+
+class _EntranceScope extends InheritedWidget {
+  const _EntranceScope({required this.animation, required super.child});
+  final Animation<double> animation;
+
+  @override
+  bool updateShouldNotify(_EntranceScope old) => old.animation != animation;
+}
+
+class _Entrance extends StatelessWidget {
+  const _Entrance(this.builder);
+  final Widget Function(BuildContext, double) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.dependOnInheritedWidgetOfExactType<_EntranceScope>()?.animation;
+    if (a == null) return builder(context, 1);
+    return AnimatedBuilder(animation: a, builder: (context, _) => builder(context, a.value));
+  }
 }

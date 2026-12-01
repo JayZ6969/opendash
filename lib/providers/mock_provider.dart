@@ -91,6 +91,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         next.rangeHyper,
         next.rangeEcoCan,
       ].reduce(math.max),
+      speedKmh: next.speedTrusted ? next.speed : 0,
     );
     if (!identical(seen, _peaksLoaded)) {
       _peaksLoaded = seen;
@@ -101,6 +102,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         'rpm': seen.rpm,
         'torque': seen.torque,
         'range_km': seen.rangeKm,
+        'speed_kmh': seen.speedKmh,
       });
     }
     super.state = next.peaks == seen ? next : next.copyWith(peaks: seen);
