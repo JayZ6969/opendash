@@ -88,7 +88,6 @@ class ApexChargingFace extends StatelessWidget {
               )),
         ),
         Positioned(left: ApexLayout.right, top: ApexLayout.panelTop, child: apexChargePages(kit)),
-        apexClock(kit),
         Positioned(left: ApexLayout.left, top: ApexLayout.rowTop, height: ApexLayout.rowHeight, child: ApexBottomRow(kit)),
       ],
     );

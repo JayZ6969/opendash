@@ -229,7 +229,7 @@ class HostChoices {
         // into Apps that starts there.
         if (statusStrip == StripEdge.bottom && quickControls != QuickControlsPull.rightEdge)
           'quick controls pulled from the top need the status strip at the top',
-        if (statusStrip == StripEdge.bottom && telltales == TelltaleAnchor.inStatus)
+        if (statusStrip == StripEdge.bottom && telltales != TelltaleAnchor.belowStatus)
           'tell-tales in a bottom strip would sit at the edge furthest from the road',
         // The top-right panel hangs under the strip, clear of the corner,
         // with no room beside its keys.
@@ -295,6 +295,10 @@ enum TelltaleAnchor {
 
   /// In the middle of the status strip, in the clock's place.
   inStatus,
+
+  /// In the status strip after the lamps, from the left, beside the other
+  /// lamps the scooter lights; the clock keeps the middle.
+  statusLeft,
 }
 
 enum NavPlacement {

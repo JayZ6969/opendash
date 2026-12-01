@@ -47,7 +47,7 @@ abstract final class DashText {
   static final TextStyle _socBase = _style(size: 72, weight: 600, width: 125, letterSpacing: -2);
   static final TextStyle _socUnitBase = _style(size: 24, weight: 500, width: 100);
   static final TextStyle _scaleBase = _style(size: 24, weight: 500, width: 88);
-  static final TextStyle _clockBase = _style(size: 28, weight: 500, width: 100, letterSpacing: 1);
+  static final TextStyle _clockBase = _style(size: 34, weight: 500, width: 100, letterSpacing: 1);
 
   static TextStyle get speed => _speedBase.copyWith(color: DashColors.bone);
   static TextStyle get soc => _socBase.copyWith(color: DashColors.bone);

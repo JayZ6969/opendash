@@ -167,14 +167,17 @@ void main() {
   ladderTests();
 }
 
-/// C: Apex showed the time on one dash page only (its tell-tales take the
-/// strip's clock place) and none while charging, and the clock's bookmark
-/// and version gestures, which a log review leans on, were Classic's only.
+/// C: Apex showed the time on one dash page only and none while charging,
+/// and the clock's bookmark and version gestures, which a log review leans
+/// on, were Classic's only. Since 2026-12-01 its tell-tales sit after the
+/// lamps and the time is the strip's, in the middle as on Classic.
 void clockTests() {
   group('a clock on every Apex page, with the clock gestures', () {
     Future<void> expectClock(WidgetTester tester, ProviderContainer c, String where) async {
-      expect(find.byKey(const ValueKey('apex-clock')).hitTestable(), findsOneWidget, reason: where);
-      expect(text('apex-clock'), c.read(vehicleProvider).time, reason: where);
+      final clock = find.byKey(const ValueKey('status-clock'));
+      expect(clock.hitTestable(), findsOneWidget, reason: where);
+      final t = find.descendant(of: clock, matching: find.byType(Text)).evaluate().single.widget as Text;
+      expect(t.data, c.read(vehicleProvider).time, reason: where);
     }
 
     testWidgets('on each dash page, in the same place', (tester) async {
@@ -186,7 +189,7 @@ void clockTests() {
         await tester.tap(find.byKey(ValueKey('apex-panel-dot-$i')));
         await settle(tester);
         await expectClock(tester, c, 'page $i');
-        final r = tester.getRect(find.byKey(const ValueKey('apex-clock')));
+        final r = tester.getRect(find.byKey(const ValueKey('status-clock')));
         expect(r, at ?? r, reason: 'page $i');
         at = r;
       }
@@ -206,13 +209,13 @@ void clockTests() {
     testWidgets('a triple tap bookmarks the log and a long press says the version', (tester) async {
       final c = await boot(tester, apex);
       for (var i = 0; i < 3; i++) {
-        await tester.tap(find.byKey(const ValueKey('apex-clock')));
+        await tester.tap(find.byKey(const ValueKey('status-clock')));
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(c.read(bookmarkProvider), 1);
       await settle(tester);
       await tester.pump(const Duration(seconds: 2));
-      await tester.longPress(find.byKey(const ValueKey('apex-clock')));
+      await tester.longPress(find.byKey(const ValueKey('status-clock')));
       await tester.pump();
       expect(c.read(toastProvider)?.message, '$appName v$appVersion');
     });
