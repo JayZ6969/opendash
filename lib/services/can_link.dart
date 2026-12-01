@@ -663,6 +663,7 @@ class CanLink {
     if (_disposed || _paused) return;
     _paused = true;
     logEvent('grpc', 'paused', {'was_connected': _session != null});
+    _bms.forgetLatches();
     _teardown();
   }
 
@@ -761,7 +762,10 @@ class CanLink {
 
   void _publish() {
     _publishTimer = null;
-    if (_disposed || !_dirty) return;
+    // Paused, nothing here is newer than what was last published; a motor
+    // temperature change would only send the old frames again. Still dirty,
+    // so the first publish after resume carries it.
+    if (_disposed || _paused || !_dirty) return;
     _dirty = false;
     if (!_bms.hasData) return;
     // The CAN stream is the only source for ambient light, the service
