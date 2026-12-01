@@ -682,7 +682,6 @@ class ControlStyle {
     this.labelSize = 24,
     this.upperCase = true,
     this.onGround = false,
-    this.iconOnly = false,
     this.customGlyph,
   });
   final Color? fill;
@@ -703,10 +702,8 @@ class ControlStyle {
   /// The label in capitals ("SETTINGS", "GET MAPS").
   final bool upperCase;
 
-  /// Render only the icon/glyph with no text label.
-  final bool iconOnly;
-
-  /// Optional theme-supplied vector glyph rendered in the key's foreground colour.
+  /// The theme's own glyph in the key's foreground colour, in place of
+  /// core's, always beside the key's word: a key is never a glyph alone.
   final Widget Function(Color color)? customGlyph;
 }
 

@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import '../engine/theme_api.dart';
 import 'cockpit_gauges.dart';
 import 'cockpit_parts.dart';
+import 'cockpit_theme.dart' show CockpitLayout;
 
-/// Charging face matching the Twin-chevron design:
-/// twin chevrons + glowing spark indicator in place of speed + time left.
+/// The charging face: both chevrons fill with the charge, a bolt where the
+/// speed stands, and when it will be full (a tap there opens core's limit).
 class CockpitChargingFace extends StatelessWidget {
   const CockpitChargingFace(this.kit, {super.key});
   final ClusterKit kit;
@@ -25,7 +26,7 @@ class CockpitChargingFace extends StatelessWidget {
                 painter: CockpitChevronPainter(
                   speedFraction: frac,
                   powerFraction: frac,
-                  isRegen: true,
+                  isRegen: false,
                   chargingMode: true,
                   modeAccent: p.charging,
                   regenColor: p.charging,
@@ -37,119 +38,77 @@ class CockpitChargingFace extends StatelessWidget {
             }),
           ),
         ),
-        // Center stack: constant ///M emblem + large spark + time left
         Positioned(
-          left: 445,
-          width: 390,
-          top: 160,
-          bottom: 52,
-          child: Column(
-            children: [
-              CockpitEmblem(bone: p.bone),
-              Expanded(
-                child: kit.charging((context, c) {
-                  final color = c.complete ? p.eco : (c.notCharging ? p.warning : p.charging);
-                  final timeText = c.complete
-                      ? 'CHARGED'
-                      : (c.fullAt != null ? 'FULL AT ${c.fullAt}' : c.status.toUpperCase());
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Transform.translate(
-                        offset: const Offset(0, -14),
-                        child: Icon(
-                          Icons.bolt_rounded,
-                          key: const ValueKey('cockpit-charge-bolt'),
-                          size: 144,
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      kit.chargeLimitKey(
-                        Text(
-                          timeText,
-                          key: const ValueKey('cockpit-charge-time'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Chakra Petch',
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                            color: p.bone,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
-              ),
-              Text(
-                'CHG',
-                style: TextStyle(
-                  fontFamily: 'Chakra Petch',
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  color: p.bone,
-                  height: 1.0,
+          left: 0,
+          right: 0,
+          top: CockpitLayout.emblemTop,
+          child: Center(child: CockpitEmblem(bone: p.bone)),
+        ),
+        Positioned(
+          left: CockpitLayout.centerLeft,
+          width: CockpitLayout.centerWidth,
+          top: CockpitLayout.speedTop,
+          child: kit.charging((context, c) {
+            final color = c.complete ? p.eco : (c.notCharging ? p.warning : p.charging);
+            return Center(child: Icon(Icons.bolt_rounded, key: const ValueKey('cockpit-charge-bolt'), size: 144, color: color));
+          }),
+        ),
+        Positioned(
+          left: CockpitLayout.navLeft,
+          width: CockpitLayout.navWidth,
+          top: CockpitLayout.wordTop + 16,
+          child: kit.charging((context, c) {
+            final line = c.complete ? 'CHARGED' : (c.fullAt != null ? 'FULL AT ${c.fullAt}' : c.status.toUpperCase());
+            return Center(
+              child: kit.chargeLimitKey(
+                Center(
+                  widthFactor: 1,
+                  child: Text(
+                    line,
+                    key: const ValueKey('cockpit-charge-time'),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: CockpitType.style(28, p.bone, spacing: 0.8),
+                  ),
                 ),
               ),
-            ],
-          ),
+            );
+          }),
         ),
-        // Top-center clock (below core's 72px status strip)
         Positioned(
-          left: 445,
-          width: 390,
-          top: 84,
-          child: Center(
-            child: kit.clock((context, t) => Text(
-                  t,
-                  style: TextStyle(
-                    fontFamily: 'Chakra Petch',
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: p.bone,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                )),
-          ),
+          left: CockpitLayout.side,
+          top: CockpitLayout.rowTop,
+          height: CockpitLayout.rowHeight,
+          child: kit.battery((context, b) {
+            final color = b.seen ? p.ash : levelColor(b.level, p, p.charging);
+            return Row(
+              children: [
+                CockpitSegmentedBar(soc: b.soc, color: color, p: p),
+                const SizedBox(width: 16),
+                Text(b.soc == null ? '—%' : '${b.soc}%', key: const ValueKey('cockpit-charge-soc'), style: CockpitType.style(36, color)),
+              ],
+            );
+          }),
         ),
-        // Bottom-left: Segmented bar + larger battery % beside it
         Positioned(
-          left: 60,
-          bottom: 24,
-          child: kit.charging((context, c) => Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+          right: CockpitLayout.side,
+          top: CockpitLayout.rowTop,
+          height: CockpitLayout.rowHeight,
+          child: Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: kit.range((context, r) => Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  CockpitSegmentedBar(soc: c.soc, p: p),
-                  const SizedBox(width: 14),
-                  Text(
-                    c.soc == null ? '—%' : '${c.soc}%',
-                    style: TextStyle(
-                      fontFamily: 'Chakra Petch',
-                      fontSize: 34,
-                      fontWeight: FontWeight.w700,
-                      color: p.bone,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                  Text(r.value == null ? '—' : '${r.value}',
+                      key: const ValueKey('cockpit-charge-range'), style: CockpitType.style(36, levelColor(r.level, p, r.approx || r.seen ? p.ash : p.bone))),
+                  const SizedBox(width: 8),
+                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}'.toUpperCase(), style: CockpitType.style(22, levelColor(r.level, p, p.ash), spacing: 1.2)),
                 ],
               )),
-        ),
-        // Bottom-right: Range (km) in matching 34px size
-        Positioned(
-          right: 60,
-          bottom: 24,
-          child: kit.range((context, r) => Text(
-                r.value == null ? '— ${r.unit}' : '${r.value} ${r.unit}',
-                style: TextStyle(
-                  fontFamily: 'Chakra Petch',
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: r.seen ? p.ash : p.bone,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              )),
+          ),
         ),
       ],
     );

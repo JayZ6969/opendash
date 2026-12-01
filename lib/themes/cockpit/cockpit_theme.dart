@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'cockpit_charging.dart';
@@ -6,7 +7,8 @@ import 'cockpit_gauges.dart';
 import 'cockpit_lock.dart';
 import 'cockpit_parts.dart';
 
-/// Twin-chevron twin-chevron instrument cluster for OpenDash.
+/// Twin chevrons, speed on the left and power on the right, around a
+/// big speed: a contributed theme by Yatin Manjunath (PR 9).
 class CockpitTheme extends DashSkin {
   const CockpitTheme();
 
@@ -18,9 +20,9 @@ class CockpitTheme extends DashSkin {
 
   @override
   ThemeCredits get credits => const ThemeCredits(
-        author: 'yatin',
+        author: 'Yatinmanjunath8',
         license: 'GPL-3.0',
-        note: 'Twin-chevron twin-chevron cluster for OpenDash.',
+        note: 'Twin chevrons around a big speed. Speed on the left, power on the right.',
       );
 
   static const night = DashTheme(
@@ -69,7 +71,7 @@ class CockpitTheme extends DashSkin {
   HostChoices get host => const HostChoices(
         quickControls: QuickControlsPull.topPull,
         appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
-        telltales: TelltaleAnchor.inStatus,
+        telltales: TelltaleAnchor.statusLeft,
         nav: NavPlacement.cluster,
         lock: LockStyle(
           keyShape: KeyShape.square,
@@ -89,18 +91,24 @@ class CockpitTheme extends DashSkin {
           filled: true,
         ),
         shade: ShadeStyle(radius: 12, accent: PaletteRole.brand),
-        badge: BadgePlace(top: 138, onCharging: true),
-        noticeAt: Offset(40, 140),
-        messageAt: MessagePlace(top: 660),
+        // Between the emblem and the speed.
+        badge: BadgePlace(top: CockpitLayout.badgeTop, onCharging: true),
+        // Under the media keys, at a calm stop only.
+        noticeAt: Offset(480, CockpitLayout.noticeTop),
+        // Over the emblem, clear of the speed and the bottom row's readouts.
+        messageAt: MessagePlace(top: CockpitLayout.messageTop),
       );
 
   @override
+  ThemeTour get tour => const ThemeTour(mode: 'the word at the foot', shortcutKey: true);
+
+  @override
   List<ProtectedRegion> get protectedRegions => const [
-        ProtectedRegion('left-chevron', Rect.fromLTWH(250, 100, 270, 560), kind: RegionKind.gauge),
-        ProtectedRegion('right-chevron', Rect.fromLTWH(760, 100, 270, 560), kind: RegionKind.gauge),
-        ProtectedRegion('center-hero', Rect.fromLTWH(445, 160, 390, 520)),
-        ProtectedRegion('bottom-left', Rect.fromLTWH(60, 680, 340, 64)),
-        ProtectedRegion('bottom-right', Rect.fromLTWH(880, 680, 340, 64)),
+        ProtectedRegion('left-chevron', Rect.fromLTWH(240, 100, 260, 560), kind: RegionKind.gauge),
+        ProtectedRegion('right-chevron', Rect.fromLTWH(780, 100, 260, 560), kind: RegionKind.gauge),
+        ProtectedRegion('speed', Rect.fromLTWH(CockpitLayout.centerLeft, CockpitLayout.speedTop, CockpitLayout.centerWidth, 170)),
+        ProtectedRegion('battery', Rect.fromLTWH(CockpitLayout.side, CockpitLayout.rowTop, 340, CockpitLayout.rowHeight)),
+        ProtectedRegion('range', Rect.fromLTWH(1280 - CockpitLayout.side - 340, CockpitLayout.rowTop, 340, CockpitLayout.rowHeight)),
       ];
 
   @override
@@ -113,6 +121,40 @@ class CockpitTheme extends DashSkin {
   Widget? buildLockFace(LockKit kit) => CockpitLockFace(kit);
 }
 
+/// Where things sit on the 1280 x 768 canvas. The chevrons are painted
+/// (`CockpitChevronPainter`); everything here keeps clear of them.
+abstract final class CockpitLayout {
+  /// Core's floor for anything tapped (`DashTouch.min`).
+  static const touch = 80.0;
+  static const side = 32.0;
+  static const keyWidth = 184.0;
+  /// Under the reach of core's alert banner (y 72 to 160).
+  static const keyTop = 168.0;
+  static const keyGap = 12.0;
+  static const centerLeft = 445.0;
+  static const centerWidth = 390.0;
+  static const emblemTop = 92.0;
+  static const messageTop = 92.0;
+  static const badgeTop = 132.0;
+  /// Low enough that a ringing call's bar covers under a quarter of it.
+  static const speedTop = 184.0;
+  static const wordTop = 322.0;
+
+  /// Nav, then media, between the chevrons' inner bars.
+  static const slotTop = 356.0;
+  static const navHeight = 96.0;
+  static const navLeft = 420.0;
+  static const navWidth = 440.0;
+  static const noticeTop = 578.0;
+  static const gearTop = 644.0;
+
+  /// The trip and the odometer, in the gutters under the chevrons' bellies.
+  static const meterTop = 532.0;
+  static const meterWidth = 248.0;
+  static const rowTop = 680.0;
+  static const rowHeight = 80.0;
+}
+
 class _CockpitCluster extends StatelessWidget {
   const _CockpitCluster(this.kit);
   final ClusterKit kit;
@@ -120,6 +162,16 @@ class _CockpitCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
+    final glow = p.brand ?? p.normal;
+    ControlStyle keyStyle(bool pressed, {Widget Function(Color)? glyph}) => ControlStyle(
+          fill: p.inkLift,
+          border: p.slate,
+          foreground: pressed ? glow : p.bone,
+          radius: 14,
+          fontFamily: CockpitType.family,
+          labelSize: 22,
+          customGlyph: glyph,
+        );
 
     return Stack(
       key: const ValueKey('cockpit-cluster'),
@@ -151,424 +203,351 @@ class _CockpitCluster extends StatelessWidget {
           ),
         ),
 
-        // Top-center clock (below core's 72px status strip)
         Positioned(
-          left: 445,
-          width: 390,
-          top: 84,
-          child: Center(
-            child: kit.clock((context, t) => Text(
-                  t,
-                  key: const ValueKey('cockpit-clock'),
-                  style: TextStyle(
-                    fontFamily: 'Chakra Petch',
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: p.bone,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                )),
-          ),
+          left: 0,
+          right: 0,
+          top: CockpitLayout.emblemTop,
+          child: Center(child: CockpitEmblem(bone: p.bone)),
         ),
 
-        // Left edge: App Drawer
+        // Apps and the trunk on the left, the rider's shortcut on the right:
+        // labelled keys, clear of the chevrons' numerals.
         Positioned(
-          left: 44,
-          top: 200,
+          left: CockpitLayout.side,
+          top: CockpitLayout.keyTop,
+          width: CockpitLayout.keyWidth,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CockpitPressGlow(
-                glowColor: p.brand ?? p.normal,
+                glowColor: glow,
                 builder: (context, pressed) => kit.appsKey(
-                  size: const Size(80, 80),
-                  style: ControlStyle(
-                    fill: const Color(0x00000000),
-                    foreground: pressed ? (p.brand ?? p.normal) : p.bone,
-                    radius: 14,
-                    iconOnly: true,
-                    customGlyph: (c) => CockpitAppsGlyph(color: c, size: 38),
-                  ),
+                  size: const Size(CockpitLayout.keyWidth, CockpitLayout.touch),
+                  style: keyStyle(pressed, glyph: (c) => CockpitAppsGlyph(color: c, size: 32)),
                 ),
               ),
-            ],
-          ),
-        ),
-
-        // Right edge: Trunk cutout key, Shortcut key (below trunk)
-        Positioned(
-          right: 44,
-          top: 200,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+              const SizedBox(height: CockpitLayout.keyGap),
               CockpitPressGlow(
-                glowColor: p.brand ?? p.normal,
+                glowColor: glow,
                 builder: (context, pressed) => kit.trunkKey(
-                  size: const Size(80, 80),
-                  style: ControlStyle(
-                    fill: const Color(0x00000000),
-                    foreground: pressed ? (p.brand ?? p.normal) : p.bone,
-                    radius: 14,
-                    iconOnly: true,
-                    customGlyph: (c) => CockpitTrunkGlyph(color: c, size: 42),
-                  ),
-                ),
-              ),
-              CockpitPressGlow(
-                glowColor: p.brand ?? p.normal,
-                builder: (context, pressed) => kit.shortcutKey(
-                  (context, key) => key == null
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 24),
-                          child: key,
-                        ),
-                  size: const Size(80, 80),
-                  style: ControlStyle(
-                    fill: const Color(0x00000000),
-                    foreground: pressed ? (p.brand ?? p.normal) : p.bone,
-                    radius: 14,
-                    iconOnly: true,
-                  ),
+                  size: const Size(CockpitLayout.keyWidth, CockpitLayout.touch),
+                  style: keyStyle(pressed, glyph: (c) => CockpitTrunkGlyph(color: c, size: 36)),
                 ),
               ),
             ],
           ),
         ),
-
-        // Center stack: constant ///M emblem, 152px speed (moves up when Nav/Media active),
-        // constant TRIP/ODO (kept at original vertical position with 40px spacer)
         Positioned(
-          left: 445,
-          width: 390,
-          top: 150,
-          bottom: 98,
-          child: Column(
-            children: [
-              CockpitEmblem(bone: p.bone),
-              const SizedBox(height: 10),
-              Expanded(
-                child: kit.nav((context, nav) => kit.media((context, media) {
-                      final hasOverlay = nav.active || media.hasTrack;
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          kit.hero((context, h) {
-                                return Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      h.text,
-                                      key: const ValueKey('cockpit-speed'),
-                                      style: TextStyle(
-                                        fontFamily: 'Chakra Petch',
-                                        fontSize: 152,
-                                        fontWeight: FontWeight.w700,
-                                        height: 0.88,
-                                        letterSpacing: -2,
-                                        color: h.stale
-                                            ? p.ash
-                                            : (h.kind == HeroKind.reverse ? p.warning : p.bone),
-                                        fontFeatures: const [FontFeature.tabularFigures()],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    if (h.kind == HeroKind.reverse)
-                                      Text(
-                                        h.wordText ?? '',
-                                        style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: p.warning),
-                                      )
-                                    else if (h.word == StateWord.parkAssist)
-                                      Container(
-                                        key: const ValueKey('cockpit-park-assist-badge'),
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: p.normal.withValues(alpha: 0.16),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: p.normal.withValues(alpha: 0.75), width: 1.4),
-                                        ),
-                                        child: Text(
-                                          'PARK ASSIST',
-                                          style: TextStyle(
-                                            fontFamily: 'Chakra Petch',
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 2.0,
-                                            color: p.normal,
-                                          ),
-                                        ),
-                                      )
-                                    else if (h.kind == HeroKind.park)
-                                      Text(
-                                            h.wordText ?? '',
-                                            key: const ValueKey('cockpit-word'),
-                                            maxLines: 1,
-                                            style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: 1.2, color: p.ash),
-                                          )
-                                    else
-                                      Text(
-                                        h.unit,
-                                        style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w500, color: p.ash),
-                                      ),
-                                  ],
-                                );
-                              }),
-                          if (hasOverlay) const SizedBox(height: 14),
-                          if (nav.active) _CockpitNavBar(kit: kit, nav: nav, p: p),
-                          if (nav.active && media.hasTrack) const SizedBox(height: 8),
-                          if (media.hasTrack) _CockpitMediaBar(kit: kit, media: media, p: p),
-                        ],
-                      );
-                    })),
-              ),
-              // Constant TRIP (with reset button at a stop) / ODO above gear indicator
-              kit.ride((context, r) => Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        kit.tripReset((context, atStop) => Stack(
-                              clipBehavior: Clip.none,
-                              alignment: Alignment.center,
-                              children: [
-                                Text(
-                                  'TRIP ${r.trip} ${r.distanceUnit}',
-                                  style: TextStyle(
-                                    fontFamily: 'Chakra Petch',
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 1.2,
-                                    color: p.bone,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                                if (atStop)
-                                  Positioned(
-                                    right: -28,
-                                    child: Text(
-                                      '↺',
-                                      key: const ValueKey('cockpit-trip-reset'),
-                                      style: TextStyle(
-                                        fontFamily: 'Chakra Petch',
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w700,
-                                        color: p.brand ?? p.bone,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            )),
-                        Transform.translate(
-                          offset: const Offset(0, -6),
-                          child: Text(
-                            'ODO ${r.odo ?? '—'} ${r.distanceUnit}',
-                            style: TextStyle(
-                              fontFamily: 'Chakra Petch',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.2,
-                              color: r.odoSeen ? p.ash : p.bone,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )),
-              const SizedBox(height: 40),
-            ],
+          right: CockpitLayout.side,
+          top: CockpitLayout.keyTop,
+          width: CockpitLayout.keyWidth,
+          child: CockpitPressGlow(
+            glowColor: glow,
+            builder: (context, pressed) => kit.shortcutKey(
+              (context, key) => key ?? const SizedBox.shrink(),
+              size: const Size(CockpitLayout.keyWidth, CockpitLayout.touch),
+              style: keyStyle(pressed),
+            ),
           ),
         ),
 
-        // Gear indicator (D / H) positioned lower, right above the mode label
+        // The speed, and under it the unit or the state's word.
         Positioned(
-          left: 445,
-          width: 390,
-          bottom: 64,
-          child: Center(
-            child: kit.hero((context, h) {
-              if (h.kind == HeroKind.park || h.kind == HeroKind.reverse) {
-                return const SizedBox.shrink(key: ValueKey('cockpit-gear-hidden'));
-              }
-              final gear = switch (h.kind) {
-                HeroKind.hold => 'H',
-                _ => 'D',
-              };
-              return Text(
-                gear,
-                key: const ValueKey('cockpit-gear'),
-                style: TextStyle(
-                  fontFamily: 'Chakra Petch',
-                  fontSize: 40,
-                  fontWeight: FontWeight.w700,
-                  color: p.bone,
-                  height: 1.0,
-                ),
-              );
-            }),
-          ),
-        ),
-
-        // Bottom-center: Mode label aligned vertically with Battery & Range
-        Positioned(
-          left: 445,
-          width: 390,
-          bottom: 24,
-          height: 44,
-          child: Center(
-            child: kit.modeBadge((context, m, open) {
-              if (m.kind == ModeKind.parked || m.kind == ModeKind.charging) {
-                return const SizedBox.shrink();
-              }
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 2.2),
-                  child: Text(
-                    m.label.toUpperCase(),
-                    key: const ValueKey('cockpit-mode'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Chakra Petch',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
-                      color: m.colorIn(p),
-                      height: 1.0,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-
-        // Bottom-left: Segmented battery bar + larger battery % beside it
-        Positioned(
-          left: 60,
-          bottom: 24,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              kit.battery((context, b) => CockpitSegmentedBar(soc: b.soc, p: p)),
-              const SizedBox(width: 14),
-              kit.battery((context, b) => Text(
-                    b.soc == null ? '—%' : '${b.soc}%',
-                    style: TextStyle(
-                      fontFamily: 'Chakra Petch',
-                      fontSize: 34,
-                      fontWeight: FontWeight.w700,
-                      color: b.seen ? p.ash : p.bone,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  )),
-            ],
-          ),
-        ),
-
-        // Bottom-right: Range (km) in matching 34px size
-        Positioned(
-          right: 60,
-          bottom: 24,
-          child: kit.range((context, r) => Text(
-                r.value == null ? '— ${r.unit}' : '${r.value} ${r.unit}',
-                style: TextStyle(
-                  fontFamily: 'Chakra Petch',
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: r.seen ? p.ash : p.bone,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          left: CockpitLayout.centerLeft,
+          width: CockpitLayout.centerWidth,
+          top: CockpitLayout.speedTop,
+          child: kit.hero((context, h) => Center(
+                child: Text(
+                  h.text,
+                  key: const ValueKey('cockpit-speed'),
+                  maxLines: 1,
+                  style: CockpitType.style(152, h.stale ? p.ash : (h.kind == HeroKind.reverse ? p.warning : p.bone), height: 0.88, spacing: -2),
                 ),
               )),
+        ),
+        Positioned(
+          left: CockpitLayout.centerLeft,
+          width: CockpitLayout.centerWidth,
+          top: CockpitLayout.wordTop,
+          child: kit.hero((context, h) => Center(child: _HeroWord(h, p))),
+        ),
+
+        // Nav, then media; each takes the slot's top when the other is away.
+        Positioned(
+          left: CockpitLayout.navLeft,
+          width: CockpitLayout.navWidth,
+          top: CockpitLayout.slotTop,
+          child: kit.nav((context, nav) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (nav.active) ...[_CockpitNav(kit: kit, nav: nav, p: p), const SizedBox(height: 8)],
+                  kit.media((context, media) => media.hasTrack ? _CockpitMedia(kit: kit, media: media, p: p) : const SizedBox.shrink()),
+                ],
+              )),
+        ),
+
+        // The trip (a tap at a stop resets it) and the odometer.
+        Positioned(
+          left: CockpitLayout.side,
+          top: CockpitLayout.meterTop,
+          child: kit.ride((context, r) => kit.tripReset((context, atStop) => SizedBox(
+                width: CockpitLayout.meterWidth,
+                child: _Meter(
+                  caption: 'TRIP',
+                  value: r.trip,
+                  unit: r.distanceUnit,
+                  p: p,
+                  trailing: atStop ? Icon(Icons.refresh_rounded, key: const ValueKey('cockpit-trip-reset'), size: 28, color: glow) : null,
+                ),
+              ))),
+        ),
+        Positioned(
+          right: CockpitLayout.side,
+          top: CockpitLayout.meterTop,
+          width: CockpitLayout.meterWidth,
+          child: kit.ride((context, r) => _Meter(
+                key: const ValueKey('cockpit-odo'),
+                caption: 'ODO',
+                value: r.odo ?? '—',
+                unit: r.distanceUnit,
+                p: p,
+                dim: r.odoSeen,
+                end: true,
+              )),
+        ),
+
+        // D while driving, H on a hill hold: never on a stale reading.
+        Positioned(
+          left: CockpitLayout.centerLeft,
+          width: CockpitLayout.centerWidth,
+          top: CockpitLayout.gearTop,
+          child: kit.hero((context, h) {
+            if (h.stale || h.kind == HeroKind.park || h.kind == HeroKind.reverse) return const SizedBox.shrink();
+            return Center(
+              child: Text(h.kind == HeroKind.hold ? 'H' : 'D', key: const ValueKey('cockpit-gear'), style: CockpitType.style(32, p.bone, height: 1)),
+            );
+          }),
+        ),
+
+        // The bottom row: battery, mode, range.
+        Positioned(
+          left: CockpitLayout.side,
+          top: CockpitLayout.rowTop,
+          height: CockpitLayout.rowHeight,
+          child: kit.battery((context, b) {
+            final color = b.seen ? p.ash : levelColor(b.level, p, b.charging ? p.charging : p.bone);
+            return Row(
+              children: [
+                CockpitSegmentedBar(key: const ValueKey('cockpit-battery-bar'), soc: b.soc, color: color, p: p),
+                const SizedBox(width: 16),
+                Text(b.soc == null ? '—%' : '${b.soc}%', key: const ValueKey('cockpit-soc'), style: CockpitType.style(36, color)),
+              ],
+            );
+          }),
+        ),
+        Positioned(
+          left: 540,
+          width: 200,
+          top: CockpitLayout.rowTop,
+          height: CockpitLayout.rowHeight,
+          // Parked and charging say so above; the badge keeps its tap.
+          child: kit.modeBadge((context, m, open) => m.kind == ModeKind.parked || m.kind == ModeKind.charging
+              ? const SizedBox.shrink()
+              : Center(
+                child: Text(
+                  m.label.toUpperCase(),
+                  key: const ValueKey('cockpit-mode'),
+                  maxLines: 1,
+                  style: CockpitType.style(26, m.colorIn(p), spacing: 2.2, height: 1),
+                ),
+              )),
+        ),
+        Positioned(
+          right: CockpitLayout.side,
+          top: CockpitLayout.rowTop,
+          height: CockpitLayout.rowHeight,
+          child: Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: kit.range((context, r) => Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(r.value == null ? '—' : '${r.value}',
+                      key: const ValueKey('cockpit-range'), style: CockpitType.style(36, levelColor(r.level, p, r.approx || r.seen ? p.ash : p.bone))),
+                  const SizedBox(width: 8),
+                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}'.toUpperCase(),
+                      key: const ValueKey('cockpit-range-caption'), style: CockpitType.style(22, levelColor(r.level, p, p.ash), spacing: 1.2)),
+                ],
+              )),
+          ),
+        ),
+
+        // Core's mode picker over the middle while the badge has it open.
+        Positioned(
+          left: 440,
+          top: 236,
+          child: kit.modePicker(
+            size: const Size(400, 420),
+            shape: RowShape.slanted,
+            style: ControlStyle(radius: 10, fontFamily: CockpitType.family, fill: p.inkLift, foreground: p.bone),
+          ),
         ),
       ],
     );
   }
 }
 
-class _CockpitNavBar extends StatelessWidget {
-  const _CockpitNavBar({required this.kit, required this.nav, required this.p});
+/// The unit under a speed (with READY, CRUISE or PARK ASSIST beside it),
+/// or the word for P, R, H and no data.
+class _HeroWord extends StatelessWidget {
+  const _HeroWord(this.h, this.p);
+  final HeroView h;
+  final DashPalette p;
+
+  @override
+  Widget build(BuildContext context) {
+    final word = h.wordText;
+    final color = switch (h.word) {
+      StateWord.reverse => p.warning,
+      StateWord.noData => p.ash,
+      StateWord.cruise => p.eco,
+      _ => p.bone,
+    };
+    final speed = h.kind == HeroKind.speed && !h.stale;
+    return Text.rich(
+      TextSpan(children: [
+        if (speed) TextSpan(text: h.unit, style: TextStyle(color: p.ash)),
+        if (speed && word != null) TextSpan(text: '  ·  ', style: TextStyle(color: p.ash)),
+        if (word != null) TextSpan(text: word, style: TextStyle(color: color)),
+      ]),
+      key: const ValueKey('cockpit-word'),
+      maxLines: 1,
+      style: CockpitType.style(22, p.ash, spacing: 1.4),
+    );
+  }
+}
+
+/// A caption over a value, as the trip and the odometer.
+class _Meter extends StatelessWidget {
+  const _Meter({super.key, required this.caption, required this.value, required this.unit, required this.p, this.trailing, this.dim = false, this.end = false});
+  final String caption;
+  final String value;
+  final String unit;
+  final DashPalette p;
+  final Widget? trailing;
+  final bool dim;
+  final bool end;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Text(caption, style: CockpitType.style(20, p.ash, spacing: 2)),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text('$value ${unit.toUpperCase()}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: CockpitType.style(30, dim ? p.ash : p.bone)),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
+          ),
+        ],
+      );
+}
+
+/// The turn: its arrow, the distance to it, the instruction, the route
+/// left, and core's close.
+class _CockpitNav extends StatelessWidget {
+  const _CockpitNav({required this.kit, required this.nav, required this.p});
   final ClusterKit kit;
   final NavView nav;
   final DashPalette p;
 
   @override
   Widget build(BuildContext context) {
+    final accent = p.brand ?? p.normal;
     return Container(
-      width: 340,
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      key: const ValueKey('cockpit-nav'),
+      height: CockpitLayout.navHeight,
+      padding: const EdgeInsets.only(left: 14),
       decoration: BoxDecoration(
-        color: p.inkLift.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: p.slate),
+        color: p.inkLift,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.slate, width: 2),
       ),
       child: Row(
         children: [
-          kit.turnArrow(nav.instruction, size: 22, color: const Color(0xFF4CB4FF), hole: p.ink),
-          const SizedBox(width: 8),
+          kit.turnArrow(nav.instruction, size: 56, color: accent, hole: p.inkLift),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              '${nav.distance} • ${nav.instruction}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 18, fontWeight: FontWeight.w600, color: p.bone),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(nav.distance.isEmpty ? '—' : nav.distance, key: const ValueKey('cockpit-nav-distance'), maxLines: 1, style: CockpitType.style(32, accent)),
+                    if (nav.totals.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(nav.totals,
+                            key: const ValueKey('cockpit-nav-totals'), maxLines: 1, overflow: TextOverflow.ellipsis, style: CockpitType.style(20, p.ash)),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(nav.instruction,
+                    key: const ValueKey('cockpit-nav-instruction'), maxLines: 1, overflow: TextOverflow.ellipsis, style: CockpitType.style(22, p.bone)),
+              ],
             ),
           ),
-          if (nav.time.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Text(nav.time, style: const TextStyle(fontFamily: 'Chakra Petch', fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4CB4FF))),
-          ],
-          const SizedBox(width: 4),
-          kit.navClose(size: const Size(36, 36)),
+          kit.navClose(size: const Size(CockpitLayout.touch, CockpitLayout.navHeight - 4), style: ControlStyle(foreground: p.ash)),
         ],
       ),
     );
   }
 }
 
-class _CockpitMediaBar extends StatelessWidget {
-  const _CockpitMediaBar({required this.kit, required this.media, required this.p});
+/// Now playing over core's previous / play-pause / next.
+class _CockpitMedia extends StatelessWidget {
+  const _CockpitMedia({required this.kit, required this.media, required this.p});
   final ClusterKit kit;
   final MediaView media;
   final DashPalette p;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 340,
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: p.inkLift.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: p.slate),
-      ),
-      child: Row(
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
+          SizedBox(
+            width: 380,
             child: Text(
-              media.subtitle.isEmpty ? media.title : '${media.title} — ${media.subtitle}',
+              media.subtitle.isEmpty ? media.title : '${media.title} · ${media.subtitle}',
+              key: const ValueKey('cockpit-media-title'),
+              textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 18, fontWeight: FontWeight.w600, color: p.bone),
+              style: CockpitType.style(22, p.bone),
             ),
           ),
-          const SizedBox(width: 6),
-          SizedBox(
-            height: 36,
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: kit.mediaTransport(
-                keySize: 36,
-                style: ControlStyle(fill: const Color(0x00000000), foreground: p.bone, radius: 8),
-              ),
-            ),
+          const SizedBox(height: 6),
+          kit.mediaTransport(
+            keySize: CockpitLayout.touch,
+            style: ControlStyle(fill: p.inkLift, border: p.slate, foreground: p.bone, radius: 14),
+            primary: ControlStyle(fill: p.brand ?? p.normal, foreground: p.ink, radius: 14),
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// The chevrons' share during core's entrance: up to full and back down,

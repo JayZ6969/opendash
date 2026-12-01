@@ -914,34 +914,26 @@ class _KeyFace extends ConsumerWidget {
             border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
           ),
           alignment: Alignment.center,
-          child: style.iconOnly
-              ? (style.customGlyph?.call(fg) ?? glyph?.call(fg) ?? const SizedBox.shrink())
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (style.customGlyph != null) ...[
-                      style.customGlyph!(fg),
-                      const SizedBox(width: 8),
-                    ] else if (glyph != null) ...[
-                      glyph!(fg),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        style.upperCase ? label.toUpperCase() : label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: style.fontFamily ?? DashText.family,
-                          fontSize: style.labelSize,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 2,
-                          color: fg,
-                        ),
-                      ),
-                    ),
-                  ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if ((style.customGlyph ?? glyph) case final g?) ...[g(fg), const SizedBox(width: 8)],
+              Flexible(
+                child: Text(
+                  style.upperCase ? label.toUpperCase() : label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: style.fontFamily ?? DashText.family,
+                    fontSize: style.labelSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 2,
+                    color: fg,
+                  ),
                 ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -1197,7 +1189,7 @@ class _AppsKey extends ConsumerWidget {
                     style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
                 : Row(mainAxisSize: MainAxisSize.min, children: [
                     style.customGlyph != null ? style.customGlyph!(fg) : AppsIcon(size: 28, color: fg),
-                    if (!style.iconOnly && size.width >= 140) ...[
+                    if (size.width >= 140) ...[
                       const SizedBox(width: 8),
                       Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),
                     ],

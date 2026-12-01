@@ -17,13 +17,14 @@ class CockpitLockFace extends StatelessWidget {
     final w = kit.size.width;
     return kit.view((context, v) {
       final rangeColor = levelColor(v.rangeLevel, p, v.rangeDim ? p.ash : p.bone);
+      final socColor = v.socSeen ? p.ash : levelColor(v.level, p, v.charge != null ? p.charging : p.bone);
       final chargeColor = v.notCharging ? p.warning : p.charging;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const CockpitEmblem(bone: Color(0xFFFFFFFF), scale: 0.72),
+              CockpitEmblem(bone: p.bone, scale: 0.72),
               const SizedBox(width: 14),
               Icon(Icons.lock_rounded, size: 22, color: p.ash),
             ],
@@ -65,11 +66,12 @@ class CockpitLockFace extends StatelessWidget {
             children: [
               Text(
                 v.soc == null ? '—' : '${v.soc}',
+                key: const ValueKey('lock-soc'),
                 style: TextStyle(
                   fontFamily: 'Chakra Petch',
                   fontSize: 56,
                   fontWeight: FontWeight.w800,
-                  color: v.socSeen ? p.ash : p.bone,
+                  color: socColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -77,6 +79,7 @@ class CockpitLockFace extends StatelessWidget {
               const SizedBox(width: 32),
               Text(
                 v.range == null ? '—' : '${v.range}',
+                key: const ValueKey('lock-range'),
                 style: TextStyle(
                   fontFamily: 'Chakra Petch',
                   fontSize: 56,
@@ -88,12 +91,13 @@ class CockpitLockFace extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 '${v.unit} ${v.limp ? 'limp' : 'range'}'.toUpperCase(),
-                style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w600, color: p.ash, letterSpacing: 1.4),
+                key: const ValueKey('lock-range-caption'),
+                style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w600, color: levelColor(v.rangeLevel, p, p.ash), letterSpacing: 1.4),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          CockpitSegmentedBar(soc: v.soc, p: p, segments: 10),
+          CockpitSegmentedBar(key: const ValueKey('lock-battery-bar'), soc: v.soc, color: socColor, p: p, segments: 10),
           const Spacer(),
           // Reserved bottom slot so nothing shifts when charging starts/stops
           Visibility(

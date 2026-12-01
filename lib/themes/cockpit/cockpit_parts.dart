@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 
@@ -80,107 +79,47 @@ class _CockpitEmblemPainter extends CustomPainter {
   bool shouldRepaint(covariant _CockpitEmblemPainter old) => old.bone != bone;
 }
 
-/// Segmented segmented `0 [||||||] 1` battery bar.
+/// Chakra Petch, the theme's one face (Bold, OFL), with even figures.
+abstract final class CockpitType {
+  static const family = 'Chakra Petch';
+
+  static TextStyle style(double size, Color color, {double? height, double spacing = 0}) => TextStyle(
+        fontFamily: family,
+        fontSize: size,
+        fontWeight: FontWeight.w700,
+        height: height,
+        letterSpacing: spacing,
+        color: color,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+}
+
+/// The charge in slanted segments, filled in [color]: the theme gives it
+/// the level's colour, so a low battery reads the same as its number.
 class CockpitSegmentedBar extends StatelessWidget {
-  const CockpitSegmentedBar({
-    super.key,
-    required this.soc,
-    required this.p,
-    this.segments = 6,
-  });
+  const CockpitSegmentedBar({super.key, required this.soc, required this.color, required this.p, this.segments = 6});
 
   final int? soc;
+  final Color color;
   final DashPalette p;
   final int segments;
 
   @override
   Widget build(BuildContext context) {
-    final filled = soc == null ? 0 : ((soc! / 100.0) * segments).round().clamp(0, segments);
-    final low = soc != null && soc! <= 20;
+    final filled = soc == null ? 0 : ((soc! / 100.0) * segments).ceil().clamp(0, segments);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.battery_charging_full_rounded, size: 20, color: low ? p.critical : p.bone),
-        const SizedBox(width: 4),
-        Text('0', style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 18, color: p.ash, fontWeight: FontWeight.w600)),
-        const SizedBox(width: 6),
         for (int i = 0; i < segments; i++) ...[
           Transform(
             transform: Matrix4.skewX(-0.48),
-            child: Container(
-              width: 19,
-              height: 7,
-              color: i < filled ? (low ? p.critical : p.bone) : p.bone.withValues(alpha: 0.18),
-            ),
+            child: Container(width: 19, height: 8, color: i < filled ? color : p.bone.withValues(alpha: 0.18)),
           ),
           if (i < segments - 1) const SizedBox(width: 4),
         ],
-        const SizedBox(width: 6),
-        Text('1', style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 18, color: p.ash, fontWeight: FontWeight.w600)),
       ],
     );
   }
-}
-
-/// Segmented bottom-right `[blue — white — red]` thermal indicator bar.
-class CockpitThermalBar extends StatelessWidget {
-  const CockpitThermalBar({
-    super.key,
-    required this.tempText,
-    required this.tempUnit,
-    required this.level,
-    required this.p,
-  });
-
-  final String? tempText;
-  final String tempUnit;
-  final Level level;
-  final DashPalette p;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = levelColor(level, p, p.bone);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text(
-          tempText == null ? '— $tempUnit' : '$tempText $tempUnit',
-          style: TextStyle(
-            fontFamily: 'Chakra Petch',
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: color,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _seg(const Color(0xFF38BDF8)),
-                const SizedBox(width: 4),
-                _seg(p.bone),
-                const SizedBox(width: 4),
-                _seg(p.critical),
-                const SizedBox(width: 6),
-                Icon(Icons.thermostat_rounded, size: 20, color: p.ash),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _seg(Color c) => Transform(
-        transform: Matrix4.skewX(-0.48),
-        child: Container(width: 24, height: 6, color: c),
-      );
 }
 
 /// Wraps a glyph with a pointer-reactive glow without intercepting parent taps.
@@ -284,89 +223,6 @@ class _TrunkPainter extends CustomPainter {
   bool shouldRepaint(covariant _TrunkPainter old) => old.color != color;
 }
 
-/// Thin-stroke automotive Settings gear glyph matching our prototype build.
-class CockpitSettingsGlyph extends StatelessWidget {
-  const CockpitSettingsGlyph({super.key, required this.color, this.size = 40});
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _SettingsPainter(color));
-}
-
-class _SettingsPainter extends CustomPainter {
-  const _SettingsPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24.0;
-    canvas.save();
-    canvas.scale(s, s);
-    final glow = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.8
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.85
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    canvas.drawCircle(const Offset(12, 12), 3.4, glow);
-    canvas.drawCircle(const Offset(12, 12), 3.4, p);
-    // 8-tooth gear outline
-    const teeth = 8;
-    final path = Path();
-    for (int i = 0; i < teeth; i++) {
-      final a0 = (i * 2 * 3.1415926535 / teeth) - 0.18;
-      final a1 = (i * 2 * 3.1415926535 / teeth) + 0.18;
-      final a2 = ((i + 0.5) * 2 * 3.1415926535 / teeth) - 0.16;
-      final a3 = ((i + 0.5) * 2 * 3.1415926535 / teeth) + 0.16;
-      const rOut = 10.2;
-      const rIn = 7.4;
-      final p0 = Offset(12 + rOut * _cos(a0), 12 + rOut * _sin(a0));
-      final p1 = Offset(12 + rOut * _cos(a1), 12 + rOut * _sin(a1));
-      final p2 = Offset(12 + rIn * _cos(a2), 12 + rIn * _sin(a2));
-      final p3 = Offset(12 + rIn * _cos(a3), 12 + rIn * _sin(a3));
-      if (i == 0) {
-        path.moveTo(p0.dx, p0.dy);
-      } else {
-        path.lineTo(p0.dx, p0.dy);
-      }
-      path.lineTo(p1.dx, p1.dy);
-      path.lineTo(p2.dx, p2.dy);
-      path.lineTo(p3.dx, p3.dy);
-    }
-    path.close();
-    canvas.drawPath(path, glow);
-    canvas.drawPath(path, p);
-    canvas.restore();
-  }
-
-  static double _cos(double a) => _taylorCos(a);
-  static double _sin(double a) => _taylorCos(a - 1.5707963268);
-  static double _taylorCos(double x) {
-    // Wrap to [-pi, pi]
-    const pi = 3.141592653589793;
-    while (x > pi) {
-      x -= 2 * pi;
-    }
-    while (x < -pi) {
-      x += 2 * pi;
-    }
-    final x2 = x * x;
-    return 1 - x2 / 2 + (x2 * x2) / 24 - (x2 * x2 * x2) / 720;
-  }
-
-  @override
-  bool shouldRepaint(covariant _SettingsPainter old) => old.color != color;
-}
-
 /// Thin-stroke 4-square App Drawer glyph matching our prototype build.
 class CockpitAppsGlyph extends StatelessWidget {
   const CockpitAppsGlyph({super.key, required this.color, this.size = 38});
@@ -407,58 +263,4 @@ class _AppsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AppsPainter old) => old.color != color;
-}
-
-/// Thin-stroke Lock glyph matching our Cockpit button design language.
-class CockpitLockGlyph extends StatelessWidget {
-  const CockpitLockGlyph({super.key, required this.color, this.size = 38});
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _LockPainter(color));
-}
-
-class _LockPainter extends CustomPainter {
-  const _LockPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24.0;
-    canvas.save();
-    canvas.scale(s, s);
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final body = RRect.fromRectAndRadius(const Rect.fromLTWH(5, 10.5, 14, 10.5), const Radius.circular(2.4));
-    final shackle = Path()
-      ..moveTo(8.2, 10.5)
-      ..lineTo(8.2, 7.2)
-      ..arcToPoint(const Offset(15.8, 7.2), radius: const Radius.circular(3.8), clockwise: true)
-      ..lineTo(15.8, 10.5);
-
-    canvas.drawRRect(body, p);
-    canvas.drawPath(shackle, p);
-
-    // Keyhole dot + stem
-    canvas.drawCircle(const Offset(12, 15.0), 1.3, p..style = PaintingStyle.fill);
-    canvas.drawLine(
-      const Offset(12, 16.0),
-      const Offset(12, 18.2),
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.85
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _LockPainter old) => old.color != color;
 }
