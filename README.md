@@ -117,6 +117,30 @@ Bold, segmented and orange: a large speed readout, a segmented power bar across 
 |:---:|:---:|
 | <img src="screenshots/themes/apex-apex.png" width="420" alt="Apex theme, dark palette" /><br />Apex | <img src="screenshots/themes/apex-apex-light.png" width="420" alt="Apex theme, light palette" /><br />Apex Light |
 
+### Cockpit
+
+Twin chevrons around a big speed: speed fills the left chevron, power and regen the right, scaled to what your scooter has done. Trip and odometer at the sides, battery and range along the bottom. Light by day. By Yatin Manjunath. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/cockpit-cockpit.png" width="420" alt="Cockpit theme, dark palette" /><br />Cockpit | <img src="screenshots/themes/cockpit-cockpit-light.png" width="420" alt="Cockpit theme, light palette" /><br />Cockpit Light |
+
+### Pulse
+
+Rings of dots around the speed that light with it, calm on the move and livelier at a stop. Battery and range either side, trip, odometer, power and motor below. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/pulse-pulse.png" width="420" alt="Pulse theme, dark palette" /><br />Pulse | <img src="screenshots/themes/pulse-pulse-light.png" width="420" alt="Pulse theme, light palette" /><br />Pulse Light |
+
+### Ember
+
+A capsule of light over a sunset road around the speed, its ticks lighting with it. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/ember-ember-dusk.png" width="420" alt="Ember theme, dark palette" /><br />Ember Dusk | <img src="screenshots/themes/ember-ember-day.png" width="420" alt="Ember theme, light palette" /><br />Ember Day |
+
 New themes can arrive between updates, from OpenDash's signed list of apps and themes.
 
 ## Supported Scooters
