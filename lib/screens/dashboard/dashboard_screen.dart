@@ -32,9 +32,9 @@ class DashboardScreen extends ConsumerWidget {
   /// A theme that throws here hands over to Classic (`ThemeFailure`); one
   /// that throws deeper, while building or painting, is caught by the error
   /// handler the same way.
-  Widget _cluster(WidgetRef ref, DashSkin skin, DashPalette palette) {
+  Widget _cluster(WidgetRef ref, DashSkin skin, DashPalette palette, BackgroundSpec ground) {
     try {
-      return skin.buildCluster(CoreKit(palette));
+      return skin.buildCluster(CoreKit(palette, ground: ground));
     } catch (e) {
       if (skin.id == 'classic') rethrow;
       Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
@@ -58,7 +58,7 @@ class DashboardScreen extends ConsumerWidget {
         // The canvas is already painted in the palette's ink.
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         // Keyed so conformance can tell the theme's text from core's.
-        Positioned.fill(child: KeyedSubtree(key: const ValueKey('theme-cluster'), child: EntranceHost(child: _cluster(ref, skin, palette)))),
+        Positioned.fill(child: KeyedSubtree(key: const ValueKey('theme-cluster'), child: EntranceHost(child: _cluster(ref, skin, palette, ground)))),
         if (skin.host.appsEntry.contains(AppsEntry.swipeUp) && !bottom) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         if (skin.host.nav == NavPlacement.bar) const NavBar(),
         if (bottom) const Positioned(left: 0, right: 0, top: 0, height: StatusBar.height, child: RepaintBoundary(child: TurnCorners())),

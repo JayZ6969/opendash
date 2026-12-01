@@ -55,10 +55,13 @@ import 'theme_api.dart';
 
 /// Core's side of [ClusterKit]. Not exported to themes.
 class CoreKit implements ClusterKit {
-  CoreKit(this.palette);
+  CoreKit(this.palette, {BackgroundSpec? ground}) : ground = ground ?? BackgroundSpec.solid(palette.ink);
 
   @override
   final DashPalette palette;
+
+  @override
+  final BackgroundSpec ground;
 
   /// The core controls this cluster placed, for the reachability checks.
   final placed = <String>{};

@@ -27,8 +27,11 @@ void main() {
     addTearDown(() => tmp.delete(recursive: true));
     final meminfo = File('${tmp.path}/meminfo');
     await meminfo.writeAsString('MemTotal: 3000000 kB\nMemAvailable: 400000 kB\nSwapFree: 100000 kB\nCached: 900000 kB\n');
+    // No smaps read here: on Linux the real /proc/self/smaps exists, and
+    // its background read landed in a later test (CI, 2026-12-01).
     final s = AnalyticsHealthSampler(
       meminfoPath: meminfo.path,
+      mapEvery: 0,
       rss: () => 150 * 1024 * 1024,
       maxRss: () => 210 * 1024 * 1024,
     );
@@ -44,7 +47,7 @@ void main() {
   });
 
   test('a missing /proc/meminfo degrades to nulls and still emits', () async {
-    final s = AnalyticsHealthSampler(meminfoPath: '/nonexistent/meminfo', rss: () => 1 << 20, maxRss: () => 2 << 20);
+    final s = AnalyticsHealthSampler(meminfoPath: '/nonexistent/meminfo', mapEvery: 0, rss: () => 1 << 20, maxRss: () => 2 << 20);
     s.sample();
     final data = samples().single['data'] as Map;
     expect(data['rss_mb'], 1);
@@ -54,7 +57,7 @@ void main() {
 
   test('samples on its period and not while logging is off', () {
     fakeAsync((async) {
-      final s = AnalyticsHealthSampler(period: const Duration(seconds: 15), meminfoPath: '/nonexistent', rss: () => 0, maxRss: () => 0)..start();
+      final s = AnalyticsHealthSampler(period: const Duration(seconds: 15), meminfoPath: '/nonexistent', mapEvery: 0, rss: () => 0, maxRss: () => 0)..start();
       async.elapse(const Duration(seconds: 46));
       expect(samples().length, 3);
       AnalyticsLogger.instance.setEnabled(false);
