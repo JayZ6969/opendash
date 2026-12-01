@@ -20,7 +20,7 @@ object Rules {
 
     enum class Cause { STOPPED, NOT_HOME, NOT_INSTALLED, UPDATING, UPDATE_FAILED }
 
-    enum class Button { DASHBOARD, BACK, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
+    enum class Button { DASHBOARD, BACK, MORE, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
 
     enum class Body { NONE, RESTARTING, STOPPED, UPDATING }
 
@@ -106,6 +106,10 @@ object Rules {
         val buttons = buildList {
             add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
+            // The island's panel (hazard, high beam, boot), which riders
+            // did not find behind a tap on the island. Stopped only: on the
+            // move a third button costs attention, and the island still opens.
+            if (!i.moving && i.islandShowing) add(Button.MORE)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
         return row(i, Body.NONE, buttons, under = i.islandShowing)

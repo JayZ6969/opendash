@@ -229,6 +229,9 @@ object DashIsland {
     /// emulator: +6.7 s), so Dart is told and looks again.
     fun backService(connected: Boolean) = main.post { send("back_service", mapOf("connected" to connected)) }
 
+    /// A button on the helper's row that stands for a tap on the island.
+    fun helperTap(id: String) = main.post { if (view != null) tapped(id) }
+
     /// OpenDash Helper came, went or answered (HelperBridge).
     fun helper(state: Map<String, Any?>) = main.post { send("helper", state) }
 
