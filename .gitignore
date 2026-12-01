@@ -69,9 +69,6 @@ key.properties
 # Kept on the maintainer's machine only: research notes, audits, design
 # notes, agent instructions, and files taken from the stock software for
 # reference. None of it is needed to build, test or install OpenDash.
-/docs/
-/schemas/
-/local/
 /research/
 CLAUDE.md
 .claude/

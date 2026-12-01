@@ -154,7 +154,7 @@ class MoveOs5Profile extends StockProfile {
   // `updateRangeTableBasedOnVariant`: S1 (1, 2), S1 Pro (3), S1 Air (5),
   // S1 Pro Gen 2 (6). Any other model gets no table there, and no editor
   // here. They are the dashboard's numbers, per model, and cannot be read
-  // from the scooter: `docs/audits/cross-generation.md`.
+  // from the scooter: `research/audits/cross-generation.md`.
   static const _s1 = CustomRideLimits({100: 95, 90: 85, 80: 80, 70: 75, 60: 70, 50: 65, 40: 60, 30: 50});
   static const _s1Air = CustomRideLimits({100: 90, 90: 85, 80: 80, 70: 75, 60: 70, 50: 65, 40: 60, 30: 50});
   static const _s1Pro = CustomRideLimits({100: 115, 90: 110, 80: 100, 70: 90, 60: 80, 50: 70, 40: 65, 30: 60});

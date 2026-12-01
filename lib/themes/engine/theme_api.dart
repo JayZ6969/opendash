@@ -134,7 +134,7 @@ class GradientBackground extends BackgroundSpec {
 
 /// A rider's picture. Declared so the layer, the stored overrides and the
 /// pixel contrast test already have a place for it; not built
-/// (`docs/design/theme-engine.md`, "The image background, later").
+/// (`research/design/theme-engine.md`, "The image background, later").
 class ImageBackground extends BackgroundSpec {
   const ImageBackground(this.path);
   final String path;

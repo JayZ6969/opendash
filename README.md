@@ -10,6 +10,9 @@
   <a href="https://github.com/abhijithvijayan/opendash/releases/latest">
     <img src="https://img.shields.io/github/v/release/abhijithvijayan/opendash.svg" alt="RELEASE" />
   </a>
+  <a href="https://github.com/abhijithvijayan/opendash/actions/workflows/ci.yml">
+    <img src="https://github.com/abhijithvijayan/opendash/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
   <a href="https://twitter.com/intent/tweet?text=Check%20out%20OpenDash%21%20by%20%40_abhijithv%0A%0AAn%20open-source%20dashboard%20for%20Ola%20S1%20scooters%0Ahttps%3A%2F%2Fgithub.com%2Fabhijithvijayan%2Fopendash%0A%0A%23OlaS1Pro%20%23EV%20%23Flutter">
      <img src="https://img.shields.io/twitter/url/http/shields.io.svg?style=social" alt="TWEET" />
   </a>
@@ -28,7 +31,7 @@
 <hr />
 
 <p align="center">
-  <img src="screenshots/riding.png" width="840" alt="OpenDash riding screen in Hyper mode: speed, power, battery and range" />
+  <img src="screenshots/riding.png" width="840" alt="OpenDash riding screen in the Classic theme, Hyper mode: speed, power, battery and range" />
 </p>
 
 > **OpenDash is an independent community project. It is not made, endorsed or supported by Ola Electric.** Read the [disclaimer](#disclaimer) before you install it.
@@ -38,6 +41,7 @@
 - [What This Is](#what-this-is)
 - [Features](#features)
 - [Screenshots](#screenshots)
+- [Themes](#themes)
 - [Supported Scooters](#supported-scooters)
 - [Safety First](#safety-first)
 - [Before You Install](#before-you-install)
@@ -69,7 +73,7 @@ OpenDash is only a screen. It shows what the scooter reports and asks the scoote
 - **Safety screens**: side stand, fall, accident prompt, alarm, tow and tamper, emergency sheet, and on MoveOS 5 the low-battery notices the scooter waits for a **Got it** on before it rides on. They always draw on top, even over another app
 - **Charging**: time to full, charger type, charging power, energy added, charge history
 - **Settings**: riding features, sounds, display, formats, vehicle information
-- **Themes**: several built-in light and dark themes, switched by time of day, custom accents, automatic brightness
+- **Themes**: two dashboard designs, Classic and Apex, with eleven light and dark palettes between them, switched by time of day, custom accents, automatic brightness. See [Themes](#themes)
 - **Bluetooth, media and calls**: pair a phone, now-playing controls, incoming and active call screens
 - **Control panel**: quick actions, trip statistics, a performance page; pull down from the top for lights, brightness, Wi-Fi, hotspot and Bluetooth, and a hotspot key beside Wi-Fi in the status bar
 - **Diagnostics**: live battery cells and temperatures, fault flags, stored trouble codes (read only, never cleared), and OpenDash's and the head unit's memory use
@@ -82,14 +86,38 @@ Some stock features are not there yet, and some are built but not yet proven on 
 
 ## Screenshots
 
-Rendered from the app's own code at the scooter's 1280×768 screen size, with the app's built-in demo data.
+Rendered from the app's own code at the scooter's 1280×768 screen size, with the app's built-in demo data (see [Making the Screenshots](#making-the-screenshots) to make them again).
 
 | | |
 |:---:|:---:|
-| <img src="screenshots/light-theme.png" width="420" alt="Light theme, Normal mode" /><br />Light by day, dark by night | <img src="screenshots/cruise.png" width="420" alt="Cruise control engaged" /><br />Cruise, reverse and hill hold on the dial |
-| <img src="screenshots/performance.png" width="420" alt="Sport mode with the performance page" /><br />Performance page | <img src="screenshots/charging.png" width="420" alt="Charging screen" /><br />Charging: power, energy, time to full |
-| <img src="screenshots/diagnostics.png" width="420" alt="Battery diagnostics with every cell" /><br />Battery diagnostics, every cell | <img src="screenshots/control-panel.png" width="420" alt="Quick controls panel" /><br />Quick controls |
-| <img src="screenshots/apps.png" width="420" alt="Apps screen" /><br />Apps, CarPlay and Android Auto | <img src="screenshots/lock.png" width="420" alt="Lock screen with passcode keypad" /><br />Lock screen and passcode |
+| <img src="screenshots/light-theme.png" width="420" alt="Classic theme, Light palette, riding in Normal mode" /><br />Light by day, dark by night | <img src="screenshots/cruise.png" width="420" alt="Cruise control engaged at 48 km/h" /><br />Cruise, reverse and hill hold on the dial |
+| <img src="screenshots/performance.png" width="420" alt="Sport mode with the motor page: rpm, power, torque and temperatures" /><br />Performance page | <img src="screenshots/charging.png" width="420" alt="Charging screen with charging power, range per mode and time to full" /><br />Charging: power, energy, time to full |
+| <img src="screenshots/diagnostics.png" width="420" alt="Battery diagnostics with every cell voltage and pack temperature" /><br />Battery diagnostics, every cell | <img src="screenshots/control-panel.png" width="420" alt="Quick controls panel: hazard, Wi-Fi, hotspot, Bluetooth, brightness" /><br />Quick controls |
+| <img src="screenshots/apps.png" width="420" alt="Apps screen with Android Auto, CarPlay and maps apps to install" /><br />Apps, CarPlay and Android Auto | <img src="screenshots/lock.png" width="420" alt="Lock screen with passcode keypad" /><br />Lock screen and passcode |
+
+## Themes
+
+A theme is a whole dashboard design: where the speed, battery and controls sit and how they are drawn. Each theme comes in palettes, its colours. Pick both on the scooter in **Settings → Display**, or pick the theme from [OpenDash Companion](#with-your-phone-recommended) when you install. By default OpenDash wears a light palette by day and your dark one at night. A new theme is tried for 30 seconds first and kept only if you keep it. Safety screens, the lock screen and every control work the same in every theme.
+
+### Classic
+
+Minimal, the dashboard you know: a round speed dial, the drive modes beside it and the battery ring on the right. The default, and the fallback if anything goes wrong with another theme.
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="screenshots/themes/classic-dark.png" width="280" alt="Classic theme, Dark palette" /><br />Dark | <img src="screenshots/themes/classic-midnight.png" width="280" alt="Classic theme, Midnight palette" /><br />Midnight | <img src="screenshots/themes/classic-ember.png" width="280" alt="Classic theme, Ember palette" /><br />Ember |
+| <img src="screenshots/themes/classic-carbon-gt.png" width="280" alt="Classic theme, Carbon GT palette" /><br />Carbon GT | <img src="screenshots/themes/classic-neon-pulse.png" width="280" alt="Classic theme, Neon Pulse palette" /><br />Neon Pulse | <img src="screenshots/themes/classic-emerald-stealth.png" width="280" alt="Classic theme, Emerald Stealth palette" /><br />Emerald Stealth |
+| <img src="screenshots/themes/classic-crimson-track.png" width="280" alt="Classic theme, Crimson Track palette" /><br />Crimson Track | <img src="screenshots/themes/classic-light.png" width="280" alt="Classic theme, Light palette" /><br />Light | <img src="screenshots/themes/classic-glacier-light.png" width="280" alt="Classic theme, Glacier Light palette" /><br />Glacier Light |
+
+### Apex
+
+Bold, segmented and orange: a large speed readout, a segmented power bar across the top, the drive mode and battery in a block on the right, and media and shortcuts along the bottom. Light by day. From OpenDash 0.4.0.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/apex-apex.png" width="420" alt="Apex theme, dark palette" /><br />Apex | <img src="screenshots/themes/apex-apex-light.png" width="420" alt="Apex theme, light palette" /><br />Apex Light |
+
+New themes can arrive between updates, from OpenDash's signed list of apps and themes.
 
 ## Supported Scooters
 
@@ -313,6 +341,17 @@ bash scripts/deploy.sh <scooter-ip>
 ```
 
 A build signed with your own key cannot be installed over a release build, and the reverse. Uninstall first when switching between them.
+
+### Making the Screenshots
+
+The screenshots in this README are drawn by the app itself, from its demo data, with no scooter or emulator needed:
+
+```bash
+flutter test tool/screenshots/render_test.dart --dart-define=OPENDASH_NO_DEV_PANEL=true
+cp build/screenshots/*.png screenshots/ && cp build/screenshots/themes/*.png screenshots/themes/
+```
+
+A new theme or palette gets its shot in `build/screenshots/themes/` without a change to the tool; add it to [Themes](#themes). For every screen on both panel sizes, as a check before a release, use `tool/display_review/render_test.dart`.
 
 ## Related Projects
 
