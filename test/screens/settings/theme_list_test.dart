@@ -49,6 +49,7 @@ void main() {
     await open(tester);
     expect(k('theme-family-classic'), findsOneWidget);
     expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Try it')), findsOneWidget);
+    expect(find.descendant(of: k('theme-family-classic'), matching: find.text('Try it')), findsNothing);
     expect(find.text('by hrishiuttekar · GPL-3.0'), findsOneWidget);
     final before = c.read(themeProvider);
     await tapCard(tester, 'theme-family-apex');

@@ -917,7 +917,7 @@ class _KeyFace extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (glyph != null) ...[glyph!(fg), const SizedBox(width: 8)],
+              if ((style.customGlyph ?? glyph) case final g?) ...[g(fg), const SizedBox(width: 8)],
               Flexible(
                 child: Text(
                   style.upperCase ? label.toUpperCase() : label,
@@ -1188,7 +1188,7 @@ class _AppsKey extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
                 : Row(mainAxisSize: MainAxisSize.min, children: [
-                    AppsIcon(size: 28, color: fg),
+                    style.customGlyph != null ? style.customGlyph!(fg) : AppsIcon(size: 28, color: fg),
                     if (size.width >= 140) ...[
                       const SizedBox(width: 8),
                       Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),

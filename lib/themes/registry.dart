@@ -1,5 +1,6 @@
 import 'apex/apex_theme.dart';
 import 'classic/classic_theme.dart';
+import 'cockpit/cockpit_theme.dart';
 import 'engine/theme_api.dart';
 import 'motion/ember.dart';
 import 'motion/pulse.dart';
@@ -12,6 +13,7 @@ final List<DashSkin> themeRegistry = _checked(const [
   ApexTheme(),
   PulseTheme(),
   EmberTheme(),
+  CockpitTheme(),
 ]);
 
 DashSkin get classicTheme => themeRegistry.first;

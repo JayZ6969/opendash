@@ -179,6 +179,12 @@ const kBundledCatalogJson = r'''{
       "name": "Ember",
       "blurb": "A capsule of light over a sunset road",
       "channel": "beta"
+    },
+    {
+      "id": "cockpit",
+      "name": "Cockpit",
+      "blurb": "Twin chevrons around a big speed; light by day",
+      "channel": "beta"
     }
   ]
 }
