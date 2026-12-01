@@ -193,14 +193,18 @@ class HelperService : AccessibilityService() {
         val moving = s.getBoolean(HelperContract.K_MOVING, false)
         val lastMoving = s.getLong(HelperContract.K_LAST_MOVING, 0L)
         // Android names the app in front only when it changes, and the helper
-        // reads no window content, so after a (re)start it may not know. Then
-        // OpenDash's own word decides, and anything else is "another app".
+        // reads no window content, so after a (re)start it may not know. What
+        // Android said wins: it is said at once, and OpenDash's word lags at
+        // the very moments it matters (2026-12-01: a second dashboard came
+        // to the front while the first still said "covered", and the row sat
+        // on the dashboard). OpenDash's word fills in only where Android has
+        // said nothing yet.
         val said = linked && s.containsKey(HelperContract.K_OWN_FRONT)
         val ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false)
         val known = when {
+            front != null -> front
             said && ownFront -> HelperContract.OPENDASH
-            said && front == HelperContract.OPENDASH -> UNKNOWN
-            else -> front ?: UNKNOWN
+            else -> UNKNOWN
         }
         return Rules.Inputs(
             front = known,
