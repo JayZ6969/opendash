@@ -16,6 +16,7 @@ import 'settings_state.dart';
 import 'theme_choice.dart';
 import 'active_theme.dart';
 import 'toast_state.dart';
+import 'safety_screen.dart';
 import 'sun_times.dart';
 import '../services/trusted_clock.dart';
 
@@ -50,13 +51,14 @@ class ThemeNotifier extends Notifier<DashTheme> {
   /// The palette of a theme just kept, already stored by the caller.
   void show(DashTheme palette) => state = palette;
 
-  /// Switching palettes drops any custom accents.
-  void setTheme(DashTheme theme) {
+  /// Switching palettes drops any custom accents. [toast] is off where
+  /// something else on screen already says what changed.
+  void setTheme(DashTheme theme, {bool toast = true}) {
     logSettingsChange('theme', state.name, theme.name);
     state = theme;
     final choice = ThemeChoice.load();
     choice.copyWith(palette: choice.idOf(theme), accents: const {}).save();
-    ref.read(toastProvider.notifier).show('Style: ${theme.name}');
+    if (toast) ref.read(toastProvider.notifier).show('Style: ${theme.name}');
   }
 
   void setAccent(String mode, Color color) {
@@ -187,48 +189,48 @@ class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
 
   void _set(DashTheme t, {required bool light}) {
     if (t.isLight != light) return;
-    _preview?.cancel();
-    _preview = null;
-    if (ref.read(themeProvider).isLight == light) {
+    final previewing = ref.read(stylePreviewProvider);
+    ref.read(stylePreviewProvider.notifier).cancel();
+    // While a style is previewed, the dash's own half of the day is the
+    // other side.
+    final shownLight = previewing != null ? !previewing.light : ref.read(themeProvider).isLight;
+    if (shownLight == light) {
       ref.read(themeProvider.notifier).setTheme(t);
       return;
     }
     logSettingsChange(light ? 'theme.day' : 'theme.night', (light ? state.day : state.night).name, t.name);
     _remember(t);
-    final side = light ? 'Light' : 'Dark';
     if (!ref.read(autoDarkModeProvider).enabled) {
       // Light or Dark by hand: a style of the other side is a switch to it.
       ref.read(themeProvider.notifier).setTheme(t);
       return;
     }
     // Auto: the style is kept for its half of the day and shown for
-    // [previewFor], so the pick is seen, not only saved for later.
-    ref.read(themeProvider.notifier).setTheme(t);
-    ref.read(toastProvider.notifier).show('$side style: ${t.name}. Auto brings ${light ? 'Dark' : 'Light'} back in a moment');
+    // [previewFor], so the pick is seen, not only saved for later. The
+    // preview bar names it and counts down, so no toast.
+    ref.read(themeProvider.notifier).setTheme(t, toast: false);
     logEvent('theme', 'style_preview', {'style': t.name, 'light': light});
-    _preview = Timer(previewFor, () {
-      _preview = null;
-      if (ref.mounted) ref.read(autoThemeProvider.notifier).reassert();
-    });
+    ref.read(stylePreviewProvider.notifier).start(t, light: light);
   }
 
   /// How long a style of the other half of the day stays on screen after
-  /// it is picked with auto theme on: as long as a theme trial.
-  static const previewFor = Duration(seconds: 30);
-  Timer? _preview;
+  /// it is picked with auto theme on.
+  static const previewFor = Duration(seconds: StylePreviewNotifier.length);
 
   /// Light, dark or auto: the one switch for how the dash looks
   /// ([appearanceProvider]). Light and dark switch auto theme off and put
   /// that side's style on screen; auto switches it on and lets the
   /// schedule decide at once.
   void setAppearance(Appearance a, {required String source}) {
-    _preview?.cancel();
-    _preview = null;
+    ref.read(stylePreviewProvider.notifier).cancel();
     final from = ref.read(appearanceProvider);
     final autoDark = ref.read(autoDarkModeProvider.notifier);
     if (a == Appearance.auto) {
-      if (!ref.read(autoDarkModeProvider).enabled) autoDark.setMode(AutoThemeMode.timeBased, toast: false);
-      ref.read(autoThemeProvider.notifier).reassert();
+      // Quiet: "Appearance: Auto" below says it.
+      ref.read(autoThemeProvider.notifier).quietly(() {
+        if (!ref.read(autoDarkModeProvider).enabled) autoDark.setMode(AutoThemeMode.timeBased, toast: false);
+        ref.read(autoThemeProvider.notifier).reassert();
+      });
     } else {
       final light = a == Appearance.light;
       if (light && state.day == state.night) {
@@ -236,11 +238,90 @@ class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
         return;
       }
       if (ref.read(autoDarkModeProvider).enabled) autoDark.setMode(AutoThemeMode.off, toast: false);
-      ref.read(themeProvider.notifier).setTheme(light ? state.day : state.night);
+      ref.read(themeProvider.notifier).setTheme(light ? state.day : state.night, toast: false);
     }
     logSettingsChange('appearance', from.name, a.name);
     logEvent('theme', 'appearance', {'to': a.name, 'source': source});
     ref.read(toastProvider.notifier).show('Appearance: ${a.label}');
+  }
+}
+
+/// A style of the other half of the day on screen after the rider picks
+/// it with Appearance on Auto, before Auto puts its own side back.
+class StylePreview {
+  const StylePreview({required this.style, required this.light, required this.secondsLeft, this.run = 0});
+  final DashTheme style;
+
+  /// Which pick this is: a pick again starts a new count.
+  final int run;
+
+  /// Whether [style] is a light one: what comes back is the other side.
+  final bool light;
+  final int secondsLeft;
+
+  String get returning => light ? 'Dark' : 'Light';
+}
+
+final stylePreviewProvider = NotifierProvider<StylePreviewNotifier, StylePreview?>(StylePreviewNotifier.new);
+
+/// Counts a style preview down a second at a time, then lets Auto put its
+/// side back. Moving, locking or a safety screen ends it at once: a light
+/// panel at night is not ridden with.
+class StylePreviewNotifier extends Notifier<StylePreview?> {
+  static const length = 15;
+  Timer? _tick;
+  int _run = 0;
+
+  @override
+  StylePreview? build() {
+    ref.onDispose(() => _tick?.cancel());
+    ref.listen(vehicleProvider.select((v) => v.provenStopped), (_, stopped) {
+      if (!stopped) end('moving');
+    });
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) end('locked');
+    });
+    ref.listen(safetyScreenProvider.select((s) => s.screen), (_, s) {
+      if (s != null) end('safety_screen');
+    });
+    return null;
+  }
+
+  void start(DashTheme style, {required bool light}) {
+    _tick?.cancel();
+    state = StylePreview(style: style, light: light, secondsLeft: length, run: ++_run);
+    _arm();
+  }
+
+  // One-shot timers, a second at a time: no periodic timer outlives it.
+  void _arm() {
+    _tick = Timer(const Duration(seconds: 1), () {
+      final s = state;
+      if (s == null) return;
+      if (s.secondsLeft <= 1) {
+        end('timeout');
+      } else {
+        state = StylePreview(style: s.style, light: s.light, secondsLeft: s.secondsLeft - 1, run: s.run);
+        _arm();
+      }
+    });
+  }
+
+  /// Stops the count without touching the theme: the caller puts the
+  /// next one on screen.
+  void cancel() {
+    _tick?.cancel();
+    _tick = null;
+    state = null;
+  }
+
+  /// Auto's side back on screen, quietly: the bar already said it.
+  void end(String reason) {
+    final s = state;
+    if (s == null) return;
+    cancel();
+    logEvent('theme', 'style_preview_end', {'style': s.style.name, 'reason': reason, 'seconds_left': s.secondsLeft});
+    if (ref.mounted) ref.read(autoThemeProvider.notifier).reassert(quiet: true);
   }
 }
 
@@ -358,13 +439,28 @@ class AutoThemeScheduler extends Notifier<bool> {
 
   /// Puts the current half of the day's style back on screen, whatever the
   /// last decision was: after a style preview, or when auto is switched on.
-  void reassert() {
+  /// [quiet] when something else on screen already says what changed.
+  void reassert({bool quiet = false}) {
+    if (quiet) return quietly(reassert);
     final before = _decided;
     _evaluate(force: true);
     // Nothing to decide by (a clock that cannot be right): the last
     // decision stands, and its style goes back on.
     if (_decided == null && before != null && ref.read(autoDarkModeProvider).enabled) _apply(before);
   }
+
+  /// Runs [f] with no "Style:" toast from a switch it causes.
+  void quietly(void Function() f) {
+    final was = _quiet;
+    _quiet = true;
+    try {
+      f();
+    } finally {
+      _quiet = was;
+    }
+  }
+
+  bool _quiet = false;
 
   /// Whether a light or dark switch time of [mode] falls after [from] and
   /// no later than [to].
@@ -422,9 +518,9 @@ class AutoThemeScheduler extends Notifier<bool> {
     // A theme without a light palette does not switch by time of day.
     if (styles.day == styles.night) return;
     if (light && !current.isLight) {
-      ref.read(themeProvider.notifier).setTheme(styles.day);
+      ref.read(themeProvider.notifier).setTheme(styles.day, toast: !_quiet);
     } else if (!light && current.isLight) {
-      ref.read(themeProvider.notifier).setTheme(styles.night);
+      ref.read(themeProvider.notifier).setTheme(styles.night, toast: !_quiet);
     }
   }
 }

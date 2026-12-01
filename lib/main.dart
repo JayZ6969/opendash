@@ -107,6 +107,7 @@ import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
 import 'widgets/overlays/theme_trial_bar.dart';
+import 'widgets/overlays/style_preview_bar.dart';
 import 'widgets/overlays/theme_offer_card.dart';
 import 'widgets/overlays/whats_new_card.dart';
 import 'widgets/status_bar/overlay_toolbar.dart';
@@ -830,6 +831,7 @@ class _Root extends ConsumerWidget {
           // layer below.
           if (optional) ...[
             const ThemeTrialBar(),
+            const StylePreviewBar(),
             const ThemeOfferCard(),
             const ThemeWithdrawnCard(),
             const ThemeGuideCard(),

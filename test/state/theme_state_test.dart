@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -231,6 +232,76 @@ void main() {
         expect(c.read(themeProvider), DashTheme.glacierLight, reason: 'seen, not only saved for later');
         async.elapse(DayNightStyles.previewFor);
         expect(c.read(themeProvider), DashTheme.ember);
+      });
+    });
+
+    test('a day style picked at night counts down 15 s on screen, with no toast', () {
+      fakeAsync((async) {
+        c.read(toastProvider.notifier).dismiss();
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        expect(DayNightStyles.previewFor, const Duration(seconds: 15));
+        expect(c.read(toastProvider), isNull, reason: 'the preview bar says it; no toast on top');
+        var p = c.read(stylePreviewProvider)!;
+        expect((p.style, p.returning, p.secondsLeft), (DashTheme.glacierLight, 'Dark', 15));
+        async.elapse(const Duration(seconds: 3));
+        expect(c.read(stylePreviewProvider)!.secondsLeft, 12);
+        async.elapse(const Duration(seconds: 11));
+        p = c.read(stylePreviewProvider)!;
+        expect(p.secondsLeft, 1);
+        expect(c.read(themeProvider), DashTheme.glacierLight);
+        async.elapse(const Duration(seconds: 1));
+        expect(c.read(stylePreviewProvider), isNull);
+        expect(c.read(themeProvider), DashTheme.ember);
+        expect(c.read(toastProvider), isNull, reason: 'the bar already counted Dark back in');
+      });
+    });
+
+    test('a night style picked during a day preview is on screen at once, with one toast', () {
+      fakeAsync((async) {
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        async.elapse(const Duration(seconds: 2));
+        c.read(dayNightStylesProvider.notifier).setNight(DashTheme.midnight);
+        expect(c.read(stylePreviewProvider), isNull);
+        expect(c.read(themeProvider), DashTheme.midnight);
+        expect(c.read(toastProvider)?.message, 'Style: Midnight');
+        async.elapse(const Duration(seconds: 20));
+        expect(c.read(themeProvider), DashTheme.midnight);
+      });
+    });
+
+    test('ending a preview now, or locking, puts the night style back at once', () {
+      fakeAsync((async) {
+        c.read(vehicleProvider.notifier).setLocked(false);
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        async.elapse(const Duration(seconds: 2));
+        c.read(stylePreviewProvider.notifier).end('rider');
+        expect(c.read(themeProvider), DashTheme.ember);
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.light);
+        expect(c.read(themeProvider), DashTheme.light);
+        c.read(vehicleProvider.notifier).setLocked(true);
+        expect(c.read(stylePreviewProvider), isNull);
+        expect(c.read(themeProvider), DashTheme.ember);
+      });
+    });
+
+    test('a style tap gives one toast at most', () {
+      fakeAsync((async) {
+        final shown = <String>[];
+        c.listen(toastProvider, (_, t) {
+          if (t != null) shown.add(t.message);
+        });
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        expect(shown, isEmpty, reason: 'a preview: the bar, no toast');
+        async.elapse(const Duration(seconds: 16));
+        expect(shown, isEmpty);
+        c.read(dayNightStylesProvider.notifier).setNight(DashTheme.midnight);
+        expect(shown, ['Style: Midnight']);
+        shown.clear();
+        c.read(dayNightStylesProvider.notifier).setAppearance(Appearance.light, source: 'test');
+        expect(shown, ['Appearance: Light']);
+        shown.clear();
+        c.read(dayNightStylesProvider.notifier).setAppearance(Appearance.auto, source: 'test');
+        expect(shown, ['Appearance: Auto']);
       });
     });
 
