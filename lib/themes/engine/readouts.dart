@@ -31,17 +31,24 @@ class HeroView {
 }
 
 class PowerView {
-  const PowerView({required this.kw, required this.fraction, required this.regen});
+  const PowerView({required this.kw, required this.fraction, required this.regen, this.limited = false});
   final double kw;
 
   /// -1..1 of what this scooter has reported as its peaks (`VehicleData.peaks`).
   final double fraction;
   final bool regen;
 
+  /// The battery is holding the motor back (`VehicleData.batteryAtLimit`):
+  /// a theme says so on its power readout, in a word and not by colour
+  /// alone. It comes and goes with the throttle, so it is never a banner:
+  /// one on every hard pull drew riders' eyes off the road (2026-12-01).
+  final bool limited;
+
   @override
-  bool operator ==(Object other) => other is PowerView && other.kw == kw && other.fraction == fraction && other.regen == regen;
+  bool operator ==(Object other) =>
+      other is PowerView && other.kw == kw && other.fraction == fraction && other.regen == regen && other.limited == limited;
   @override
-  int get hashCode => Object.hash(kw, fraction, regen);
+  int get hashCode => Object.hash(kw, fraction, regen, limited);
 }
 
 enum ModeKind { drive, custom, reverse, parked, charging }

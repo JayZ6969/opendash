@@ -9,6 +9,7 @@ import '../../state/toast_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
+import '../../theme/modal.dart';
 
 /// Owner contact card for whoever finds the locked scooter. Values come from
 /// settings later; these are placeholders.
@@ -28,18 +29,14 @@ class EmergencySheet extends ConsumerWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onClose,
       child: ColoredBox(
-        color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+        color: DashModal.scrim(),
         child: Center(
           child: GestureDetector(
             onTap: () {},
             child: Container(
               width: 520,
               padding: const EdgeInsets.all(DashSpace.dialogPad),
-              decoration: BoxDecoration(
-                color: DashColors.inkLift,
-                borderRadius: BorderRadius.circular(DashRadius.dialog),
-                border: Border.all(color: DashColors.slate, width: 1.5),
-              ),
+              decoration: DashModal.card(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

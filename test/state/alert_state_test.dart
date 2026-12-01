@@ -74,9 +74,9 @@ void main() {
   test('queue orders critical first; the critical is pinned, the rest cycle', () {
     withAlerts((async, c, v) {
       v.setBrakeWorn(true);
-      v.setDerating(true);
+      v.setBattery(8);
       v.setLimpMode(true);
-      expect(visible(c), [AlertKind.limpMode, AlertKind.deratingActive, AlertKind.brakeWorn]);
+      expect(visible(c), [AlertKind.limpMode, AlertKind.lowBattery, AlertKind.brakeWorn]);
       expect(c.read(alertCycleProvider), 0);
       async.elapse(const Duration(seconds: 10));
       expect(c.read(alertCycleProvider), 0, reason: 'critical never rotates away on its own');
@@ -94,7 +94,7 @@ void main() {
   test('swiping restarts the auto-cycle clock and wraps', () {
     withAlerts((async, c, v) {
       v.setBrakeWorn(true);
-      v.setDerating(true);
+      v.setBattery(8);
       async.elapse(const Duration(seconds: 4));
       c.read(alertCycleProvider.notifier).next();
       expect(c.read(alertCycleProvider), 1);
@@ -231,12 +231,12 @@ void main() {
   test('index clamps when alerts clear', () {
     withAlerts((async, c, v) {
       v.setBrakeWorn(true);
-      v.setDerating(true);
+      v.setBattery(8);
       c.read(alertCycleProvider.notifier).next();
       expect(c.read(alertCycleProvider), 1);
       v.setBrakeWorn(false);
       expect(c.read(alertCycleProvider), 0);
-      v.setDerating(false);
+      v.setBattery(60);
       expect(visible(c), isEmpty);
       expect(c.read(alertCycleProvider), 0);
     });

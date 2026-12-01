@@ -15,6 +15,7 @@ import '../../state/theme_state.dart';
 import '../../state/whats_new.dart';
 import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
+import '../../theme/modal.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 
@@ -131,6 +132,7 @@ class _CardState extends ConsumerState<_Card> {
           color: p.inkLift,
           borderRadius: BorderRadius.circular(DashRadius.card),
           border: Border.all(color: accent, width: 2),
+          boxShadow: DashModal.shadow(p),
         ),
         child: Row(
           children: [
@@ -225,7 +227,7 @@ class _List extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         child: ColoredBox(
-          color: p.ink.withValues(alpha: 0.75),
+          color: DashModal.scrim(p),
           child: Center(
             child: Container(
               key: const ValueKey('whats-new-list'),
@@ -236,6 +238,7 @@ class _List extends ConsumerWidget {
                 color: p.inkLift,
                 borderRadius: BorderRadius.circular(DashRadius.card),
                 border: Border.all(color: accent, width: 2),
+          boxShadow: DashModal.shadow(p),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

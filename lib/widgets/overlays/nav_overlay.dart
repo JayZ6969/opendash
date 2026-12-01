@@ -27,7 +27,7 @@ class NavOverlay extends ConsumerWidget {
         constraints: const BoxConstraints(minWidth: 140),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: theme.ink.withValues(alpha: DashScrim.backdrop),
+          color: theme.ink.withValues(alpha: DashScrim.pill),
           borderRadius: BorderRadius.circular(DashRadius.button),
           border: Border.all(color: theme.slate, width: 1),
         ),

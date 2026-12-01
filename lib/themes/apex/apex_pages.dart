@@ -141,8 +141,8 @@ class _PerformancePage extends StatelessWidget {
                         flex: 4,
                         child: ApexReadout(
                           key: const ValueKey('apex-perf-power'),
-                          label: pw.regen ? 'REGEN' : 'POWER',
-                          labelColor: pw.regen ? p.charging : null,
+                          label: pw.regen ? 'REGEN' : pw.limited ? 'LIMIT' : 'POWER',
+                          labelColor: pw.regen ? p.charging : pw.limited ? p.warning : null,
                           value: pw.kw.abs().toStringAsFixed(1),
                           unit: 'KW',
                           palette: p,

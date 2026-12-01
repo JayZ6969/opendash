@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import 'overlay_state.dart';
+import 'riding_lockout.dart';
 import 'riding_settings.dart';
 import '../services/analytics_logger.dart';
 
@@ -262,10 +263,25 @@ class DismissedAlerts extends Notifier<Set<AlertKey>> {
 final visibleAlertsProvider = Provider<List<DashAlert>>((ref) {
   final dismissed = ref.watch(dismissedAlertsProvider);
   final overlay = ref.watch(overlayToolbarVisibleProvider);
+  final card = ref.watch(lowBatteryAckCardProvider) != null;
   return ref
       .watch(activeAlertsProvider)
-      .where((a) => !dismissed.contains(a.key) && (!overlay || showsOverMenu(a)))
+      .where((a) =>
+          !dismissed.contains(a.key) &&
+          (!overlay || showsOverMenu(a)) &&
+          !(card && a.action == AlertAction.ackLowBattery))
       .toList();
+});
+
+/// A MoveOS 5 low-battery deration the scooter waits on ("Got it"), as the
+/// centred card stock puts in the rider's face (`LowBatteryAlertPopup`),
+/// not as a banner among the ones that only inform. While riding (or not
+/// shown to be stopped) it stays the banner: a card in the middle of the
+/// dash is no place for eyes on the move.
+final lowBatteryAckCardProvider = Provider<VehicleNotice?>((ref) {
+  final n = ref.watch(vehicleProvider.select((v) => v.notice));
+  if (n == null || n.action != AlertAction.ackLowBattery) return null;
+  return ref.watch(ridingLockoutProvider) ? null : n;
 });
 
 final alertCycleProvider = NotifierProvider<AlertCycle, int>(AlertCycle.new);

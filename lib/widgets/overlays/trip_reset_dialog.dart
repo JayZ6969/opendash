@@ -18,6 +18,7 @@ class TripResetDialog extends ConsumerWidget {
     if (!open) return const SizedBox.shrink();
     final popup = ref.read(tripResetProvider.notifier);
     return Positioned.fill(
+      key: const ValueKey('trip-reset-dialog'),
       child: ConfirmCard(
         width: 360,
         title: 'Reset trip meter?',

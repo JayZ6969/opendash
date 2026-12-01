@@ -293,7 +293,9 @@ class _PowerBand extends StatelessWidget {
               child: Row(
                 children: [
                   // Core's connection badge sits in the middle of this row.
-                  Text(pw.regen ? 'REGEN' : 'PWR', key: const ValueKey('apex-power-label'), style: ApexType.style(26, pw.regen ? p.charging : p.ash, spacing: 2)),
+                  Text(pw.regen ? 'REGEN' : pw.limited ? 'LIMIT' : 'PWR',
+                      key: const ValueKey('apex-power-label'),
+                      style: ApexType.style(26, pw.regen ? p.charging : pw.limited ? p.warning : p.ash, spacing: 2)),
                   const Spacer(),
                   Text('${pw.kw.abs().toStringAsFixed(1)} KW', key: const ValueKey('apex-power-value'), style: ApexType.style(28, p.bone, spacing: 1)),
                 ],

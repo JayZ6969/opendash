@@ -7,6 +7,7 @@ import '../../state/qr_card.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import '../../theme/modal.dart';
 
 /// A web address as a QR code for the rider's phone (`qrCardProvider`):
 /// Report Issue, the author and the repository. Drawn dark on white in both
@@ -25,18 +26,14 @@ class QrCardDialog extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: close,
         child: ColoredBox(
-          color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+          color: DashModal.scrim(),
           child: Center(
             child: GestureDetector(
               onTap: () {},
               child: Container(
                 width: 620,
                 padding: const EdgeInsets.all(DashSpace.dialogPad),
-                decoration: BoxDecoration(
-                  color: DashColors.inkLift,
-                  borderRadius: BorderRadius.circular(DashRadius.dialog),
-                  border: Border.all(color: DashColors.slate, width: 1.5),
-                ),
+                decoration: DashModal.card(),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,

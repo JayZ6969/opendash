@@ -579,9 +579,13 @@ void main() {
     // The most this battery has offered: 12.3 kW (full).
     VehicleData at({required double kw, required int limitW, int peakW = 12300}) => const VehicleData()
         .copyWith(power: kw, dischargePowerLimitW: limitW, batterySoc: 55, peaks: ScooterPeaks(dischargeLimitW: peakW));
-    bool alert(VehicleData v) => v.alerts.any((a) => a.kind == AlertKind.batteryAtLimit);
+    bool alert(VehicleData v) => v.batteryAtLimit;
 
-    test('a banner when the battery has cut its limit and the draw reaches it, whatever the cell voltages', () {
+    test('shown on the power readout, never as a banner: it comes and goes with the throttle', () {
+      expect(at(kw: 5.0, limitW: 7600).alerts, isEmpty);
+    });
+
+    test('limited when the battery has cut its limit and the draw reaches it, whatever the cell voltages', () {
       // `power` is on the display scale (pack kW x 0.708); the limit is pack watts.
       expect(alert(at(kw: 5.0, limitW: 7600)), isTrue, reason: '7.06 kW at the pack, 93 % of a limit at 62 % of its best');
       expect(alert(at(kw: 5.0, limitW: 5400)), isTrue, reason: 'past the limit');

@@ -8,6 +8,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../screens/settings/widgets.dart';
 import '../../theme/tokens.dart';
+import '../../theme/modal.dart';
 
 /// The scooter only says whether the pack is healthy, so that is all we
 /// show. Null: it has never said (it says it only when it changes).
@@ -64,18 +65,14 @@ class SohDialog extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: close,
         child: ColoredBox(
-          color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+          color: DashModal.scrim(),
           child: Center(
             child: GestureDetector(
               onTap: () {},
               child: Container(
                 width: 460,
                 padding: const EdgeInsets.all(DashSpace.dialogPad),
-                decoration: BoxDecoration(
-                  color: DashColors.inkLift,
-                  borderRadius: BorderRadius.circular(DashRadius.dialog),
-                  border: Border.all(color: DashColors.slate, width: 1.5),
-                ),
+                decoration: DashModal.card(),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,

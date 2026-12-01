@@ -258,9 +258,7 @@ void main() {
       final accident = const VehicleData(accidentDetected: true).alerts.single;
       expect(accident.priority, AlertPriority.critical);
       expect(accident.body, contains(emergencyNumber));
-      final derate = const VehicleData(deratingActive: true).alerts.single;
-      expect(derate.kind, AlertKind.deratingActive);
-      expect(derate.priority, AlertPriority.warning);
+      expect(const VehicleData(deratingActive: true).alerts, isEmpty, reason: 'a word in the status strip, not a banner');
       expect(const VehicleData(brakeWorn: true).alerts.single.kind, AlertKind.brakeWorn);
       final full = const VehicleData(chargingState: ChargingState.complete, isCharging: true).alerts.single;
       expect(full.kind, AlertKind.chargingComplete);

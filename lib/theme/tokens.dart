@@ -107,8 +107,12 @@ abstract final class DashMotion {
 
 /// Backdrop alphas.
 abstract final class DashScrim {
-  /// Blocking scrims the rider taps through to dismiss.
-  static const backdrop = 0.7;
+  /// Blocking scrims under a card or the passcode gate (`DashModal`). At
+  /// 0.7 the dash read through at 2.3:1, its speed digit between the keys.
+  static const backdrop = 0.92;
+
+  /// A pill over the map: what is under it stays in view.
+  static const pill = 0.7;
 
   /// Glass-like persistent surfaces (toast, volume, nav bar, banners).
   static const glass = 0.95;

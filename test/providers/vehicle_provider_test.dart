@@ -385,10 +385,11 @@ void main() {
       });
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 13});
       expect(h.state.notice?.title, 'Overheating');
-      expect(h.state.alerts.map((a) => a.kind), [AlertKind.vehicleNotice], reason: 'the generic "Power reduced" waits behind it');
+      expect(h.state.alerts.map((a) => a.kind), [AlertKind.vehicleNotice]);
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 0});
       expect(h.state.notice, isNull);
-      expect(h.state.alerts.map((a) => a.kind), [AlertKind.deratingActive]);
+      expect(h.state.deratingActive, isTrue);
+      expect(h.state.alerts, isEmpty, reason: 'the status strip says it, no banner');
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 51});
       expect(h.state.deratingActive, isFalse);
       expect(shown, ['Full performance restored']);
@@ -1170,7 +1171,7 @@ void main() {
           expect(h.state.notice?.body, 'Switching to Park in 1 s');
           async.elapse(const Duration(seconds: 1));
           expect(h.state.notice, isNull);
-          expect(h.state.alerts.map((a) => a.kind), [AlertKind.deratingActive]);
+          expect(h.state.deratingActive, isTrue);
           h.dispose();
         });
       });

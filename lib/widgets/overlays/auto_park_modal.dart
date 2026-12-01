@@ -9,6 +9,7 @@ import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../services/analytics_logger.dart';
+import '../../theme/modal.dart';
 
 /// Three states, driven by [SafetyWatchdogState.awaitingLock] +
 /// [VehicleData.pendingLock] / [VehicleData.lockFailedAtMicros]:
@@ -62,16 +63,12 @@ class _AutoParkModalState extends ConsumerState<AutoParkModal> {
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         child: ColoredBox(
-          color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+          color: DashModal.scrim(),
           child: Center(
             child: Container(
               width: 520,
               padding: const EdgeInsets.all(DashSpace.dialogPad),
-              decoration: BoxDecoration(
-                color: DashColors.inkLift,
-                borderRadius: BorderRadius.circular(DashRadius.card),
-                border: Border.all(color: DashColors.critical, width: 1.5),
-              ),
+              decoration: DashModal.card(edgeColor: DashColors.critical, radius: DashRadius.card),
               child: body,
             ),
           ),
