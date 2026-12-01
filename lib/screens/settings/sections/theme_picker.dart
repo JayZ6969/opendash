@@ -9,7 +9,6 @@ import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/theme_states.dart';
 import '../../../state/theme_trial.dart';
-import '../../../themes/apex/apex_theme.dart' show ApexTheme;
 import '../../../themes/engine/theme_api.dart' show DashSkin;
 import '../../../theme/colors.dart';
 import '../../../theme/dash_theme.dart';
@@ -60,7 +59,7 @@ class ThemeList extends ConsumerWidget {
 DashTheme previewPaletteFor(DashSkin theme, DashTheme shown) =>
     (shown.isLight ? theme.defaultDay ?? theme.defaultNight : theme.defaultNight).palette;
 
-CustomPainter previewFor(DashSkin theme, DashTheme p) => theme.id == 'apex' ? _ApexPreviewPainter(p) : _PreviewPainter(p);
+CustomPainter previewFor(DashSkin theme, DashTheme p) => theme.preview(p) ?? _PreviewPainter(p);
 
 /// The palettes of the kept theme, as cards with a miniature of it.
 /// [styles] are the ones offered here; [selected] is the one this row
@@ -171,34 +170,6 @@ class _Card extends StatelessWidget {
 }
 
 /// Apex in miniature: the band, the big digits' block, the slanted badge.
-class _ApexPreviewPainter extends CustomPainter {
-  _ApexPreviewPainter(this.p);
-  final DashTheme p;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final brand = ApexTheme.brandIn(p);
-    for (var i = 0; i < 14; i++) {
-      canvas.drawRect(Rect.fromLTWH(12 + i * 12, 14, 8, 10), Paint()..color = i < 9 ? (i < 6 ? p.bone : brand) : p.slate);
-    }
-    canvas.drawRect(Rect.fromLTWH(30, 36, 50, 46), Paint()..color = p.bone);
-    canvas.drawRect(Rect.fromLTWH(12, 88, 96, 4), Paint()..color = brand);
-    final badge = Path()
-      ..moveTo(120, 36)
-      ..lineTo(178, 36)
-      ..lineTo(172, 54)
-      ..lineTo(114, 54)
-      ..close();
-    canvas.drawPath(badge, Paint()..color = p.normal);
-    for (var i = 0; i < 5; i++) {
-      canvas.drawRect(Rect.fromLTWH(116 + i * 12, 64, 8, 8), Paint()..color = i < 4 ? p.bone : p.slate);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ApexPreviewPainter old) => old.p != p;
-}
-
 class _PreviewPainter extends CustomPainter {
   _PreviewPainter(this.t);
   final DashTheme t;
