@@ -432,6 +432,63 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
     r != 'alert-banner' &&
     (d.rect(r)?.overlaps(panel) ?? false);
 
+/// The Motion themes (Pulse, Ember): one layout, each with its own art,
+/// the quick shade from the top, and core's charging screen.
+const motionThemeIds = ['pulse', 'ember'];
+final motionRegions = [
+  'status-clock',
+  'status-apps',
+  'status-settings',
+  'status-wifi',
+  'status-bt',
+  'status-bell',
+  'status-beam-auto',
+  'status-position-light',
+  'status-temp',
+  'status-service',
+  'status-cell-warning',
+  'telltale-strip-position',
+  'turn-left',
+  'turn-right',
+  'alert-banner',
+  'mode-badge',
+  'motion-hero',
+  'motion-unit',
+  'motion-soc',
+  'motion-range',
+  'trip-reset',
+  'nav-close',
+  'motion-nav-totals',
+  'np-prev',
+  'np-play',
+  'np-next',
+  'shortcut-key',
+  'apps-key',
+  'settings-key',
+  'dash-trunk',
+  ...shadeRegions,
+  ...chargingRegions,
+  ...whatsNewRegions,
+  'whats-new-return',
+];
+final motionTaps = {
+  'status-apps': (DashTouch.control, DashTouch.control),
+  'status-settings': (DashTouch.control, DashTouch.control),
+  'mode-badge': (DashTouch.min, DashTouch.min),
+  'trip-reset': (DashTouch.min, DashTouch.control),
+  'nav-close': (DashTouch.min, DashTouch.min),
+  'np-prev': (DashTouch.min, DashTouch.min),
+  'np-play': (DashTouch.min, DashTouch.min),
+  'np-next': (DashTouch.min, DashTouch.min),
+  'shortcut-key': (DashTouch.min, DashTouch.min),
+  'apps-key': (DashTouch.min, DashTouch.min),
+  'settings-key': (DashTouch.min, DashTouch.min),
+  'dash-trunk': (DashTouch.min, DashTouch.min),
+  ...shadeTaps,
+  ...chargingTaps,
+  ...whatsNewTaps,
+};
+
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
   'classic': classicRegions,
@@ -439,6 +496,7 @@ final regionsFor = {
   'test-bottom-strip': bottomStripRegions,
   'test-top-right-pull': topRightPullRegions,
   'test-right-edge': regions,
+  for (final id in motionThemeIds) id: motionRegions,
 };
 final tapsFor = {
   'classic': classicTaps,
@@ -446,6 +504,7 @@ final tapsFor = {
   'test-bottom-strip': taps,
   'test-top-right-pull': taps,
   'test-right-edge': taps,
+  for (final id in motionThemeIds) id: motionTaps,
 };
 
 typedef Scene = Future<void> Function(Dash d);

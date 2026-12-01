@@ -1,0 +1,307 @@
+// The moving art behind a Motion theme's readouts: one ticker, one painter,
+// fed from the kit's readouts. The art only draws; it reads nothing but
+// what the kit hands the cluster, and it takes no taps.
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import '../engine/theme_api.dart';
+
+double clampD(double v, double a, double b) => v < a ? a : (v > b ? b : v);
+double lerpD(double a, double b, double t) => a + (b - a) * t;
+double easeOut(double x) => 1 - math.pow(1 - clampD(x, 0, 1), 3).toDouble();
+double easeIO(double x) {
+  x = clampD(x, 0, 1);
+  return x < .5 ? 4 * x * x * x : 1 - math.pow(-2 * x + 2, 3) / 2;
+}
+
+Color withA(Color c, double a) => c.withValues(alpha: clampD(a, 0, 1) * c.a);
+
+/// What the art draws from, read once per change of the readouts.
+class ArtInput {
+  const ArtInput({
+    required this.palette,
+    required this.accent,
+    required this.speed,
+    required this.power,
+    required this.regen,
+    required this.kind,
+    required this.riding,
+    this.entrance = 1,
+  });
+
+  final DashPalette palette;
+
+  /// The accent the dash wears now: the mode's, or reverse, parked,
+  /// charging.
+  final Color accent;
+
+  /// 0..1 of the dial's full scale ([HeroView.dial]: the fastest this
+  /// scooter has gone, never a model's number); 0 while stale.
+  final double speed;
+
+  /// 0..1 of what this scooter has reported, out or regen.
+  final double power;
+  final bool regen;
+  final HeroKind kind;
+
+  /// Moving: the ambient motion calms to a steady gauge, and a mode
+  /// change plays short and dim. Motion pulls the eye hardest from the
+  /// edge of vision, where a rider has the dash.
+  final bool riding;
+
+  /// Core's entrance ([ClusterKit.entrance]), 0..1: the art draws in over
+  /// it. 1 the rest of the time, so a cluster built again (back from
+  /// Settings) shows at once.
+  final double entrance;
+
+  bool get light => palette.isLight;
+  bool get reverse => kind == HeroKind.reverse;
+}
+
+/// One theme's drawing and the state it keeps between frames (phases,
+/// particles, smoothed values). Paints on the 1280x768 design canvas.
+abstract class MotionArt {
+  /// Speed and power eased toward the readouts, so the art glides where
+  /// the digits jump.
+  double speed = 0, power = 0;
+
+  /// 0 at a stop, 1 riding, eased over about a second.
+  double calm = 0;
+
+  /// Seconds since the accent last changed (large when it never has).
+  double change = 99;
+
+  /// Whether the scooter was moving when the accent last changed.
+  bool _changedRiding = false;
+
+  /// The clock at the last frame painted.
+  double last = -1;
+
+  /// The accent eased over a mode change, and the one before it.
+  Color accent = const Color(0xFFFFFFFF);
+  Color previous = const Color(0xFFFFFFFF);
+
+  void advance(ArtInput a, double dt) {
+    final k = math.min(1.0, dt * 5);
+    speed = lerpD(speed, a.speed, k);
+    power = lerpD(power, a.power, k);
+    calm = lerpD(calm, a.riding ? 1 : 0, math.min(1.0, dt * 2));
+    change += dt;
+  }
+
+  void changeTo(Color now, {required bool riding}) {
+    previous = tint;
+    accent = now;
+    change = 0;
+    _changedRiding = riding;
+  }
+
+  /// How long a mode change plays: short on the move.
+  double get changeSpan => _changedRiding ? .6 : 1.2;
+
+  /// The mode change, 0 to 1 over [changeSpan].
+  double get changeT => clampD(change / changeSpan, 0, 1);
+
+  /// How bright a mode change plays: dimmer on the move.
+  double get changeGain => _changedRiding ? .5 : 1;
+
+  /// The accent eased over three quarters of the change: 0 the old, 1 the
+  /// new.
+  double get modeK => easeIO(change / (changeSpan * .75));
+
+  /// The accent drawn now, between [previous] and the current one.
+  Color get tint => Color.lerp(previous, accent, modeK)!;
+
+  /// A burst that rises and falls over the change.
+  double get burst => change < changeSpan ? math.sin(math.pi * change / changeSpan) * changeGain : 0;
+
+  /// How fast the ambient motion runs, and how far it swings: full at a
+  /// stop, low on the move.
+  double get ambientRate => lerpD(1, .2, calm);
+  double get ambientAmp => lerpD(1, .4, calm);
+
+  /// True when this art moves on its own even with nothing changing.
+  bool get ambient => false;
+
+  /// Nothing left to draw differently: the ticker may stop.
+  bool settled(ArtInput a) =>
+      !ambient &&
+      a.entrance >= 1 &&
+      change >= changeSpan &&
+      (speed - a.speed).abs() < 1e-3 &&
+      (power - a.power).abs() < 1e-3 &&
+      (calm - (a.riding ? 1 : 0)).abs() < 1e-3;
+
+  /// Soft light drawn everywhere, the mode badge's field included.
+  void paintUnder(Canvas c, ArtInput a) {}
+
+  /// The art itself, kept off the mode badge ([clearField]).
+  void paint(Canvas c, ArtInput a, double dt);
+}
+
+/// Hosts a [MotionArt]: ticks it while it moves, at most 30 times a second
+/// (the head unit's raster has no room for a second 60 fps layer), stops
+/// when it has settled, and repaints it alone, under its own boundary.
+class ArtLayer extends StatefulWidget {
+  const ArtLayer({super.key, required this.input, required this.create});
+  final ArtInput input;
+  final MotionArt Function() create;
+
+  @override
+  State<ArtLayer> createState() => _ArtLayerState();
+}
+
+class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin {
+  late final MotionArt _art = widget.create()
+    ..accent = widget.input.accent
+    ..previous = widget.input.accent;
+  late final Ticker _ticker;
+  final _clock = ValueNotifier<double>(0);
+  late final _ArtPainter _painter = _ArtPainter(_art, () => widget.input, _clock);
+
+  /// The clock when the ticker last stopped: a restart counts on from it.
+  double _base = 0;
+
+  static const _frame = .030;
+
+  void _tick(Duration e) {
+    final now = _base + e.inMicroseconds / 1e6;
+    if (_art.last >= 0 && _art.settled(widget.input)) {
+      _base = now;
+      _ticker.stop();
+      return;
+    }
+    if (_art.last < 0 || now - _clock.value >= _frame) _clock.value = now;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  @override
+  void didUpdateWidget(ArtLayer old) {
+    super.didUpdateWidget(old);
+    final now = widget.input.accent;
+    if (now != _art.accent) _art.changeTo(now, riding: widget.input.riding);
+    if (!_ticker.isActive) _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: RepaintBoundary(
+      child: CustomPaint(key: const ValueKey('motion-art'), size: Size.infinite, painter: _painter),
+    ),
+  );
+}
+
+/// Where no art is drawn: the mode badge.
+const clearField = Rect.fromLTWH(530, 190, 220, 92);
+
+// The mode's word keeps a clear field: art under a 28 px word drowns it.
+final _outsideClearField = Path.combine(
+  PathOperation.difference,
+  Path()..addRect(Offset.zero & const Size(1280, 768)),
+  Path()..addRRect(RRect.fromRectAndRadius(clearField, const Radius.circular(24))),
+);
+
+/// Repaints on the layer's clock alone: a new readout is drawn on the next
+/// tick, never as a frame of its own.
+class _ArtPainter extends CustomPainter {
+  _ArtPainter(this.art, this.input, this.clock) : super(repaint: clock);
+  final MotionArt art;
+  final ArtInput Function() input;
+  final ValueNotifier<double> clock;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final a = input();
+    final now = clock.value;
+    final dt = art.last < 0 ? 0.0 : clampD(now - art.last, 0, .05);
+    art.last = now;
+    art.advance(a, dt);
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.scale(size.width / 1280, size.height / 768);
+    art.paintUnder(canvas, a);
+    canvas.clipPath(_outsideClearField);
+    art.paint(canvas, a, dt);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ArtPainter old) => old.art != art;
+}
+
+// Drawing helpers shared by the arts.
+
+/// An arc, and with [glow] a soft halo [glow] px wider: two translucent
+/// strokes, no blur (a blur filter is redrawn on every frame). With
+/// [fadeBelow] the arc fades out over the 24 px above that y.
+void strokeArc(
+  Canvas c,
+  Offset center,
+  double r,
+  double a0,
+  double sweep,
+  double width,
+  Color color, {
+  double glow = 0,
+  bool round = true,
+  double? fadeBelow,
+}) {
+  final rect = Rect.fromCircle(center: center, radius: r);
+  final paint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = round ? StrokeCap.round : StrokeCap.butt;
+  void pass(double w, Color k) {
+    paint.strokeWidth = w;
+    if (fadeBelow == null) {
+      paint.color = k;
+    } else {
+      paint
+        ..color = const Color(0xFF000000)
+        ..shader = linearV(fadeBelow - 24, fadeBelow, [k, withA(k, 0)]);
+    }
+    c.drawArc(rect, a0, sweep, false, paint);
+  }
+
+  if (glow > 0) {
+    pass(width + glow, withA(color, .10));
+    pass(width + glow / 2, withA(color, .18));
+  }
+  pass(width, color);
+}
+
+/// 1 above [y] - 24, 0 from [y] down: a soft edge for art that must stop
+/// short of a row.
+double fadeAbove(double at, double y) => clampD((y - at) / 24, 0, 1);
+
+/// A soft round glow of [color], [radius] across, drawn only inside its
+/// circle: the ground stays showing everywhere else.
+void glowSpot(Canvas c, Offset center, double radius, Color color, double alpha) {
+  if (alpha <= 0) return;
+  c.drawCircle(center, radius, Paint()..shader = ui.Gradient.radial(center, radius, [withA(color, alpha), withA(color, 0)]));
+}
+
+Path polyPath(List<Offset> pts) {
+  final p = Path()..moveTo(pts.first.dx, pts.first.dy);
+  for (final o in pts.skip(1)) {
+    p.lineTo(o.dx, o.dy);
+  }
+  return p..close();
+}
+
+ui.Gradient linearV(double y0, double y1, List<Color> colors, [List<double>? stops]) =>
+    ui.Gradient.linear(Offset(0, y0), Offset(0, y1), colors, stops);

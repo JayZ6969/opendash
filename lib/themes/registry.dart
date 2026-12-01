@@ -1,11 +1,18 @@
 import 'apex/apex_theme.dart';
 import 'classic/classic_theme.dart';
 import 'engine/theme_api.dart';
+import 'motion/ember.dart';
+import 'motion/pulse.dart';
 
 /// Every theme a rider can choose. Classic is first and is the fallback.
 /// A theme whose host choices do not validate is refused here; the rest of
 /// what it must meet is `test/conformance`.
-final List<DashSkin> themeRegistry = _checked(const [ClassicTheme(), ApexTheme()]);
+final List<DashSkin> themeRegistry = _checked(const [
+  ClassicTheme(),
+  ApexTheme(),
+  PulseTheme(),
+  EmberTheme(),
+]);
 
 DashSkin get classicTheme => themeRegistry.first;
 

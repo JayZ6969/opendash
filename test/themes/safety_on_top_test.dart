@@ -16,6 +16,8 @@ const speedKey = {
   'test-bottom-strip': 'speed-numeral',
   'test-top-right-pull': 'speed-numeral',
   'test-right-edge': 'speed-numeral',
+  'pulse': 'motion-hero',
+  'ember': 'motion-hero',
 };
 
 void main() {
