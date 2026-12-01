@@ -8,6 +8,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/helper_status.dart';
@@ -344,6 +345,197 @@ void main() {
         expect(platform.islandBackOn, isFalse);
         expect(n.backWanted, isFalse);
         expect(PrefsService.getBool(PrefsKeys.islandBackWanted, false), isFalse);
+      });
+    });
+  });
+
+  group('OpenDash Helper offered by itself', () {
+    // A beta rider updated through OpenDash's own updater and never got the
+    // helper: it was offered once ever, only at an unlock, after the home
+    // and Back prompts, and before Kotlin had said a helper was carried.
+    var now = DateTime(2026, 12, 2, 10);
+    setUp(() {
+      now = DateTime(2026, 12, 2, 10);
+      TrustedClock.wall = () => now;
+    });
+    tearDown(() {
+      TrustedClock.wall = DateTime.now;
+      PrefsService.resetForTest();
+    });
+
+    Future<void> prefs(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues({...acceptedTerms, PrefsKeys.accessWelcomed: true, ...values});
+      await PrefsService.init();
+    }
+
+    void report(ProviderContainer c, {int installed = -1, int bundled = 2, bool on = false}) =>
+        c.read(helperStatusProvider.notifier).report({'connected': on, 'a11y': on, 'installed': installed, 'bundled': bundled});
+
+    /// One start of OpenDash on a parked, unlocked scooter: Kotlin reports
+    /// the helper after the first frame.
+    void start(FakeAsync async, void Function(ProviderContainer c, MockPlatformService platform, AccessNotifier n) body,
+        {int installed = -1, int bundled = 2, VehicleState vehicle = VehicleState.parked, void Function(MockPlatformService p)? before}) {
+      final platform = MockPlatformService();
+      before?.call(platform);
+      final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+      for (final p in [sessionProvider, toastProvider, appManagerProvider, mockAppProvider, accessProvider]) {
+        c.listen(p, (_, _) {});
+      }
+      c.read(vehicleProvider.notifier)
+        ..setConnected(true)
+        ..setVehicleState(vehicle)
+        ..setLocked(false);
+      async.flushMicrotasks();
+      report(c, installed: installed, bundled: bundled);
+      async.flushMicrotasks();
+      body(c, platform, c.read(accessProvider.notifier));
+      c.dispose();
+    }
+
+    void relock(FakeAsync async, ProviderContainer c) {
+      c.read(vehicleProvider.notifier).setLocked(true);
+      async.flushMicrotasks();
+      c.read(vehicleProvider.notifier).setLocked(false);
+      async.flushMicrotasks();
+    }
+
+    test('the beta rider: offered once, "Not now" from an older build, a newer helper is offered again', () async {
+      await prefs({'helper.offered': true});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          final request = view(c).request!;
+          expect(request.title, 'Add Dashboard and Back over every app');
+          expect(request.accesses, [Access.helper]);
+          expect(AnalyticsLogger.instance.recent('access', 'helper_offer').single['data'], containsPair('why', 'first'));
+          n.allow();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1, reason: "through Android's confirmation");
+        });
+      });
+    });
+
+    test('after an update, already unlocked and parked: offered when the helper reports, no unlock needed', () async {
+      await prefs({PrefsKeys.helperWanted: true});
+      fakeAsync((async) {
+        start(installed: 1, async, (c, platform, n) {
+          expect(view(c).request!.title, 'Update OpenDash Helper');
+          n.allow();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1);
+          expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], contains('helper'));
+        });
+      });
+    });
+
+    test('not in READY: offered when the scooter is parked again', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(vehicle: VehicleState.ready, async, (c, platform, n) {
+          expect(view(c).request, isNull);
+          c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+          async.flushMicrotasks();
+          expect(view(c).request!.accesses, [Access.helper]);
+        });
+      });
+    });
+
+    test('"Not now" holds until the next start, then for a week, the second time until a newer helper', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          expect(view(c).request, isNotNull);
+          n.done();
+          async.flushMicrotasks();
+          expect(view(c).request, isNull);
+          relock(async, c);
+          expect(view(c).request, isNull, reason: 'held this start');
+          expect(AnalyticsLogger.instance.recent('access', 'helper_declined').single['data'], containsPair('until', 'days'));
+        });
+        start(async, (c, platform, n) => expect(view(c).request, isNull, reason: 'held for a week'));
+        now = now.add(const Duration(days: 8));
+        start(async, (c, platform, n) {
+          expect(view(c).request, isNotNull, reason: 'a week on, once more');
+          n.done();
+          async.flushMicrotasks();
+        });
+        now = now.add(const Duration(days: 30));
+        start(async, (c, platform, n) => expect(view(c).request, isNull, reason: 'twice: until a newer helper'));
+        start(bundled: 3, async, (c, platform, n) => expect(view(c).request!.title, 'Add Dashboard and Back over every app'));
+      });
+    });
+
+    test('switched off and Continue: not offered again until a newer helper', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          n.allow(skip: {Access.helper});
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 0);
+          expect(view(c).request, isNull);
+        });
+        now = now.add(const Duration(days: 30));
+        start(async, (c, platform, n) => expect(view(c).request, isNull));
+        start(bundled: 3, async, (c, platform, n) => expect(view(c).request, isNotNull));
+      });
+    });
+
+    test('after the home app prompt in the same start, not starved behind it', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(before: (p) => p.defaultHome = false, async, (c, platform, n) {
+          expect(view(c).request!.title, 'OpenDash is not the home app');
+          n.done();
+          async.flushMicrotasks();
+          expect(view(c).request!.title, 'Add Dashboard and Back over every app');
+        });
+      });
+    });
+
+    test('on, it is remembered and a "Not now" from before is forgotten', () async {
+      await prefs({PrefsKeys.helperDeclinedVersion: 2, PrefsKeys.helperRefused: true});
+      fakeAsync((async) {
+        start(installed: 2, async, (c, platform, n) {
+          report(c, installed: 2, on: true);
+          async.flushMicrotasks();
+          expect(PrefsService.getBool(PrefsKeys.helperWanted, false), isTrue);
+          expect(PrefsService.getInt(PrefsKeys.helperDeclinedVersion, -1), -1);
+        });
+      });
+    });
+
+    test('Settings → Updates: installs, or only switches it on, whatever was said to the prompt', () async {
+      await prefs({PrefsKeys.helperDeclinedVersion: 2, PrefsKeys.helperRefused: true});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          expect(view(c).request, isNull);
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1);
+          expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], ['helper']);
+        });
+        start(installed: 2, async, (c, platform, n) {
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 0, reason: 'current: only its accessibility switch');
+        });
+        start(installed: 2, before: (p) => p.grantsRefused = true, async, (c, platform, n) {
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(platform.systemPages, contains('accessibility'), reason: "not switched on: Android's own page");
+        });
+      });
+    });
+
+    test('Settings → Updates does nothing while locked', () async {
+      await prefs({PrefsKeys.helperRefused: true, PrefsKeys.helperDeclinedVersion: 2});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          c.read(vehicleProvider.notifier).setLocked(true);
+          async.flushMicrotasks();
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 0);
+        });
       });
     });
   });

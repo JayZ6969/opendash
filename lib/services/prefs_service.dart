@@ -24,10 +24,14 @@ abstract final class PrefsKeys {
   /// asked about again at start while this holds.
   static const islandBackWanted = 'island.backWanted';
 
-  /// OpenDash Helper was offered once (riders who had set OpenDash up before
-  /// it existed), and was on once: asked again at start when it goes off.
-  static const helperOffered = 'helper.offered';
+  /// OpenDash Helper was on: asked again at start when it goes off.
   static const helperWanted = 'helper.wanted';
+
+  /// The bundled helper version the rider left off, when, and whether that
+  /// holds until a newer one ships (`AccessNotifier._helperHeld`).
+  static const helperDeclinedVersion = 'helper.declinedVersion';
+  static const helperDeclinedAt = 'helper.declinedAt';
+  static const helperRefused = 'helper.refused';
   static const brightness = 'brightness';
 
   /// Auto brightness: the rider's usual level by day and by night.
