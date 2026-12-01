@@ -1220,6 +1220,72 @@ void main() {
       );
     });
 
+    // 2026-12-01 on the owner's scooter: beta.3's facts timed out, beta.2 was
+    // offered, the ETag of that answer was kept and a "not modified" held it.
+    test('a newer release whose facts could not be read: nothing older is offered, and the ETag is not kept', () {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run(
+        before: (p) => p
+          ..installedBuild = 901
+          ..releases = [
+            {...rel('0.9.0-beta.3', 903, pre: true), 'release': null, 'release_failed': true},
+            rel('0.9.0-beta.2', 902, pre: true),
+          ],
+        (async, c, p, o, v) {
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).status, OtaStatus.upToDate, reason: 'beta.2 is not offered in beta.3\'s place');
+          expect(PrefsService.getString(PrefsKeys.updateEtag, ''), '', reason: 'the next check reads everything again');
+          expect(log('incomplete').single, {'unread': '0.9.0-beta.3', 'beta': true});
+          expect(toast(c), 'Could not read OpenDash 0.9.0-beta.3 from GitHub. Try again in a minute.');
+          p.releases = [rel('0.9.0-beta.3', 903, pre: true), rel('0.9.0-beta.2', 902, pre: true)];
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.version, '0.9.0-beta.3');
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
+    test('an unreadable release older than what was read changes nothing', () {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run(
+        before: (p) => p
+          ..installedBuild = 901
+          ..releases = [
+            rel('0.9.0-beta.3', 903, pre: true),
+            {...rel('0.9.0-beta.2', 902, pre: true), 'release': null, 'release_failed': true},
+          ],
+        (async, c, p, o, v) {
+          o.check();
+          async.flushMicrotasks();
+          expect(s(c).release!.version, '0.9.0-beta.3');
+          expect(log('incomplete'), isEmpty);
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
+    test('a skipped release is not announced again by a check that finds nothing newer', () {
+      PrefsService.setBool(PrefsKeys.updateBeta, true);
+      run(
+        before: (p) => p
+          ..installedBuild = 901
+          ..releases = [rel('0.9.0-beta.2', 902, pre: true)],
+        (async, c, p, o, v) {
+          o.check();
+          async.flushMicrotasks();
+          expect(toast(c), 'OpenDash 0.9.0-beta.2 is available');
+          o.skip();
+          p.checkStatus = 304;
+          o.check();
+          async.flushMicrotasks();
+          expect(toast(c), 'Nothing newer than OpenDash 0.9.0-beta.2, which you skipped');
+          async.elapse(const Duration(seconds: 10));
+        },
+      );
+    });
+
     test('a beta rider still gets a stable that is newer than their beta', () {
       PrefsService.setBool(PrefsKeys.updateBeta, true);
       run(

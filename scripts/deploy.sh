@@ -15,6 +15,38 @@ APK="build/app/outputs/flutter-apk/app-release.apk"
 
 cd "$(dirname "$0")/.."
 
+echo "=== Connecting ADB ==="
+# The state of the link, without waiting: "device", "unauthorized" or "".
+adb_state() { adb devices | tr -d "\r" | awk -v d="$DEV" "\$1 == d { print \$2 }"; }
+adb connect "$DEV" >/dev/null || true
+sleep 2
+STATE="$(adb_state)"
+# Refused: try Ola's factory adb key, which a Gen 1's stock adbd trusts
+# (OLA_ADB_KEY to use another file). The adb server reads ADB_VENDOR_KEYS
+# only when it starts, so it is restarted with it, and only here: a
+# restart drops every other adb link (an emulator) for a moment.
+OLA_KEY="${OLA_ADB_KEY:-$HOME/.android/ola-adbkey}"
+if [[ "$STATE" == "unauthorized" && -f "$OLA_KEY" && "${ADB_VENDOR_KEYS:-}" != *"$OLA_KEY"* ]]; then
+  echo "Refused; trying Ola's factory adb key ($OLA_KEY)"
+  export ADB_VENDOR_KEYS="${ADB_VENDOR_KEYS:+$ADB_VENDOR_KEYS:}$OLA_KEY"
+  adb kill-server >/dev/null 2>&1 || true
+  adb start-server >/dev/null 2>&1
+  adb connect "$DEV" >/dev/null || true
+  sleep 3
+  STATE="$(adb_state)"
+fi
+if [[ "$STATE" != "device" ]]; then
+  echo "The scooter does not accept this laptop's adb (state: ${STATE:-no answer})."
+  if [[ "$STATE" == "unauthorized" ]]; then
+    echo "  - An injected adb key does not survive a restart of the scooter: inject it again"
+    echo "    (SCOOTER_IP=$SCOOTER_IP bash scripts/inject-adb-key.sh, in the research repo), then deploy."
+    echo "  - Or look at the scooter's screen for Android's debugging prompt and allow this computer."
+  else
+    echo "  - Check that the scooter is on and on the same network, and that adb is on port 5555."
+  fi
+  exit 1
+fi
+
 echo "=== Building release APK ==="
 # The SHA lands in every log's app.start event, so a pulled log names its build.
 GIT_SHA="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- lib android || echo -dirty)"
@@ -24,10 +56,6 @@ GIT_SHA="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- lib android || 
 VERSION="$(sed -n 's/^version: *\([0-9A-Za-z.-]*\).*/\1/p' pubspec.yaml | head -1)"
 BUILD="$(scripts/build-number.sh "$VERSION" dev)"
 flutter build apk --release --build-number="$BUILD" --dart-define=GIT_SHA="$GIT_SHA"
-
-echo "=== Connecting ADB ==="
-adb connect "$DEV"
-adb -s "$DEV" wait-for-device
 
 # The display density is left alone. The stock software sets it for the
 # scooter's screen (236 on a Gen 1) and puts it back at every boot; OpenDash
@@ -72,7 +100,7 @@ adb -s "$DEV" shell am force-stop in.abhijithvijayan.opendash || true
 if ! adb -s "$DEV" install -r -g "$APK"; then
   adb -s "$DEV" shell am broadcast -a in.abhijithvijayan.opendash.helper.UPDATING \
     -n in.abhijithvijayan.opendash.helper/.UpdateReceiver --es phase failed >/dev/null 2>&1 || true
-  echo "Install failed; the scooter offers the dashboard it had, or Ola's."
+  echo "Install failed; the scooter offers the dashboard it had, or the stock one."
   exit 1
 fi
 
