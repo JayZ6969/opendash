@@ -42,6 +42,8 @@ class ThemeOfferCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = ref.watch(themeOfferShownProvider);
     if (id == null) return const SizedBox.shrink();
+    final batch = ref.watch(themeOfferBatchProvider);
+    if (batch.length > 1) return _ThemesOfferCard(batch);
     final theme = themeById(id);
     final p = ref.watch(uiThemeProvider);
     final offer = ref.read(themeOfferProvider.notifier);
@@ -85,6 +87,68 @@ class ThemeOfferCard extends ConsumerWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Several new themes at once (an update that brought them together): one
+/// card, their pictures, and the way to where they can be looked at and
+/// tried one after another.
+class _ThemesOfferCard extends ConsumerWidget {
+  const _ThemesOfferCard(this.ids);
+  final List<String> ids;
+
+  static const _shown = 4;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final offer = ref.read(themeOfferProvider.notifier);
+    final themes = [for (final id in ids) themeById(id)];
+    final names = [for (final t in themes) t.name];
+    final list = names.length == 2 ? names.join(' and ') : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+    return Positioned(
+      left: 200,
+      right: 200,
+      top: 130,
+      child: Container(
+        key: const ValueKey('theme-offer-card'),
+        padding: const EdgeInsets.all(28),
+        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${themes.length} new themes', key: const ValueKey('theme-offer-title'), style: DashText.value(30, color: p.bone)),
+            const SizedBox(height: 6),
+            Text('$list. Look at them in Settings and try any for ${ThemeTrialNotifier.length} seconds.',
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: DashText.caption(20, color: p.ash)),
+            const SizedBox(height: 18),
+            Row(children: [
+              for (final (i, t) in themes.take(_shown).indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Container(
+                  key: ValueKey('theme-offer-thumb-${t.id}'),
+                  width: 190,
+                  height: 114,
+                  decoration: BoxDecoration(color: previewPaletteFor(t, p).ink, borderRadius: BorderRadius.circular(DashRadius.card)),
+                  child: CustomPaint(painter: previewFor(t, previewPaletteFor(t, p))),
+                ),
+              ],
+            ]),
+            if (themes.length > _shown) ...[
+              const SizedBox(height: 8),
+              Text('and ${themes.length - _shown} more', style: DashText.caption(18, color: p.ash)),
+            ],
+            const SizedBox(height: 20),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              _button(ref, 'theme-offer-not-now', 'Not now', offer.notNow),
+              const SizedBox(width: 16),
+              _button(ref, 'theme-offer-see', 'See them', offer.seeAll, primary: true),
+            ]),
           ],
         ),
       ),

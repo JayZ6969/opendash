@@ -9,6 +9,7 @@ import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
+import 'settings_state.dart';
 import 'theme_choice.dart';
 import 'theme_states.dart';
 import 'theme_trial.dart';
@@ -37,41 +38,70 @@ class ThemeOffer extends Notifier<String?> {
     }
   }
 
+  var _batch = const <String>[];
+
   @override
   String? build() {
-    // Nothing decided (no stored prefs at all): nothing offered.
-    if (!PrefsService.has(PrefsKeys.themeSeen)) return null;
-    final seen = PrefsService.getString(PrefsKeys.themeSeen, '').split(',').toSet();
-    final kept = ref.watch(storedThemeIdProvider);
-    for (final t in ref.watch(selectableThemesProvider)) {
-      if (t.id != kept && t.id != classicTheme.id && !seen.contains(t.id)) return t.id;
-    }
-    return null;
+    _batch = _unseen();
+    return _batch.isEmpty ? null : _batch.first;
   }
 
-  void _answered(String id, String answer) {
-    final seen = PrefsService.getString(PrefsKeys.themeSeen, '').split(',').where((s) => s.isNotEmpty).toSet()..add(id);
+  /// Every theme on offer now, in the registry's order. More than one (an
+  /// update that brought several) is one card and one answer: six cards at
+  /// six stops would be five too many.
+  List<String> get batch => state == null ? const [] : _batch;
+
+  List<String> _unseen() {
+    // Nothing decided (no stored prefs at all): nothing offered.
+    if (!PrefsService.has(PrefsKeys.themeSeen)) return const [];
+    final seen = PrefsService.getString(PrefsKeys.themeSeen, '').split(',').toSet();
+    final kept = ref.watch(storedThemeIdProvider);
+    return [
+      for (final t in ref.watch(selectableThemesProvider))
+        if (t.id != kept && t.id != classicTheme.id && !seen.contains(t.id)) t.id,
+    ];
+  }
+
+  void _answered(List<String> ids, String answer) {
+    final seen = PrefsService.getString(PrefsKeys.themeSeen, '').split(',').where((s) => s.isNotEmpty).toSet()..addAll(ids);
     PrefsService.setString(PrefsKeys.themeSeen, seen.join(','));
-    logEvent('theme', 'offered', {'theme': id, 'answer': answer});
+    for (final id in ids) {
+      logEvent('theme', 'offered', {'theme': id, 'answer': answer, if (ids.length > 1) 'with': ids.length});
+    }
     state = null;
   }
 
   void tryIt({String source = 'card'}) {
     final id = state;
     if (id == null) return;
-    _answered(id, 'try');
+    _answered([id], 'try');
     ref.read(themeTrialProvider.notifier).start(id, source: source);
   }
 
-  /// Final for this theme; a dot on Settings → Display says where it is.
+  /// Several at once: answered together, and the rider is taken to the
+  /// themes to look and try from there.
+  void seeAll() {
+    final ids = batch;
+    if (ids.isEmpty) return;
+    _answered(ids, 'see_all');
+    openThemeList(ref);
+  }
+
+  /// Final for what is on offer; a dot on Settings → Display says where.
   void notNow() {
-    final id = state;
-    if (id == null) return;
-    _answered(id, 'not_now');
+    final ids = batch;
+    if (ids.isEmpty) return;
+    _answered(ids, 'not_now');
     PrefsService.setBool(PrefsKeys.themeDot, true);
     ref.invalidate(themeDotProvider);
   }
 }
+
+/// What the card offers: one theme to try, or several to look at.
+final themeOfferBatchProvider = Provider<List<String>>((ref) {
+  ref.watch(themeOfferProvider);
+  return ref.read(themeOfferProvider.notifier).batch;
+});
 
 /// The card may be up now: unlocked, proven stopped, nothing else asking
 /// for the rider's attention. Moving off hides it until the next stop.

@@ -5,6 +5,9 @@ enum ShowMe {
   /// The theme's trial, from a theme the rider has not kept.
   tryTheme,
 
+  /// Settings → Display at the theme list: several new themes to look at.
+  themes,
+
   /// The theme's page with this ride and today's figures
   /// (`ThemeTour.panel.trip`).
   tripPage,

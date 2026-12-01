@@ -113,7 +113,7 @@ class _BarState extends ConsumerState<_Bar> with SingleTickerProviderStateMixin 
                     ],
                   ),
                 ),
-                button('theme-trial-back', 'Go back', () => trialNotifier.revert('go_back')),
+                button('theme-trial-back', 'Go back', trialNotifier.goBack),
                 const SizedBox(width: 16),
                 button('theme-trial-keep', 'Keep', trialNotifier.keep, primary: true),
               ],

@@ -78,7 +78,7 @@ class DisplaySection extends ConsumerWidget {
           _BrightnessNote('Now $brightness%. The screen moves between the two around sunrise and in the hour before sunset.'),
         ],
         const SettingsDivider(),
-        const SectionHeader('Theme'),
+        // Its heading inside: the list scrolls into view with it.
         const ThemeList(),
         Padding(
           padding: const EdgeInsets.only(top: 12),

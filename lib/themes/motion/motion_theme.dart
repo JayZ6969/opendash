@@ -51,6 +51,9 @@ abstract class MotionTheme extends DashSkin {
   @override
   Widget buildCluster(ClusterKit kit) => MotionCluster(kit, createArt);
 
+  @override
+  ThemeFamily get family => const ThemeFamily('motion', 'Motion', 'One layout, each with its own moving art');
+
   /// The art's own miniature on the shared layout.
   MotionArtPreview get artPreview;
 

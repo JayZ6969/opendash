@@ -14,10 +14,14 @@ import '../../../theme/colors.dart';
 import '../../../theme/dash_theme.dart';
 import '../../../theme/typography.dart';
 import '../../../theme/tokens.dart';
+import '../widgets.dart' show SectionHeader;
 
 /// The themes the rider may pick ([selectableThemesProvider]). The one kept
 /// is selected; tapping another tries it on the dash for a few seconds
 /// (`ThemeTrialNotifier`): nothing changes for good until the rider keeps it.
+/// Themes of their own first, in the registry's order, then each family
+/// (`DashSkin.family`) under its name, so five themes on one layout read as
+/// one choice of art, not five unrelated designs.
 class ThemeList extends ConsumerWidget {
   const ThemeList({super.key});
 
@@ -25,28 +29,59 @@ class ThemeList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final kept = ref.watch(storedThemeIdProvider);
     final palette = ref.watch(themeProvider);
-    return Wrap(
-      spacing: 14,
-      runSpacing: 16,
+    final states = ref.watch(themeStatesProvider);
+    final themes = ref.watch(selectableThemesProvider);
+    if (ref.watch(themeListFocusProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        Scrollable.ensureVisible(context, alignment: 0.05, duration: DashMotion.normal);
+        ref.read(themeListFocusProvider.notifier).done();
+      });
+    }
+
+    Widget card(DashSkin t) {
+      final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
+      return _Card(
+        key: ValueKey('theme-family-${t.id}'),
+        label: t.name,
+        tag: t.id == kept ? null : 'Try it',
+        beta: states[t.id]?.beta ?? false,
+        credit: t.credits == null ? null : 'by ${t.credits!.author} · ${t.credits!.license}',
+        selected: t.id == kept,
+        ground: shown.ink,
+        painter: previewFor(t, shown),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          if (t.id == kept) return;
+          if (ref.read(themeTrialProvider.notifier).start(t.id, source: 'picker')) {
+            // The trial is on the dash: show it.
+            ref.read(settingsScreenOpenProvider.notifier).close();
+          }
+        },
+      );
+    }
+
+    Widget wrap(Iterable<DashSkin> ts) => Wrap(spacing: 14, runSpacing: 16, children: [for (final t in ts) card(t)]);
+
+    final families = <String, List<DashSkin>>{};
+    for (final t in themes) {
+      if (t.family case final f?) (families[f.id] ??= []).add(t);
+    }
+    return Column(
+      key: const ValueKey('theme-list'),
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final t in ref.watch(selectableThemesProvider))
-          _Card(
-            key: ValueKey('theme-family-${t.id}'),
-            label: t.name,
-            tag: t.id == kept ? null : 'Try it',
-            credit: t.credits == null ? null : 'by ${t.credits!.author} · ${t.credits!.license}',
-            selected: t.id == kept,
-            ground: (t.id == kept ? palette : previewPaletteFor(t, palette)).ink,
-            painter: previewFor(t, t.id == kept ? palette : previewPaletteFor(t, palette)),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              if (t.id == kept) return;
-              if (ref.read(themeTrialProvider.notifier).start(t.id, source: 'picker')) {
-                // The trial is on the dash: show it.
-                ref.read(settingsScreenOpenProvider.notifier).close();
-              }
-            },
-          ),
+        const SectionHeader('Theme'),
+        wrap(themes.where((t) => t.family == null)),
+        for (final members in families.values) ...[
+          const SizedBox(height: 24),
+          Text(members.first.family!.name,
+              key: ValueKey('theme-group-${members.first.family!.id}'), style: DashText.value(22, color: DashColors.bone)),
+          const SizedBox(height: 2),
+          Text(members.first.family!.blurb, style: DashText.caption(18, color: DashColors.ash)),
+          const SizedBox(height: 12),
+          wrap(members),
+        ],
       ],
     );
   }
@@ -104,7 +139,11 @@ class _Card extends StatelessWidget {
     required this.onTap,
     this.tag,
     this.credit,
+    this.beta = false,
   });
+
+  /// On the beta channel: said on the card, so a rider knows before trying.
+  final bool beta;
 
   /// Who made it and under which licence, in full in Settings → Licences.
   final String? credit;
@@ -135,7 +174,19 @@ class _Card extends StatelessWidget {
                     width: selected ? 2 : 1.5,
                   ),
                 ),
-                child: CustomPaint(painter: painter),
+                child: Stack(children: [
+                  Positioned.fill(child: CustomPaint(painter: painter)),
+                  if (beta)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: DashColors.bone, borderRadius: BorderRadius.circular(DashRadius.chip)),
+                        child: Text('BETA', style: DashText.title(18, color: DashColors.ink).copyWith(letterSpacing: 1)),
+                      ),
+                    ),
+                ]),
               ),
             const SizedBox(height: 8),
             SizedBox(
@@ -169,7 +220,7 @@ class _Card extends StatelessWidget {
       );
 }
 
-/// Apex in miniature: the band, the big digits' block, the slanted badge.
+/// Core's generic dial, for a theme that draws no card of its own (Classic).
 class _PreviewPainter extends CustomPainter {
   _PreviewPainter(this.t);
   final DashTheme t;

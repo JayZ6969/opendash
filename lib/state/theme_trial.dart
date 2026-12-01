@@ -11,6 +11,7 @@ import 'active_theme.dart';
 import 'safety_screen.dart';
 import 'theme_choice.dart';
 import 'theme_offer.dart';
+import 'settings_state.dart';
 import 'theme_state.dart';
 import 'theme_states.dart';
 import 'toast_state.dart';
@@ -20,10 +21,14 @@ import 'toast_state.dart';
 /// puts the kept theme back at once, so nobody rides away in a layout they
 /// did not choose.
 class ThemeTrial {
-  const ThemeTrial({required this.from, required this.to, required this.secondsLeft});
+  const ThemeTrial({required this.from, required this.to, required this.secondsLeft, this.source = ''});
   final String from;
   final String to;
   final int secondsLeft;
+
+  /// Where it was started (`picker`, `card`, `whats_new`): Go back returns
+  /// to the picker when it came from there.
+  final String source;
 }
 
 final themeTrialProvider = NotifierProvider<ThemeTrialNotifier, ThemeTrial?>(ThemeTrialNotifier.new);
@@ -66,7 +71,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
       return false;
     }
     _tick?.cancel();
-    state = ThemeTrial(from: current, to: themeId, secondsLeft: length);
+    state = ThemeTrial(from: current, to: themeId, secondsLeft: length, source: source);
     logEvent('theme', 'trial', {'theme': themeId, 'from': current, 'source': source});
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       final s = state;
@@ -74,7 +79,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
       if (s.secondsLeft <= 1) {
         revert('timeout');
       } else {
-        state = ThemeTrial(from: s.from, to: s.to, secondsLeft: s.secondsLeft - 1);
+        state = ThemeTrial(from: s.from, to: s.to, secondsLeft: s.secondsLeft - 1, source: s.source);
       }
     });
     return true;
@@ -90,6 +95,14 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     logEvent('theme', 'kept', {'theme': s.to, 'from': s.from});
     state = null;
     ref.read(themeGuideProvider.notifier).afterKeep(s.from, s.to);
+  }
+
+  /// The rider's Go back: the theme they had, and the list they came from
+  /// when they came from it, so trying the next one is one tap away.
+  void goBack() {
+    final from = state?.source;
+    revert('go_back');
+    if (from == 'picker') openThemeList(ref);
   }
 
   void revert(String reason) {
