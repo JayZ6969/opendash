@@ -50,6 +50,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
     final n = ref.read(crashRecoveryProvider.notifier);
     final stockMissing = ref.watch(stockMissingProvider);
     final pendingUpdate = ref.watch(otaProvider.select((o) => o.pendingBuild));
+    final why = ref.watch(crashRecoveryProvider.select((c) => c.why));
     // The head unit boots at the firmware build date until the network sets it.
     final time = TrustedClock.trusted
         ? formatClock(_now.hour, _now.minute, use24Hour: ref.watch(use24HourProvider))
@@ -66,6 +67,13 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
             Text('v$appVersion', key: const ValueKey('safe-version'), style: DashText.caption(18)),
             const SizedBox(height: 8),
             Text('Safe Mode', key: const ValueKey('safe-mode'), style: DashText.title(22, color: DashColors.warning)),
+            if (why != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 900,
+                child: Text(why, key: const ValueKey('safe-why'), style: DashText.caption(18, color: DashColors.bone), textAlign: TextAlign.center),
+              ),
+            ],
             if (pendingUpdate != 0) ...[
               const SizedBox(height: 8),
               Text(
@@ -93,6 +101,10 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PrimaryButton('Retry', key: const ValueKey('safe-retry'), onTap: n.retry),
+                if (why != null) ...[
+                  const SizedBox(width: 16),
+                  const ReportIssueButton(key: ValueKey('safe-report'), from: 'safe_mode'),
+                ],
                 if (stockMissing == null) ...[
                   const SizedBox(width: 16),
                   PrimaryButton('Stock Dashboard', key: const ValueKey('safe-stock'), onTap: n.launchStockApp),

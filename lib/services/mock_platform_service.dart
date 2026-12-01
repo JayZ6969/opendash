@@ -573,7 +573,7 @@ class MockPlatformService implements PlatformService {
 
   /// The memory each [restartSelf] was asked with, in order.
   final selfRestarts = <int>[];
-  int? memoryRestart;
+  ({int rssMb, List<int> agoS})? memoryRestart;
 
   @override
   Future<bool> restartSelf(int rssMb) async {
@@ -582,7 +582,7 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Future<int?> memoryRestartTake() async {
+  Future<({int rssMb, List<int> agoS})?> memoryRestartTake() async {
     final mb = memoryRestart;
     memoryRestart = null;
     return mb;

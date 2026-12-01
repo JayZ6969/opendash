@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 
 import 'analytics_logger.dart';
+import 'memory_stats.dart';
 
 /// `app.memory` every [period]: our RSS from `dart:io` and the system's
 /// headroom from `/proc/meminfo` (world-readable, no permission). A HOME
@@ -60,17 +61,17 @@ class AnalyticsHealthSampler {
     _timer = null;
   }
 
-  /// One sample; emits nothing while logging is off. The read is
+  /// One sample, kept for Diagnostics → Memory; logged unless logging is
+  /// off. The read is
   /// synchronous: `/proc/meminfo` is a few hundred bytes of kernel memory,
   /// cheaper than a trip through the IO thread, and the cadence is 15 s.
   void sample() {
-    if (!AnalyticsLogger.instance.enabled) return;
     try {
       final mem = _readMeminfo();
       final available = mem['MemAvailable'];
       if (available != null) AnalyticsLogger.instance.context['free_ram_mb'] = available;
       final status = _readStatus();
-      logEvent('app', 'memory', {
+      final data = <String, Object?>{
         'rss_mb': _mb(_safe(_rss)),
         'max_rss_mb': _mb(_safe(_maxRss)),
         'rss_anon_mb': status['RssAnon'],
@@ -82,7 +83,9 @@ class AnalyticsHealthSampler {
         'system_mem_available_mb': available,
         'swap_free_mb': mem['SwapFree'],
         'cached_mb': mem['Cached'],
-      });
+      };
+      MemoryStats.instance.add(AnalyticsLogger.instance.monoMicros, data);
+      logEvent('app', 'memory', data);
     } catch (e) {
       debugPrint('[analytics] memory sample failed: $e');
     }
@@ -93,12 +96,13 @@ class AnalyticsHealthSampler {
   /// isolate (a few thousand mappings: too much for the frame thread).
   /// Nothing when the file cannot be read.
   Future<void> sampleMap() async {
-    if (_mapping || !AnalyticsLogger.instance.enabled) return;
+    if (_mapping) return;
     final path = '$procSelf/smaps';
     if (!File(path).existsSync()) return;
     _mapping = true;
     try {
       final summary = await Isolate.run(() => summarizeSmaps(File(path).readAsStringSync()));
+      MemoryStats.instance.setMap(AnalyticsLogger.instance.monoMicros, summary);
       logEvent('app', 'memory_map', summary);
     } catch (e) {
       debugPrint('[analytics] memory map failed: $e');

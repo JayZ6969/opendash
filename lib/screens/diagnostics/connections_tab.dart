@@ -70,9 +70,9 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
         children: [
           const SectionHeader('Vehicle data (HHMIS)'),
           if (hhmis == null)
-            const _Line('Source', 'Mock data', ok: null)
+            const DiagLine('Source', 'Mock data', ok: null)
           else ...[
-            _Line(
+            DiagLine(
               'Status',
               hhmis.connectedForMicros == null
                   ? 'Not connected'
@@ -81,39 +81,39 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
                       : 'Connected ${_duration(hhmis.connectedForMicros!)}',
               ok: hhmis.connectedForMicros != null && !hhmis.stale,
             ),
-            _Line('Last data', hhmis.lastDataAgoMicros == null ? '—' : '${_ago(hhmis.lastDataAgoMicros!)} ago',
+            DiagLine('Last data', hhmis.lastDataAgoMicros == null ? '—' : '${_ago(hhmis.lastDataAgoMicros!)} ago',
                 ok: hhmis.lastDataAgoMicros != null && hhmis.lastDataAgoMicros! < 3000000),
-            _Line('Updates', _batchRate == null ? '—' : '$_batchRate / s', ok: null),
-            _Line('Callback slot', hhmis.inFront ? (hhmis.stale ? 'Probably taken' : 'Held') : 'Not checked (in background)',
+            DiagLine('Updates', _batchRate == null ? '—' : '$_batchRate / s', ok: null),
+            DiagLine('Callback slot', hhmis.inFront ? (hhmis.stale ? 'Probably taken' : 'Held') : 'Not checked (in background)',
                 ok: hhmis.inFront ? !hhmis.stale : null),
-            _Line('Re-attaches', '${hhmis.reattaches}', ok: null),
-            _Line('Start-up handshake', hhmis.projectLoadedSent ? 'Sent' : 'Waiting for park / charging', ok: null),
-            _Line('Touch heartbeat', switch (hhmis.touchOn) { true => 'Touch', false => 'Idle', null => '—' }, ok: null),
-            _Line(
+            DiagLine('Re-attaches', '${hhmis.reattaches}', ok: null),
+            DiagLine('Start-up handshake', hhmis.projectLoadedSent ? 'Sent' : 'Waiting for park / charging', ok: null),
+            DiagLine('Touch heartbeat', switch (hhmis.touchOn) { true => 'Touch', false => 'Idle', null => '—' }, ok: null),
+            DiagLine(
               'Last command',
               hhmis.lastCommand == null ? '—' : '${hhmis.lastCommand} · ${hhmis.lastCommandOk == true ? 'ok' : 'failed'} · ${hhmis.lastCommandMs} ms',
               ok: hhmis.lastCommandOk,
             ),
-            _Line('Last vehicle message', hhmis.lastVehicleCommand == null ? '—' : '#${hhmis.lastVehicleCommand}', ok: null),
-            _Line('Last popup', hhmis.lastPopupId == null ? '—' : 'id ${hhmis.lastPopupId}', ok: null),
+            DiagLine('Last vehicle message', hhmis.lastVehicleCommand == null ? '—' : '#${hhmis.lastVehicleCommand}', ok: null),
+            DiagLine('Last popup', hhmis.lastPopupId == null ? '—' : 'id ${hhmis.lastPopupId}', ok: null),
           ],
           const SizedBox(height: BatteryTab.gap),
           const SectionHeader('CAN bus (gRPC)'),
           if (grpc == null)
-            const _Line('Source', 'Mock data', ok: null)
+            const DiagLine('Source', 'Mock data', ok: null)
           else ...[
-            _Line(
+            DiagLine(
               'Status',
               grpc.connected ? (grpc.receivingFrames ? 'Streaming' : 'Connected, no frames yet') : 'Retrying in ≤ ${grpc.backoffSeconds} s',
               ok: grpc.connected && grpc.receivingFrames,
             ),
-            _Line('Stream', grpc.dump ? 'Dump fallback' : 'ReadCanStream', ok: null),
-            _Line('Last frame', grpc.lastFrameAgoMicros == null ? '—' : '${_ago(grpc.lastFrameAgoMicros!)} ago',
+            DiagLine('Stream', grpc.dump ? 'Dump fallback' : 'ReadCanStream', ok: null),
+            DiagLine('Last frame', grpc.lastFrameAgoMicros == null ? '—' : '${_ago(grpc.lastFrameAgoMicros!)} ago',
                 ok: grpc.lastFrameAgoMicros != null && grpc.lastFrameAgoMicros! < 3000000),
-            _Line('Frames', _frameRate == null ? '—' : '$_frameRate / s', ok: null),
-            _Line('Connect attempts', '${grpc.attempt}', ok: null),
+            DiagLine('Frames', _frameRate == null ? '—' : '$_frameRate / s', ok: null),
+            DiagLine('Connect attempts', '${grpc.attempt}', ok: null),
             if (grpc.lastWindowByCanId.isNotEmpty)
-              _Line(
+              DiagLine(
                 'Per CAN ID (10 s)',
                 (grpc.lastWindowByCanId.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
                     .map((e) => '${e.key} ${e.value}')
@@ -123,10 +123,10 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
           ],
           const SizedBox(height: BatteryTab.gap),
           const SectionHeader('App'),
-          _Line('Build', BuildInfo.label, ok: null),
-          _Line('Up for', _duration(AnalyticsLogger.instance.monoMicros), ok: null),
-          _Line('Memory', _memory(), ok: null),
-          _Line('Log file', _logSize(), ok: null),
+          DiagLine('Build', BuildInfo.label, ok: null),
+          DiagLine('Up for', _duration(AnalyticsLogger.instance.monoMicros), ok: null),
+          DiagLine('Memory', _memory(), ok: null),
+          DiagLine('Log file', _logSize(), ok: null),
           // Set apart like a section: the gap and a header's 12.
           const SizedBox(height: BatteryTab.gap * 2),
           Row(
@@ -203,8 +203,8 @@ extension on String {
 }
 
 /// A label, a value and, when it means something, a green / red dot.
-class _Line extends StatelessWidget {
-  const _Line(this.label, this.value, {required this.ok});
+class DiagLine extends StatelessWidget {
+  const DiagLine(this.label, this.value, {super.key, required this.ok});
   final String label;
   final String value;
   final bool? ok;

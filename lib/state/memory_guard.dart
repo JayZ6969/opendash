@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
+import '../services/memory_stats.dart';
 import '../services/platform_provider.dart';
+import 'crash_recovery.dart';
 import 'prompt_surface.dart';
 import 'toast_state.dart';
 
@@ -82,12 +84,31 @@ class MemoryGuard extends Notifier<MemoryRestartNotice?> {
   /// Any touch on the dashboard.
   void touched() => _lastTouchMicros = _now;
 
-  /// The last process restarted itself: say so, once.
+  /// Memory restarts this close together are a loop, not a fix: the
+  /// next start opens Safe Mode, which says why and offers Report Issue,
+  /// Retry, the stock dashboard and an update.
+  static const loopRestarts = 3;
+  static const loopWindow = Duration(hours: 6);
+
+  /// The last process restarted itself: say so, once, or open Safe Mode
+  /// when it has happened [loopRestarts] times in [loopWindow].
   Future<void> reportLastRestart() async {
-    final mb = await ref.read(platformServiceProvider).memoryRestartTake();
-    if (mb == null) return;
-    logEvent('app', 'memory_restart_done', {'was_mb': mb});
-    ref.read(toastProvider.notifier).show('OpenDash restarted to free memory (it was using $mb MB)', type: ToastType.info, duration: const Duration(seconds: 8));
+    final last = await ref.read(platformServiceProvider).memoryRestartTake();
+    if (last == null) return;
+    final mb = last.rssMb;
+    MemoryStats.instance.lastRestartMb = mb;
+    final recent = last.agoS.where((s) => s <= loopWindow.inSeconds).length;
+    logEvent('app', 'memory_restart_done', {'was_mb': mb, 'recent': recent});
+    if (recent >= loopRestarts) {
+      logEvent('app', 'memory_restart_loop', {'restarts': recent, 'window_h': loopWindow.inHours, 'was_mb': mb});
+      ref.read(crashRecoveryProvider.notifier).enterSafeMode(
+            why: 'OpenDash ran out of memory and restarted itself $recent times in ${loopWindow.inHours} hours '
+                '(last at $mb MB). Please report it.',
+          );
+      return;
+    }
+    ref.read(toastProvider.notifier).show('OpenDash restarted to free memory (it was using $mb MB)',
+        type: ToastType.info, duration: const Duration(seconds: 8));
   }
 
   @visibleForTesting

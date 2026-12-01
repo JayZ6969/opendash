@@ -318,7 +318,12 @@ class DevicePlatformService implements PlatformService {
   Future<bool> restartSelf(int rssMb) async => await _invoke<bool>('restartSelf', rssMb) ?? false;
 
   @override
-  Future<int?> memoryRestartTake() => _invoke<int>('memoryRestartTake');
+  Future<({int rssMb, List<int> agoS})?> memoryRestartTake() async {
+    final m = await _invoke<Map<Object?, Object?>>('memoryRestartTake');
+    final mb = m?['rss_mb'];
+    if (mb is! int) return null;
+    return (rssMb: mb, agoS: [for (final a in (m?['ago_s'] as List?) ?? const []) if (a is int) a]);
+  }
 
   @override
   Future<void> companionPublish(String json) =>

@@ -21,16 +21,21 @@ import 'toast_state.dart';
 import 'wifi_state.dart';
 
 class CrashRecoveryState {
-  const CrashRecoveryState({this.consecutiveCrashes = 0, this.safeMode = false, this.lastCrash});
+  const CrashRecoveryState({this.consecutiveCrashes = 0, this.safeMode = false, this.lastCrash, this.why});
   final int consecutiveCrashes;
   final bool safeMode;
   final DateTime? lastCrash;
 
-  CrashRecoveryState copyWith({int? consecutiveCrashes, bool? safeMode, DateTime? Function()? lastCrash}) =>
+  /// What Safe Mode says it is for, when something other than crashes
+  /// opened it (a memory restart loop).
+  final String? why;
+
+  CrashRecoveryState copyWith({int? consecutiveCrashes, bool? safeMode, DateTime? Function()? lastCrash, String? Function()? why}) =>
       CrashRecoveryState(
         consecutiveCrashes: consecutiveCrashes ?? this.consecutiveCrashes,
         safeMode: safeMode ?? this.safeMode,
         lastCrash: lastCrash != null ? lastCrash() : this.lastCrash,
+        why: why != null ? why() : this.why,
       );
 }
 
@@ -77,14 +82,14 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
     state = state.copyWith(consecutiveCrashes: 0);
   }
 
-  void enterSafeMode() => state = state.copyWith(safeMode: true);
+  void enterSafeMode({String? why}) => state = state.copyWith(safeMode: true, why: () => why);
 
   /// "Retry": leave safe mode and let the normal boot run. Safe mode may
   /// have been entered from any screen, so every overlay is closed first.
   void retry() {
     resetOverlays();
     PrefsService.remove(PrefsKeys.crashCount);
-    state = state.copyWith(safeMode: false, consecutiveCrashes: 0);
+    state = state.copyWith(safeMode: false, consecutiveCrashes: 0, why: () => null);
   }
 
   void resetOverlays() {
