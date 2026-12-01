@@ -125,10 +125,9 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
   }) {
     final dPower = _power ?? power;
     final cap = limits.maxTopSpeed(dPower);
-    // As the stock dashboard does when power comes down: the top speed
-    // follows the new cap. Shown at once, sent only with Save. A mode the
-    // scooter reports outside this table (saved on other software) is
-    // shown as it is until the rider moves something.
+    // Shown at once, sent only with Save. A mode the scooter reports
+    // outside this table (saved on other software) is shown as it is until
+    // the rider moves something.
     final touched = _power != null || _topSpeed != null;
     final dSpeed = touched ? (_topSpeed ?? topSpeed).clamp(CustomRideLimits.minTopSpeed, cap) : topSpeed;
     final dThrottle = _throttle ?? throttle;
@@ -166,20 +165,38 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
         divisions: CustomRideLimits.powers.length - 1,
         display: '$dPower %',
         onChanged: _busy ? null : (v) => setState(() => _power = (v / 10).round() * 10),
+        // Stock lowers the stored top speed when a power change ends below
+        // it, and raising power again leaves it where it is.
+        onChangeEnd: _busy
+            ? null
+            : (v) => setState(() {
+                  _power = (v / 10).round() * 10;
+                  _topSpeed = (_topSpeed ?? topSpeed).clamp(CustomRideLimits.minTopSpeed, limits.maxTopSpeed(_power!));
+                }),
       ),
+      // As on the stock dashboard: one scale per model that does not move
+      // with power, so the two sliders read independently; the cap at this
+      // power is where the thumb stops.
       SliderRow(
         key: const ValueKey('custom-ride-speed'),
         label: 'Top speed',
         value: dSpeed.toDouble(),
         min: CustomRideLimits.minTopSpeed.toDouble(),
-        max: cap.toDouble(),
+        max: limits.highestTopSpeed.toDouble(),
+        limit: cap.toDouble(),
         step: CustomRideLimits.speedStep.toDouble(),
-        divisions: cap > CustomRideLimits.minTopSpeed ? (cap - CustomRideLimits.minTopSpeed) ~/ CustomRideLimits.speedStep : null,
+        divisions: (limits.highestTopSpeed - CustomRideLimits.minTopSpeed) ~/ CustomRideLimits.speedStep,
         display: speed(dSpeed),
-        onChanged: _busy || cap <= CustomRideLimits.minTopSpeed
+        onChanged: _busy
             ? null
             : (v) => setState(() => _topSpeed = (v / CustomRideLimits.speedStep).round() * CustomRideLimits.speedStep),
       ),
+      if (cap < limits.highestTopSpeed)
+        Padding(
+          key: const ValueKey('custom-ride-speed-cap'),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text('Up to ${speed(cap)} at $dPower % power', style: DashText.caption(18)),
+        ),
       chips('Throttle response', 'throttle', CustomRideCard.throttleLabels, dThrottle, (i) => setState(() => _throttle = i)),
       chips('Regen', 'regen', CustomRideCard.regenLabels, dRegen, (i) => setState(() => _regen = i)),
       KeyValueRow('Range', range),

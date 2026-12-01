@@ -85,6 +85,10 @@ class CustomRideLimits {
 
   int maxTopSpeed(int power) => topSpeedAtPower[power] ?? minTopSpeed;
 
+  /// The model's top speed at full power: the end of the stock dashboard's
+  /// fixed top-speed scale for that model.
+  int get highestTopSpeed => topSpeedAtPower.values.fold(minTopSpeed, (a, b) => b > a ? b : a);
+
   /// Whether the dashboard itself could have sent this pair.
   bool allows({required int power, required int topSpeed}) =>
       topSpeedAtPower.containsKey(power) &&

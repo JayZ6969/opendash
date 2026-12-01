@@ -179,7 +179,15 @@ class SliderRow extends StatelessWidget {
     this.display,
     this.divisions,
     this.step = 1,
+    this.limit,
   });
+
+  /// The highest value allowed now, below [max]: the track keeps its full
+  /// length, the part past it is drawn as out of reach and the value stops
+  /// there.
+  final double? limit;
+
+  double get _top => limit == null ? max : limit!.clamp(min, max).toDouble();
 
   /// What one tap on − or + moves the value by. The track gets close; the
   /// buttons land on the number (it once took 18 drags to set a limit of 60).
@@ -194,8 +202,8 @@ class SliderRow extends StatelessWidget {
   final ValueChanged<double>? onChangeEnd;
 
   Widget _stepButton(SettingsStyle s, IconData icon, double by) {
-    final next = (value + by).clamp(min, max).toDouble();
-    final live = onChanged != null && next != value.clamp(min, max);
+    final next = (value + by).clamp(min, _top).toDouble();
+    final live = onChanged != null && next != value.clamp(min, _top);
     return GestureDetector(
       key: ValueKey('slider-${by < 0 ? 'minus' : 'plus'}-$label'),
       behavior: HitTestBehavior.opaque,
@@ -256,6 +264,7 @@ class SliderRow extends StatelessWidget {
                       overlayColor: DashColors.bone.withValues(alpha: 0.13),
                       trackHeight: 6,
                       thumbShape: RoundSliderThumbShape(enabledThumbRadius: 14),
+                      trackShape: _top < max ? _LimitTrackShape((_top - min) / (max - min), DashColors.ink, DashColors.slate, DashColors.ash) : null,
                     ),
                     child: Slider(
                       value: value.clamp(min, max),
@@ -267,8 +276,8 @@ class SliderRow extends StatelessWidget {
                       // limit went 58 to 105 on one touch beside the + button,
                       // and brightness 79 to 90 the same way.
                       allowedInteraction: SliderInteraction.slideOnly,
-                      onChanged: onChanged,
-                      onChangeEnd: onChangeEnd,
+                      onChanged: onChanged == null || limit == null ? onChanged : (v) => onChanged!(v.clamp(min, _top).toDouble()),
+                      onChangeEnd: onChangeEnd == null || limit == null ? onChangeEnd : (v) => onChangeEnd!(v.clamp(min, _top).toDouble()),
                     ),
                   ),
                 ),
@@ -279,6 +288,53 @@ class SliderRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Past [fraction] of the track: a thin line in place of the track, so the
+/// part out of reach reads as such and the thumb has nowhere to go there.
+class _LimitTrackShape extends RoundedRectSliderTrackShape {
+  const _LimitTrackShape(this.fraction, this.ground, this.line, this.stop);
+
+  final double fraction;
+  final Color ground;
+  final Color line;
+  final Color stop;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    super.paint(context, offset,
+        parentBox: parentBox,
+        sliderTheme: sliderTheme,
+        enableAnimation: enableAnimation,
+        textDirection: textDirection,
+        thumbCenter: thumbCenter,
+        secondaryOffset: secondaryOffset,
+        isDiscrete: isDiscrete,
+        isEnabled: isEnabled,
+        additionalActiveTrackHeight: additionalActiveTrackHeight);
+    final track = getPreferredRect(parentBox: parentBox, offset: offset, sliderTheme: sliderTheme, isEnabled: isEnabled, isDiscrete: isDiscrete);
+    final x = track.left + track.width * fraction.clamp(0.0, 1.0);
+    final canvas = context.canvas;
+    canvas.drawRect(Rect.fromLTRB(x + 16, track.top - 4, track.right + 4, track.bottom + 4), Paint()..color = ground);
+    canvas.drawLine(Offset(x + 16, track.center.dy), Offset(track.right, track.center.dy), Paint()
+      ..color = line
+      ..strokeWidth = 2);
+    canvas.drawLine(Offset(x + 14, track.top - 6), Offset(x + 14, track.bottom + 6), Paint()
+      ..color = stop
+      ..strokeWidth = 3);
   }
 }
 
