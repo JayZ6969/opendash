@@ -14,8 +14,8 @@ import '../../theme/typography.dart';
 /// The terms, parked only, until accepted here or in the companion app
 /// (`termsPendingProvider`). Never over the speedometer: riding takes it
 /// down, and it comes back once parked. "I accept" works only once the
-/// whole text has been scrolled through; "Decline" opens the stock
-/// dashboard.
+/// whole text has been scrolled through; "Decline" asks first, saying the
+/// stock dashboard will open, so a slip of the finger can still go back.
 class TermsPrompt extends ConsumerWidget {
   const TermsPrompt({super.key});
 
@@ -37,6 +37,7 @@ class _Card extends ConsumerStatefulWidget {
 
 class _CardState extends ConsumerState<_Card> {
   bool _read = false;
+  bool _confirming = false;
 
   bool _check(ScrollMetrics m) {
     if (!_read && m.pixels >= m.maxScrollExtent - 8) setState(() => _read = true);
@@ -64,7 +65,54 @@ class _CardState extends ConsumerState<_Card> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: _confirming ? _confirm() : _terms(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _confirm() => [
+        Text('Decline the terms?', style: DashText.title(22, color: DashColors.bone)),
+        const SizedBox(height: 12),
+        Text(
+          'OpenDash can\'t be used without accepting them. The stock dashboard will open instead, and OpenDash will ask again the next time it is on screen.',
+          style: DashText.caption(18, color: DashColors.bone),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            TextButtonLink(
+              'Open stock dashboard',
+              key: const ValueKey('terms-decline-confirm'),
+              onTap: () {
+                uiTap('terms-decline-confirm');
+                setState(() => _confirming = false);
+                ref.read(termsPendingProvider.notifier).decline();
+                ref.read(crashRecoveryProvider.notifier).launchStockApp();
+              },
+            ),
+            PrimaryButton(
+              'Back to the terms',
+              key: const ValueKey('terms-decline-back'),
+              onTap: () {
+                uiTap('terms-decline-back');
+                setState(() => _confirming = false);
+              },
+            ),
+          ],
+          ),
+        ),
+      ];
+
+  List<Widget> _terms() => [
                 Text(termsTitle, style: DashText.title(22, color: DashColors.bone)),
                 const SizedBox(height: 12),
                 ConstrainedBox(
@@ -90,20 +138,24 @@ class _CardState extends ConsumerState<_Card> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                // Wraps rather than overflows when a label runs long.
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     TextButtonLink(
                       'Decline',
                       key: const ValueKey('terms-decline'),
                       onTap: () {
                         uiTap('terms-decline');
-                        ref.read(termsPendingProvider.notifier).decline();
-                        ref.read(crashRecoveryProvider.notifier).launchStockApp();
+                        setState(() => _confirming = true);
                       },
                     ),
-                    const SizedBox(width: 8),
-                    PrimaryButton(
+                            PrimaryButton(
                       _read ? 'I accept' : 'Scroll to read all',
                       key: const ValueKey('terms-accept'),
                       onTap: () {
@@ -112,12 +164,7 @@ class _CardState extends ConsumerState<_Card> {
                       },
                     ),
                   ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+              ];
 }

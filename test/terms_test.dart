@@ -139,12 +139,23 @@ void main() {
       expect(k('terms-prompt'), findsOneWidget);
     });
 
-    testWidgets('"Decline" opens the stock dashboard and leaves the terms unanswered', (tester) async {
+    testWidgets('"Decline" asks first; going back keeps the terms, confirming opens the stock dashboard', (tester) async {
       await pumpParked(tester);
       await tester.tap(k('terms-decline'));
       await settle(tester);
+      expect(find.textContaining('The stock dashboard will open instead'), findsOneWidget);
+      expect(AnalyticsLogger.instance.recent('terms', 'declined'), isEmpty, reason: 'nothing declined yet');
+
+      await tester.tap(k('terms-decline-back'));
+      await settle(tester);
+      expect(k('terms-text'), findsOneWidget, reason: 'back on the terms, to accept them');
+
+      await tester.tap(k('terms-decline'));
+      await settle(tester);
+      await tester.tap(k('terms-decline-confirm'));
+      await settle(tester);
+      expect(AnalyticsLogger.instance.recent('terms', 'declined'), hasLength(1));
       expect(container.read(termsPendingProvider), isTrue);
-      expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data'] as Map)['target']), contains('terms-decline'));
       expect(PrefsService.has(PrefsKeys.termsAccepted), isFalse);
     });
   });
