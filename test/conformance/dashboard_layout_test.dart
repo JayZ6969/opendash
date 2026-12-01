@@ -189,6 +189,18 @@ const taps = {
 /// Apex's leaf keys (a card that holds a key is left out: a key inside its
 /// own card is not two things sharing glass).
 const apexRegions = [
+  // The time keeps the strip's middle; the tell-tales follow the lamps
+  // (`TelltaleAnchor.statusLeft`), every one of them clear of it.
+  'status-clock',
+  'tt-cruise',
+  'tt-hillHold',
+  'tt-apb',
+  'tt-regen',
+  'tt-brakeWorn',
+  'tt-takeMeHome',
+  'tt-autoTurnOff',
+  'tt-speedLimit',
+  'tt-standBypass',
   'status-apps',
   'status-settings',
   'status-wifi',
@@ -209,7 +221,6 @@ const apexRegions = [
   'mode-badge',
   'apex-soc',
   'apex-range',
-  'apex-clock',
   'apex-panel-dot-0',
   'apex-panel-dot-1',
   'apex-panel-dot-2',
@@ -1144,7 +1155,7 @@ void main() {
                 !underEdgePanel(d, panel, r) &&
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r.startsWith('apex-power'))) &&
                 !(!open && r == 'ctl-surface') &&
-                !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range', 'apex-clock'].contains(r))))),
+                !(picker && (r.startsWith('apex-panel-dot') || ['apex-soc', 'apex-range'].contains(r))))),
             isEmpty,
           );
           expect(d.offCanvas([...regions, ...taps.keys].where((id) => open || !id.startsWith('ctl-') || id == 'ctl-handle')), isEmpty);

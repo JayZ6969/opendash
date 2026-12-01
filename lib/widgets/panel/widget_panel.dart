@@ -62,6 +62,14 @@ class WidgetPanel extends ConsumerStatefulWidget {
   /// less 4 px a side; at 220 the box ran past the column.
   static const ringSize = 216.0;
 
+  /// A fifth of the panel turns the page, however slowly, as a flick does.
+  /// PageView alone wants half the panel or a fling, and on the head unit
+  /// a release almost never counts as a fling: of 13 sideways drags while
+  /// riding on 2026-11-30, the 3 that turned were the 3 past half the
+  /// panel, and 0.47 of it at 850 px/s did not (logged as 0.32 at 574: the
+  /// log measured the finger in logical pixels, a 1.475th of design ones).
+  static const turnFraction = 0.2;
+
   @override
   ConsumerState<WidgetPanel> createState() => _WidgetPanelState();
 }
@@ -91,13 +99,6 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
   /// one a finger made: no `ui.swipe`, and no page set on the way through.
   bool _driven = false;
 
-  /// A fifth of the panel turns the page, however slowly, as a flick does.
-  /// PageView alone wants half the panel or a fling, and on the head unit
-  /// a release almost never counts as a fling: of 13 sideways drags while
-  /// riding on 2026-11-30, the 3 that turned were the 3 past half the
-  /// panel, and 0.47 of it at 850 px/s did not (logged as 0.32 at 574: the
-  /// log measured the finger in logical pixels, a 1.475th of design ones).
-  static const turnFraction = 0.2;
 
   void _onDown(PointerDownEvent e) {
     if (_pointer != null) return;
@@ -129,7 +130,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
     });
     if (cancelled) return;
     final forward = read.along < 0;
-    if (!read.reaches(width * turnFraction, direction: forward ? -1 : 1)) return;
+    if (!read.reaches(width * WidgetPanel.turnFraction, direction: forward ? -1 : 1)) return;
     final target = _fromPage + (forward ? 1 : -1);
     // After the page view's own end of the drag, which would settle back.
     scheduleMicrotask(() {

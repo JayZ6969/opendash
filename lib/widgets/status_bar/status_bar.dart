@@ -49,7 +49,8 @@ class StatusBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final telltalesHere = ref.watch(activeSkinProvider.select((t) => t.host.telltales == TelltaleAnchor.inStatus));
+    final anchor = ref.watch(activeSkinProvider.select((t) => t.host.telltales));
+    final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
     final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
     final beamAuto = ref.watch(
@@ -99,12 +100,16 @@ class StatusBar extends ConsumerWidget {
       child: Stack(
         children: [
           if (arrows) const Positioned.fill(child: TurnCorners()),
-          Positioned(
-            left: 128,
-            top: 0,
+          Positioned.fill(
+            child: CustomMultiChildLayout(
+              delegate: _StripLayout(clockGivesWay: !telltalesHere),
+              children: [
+          LayoutId(
+            id: _Slot.left,
             child: SizedBox(
               height: height,
               child: Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 BeamIcon(high: false, on: lowBeam && !highBeam),
@@ -162,6 +167,10 @@ class StatusBar extends ConsumerWidget {
                   const SizedBox(width: 22),
                   _Chip('left switch', icon: Icons.bolt_rounded),
                 ],
+                if (anchor == TelltaleAnchor.statusLeft) ...[
+                  const SizedBox(width: 22),
+                  const RepaintBoundary(child: TelltaleStrip()),
+                ],
                 if (errorMinimized) ...[
                   const SizedBox(width: 22),
                   GestureDetector(
@@ -175,34 +184,17 @@ class StatusBar extends ConsumerWidget {
               ),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: height,
+          LayoutId(
+            id: _Slot.middle,
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
-                ? const Center(child: RepaintBoundary(child: TelltaleStrip()))
-                : Center(
-              child: ClockGestures(
-                key: const ValueKey('status-clock'),
-                child: SizedBox(
-                  height: height,
-                  child: Center(
-                    widthFactor: 1,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(time, style: DashText.clock.copyWith(color: theme.bone)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+                ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip())))
+                : _StripClock(time: time, color: theme.bone),
           ),
-          Positioned(
-            right: 112,
-            top: 0,
+          LayoutId(
+            id: _Slot.right,
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: height),
                 if (interactive) ...[
@@ -279,9 +271,94 @@ class StatusBar extends ConsumerWidget {
               ],
             ),
           ),
+              ],
+            ),
+          ),
         ],
       ),
     );
+  }
+}
+
+enum _Slot { left, middle, right }
+
+/// The strip's three groups: the lamps from the left (after the left turn
+/// signal), connectivity to the right (before the right one), the clock or
+/// the tell-tales in the middle. The clock keeps the middle while it can; a
+/// row of lamps and tell-tales that reaches it moves it towards the right,
+/// then makes it smaller (to the text floor), and past that it steps out
+/// until they go: the tell-tales are what a rider must see (2026-12-01,
+/// Apex's tell-tales moved beside the lamps).
+class _StripLayout extends MultiChildLayoutDelegate {
+  _StripLayout({required this.clockGivesWay});
+  final bool clockGivesWay;
+
+  static const leftAt = 128.0;
+  static const rightInset = 112.0;
+  static const gap = 16.0;
+
+  @override
+  void performLayout(Size size) {
+    final left = layoutChild(_Slot.left, BoxConstraints.loose(size));
+    positionChild(_Slot.left, const Offset(leftAt, 0));
+    final right = layoutChild(_Slot.right, BoxConstraints.loose(size));
+    final rightStart = size.width - rightInset - right.width;
+    positionChild(_Slot.right, Offset(rightStart, (size.height - right.height) / 2));
+    if (!clockGivesWay) {
+      final m = layoutChild(_Slot.middle, BoxConstraints.loose(size));
+      positionChild(_Slot.middle, Offset((size.width - m.width) / 2, (size.height - m.height) / 2));
+      return;
+    }
+    final from = leftAt + left.width + gap;
+    final to = rightStart - gap;
+    final room = to - from;
+    final m = layoutChild(_Slot.middle, BoxConstraints(maxWidth: room < 0 ? 0 : room, maxHeight: size.height));
+    var x = (size.width - m.width) / 2;
+    if (x < from) x = from;
+    if (x + m.width > to) x = to - m.width;
+    positionChild(_Slot.middle, Offset(x, (size.height - m.height) / 2));
+  }
+
+  @override
+  bool shouldRelayout(_StripLayout old) => old.clockGivesWay != clockGivesWay;
+}
+
+/// The time in the strip, made smaller when the room [_StripLayout] gives
+/// it is short, and left out when even the text floor would not fit.
+class _StripClock extends StatelessWidget {
+  const _StripClock({required this.time, required this.color});
+  final String time;
+  final Color color;
+
+  static const padding = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DashText.clock.copyWith(color: color);
+    return LayoutBuilder(builder: (context, c) {
+      final natural = (TextPainter(text: TextSpan(text: time, style: style), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout()).width + 2 * padding;
+      if (c.maxWidth < natural * DashType.floor / style.fontSize!) return const SizedBox.shrink();
+      return SizedBox(
+        height: StatusBar.height,
+        width: natural < c.maxWidth ? natural : c.maxWidth,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ClockGestures(
+            key: const ValueKey('status-clock'),
+            child: SizedBox(
+              height: StatusBar.height,
+              child: Center(
+                widthFactor: 1,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: padding),
+                  child: Text(time, style: style),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 

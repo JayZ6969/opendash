@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,7 @@ import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/resume_projection_chip.dart';
 import '../../widgets/controls/trunk_button.dart';
+import '../../widgets/controls/edge_swipe.dart' show SwipeRead;
 import '../../widgets/debug/bookmark_gesture.dart';
 import '../../widgets/gauges/power_bar.dart';
 import '../../widgets/gauges/speed_dial.dart';
@@ -450,24 +452,85 @@ class _Pages extends ConsumerStatefulWidget {
 
 class _PagesState extends ConsumerState<_Pages> {
   late final PageController _controller;
+
+  /// The pages repeat both ways, as Classic's panel: a swipe past the last
+  /// page lands on the first and one back from the first on the last.
+  late final int _cycle = widget.pages.length * 1000;
   int _page = 0;
+
+  // The finger on the pages, in their own pixels and by the events' clock,
+  // and the page it went down on.
+  int? _pointer;
+  Offset _down = Offset.zero;
+  Duration _downTime = Duration.zero;
+  int _fromIndex = 0;
+
+  int get _n => widget.pages.length;
+  int get _index => _controller.hasClients ? (_controller.page ?? (_cycle + _page).toDouble()).round() : _cycle + _page;
 
   @override
   void initState() {
     super.initState();
     if (ref.read(clusterPageRequestProvider) case (final id, final page) when id == widget.id) {
-      _page = page.clamp(0, widget.pages.length - 1);
+      _page = page.clamp(0, _n - 1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(clusterPageRequestProvider.notifier).taken();
       });
     }
-    _controller = PageController(initialPage: _page);
+    _controller = PageController(initialPage: _cycle + _page);
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// The nearest copy of [page] from where the view is now.
+  void _goTo(int page) {
+    if (!_controller.hasClients) return;
+    final current = _index;
+    final ahead = (page - current % _n) % _n;
+    final target = ahead <= _n ~/ 2 ? current + ahead : current + ahead - _n;
+    _controller.animateToPage(target, duration: DashMotion.normal, curve: Curves.easeOut);
+  }
+
+  void _onDown(PointerDownEvent e) {
+    if (_pointer != null) return;
+    _pointer = e.pointer;
+    _down = e.localPosition;
+    _downTime = e.timeStamp;
+    _fromIndex = _index;
+  }
+
+  /// As Classic's panel (`WidgetPanel.turnFraction`): a fifth of the width,
+  /// or a flick, turns the page; PageView alone wants half or a fling that
+  /// the head unit rarely registers. Every sideways stroke is logged.
+  void _onUp(PointerEvent e, {required bool cancelled}) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    final d = e.localPosition - _down;
+    final read = SwipeRead(d.dx, d.dy, (e.timeStamp - _downTime).inMicroseconds / 1000);
+    if (!read.isStroke) return;
+    final width = widget.size.width;
+    logEvent('ui', 'swipe_attempt', {
+      'target': widget.id,
+      'from': _page,
+      'dx_fraction': (read.along / width * 100).round() / 100,
+      'ms': read.ms.round(),
+      'px_per_s': read.speed.round(),
+      'cancelled': cancelled,
+      'riding': ref.read(ridingLockoutProvider),
+    });
+    if (cancelled) return;
+    final forward = read.along < 0;
+    if (!read.reaches(width * WidgetPanel.turnFraction, direction: forward ? -1 : 1)) return;
+    final target = _fromIndex + (forward ? 1 : -1);
+    // After the page view's own end of the drag, which would settle back.
+    scheduleMicrotask(() {
+      if (!mounted || !_controller.hasClients) return;
+      _controller.animateToPage(target, duration: DashMotion.normal, curve: Curves.easeOut);
+    });
   }
 
   @override
@@ -477,11 +540,9 @@ class _PagesState extends ConsumerState<_Pages> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(clusterPageRequestProvider.notifier).taken();
       });
-      if (_controller.hasClients) {
-        _controller.animateToPage(r.$2.clamp(0, widget.pages.length - 1), duration: DashMotion.normal, curve: Curves.easeOut);
-      }
+      _goTo(r.$2.clamp(0, _n - 1));
     });
-    final n = widget.pages.length;
+    final n = _n;
     return SizedBox.fromSize(
       size: widget.size,
       child: Column(
@@ -490,17 +551,25 @@ class _PagesState extends ConsumerState<_Pages> {
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context)
                   .copyWith(dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus}, scrollbars: false),
-              child: PageView(
-                key: ValueKey(widget.id),
-                controller: _controller,
-                // As the widget pages: the drag is anchored where the finger
-                // went down, so a short swipe turns the page.
-                dragStartBehavior: DragStartBehavior.down,
-                onPageChanged: (p) {
-                  uiSwipe(widget.id, {'from': _page, 'to': p});
-                  setState(() => _page = p);
-                },
-                children: [for (final p in widget.pages) RepaintBoundary(child: p)],
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: _onDown,
+                onPointerUp: (e) => _onUp(e, cancelled: false),
+                onPointerCancel: (e) => _onUp(e, cancelled: true),
+                child: PageView.builder(
+                  key: ValueKey(widget.id),
+                  controller: _controller,
+                  // As the widget pages: the drag is anchored where the finger
+                  // went down, so a short swipe turns the page.
+                  dragStartBehavior: DragStartBehavior.down,
+                  onPageChanged: (i) {
+                    final p = i % n;
+                    if (p == _page) return;
+                    uiSwipe(widget.id, {'from': _page, 'to': p});
+                    setState(() => _page = p);
+                  },
+                  itemBuilder: (context, i) => RepaintBoundary(child: widget.pages[i % n]),
+                ),
               ),
             ),
           ),
@@ -515,7 +584,7 @@ class _PagesState extends ConsumerState<_Pages> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
                       uiTap('${widget.id}-dot', {'to': i, 'from': _page});
-                      _controller.animateToPage(i, duration: DashMotion.normal, curve: Curves.easeOut);
+                      _goTo(i);
                     },
                     child: SizedBox.square(dimension: DashTouch.min, child: Center(child: widget.dot(context, i == _page))),
                   ),

@@ -93,7 +93,7 @@ class ApexTheme extends DashSkin {
   HostChoices get host => const HostChoices(
         quickControls: QuickControlsPull.topPull,
         appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
-        telltales: TelltaleAnchor.inStatus,
+        telltales: TelltaleAnchor.statusLeft,
         nav: NavPlacement.cluster,
         lock: LockStyle(
           keyShape: KeyShape.square,
@@ -182,20 +182,7 @@ abstract final class ApexLayout {
   static const cardHeight = 100.0;
   static const rowTop = 648.0;
   static const rowHeight = 96.0;
-
-  /// The time, in the same place over every page of the right column, on
-  /// the ride and on the charger: the status strip's middle is the
-  /// tell-tales'.
-  static const clockTop = panelTop + 4;
-  static const clockRight = 1280 - right - rightWidth + 16;
 }
-
-/// The time over the right column's pages; it does not turn with them.
-Widget apexClock(ClusterKit kit) => Positioned(
-      top: ApexLayout.clockTop,
-      right: ApexLayout.clockRight,
-      child: kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(36, kit.palette.bone, spacing: 1))),
-    );
 
 class _ApexCluster extends StatelessWidget {
   const _ApexCluster(this.kit);
@@ -247,7 +234,6 @@ class _ApexCluster extends StatelessWidget {
           height: ApexLayout.panelHeight,
           child: apexRidePages(kit),
         ),
-        apexClock(kit),
         // Over the battery panel while open, as Apex's picker was.
         Positioned(
           left: ApexLayout.right,
@@ -437,8 +423,6 @@ class _StatsCard extends StatelessWidget {
                   ),
                 ))),
             cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p)),
-            cell(ApexReadout(label: 'MOTOR ${r.tempUnit}', value: r.motor ?? '—', color: levelColor(r.motorLevel, p, p.bone), palette: p)),
-            cell(ApexReadout(label: 'PACK ${r.tempUnit}', value: r.pack ?? '—', color: levelColor(r.packLevel, p, p.bone), palette: p)),
           ],
         ),
       );
