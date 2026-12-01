@@ -106,7 +106,7 @@ void main() {
           SharedPreferences.setMockInitialValues({...acceptedTerms, 
             PrefsKeys.whatsNewSeen: '0',
             PrefsKeys.usagePingCounted: true,
-            PrefsKeys.themeSeen: 'classic,apex',
+            PrefsKeys.themeSeen: themeRegistry.map((t) => t.id).join(','),
             PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById(theme)).toJson()),
           });
           await PrefsService.init();

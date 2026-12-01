@@ -48,7 +48,8 @@ void main() {
   testWidgets('Classic is kept; Apex is offered to try, with its credit, and trying it stores nothing', (tester) async {
     await open(tester);
     expect(k('theme-family-classic'), findsOneWidget);
-    expect(find.text('Try it'), findsOneWidget);
+    expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Try it')), findsOneWidget);
+    expect(find.descendant(of: k('theme-family-classic'), matching: find.text('Try it')), findsNothing);
     expect(find.text('by hrishiuttekar · GPL-3.0'), findsOneWidget);
     final before = c.read(themeProvider);
     await tapCard(tester, 'theme-family-apex');
@@ -150,7 +151,8 @@ void main() {
       expect(c.read(storedThemeIdProvider), 'apex');
       expect(k('theme-family-apex'), findsOneWidget);
       expect(k('theme-family-classic'), findsOneWidget);
-      expect(find.text('Try it'), findsOneWidget, reason: 'on Classic only: Apex is the one kept');
+      expect(find.descendant(of: k('theme-family-classic'), matching: find.text('Try it')), findsOneWidget, reason: 'Classic is offered: Apex is the one kept');
+      expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Try it')), findsNothing);
     });
   });
 }
