@@ -617,7 +617,76 @@ List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required 
     card('shade-apps', icon: AppsIcon(size: 26, color: p.bone), title: 'APPS', status: 'All apps', run: ref.read(appLauncherOpenProvider.notifier).open),
     card('shade-settings',
         icon: GearIcon(size: 26, color: p.bone), title: 'SETTINGS', status: 'Display, riding', run: ref.read(settingsScreenOpenProvider.notifier).open),
+    _appearanceCard(ref, p, interactive),
   ];
+}
+
+/// Settings → Display's appearance switch, one tap at a time: auto, light,
+/// dark, auto. The shade stays open, so the rider sees what they got.
+ShadeCard _appearanceCard(WidgetRef ref, DashTheme p, bool interactive) {
+  final a = ref.watch(appearanceProvider);
+  final lightNow = ref.watch(themeProvider.select((t) => t.isLight));
+  return ShadeCard(
+    id: 'shade-appearance',
+    icon: AppearanceIcon(appearance: a, color: p.bone),
+    title: a.label.toUpperCase(),
+    status: a == Appearance.auto ? (lightNow ? 'Light now' : 'Dark now') : 'Appearance',
+    lit: false,
+    enabled: interactive,
+    onTap: () {
+      uiTap('shade-appearance', {'allowed': interactive, 'from': a.name});
+      if (!interactive) {
+        ref.read(toastProvider.notifier).show('Available when the scooter is stopped');
+        return;
+      }
+      HapticFeedback.selectionClick();
+      final next = Appearance.values[(a.index + 1) % Appearance.values.length];
+      ref.read(dayNightStylesProvider.notifier).setAppearance(next, source: 'quick_shade');
+    },
+  );
+}
+
+/// Sun for light, crescent for dark, a half-lit disc for auto.
+class AppearanceIcon extends StatelessWidget {
+  const AppearanceIcon({super.key, required this.appearance, required this.color, this.size = 26});
+  final Appearance appearance;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => appearance == Appearance.light
+      ? SunIcon(color: color, size: size)
+      : CustomPaint(size: Size.square(size), painter: _AppearancePainter(appearance, color));
+}
+
+class _AppearancePainter extends CustomPainter {
+  _AppearancePainter(this.appearance, this.color);
+  final Appearance appearance;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width * 0.38;
+    final fill = Paint()..color = color;
+    if (appearance == Appearance.dark) {
+      final moon = Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromCircle(center: c, radius: r)),
+        Path()..addOval(Rect.fromCircle(center: c.translate(r * 0.55, -r * 0.35), radius: r * 0.85)),
+      );
+      canvas.drawPath(moon, fill);
+      return;
+    }
+    canvas.drawCircle(c, r, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -1.5708, 3.1416, true, fill);
+  }
+
+  @override
+  bool shouldRepaint(_AppearancePainter old) => old.appearance != appearance || old.color != color;
 }
 
 /// The quick shade's cards and brightness as a column beside the edge
@@ -644,7 +713,7 @@ class ShadeEdgeColumn extends ConsumerWidget {
     final accent = style.accent?.of(p, live: live) ?? live;
     // No room for a fourth: the hotspot is the strip's icon here.
     final cards = shadeCards(ref, palette: p, onClose: onClose)
-        .where((c) => !const {'shade-hotspot', 'shade-apps', 'shade-settings'}.contains(c.id));
+        .where((c) => !const {'shade-hotspot', 'shade-apps', 'shade-settings', 'shade-appearance'}.contains(c.id));
     final height = compact ? DashTouch.min : DashTouch.primary;
     final gap = compact ? 8.0 : 12.0;
     return SizedBox(

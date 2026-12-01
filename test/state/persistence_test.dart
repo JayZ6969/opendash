@@ -116,7 +116,7 @@ void main() {
     expect(p.getBool('useMiles'), isTrue);
     expect(p.getBool('useFahrenheit'), isTrue);
     expect(p.getString('lockDate'), 'monthDay');
-    expect(jsonDecode(p.getString('autoDark')!), {'mode': 'timeBased', 'darkAfter': '20:00', 'lightAfter': '06:30'});
+    expect(jsonDecode(p.getString('autoDark')!), {'mode': 'timeBased', 'darkAfter': '20:00', 'lightAfter': '06:30', 'followSun': false});
     expect(p.getInt('volume'), 12);
     expect(jsonDecode(p.getString('sound')!)['chimeVolume'], 73);
     c.dispose();

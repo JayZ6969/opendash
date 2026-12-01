@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -73,7 +74,7 @@ void ride(ProviderContainer c, int speed) {
 Finder k(String key) => find.byKey(ValueKey(key));
 String text(String key) => (k(key).evaluate().single.widget as Text).data!;
 
-const cards = ['shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings'];
+const cards = ['shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings', 'shade-appearance'];
 
 void main() {
   setUpAll(loadDashFonts);
@@ -129,6 +130,22 @@ void main() {
         closeAllOverlays(c);
         await settle(tester);
       }
+    });
+
+    testWidgets('the appearance key steps auto, light, dark, auto, and the shade stays open', (tester) async {
+      final c = await boot(tester);
+      await pull(tester);
+      expect(c.read(appearanceProvider), Appearance.auto);
+      expect(find.descendant(of: k('shade-appearance'), matching: find.text('AUTO')), findsOneWidget);
+      for (final next in [Appearance.light, Appearance.dark, Appearance.auto]) {
+        await tester.tap(k('shade-appearance'));
+        await settle(tester);
+        expect(c.read(appearanceProvider), next);
+        expect(c.read(controlPanelOpenProvider), isTrue, reason: 'the rider sees what they got');
+        expect(find.descendant(of: k('shade-appearance'), matching: find.text(next.label.toUpperCase())), findsOneWidget);
+      }
+      expect(c.read(themeProvider).isLight, isTrue, reason: 'auto at noon in the tests');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("Wi-Fi goes to Android's Wi-Fi panel as the status strip does", (tester) async {
