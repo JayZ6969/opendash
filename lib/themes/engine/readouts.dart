@@ -13,7 +13,16 @@ enum HeroKind { speed, park, reverse, hold }
 enum StateWord { reverse, parkAssist, cruise, hillHold, ready, parked, noData }
 
 class HeroView {
-  const HeroView({required this.kind, required this.text, required this.unit, required this.stale, this.word, this.wordText});
+  const HeroView({
+    required this.kind,
+    required this.text,
+    required this.unit,
+    required this.stale,
+    this.word,
+    this.wordText,
+    this.dial = 0,
+    this.dialMax = 120,
+  });
   final HeroKind kind;
 
   /// The speed in the rider's unit, or P, R or H; a dash when stale.
@@ -23,11 +32,27 @@ class HeroView {
   final StateWord? word;
   final String? wordText;
 
+  /// 0..1 of [dialMax]: where a speed dial's needle sits, whatever letter
+  /// [text] shows (reverse still moves). 0 while stale.
+  final double dial;
+
+  /// The dial's full scale in the rider's unit, from the fastest this
+  /// scooter has gone (never a model's number): label the ticks from it.
+  final int dialMax;
+
   @override
   bool operator ==(Object other) =>
-      other is HeroView && other.kind == kind && other.text == text && other.unit == unit && other.stale == stale && other.word == word && other.wordText == wordText;
+      other is HeroView &&
+      other.kind == kind &&
+      other.text == text &&
+      other.unit == unit &&
+      other.stale == stale &&
+      other.word == word &&
+      other.wordText == wordText &&
+      other.dial == dial &&
+      other.dialMax == dialMax;
   @override
-  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText);
+  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, dial, dialMax);
 }
 
 class PowerView {

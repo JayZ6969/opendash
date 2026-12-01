@@ -13,9 +13,12 @@ import 'host_test_themes.dart';
 const speedKey = {
   'classic': 'speed-numeral',
   'apex': 'apex-hero',
+  'cockpit': 'cockpit-speed',
   'test-bottom-strip': 'speed-numeral',
   'test-top-right-pull': 'speed-numeral',
   'test-right-edge': 'speed-numeral',
+  'pulse': 'motion-hero',
+  'ember': 'motion-hero',
 };
 
 void main() {

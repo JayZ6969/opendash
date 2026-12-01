@@ -1,7 +1,7 @@
 name: opendash
 description: A custom instrument cluster for Ola electric scooters.
 publish_to: 'none'
-version: 0.5.0-beta.2
+version: 0.5.0-beta.3
 
 environment:
   sdk: ^3.13.0
@@ -33,6 +33,7 @@ flutter:
     - assets/diagnostics/fault_codes.json
     - assets/fonts/OFL.txt
     - assets/fonts/OFL-BarlowCondensed.txt
+    - assets/fonts/OFL-ChakraPetch.txt
     - assets/licenses/apex-theme.txt
   fonts:
     - family: Archivo
@@ -45,3 +46,8 @@ flutter:
           weight: 400
         - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
           weight: 600
+    # The Cockpit theme's face (lib/themes/cockpit/), under the OFL.
+    - family: Chakra Petch
+      fonts:
+        - asset: assets/fonts/ChakraPetch-Bold.ttf
+          weight: 700

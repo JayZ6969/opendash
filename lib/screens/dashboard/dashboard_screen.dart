@@ -58,7 +58,7 @@ class DashboardScreen extends ConsumerWidget {
         // The canvas is already painted in the palette's ink.
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         // Keyed so conformance can tell the theme's text from core's.
-        Positioned.fill(child: KeyedSubtree(key: const ValueKey('theme-cluster'), child: _cluster(ref, skin, palette))),
+        Positioned.fill(child: KeyedSubtree(key: const ValueKey('theme-cluster'), child: EntranceHost(child: _cluster(ref, skin, palette)))),
         if (skin.host.appsEntry.contains(AppsEntry.swipeUp) && !bottom) const Positioned(left: 0, right: 0, bottom: 0, child: AppsSwipeZone()),
         if (skin.host.nav == NavPlacement.bar) const NavBar(),
         if (bottom) const Positioned(left: 0, right: 0, top: 0, height: StatusBar.height, child: RepaintBoundary(child: TurnCorners())),

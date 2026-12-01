@@ -595,6 +595,14 @@ abstract class ClusterKit {
   /// parked, reverse).
   Widget look(Widget Function(BuildContext, DashPalette palette, Color accent) builder);
 
+  /// The cluster's entrance, 0 to 1 over 1.2 s, then 1: at start and at
+  /// each unlock, standing still only, never on a way back from a page.
+  /// Core decides when; the theme decides how its art, arcs and needles
+  /// arrive. Readouts are never staged: a speed, battery or range shows
+  /// what the scooter says from the first frame, never a count-up or a
+  /// sweep through numbers it did not send.
+  Widget entrance(Widget Function(BuildContext, double t) builder);
+
   // Controls. Core's gesture, gate, log and size floor around what the
   // theme draws or styles. None takes a callback from the theme.
 
@@ -665,7 +673,17 @@ enum RowShape { rounded, slanted }
 /// How a core control is drawn. Colours only from the theme's palette; the
 /// control keeps its own size floor, gating and logging.
 class ControlStyle {
-  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24, this.upperCase = true, this.onGround = false});
+  const ControlStyle({
+    this.fill,
+    this.foreground,
+    this.radius = 16,
+    this.border,
+    this.fontFamily,
+    this.labelSize = 24,
+    this.upperCase = true,
+    this.onGround = false,
+    this.customGlyph,
+  });
   final Color? fill;
   final Color? foreground;
   final double radius;
@@ -683,6 +701,10 @@ class ControlStyle {
 
   /// The label in capitals ("SETTINGS", "GET MAPS").
   final bool upperCase;
+
+  /// The theme's own glyph in the key's foreground colour, in place of
+  /// core's, always beside the key's word: a key is never a glyph alone.
+  final Widget Function(Color color)? customGlyph;
 }
 
 

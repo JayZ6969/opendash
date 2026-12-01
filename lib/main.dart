@@ -210,6 +210,7 @@ void registerFontLicenses() {
   for (final (family, path) in const [
     ('Archivo (font)', 'assets/fonts/OFL.txt'),
     ('Barlow Condensed (font, Apex theme)', 'assets/fonts/OFL-BarlowCondensed.txt'),
+    ('Chakra Petch (font, Cockpit theme)', 'assets/fonts/OFL-ChakraPetch.txt'),
     ('Apex theme', 'assets/licenses/apex-theme.txt'),
   ]) {
     LicenseRegistry.addLicense(() async* {

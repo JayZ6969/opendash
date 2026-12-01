@@ -81,8 +81,12 @@ String classicOther() => classicTheme.palettes.firstWhere((p) => !p.palette.isLi
 void keptApex() {
   final classic = ThemeChoice.defaultsFor(classicTheme).copyWith(palette: classicOther(), night: classicOther(), accents: {'ECO': 0xFF00FF00});
   classic.switchTo('apex').save();
-  PrefsService.setString(PrefsKeys.themeSeen, 'classic,apex');
+  // Every theme seen: these tests are about Apex being taken off and back.
+  PrefsService.setString(PrefsKeys.themeSeen, themeRegistry.map((t) => t.id).join(','));
 }
+
+/// What is left seen once Apex is taken off.
+Set<String> seenButApex() => {for (final t in themeRegistry) if (t.id != 'apex') t.id};
 
 void main() {
   setUp(() async {
@@ -112,7 +116,7 @@ void main() {
         (Map.of(classicKept)..remove('v')..remove('theme')..remove('palette')), reason: "Classic's choices are kept as stored");
     expect(choice.palette, c.read(themeProvider).isLight ? choice.day : choice.night, reason: 'on the side of the day shown');
     expect(choice.accents, {'ECO': 0xFF00FF00});
-    expect(list(PrefsKeys.themeSeen), {'classic'});
+    expect(list(PrefsKeys.themeSeen), seenButApex());
     expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
     expect(card, findsOneWidget);
     expect(find.text('Apex was taken off'), findsOneWidget);
@@ -342,7 +346,7 @@ void main() {
       ThemeWithdrawal.atBoot();
       expect(ThemeChoice.load().theme, 'classic');
       expect(ThemeChoice.load().palette, classicOther());
-      expect(list(PrefsKeys.themeSeen), {'classic'});
+      expect(list(PrefsKeys.themeSeen), seenButApex());
       expect(list(PrefsKeys.themeWithdrawnShown), {'apex'});
       expect(pendingId(), 'apex');
 
