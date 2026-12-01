@@ -430,6 +430,14 @@ object DashIsland {
         private fun measureTarget() {
             val a = att()
             when {
+                // Over Android's own screens with OpenDash Helper drawing the
+                // way back: the island keeps its window, which is what tells
+                // the scooter the rider is there (BackgroundTouch), and draws
+                // nothing and takes no touch.
+                bool("ghost") -> {
+                    targetW = 1f
+                    targetH = 1f
+                }
                 a != null -> {
                     val action = a["action"] != null
                     targetW = if (action) W_ACTION else W_ATTENTION
@@ -500,6 +508,21 @@ object DashIsland {
         /// row to sit against; and whether an alert that waits for nothing
         /// else, or the open panel, holds it (the row steps aside then).
         fun report() {
+            val touchable = !bool("ghost")
+            val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            if (touchable == (params.flags and flag != 0)) {
+                params.flags = if (touchable) params.flags and flag.inv() else params.flags or flag
+                if (isAttachedToWindow) {
+                    try {
+                        wm.updateViewLayout(this, params)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            if (!touchable) {
+                HelperBridge.island(null, false)
+                return
+            }
             val vw = destW.toInt()
             val vh = destH.toInt()
             val x = when (snap[1]) {
@@ -507,10 +530,25 @@ object DashIsland {
                 'r' -> screen.x - EDGE - vw
                 else -> (screen.x - vw) / 2
             }
-            val y = if (snap[0] == 'b') screen.y - EDGE - vh else EDGE
+            // The window is laid out below the status bar, not from the top
+            // of the screen: where it really landed, once it has.
+            val shift = if (isAttachedToWindow && isLaidOut) {
+                val at = IntArray(2)
+                getLocationOnScreen(at)
+                at[1] - params.y
+            } else {
+                0
+            }
+            val y = (if (snap[0] == 'b') screen.y - EDGE - vh else EDGE) + shift
             val a = att()
             val holding = a?.get("priority") == "critical" || a?.get("action") != null || model["state"] == "expanded"
             HelperBridge.island(Rect(x, y, x + vw, y + vh), holding)
+        }
+
+        // isLaidOut turns true only after onLayout returns.
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            post { if (isAttachedToWindow) report() }
         }
 
         private fun relayout(width: Float, height: Float) {
@@ -532,6 +570,7 @@ object DashIsland {
         private fun alpha(color: Int, a: Float): Int = Color.argb((Color.alpha(color) * a).toInt(), Color.red(color), Color.green(color), Color.blue(color))
 
         override fun onDraw(canvas: Canvas) {
+            if (bool("ghost")) return
             val started = System.nanoTime()
             val light = bool("light")
             val bone = int("bone")
@@ -904,15 +943,19 @@ object DashIsland {
                 hits.add(RectF(tmp) to "navBack")
                 x += unit + gap
             }
-            tmp.set(x, top, x + unit * 1.3f, top + 72f)
-            fill.color = bone
-            canvas.drawRoundRect(tmp, 20f, 20f, fill)
-            text.typeface = label
-            text.textSize = 22f
-            text.color = if (bool("light")) Color.WHITE else Color.rgb(11, 13, 17)
-            backLabel(canvas, tmp.centerX(), tmp.centerY(), 22f, text.color)
-            hits.add(RectF(tmp) to "back")
-            x += unit * 1.3f + gap
+            // With OpenDash Helper drawing the way back under the island, the
+            // panel has none of its own.
+            if (model["wayBack"] != false) {
+                tmp.set(x, top, x + unit * 1.3f, top + 72f)
+                fill.color = bone
+                canvas.drawRoundRect(tmp, 20f, 20f, fill)
+                text.typeface = label
+                text.textSize = 22f
+                text.color = if (bool("light")) Color.WHITE else Color.rgb(11, 13, 17)
+                backLabel(canvas, tmp.centerX(), tmp.centerY(), 22f, text.color)
+                hits.add(RectF(tmp) to "back")
+                x += unit * 1.3f + gap
+            }
             for (app in apps) {
                 tmp.set(x, top, x + unit, top + 72f)
                 fill.color = alpha(bone, 0.09f)

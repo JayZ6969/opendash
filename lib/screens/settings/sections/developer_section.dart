@@ -176,7 +176,7 @@ class _RecoveryPanel extends ConsumerWidget {
         _RecoveryCard(
           id: 'restart-stock',
           title: 'Restart stock dashboard',
-          caption: stockReason ?? 'Stops the Ola dashboard and starts it again, for when it comes up white or frozen.',
+          caption: stockReason ?? 'Stops the stock dashboard and starts it again, for when it comes up white or frozen.',
           action: 'Restart',
           enabled: !riding && stockReason == null,
           onTap: panel.askRestartStock,
@@ -184,7 +184,7 @@ class _RecoveryPanel extends ConsumerWidget {
         _RecoveryCard(
           id: 'stop-stock',
           title: 'Stop stock dashboard',
-          caption: 'Force-stops the Ola dashboard if it is still running behind OpenDash.',
+          caption: 'Force-stops the stock dashboard if it is still running behind OpenDash.',
           action: 'Stop',
           enabled: !riding,
           onTap: panel.stopStock,

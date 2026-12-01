@@ -14,6 +14,7 @@ import android.os.Messenger
 class HelperLink : Service() {
     private val inbox = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
+            Hub.heard()
             when (msg.what) {
                 HelperContract.MSG_HELLO -> msg.replyTo?.let { Hub.hello(it) }
                 HelperContract.MSG_STATE -> Hub.state(msg.data)

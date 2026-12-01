@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.app.PendingIntent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -16,6 +19,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import `in`.abhijithvijayan.opendash.helper.HelperContract
+import java.io.File
 
 /// OpenDash's end of the link to OpenDash Helper (android/helper), the
 /// separate app that keeps the way back on screen and offers recovery when
@@ -63,6 +67,16 @@ object HelperBridge {
         true
     })
 
+    /// From the main thread, so a dashboard whose main thread hangs (a leak,
+    /// a freeze) falls silent and the helper offers the way out.
+    private val ping = object : Runnable {
+        override fun run() {
+            if (service == null) return
+            send(HelperContract.MSG_PING, Bundle.EMPTY)
+            main.postDelayed(this, HelperContract.PING_MS)
+        }
+    }
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             binder ?: return
@@ -71,6 +85,8 @@ object HelperBridge {
             lastSent = null
             send(HelperContract.MSG_HELLO, Bundle().apply { putInt(HelperContract.K_VERSION, HelperContract.VERSION) }, replyTo = true)
             sendState()
+            main.removeCallbacks(ping)
+            main.postDelayed(ping, HelperContract.PING_MS)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -157,9 +173,73 @@ object HelperBridge {
         -1
     }
 
+    /// The helper this build carries (android/app/build.gradle.kts copies
+    /// it in), or null in a build without one.
+    private fun bundled(context: Context): File? {
+        val file = File(context.cacheDir, "helper/helper.apk")
+        return try {
+            file.parentFile?.mkdirs()
+            context.assets.open(BUNDLED).use { input -> file.outputStream().use { input.copyTo(it) } }
+            file
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private var bundledCode: Long? = null
+
+    fun bundledVersion(context: Context): Long = bundledCode ?: run {
+        val file = bundled(context)
+        val code = file?.let { context.packageManager.getPackageArchiveInfo(it.path, 0)?.longVersionCode } ?: -1L
+        bundledCode = code
+        code
+    }
+
+    /// Hands the bundled helper to Android's installer; Android shows its
+    /// confirmation (HelperInstallReceiver opens it). Never silent: OpenDash
+    /// installs nothing without the rider (CLAUDE.md).
+    fun installBundled(context: Context): Boolean {
+        val file = bundled(context) ?: return false
+        return try {
+            val installer = context.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(HelperContract.HELPER)
+            val id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+                file.inputStream().use { input ->
+                    session.openWrite("helper", 0, file.length()).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val result = PendingIntent.getBroadcast(context, id, Intent(context, HelperInstallReceiver::class.java), flags)
+                session.commit(result.intentSender)
+            }
+            Analytics.log("helper", "install", mapOf("state" to "handed", "to" to bundledVersion(context), "from" to installedVersion(context)))
+            true
+        } catch (e: Exception) {
+            Analytics.log("helper", "install", mapOf("state" to "failed", "error" to e.javaClass.simpleName))
+            false
+        }
+    }
+
+    /// OpenDash's own updater is about to replace OpenDash: what follows is an
+    /// update, not a crash, and the helper says so.
+    fun updating(expectMs: Long) = send(HelperContract.MSG_UPDATING, Bundle().apply { putLong(HelperContract.K_EXPECT_MS, expectMs) })
+
+    private const val BUNDLED = "helper/helper.apk"
+    private var toldDart = false
+
     /// What Dart knows: locked, moving, in front, the theme's colours, the
     /// projection apps' packages.
     fun dart(state: Map<String, Any?>) {
+        // Dart's first word: it is listening now, so it hears where the
+        // helper stands even if nothing changes.
+        if (!toldDart) {
+            toldDart = true
+            tell()
+        }
         val moving = state[HelperContract.K_MOVING] == true
         if (moving || dart.getBoolean(HelperContract.K_MOVING, false)) lastMoving = SystemClock.elapsedRealtime()
         for ((k, v) in state) {
@@ -224,6 +304,27 @@ object HelperBridge {
             "version" to version,
             "a11y" to accessibilityOn,
             "installed" to installedVersion(context),
+            "bundled" to bundledVersion(context),
         ))
+    }
+}
+
+/// What Android's installer says about the bundled helper's session:
+/// "pending user action" carries the confirmation screen, which is opened;
+/// anything else is the end, logged.
+class HelperInstallReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            @Suppress("DEPRECATION")
+            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            try {
+                context.startActivity(confirm!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                Analytics.log("helper", "install", mapOf("state" to "confirm_failed", "error" to e.javaClass.simpleName))
+            }
+            return
+        }
+        Analytics.log("helper", "install", mapOf("state" to if (status == PackageInstaller.STATUS_SUCCESS) "installed" else "refused", "status" to status))
     }
 }

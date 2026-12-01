@@ -8,7 +8,7 @@ import android.os.SystemClock
 /// The one record the helper keeps: the last time it showed the rider the
 /// way out, and what they chose, handed to OpenDash on its next link
 /// (`helper.recovery` in its log). Plus the opens that did not bring
-/// OpenDash back, which put Ola's dashboard first.
+/// OpenDash back, which put the stock dashboard first.
 object Recovery {
     private const val PREFS = "recovery"
     private const val WINDOW_MS = 10 * 60_000L

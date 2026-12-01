@@ -109,6 +109,8 @@
                 android:resource="@xml/island_back_service" />
         </service>
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
+        <!-- The bundled OpenDash Helper's install session (HelperBridge.kt). -->
+        <receiver android:name=".HelperInstallReceiver" android:exported="false" />
         <receiver android:name=".PackageReplacedReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

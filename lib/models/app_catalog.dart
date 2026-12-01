@@ -389,7 +389,7 @@ const stockDashboardApp = CatalogApp(
   name: 'Stock Dashboard',
   shortName: 'Stock',
   package: stockDashboardPackage,
-  description: 'Return to the original Ola dashboard',
+  description: 'Return to the original stock dashboard',
   releaseUrl: '',
   license: '',
   systemApp: true,

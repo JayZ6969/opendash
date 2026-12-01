@@ -15,12 +15,12 @@ object Rules {
     /// An app in full screen, untouched this long, gets the object tucked.
     const val TUCK_AFTER_MS = 5_000L
 
-    /// This many failed opens put Ola's dashboard first.
+    /// This many failed opens put the stock dashboard first.
     const val FAILED_OPENS = 3
 
     enum class Cause { STOPPED, NOT_HOME, NOT_INSTALLED, UPDATING, UPDATE_FAILED }
 
-    enum class Button { DASHBOARD, BACK, ROTATE, OPEN_DASHBOARD, OLA_DASHBOARD }
+    enum class Button { DASHBOARD, BACK, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
 
     enum class Body { NONE, RESTARTING, STOPPED, UPDATING }
 
@@ -47,6 +47,11 @@ object Rules {
         val failedOpens: Int,
         val cardClosed: Boolean,
         val update: Update = Update.NONE,
+        /// The installed OpenDash asks for the helper's permission: it is a
+        /// build that links. An older one never will, and the helper stays
+        /// out of its way entirely (a rollback, say). True when OpenDash is
+        /// not installed at all: then there is no dashboard to be in the way of.
+        val openDashKnowsHelper: Boolean = true,
         // From OpenDash; their last values when it is gone.
         val locked: Boolean = false,
         val moving: Boolean = false,
@@ -69,7 +74,7 @@ object Rules {
             val cause: Cause? = null,
         ) : Shown()
 
-        data class Card(val cause: Cause, val olaFirst: Boolean) : Shown()
+        data class Card(val cause: Cause, val stockFirst: Boolean) : Shown()
     }
 
     data class Out(val shown: Shown, val landscapeLock: Boolean)
@@ -79,11 +84,11 @@ object Rules {
     fun decide(i: Inputs): Out {
         val front = i.front
         if (i.keyguard || front == null) return Out(Shown.Nothing, false)
-        // OpenDash "in front" but gone past the grace: its window died with it
-        // ("Close app" on Android's crash dialog leaves whatever was under it).
-        val deadInFront = front == HelperContract.OPENDASH && !i.linked && (i.goneMs >= RESTART_GRACE_MS || i.update != Update.NONE)
-        if (ours(front) && !deadInFront) return Out(Shown.Nothing, false)
-        val lock = !ours(front)
+        // Never over OpenDash while Android says it is in front, linked or
+        // not: an OpenDash that cannot link (an older build) is still the
+        // dashboard, and Android restarts a home app that died in front.
+        if (ours(front) || !i.openDashKnowsHelper) return Out(Shown.Nothing, false)
+        val lock = true
         val stock = front == HelperContract.STOCK
         return Out(if (i.linked) alive(i, stock) else gone(i, stock), lock && !stock)
     }
@@ -102,14 +107,14 @@ object Rules {
     }
 
     private fun gone(i: Inputs, stock: Boolean): Shown {
-        // The rider is on Ola's dashboard: it unlocks and rides by itself.
+        // The rider is on the stock dashboard: it unlocks and rides by itself.
         if (stock) return Shown.Nothing
         val small = i.front in i.projection || i.sinceMovingMs < RECENT_RIDE_MS || i.cardClosed
         // An update in progress: OpenDash may be missing or not home for a
         // while, and that is not something to alarm the rider with.
         if (i.update == Update.RUNNING) {
-            return if (small) row(i, Body.UPDATING, listOf(Button.OLA_DASHBOARD), under = false, cause = Cause.UPDATING)
-            else Shown.Card(Cause.UPDATING, olaFirst = false)
+            return if (small) row(i, Body.UPDATING, listOf(Button.STOCK_DASHBOARD), under = false, cause = Cause.UPDATING)
+            else Shown.Card(Cause.UPDATING, stockFirst = false)
         }
         val cause = when {
             !i.installed -> Cause.NOT_INSTALLED
@@ -119,21 +124,23 @@ object Rules {
         }
         if (cause == Cause.STOPPED && i.goneMs < RESTART_GRACE_MS) return row(i, Body.RESTARTING, listOf(Button.DASHBOARD), under = false)
         // Opening OpenDash is what fixes "not the home screen" (its own
-        // prompt), so only a missing app or one that keeps failing puts Ola's
+        // prompt), so only a missing app or one that keeps failing puts the stock
         // dashboard first.
-        val olaFirst = cause == Cause.NOT_INSTALLED || i.failedOpens >= FAILED_OPENS
-        if (!small) return Shown.Card(cause, olaFirst)
+        val stockFirst = cause == Cause.NOT_INSTALLED || i.failedOpens >= FAILED_OPENS
+        if (!small) return Shown.Card(cause, stockFirst)
         val buttons = buildList {
             if (cause != Cause.NOT_INSTALLED) add(Button.OPEN_DASHBOARD)
-            add(Button.OLA_DASHBOARD)
-            if (olaFirst) reverse()
+            add(Button.STOCK_DASHBOARD)
+            if (stockFirst) reverse()
         }
         return row(i, Body.STOPPED, buttons, under = false, cause = cause)
     }
 
     private fun row(i: Inputs, body: Body, buttons: List<Button>, under: Boolean, cause: Cause? = null): Shown.Row {
-        // Only a quiet object tucks away, and never on the move.
-        val tucked = body == Body.NONE && i.fullScreen && !i.moving && i.idleMs >= TUCK_AFTER_MS
+        // Only a quiet row on its own tucks away, and never on the move. Under
+        // the island it stays: the island (OpenDash's) stays over a video
+        // too, and half an object tucked would read as broken.
+        val tucked = body == Body.NONE && !under && i.fullScreen && !i.moving && i.idleMs >= TUCK_AFTER_MS
         return Shown.Row(body, buttons, under, tucked, cause)
     }
 }

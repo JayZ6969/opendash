@@ -58,6 +58,9 @@ class _Bridge implements IslandBridge {
   void hide(String reason) => hides.add(reason);
   @override
   void ping() => pings++;
+  final helperStates = <Map<String, Object?>>[];
+  @override
+  void helper(Map<String, Object?> state) => helperStates.add(state);
 
   void emit(String method, [Map<Object?, Object?> args = const {}]) =>
       _handler?.call(method, args);
@@ -131,6 +134,74 @@ void main() {
     v.setVehicleState(VehicleState.riding);
     v.setSpeed(speed);
   }
+
+  group('with OpenDash Helper', () {
+    void helper(_Bridge b, {bool connected = true, bool a11y = true}) =>
+        b.emit('helper', {'connected': connected, 'a11y': a11y, 'version': 1, 'installed': 1});
+
+    test('the helper hears locked, moving, in front and the projection apps, whether or not the island is up', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        final first = b.helperStates.last;
+        expect(first['locked'], isFalse);
+        expect(first['moving'], isFalse);
+        expect(first['projection'], containsAll([auto.package, 'com.shihab.diplay']));
+        expect(first['projection'], isNot(contains('com.android.settings')));
+        ride(v, 30);
+        async.flushMicrotasks();
+        expect(b.helperStates.last['moving'], isTrue);
+        final sent = b.helperStates.length;
+        v.setSpeed(31);
+        async.flushMicrotasks();
+        expect(b.helperStates.length, sent, reason: 'only a change the helper uses is sent');
+      });
+    });
+
+    test('the open panel has no way back of its own: the helper\'s row is it', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['wayBack'], isFalse);
+        expect(b.sets.last['navBack'], isFalse);
+      });
+    });
+
+    test('without the helper\'s service on, the island keeps its own way back', () {
+      island((async, c, b, platform, v) {
+        helper(b, a11y: false);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['wayBack'], isTrue);
+        expect(b.sets.last['navBack'], isTrue);
+      });
+    });
+
+    test('over the stock dashboard the pill draws nothing but its window stays', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        c.read(appManagerProvider.notifier).trackOutsideStock();
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        expect(b.sets.last['pill'], isTrue);
+        expect(b.sets.last['ghost'], isTrue);
+        expect(b.hides, isNot(contains('helper')));
+      });
+    });
+
+    test('the helper going away brings the island\'s own way back', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['wayBack'], isFalse);
+        helper(b, connected: false);
+        expect(b.sets.last['wayBack'], isTrue);
+        expect(_logged('helper', 'state').last['connected'], isFalse);
+      });
+    });
+  });
 
   group('when it shows', () {
     test(

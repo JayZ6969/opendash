@@ -53,9 +53,15 @@ class RulesTest {
     }
 
     @Test
-    fun openDashLastInFrontAndGonePastTheGraceGetsTheCard() {
-        assertEquals(Shown.Nothing, Rules.decide(gone(HelperContract.OPENDASH, goneMs = 5_000)).shown)
-        assertEquals(Shown.Card(Cause.STOPPED, olaFirst = false), Rules.decide(gone(HelperContract.OPENDASH, goneMs = 10_000)).shown)
+    fun neverOverOpenDashWhileAndroidSaysItIsInFrontLinkedOrNot() {
+        assertEquals(Shown.Nothing, Rules.decide(gone(HelperContract.OPENDASH, goneMs = 60_000)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(gone(HelperContract.OPENDASH).copy(update = Rules.Update.RUNNING)).shown)
+    }
+
+    @Test
+    fun anOpenDashTooOldToLinkGetsNothingAtAllNotEvenTheLock() {
+        val old = gone().copy(openDashKnowsHelper = false)
+        assertEquals(Rules.Out(Shown.Nothing, landscapeLock = false), Rules.decide(old))
     }
 
     @Test
@@ -91,6 +97,7 @@ class RulesTest {
         assertFalse(row(video.copy(idleMs = 4_999)).tucked)
         assertTrue(row(video.copy(idleMs = 5_000)).tucked)
         assertFalse(row(video.copy(idleMs = 60_000, moving = true)).tucked)
+        assertFalse("the island stays over a video, so its row does", row(video.copy(idleMs = 60_000, islandShowing = true)).tucked)
     }
 
     @Test
@@ -102,7 +109,7 @@ class RulesTest {
 
     @Test
     fun stillGoneOverSettingsIsTheCard() {
-        assertEquals(Shown.Card(Cause.STOPPED, olaFirst = false), Rules.decide(gone(goneMs = 10_000)).shown)
+        assertEquals(Shown.Card(Cause.STOPPED, stockFirst = false), Rules.decide(gone(goneMs = 10_000)).shown)
     }
 
     @Test
@@ -110,7 +117,7 @@ class RulesTest {
         for (i in listOf(gone(carplay), gone().copy(sinceMovingMs = 30_000))) {
             val r = row(i)
             assertEquals(Body.STOPPED, r.body)
-            assertEquals(listOf(Button.OPEN_DASHBOARD, Button.OLA_DASHBOARD), r.buttons)
+            assertEquals(listOf(Button.OPEN_DASHBOARD, Button.STOCK_DASHBOARD), r.buttons)
         }
     }
 
@@ -120,39 +127,37 @@ class RulesTest {
     }
 
     @Test
-    fun aDashboardThatKeepsFailingPutsOlaFirst() {
-        assertEquals(Shown.Card(Cause.STOPPED, olaFirst = true), Rules.decide(gone().copy(failedOpens = 3)).shown)
-        assertEquals(listOf(Button.OLA_DASHBOARD, Button.OPEN_DASHBOARD), row(gone(carplay).copy(failedOpens = 3)).buttons)
+    fun aDashboardThatKeepsFailingPutsStockFirst() {
+        assertEquals(Shown.Card(Cause.STOPPED, stockFirst = true), Rules.decide(gone().copy(failedOpens = 3)).shown)
+        assertEquals(listOf(Button.STOCK_DASHBOARD, Button.OPEN_DASHBOARD), row(gone(carplay).copy(failedOpens = 3)).buttons)
     }
 
     @Test
-    fun notInstalledOffersOnlyOla() {
-        assertEquals(Shown.Card(Cause.NOT_INSTALLED, olaFirst = true), Rules.decide(gone(goneMs = 0).copy(installed = false)).shown)
-        assertEquals(listOf(Button.OLA_DASHBOARD), row(gone(carplay).copy(installed = false)).buttons)
+    fun notInstalledOffersOnlyStock() {
+        assertEquals(Shown.Card(Cause.NOT_INSTALLED, stockFirst = true), Rules.decide(gone(goneMs = 0).copy(installed = false)).shown)
+        assertEquals(listOf(Button.STOCK_DASHBOARD), row(gone(carplay).copy(installed = false)).buttons)
     }
 
     @Test
     fun notHomeLeadsWithOpeningTheDashboardAndSkipsTheRestartWait() {
-        assertEquals(Shown.Card(Cause.NOT_HOME, olaFirst = false), Rules.decide(gone(goneMs = 0).copy(home = false)).shown)
+        assertEquals(Shown.Card(Cause.NOT_HOME, stockFirst = false), Rules.decide(gone(goneMs = 0).copy(home = false)).shown)
     }
 
     @Test
     fun anUpdateSaysUpdatingNotStoppedFromTheFirstSecond() {
         val updating = gone(goneMs = 0).copy(update = Rules.Update.RUNNING)
-        assertEquals(Shown.Card(Cause.UPDATING, olaFirst = false), Rules.decide(updating).shown)
+        assertEquals(Shown.Card(Cause.UPDATING, stockFirst = false), Rules.decide(updating).shown)
         // Even with OpenDash briefly missing or not home mid-install.
-        assertEquals(Shown.Card(Cause.UPDATING, olaFirst = false), Rules.decide(updating.copy(installed = false, home = false)).shown)
-        // Over the dashboard that was just stopped (Android shows what was under it).
-        assertEquals(Shown.Card(Cause.UPDATING, olaFirst = false), Rules.decide(updating.copy(front = HelperContract.OPENDASH)).shown)
+        assertEquals(Shown.Card(Cause.UPDATING, stockFirst = false), Rules.decide(updating.copy(installed = false, home = false)).shown)
         val r = row(gone(carplay, goneMs = 0).copy(update = Rules.Update.RUNNING))
         assertEquals(Body.UPDATING, r.body)
-        assertEquals(listOf(Button.OLA_DASHBOARD), r.buttons)
+        assertEquals(listOf(Button.STOCK_DASHBOARD), r.buttons)
     }
 
     @Test
-    fun anUpdateThatDidNotFinishOffersTheOldDashboardAndOla() {
-        assertEquals(Shown.Card(Cause.UPDATE_FAILED, olaFirst = false), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED)).shown)
-        assertEquals(Shown.Card(Cause.NOT_INSTALLED, olaFirst = true), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED, installed = false)).shown)
+    fun anUpdateThatDidNotFinishOffersTheOldDashboardAndStock() {
+        assertEquals(Shown.Card(Cause.UPDATE_FAILED, stockFirst = false), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED)).shown)
+        assertEquals(Shown.Card(Cause.NOT_INSTALLED, stockFirst = true), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED, installed = false)).shown)
     }
 
     @Test
@@ -162,6 +167,6 @@ class RulesTest {
 
     @Test
     fun aRiderWhoChoseStockIsNotToldTheDashboardIsntHome() {
-        assertEquals(Shown.Card(Cause.STOPPED, olaFirst = false), Rules.decide(gone().copy(home = false, stockChosen = true)).shown)
+        assertEquals(Shown.Card(Cause.STOPPED, stockFirst = false), Rules.decide(gone().copy(home = false, stockChosen = true)).shown)
     }
 }

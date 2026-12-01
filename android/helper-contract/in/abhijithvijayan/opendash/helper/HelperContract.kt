@@ -28,6 +28,13 @@ object HelperContract {
     /// an update, not a crash. Data: [K_EXPECT_MS].
     const val MSG_UPDATING = 3
 
+    /// Every [PING_MS] from OpenDash's main thread. A link that stays alive
+    /// but silent ([HUNG_MS]) is a dashboard that hangs (a leak, a frozen
+    /// main thread): the helper treats it as gone.
+    const val MSG_PING = 4
+    const val PING_MS = 5_000L
+    const val HUNG_MS = 20_000L
+
     /// The same, from the companion app over adb, which stops OpenDash and
     /// installs the new one. Only the shell and the system can send it: the
     /// receiver needs INSTALL_PACKAGES, which no ordinary app can hold.

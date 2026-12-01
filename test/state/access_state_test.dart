@@ -10,6 +10,7 @@ import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/helper_status.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/toast_state.dart';
 
@@ -66,15 +67,63 @@ void main() {
         ..islandBackOn = false
         ..writeSettings = false;
     }, (async, c, platform, n) {
+      // A build that carries no helper does not list it.
+      final asked = [for (final a in Access.values) if (a != Access.helper) a];
       final request = view(c).request!;
       expect(request.title, 'Set up OpenDash');
-      expect(request.accesses, Access.values);
-      expect(view(c).missing, Access.values);
+      expect(request.accesses, asked);
+      expect(view(c).missing, asked);
       n.allow();
       async.flushMicrotasks();
       expect(view(c).request, isNull, reason: 'all granted: nothing left to show');
       expect(view(c).missing, isEmpty);
-      expect(AnalyticsLogger.instance.recent('access', 'grant'), hasLength(Access.values.length));
+      expect(AnalyticsLogger.instance.recent('access', 'grant'), hasLength(asked.length));
+    });
+  });
+
+  group('OpenDash Helper', () {
+    void helper(ProviderContainer c, {int installed = -1, bool on = false}) =>
+        c.read(helperStatusProvider.notifier).report({'connected': on, 'a11y': on, 'installed': installed, 'bundled': 2});
+
+    test('carried: the island\'s own Back is neither listed nor asked for; Allow installs the helper, then switches it on', () {
+      access(before: (p) => p.islandBackOn = false, (async, c, platform, n) {
+        helper(c);
+        n.review();
+        async.flushMicrotasks();
+        final request = view(c).request!;
+        expect(request.accesses, contains(Access.helper));
+        expect(request.accesses, isNot(contains(Access.back)));
+        n.allow();
+        async.flushMicrotasks();
+        expect(platform.helperInstalls, 1);
+        expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], contains('helper'));
+        // Android starts its service once it is installed and switched on.
+        helper(c, installed: 2, on: true);
+        n.refresh();
+        async.flushMicrotasks();
+        expect(view(c).has(Access.helper), isTrue);
+      });
+    });
+
+    test('installed and current: Allow only switches it on, nothing is installed', () {
+      access((async, c, platform, n) {
+        helper(c, installed: 2);
+        n.review();
+        async.flushMicrotasks();
+        n.allow();
+        async.flushMicrotasks();
+        expect(platform.helperInstalls, 0);
+      });
+    });
+
+    test('an older helper than the one carried is offered again', () {
+      access((async, c, platform, n) {
+        helper(c, installed: 1, on: true);
+        n.refresh();
+        async.flushMicrotasks();
+        expect(view(c).has(Access.helper), isFalse);
+        expect(c.read(helperStatusProvider).needsInstall, isTrue);
+      });
     });
   });
 

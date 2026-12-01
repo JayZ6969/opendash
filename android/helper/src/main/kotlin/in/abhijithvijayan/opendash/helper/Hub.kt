@@ -70,6 +70,20 @@ object Hub {
         onChange?.invoke()
     }
 
+    /// When OpenDash last said anything (MSG_PING at least every few
+    /// seconds while its main thread runs).
+    var lastHeard: Long = SystemClock.elapsedRealtime()
+        private set
+
+    fun heard() {
+        val wasHung = hung()
+        lastHeard = SystemClock.elapsedRealtime()
+        if (wasHung) onChange?.invoke()
+    }
+
+    /// Linked, but silent too long: it hangs.
+    fun hung(now: Long = SystemClock.elapsedRealtime()) = linked && now - lastHeard > HelperContract.HUNG_MS
+
     /// An installed update that never came up: from now on it counts as a
     /// dashboard that stopped, as if it had just gone.
     fun restartGrace(at: Long) {

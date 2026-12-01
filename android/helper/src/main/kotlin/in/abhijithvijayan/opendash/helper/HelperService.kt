@@ -12,14 +12,12 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Point
-import android.graphics.Rect
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -138,13 +136,6 @@ class HelperService : AccessibilityService() {
                 fullScreen = readFullScreen()
                 update()
             }
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
-                val next = readFullScreen()
-                if (next != fullScreen) {
-                    fullScreen = next
-                    update()
-                }
-            }
         }
     }
 
@@ -158,19 +149,12 @@ class HelperService : AccessibilityService() {
     }
 
     /// The status bar is gone: the app in front is in full screen (a video).
-    private fun readFullScreen(): Boolean {
-        val screen = screenSize()
-        return try {
-            windows.none { w ->
-                if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@none false
-                val r = Rect()
-                w.getBoundsInScreen(r)
-                r.top == 0 && r.height() in 1 until screen.second / 8 && r.width() >= screen.first * 9 / 10
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
+    /// Read from the insets of the helper's own corner window (the landscape
+    /// lock, up whenever another app is in front): the window list that would
+    /// say it is not given to a service that reads no window content.
+    private var statusBarShown = true
+
+    private fun readFullScreen(): Boolean = lock != null && !statusBarShown
 
     /// `currentWindowMetrics` is Android 11; Gen 1 is Android 10.
     @Suppress("DEPRECATION")
@@ -182,13 +166,16 @@ class HelperService : AccessibilityService() {
 
     private fun portrait() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
+    private var knowsHelper = true
+
     private fun refreshPackages() {
-        installed = try {
-            packageManager.getPackageInfo(HelperContract.OPENDASH, 0)
-            true
+        val info = try {
+            packageManager.getPackageInfo(HelperContract.OPENDASH, PackageManager.GET_PERMISSIONS)
         } catch (_: PackageManager.NameNotFoundException) {
-            false
+            null
         }
+        installed = info != null
+        knowsHelper = info == null || info.requestedPermissions?.contains(HelperContract.PERMISSION) == true
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         home = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == HelperContract.OPENDASH
     }
@@ -196,14 +183,19 @@ class HelperService : AccessibilityService() {
     private fun inputs(): Rules.Inputs {
         val now = SystemClock.elapsedRealtime()
         val s = Hub.state
-        if (Hub.linked) cardClosed = false else refreshPackages()
-        Recovery.check(Hub.linked)
+        // A dashboard that hangs keeps its link but stops talking: gone, from
+        // the moment it fell silent past the limit.
+        val hung = Hub.hung(now)
+        val linked = Hub.linked && !hung
+        val goneMs = if (hung) now - Hub.lastHeard - HelperContract.HUNG_MS else now - Hub.goneAt
+        if (linked) cardClosed = false else refreshPackages()
+        Recovery.check(linked)
         val moving = s.getBoolean(HelperContract.K_MOVING, false)
         val lastMoving = s.getLong(HelperContract.K_LAST_MOVING, 0L)
         // Android names the app in front only when it changes, and the helper
         // reads no window content, so after a (re)start it may not know. Then
         // OpenDash's own word decides, and anything else is "another app".
-        val said = Hub.linked && s.containsKey(HelperContract.K_OWN_FRONT)
+        val said = linked && s.containsKey(HelperContract.K_OWN_FRONT)
         val ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false)
         val known = when {
             said && ownFront -> HelperContract.OPENDASH
@@ -217,13 +209,14 @@ class HelperService : AccessibilityService() {
             idleMs = now - lastTouch,
             portrait = portrait(),
             lockSettled = lock != null && now - lockAt > 1000,
-            linked = Hub.linked,
-            goneMs = now - Hub.goneAt,
+            linked = linked,
+            goneMs = goneMs,
             installed = installed,
             home = home,
             failedOpens = Recovery.failedOpens,
             cardClosed = cardClosed,
             update = Updates.state(now),
+            openDashKnowsHelper = knowsHelper,
             locked = s.getBoolean(HelperContract.K_LOCKED, false),
             moving = moving,
             ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false),
@@ -239,7 +232,7 @@ class HelperService : AccessibilityService() {
         if (!::wm.isInitialized) return
         when (Updates.step(Hub.linked)) {
             // Installed and nobody has started it: once, unless the rider went
-            // to Ola's dashboard meanwhile.
+            // to the stock dashboard meanwhile.
             Updates.Step.LAUNCH -> if (front != HelperContract.STOCK) launchDashboard()
             Updates.Step.GIVE_UP -> Hub.restartGrace(SystemClock.elapsedRealtime() - Rules.RESTART_GRACE_MS)
             Updates.Step.NONE -> {}
@@ -346,9 +339,25 @@ class HelperService : AccessibilityService() {
         }
         if (lock != null) return
         val v = View(this)
+        v.setOnApplyWindowInsetsListener { _, insets ->
+            @Suppress("DEPRECATION")
+            val shown = insets.systemWindowInsetTop > 0
+            if (shown != statusBarShown) {
+                statusBarShown = shown
+                fullScreen = readFullScreen()
+                // Into full screen: the row has its five seconds from now.
+                touched()
+                main.post { update() }
+            }
+            insets
+        }
         val p = params(1, 1, touchable = false).apply {
             screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             gravity = Gravity.TOP or Gravity.START
+            // Asks for the system bars' insets, which say whether the status
+            // bar is up (readFullScreen).
+            @Suppress("DEPRECATION")
+            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
         }
         try {
             wm.addView(v, p)
@@ -417,7 +426,7 @@ class HelperService : AccessibilityService() {
             setLock(true, again = true)
             update()
         }
-        Button.OLA_DASHBOARD -> l.button("Ola dashboard", null, primary, 64f, 88f, 22f) { openStock() }
+        Button.STOCK_DASHBOARD -> l.button("Stock dashboard", null, primary, 64f, 88f, 22f) { openStock() }
     }
 
     private fun tabView(): View {
@@ -447,25 +456,25 @@ class HelperService : AccessibilityService() {
         col.addView(l.text(48f, l.ink, weight = 700, width = 112).apply {
             text = title(shown.cause)
             gravity = Gravity.CENTER
-        })
+        }, LinearLayout.LayoutParams(l.px(720f), ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(l.text(24f, muted, weight = 400).apply {
             text = when (shown.cause) {
                 Cause.UPDATING -> "Keep the scooter switched on. The dashboard opens by itself when it's done."
-                Cause.UPDATE_FAILED -> "Open the dashboard you had, or use Ola's dashboard to unlock and ride."
-                Cause.NOT_INSTALLED -> "Use Ola's dashboard to unlock and ride."
-                else -> "Open it again, or use Ola's dashboard to unlock and ride."
+                Cause.UPDATE_FAILED -> "Open the dashboard you had, or use the stock dashboard to unlock and ride."
+                Cause.NOT_INSTALLED -> "Use the stock dashboard to unlock and ride."
+                else -> "Open it again, or use the stock dashboard to unlock and ride."
             }
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(l.px(720f), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = l.px(20f) })
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val list = buildList {
             if (shown.cause != Cause.NOT_INSTALLED && !updating) add(Button.OPEN_DASHBOARD)
-            add(Button.OLA_DASHBOARD)
-            if (shown.olaFirst) reverse()
+            add(Button.STOCK_DASHBOARD)
+            if (shown.stockFirst) reverse()
         }
         list.forEachIndexed { i, b ->
-            val label = if (b == Button.OPEN_DASHBOARD) "Open dashboard" else "Use Ola's dashboard"
-            // While updating, Ola's dashboard is an escape, not the answer.
+            val label = if (b == Button.OPEN_DASHBOARD) "Open dashboard" else "Stock dashboard"
+            // While updating, the stock dashboard is an escape, not the answer.
             val v = l.button(label, if (b == Button.OPEN_DASHBOARD) Glyph.Kind.DIAL else null, i == 0 && !updating, 112f, 112f, 28f) {
                 if (b == Button.OPEN_DASHBOARD) openDashboard("open") else openStock()
             }
@@ -518,7 +527,7 @@ class HelperService : AccessibilityService() {
     private fun openDashboard(from: String) {
         touched()
         Hub.tap(from)
-        if (!Hub.linked) {
+        if (!Hub.linked || Hub.hung()) {
             Recovery.chose(from)
             Recovery.opened()
         }
@@ -533,8 +542,8 @@ class HelperService : AccessibilityService() {
 
     private fun openStock() {
         touched()
-        Hub.tap("ola")
-        Recovery.chose("ola")
+        Hub.tap("stock")
+        Recovery.chose("stock")
         val intent = packageManager.getLaunchIntentForPackage(HelperContract.STOCK)
             ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(HelperContract.STOCK)
         try {

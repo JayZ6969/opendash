@@ -74,8 +74,11 @@ class Look(private val context: Context, val f: Float, state: android.os.Bundle)
             minimumHeight = px(touch)
             setPadding(px(18f), 0, px(18f), 0)
             if (glyph != null) addView(Glyph(context, glyph, fg), LinearLayout.LayoutParams(px(26f), px(22f)).apply { marginEnd = px(10f) })
-            addView(text(textSize, fg, weight = if (primary) 650 else 550))
-            (getChildAt(childCount - 1) as TextView).text = label
+            addView(text(textSize, fg, weight = if (primary) 650 else 550).apply {
+                text = label
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
             contentDescription = label
             isClickable = true
             setOnClickListener { onTap() }

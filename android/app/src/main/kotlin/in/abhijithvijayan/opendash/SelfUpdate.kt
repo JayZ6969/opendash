@@ -131,6 +131,9 @@ object SelfUpdate {
     /// not survive a successful install to write it afterwards.
     fun install(context: Context, apk: File, toBuild: Long): String? = try {
         UpdateRecord.pending(context, from = UpdateRecord.installedBuild(context), to = toBuild)
+        // The helper tells the rider the dashboard is updating while it is
+        // gone, not that it stopped (confirmation, install and restart).
+        HelperBridge.updating(expectMs = 3 * 60_000L)
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)

@@ -222,7 +222,7 @@ class _Body extends ConsumerWidget {
                 key: const ValueKey('recovery-restart-stock-confirm'),
                 width: 520,
                 title: 'Restart stock dashboard?',
-                body: 'Stops the original Ola dashboard, starts it again and leaves it in front.\n\n'
+                body: 'Stops the original stock dashboard, starts it again and leaves it in front.\n\n'
                     'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
                     'If it is not there, open stock Settings → Reboot Scooter.',
                 primaryLabel: 'Restart stock',

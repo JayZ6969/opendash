@@ -107,7 +107,7 @@ void main() {
     await openApps(tester);
     expect(appCatalog.firstWhere((a) => a.id == 'stock-dashboard').package, stockDashboardPackage);
     expect(container.read(appManagerProvider)['stock-dashboard'], AppStatus.installed);
-    expect(find.text('Ola dashboard'), findsOneWidget);
+    expect(find.text('Stock dashboard'), findsOneWidget);
     await openStockDialog(tester);
     expect(find.text('Open stock'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
