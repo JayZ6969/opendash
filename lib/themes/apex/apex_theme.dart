@@ -186,7 +186,7 @@ abstract final class ApexLayout {
   /// The time, in the same place over every page of the right column, on
   /// the ride and on the charger: the status strip's middle is the
   /// tell-tales'.
-  static const clockTop = panelTop + 12;
+  static const clockTop = panelTop + 4;
   static const clockRight = 1280 - right - rightWidth + 16;
 }
 
@@ -194,7 +194,7 @@ abstract final class ApexLayout {
 Widget apexClock(ClusterKit kit) => Positioned(
       top: ApexLayout.clockTop,
       right: ApexLayout.clockRight,
-      child: kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(28, kit.palette.bone, spacing: 1))),
+      child: kit.clock((context, t) => Text(t, key: const ValueKey('apex-clock'), style: ApexType.style(36, kit.palette.bone, spacing: 1))),
     );
 
 class _ApexCluster extends StatelessWidget {

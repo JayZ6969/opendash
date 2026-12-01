@@ -462,6 +462,51 @@ void main() {
       });
     });
 
+    test('a boot shut behind another app is not reopened by the paused latch bit', () {
+      // 2026-11-30 over Android Auto: 0x353 last read the latch open, the
+      // boot was shut while paused (HHMIS 3), and a motor temperature
+      // change 4 min later republished the old bit: "boot open" for 3 min.
+      fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final streams = <StreamController<List<int>>>[];
+        final c = ProviderContainer(overrides: [
+          batteryDiagnosticsProvider.overrideWith(() => GrpcDiagnosticsNotifier(source: () async {
+                streams.add(StreamController<List<int>>());
+                return _Session(streams.last.stream);
+              })),
+          vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: const Stream.empty(), invoke: (_, _) async => true)),
+        ]);
+        final n = c.read(batteryDiagnosticsProvider.notifier) as GrpcDiagnosticsNotifier;
+        final vehicle = c.read(vehicleProvider.notifier) as AidlVehicleNotifier;
+        vehicle.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_TRUNK_STATUS': 2});
+        async.flushMicrotasks();
+        streams.last.add(frame(0x353, [0x01, 0, 0, 0, 0, 0, 0, 72]));
+        async.elapse(GrpcDiagnosticsNotifier.publishEvery);
+        expect(c.read(vehicleProvider).trunkOpen, isTrue);
+
+        n.onLifecyclePause();
+        vehicle.onEvent({'INT_VEHICLE_TRUNK_STATUS': 3});
+        expect(c.read(vehicleProvider).trunkOpen, isFalse);
+        n.send(const CanSetMotorTemp(33));
+        n.send(const CanSetMotorTemp(34));
+        vehicle.onEvent({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 10});
+        async.elapse(const Duration(minutes: 4));
+        expect(c.read(vehicleProvider).trunkOpen, isFalse, reason: 'nothing is republished while paused');
+
+        n.onLifecycleResume();
+        async.flushMicrotasks();
+        streams.last.add(frame(0x150, [...le16(51200), ...le16(12), 90, 96, 0, 0]));
+        async.elapse(GrpcDiagnosticsNotifier.publishEvery);
+        expect(c.read(vehicleProvider).trunkOpen, isFalse, reason: 'the old latch bit was forgotten at the pause');
+        expect(AnalyticsLogger.instance.recent('can', 'trunk_from_can'), isEmpty);
+
+        streams.last.add(frame(0x353, [0x01, 0, 0, 0, 0, 0, 0, 72]));
+        async.elapse(GrpcDiagnosticsNotifier.publishEvery);
+        expect(c.read(vehicleProvider).trunkOpen, isTrue, reason: 'a fresh frame still leads');
+        c.dispose();
+      });
+    });
+
     test('a connect that lands after the pause is closed again', () {
       fakeAsync((async) {
         final opening = Completer<FrameSession>();

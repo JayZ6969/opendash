@@ -14,6 +14,7 @@ import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/greeting_state.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/passcode_state.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -228,6 +229,49 @@ void main() {
         expect(c.read(passcodeGateProvider).enteredDigits, isEmpty);
         async.elapse(const Duration(seconds: 31));
         expect(c.read(passcodeGateProvider).lockedOut, isFalse);
+      });
+    });
+
+    test('after the right code the next gates pass for two minutes, ended by moving or a lock', () {
+      // 2026-11-30: a rider typed the code for every Settings page in a row.
+      withApp((async, c, v) {
+        AnalyticsLogger.instance.resetForTest();
+        var ran = 0;
+        final g = c.read(passcodeGateProvider.notifier);
+        void unlock() {
+          g.request(purpose: 'x', onSuccess: () => ran++);
+          for (final d in [1, 2, 3, 4, 5, 6]) {
+            g.enterDigit(d);
+          }
+        }
+
+        unlock();
+        expect(ran, 1);
+        g.request(purpose: 'Enter passcode to open Hotspot', onSuccess: () => ran++);
+        expect(ran, 2, reason: 'within the grace: no keypad');
+        expect(c.read(passcodeGateProvider).open, isFalse);
+        expect(AnalyticsLogger.instance.recent('modal', 'passcode_grace'), hasLength(1));
+
+        async.elapse(const Duration(seconds: 90));
+        g.request(purpose: 'x', onSuccess: () => ran++);
+        expect(ran, 3, reason: 'use does not extend it, but 90 s is inside');
+        async.elapse(const Duration(seconds: 31));
+        g.request(purpose: 'x', onSuccess: () => ran++);
+        expect(c.read(passcodeGateProvider).open, isTrue, reason: 'two minutes from the entry have passed');
+        g.cancel();
+
+        unlock();
+        v.setSpeed(5);
+        v.setSpeed(0);
+        g.request(purpose: 'x', onSuccess: () => ran++);
+        expect(c.read(passcodeGateProvider).open, isTrue, reason: 'moving ended the grace');
+        g.cancel();
+
+        unlock();
+        v.setLocked(true);
+        v.setLocked(false);
+        g.request(purpose: 'x', onSuccess: () => ran++);
+        expect(c.read(passcodeGateProvider).open, isTrue, reason: 'a lock ended the grace');
       });
     });
 

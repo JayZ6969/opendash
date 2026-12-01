@@ -237,6 +237,17 @@ class BmsState {
     vehicleLockStateBcm = null;
   }
 
+  /// Forgets the latched states that only a frame can correct: behind
+  /// another app the stream is paused, and a boot shut or a lock made
+  /// meanwhile never reaches here. Republished on resume, the old latch bit
+  /// overrode HHMIS's newer "closed" (2026-11-30, a boot open for 3 min
+  /// over Android Auto after it was shut), so until the frame comes again
+  /// HHMIS decides.
+  void forgetLatches() {
+    trunkClosed = null;
+    vehicleLockStateBcm = null;
+  }
+
   static int canIdOf(List<int> frame) => (frame[0] << 24) | (frame[1] << 16) | (frame[2] << 8) | frame[3];
 
   static final _wanted = canIds.toSet();

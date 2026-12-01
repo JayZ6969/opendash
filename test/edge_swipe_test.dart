@@ -142,6 +142,18 @@ void main() {
       expect(c.read(appLauncherOpenProvider), isTrue);
     });
 
+    testWidgets('a stroke Android cancels is logged, and opens nothing', (tester) async {
+      final c = await boot(tester, const ApexTheme());
+      final g = await tester.startGesture(at(640, 740));
+      await tester.pump(const Duration(milliseconds: 100));
+      await g.moveBy(const Offset(0, -60) / dpr);
+      await tester.pump(const Duration(milliseconds: 100));
+      await g.cancel();
+      await settle(tester);
+      expect(c.read(appLauncherOpenProvider), isFalse);
+      expect(attempts('apps-swipe-up').single['cancelled'], isTrue);
+    });
+
     testWidgets('refused on the move, with the Apps key\'s words', (tester) async {
       final c = await boot(tester, const ApexTheme());
       c.read(vehicleProvider.notifier)
