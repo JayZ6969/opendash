@@ -339,6 +339,7 @@ object DashIsland {
         private var startY = 0
         private var dragging = false
         private var travelled = 0f
+        private var settle: ValueAnimator? = null
         // Android's 8 dp at the head unit's own density (236), in pixels like
         // the rest of the island: scaledTouchSlop follows whatever density
         // the scooter or another app set (one boot came up at 480).
@@ -365,6 +366,8 @@ object DashIsland {
         }
 
         fun remove() {
+            settle?.cancel()
+            HelperBridge.islandMoving(false)
             HelperBridge.island(null, false)
             animator?.cancel()
             pulse?.cancel()
@@ -1099,7 +1102,13 @@ object DashIsland {
                     val dy = e.rawY - downY
                     travelled = max(travelled, max(abs(dx), abs(dy)))
                     val movable = !bool("moving") && !stale
-                    if (!dragging && movable && travelled > 2 * slop) dragging = true
+                    if (!dragging && movable && travelled > 2 * slop) {
+                        dragging = true
+                        settle?.cancel()
+                        // The helper's row steps aside while the island is
+                        // carried: a row chasing it from another app trails.
+                        HelperBridge.islandMoving(true)
+                    }
                     if (dragging) {
                         params.x = startX + dx.toInt()
                         params.y = startY + dy.toInt()
@@ -1114,8 +1123,7 @@ object DashIsland {
                     val cy = params.y + params.height / 2
                     snap = (if (cy > screen.y / 2) "b" else "t") + (if (cx < screen.x / 3) "l" else if (cx > screen.x * 2 / 3) "r" else "c")
                     prefs.edit().putString("snap_${model["app"]}", snap).apply()
-                    relayout(max(w, destW), max(h, destH))
-                    invalidate()
+                    glideToSnap()
                     Analytics.log("island", "drag", mapOf("snap" to snap))
                 } else if (travelled <= (if (bool("moving")) 3 else 2) * slop) {
                     // A finger that travelled is never a tap: on the scooter,
@@ -1126,9 +1134,50 @@ object DashIsland {
                     // Buttons are added after the row they sit in.
                     hits.lastOrNull { it.first.contains(x, y) }?.let { tapped(it.second) }
                 }
-                MotionEvent.ACTION_CANCEL -> if (dragging) relayout(w, h)
+                MotionEvent.ACTION_CANCEL -> if (dragging) glideToSnap()
             }
             return true
+        }
+
+        /// From where the finger left it to its snap point, decelerating, in
+        /// one window move per frame; then the helper's row comes back
+        /// against it. It used to jump.
+        private fun glideToSnap() {
+            dragging = false
+            val fromX = params.x
+            val fromY = params.y
+            val width = max(w, destW)
+            val height = max(h, destH)
+            place(width, height)
+            val toX = params.x
+            val toY = params.y
+            params.x = fromX
+            params.y = fromY
+            settle?.cancel()
+            settle = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 180
+                interpolator = DecelerateInterpolator(1.8f)
+                addUpdateListener {
+                    val t = it.animatedValue as Float
+                    params.x = fromX + ((toX - fromX) * t).toInt()
+                    params.y = fromY + ((toY - fromY) * t).toInt()
+                    try {
+                        wm.updateViewLayout(this@IslandView, params)
+                    } catch (_: Exception) {
+                    }
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        relayout(width, height)
+                        invalidate()
+                        post {
+                            report()
+                            HelperBridge.islandMoving(false)
+                        }
+                    }
+                })
+                start()
+            }
         }
     }
 }

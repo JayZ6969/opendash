@@ -70,6 +70,10 @@ object HelperContract {
     // MSG_STATE: the island window's part, from OpenDash's Kotlin.
     const val K_ISLAND = "island"
     const val K_ATTENTION = "attention"
+
+    /// The rider is carrying the island, or it is gliding to its snap point:
+    /// the row steps aside until it has landed.
+    const val K_ISLAND_MOVING = "island_moving"
     const val K_ISLAND_X = "island_x"
     const val K_ISLAND_Y = "island_y"
     const val K_ISLAND_W = "island_w"
