@@ -170,19 +170,22 @@
       "id": "pulse",
       "name": "Pulse",
       "blurb": "Rings of dots that light with the speed",
-      "channel": "beta"
+      "channel": "beta",
+      "minOpenDash": 49953
     },
     {
       "id": "ember",
       "name": "Ember",
       "blurb": "A capsule of light over a sunset road",
-      "channel": "beta"
+      "channel": "beta",
+      "minOpenDash": 49953
     },
     {
       "id": "cockpit",
       "name": "Cockpit",
       "blurb": "Twin chevrons around a big speed; light by day",
-      "channel": "beta"
+      "channel": "beta",
+      "minOpenDash": 49953
     }
   ]
 }

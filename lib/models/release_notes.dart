@@ -72,6 +72,16 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.3': ReleaseNotes('0.5.0-beta.3', [
+    ReleaseNote('cockpit', 'Cockpit, a theme by Yatin: twin chevrons around a big speed, light by day.',
+        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'cockpit'),
+    ReleaseNote('pulse', 'Pulse, a theme by Nivas: rings of dots that light with your speed.',
+        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'pulse'),
+    ReleaseNote('ember', 'Ember, a theme by Nivas: a capsule of light over a sunset road.',
+        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'ember'),
+    ReleaseNote('entrance', 'The new themes sweep in when you unlock, standing still, and stay calm on the move.',
+        kind: NoteKind.added),
+  ]),
   '0.5.0-beta.2': ReleaseNotes('0.5.0-beta.2', [
     ReleaseNote('low-battery-card', 'Low battery: Got it now comes up in the middle of the screen, where you see it.',
         kind: NoteKind.improved, needs: NoteNeed.lowBatteryAck),

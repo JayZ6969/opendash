@@ -346,12 +346,14 @@ void main() {
   });
 
   group('only selectable themes are offered', () {
+    // Every other theme seen: these are about Apex's catalogue entry.
+    final seenButApex = [for (final t in themeRegistry) if (t.id != 'apex') t.id].join(',');
     const apexBeta = [
       {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
     ];
 
     testWidgets('a beta theme is not offered to a stable rider; it is once they join beta', (tester) async {
-      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
+      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion, PrefsKeys.themeSeen: seenButApex});
       final c = await boot(tester, themes: apexBeta);
       await tester.pump(const Duration(seconds: 1));
       expect(c.read(themeOfferProvider), isNull);
@@ -363,7 +365,7 @@ void main() {
     });
 
     testWidgets('a withdrawn theme is not offered', (tester) async {
-      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion});
+      await prefs({PrefsKeys.usagePingCounted: true, PrefsKeys.whatsNewSeen: appVersion, PrefsKeys.themeSeen: seenButApex});
       final c = await boot(tester, themes: const [
         {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
       ]);
@@ -375,6 +377,7 @@ void main() {
       await prefs({
         PrefsKeys.usagePingCounted: true,
         PrefsKeys.whatsNewSeen: appVersion,
+        PrefsKeys.themeSeen: seenButApex,
         PrefsKeys.updateBeta: true,
         PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById('apex')).toJson()),
       });

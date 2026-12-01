@@ -31,7 +31,10 @@ void main() {
     return c;
   }
 
-  List<String> selectable(ProviderContainer c) => [for (final t in c.read(selectableThemesProvider)) t.id];
+  // These are about Classic and Apex against the catalogue each test hands
+  // in; a theme it leaves out is stable, which the first test covers.
+  const underTest = {'classic', 'apex'};
+  List<String> selectable(ProviderContainer c) => [for (final t in c.read(selectableThemesProvider)) if (underTest.contains(t.id)) t.id];
 
   const apexBeta = {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001};
   const apexWithdrawn = {'id': 'apex', 'name': 'Apex', 'withdrawn': true, 'message': 'Gauges drift; a fix is coming.'};
@@ -173,6 +176,8 @@ void main() {
       })),
     ]);
     addTearDown(c.dispose);
-    expect(c.read(themeStatesProvider), {'classic': const ThemeState(), 'apex': const ThemeState(channel: 'beta')});
+    final states = c.read(themeStatesProvider);
+    expect({for (final id in underTest) id: states[id]}, {'classic': const ThemeState(), 'apex': const ThemeState(channel: 'beta')});
+    expect(states.keys, isNot(contains('neon')));
   });
 }

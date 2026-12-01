@@ -81,7 +81,10 @@ void main() {
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
         if (!f.path.endsWith('.dart') || f.path.contains('/dev/') || f.path.contains('/theme/')) continue;
         final src = f.readAsStringSync();
-        for (final m in RegExp(r'BorderRadius\.circular\((6|8|10|12|14|15|16|22|24|26|28)\)').allMatches(src)) {
+        // A theme draws in its own radii: it may import only the theme API,
+        // which does not carry core's tokens.
+        final theme = f.path.contains('/themes/') && !f.path.contains('/themes/engine/');
+        if (!theme) for (final m in RegExp(r'BorderRadius\.circular\((6|8|10|12|14|15|16|22|24|26|28)\)').allMatches(src)) {
           radii.add('${f.path}: ${m.group(0)}');
         }
         if (f.path.contains('/screens/') || f.path.contains('/widgets/')) {
