@@ -60,6 +60,9 @@ class ScooterCapabilities {
     return cmd != null && sends(cmd);
   }
 
+  /// The rider answers a low-battery deration with "Got it" (MoveOS 5).
+  bool get lowBatteryAck => HhmisCmd.derationAcks.values.any(sends);
+
   /// The software has the low-speed "park assist" vehicle state (MoveOS 5).
   bool get parkAssist => software?.states.contains('PARK_ASSIST') ?? false;
 

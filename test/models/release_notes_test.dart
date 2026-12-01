@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/models/release_notes.dart';
+import 'package:opendash/state/scooter_capabilities.dart';
+import 'package:opendash/state/whats_new.dart';
+
+import '../helpers/stock.dart';
 
 void main() {
   test('versions compare by number, and a beta comes before its release', () {
@@ -65,5 +69,18 @@ void main() {
     expect(n.text, contains('DIY'));
     expect(n.showMe, ShowMe.customRide);
     expect([for (final n in releaseNotes['0.4.0']!.items) if (n.needs != null) n.id], ['my-mode']);
+  });
+
+  // MoveOS 4 has no low-battery deration to answer: the line would tell of nothing.
+  test('the low-battery Got it line is only for a scooter that can send it', () {
+    final notes = releaseNotes['0.5.0-beta.1']!;
+    final n = notes.items.singleWhere((n) => n.id == 'low-battery-ack');
+    expect(n.needs, NoteNeed.lowBatteryAck);
+    List<String> ids(String build) =>
+        [for (final l in linesFor(notes, null, ScooterCapabilities(software: stockIdentity(build)))) l.id];
+    expect(ids('gen1-moveos4-4.6.14'), isNot(contains('low-battery-ack')));
+    for (final build in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen3-moveos5-7.1.30']) {
+      expect(ids(build), contains('low-battery-ack'), reason: build);
+    }
   });
 }

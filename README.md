@@ -66,17 +66,17 @@ OpenDash is only a screen. It shows what the scooter reports and asks the scoote
 - **Riding screen**: speed, drive mode, battery and range, power and regen, odometer and trip, tell-tales and turn signals, cruise and hill-hold state, reverse, km or miles
 - **Drive modes look different**: the accent colour changes with the mode
 - **Lock screen**: passcode keypad, lockout after wrong attempts, passcode change, handlebar-lock prompts
-- **Safety screens**: side stand, fall, accident prompt, alarm, tow and tamper, emergency sheet. They always draw on top, even over another app
+- **Safety screens**: side stand, fall, accident prompt, alarm, tow and tamper, emergency sheet, and on MoveOS 5 the low-battery notices the scooter waits for a **Got it** on before it rides on. They always draw on top, even over another app
 - **Charging**: time to full, charger type, charging power, energy added, charge history
 - **Settings**: riding features, sounds, display, formats, vehicle information
 - **Themes**: several built-in light and dark themes, switched by time of day, custom accents, automatic brightness
 - **Bluetooth, media and calls**: pair a phone, now-playing controls, incoming and active call screens
-- **Control panel**: quick actions, trip statistics, a performance page
-- **Diagnostics**: live battery cells and temperatures, fault flags, stored trouble codes (read only, never cleared)
+- **Control panel**: quick actions, trip statistics, a performance page; pull down from the top for lights, brightness, Wi-Fi, hotspot and Bluetooth, and a hotspot key beside Wi-Fi in the status bar
+- **Diagnostics**: live battery cells and temperatures, fault flags, stored trouble codes (read only, never cleared), and OpenDash's and the head unit's memory use
 - **Battery health**: state of health, measured capacity, weak-cell warning, a range learned from your own rides
 - **Apps**: an app launcher, phone projection apps, and a small "dash island" that keeps speed and warnings visible over another app
 - **Self-update**: checks this repository's releases and installs through Android's own installer, with its confirmation screen. Turn on **Beta updates** in Settings → Updates to get test builds early (they may have bugs); a beta rider still gets every newer stable release, and turning it off never moves you back to an older build
-- **Recovery**: safe mode after repeated crashes, and a way back to the stock dashboard
+- **Recovery**: safe mode after repeated crashes, a restart when OpenDash's own memory stays too high (only parked and locked, with a countdown you can stop by touching the screen), and a way back to the stock dashboard
 
 Some stock features are not there yet, and some are built but not yet proven on a scooter. See the [issues](https://github.com/abhijithvijayan/opendash/issues) for what is known.
 
@@ -118,7 +118,7 @@ OpenDash was built so that a mistake in the dashboard cannot make the scooter le
 - Commands are held back on software builds nobody has ridden yet.
 - OpenDash never downloads, installs or accepts a scooter firmware update. It only tells you that one is waiting.
 - OpenDash updates itself only through Android's installer, with its confirmation screen. Nothing is installed silently.
-- If OpenDash keeps crashing, it starts in a safe mode and offers the way back to the stock dashboard.
+- If OpenDash keeps crashing, or keeps restarting to free memory, it starts in a safe mode and offers the way back to the stock dashboard.
 
 Ride as you would with the stock dashboard. If anything on screen looks wrong, stop somewhere safe and switch back to the stock dashboard.
 
@@ -219,9 +219,17 @@ adb -s <scooter-ip>:5555 shell am start -n in.abhijithvijayan.opendash/.MainActi
 
 [Axiom](https://codeberg.org/pitzel/axiom), an Android app by Jacob, one of OpenDash's beta testers, can also install an OpenDash APK you downloaded straight from your phone, with no computer. It connects to the scooter over your phone's hotspot. See its README for what it needs and which scooters it works with. OpenDash Companion and the install script also turn off the screensaver and make OpenDash the home screen, so make sure those are done too.
 
+### The first start
+
+On its first start OpenDash shows its terms of use, once the scooter is parked. Read them to the end and tap **I accept** to use OpenDash. **Decline** opens the stock dashboard, and the terms come back the next time OpenDash does. If you installed with OpenDash Companion and accepted the same terms there, OpenDash does not ask again.
+
 ## Updating
 
 OpenDash checks this repository's releases by itself. When a new version is out, it offers it in **Settings → Updates**, downloads it, and hands it to Android's installer, which asks you to confirm. Updates are offered only while the scooter is parked.
+
+After an update, **What's new** lists what changed. If the terms of use changed, OpenDash asks you to accept them again at the next stop: updating from 0.4.0 or earlier, you are asked once.
+
+Apps and themes can also arrive between updates, from OpenDash's signed list: new ones are marked **New** on Apps. If an app version turns out to have problems, OpenDash stops offering it and, where an older one works, offers **Go back** to it.
 
 OpenDash Companion also tells you when a new version is out, each time you open it, and installs it from your phone. From a computer, install a newer APK with `scripts/install.sh` as above, at any time.
 
