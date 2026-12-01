@@ -73,6 +73,14 @@ void main() {
     }
   });
 
+  test('the build carries this list, under a raised issued if it changed', () {
+    // The same as CI's `catalog_embed.dart --check`, here so a local run
+    // says it too: a change left under the old number loses to the copy
+    // riders hold (2026-12-01: the new beta themes, read as stable).
+    final r = Process.runSync('dart', ['run', 'tool/catalog_embed.dart', '--check']);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+  });
+
   test('channels and themes keep their rules', () {
     expect(channelProblems(doc!, registered), isEmpty);
   });
