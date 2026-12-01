@@ -84,7 +84,7 @@ class IslandLayout {
             ? 680.0
             : model['pill'] == true
                 ? 220.0
-                : 460.0;
+                : rowWidth(model);
     final extra = att != null
         ? (att['action'] != null ? 120.0 : 96.0)
         : expanded
@@ -139,6 +139,20 @@ class IslandLayout {
 
   static const row = 72.0;
   static const boot = 68.0;
+
+  /// The closed row's width: at least 460, wider as its content needs, as
+  /// `IslandRow.kt` has it.
+  static double rowWidth(Map<String, Object?> m) {
+    final speed = m['speed'] as String? ?? '';
+    final soc = m['soc'] as int?;
+    final digits = speed.isNotEmpty && speed.codeUnits.every((c) => c >= 0x30 && c <= 0x39);
+    var x = 79 + math.max(measure(speed, 50, 600, width: 125), digits ? measure('88', 50, 600, width: 125) : 0.0) + 7;
+    x += math.max(measure(m['unit'] as String? ?? '', 20, 400), measure(m['mode'] as String? ?? '', 20, 600)) + 16 + 17;
+    if (soc != null) x += 43 + measure('$soc', 30, 600, width: 125) + 3 + measure('%', 20, 400) + 14;
+    if (m['trunk'] == true && m['state'] == 'collapsed') x += boot;
+    x += 40 * [m['highBeam'], m['trunkOpen']].where((b) => b == true).length;
+    return math.max(460, (x + 62).ceilToDouble());
+  }
 
   final Map<String, Object?> model;
   late final Size size;
