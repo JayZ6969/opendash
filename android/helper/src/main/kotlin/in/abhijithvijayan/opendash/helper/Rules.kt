@@ -18,6 +18,12 @@ object Rules {
     /// This many failed opens put the stock dashboard first.
     const val FAILED_OPENS = 3
 
+    /// OpenDash pings every [HelperContract.PING_MS]; this much silence and
+    /// the island it handed over shows no numbers ("OpenDash not
+    /// responding"), as OpenDash's own does when Dart goes quiet. Gone or
+    /// hung, there is no island at all.
+    const val ISLAND_STALE_MS = HelperContract.PING_MS + 2_500L
+
     enum class Cause { STOPPED, NOT_HOME, NOT_INSTALLED, UPDATING, UPDATE_FAILED }
 
     enum class Button { DASHBOARD, BACK, MORE, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
@@ -67,6 +73,16 @@ object Rules {
         val sinceMovingMs: Long = Long.MAX_VALUE,
         val projection: Set<String> = emptySet(),
         val stockChosen: Boolean = false,
+        /// OpenDash (contract ISLAND_SINCE or later) handed the island over:
+        /// the helper draws it, with its row, as one object. Then
+        /// [islandShowing] and [islandMoving] (OpenDash's own window) do not
+        /// apply, and [attention] is read from this model.
+        val islandModel: Boolean = false,
+        /// That model draws no island (Dart's `ghost`: Android's own screens,
+        /// where the row is the way back): the row alone is the object.
+        val islandGhost: Boolean = false,
+        /// Since OpenDash last said anything.
+        val silentMs: Long = 0,
     )
 
     sealed class Shown {
@@ -78,6 +94,12 @@ object Rules {
             val underIsland: Boolean,
             val tucked: Boolean,
             val cause: Cause? = null,
+            /// Drawn in the island's window, under the island the helper
+            /// draws (or alone where the model draws none): one object that
+            /// drags and snaps as the island does.
+            val island: Boolean = false,
+            /// That island shows no numbers: OpenDash has gone quiet.
+            val islandStale: Boolean = false,
         ) : Shown()
 
         data class Card(val cause: Cause, val stockFirst: Boolean) : Shown()
@@ -86,6 +108,13 @@ object Rules {
     data class Out(val shown: Shown, val landscapeLock: Boolean)
 
     private fun ours(p: String) = p == HelperContract.OPENDASH || p == HelperContract.HELPER
+
+    /// A window state change from [pkg] says that app came to the front.
+    /// From OpenDash only its activity does: its Flutter view announces
+    /// route changes the same way even while covered (api29_test: half a
+    /// second after an app opened from Apps, and the island went), and its
+    /// island window is no app.
+    fun cameToFront(pkg: String, className: String?) = pkg != HelperContract.OPENDASH || className == HelperContract.OPENDASH_ACTIVITY
 
     fun decide(i: Inputs): Out {
         val front = i.front
@@ -101,22 +130,34 @@ object Rules {
 
     private fun alive(i: Inputs, stock: Boolean): Shown {
         if (i.locked || i.ownFront) return Shown.Nothing
-        if (stock) return if (i.stockChosen) Shown.Nothing else row(i, Body.NONE, listOf(Button.DASHBOARD), under = false)
+        // The island the helper draws: OpenDash handed it over.
+        val draws = i.islandModel
+        val body = draws && !i.islandGhost
+        val stale = draws && i.silentMs > ISLAND_STALE_MS
+        val showing = if (draws) body else i.islandShowing
+        if (stock) {
+            return if (i.stockChosen) Shown.Nothing
+            else row(i, Body.NONE, listOf(Button.DASHBOARD), under = body, island = draws, stale = stale)
+        }
         // A critical alert holds the island; the row adds nothing to it.
-        if (i.attention) return Shown.Nothing
-        // Carried: the row steps aside and comes back once the island lands,
-        // so nothing trails it and nothing sits where it is dropped.
-        if (i.islandShowing && i.islandMoving) return Shown.Nothing
+        if (i.attention) {
+            return if (body) Shown.Row(Body.NONE, emptyList(), underIsland = true, tucked = false, island = true, islandStale = stale)
+            else Shown.Nothing
+        }
+        // Carried: the row steps aside and comes back once OpenDash's island
+        // lands, so nothing trails it and nothing sits where it is dropped.
+        // The helper's own island carries the row with it.
+        if (!draws && i.islandShowing && i.islandMoving) return Shown.Nothing
         val buttons = buildList {
             add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
             // The island's panel (hazard, high beam, boot), which riders
             // did not find behind a tap on the island. Stopped only: on the
             // move a third button costs attention, and the island still opens.
-            if (!i.moving && i.islandShowing) add(Button.MORE)
+            if (!i.moving && showing) add(Button.MORE)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
-        return row(i, Body.NONE, buttons, under = i.islandShowing)
+        return row(i, Body.NONE, buttons, under = showing, island = draws, stale = stale)
     }
 
     private fun gone(i: Inputs, stock: Boolean): Shown {
@@ -149,11 +190,11 @@ object Rules {
         return row(i, Body.STOPPED, buttons, under = false, cause = cause)
     }
 
-    private fun row(i: Inputs, body: Body, buttons: List<Button>, under: Boolean, cause: Cause? = null): Shown.Row {
+    private fun row(i: Inputs, body: Body, buttons: List<Button>, under: Boolean, cause: Cause? = null, island: Boolean = false, stale: Boolean = false): Shown.Row {
         // Only a quiet row on its own tucks away, and never on the move. Under
-        // the island it stays: the island (OpenDash's) stays over a video
-        // too, and half an object tucked would read as broken.
+        // the island it stays: the island stays over a video too, and half an
+        // object tucked would read as broken.
         val tucked = body == Body.NONE && !under && i.fullScreen && !i.moving && i.idleMs >= TUCK_AFTER_MS
-        return Shown.Row(body, buttons, under, tucked, cause)
+        return Shown.Row(body, buttons, under, tucked, cause, island = island && !tucked, islandStale = island && !tucked && stale)
     }
 }

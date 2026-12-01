@@ -28,12 +28,20 @@ import `in`.abhijithvijayan.opendash.helper.Rules.Body
 import `in`.abhijithvijayan.opendash.helper.Rules.Button
 import `in`.abhijithvijayan.opendash.helper.Rules.Cause
 import `in`.abhijithvijayan.opendash.helper.Rules.Shown
+import `in`.abhijithvijayan.opendash.island.IslandHost
+import `in`.abhijithvijayan.opendash.island.IslandWindow
 
 /// The helper's eyes and hands. It sees which app is in front (never what
 /// is in it), draws the object at the top centre as accessibility windows
 /// (which Android does not hide over its own settings pages and dialogs, as
-/// it does OpenDash's island), keeps the screen landscape, and presses Back
-/// and Home. What it shows is [Rules]'s; this class only applies it.
+/// it does OpenDash's), keeps the screen landscape, and presses Back and
+/// Home. What it shows is [Rules]'s; this class only applies it.
+///
+/// With an OpenDash that hands it the island (contract ISLAND_SINCE), the
+/// object is the island (android/island's [IslandWindow], the same code
+/// OpenDash draws it with) and the row hung under it, in one window. What
+/// the island shows is Dart's model; a tap on it goes back to OpenDash as
+/// an id, and a drop as a snap point. It sends no vehicle command.
 class HelperService : AccessibilityService() {
     private companion object {
         /// An app in front that Android has not named yet.
@@ -57,6 +65,14 @@ class HelperService : AccessibilityService() {
     private class Win(val view: View, val params: WindowManager.LayoutParams, val content: Any)
     private var win: Win? = null
     private var ignored: Set<String> = emptySet()
+
+    /// The island OpenDash handed over, with the row under it.
+    private var island: IslandWindow? = null
+    private var islandModel: Map<String, Any?>? = null
+    private var islandRow: Any? = null
+
+    /// OpenDash has been told the island's window is up ([HelperContract.EV_HOSTED]).
+    private var hosted = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -130,6 +146,7 @@ class HelperService : AccessibilityService() {
                 // "android" is the system's own dialogs ("keeps stopping"):
                 // the app under them is still the one in front.
                 if (pkg in ignored || pkg == "android") return
+                if (!Rules.cameToFront(pkg, e.className?.toString())) return
                 if (pkg != front) {
                     front = pkg
                     lastTouch = SystemClock.elapsedRealtime()
@@ -147,6 +164,8 @@ class HelperService : AccessibilityService() {
         // Sizes follow the display; draw it afresh.
         fadeOut(win)
         win = null
+        island?.remove()
+        island = null
         update()
     }
 
@@ -195,6 +214,7 @@ class HelperService : AccessibilityService() {
         Recovery.check(linked)
         val moving = s.getBoolean(HelperContract.K_MOVING, false)
         val lastMoving = s.getLong(HelperContract.K_LAST_MOVING, 0L)
+        val model = if (linked) Hub.island else null
         // Android names the app in front only when it changes, and the helper
         // reads no window content, so after a (re)start it may not know. What
         // Android said wins: it is said at once, and OpenDash's word lags at
@@ -229,11 +249,14 @@ class HelperService : AccessibilityService() {
             moving = moving,
             ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false),
             islandShowing = s.getBoolean(HelperContract.K_ISLAND, false),
-            attention = s.getBoolean(HelperContract.K_ATTENTION, false),
+            attention = if (model != null) IslandWindow.holding(model) else s.getBoolean(HelperContract.K_ATTENTION, false),
             islandMoving = s.getBoolean(HelperContract.K_ISLAND_MOVING, false),
             sinceMovingMs = if (moving) 0 else if (lastMoving == 0L) Long.MAX_VALUE else now - lastMoving,
             projection = s.getStringArray(HelperContract.K_PROJECTION)?.toSet() ?: emptySet(),
             stockChosen = s.getBoolean(HelperContract.K_STOCK_CHOSEN, false),
+            islandModel = model != null,
+            islandGhost = model?.get("ghost") == true,
+            silentMs = now - Hub.lastHeard,
         )
     }
 
@@ -263,6 +286,8 @@ class HelperService : AccessibilityService() {
     private fun show(shown: Shown) {
         val s = Hub.state
         val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE))
+        if (shown is Shown.Row && shown.island && showIsland(shown, content)) return
+        dropIsland()
         val current = win
         if (shown is Shown.Nothing) {
             fadeOut(current)
@@ -292,6 +317,117 @@ class HelperService : AccessibilityService() {
         }
         view.animate().alpha(1f).translationY(0f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
         win = Win(view, params, content)
+    }
+
+    // --- The island --------------------------------------------------------
+
+    private val islandHost = object : IslandHost {
+        override fun snapFor(model: Map<String, Any?>) = model[HelperContract.K_SNAP] as? String ?: "tc"
+
+        override fun touched() {
+            this@HelperService.touched()
+            Hub.islandEvent(HelperContract.EV_TOUCH)
+        }
+
+        override fun outside() {
+            Hub.islandEvent(HelperContract.EV_OUTSIDE)
+        }
+
+        override fun tap(id: String) {
+            // OpenDash has gone quiet: it cannot answer a tap, and the one
+            // thing it would do then is come to the front.
+            if (SystemClock.elapsedRealtime() - Hub.lastHeard > Rules.ISLAND_STALE_MS) {
+                openDashboard("island")
+                return
+            }
+            Hub.islandEvent(HelperContract.EV_TAP) { putString(HelperContract.K_ID, id) }
+        }
+
+        override fun snapped(model: Map<String, Any?>, snap: String) {
+            Hub.islandEvent(HelperContract.EV_SNAP) {
+                putString(HelperContract.K_APP, model["app"] as? String)
+                putString(HelperContract.K_SNAP, snap)
+            }
+        }
+
+        override fun carried(on: Boolean) {}
+
+        override fun drawn(seq: Int, state: Any?, ghost: Boolean) {
+            // Only now, with its first frame on screen, does OpenDash's own
+            // window stand aside: never a frame with no island.
+            if (!hosted) {
+                hosted = true
+                Hub.islandEvent(HelperContract.EV_HOSTED) { putBoolean(HelperContract.K_ON, true) }
+            }
+            if (!ghost) {
+                Hub.islandEvent(HelperContract.EV_DRAWN) {
+                    putInt(HelperContract.K_SEQ, seq)
+                    putString(HelperContract.K_STATE, state as? String)
+                }
+            }
+        }
+
+        override fun placed(rect: android.graphics.Rect?, holding: Boolean) {}
+
+        override fun lost() = unhost()
+    }
+
+    /// The island and its row as one window. False when there is no model
+    /// to draw (the plain row is drawn instead).
+    private fun showIsland(shown: Shown.Row, content: Any): Boolean {
+        val model = Hub.island ?: return false
+        gliding?.cancel()
+        fadeOut(win)
+        win = null
+        val stale = shown.islandStale || model[HelperContract.K_STALE] == true
+        val existing = island
+        if (existing != null) {
+            if (content != islandRow) {
+                islandRow = content
+                existing.attachment = attachment(shown)
+            }
+            existing.stale = stale
+            if (model !== islandModel) {
+                islandModel = model
+                existing.show(model)
+            }
+            return true
+        }
+        val l = look()
+        val w = IslandWindow(this, wm, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, IslandWindow.FACES.map { l.face(it) }, islandHost)
+        w.stale = stale
+        w.attachment = attachment(shown)
+        try {
+            w.addTo(model)
+        } catch (_: Exception) {
+            // OpenDash draws its own again.
+            unhost()
+            return false
+        }
+        island = w
+        islandModel = model
+        islandRow = content
+        return true
+    }
+
+    /// The row under the island, or nothing while the island is held (an
+    /// alert, the open panel): the row adds nothing then.
+    private fun attachment(shown: Shown.Row): View? = if (shown.buttons.isEmpty()) null else rowView(shown)
+
+    private fun dropIsland() {
+        val w = island ?: return
+        island = null
+        islandModel = null
+        islandRow = null
+        w.animate().cancel()
+        w.animate().alpha(0f).setDuration(120).withEndAction { w.remove() }.start()
+        unhost()
+    }
+
+    private fun unhost() {
+        if (!hosted) return
+        hosted = false
+        Hub.islandEvent(HelperContract.EV_HOSTED) { putBoolean(HelperContract.K_ON, false) }
     }
 
     private var gliding: ValueAnimator? = null
@@ -398,6 +534,10 @@ class HelperService : AccessibilityService() {
             }
         }
         win = null
+        island?.remove()
+        island = null
+        islandModel = null
+        unhost()
     }
 
     /// A 1x1 window that asks for landscape: the window manager takes the

@@ -19,14 +19,18 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import `in`.abhijithvijayan.opendash.helper.HelperContract
+import `in`.abhijithvijayan.opendash.island.IslandModel
 import java.io.File
 
 /// OpenDash's end of the link to OpenDash Helper (android/helper), the
 /// separate app that keeps the way back on screen and offers recovery when
 /// OpenDash is gone. OpenDash tells it what it knows (locked, moving, in
-/// front, where the island is); the helper decides nothing from OpenDash's
-/// side and OpenDash decides nothing from the helper's, except that the
-/// island drops its own way back while the helper is connected (Dart).
+/// front, where the island is) and, from contract
+/// [HelperContract.ISLAND_SINCE] on, hands it the island's model to draw;
+/// the helper decides nothing from OpenDash's side and OpenDash decides
+/// nothing from the helper's, except that the island drops its own way back
+/// while the helper is connected (Dart). Taps on the island the helper
+/// draws come back here and go to Dart as taps on OpenDash's own.
 object HelperBridge {
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
@@ -46,6 +50,9 @@ object HelperBridge {
     private var lastMoving = 0L
     private var lastSent: String? = null
 
+    /// The helper can draw the island, and its service is on to do it.
+    val drawsIsland: Boolean get() = service != null && connected && accessibilityOn && version >= HelperContract.ISLAND_SINCE
+
     private val inbox = Messenger(Handler(Looper.getMainLooper()) { msg ->
         val d = msg.data
         when (msg.what) {
@@ -56,7 +63,17 @@ object HelperBridge {
                 accessibilityOn = d.getBoolean(HelperContract.K_ACCESSIBILITY)
                 if (was != (connected to accessibilityOn)) Analytics.log("helper", "link", mapOf("state" to "welcome", "version" to version, "a11y" to accessibilityOn))
                 tell()
+                DashIsland.helperChanged()
             }
+            HelperContract.MSG_ISLAND_EVENT -> DashIsland.helperEvent(
+                event = d.getString(HelperContract.K_EVENT),
+                id = d.getString(HelperContract.K_ID),
+                snap = d.getString(HelperContract.K_SNAP),
+                app = d.getString(HelperContract.K_APP),
+                seq = d.getInt(HelperContract.K_SEQ, -1),
+                state = d.getString(HelperContract.K_STATE),
+                on = d.getBoolean(HelperContract.K_ON),
+            )
             HelperContract.MSG_TAP -> {
                 val id = d.getString(HelperContract.K_ID)
                 Analytics.log("ui", "tap", mapOf("id" to "helper-$id"))
@@ -88,6 +105,7 @@ object HelperBridge {
             val m = Messenger(binder)
             service = m
             lastSent = null
+            lastIsland = null
             send(HelperContract.MSG_HELLO, Bundle().apply { putInt(HelperContract.K_VERSION, HelperContract.VERSION) }, replyTo = true)
             sendState()
             main.removeCallbacks(ping)
@@ -99,6 +117,7 @@ object HelperBridge {
             connected = false
             Analytics.log("helper", "link", mapOf("state" to "lost"))
             tell()
+            DashIsland.helperChanged()
         }
 
         override fun onBindingDied(name: ComponentName?) {
@@ -170,6 +189,7 @@ object HelperBridge {
             connected = false
             tell()
         }
+        DashIsland.helperChanged()
     }
 
     fun installedVersion(context: Context): Long = try {
@@ -274,6 +294,18 @@ object HelperBridge {
         islandRect = rect?.let { Rect(it) }
         attention = holding
         sendState()
+    }
+
+    private var lastIsland: String? = null
+
+    /// The island for the helper to draw, or null for none. Sent only when
+    /// it changes: Dart sends a model only when what is drawn changes.
+    fun islandModel(model: Map<String, Any?>?) {
+        if (service == null || version < HelperContract.ISLAND_SINCE) return
+        val json = model?.let { IslandModel.encode(it) } ?: ""
+        if (json == lastIsland) return
+        lastIsland = json
+        send(HelperContract.MSG_ISLAND, Bundle().apply { if (model != null) putString(HelperContract.K_MODEL, json) })
     }
 
     private fun sendState() {

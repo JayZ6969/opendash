@@ -189,4 +189,109 @@ class RulesTest {
     fun aRiderWhoChoseStockIsNotToldTheDashboardIsntHome() {
         assertEquals(Shown.Card(Cause.STOPPED, stockFirst = false), Rules.decide(gone().copy(home = false, stockChosen = true)).shown)
     }
+
+    // --- The island the helper draws (contract ISLAND_SINCE) ---------------
+
+    private fun handed(front: String? = carplay) = alive(front).copy(islandModel = true)
+
+    @Test
+    fun aHandedOverIslandIsDrawnWithItsRowAsOneObject() {
+        val r = row(handed())
+        assertTrue(r.island)
+        assertTrue(r.underIsland)
+        assertFalse(r.islandStale)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
+    }
+
+    @Test
+    fun overAndroidsOwnScreensTheRowAloneIsTheObjectAndStillDrags() {
+        // Dart's ghost: no island body, the row is the way back; it stays in
+        // the island's window so it drags and snaps (it could not, alone).
+        val r = row(handed(settings).copy(islandGhost = true))
+        assertTrue(r.island)
+        assertFalse(r.underIsland)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
+    }
+
+    @Test
+    fun aHeldIslandIsDrawnWithoutItsRow() {
+        val r = row(handed().copy(attention = true))
+        assertTrue(r.island)
+        assertEquals(emptyList<Button>(), r.buttons)
+        // A ghost has nothing to hold.
+        assertEquals(Shown.Nothing, Rules.decide(handed(settings).copy(islandGhost = true, attention = true)).shown)
+    }
+
+    @Test
+    fun theRowTravelsWithTheHelpersIslandInsteadOfSteppingAside() {
+        val r = row(handed().copy(islandShowing = true, islandMoving = true))
+        assertTrue(r.island)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
+    }
+
+    @Test
+    fun movingTheIslandStaysWithOnlyTheWayBack() {
+        val r = row(handed().copy(moving = true))
+        assertTrue(r.island)
+        assertEquals(listOf(Button.DASHBOARD), r.buttons)
+    }
+
+    @Test
+    fun aQuietDashboardsIslandShowsNoNumbers() {
+        assertFalse(row(handed().copy(silentMs = Rules.ISLAND_STALE_MS)).islandStale)
+        assertTrue(row(handed().copy(silentMs = Rules.ISLAND_STALE_MS + 1)).islandStale)
+        // Pings every few seconds keep it live.
+        assertTrue(Rules.ISLAND_STALE_MS > HelperContract.PING_MS)
+    }
+
+    @Test
+    fun aDeadOrHungDashboardsIslandIsDroppedForTheRecoveryRow() {
+        val r = row(gone(carplay, goneMs = 3_000).copy(islandModel = true))
+        assertFalse(r.island)
+        assertEquals(Body.RESTARTING, r.body)
+    }
+
+    @Test
+    fun theHandedOverIslandIsNeverDrawnLockedOverOpenDashOrTheKeyguard() {
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(locked = true)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(ownFront = true)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(handed(HelperContract.OPENDASH)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(keyguard = true)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(openDashKnowsHelper = false)).shown)
+    }
+
+    @Test
+    fun overTheStockDashboardTheRowCarriesAnyLockCountdownAbove() {
+        val ghost = row(handed(HelperContract.STOCK).copy(islandGhost = true))
+        assertTrue(ghost.island)
+        assertFalse(ghost.underIsland)
+        assertEquals(listOf(Button.DASHBOARD), ghost.buttons)
+        assertTrue(row(handed(HelperContract.STOCK)).underIsland)
+    }
+
+    @Test
+    fun aTuckedRowLeavesTheIslandsWindow() {
+        val video = handed(settings).copy(islandGhost = true, fullScreen = true, idleMs = 60_000)
+        val r = row(video)
+        assertTrue(r.tucked)
+        assertFalse(r.island)
+        // With an island body it never tucks.
+        assertFalse(row(video.copy(islandGhost = false)).tucked)
+    }
+
+    @Test
+    fun anOlderOpenDashKeepsTheRowUnderItsOwnIsland() {
+        val r = row(alive(carplay).copy(islandShowing = true))
+        assertFalse(r.island)
+        assertTrue(r.underIsland)
+    }
+
+    @Test
+    fun onlyOpenDashsActivityPutsItInFront() {
+        assertTrue(Rules.cameToFront(HelperContract.OPENDASH, HelperContract.OPENDASH_ACTIVITY))
+        assertFalse("Flutter's route announcement while covered", Rules.cameToFront(HelperContract.OPENDASH, "android.widget.FrameLayout"))
+        assertFalse(Rules.cameToFront(HelperContract.OPENDASH, null))
+        assertTrue(Rules.cameToFront(settings, "com.android.settings.SubSettings"))
+        assertTrue(Rules.cameToFront(carplay, null))
+    }
 }

@@ -18,6 +18,7 @@ class HelperLink : Service() {
             when (msg.what) {
                 HelperContract.MSG_HELLO -> msg.replyTo?.let { Hub.hello(it) }
                 HelperContract.MSG_STATE -> Hub.state(msg.data)
+                HelperContract.MSG_ISLAND -> Hub.island(msg.data.getString(HelperContract.K_MODEL))
                 HelperContract.MSG_UPDATING -> {
                     Updates.start(msg.data.getLong(HelperContract.K_EXPECT_MS, Updates.DEFAULT_EXPECT_MS))
                     Hub.onChange?.invoke()

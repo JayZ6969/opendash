@@ -8,9 +8,15 @@ package `in`.abhijithvijayan.opendash.helper
 /// bind. OpenDash binds and sends [MSG_HELLO] with its own `Messenger` as
 /// `replyTo`; the helper watches that binder die to know OpenDash is gone.
 object HelperContract {
-    /// Raised with every change to this file's meaning. A helper that answers
-    /// with another one is offered again from OpenDash's bundled copy.
-    const val VERSION = 1
+    /// Raised with every change to this file's meaning. Each side says its
+    /// own (MSG_HELLO, MSG_WELCOME) and uses only what both know.
+    const val VERSION = 2
+
+    /// From this version on, the helper draws the island (MSG_ISLAND) and
+    /// OpenDash's own island window stands aside while it does. With an
+    /// older helper, or an older OpenDash, OpenDash draws its island itself
+    /// and the helper only its row under it, as before.
+    const val ISLAND_SINCE = 2
 
     const val OPENDASH = "in.abhijithvijayan.opendash"
     const val OPENDASH_ACTIVITY = "in.abhijithvijayan.opendash.MainActivity"
@@ -48,10 +54,25 @@ object HelperContract {
     const val PHASE_FAILED = "failed"
     const val K_EXPECT_MS = "expect_ms"
 
+    /// The island's model as Dart sent it ([K_MODEL], JSON; android/island
+    /// IslandModel), with the snap point OpenDash keeps for its app and
+    /// whether Dart has gone quiet. No [K_MODEL]: no island.
+    const val MSG_ISLAND = 5
+
     // Helper -> OpenDash.
     const val MSG_WELCOME = 101
     const val MSG_TAP = 102
     const val MSG_RECOVERY = 103
+
+    /// What happened on the island the helper draws ([K_EVENT]): what
+    /// OpenDash's own island window reports to Dart, unchanged in meaning.
+    const val MSG_ISLAND_EVENT = 104
+    const val EV_TAP = "tap" // K_ID: the island's hit id ("row", "trunk", "att", ...)
+    const val EV_TOUCH = "touch"
+    const val EV_OUTSIDE = "outside"
+    const val EV_SNAP = "snap" // K_APP, K_SNAP
+    const val EV_DRAWN = "drawn" // K_SEQ, K_STATE: the first frame of that model
+    const val EV_HOSTED = "hosted" // K_ON: the helper's island window is up (or gone)
 
     // MSG_HELLO, MSG_WELCOME
     const val K_VERSION = "version"
@@ -82,6 +103,16 @@ object HelperContract {
 
     // MSG_TAP
     const val K_ID = "id"
+
+    // MSG_ISLAND, MSG_ISLAND_EVENT
+    const val K_MODEL = "model"
+    const val K_EVENT = "event"
+    const val K_SNAP = "snap"
+    const val K_APP = "app"
+    const val K_SEQ = "seq"
+    const val K_STATE = "state"
+    const val K_ON = "on"
+    const val K_STALE = "stale"
 
     // MSG_RECOVERY
     const val K_CAUSE = "cause"
