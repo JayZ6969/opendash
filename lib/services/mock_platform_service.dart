@@ -471,7 +471,7 @@ class MockPlatformService implements PlatformService {
   }) => {
     'tag': 'v$version',
     'prerelease': prerelease,
-    'notes': 'A simulated release.\nNothing real is downloaded.',
+    'notes': '<!-- app -->\nA simulated release.\nNothing real is downloaded.\n<!-- /app -->\n## What\'s Changed',
     'url': 'https://github.com/owner/repo/releases/tag/v$version',
     'published': '2026-11-16T10:00:00Z',
     'release':
