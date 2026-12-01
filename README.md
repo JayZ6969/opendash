@@ -111,7 +111,7 @@ Minimal, the dashboard you know: a round speed dial, the drive modes beside it a
 
 ### Apex
 
-Bold, segmented and orange: a large speed readout, a segmented power bar across the top, the drive mode and battery in a block on the right, and media and shortcuts along the bottom. Light by day. From OpenDash 0.4.0.
+Bold, segmented and orange: a large speed readout, a segmented power bar across the top, the drive mode and battery in a block on the right, and media and shortcuts along the bottom. Light by day. By [hrishiuttekar](https://github.com/hrishiuttekar), from the [Apex layout](https://github.com/hrishiuttekar/opendash/tree/feat/apex-layout) ([changes](https://github.com/abhijithvijayan/opendash/compare/main...hrishiuttekar:opendash:feat/apex-layout)). From OpenDash 0.4.0.
 
 | | |
 |:---:|:---:|
@@ -119,7 +119,7 @@ Bold, segmented and orange: a large speed readout, a segmented power bar across 
 
 ### Cockpit
 
-Twin chevrons around a big speed: speed fills the left chevron, power and regen the right, scaled to what your scooter has done. Trip and odometer at the sides, battery and range along the bottom. Light by day. By Yatin Manjunath. Beta, from OpenDash 0.5.0-beta.3.
+Twin chevrons around a big speed: speed fills the left chevron, power and regen the right, scaled to what your scooter has done. Trip and odometer at the sides, battery and range along the bottom. Light by day. By [Yatin Manjunath](https://github.com/Yatinmanjunath8), from [#9](https://github.com/abhijithvijayan/opendash/pull/9). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
@@ -127,7 +127,7 @@ Twin chevrons around a big speed: speed fills the left chevron, power and regen 
 
 ### Pulse
 
-Rings of dots around the speed that light with it, calm on the move and livelier at a stop. Battery and range either side, trip, odometer, power and motor below. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+Rings of dots around the speed that light with it, calm on the move and livelier at a stop. Battery and range either side, trip, odometer, power and motor below. By [Nivas](https://github.com/Nivas001), from [#8](https://github.com/abhijithvijayan/opendash/pull/8). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
@@ -135,7 +135,7 @@ Rings of dots around the speed that light with it, calm on the move and livelier
 
 ### Ember
 
-A capsule of light over a sunset road around the speed, its ticks lighting with it. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+A capsule of light over a sunset road around the speed, its ticks lighting with it. The same layout as Pulse. By [Nivas](https://github.com/Nivas001), from [#8](https://github.com/abhijithvijayan/opendash/pull/8). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
@@ -143,7 +143,7 @@ A capsule of light over a sunset road around the speed, its ticks lighting with 
 
 ### Blades
 
-Mirrored banks of glass blades lean in toward the speed and light from the dial out as it rises; on a mode change they flip over one by one. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+Mirrored banks of glass blades lean in toward the speed and light from the dial out as it rises; on a mode change they flip over one by one. The same layout as Pulse. By [Nivas](https://github.com/Nivas001), from [#8](https://github.com/abhijithvijayan/opendash/pull/8). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
@@ -151,7 +151,7 @@ Mirrored banks of glass blades lean in toward the speed and light from the dial 
 
 ### Ribbon
 
-Strands of light arch over the dash and fill from the left with the speed, swaying with the power. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+Strands of light arch over the dash and fill from the left with the speed, swaying with the power. The same layout as Pulse. By [Nivas](https://github.com/Nivas001), from [#8](https://github.com/abhijithvijayan/opendash/pull/8). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
@@ -159,7 +159,7 @@ Strands of light arch over the dash and fill from the left with the speed, swayi
 
 ### Terrain
 
-Ridgelines under the speed that roll toward you as you ride and rise with the power, the nearer ones in the mode's colour. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+Ridgelines under the speed that roll toward you as you ride and rise with the power, the nearer ones in the mode's colour. The same layout as Pulse. By [Nivas](https://github.com/Nivas001), from [#8](https://github.com/abhijithvijayan/opendash/pull/8). Beta, from OpenDash 0.5.0-beta.3.
 
 | | |
 |:---:|:---:|
