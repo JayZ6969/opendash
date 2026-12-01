@@ -253,6 +253,15 @@ object HelperBridge {
         sendState()
     }
 
+    private var islandMoving = false
+
+    /// The rider picked the island up (true) or it has landed (false).
+    fun islandMoving(on: Boolean) {
+        if (on == islandMoving) return
+        islandMoving = on
+        sendState()
+    }
+
     /// Where the island is (null when it is not up), and whether an alert
     /// or the open panel holds it.
     fun island(rect: Rect?, holding: Boolean) {
@@ -268,6 +277,7 @@ object HelperBridge {
         val r = islandRect
         b.putBoolean(HelperContract.K_ISLAND, r != null)
         b.putBoolean(HelperContract.K_ATTENTION, r != null && attention)
+        b.putBoolean(HelperContract.K_ISLAND_MOVING, r != null && islandMoving)
         if (r != null) {
             b.putInt(HelperContract.K_ISLAND_X, r.left)
             b.putInt(HelperContract.K_ISLAND_Y, r.top)

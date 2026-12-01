@@ -58,6 +58,8 @@ object Rules {
         val ownFront: Boolean = false,
         val islandShowing: Boolean = false,
         val attention: Boolean = false,
+        /// The rider is carrying the island, or it is gliding to its snap.
+        val islandMoving: Boolean = false,
         val sinceMovingMs: Long = Long.MAX_VALUE,
         val projection: Set<String> = emptySet(),
         val stockChosen: Boolean = false,
@@ -98,6 +100,9 @@ object Rules {
         if (stock) return if (i.stockChosen) Shown.Nothing else row(i, Body.NONE, listOf(Button.DASHBOARD), under = false)
         // A critical alert holds the island; the row adds nothing to it.
         if (i.attention) return Shown.Nothing
+        // Carried: the row steps aside and comes back once the island lands,
+        // so nothing trails it and nothing sits where it is dropped.
+        if (i.islandShowing && i.islandMoving) return Shown.Nothing
         val buttons = buildList {
             add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)

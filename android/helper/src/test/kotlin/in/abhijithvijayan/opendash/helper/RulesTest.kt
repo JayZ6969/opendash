@@ -70,6 +70,14 @@ class RulesTest {
     }
 
     @Test
+    fun theRowStepsAsideWhileTheIslandIsCarriedAndComesBackWhenItLands() {
+        val carried = alive(carplay).copy(islandShowing = true, islandMoving = true)
+        assertEquals(Shown.Nothing, Rules.decide(carried).shown)
+        assertTrue(Rules.decide(carried).landscapeLock)
+        assertTrue(row(carried.copy(islandMoving = false)).underIsland)
+    }
+
+    @Test
     fun theStockDashboardGetsOnlyTheWayBackUnlessTheRiderChoseIt() {
         assertEquals(listOf(Button.DASHBOARD), row(alive(HelperContract.STOCK)).buttons)
         assertEquals(Shown.Nothing, Rules.decide(alive(HelperContract.STOCK).copy(stockChosen = true)).shown)

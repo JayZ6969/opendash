@@ -1,6 +1,7 @@
 package `in`.abhijithvijayan.opendash.helper
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,6 +19,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -49,12 +51,9 @@ class HelperService : AccessibilityService() {
 
     private var lock: View? = null
     private var lockAt = 0L
-    private var row: View? = null
-    private var card: View? = null
-    private var tab: View? = null
-
-    /// What is on screen now, to redraw only on a change.
-    private var drawn: Any? = null
+    /// The one window on screen (row, tab or card), what it shows, and where.
+    private class Win(val view: View, val params: WindowManager.LayoutParams, val content: Any)
+    private var win: Win? = null
     private var ignored: Set<String> = emptySet()
 
     private val tick = object : Runnable {
@@ -143,8 +142,9 @@ class HelperService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Sizes follow the display; redraw everything.
-        drawn = null
+        // Sizes follow the display; draw it afresh.
+        fadeOut(win)
+        win = null
         update()
     }
 
@@ -222,6 +222,7 @@ class HelperService : AccessibilityService() {
             ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false),
             islandShowing = s.getBoolean(HelperContract.K_ISLAND, false),
             attention = s.getBoolean(HelperContract.K_ATTENTION, false),
+            islandMoving = s.getBoolean(HelperContract.K_ISLAND_MOVING, false),
             sinceMovingMs = if (moving) 0 else if (lastMoving == 0L) Long.MAX_VALUE else now - lastMoving,
             projection = s.getStringArray(HelperContract.K_PROJECTION)?.toSet() ?: emptySet(),
             stockChosen = s.getBoolean(HelperContract.K_STOCK_CHOSEN, false),
@@ -245,21 +246,80 @@ class HelperService : AccessibilityService() {
             is Shown.Row -> shown.cause?.let { Recovery.shown(it) }
             else -> {}
         }
-        // The row under the island moves with it.
+        show(shown)
+    }
+
+    /// What is drawn changes by a cross-fade; where it is, by moving the
+    /// same window. Nothing is torn down and built again for a move, so the
+    /// row never blinks when the island lands somewhere else.
+    private fun show(shown: Shown) {
         val s = Hub.state
-        val key = listOf(
-            shown,
-            if (shown is Shown.Row && shown.underIsland) listOf(s.getInt(HelperContract.K_ISLAND_X), s.getInt(HelperContract.K_ISLAND_Y), s.getInt(HelperContract.K_ISLAND_W), s.getInt(HelperContract.K_ISLAND_H)) else null,
-            s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE),
-        )
-        if (key == drawn) return
-        drawn = key
-        clear()
-        when (shown) {
-            is Shown.Nothing -> {}
-            is Shown.Card -> card = add(cardView(shown), full = true)
-            is Shown.Row -> if (shown.tucked) tab = add(tabView(), tab = true) else row = add(rowView(shown), place = shown)
+        val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE))
+        val current = win
+        if (shown is Shown.Nothing) {
+            fadeOut(current)
+            win = null
+            return
         }
+        if (current != null && current.content == content) {
+            val next = placement(shown, current.view)
+            if (next.x != current.params.x || next.y != current.params.y || next.width != current.params.width) glide(current, next)
+            return
+        }
+        gliding?.cancel()
+        fadeOut(current)
+        win = null
+        val view = when (shown) {
+            is Shown.Card -> cardView(shown)
+            is Shown.Row -> if (shown.tucked) tabView() else rowView(shown)
+            else -> return
+        }
+        val params = placement(shown, view)
+        view.alpha = 0f
+        view.translationY = if (shown is Shown.Row && !shown.tucked) look().pxf(-6f) else 0f
+        try {
+            wm.addView(view, params)
+        } catch (_: Exception) {
+            return
+        }
+        view.animate().alpha(1f).translationY(0f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
+        win = Win(view, params, content)
+    }
+
+    private var gliding: ValueAnimator? = null
+
+    /// The same window to its new place in 180 ms, as the island grows or
+    /// shrinks beside it.
+    private fun glide(w: Win, to: WindowManager.LayoutParams) {
+        gliding?.cancel()
+        val fromX = w.params.x
+        val fromY = w.params.y
+        w.params.width = to.width
+        gliding = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 180
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                w.params.x = fromX + ((to.x - fromX) * t).toInt()
+                w.params.y = fromY + ((to.y - fromY) * t).toInt()
+                try {
+                    wm.updateViewLayout(w.view, w.params)
+                } catch (_: Exception) {
+                }
+            }
+            start()
+        }
+    }
+
+    private fun fadeOut(old: Win?) {
+        old ?: return
+        old.view.animate().cancel()
+        old.view.animate().alpha(0f).setDuration(120).withEndAction {
+            try {
+                wm.removeView(old.view)
+            } catch (_: Exception) {
+            }
+        }.start()
     }
 
     private fun look(): Look {
@@ -277,50 +337,59 @@ class HelperService : AccessibilityService() {
         PixelFormat.TRANSLUCENT,
     )
 
-    private fun add(view: View, full: Boolean = false, tab: Boolean = false, place: Shown.Row? = null): View? {
+    /// Where [shown] goes. A row with the island sits against it: under it,
+    /// or above it when the island is in the lower half, never on it (the
+    /// island must stay where a finger can pick it up), and as wide as the
+    /// island or the row's own width, kept on the screen.
+    private fun placement(shown: Shown, view: View): WindowManager.LayoutParams {
         val l = look()
-        val p = when {
-            full -> params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT).apply {
+        val (sw, sh) = screenSize()
+        if (shown is Shown.Card) {
+            return params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT).apply {
                 flags = flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
             }
-            tab -> params(l.px(160f), l.px(88f)).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            }
-            else -> {
-                val s = Hub.state
-                if (place?.underIsland == true && s.getInt(HelperContract.K_ISLAND_W) > 0) {
-                    params(s.getInt(HelperContract.K_ISLAND_W), WindowManager.LayoutParams.WRAP_CONTENT).apply {
-                        gravity = Gravity.TOP or Gravity.START
-                        x = s.getInt(HelperContract.K_ISLAND_X)
-                        y = s.getInt(HelperContract.K_ISLAND_Y) + s.getInt(HelperContract.K_ISLAND_H) + l.px(2f)
-                    }
-                } else {
-                    params(l.px(460f), WindowManager.LayoutParams.WRAP_CONTENT).apply {
-                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                        y = l.px(12f)
-                    }
-                }
+        }
+        val row = shown as Shown.Row
+        if (row.tucked) {
+            return params(l.px(160f), l.px(88f)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = (sw - l.px(160f)) / 2
             }
         }
-        return try {
-            wm.addView(view, p)
-            view
-        } catch (_: Exception) {
-            null
+        val s = Hub.state
+        val iw = s.getInt(HelperContract.K_ISLAND_W)
+        val edge = l.px(12f)
+        if (!row.underIsland || iw <= 0) {
+            val w = l.px(460f)
+            return params(w, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = (sw - w) / 2
+                y = edge
+            }
+        }
+        val ix = s.getInt(HelperContract.K_ISLAND_X)
+        val iy = s.getInt(HelperContract.K_ISLAND_Y)
+        val ih = s.getInt(HelperContract.K_ISLAND_H)
+        val w = maxOf(iw, l.px(460f))
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(sh, View.MeasureSpec.AT_MOST))
+        val rh = view.measuredHeight
+        val gap = l.px(4f)
+        val above = iy + ih / 2 > sh / 2
+        return params(w, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (ix + iw / 2 - w / 2).coerceIn(0, maxOf(0, sw - w))
+            y = if (above) iy - gap - rh else iy + ih + gap
         }
     }
 
     private fun clear() {
-        for (v in listOf(row, card, tab)) {
-            if (v == null) continue
+        win?.let {
             try {
-                wm.removeView(v)
+                wm.removeView(it.view)
             } catch (_: Exception) {
             }
         }
-        row = null
-        card = null
-        tab = null
+        win = null
     }
 
     /// A 1x1 window that asks for landscape: the window manager takes the
