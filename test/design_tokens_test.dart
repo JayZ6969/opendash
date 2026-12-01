@@ -84,8 +84,10 @@ void main() {
         // A theme draws in its own radii: it may import only the theme API,
         // which does not carry core's tokens.
         final theme = f.path.contains('/themes/') && !f.path.contains('/themes/engine/');
-        if (!theme) for (final m in RegExp(r'BorderRadius\.circular\((6|8|10|12|14|15|16|22|24|26|28)\)').allMatches(src)) {
-          radii.add('${f.path}: ${m.group(0)}');
+        if (!theme) {
+          for (final m in RegExp(r'BorderRadius\.circular\((6|8|10|12|14|15|16|22|24|26|28)\)').allMatches(src)) {
+            radii.add('${f.path}: ${m.group(0)}');
+          }
         }
         if (f.path.contains('/screens/') || f.path.contains('/widgets/')) {
           for (final m in RegExp(r'Duration\(milliseconds: (80|100|120|140|150|160|180|250|280)\)').allMatches(src)) {
