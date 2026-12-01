@@ -174,10 +174,12 @@ Future<void> _ride(WidgetTester t, VehicleNotifier v, DriveMode mode, int speed,
   await _settle(t);
 }
 
+// Frame by frame, so a theme's moving art has eased to where it rests.
 Future<void> _settle(WidgetTester t, [int ms = 600]) async {
   await t.pump();
-  await t.pump(Duration(milliseconds: ms));
-  await t.pump(const Duration(milliseconds: 400));
+  for (var gone = 0; gone < ms + 2400; gone += 33) {
+    await t.pump(const Duration(milliseconds: 33));
+  }
 }
 
 Future<void> _fonts() async {
