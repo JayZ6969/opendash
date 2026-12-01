@@ -75,6 +75,15 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.4': ReleaseNotes('0.5.0-beta.4', [
+    ReleaseNote('helper', "A Dashboard and a Back button over every app, on Android's own screens too.",
+        kind: NoteKind.added),
+    ReleaseNote('recovery', 'If the dashboard stops or freezes, one tap opens it again, or the stock dashboard.',
+        kind: NoteKind.added),
+    ReleaseNote('updating', 'While the dashboard updates, the screen says so and the new one opens by itself.',
+        kind: NoteKind.improved),
+    ReleaseNote('landscape', 'A video leaving full screen no longer turns the screen sideways.', kind: NoteKind.fixed),
+  ]),
   '0.5.0-beta.3': ReleaseNotes('0.5.0-beta.3', [
     ReleaseNote('new-themes', 'Six new themes from riders, on beta: Cockpit, and five Motion themes with moving art.',
         kind: NoteKind.added, showMe: ShowMe.themes),
