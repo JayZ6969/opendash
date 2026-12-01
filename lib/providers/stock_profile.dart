@@ -80,8 +80,11 @@ class CustomRideLimits {
   /// it falls back to one figure that on most models is no limit at all.
   static const speedStep = 5;
 
-  /// The lowest cap in any table: a top speed every table reaches.
-  static const minTopSpeed = 50;
+  /// Where every model's top-speed scale starts on the stock dashboard
+  /// (`RangeConcept.MinimumValue` 40 on each `SlideVariant*` slider in the
+  /// 5.0.2, 5.0.4 and 7.1.30 kzb; Java rounds anything under 50 down to a
+  /// five). Under every cap in every table.
+  static const minTopSpeed = 40;
 
   int maxTopSpeed(int power) => topSpeedAtPower[power] ?? minTopSpeed;
 

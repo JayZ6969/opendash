@@ -115,14 +115,15 @@ void main() {
       expect(const StockProfile().customRideCommand, isNull);
     });
 
-    test('only a pair the dashboard could send: tens of power, fives of speed, 50 up to the cap', () {
+    test('only a pair the dashboard could send: tens of power, fives of speed, 40 up to the cap', () {
       final l = const MoveOs5Profile().customRideLimits(3)!;
       expect(l.allows(power: 80, topSpeed: 100), isTrue);
       expect(l.allows(power: 80, topSpeed: 105), isFalse, reason: 'over the cap for 80 %');
       expect(l.allows(power: 85, topSpeed: 60), isFalse, reason: 'no such power');
       expect(l.allows(power: 80, topSpeed: 87), isFalse, reason: 'not a five: no motor limit exists for it');
-      expect(l.allows(power: 80, topSpeed: 45), isFalse);
-      expect(l.allows(power: 30, topSpeed: 50), isTrue);
+      expect(l.allows(power: 80, topSpeed: 35), isFalse, reason: 'under the stock scale');
+      expect(l.allows(power: 30, topSpeed: 40), isTrue);
+      expect(l.allows(power: 30, topSpeed: 45), isTrue);
     });
   });
 
@@ -267,7 +268,7 @@ void main() {
           (120, 100, 2, 3), // over this model's cap
           (105, 80, 2, 3), // over the cap for 80 %
           (87, 80, 2, 3), // not a five
-          (40, 80, 2, 3), // under the floor
+          (35, 80, 2, 3), // under the stock scale
           (90, 75, 2, 3), // no such power
           (90, 70, 3, 3), // a throttle curve of zeroes
           (90, 70, -1, 3),
