@@ -242,8 +242,13 @@ abstract final class PrefsKeys {
   /// (not just stock Light) across sunrises.
   static const themeLastLight = 'themeLastLight';
 
-  /// Settings → Developer → "Bus log": on until it is turned off.
+  /// Settings → Developer → "Bus log" before 0.5.0: on until turned off,
+  /// and on by default. No longer read: it is removed at start so a log a
+  /// rider never asked for does not come back (`BusLogNotifier`).
   static const busLog = 'busLog';
+
+  /// Minutes of bus logging left; the log runs only while this is above 0.
+  static const busLogMinutesLeft = 'busLogMinutesLeft';
 
   /// The "Trip has never been reset" hint has been tapped, or the trip reset.
   static const tripHintDone = 'tripHintDone';

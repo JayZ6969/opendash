@@ -22,6 +22,7 @@ import '../../theme/tokens.dart';
 import 'battery_tab.dart';
 import 'connections_tab.dart';
 import 'memory_tab.dart';
+import 'storage_tab.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/fault_catalog.dart';
 import '../../services/uds_dtc.dart';
@@ -33,7 +34,8 @@ enum DiagTab {
   liveData('Live Data'),
   faultCodes('Fault codes'),
   connections('Connections'),
-  memory('Memory');
+  memory('Memory'),
+  storage('Storage');
 
   const DiagTab(this.label);
   final String label;
@@ -163,6 +165,7 @@ class _Body extends ConsumerWidget {
                 DiagTab.faultCodes => const _FaultCodes(key: ValueKey('faults')),
                 DiagTab.connections => const ConnectionsTab(key: ValueKey('connections')),
                 DiagTab.memory => const MemoryTab(key: ValueKey('memory')),
+                DiagTab.storage => const StorageTab(key: ValueKey('storage')),
               },
             ),
           ),

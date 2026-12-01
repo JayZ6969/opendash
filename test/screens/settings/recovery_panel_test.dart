@@ -100,13 +100,18 @@ void main() {
     expect(k('recovery-restart-scooter'), findsOneWidget);
   });
 
-  testWidgets('the bus log switch sits under the raw recording, on by default and turns off', (tester) async {
+  testWidgets('the bus log switch sits under the raw recording, off by default, on for its window', (tester) async {
     await openDeveloper(tester);
     await tester.ensureVisible(k('bus-log-toggle'));
     await settle(tester);
     expect(find.text('Bus log'), findsOneWidget);
     expect(tester.getTopLeft(k('bus-log-toggle')).dy, greaterThan(tester.getTopLeft(k('raw-recording')).dy));
-    expect(container.read(busLogProvider).enabled, isTrue, reason: 'on from the first boot');
+    expect(container.read(busLogProvider).enabled, isFalse, reason: 'only when the rider asks');
+    expect(k('bus-log-left'), findsNothing);
+    await tester.tap(find.descendant(of: k('bus-log-toggle'), matching: find.byType(DashSwitch)));
+    await settle(tester);
+    expect(container.read(busLogProvider).enabled, isTrue);
+    expect(find.text('Turns itself off in 2 h 0 min of logging'), findsOneWidget);
     await tester.tap(find.descendant(of: k('bus-log-toggle'), matching: find.byType(DashSwitch)));
     await settle(tester);
     expect(container.read(busLogProvider).enabled, isFalse);

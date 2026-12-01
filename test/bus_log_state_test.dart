@@ -73,22 +73,63 @@ void main() {
     });
   }
 
-  test('on by default: it reads the whole bus from boot; turning it off sticks across a restart', () {
+  test('off by default: no dump, nothing written, until the rider turns it on', () {
     onScooter((async, c, dump, sessions) {
-      expect(c.read(busLogProvider).enabled, isTrue, reason: 'on from the first boot');
+      expect(c.read(busLogProvider).enabled, isFalse);
+      expect(BusLog.instance.active, isFalse);
+      expect(sessions.single.dumpOpened, 0, reason: 'the fifteen-frame filter, not the whole bus');
+    });
+  });
+
+  test('an old build\'s saved "on" does not turn it on, and is removed', () async {
+    SharedPreferences.setMockInitialValues({PrefsKeys.busLog: true});
+    await PrefsService.init();
+    onScooter((async, c, dump, sessions) {
+      expect(c.read(busLogProvider).enabled, isFalse);
+      expect(BusLog.instance.active, isFalse);
+      async.flushMicrotasks();
+      expect(PrefsService.getBool(PrefsKeys.busLog, true), isTrue, reason: 'the fallback: nothing is saved any more');
+    });
+  });
+
+  test('turned on, it logs for its window, carried across a restart, then turns itself off', () {
+    final window = BusLogNotifier.window.inMinutes;
+    onScooter((async, c, dump, sessions) {
+      c.read(busLogProvider.notifier).setEnabled(true);
       expect(BusLog.instance.active, isTrue);
-      expect(sessions.single.dumpOpened, 1, reason: 'the whole bus, not the fifteen-frame filter');
+      expect(sessions.single.dumpOpened, 1, reason: 'the whole bus');
+      expect(c.read(busLogProvider).minutesLeft, window);
       dump.add(frame(0x4B0, [1, 2, 3, 4, 5, 6, 7, 8]));
       async.flushMicrotasks();
       expect(BusLog.instance.memory.map((l) => jsonDecode(l) as Map).where((r) => r['f'] == '4b0'), hasLength(1));
-      c.read(busLogProvider.notifier).setEnabled(false);
-      expect(BusLog.instance.active, isFalse);
-      expect(PrefsService.getBool(PrefsKeys.busLog, true), isFalse);
+      async.elapse(BusLogNotifier.statsEvery * 10);
+      expect(c.read(busLogProvider).minutesLeft, window - 10);
     });
     onScooter((async, c, dump, sessions) {
-      c.read(busLogProvider);
-      expect(BusLog.instance.active, isFalse, reason: 'turned off, and the off is kept');
-      expect(sessions.single.dumpOpened, 0, reason: 'it never takes the dump');
+      expect(c.read(busLogProvider).enabled, isTrue, reason: 'the window is not spent');
+      expect(c.read(busLogProvider).minutesLeft, window - 10);
+      expect(BusLog.instance.active, isTrue);
+      async.elapse(BusLogNotifier.statsEvery * (window - 10));
+      expect(c.read(busLogProvider).enabled, isFalse);
+      expect(BusLog.instance.active, isFalse);
+      expect(AnalyticsLogger.instance.recent('bus', 'expired'), hasLength(1));
+    });
+    onScooter((async, c, dump, sessions) {
+      expect(c.read(busLogProvider).enabled, isFalse, reason: 'spent stays off');
+      expect(sessions.single.dumpOpened, 0);
+    });
+  });
+
+  test('turning it off ends the window; on again starts a fresh one', () {
+    onScooter((async, c, dump, sessions) {
+      final n = c.read(busLogProvider.notifier);
+      n.setEnabled(true);
+      async.elapse(BusLogNotifier.statsEvery * 5);
+      n.setEnabled(false);
+      expect(BusLog.instance.active, isFalse);
+      expect(PrefsService.getInt(PrefsKeys.busLogMinutesLeft, -1), 0);
+      n.setEnabled(true);
+      expect(c.read(busLogProvider).minutesLeft, BusLogNotifier.window.inMinutes);
     });
   });
 
