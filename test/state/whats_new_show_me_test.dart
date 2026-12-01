@@ -48,6 +48,12 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'apex' => theme == 'apex' ? null : ['apex-hero'],
       'apps' => ['apps-body'],
       'passcode' => null,
+      // 0.5.0-beta.2
+      'low-battery-card' => null,
+      'quieter' => null,
+      'passcode-screen' => null,
+      'dialogs' => null,
+      'buttons' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
@@ -78,7 +84,7 @@ void main() {
   });
 
   // Each version's own notes, as a rider updating to it sees them.
-  const versions = ['0.4.0', '0.5.0-beta.1'];
+  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2'];
 
   test('every line of every audited version is in the audit, and the newest notes are audited', () {
     expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));

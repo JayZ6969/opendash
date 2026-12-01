@@ -8,6 +8,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../status_bar/status_icons.dart';
 import '../../theme/tokens.dart';
+import '../../theme/modal.dart';
 
 /// Six-digit code a phone shows during pairing. Hidden while riding: the
 /// request stays pending until the scooter stops.
@@ -24,17 +25,13 @@ class BtPairingOverlay extends ConsumerWidget {
     return Positioned.fill(
       key: const ValueKey('bt-pairing'),
       child: ColoredBox(
-        color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+        color: DashModal.scrim(),
         child: Center(
           child: Container(
             width: 400,
             height: 280,
             padding: const EdgeInsets.all(DashSpace.dialogPad),
-            decoration: BoxDecoration(
-              color: DashColors.inkLift,
-              borderRadius: BorderRadius.circular(DashRadius.dialog),
-              border: Border.all(color: DashColors.slate, width: 1.5),
-            ),
+            decoration: DashModal.card(),
             child: Column(
               children: [
                 BluetoothIcon(on: true, size: 32),
@@ -101,7 +98,7 @@ class _PairButton extends StatelessWidget {
         onTap();
       },
       child: Container(
-        height: 48,
+        height: DashTouch.control,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(DashRadius.button)),
         child: Center(child: Text(label, style: DashText.value(18, color: textColor))),
       ),

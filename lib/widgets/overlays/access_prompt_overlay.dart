@@ -7,6 +7,7 @@ import '../../state/access_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import '../../theme/modal.dart';
 
 /// The access prompt (`accessProvider`): what a flow needs from Android,
 /// listed before the flow starts.
@@ -49,7 +50,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         child: ColoredBox(
-          color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+          color: DashModal.scrim(),
           child: Center(
             child: Container(
               width: 680,
@@ -58,11 +59,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
               // list scrolls, the title and the buttons stay.
               constraints: const BoxConstraints(maxHeight: 768 - 2 * DashSpace.dialogPad),
               padding: const EdgeInsets.all(DashSpace.dialogPad),
-              decoration: BoxDecoration(
-                color: DashColors.inkLift,
-                borderRadius: BorderRadius.circular(DashRadius.dialog),
-                border: Border.all(color: DashColors.slate, width: 1.5),
-              ),
+              decoration: DashModal.card(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

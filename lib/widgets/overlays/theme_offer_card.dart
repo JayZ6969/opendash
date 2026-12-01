@@ -7,6 +7,7 @@ import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
 import '../../state/theme_states.dart';
 import '../../state/theme_trial.dart';
+import '../../theme/modal.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../themes/registry.dart';
@@ -51,11 +52,7 @@ class ThemeOfferCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-offer-card'),
         padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: p.inkLift,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: Border.all(color: p.slate, width: 2),
-        ),
+        decoration: DashModal.card(palette: p, radius: DashRadius.card),
         child: Row(
           children: [
             Container(
@@ -113,11 +110,7 @@ class ThemeGuideCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-guide'),
         padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: p.inkLift,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: Border.all(color: p.slate, width: 2),
-        ),
+        decoration: DashModal.card(palette: p, radius: DashRadius.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -175,11 +168,7 @@ class ThemeWithdrawnCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-withdrawn-card'),
         padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: p.inkLift,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: Border.all(color: p.slate, width: 2),
-        ),
+        decoration: DashModal.card(palette: p, radius: DashRadius.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

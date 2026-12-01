@@ -106,7 +106,7 @@ void main() {
     testWidgets('critical alert pinned on screen while warnings exist', (tester) async {
       await pumpApp(tester);
       v().setBrakeWorn(true);
-      v().setDerating(true);
+      v().setBattery(8);
       v().setLimpMode(true);
       await settle(tester);
       expect(find.text('Limp mode'), findsOneWidget);

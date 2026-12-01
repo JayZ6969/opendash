@@ -11,6 +11,7 @@ import '../../state/terms.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import '../../theme/modal.dart';
 
 /// The terms, until accepted here or in the companion app
 /// (`termsPendingProvider`). Parked (or charging) only, never in READY: a
@@ -57,16 +58,12 @@ class _CardState extends ConsumerState<_Card> {
       behavior: HitTestBehavior.opaque,
       onTap: () {},
       child: ColoredBox(
-        color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+        color: DashModal.scrim(),
         child: Center(
           child: Container(
             width: 860,
             padding: const EdgeInsets.all(DashSpace.dialogPad),
-            decoration: BoxDecoration(
-              color: DashColors.inkLift,
-              borderRadius: BorderRadius.circular(DashRadius.dialog),
-              border: Border.all(color: DashColors.slate, width: 1.5),
-            ),
+            decoration: DashModal.card(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

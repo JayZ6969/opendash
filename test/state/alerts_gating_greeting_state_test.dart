@@ -67,7 +67,7 @@ void main() {
     test('a critical alert is pinned while warnings keep cycling', () {
       withApp((async, c, v) {
         v.setBrakeWorn(true);
-        v.setDerating(true);
+        v.setBattery(8);
         async.elapse(const Duration(seconds: 5));
         expect(c.read(alertCycleProvider), 1, reason: 'warnings cycle');
         v.setLimpMode(true);

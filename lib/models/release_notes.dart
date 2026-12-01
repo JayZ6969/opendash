@@ -72,6 +72,16 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.2': ReleaseNotes('0.5.0-beta.2', [
+    ReleaseNote('low-battery-card', 'Low battery: Got it now comes up in the middle of the screen, where you see it.',
+        kind: NoteKind.improved, needs: NoteNeed.lowBatteryAck),
+    ReleaseNote('quieter', 'Fewer pop-ups on the move: battery limit is on the power bar, reduced power up top.',
+        kind: NoteKind.improved),
+    ReleaseNote('passcode-screen', "The passcode screen has your theme's keys at full size, clear of the dash behind.",
+        kind: NoteKind.improved),
+    ReleaseNote('dialogs', 'Pop-ups stand out from the dash in light and dark themes.', kind: NoteKind.fixed),
+    ReleaseNote('buttons', 'Cancel and the Bluetooth pairing buttons are bigger and easier to hit.', kind: NoteKind.fixed),
+  ]),
   '0.5.0-beta.1': ReleaseNotes('0.5.0-beta.1', [
     // No line for the terms: they come up by themselves, before this list.
     ReleaseNote('hotspot', 'A hotspot key beside Wi-Fi and in quick controls: tap to switch it, hold for settings.',

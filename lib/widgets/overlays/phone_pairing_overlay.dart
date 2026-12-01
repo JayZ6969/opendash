@@ -9,6 +9,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../status_bar/status_icons.dart';
 import '../../theme/tokens.dart';
+import '../../theme/modal.dart';
 
 /// A phone asking to pair: its name and the code to compare, with Pair and
 /// Cancel; or stock's "Device pairing failed". Over every screen the rider
@@ -32,16 +33,12 @@ class PhonePairingOverlay extends ConsumerWidget {
     return Positioned.fill(
       key: const ValueKey('phone-pairing'),
       child: ColoredBox(
-        color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+        color: DashModal.scrim(),
         child: Center(
           child: Container(
             width: 520,
             padding: const EdgeInsets.all(DashSpace.dialogPad),
-            decoration: BoxDecoration(
-              color: DashColors.inkLift,
-              borderRadius: BorderRadius.circular(DashRadius.dialog),
-              border: Border.all(color: DashColors.slate, width: 1.5),
-            ),
+            decoration: DashModal.card(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: open

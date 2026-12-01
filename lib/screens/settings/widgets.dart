@@ -11,6 +11,7 @@ import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
 import 'settings_look.dart';
+import '../../theme/modal.dart';
 
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.text, {super.key});
@@ -566,9 +567,13 @@ class TextButtonLink extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-          child: Text(label, style: DashText.value(20, color: color ?? DashColors.ash)),
+        // A dialog's Cancel: drawn as text, taken as a control.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: DashTouch.control, minWidth: DashTouch.min),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, style: DashText.value(20, color: color ?? DashColors.ash))),
+          ),
         ),
       );
 }
@@ -610,18 +615,14 @@ class ConfirmCard extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTertiary ?? onSecondary,
       child: ColoredBox(
-        color: DashColors.ink.withValues(alpha: DashScrim.backdrop),
+        color: DashModal.scrim(),
         child: Center(
           child: GestureDetector(
             onTap: () {},
             child: Container(
               width: width,
               padding: const EdgeInsets.all(DashSpace.dialogPad),
-              decoration: BoxDecoration(
-                color: DashColors.inkLift,
-                borderRadius: BorderRadius.circular(DashRadius.dialog),
-                border: Border.all(color: DashColors.slate, width: 1.5),
-              ),
+              decoration: DashModal.card(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

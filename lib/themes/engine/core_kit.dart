@@ -218,10 +218,10 @@ final heroViewProvider = Provider<HeroView>((ref) {
 });
 
 final powerViewProvider = Provider<PowerView>((ref) {
-  final (power, maxPower, maxRegen, regenActive) =
-      ref.watch(vehicleProvider.select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive)));
+  final (power, maxPower, maxRegen, regenActive, limited) = ref.watch(vehicleProvider
+      .select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive, v.batteryAtLimit)));
   final f = powerFraction(power, maxPower: maxPower, maxRegen: maxRegen);
-  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive);
+  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive, limited: limited && f >= 0 && !regenActive);
 });
 
 final modeViewProvider = Provider<ModeView>((ref) {
@@ -1218,6 +1218,7 @@ class _ClassicParts implements ClassicParts {
           child: Consumer(
             builder: (context, ref, _) => PowerBar(
               power: ref.watch(vehicleProvider.select((v) => v.power)),
+              limited: ref.watch(powerViewProvider.select((p) => p.limited)),
               maxPower: ref.watch(vehicleProvider.select(powerBarMaxFor)),
               maxRegen: ref.watch(vehicleProvider.select(regenBarMaxFor)),
               accent: ref.watch(accentProvider),

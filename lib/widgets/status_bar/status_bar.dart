@@ -60,6 +60,7 @@ class StatusBar extends ConsumerWidget {
     );
     final positionLight = ref.watch(vehicleProvider.select((v) => v.positionLight));
     final sideStand = ref.watch(vehicleProvider.select((v) => v.sideStand));
+    final derated = ref.watch(vehicleProvider.select((v) => v.deratingActive));
     final trunkOpen = ref.watch(
       vehicleProvider.select((v) => v.trunkOpen && v.trunkStateKnown),
     );
@@ -157,6 +158,14 @@ class StatusBar extends ConsumerWidget {
                 if (trueRangeOn && cellWarning != null && cellWarning.severity != CellWarningSeverity.advisory) ...[
                   const SizedBox(width: 18),
                   _CellWarningButton(warning: cellWarning, theme: theme),
+                ],
+                // The scooter has cut power (`deratingActive`, until a
+                // rerate or LOCK): a standing word here, not a banner that
+                // came back on every ride below 20 % (2026-12-01). What the
+                // scooter said when it cut is its own notice.
+                if (derated) ...[
+                  const SizedBox(width: 22),
+                  KeyedSubtree(key: const ValueKey('status-derated'), child: _Chip('reduced power', icon: Icons.speed_rounded)),
                 ],
                 if (sideStand) ...[
                   const SizedBox(width: 26),

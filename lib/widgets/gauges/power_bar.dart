@@ -44,6 +44,7 @@ class PowerBar extends StatelessWidget {
     this.theme = DashTheme.dark,
     this.maxPower = defaultMaxPower,
     this.maxRegen = defaultMaxRegen,
+    this.limited = false,
   });
 
   static const defaultMaxPower = 8.5;
@@ -54,6 +55,10 @@ class PowerBar extends StatelessWidget {
   final DashTheme theme;
   final double maxPower;
   final double maxRegen;
+
+  /// The battery is holding the motor back (`PowerView.limited`): the word
+  /// under the bar says so, where REGEN goes.
+  final bool limited;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +107,12 @@ class PowerBar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text('REGEN', key: const ValueKey('regen-caption'), style: DashText.mode(theme.bone, size: 18)),
                       )
-                    : const SizedBox.shrink(),
+                    : limited
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('BATTERY LIMIT', key: const ValueKey('limit-caption'), style: DashText.mode(theme.warning, size: 18)),
+                          )
+                        : const SizedBox.shrink(),
               ),
             ),
           ],

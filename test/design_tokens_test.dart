@@ -69,7 +69,8 @@ void main() {
       expect(DashMotion.value, const Duration(milliseconds: 600));
       expect(DashMotion.curve, Curves.easeOutCubic);
       expect(DashMotion.valueCurve, Curves.easeOut);
-      expect(DashScrim.backdrop, 0.7);
+      expect(DashScrim.backdrop, 0.92);
+      expect(DashScrim.pill, 0.7);
       expect(DashScrim.glass, 0.95);
     });
 

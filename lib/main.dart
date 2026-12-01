@@ -82,6 +82,7 @@ import 'widgets/overlays/terms_prompt.dart';
 import 'widgets/overlays/unchecked_scooter_dialog.dart';
 import 'widgets/overlays/alert_overlay.dart';
 import 'widgets/overlays/auto_park_modal.dart';
+import 'widgets/overlays/low_battery_ack_card.dart';
 import 'widgets/overlays/bt_pairing_overlay.dart';
 import 'widgets/overlays/call_overlay.dart';
 import 'widgets/overlays/connection_badge.dart';
@@ -888,6 +889,9 @@ class _Root extends ConsumerWidget {
           const FirmwareInstallOverlay(),
           if (showChrome) ...[
             const AutoParkModal(),
+            // The low-battery Got it the scooter waits on: a card, above
+            // every screen a rider can open, under the banner and safety.
+            const LowBatteryAckCard(),
             const AlertOverlay(),
             const IncomingCallOverlay(),
           ],

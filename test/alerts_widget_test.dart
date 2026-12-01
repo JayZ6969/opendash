@@ -54,7 +54,7 @@ void main() {
     testWidgets('counter shows with several alerts and swipe cycles', (tester) async {
       await pumpApp(tester);
       v().setBrakeWorn(true);
-      v().setDerating(true);
+      v().setBattery(8);
       v().setLimpMode(true);
       await settle(tester);
       expect(find.text('1 of 3'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
       await tester.fling(find.text('Limp mode'), const Offset(-300, 0), 1500);
       await settle(tester);
       expect(find.text('2 of 3'), findsOneWidget);
-      expect(find.text('Power reduced'), findsOneWidget);
+      expect(find.text('Battery low'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
       expect(find.text('3 of 3'), findsOneWidget);
@@ -119,8 +119,15 @@ void main() {
 
     // MoveOS 5 low-battery derations: the VCU waits for "Got it", so a
     // close button that only hid the banner here would leave it waiting.
+    // At a stop it is the centred card (quiet_ride_alerts_test.dart); on
+    // the move it stays this banner.
     testWidgets('a low-battery deration closes only through Got it', (tester) async {
       await pumpApp(tester);
+      v()
+        ..setVehicleState(VehicleState.ready)
+        ..setSideStand(false)
+        ..setSpeed(30);
+      await settle(tester);
       v().setNotice(const VehicleNotice(188, 'Battery low', 'Confirm to ride on', AlertPriority.warning,
           action: AlertAction.ackLowBattery));
       await settle(tester);

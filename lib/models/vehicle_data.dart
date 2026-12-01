@@ -356,10 +356,8 @@ enum AlertKind {
   thermalWarning,
   thermalRunaway,
   criticalBattery,
-  batteryAtLimit,
   lowBattery,
   trunkOpen,
-  deratingActive,
   brakeWorn,
   chargingComplete,
   tamper,
@@ -1539,16 +1537,10 @@ class VehicleData {
         ),
       );
     }
-    if (batteryAtLimit) {
-      out.add(
-        const DashAlert(
-          AlertKind.batteryAtLimit,
-          AlertPriority.warning,
-          'Battery at its limit',
-          'It cannot give more power right now. Ease off, and charge soon',
-        ),
-      );
-    }
+    // The battery holding the motor back is on the power readout
+    // (`PowerView.limited`), and a derate is a word in the status strip:
+    // both came back on every hard pull or every ride below 20 % as a
+    // banner, and drew the rider's eyes mid-pull (2026-12-01).
     if (batterySoc < 5 && !isCharging) {
       out.add(
         const DashAlert(
@@ -1577,16 +1569,6 @@ class VehicleData {
           AlertPriority.warning,
           'Boot open',
           'Close the boot before riding on',
-        ),
-      );
-    }
-    if (deratingActive && n == null) {
-      out.add(
-        const DashAlert(
-          AlertKind.deratingActive,
-          AlertPriority.warning,
-          'Power reduced',
-          'Power reduced to protect the battery',
         ),
       );
     }
