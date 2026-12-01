@@ -45,3 +45,7 @@ flutter:
           weight: 400
         - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
           weight: 600
+    - family: Chakra Petch
+      fonts:
+        - asset: assets/fonts/ChakraPetch-Bold.ttf
+          weight: 700

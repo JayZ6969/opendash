@@ -13,7 +13,15 @@ enum HeroKind { speed, park, reverse, hold }
 enum StateWord { reverse, parkAssist, cruise, hillHold, ready, parked, noData }
 
 class HeroView {
-  const HeroView({required this.kind, required this.text, required this.unit, required this.stale, this.word, this.wordText});
+  const HeroView({
+    required this.kind,
+    required this.text,
+    required this.unit,
+    required this.stale,
+    this.word,
+    this.wordText,
+    this.speedText,
+  });
   final HeroKind kind;
 
   /// The speed in the rider's unit, or P, R or H; a dash when stale.
@@ -23,25 +31,39 @@ class HeroView {
   final StateWord? word;
   final String? wordText;
 
+  /// Numeric speed string even when [kind] is [HeroKind.reverse].
+  final String? speedText;
+
   @override
   bool operator ==(Object other) =>
-      other is HeroView && other.kind == kind && other.text == text && other.unit == unit && other.stale == stale && other.word == word && other.wordText == wordText;
+      other is HeroView &&
+      other.kind == kind &&
+      other.text == text &&
+      other.unit == unit &&
+      other.stale == stale &&
+      other.word == word &&
+      other.wordText == wordText &&
+      other.speedText == speedText;
   @override
-  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText);
+  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, speedText);
 }
 
 class PowerView {
-  const PowerView({required this.kw, required this.fraction, required this.regen});
+  const PowerView({required this.kw, required this.fraction, required this.regen, this.amps = 0.0});
   final double kw;
 
   /// -1..1 of what this scooter has reported as its peaks (`VehicleData.peaks`).
   final double fraction;
   final bool regen;
 
+  /// Pack current in amps (positive = discharge, negative = regen).
+  final double amps;
+
   @override
-  bool operator ==(Object other) => other is PowerView && other.kw == kw && other.fraction == fraction && other.regen == regen;
+  bool operator ==(Object other) =>
+      other is PowerView && other.kw == kw && other.fraction == fraction && other.regen == regen && other.amps == amps;
   @override
-  int get hashCode => Object.hash(kw, fraction, regen);
+  int get hashCode => Object.hash(kw, fraction, regen, amps);
 }
 
 enum ModeKind { drive, custom, reverse, parked, charging }
