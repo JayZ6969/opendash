@@ -206,7 +206,7 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
           ),
         ),
 
-        // Left edge: App Drawer and Fault indicator
+        // Left edge: App Drawer
         Positioned(
           left: 44,
           top: 200,
@@ -226,13 +226,11 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              kit.fault((context, active, critical) => CockpitFaultIndicator(active: active, critical: critical, p: p)),
             ],
           ),
         ),
 
-        // Right edge: Trunk cutout key, Shortcut key (below trunk), and Side-stand indicator
+        // Right edge: Trunk cutout key, Shortcut key (below trunk)
         Positioned(
           right: 44,
           top: 200,
@@ -270,8 +268,6 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              kit.sideStand((context, down) => CockpitSideStandIndicator(down: down, p: p)),
             ],
           ),
         ),
@@ -351,13 +347,12 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                                         ),
                                       )
                                     else if (h.kind == HeroKind.park)
-                                      kit.riderGreeting((context, greeting) => Text(
-                                            greeting.toUpperCase(),
-                                            key: const ValueKey('cockpit-greeting'),
+                                      Text(
+                                            h.wordText ?? '',
+                                            key: const ValueKey('cockpit-word'),
                                             maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: 1.2, color: p.ash),
-                                          ))
+                                          )
                                     else
                                       Text(
                                         h.unit,

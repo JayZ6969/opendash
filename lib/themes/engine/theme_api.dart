@@ -581,9 +581,6 @@ abstract class ClusterKit {
   Widget motor(Widget Function(BuildContext, MotorView) builder);
   Widget today(Widget Function(BuildContext, TodayView) builder);
   Widget charging(Widget Function(BuildContext, ChargingView) builder);
-  Widget riderGreeting(Widget Function(BuildContext, String) builder);
-  Widget sideStand(Widget Function(BuildContext, bool down) builder);
-  Widget fault(Widget Function(BuildContext, bool active, bool critical) builder);
 
   /// The last sessions, newest first.
   Widget chargeHistory(Widget Function(BuildContext, List<ChargeRow>) builder);

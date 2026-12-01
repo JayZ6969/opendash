@@ -11,8 +11,6 @@ import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialM
 import '../../screens/apps/app_icons.dart';
 import '../../state/active_theme.dart';
 import '../../state/apps_state.dart';
-import '../../state/greeting_state.dart' show greetingFor;
-import '../../state/profile_state.dart' show profileProvider;
 import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
@@ -108,12 +106,6 @@ class CoreKit implements ClusterKit {
   Widget nav(Widget Function(BuildContext, NavView) builder) => _read('nav', navViewProvider, builder);
   @override
   Widget media(Widget Function(BuildContext, MediaView) builder) => _read('media', mediaViewProvider, builder);
-  @override
-  Widget riderGreeting(Widget Function(BuildContext, String) builder) => _read(
-        'riderGreeting',
-        profileProvider.select((p) => greetingFor(DateTime.now(), p.name)),
-        builder,
-      );
 
   @override
   Widget alertShift(Widget Function(BuildContext, double) builder) =>
@@ -154,23 +146,6 @@ class CoreKit implements ClusterKit {
     placed.add('trunk');
     return _LabelKey(id: 'dash-trunk', label: 'Trunk', icon: null, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
   }
-
-  @override
-  Widget sideStand(Widget Function(BuildContext, bool) builder) =>
-      _read('sideStand', vehicleProvider.select((v) => v.sideStand), builder);
-
-  @override
-  Widget fault(Widget Function(BuildContext, bool active, bool critical) builder) => Consumer(
-        builder: (context, ref, _) {
-          final (active, critical) = ref.watch(vehicleProvider.select((v) {
-            final a = v.alerts;
-            final hasCritical = a.any((x) => x.priority == AlertPriority.critical);
-            final hasWarning = a.any((x) => x.priority == AlertPriority.warning);
-            return (hasCritical || hasWarning, hasCritical);
-          }));
-          return builder(context, active, critical);
-        },
-      );
 
   @override
   Widget mediaTransport({double keySize = DashTouch.min, ControlStyle? style, ControlStyle? primary}) {
