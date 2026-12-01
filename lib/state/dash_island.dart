@@ -19,6 +19,7 @@ import 'alert_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
 import 'prompt_surface.dart';
+import 'terms.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
 import 'safety_watchdog.dart';
@@ -188,6 +189,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(safetyWatchdogProvider);
     on(safetyScreenProvider.select((s) => s.screen != null));
     on(shownThemeProvider);
+    on(termsPendingProvider);
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
     ref.listen(toastProvider, (_, toast) {
@@ -472,6 +474,9 @@ class DashIsland extends Notifier<IslandModel?> {
             ? 'foreground'
             : v.locked
                 ? 'locked'
+                // Nothing of OpenDash's own works before the terms are accepted.
+                : ref.read(termsPendingProvider)
+                ? 'terms'
                 : ref.read(safetyScreenProvider).screen != null
                     ? 'safety_screen'
                     : null;

@@ -20,6 +20,7 @@ import 'package:opendash/state/theme_handoff.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/accepted_terms.dart';
 
 String handoff(String theme, {int v = 1}) => jsonEncode({'v': v, 'theme': theme, 'from': 'companion'});
 
@@ -54,7 +55,7 @@ void main() {
 
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
     ThemeOffer.decideSeen();
     platform = MockPlatformService();

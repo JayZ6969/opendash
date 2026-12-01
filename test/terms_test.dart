@@ -1,0 +1,151 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/main.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/dash_island.dart';
+import 'package:opendash/state/terms.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  late MockPlatformService platform;
+
+  setUp(() async {
+    AnalyticsLogger.instance.resetForTest();
+    SharedPreferences.setMockInitialValues({});
+    await PrefsService.init();
+    platform = MockPlatformService();
+  });
+
+  tearDown(PrefsService.resetForTest);
+
+  ProviderContainer make() {
+    final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  group('the companion\'s file', () {
+    test('only its version is read, and only from the shape it writes', () {
+      expect(companionTermsVersion('{"v":1,"terms":1,"from":"companion"}'), 1);
+      expect(companionTermsVersion('{"v":1,"terms":3}'), 3);
+      expect(companionTermsVersion('{"v":2,"terms":1}'), isNull);
+      expect(companionTermsVersion('{"v":1,"terms":"1"}'), isNull);
+      expect(companionTermsVersion('{"v":1,"terms":0}'), isNull);
+      expect(companionTermsVersion('[1]'), isNull);
+      expect(companionTermsVersion('not json'), isNull);
+    });
+
+    test('accepting in the companion counts here, and the file is removed', () async {
+      platform.termsPending = '{"v":1,"terms":$kTermsVersion,"from":"companion"}';
+      final c = make();
+      expect(c.read(termsPendingProvider), isTrue);
+      await c.read(termsPendingProvider.notifier).look();
+      expect(c.read(termsPendingProvider), isFalse);
+      expect(platform.termsPendingCleared, 1);
+      expect(PrefsService.getInt(PrefsKeys.termsAccepted, 0), kTermsVersion);
+      expect(PrefsService.getString(PrefsKeys.termsAcceptedVia, ''), 'companion');
+      expect(AnalyticsLogger.instance.recent('terms', 'accepted').single['data'], containsPair('via', 'companion'));
+    });
+
+    test('an older text, or anything unreadable, is removed and does not count', () async {
+      for (final raw in ['{"v":1,"terms":${kTermsVersion - 1}}', 'garbage']) {
+        platform.termsPending = raw;
+        final c = make();
+        await c.read(termsPendingProvider.notifier).look();
+        expect(c.read(termsPendingProvider), isTrue, reason: raw);
+        expect(platform.termsPending, isNull, reason: raw);
+      }
+      expect(PrefsService.has(PrefsKeys.termsAccepted), isFalse);
+    });
+  });
+
+  test('accepted on the dash: kept with where, and asked again only for a new version', () async {
+    final c = make();
+    c.read(termsPendingProvider.notifier).accept();
+    expect(c.read(termsPendingProvider), isFalse);
+    expect(PrefsService.getString(PrefsKeys.termsAcceptedVia, ''), 'dash');
+    expect(make().read(termsPendingProvider), isFalse, reason: 'a restart does not ask again');
+    await PrefsService.setInt(PrefsKeys.termsAccepted, kTermsVersion - 1);
+    expect(make().read(termsPendingProvider), isTrue, reason: 'a changed text is asked again');
+  });
+
+  test('declining unlocks nothing', () {
+    final c = make();
+    c.read(termsPendingProvider.notifier).decline();
+    expect(c.read(termsPendingProvider), isTrue);
+    expect(AnalyticsLogger.instance.recent('terms', 'declined'), hasLength(1));
+  });
+
+  test('with no settings store there is no prompt: it could not keep its answer', () {
+    PrefsService.resetForTest();
+    expect(make().read(termsPendingProvider), isFalse);
+  });
+
+  group('on the dashboard', () {
+    late ProviderContainer container;
+    Finder k(String key) => find.byKey(ValueKey(key));
+    VehicleNotifier v() => container.read(vehicleProvider.notifier);
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+
+    Future<void> pumpParked(WidgetTester tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [platformServiceProvider.overrideWithValue(platform)],
+        child: const OpenDashApp(),
+      ));
+      await tester.pump();
+      container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+      await tester.pump(const Duration(seconds: 2));
+      v().setLocked(false);
+      await settle(tester);
+    }
+
+    testWidgets('covers the parked dashboard; "I accept" works only once it is all read', (tester) async {
+      await pumpParked(tester);
+      expect(k('terms-prompt'), findsOneWidget);
+      expect(container.read(dashIslandProvider), isNull);
+
+      await tester.tap(k('terms-accept'));
+      await settle(tester);
+      expect(k('terms-prompt'), findsOneWidget, reason: 'not read to the end yet');
+      expect(find.text('Scroll to read all'), findsOneWidget);
+
+      await tester.drag(k('terms-text'), const Offset(0, -3000));
+      await settle(tester);
+      expect(find.text('I accept'), findsOneWidget);
+      await tester.tap(k('terms-accept'));
+      await settle(tester);
+      expect(k('terms-prompt'), findsNothing);
+      expect(PrefsService.getString(PrefsKeys.termsAcceptedVia, ''), 'dash');
+    });
+
+    testWidgets('never over the speedometer, and back once parked', (tester) async {
+      await pumpParked(tester);
+      expect(k('terms-prompt'), findsOneWidget);
+      v().setSpeed(30);
+      await settle(tester);
+      expect(k('terms-prompt'), findsNothing);
+      v().setSpeed(0);
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(k('terms-prompt'), findsOneWidget);
+    });
+
+    testWidgets('"Decline" opens the stock dashboard and leaves the terms unanswered', (tester) async {
+      await pumpParked(tester);
+      await tester.tap(k('terms-decline'));
+      await settle(tester);
+      expect(container.read(termsPendingProvider), isTrue);
+      expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data'] as Map)['target']), contains('terms-decline'));
+      expect(PrefsService.has(PrefsKeys.termsAccepted), isFalse);
+    });
+  });
+}

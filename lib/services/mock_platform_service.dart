@@ -643,6 +643,18 @@ class MockPlatformService implements PlatformService {
   String? channelPending;
   int channelPendingCleared = 0;
 
+  String? termsPending;
+  int termsPendingCleared = 0;
+
+  @override
+  Future<String?> companionTermsPending() async => termsPending;
+
+  @override
+  Future<void> companionTermsPendingClear() async {
+    termsPendingCleared++;
+    termsPending = null;
+  }
+
   @override
   Future<String?> companionChannelPending() async => channelPending;
 

@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../conformance/support.dart' show loadDashFonts;
 import '../helpers/stock.dart';
+import '../support/accepted_terms.dart';
 
 /// What each line of the newest notes shows, by key, on [theme] with True
 /// Range on or off; null where the line must have no Show me. A line with
@@ -83,7 +84,7 @@ void main() {
       for (final stock in ['gen1-moveos5-5.0.2', 'gen1-moveos4-4.6.14']) {
         testWidgets('on $theme, True Range ${trueRange ? 'on' : 'off'}, $stock: a Show me lands on what its line says, or there is none',
             (tester) async {
-          SharedPreferences.setMockInitialValues({
+          SharedPreferences.setMockInitialValues({...acceptedTerms, 
             PrefsKeys.whatsNewSeen: '0',
             PrefsKeys.usagePingCounted: true,
             PrefsKeys.themeSeen: 'classic,apex',

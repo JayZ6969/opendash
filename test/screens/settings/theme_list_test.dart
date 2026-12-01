@@ -12,6 +12,7 @@ import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import '../../support/accepted_terms.dart';
 
 void main() {
   late ProviderContainer c;
@@ -114,7 +115,7 @@ void main() {
       {'id': 'apex', 'name': 'Apex', 'channel': 'beta', 'minOpenDash': 40001},
     ];
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({...acceptedTerms});
       await PrefsService.init();
     });
     tearDown(PrefsService.resetForTest);

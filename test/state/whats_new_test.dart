@@ -23,6 +23,7 @@ import 'package:opendash/state/whats_new.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/stock.dart';
+import '../support/accepted_terms.dart';
 
 Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
@@ -61,7 +62,7 @@ Finder seenOn(String id) => find.descendant(of: find.byKey(ValueKey('whats-new-s
 void main() {
   /// As at start: what's new decides before the theme offer does.
   Future<void> prefs(Map<String, Object> v) async {
-    SharedPreferences.setMockInitialValues(v);
+    SharedPreferences.setMockInitialValues({...acceptedTerms, ...v});
     await PrefsService.init();
     final first = WhatsNew.firstStart();
     WhatsNew.decideSeen();

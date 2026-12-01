@@ -239,6 +239,14 @@ class PlatformPlugin private constructor(
                 val ok = CompanionInbox.channelPendingClear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
+            "companionTermsPending" -> Thread {
+                val json = CompanionInbox.termsPending(activity.applicationContext)
+                activity.runOnUiThread { result.success(json) }
+            }.start()
+            "companionTermsPendingClear" -> Thread {
+                val ok = CompanionInbox.termsPendingClear(activity.applicationContext)
+                activity.runOnUiThread { result.success(ok) }
+            }.start()
             "updateRecord" -> result.success(updateRecord())
             "uiAlive" -> {
                 UiWatchdog.alive(activity, call.arguments as? String ?: "")

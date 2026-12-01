@@ -246,6 +246,11 @@ abstract class PlatformService {
   Future<String?> companionChannelPending();
 
   Future<void> companionChannelPendingClear();
+
+  /// The terms the rider accepted in the companion app, as it left them.
+  Future<String?> companionTermsPending();
+
+  Future<void> companionTermsPendingClear();
 }
 
 /// Runs a platform call and logs `platform.call` with its outcome. The

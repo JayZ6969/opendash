@@ -22,6 +22,7 @@ import 'package:opendash/state/theme_states.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/accepted_terms.dart';
 
 /// The catalogue's theme entries, changed as a fetched copy would change them.
 final _themes = NotifierProvider<_Themes, List<Map<String, Object?>>>(_Themes.new);
@@ -86,7 +87,7 @@ void keptApex() {
 void main() {
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
   });
   tearDown(PrefsService.resetForTest);
