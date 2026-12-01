@@ -19,7 +19,6 @@ class DashboardTrunkButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final riding = ref.watch(ridingLockoutProvider);
-    final known = ref.watch(vehicleProvider.select((v) => v.trunkStateKnown));
     final open = ref.watch(vehicleProvider.select((v) => v.trunkOpen && v.trunkStateKnown));
     return AnimatedSwitcher(
       duration: DashMotion.normal,
@@ -37,7 +36,6 @@ class DashboardTrunkButton extends ConsumerWidget {
           : TrunkButton(
               key: const ValueKey('dash-trunk'),
               open: open,
-              enabled: known,
               onTap: () {
                 uiTap('ctl-trunk', {'open': open});
                 ref.read(vehicleProvider.notifier).toggleTrunk();
@@ -48,9 +46,8 @@ class DashboardTrunkButton extends ConsumerWidget {
 }
 
 class TrunkButton extends ConsumerStatefulWidget {
-  const TrunkButton({super.key, required this.open, required this.enabled, required this.onTap});
+  const TrunkButton({super.key, required this.open, required this.onTap});
   final bool open;
-  final bool enabled;
   final VoidCallback onTap;
 
   /// Classic's shortcut key is the same size, so the two read as a pair.
@@ -75,44 +72,37 @@ class _TrunkButtonState extends ConsumerState<TrunkButton> {
     final fill = widget.open
         ? theme.warning.withValues(alpha: _down ? 0.28 : 0.16)
         : theme.slate.withValues(alpha: _down ? 0.95 : 0.6);
-    return AnimatedOpacity(
-      opacity: widget.enabled ? 1 : 0.35,
-      duration: DashMotion.fast,
-      child: IgnorePointer(
-        ignoring: !widget.enabled,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => _set(true),
-          onTapUp: (_) => _set(false),
-          onTapCancel: () => _set(false),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            widget.onTap();
-          },
-          child: AnimatedScale(
-            scale: _down ? 0.96 : 1,
-            duration: DashMotion.fast,
-            child: AnimatedContainer(
-              duration: DashMotion.fast,
-              width: TrunkButton.width,
-              height: TrunkButton.height,
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: BorderRadius.circular(DashRadius.button),
-                border: Border.all(color: widget.open ? theme.warning : theme.slate, width: 1.5),
-                boxShadow: widget.open ? [BoxShadow(color: theme.warning.withValues(alpha: 0.35), blurRadius: 14)] : null,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // The shortcut key's 32 px mark and gap, so the two labels
-                  // share a line.
-                  SizedBox(height: 32, child: Center(child: Transform.scale(scale: 1.35, child: TrunkOpenIcon(color: accent)))),
-                  const SizedBox(height: 10),
-                  Text(widget.open ? 'Open' : 'Trunk', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: accent)),
-                ],
-              ),
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        widget.onTap();
+      },
+      child: AnimatedScale(
+        scale: _down ? 0.96 : 1,
+        duration: DashMotion.fast,
+        child: AnimatedContainer(
+          duration: DashMotion.fast,
+          width: TrunkButton.width,
+          height: TrunkButton.height,
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(DashRadius.button),
+            border: Border.all(color: widget.open ? theme.warning : theme.slate, width: 1.5),
+            boxShadow: widget.open ? [BoxShadow(color: theme.warning.withValues(alpha: 0.35), blurRadius: 14)] : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // The shortcut key's 32 px mark and gap, so the two labels
+              // share a line.
+              SizedBox(height: 32, child: Center(child: Transform.scale(scale: 1.35, child: TrunkOpenIcon(color: accent)))),
+              const SizedBox(height: 10),
+              Text(widget.open ? 'Open' : 'Trunk', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: accent)),
+            ],
           ),
         ),
       ),

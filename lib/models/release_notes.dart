@@ -24,8 +24,14 @@ enum ShowMe {
   /// Settings → Connectivity.
   connectivity,
 
+  /// Settings → Display, whose Appearance switch is near the top.
+  appearance,
+
   /// Diagnostics → Memory.
   memory,
+
+  /// Diagnostics → Storage.
+  storage,
 
   /// Apps, as the swipe up opens it.
   apps,
@@ -80,9 +86,15 @@ const releaseNotes = <String, ReleaseNotes>{
         kind: NoteKind.added),
     ReleaseNote('recovery', 'If the dashboard stops or freezes, one tap opens it again, or the stock dashboard.',
         kind: NoteKind.added),
+    ReleaseNote('appearance', 'Light, Dark or Auto, by sunrise and sunset: in Settings → Display and quick controls.',
+        kind: NoteKind.added, showMe: ShowMe.appearance),
+    ReleaseNote('storage', "Diagnostics → Storage: how worn the scooter's storage is, and which apps write most.",
+        kind: NoteKind.added, showMe: ShowMe.storage),
     ReleaseNote('updating', 'While the dashboard updates, the screen says so and the new one opens by itself.',
         kind: NoteKind.improved),
     ReleaseNote('landscape', 'A video leaving full screen no longer turns the screen sideways.', kind: NoteKind.fixed),
+    ReleaseNote('boot-key', 'The Trunk key opens the boot right after you unlock, even if it wrongly reads open.',
+        kind: NoteKind.fixed),
   ]),
   '0.5.0-beta.3': ReleaseNotes('0.5.0-beta.3', [
     ReleaseNote('new-themes', 'Six new themes from riders, on beta: Cockpit, and five Motion themes with moving art.',

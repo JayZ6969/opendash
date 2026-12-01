@@ -3867,12 +3867,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
     return next.copyWith(sideStandAlertHeld: true);
   }
 
-  /// The seat latch only opens; closing is by hand.
+  /// The seat latch only opens; closing is by hand. A press goes out
+  /// whatever the boot reads: HHMIS can bind with a stale open (2026-12-01,
+  /// after a restart on an asleep bus), and a latch that is already open
+  /// does nothing with the command.
   @override
-  void toggleTrunk() {
-    if (!state.trunkStateKnown || state.trunkOpen) return;
-    openTrunk();
-  }
+  void toggleTrunk() => openTrunk();
 
   // The stock PARTY_MODE_*_INDICATOR_ON/OFF commands (35-38)
   // keep the lamp steady - "they won't blink, they just stay on" - and

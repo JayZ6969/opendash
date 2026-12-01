@@ -59,7 +59,9 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'new-themes' => theme == 'apex' ? null : ['theme-list-top', 'theme-family-classic'],
       'theme-cards' || 'theme-trying' || 'entrance' => null,
       // 0.5.0-beta.4: the helper's lines lead to nothing on OpenDash's own screens.
-      'helper' || 'recovery' || 'updating' || 'landscape' => null,
+      'helper' || 'recovery' || 'updating' || 'landscape' || 'boot-key' => null,
+      'appearance' => ['appearance'],
+      'storage' => ['diag-storage'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 

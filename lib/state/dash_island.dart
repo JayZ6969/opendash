@@ -690,7 +690,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
-      'trunk': live && !moving && v.trunkStateKnown && !v.trunkOpen,
+      'trunk': live && !moving && !(v.trunkOpen && v.trunkStateKnown),
       'highBeam': live && v.highBeam,
       'trunkOpen': live && v.trunkOpen && v.trunkStateKnown,
       // Never lit now: a warning is shown in words while it holds.
@@ -700,7 +700,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'controls': [
         {'id': 'hazard', 'label': 'Hazard', 'on': v.hazard, 'enabled': true},
         {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
-        if (!moving) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': v.trunkStateKnown && !v.trunkOpen},
+        if (!moving) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
       ],
       // Android's Back for the app in front: the head unit has no button
       // for it. Stopped only, as the apps are. Shown whether or not
