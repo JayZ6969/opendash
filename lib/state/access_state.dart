@@ -8,6 +8,7 @@ import '../services/platform_provider.dart';
 import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 import '../services/recovery_service.dart';
+import '../services/trusted_clock.dart';
 import 'apps_state.dart';
 import 'helper_status.dart';
 import 'prompt_surface.dart';
@@ -113,6 +114,7 @@ class AccessNotifier extends Notifier<AccessView> {
   /// set-up prompt. They used to stay unanswered, which hid it.
   static bool debugAskAfterUnlock = true;
 
+  bool _welcomeAsked = false;
   bool _homeAsked = false;
   bool _backAsked = false;
   bool _helperAsked = false;
@@ -140,8 +142,23 @@ class AccessNotifier extends Notifier<AccessView> {
       if (locked) _close('locked');
     });
     // Back from one of Android's pages: what was granted there counts.
+    // Back on our own screen with nothing up: what waited for it is asked.
     ref.listen(ownScreenVisibleProvider, (_, shown) {
-      if (shown && state.request != null) refresh().then((_) => _finishIfDone());
+      if (!shown) return;
+      state.request != null ? refresh().then((_) => _finishIfDone()) : _afterUnlock();
+    });
+    // Kotlin reports the helper after the first frame, after an update too:
+    // it is offered then, not at the next unlock.
+    ref.listen(helperStatusProvider, (_, _) {
+      Future.microtask(() async {
+        await refresh();
+        if (!ref.mounted) return;
+        if (state.request == null) {
+          _afterUnlock();
+        } else if (!state.busy) {
+          _finishIfDone();
+        }
+      });
     });
     // Asked once the prompt ahead of it (the terms) is answered.
     ref.listen(promptHeldProvider(DashPrompt.access), (_, held) {
@@ -179,7 +196,16 @@ class AccessNotifier extends Notifier<AccessView> {
     if (ref.read(helperStatusProvider).carried) next[Access.back] = true;
     state = state.copyWith(granted: next);
     if (next[Access.back] == true && !ref.read(helperStatusProvider).carried) _setBackWanted(true);
-    if (next[Access.helper] == true && ref.read(helperStatusProvider).carried) PrefsService.setBool(PrefsKeys.helperWanted, true);
+    if (next[Access.helper] == true && ref.read(helperStatusProvider).carried && !PrefsService.getBool(PrefsKeys.helperWanted, false)) {
+      PrefsService.setBool(PrefsKeys.helperWanted, true);
+      _clearHelperDeclined();
+    }
+  }
+
+  static void _clearHelperDeclined() {
+    for (final k in [PrefsKeys.helperDeclinedVersion, PrefsKeys.helperDeclinedAt, PrefsKeys.helperRefused]) {
+      PrefsService.remove(k);
+    }
   }
 
   static String _declinedKey(Access a) => '${PrefsKeys.accessDeclined}.${a.name}';
@@ -260,6 +286,7 @@ class AccessNotifier extends Notifier<AccessView> {
       'required': [for (final a in required) a.name],
     });
     _skipped = {};
+    if (accesses.contains(Access.helper)) _helperAsked = true;
     state = state.copyWith(
       request: () => AccessRequest(
         title: title,
@@ -281,7 +308,10 @@ class AccessNotifier extends Notifier<AccessView> {
 
   /// Once after an install, and after that whenever OpenDash finds it is
   /// no longer the home app (someone may have chosen the stock dashboard on
-  /// purpose, so it asks; "Not now" holds until the next start).
+  /// purpose, so it asks; "Not now" holds until the next start). Then the
+  /// helper, whenever [_helperHeld] allows. Run at start, at every unlock or
+  /// stop, back on our own screen, when the helper reports, and after each
+  /// of these is answered, so one does not wait behind another for a day.
   void _afterUnlock() {
     final v = ref.read(vehicleProvider);
     if (!debugAskAfterUnlock) return;
@@ -290,7 +320,8 @@ class AccessNotifier extends Notifier<AccessView> {
     if (ref.read(ridingLockoutProvider) || !ref.read(ownScreenVisibleProvider)) return;
     // Waits for the terms; asked when they are answered (see build).
     if (ref.read(promptHeldProvider(DashPrompt.access))) return;
-    if (!PrefsService.getBool(PrefsKeys.accessWelcomed, false)) {
+    if (!_welcomeAsked && !PrefsService.getBool(PrefsKeys.accessWelcomed, false)) {
+      _welcomeAsked = true;
       PrefsService.setBool(PrefsKeys.accessWelcomed, true);
       _homeAsked = true;
       ask(title: 'Set up OpenDash', accesses: Access.values, all: true);
@@ -302,26 +333,129 @@ class AccessNotifier extends Notifier<AccessView> {
       // back. "Not now" holds until the next start, as for the home app.
       _backAsked = true;
       ask(title: "The island's Back button went off", accesses: const [Access.back], all: true, scope: backOffScope);
-    } else if (!_helperAsked && state.granted[Access.helper] == false && ref.read(helperStatusProvider).carried) {
-      // Offered once to a rider who set OpenDash up before the helper
-      // existed; after that only when it was on and went off (a force-stop,
-      // or an update of it that needs installing). "Not now" holds until
-      // the next start.
-      final offered = PrefsService.getBool(PrefsKeys.helperOffered, false);
-      if (offered && !PrefsService.getBool(PrefsKeys.helperWanted, false)) return;
-      _helperAsked = true;
-      PrefsService.setBool(PrefsKeys.helperOffered, true);
-      final status = ref.read(helperStatusProvider);
-      ask(
-        title: status.installed < 0
-            ? 'Add Dashboard and Back over every app'
-            : status.needsInstall
-                ? 'Update OpenDash Helper'
-                : 'Dashboard and Back over apps went off',
-        accesses: const [Access.helper],
-        all: true,
-      );
+    } else if (!_helperAsked && _helperHeld() == null) {
+      _offerHelper();
     }
+  }
+
+  static const helperScope = 'helper';
+
+  /// How long "Not now" to the helper's own prompt holds for the helper this
+  /// build carries. The second "Not now" to the same one, or switching it
+  /// off and Continue, holds until a newer helper comes with an update.
+  /// Settings → Updates has it all along.
+  static const helperNotNowHolds = Duration(days: 7);
+
+  /// Why the helper is not offered by itself now; null when it may be. It
+  /// is offered after every start while it was on and went off, and when
+  /// the build carries a newer helper than the one turned down.
+  String? _helperHeld() {
+    final s = ref.read(helperStatusProvider);
+    if (!s.carried || state.granted[Access.helper] != false) return 'ready';
+    if (PrefsService.getBool(PrefsKeys.helperWanted, false)) return null;
+    if (PrefsService.getInt(PrefsKeys.helperDeclinedVersion, -1) < s.bundled) return null;
+    if (PrefsService.getBool(PrefsKeys.helperRefused, false)) return 'refused';
+    // Nothing is decided by a clock that cannot be right; a "Not now" said
+    // under one starts its days once the clock is set.
+    if (!TrustedClock.trusted) return 'not-now';
+    final now = TrustedClock.now().millisecondsSinceEpoch;
+    final at = PrefsService.getInt(PrefsKeys.helperDeclinedAt, 0);
+    if (at <= 0) {
+      PrefsService.setInt(PrefsKeys.helperDeclinedAt, now);
+      return 'not-now';
+    }
+    return now - at < helperNotNowHolds.inMilliseconds ? 'not-now' : null;
+  }
+
+  Future<void> _offerHelper() async {
+    _helperAsked = true;
+    final status = ref.read(helperStatusProvider);
+    final declined = PrefsService.getInt(PrefsKeys.helperDeclinedVersion, -1);
+    logEvent('access', 'helper_offer', {
+      'installed': status.installed,
+      'bundled': status.bundled,
+      'why': PrefsService.getBool(PrefsKeys.helperWanted, false)
+          ? 'went-off'
+          : declined < 0
+              ? 'first'
+              : declined < status.bundled
+                  ? 'newer'
+                  : 'days',
+    });
+    await ask(
+      title: status.installed < 0
+          ? 'Add Dashboard and Back over every app'
+          : status.needsInstall
+              ? 'Update OpenDash Helper'
+              : 'Dashboard and Back over apps went off',
+      accesses: const [Access.helper],
+      all: true,
+      scope: helperScope,
+    );
+    // Not put up (held behind another prompt, locked or moving in the
+    // meantime): offered at the next moment that allows it.
+    if (ref.mounted && !(state.request?.accesses.contains(Access.helper) ?? false)) _helperAsked = false;
+  }
+
+  /// Left off in a prompt OpenDash put up by itself (its own, the set-up or
+  /// the review), with "Not now" or switched off and Continue: not offered
+  /// by itself again for the helper this build carries, for
+  /// [helperNotNowHolds], or until a newer one comes the second time or
+  /// when it was switched off.
+  void _helperTurnedDown({required bool switchedOff}) {
+    final s = ref.read(helperStatusProvider);
+    if (!s.carried || state.has(Access.helper)) return;
+    final again = PrefsService.getInt(PrefsKeys.helperDeclinedVersion, -1) == s.bundled;
+    final refused = switchedOff || again;
+    PrefsService.setInt(PrefsKeys.helperDeclinedVersion, s.bundled);
+    PrefsService.setInt(PrefsKeys.helperDeclinedAt, TrustedClock.trusted ? TrustedClock.now().millisecondsSinceEpoch : 0);
+    refused ? PrefsService.setBool(PrefsKeys.helperRefused, true) : PrefsService.remove(PrefsKeys.helperRefused);
+    PrefsService.remove(PrefsKeys.helperWanted);
+    logEvent('access', 'helper_declined', {
+      'bundled': s.bundled,
+      'installed': s.installed,
+      'until': refused ? 'newer' : 'days',
+    });
+  }
+
+  bool _helperBusy = false;
+
+  /// Settings → Updates: installs or updates the helper (Android asks the
+  /// rider to confirm) and switches its service on, as Continue does in its
+  /// prompt; when the command service does not switch it on, Android's own
+  /// page opens. False when it cannot be done now (locked or moving).
+  Future<bool> setUpHelper() async {
+    final status = ref.read(helperStatusProvider);
+    if (_helperBusy || !status.carried || ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return false;
+    _helperBusy = true;
+    try {
+      _clearHelperDeclined();
+      logEvent('access', 'helper_settings', {'installed': status.installed, 'bundled': status.bundled, 'a11y': status.a11y});
+      final sent = await _switchOn(Access.helper);
+      if (!ref.mounted) return false;
+      await refresh();
+      if (!ref.mounted) return false;
+      if (!sent && !state.has(Access.helper)) await openPage(Access.helper);
+      return true;
+    } finally {
+      _helperBusy = false;
+    }
+  }
+
+  /// One access through the command service. The helper is an app of its
+  /// own: installed first when it is missing or older (Android asks the
+  /// rider to confirm); its service may be switched on before Android has
+  /// it, and starts once it is there.
+  Future<bool> _switchOn(Access a) async {
+    final p = _platform;
+    if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
+      final handed = await p.installHelper();
+      logEvent('access', 'helper_install', {'handed': handed});
+      if (!ref.mounted) return false;
+    }
+    final ok = p is MockPlatformService ? p.grant(a.name) : await recoveryService.grantAccess(a.name);
+    logEvent('access', 'grant', {'access': a.name, 'sent': ok});
+    return ok;
   }
 
   /// "Continue": each access of the request that is off, and that the rider
@@ -334,22 +468,13 @@ class AccessNotifier extends Notifier<AccessView> {
     _skipped = {for (final a in skip) if (!request.required.contains(a)) a};
     // Switched off where it was asked back: the rider does not want it.
     if (request.scope == backOffScope && _skipped.contains(Access.back)) _setBackWanted(false);
+    if (request.then == null && _skipped.contains(Access.helper)) _helperTurnedDown(switchedOff: true);
     state = state.copyWith(busy: true);
-    final p = _platform;
     final asked = <Access>{};
     for (final a in request.accesses) {
       if (state.has(a) || _skipped.contains(a)) continue;
       asked.add(a);
-      // The helper is an app of its own: installed (Android asks the rider
-      // to confirm) before its service is switched on. The service may be
-      // switched on first; Android starts it once the app is there.
-      if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
-        final handed = await p.installHelper();
-        logEvent('access', 'helper_install', {'handed': handed});
-        if (!ref.mounted) return;
-      }
-      final ok = p is MockPlatformService ? p.grant(a.name) : await recoveryService.grantAccess(a.name);
-      logEvent('access', 'grant', {'access': a.name, 'sent': ok});
+      await _switchOn(a);
       if (!ref.mounted) return;
     }
     await refresh();
@@ -396,6 +521,7 @@ class AccessNotifier extends Notifier<AccessView> {
       // Nothing waited on it (the set-up or a review): say it went through.
       if (request.then == null) {
         ref.read(toastProvider.notifier).show(_skipped.isEmpty ? 'OpenDash has what it needs from Android' : 'Saved');
+        _next();
       }
       request.then?.call();
     }
@@ -411,7 +537,9 @@ class AccessNotifier extends Notifier<AccessView> {
       _later.addAll([for (final a in request.accesses) if (!state.has(a)) (request.scope, a)]);
     }
     logEvent('access', 'done', {'title': request.title, 'ok': ok, 'off': [for (final a in request.accesses) if (!state.has(a)) a.name]});
+    if (request.then == null && request.accesses.contains(Access.helper)) _helperTurnedDown(switchedOff: false);
     state = state.copyWith(request: () => null, failed: {});
+    if (request.then == null) _next();
     if (ok) {
       request.then?.call();
     } else {
@@ -420,9 +548,17 @@ class AccessNotifier extends Notifier<AccessView> {
     }
   }
 
+  /// A prompt OpenDash put up by itself was answered: the next one that
+  /// waited this start (the helper after the home app) comes up now.
+  void _next() => Future.microtask(() {
+        if (ref.mounted) _afterUnlock();
+      });
+
   void _close(String reason) {
     if (state.request == null) return;
     logEvent('access', 'closed', {'reason': reason});
+    // Not an answer: offered again at the next moment that allows it.
+    if (state.request!.accesses.contains(Access.helper)) _helperAsked = false;
     state = state.copyWith(request: () => null, busy: false);
   }
 }
