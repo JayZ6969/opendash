@@ -9,6 +9,7 @@ import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 import '../services/recovery_service.dart';
 import 'apps_state.dart';
+import 'helper_status.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'toast_state.dart';
@@ -30,6 +31,10 @@ enum Access {
   hotspot(
     'Hotspot switch',
     "Lets the hotspot icon switch the scooter's hotspot on and off. Android lists it as Modify system settings.",
+  ),
+  helper(
+    'Dashboard and Back over every app',
+    'Reopens the dashboard if it stops. A small app that comes with OpenDash, under Accessibility.',
   );
 
   const Access(this.label, this.why);
@@ -109,6 +114,7 @@ class AccessNotifier extends Notifier<AccessView> {
 
   bool _homeAsked = false;
   bool _backAsked = false;
+  bool _helperAsked = false;
   bool? _backWanted;
   static const backOffScope = 'back-off';
 
@@ -156,13 +162,19 @@ class AccessNotifier extends Notifier<AccessView> {
       (Access.home, p.isDefaultHome),
       (Access.back, p.hasIslandBack),
       (Access.hotspot, p.canWriteSettings),
+      (Access.helper, () => ref.read(helperStatusProvider).ready),
     ]) {
       try {
         next[a] = read();
       } catch (_) {}
     }
+    // A build that carries the helper does not need the island's own Back
+    // service: the helper's Back is that button. One accessibility service
+    // for the rider to switch on, not two.
+    if (ref.read(helperStatusProvider).carried) next[Access.back] = true;
     state = state.copyWith(granted: next);
-    if (next[Access.back] == true) _setBackWanted(true);
+    if (next[Access.back] == true && !ref.read(helperStatusProvider).carried) _setBackWanted(true);
+    if (next[Access.helper] == true && ref.read(helperStatusProvider).carried) PrefsService.setBool(PrefsKeys.helperWanted, true);
   }
 
   static String _declinedKey(Access a) => '${PrefsKeys.accessDeclined}.${a.name}';
@@ -207,6 +219,14 @@ class AccessNotifier extends Notifier<AccessView> {
   }) async {
     await refresh();
     if (!ref.mounted) return;
+    // With the helper carried, the island's own Back service is not asked
+    // for, nor listed: the helper's Back is the one. Without it (a build that
+    // carries none), the helper is not listed either.
+    final carried = ref.read(helperStatusProvider).carried;
+    accesses = [
+      for (final a in accesses)
+        if (a != (carried ? Access.back : Access.helper)) a,
+    ];
     final who = scope ?? title;
     final open = [
       for (final a in accesses)
@@ -269,6 +289,25 @@ class AccessNotifier extends Notifier<AccessView> {
       // back. "Not now" holds until the next start, as for the home app.
       _backAsked = true;
       ask(title: "The island's Back button went off", accesses: const [Access.back], all: true, scope: backOffScope);
+    } else if (!_helperAsked && state.granted[Access.helper] == false && ref.read(helperStatusProvider).carried) {
+      // Offered once to a rider who set OpenDash up before the helper
+      // existed; after that only when it was on and went off (a force-stop,
+      // or an update of it that needs installing). "Not now" holds until
+      // the next start.
+      final offered = PrefsService.getBool(PrefsKeys.helperOffered, false);
+      if (offered && !PrefsService.getBool(PrefsKeys.helperWanted, false)) return;
+      _helperAsked = true;
+      PrefsService.setBool(PrefsKeys.helperOffered, true);
+      final status = ref.read(helperStatusProvider);
+      ask(
+        title: status.installed < 0
+            ? 'Add Dashboard and Back over every app'
+            : status.needsInstall
+                ? 'Update OpenDash Helper'
+                : 'Dashboard and Back over apps went off',
+        accesses: const [Access.helper],
+        all: true,
+      );
     }
   }
 
@@ -288,6 +327,14 @@ class AccessNotifier extends Notifier<AccessView> {
     for (final a in request.accesses) {
       if (state.has(a) || _skipped.contains(a)) continue;
       asked.add(a);
+      // The helper is an app of its own: installed (Android asks the rider
+      // to confirm) before its service is switched on. The service may be
+      // switched on first; Android starts it once the app is there.
+      if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
+        final handed = await p.installHelper();
+        logEvent('access', 'helper_install', {'handed': handed});
+        if (!ref.mounted) return;
+      }
       final ok = p is MockPlatformService ? p.grant(a.name) : await recoveryService.grantAccess(a.name);
       logEvent('access', 'grant', {'access': a.name, 'sent': ok});
       if (!ref.mounted) return;
@@ -314,6 +361,7 @@ class AccessNotifier extends Notifier<AccessView> {
       Access.home => p.openHomeSettings,
       Access.back => p.openAccessibilitySettings,
       Access.hotspot => p.openWriteSettings,
+      Access.helper => ref.read(helperStatusProvider).needsInstall ? p.installHelper : p.openAccessibilitySettings,
     };
     logEvent('access', 'page', {'access': a.name});
     final ok = await ref.read(appManagerProvider.notifier).openAccessPage(a.name, a.label, open);

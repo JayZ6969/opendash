@@ -23,6 +23,11 @@ abstract final class PrefsKeys {
   /// when its app is force-stopped (the companion app does that), so it is
   /// asked about again at start while this holds.
   static const islandBackWanted = 'island.backWanted';
+
+  /// OpenDash Helper was offered once (riders who had set OpenDash up before
+  /// it existed), and was on once: asked again at start when it goes off.
+  static const helperOffered = 'helper.offered';
+  static const helperWanted = 'helper.wanted';
   static const brightness = 'brightness';
 
   /// Auto brightness: the rider's usual level by day and by night.

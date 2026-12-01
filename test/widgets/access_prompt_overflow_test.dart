@@ -41,7 +41,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('access-allow')));
     await tester.pump();
     await tester.pump();
-    expect(c.read(accessProvider).failed, hasLength(Access.values.length));
+    // A build carries the helper or the island's own Back, never both.
+    expect(c.read(accessProvider).failed, hasLength(Access.values.length - 1));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('access-done')).hitTestable(), findsOneWidget, reason: 'the buttons stay on screen');
     await tester.scrollUntilVisible(find.byKey(const ValueKey('access-open-back')), 100);

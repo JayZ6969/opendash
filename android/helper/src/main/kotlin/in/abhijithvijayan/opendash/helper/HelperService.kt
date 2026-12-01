@@ -1,0 +1,554 @@
+package `in`.abhijithvijayan.opendash.helper
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Point
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import `in`.abhijithvijayan.opendash.helper.Rules.Body
+import `in`.abhijithvijayan.opendash.helper.Rules.Button
+import `in`.abhijithvijayan.opendash.helper.Rules.Cause
+import `in`.abhijithvijayan.opendash.helper.Rules.Shown
+
+/// The helper's eyes and hands. It sees which app is in front (never what
+/// is in it), draws the object at the top centre as accessibility windows
+/// (which Android does not hide over its own settings pages and dialogs, as
+/// it does OpenDash's island), keeps the screen landscape, and presses Back
+/// and Home. What it shows is [Rules]'s; this class only applies it.
+class HelperService : AccessibilityService() {
+    private companion object {
+        /// An app in front that Android has not named yet.
+        const val UNKNOWN = "?"
+    }
+
+    private lateinit var wm: WindowManager
+    private val main get() = Hub.main
+
+    private var front: String? = null
+    private var fullScreen = false
+    private var lastTouch = SystemClock.elapsedRealtime()
+    private var cardClosed = false
+    private var installed = true
+    private var home = true
+
+    private var lock: View? = null
+    private var lockAt = 0L
+    private var row: View? = null
+    private var card: View? = null
+    private var tab: View? = null
+
+    /// What is on screen now, to redraw only on a change.
+    private var drawn: Any? = null
+    private var ignored: Set<String> = emptySet()
+
+    private val tick = object : Runnable {
+        override fun run() {
+            update()
+            main.postDelayed(this, 1000)
+        }
+    }
+
+    /// Any updater (the companion, OpenDash's own, `adb install -r`)
+    /// replaces OpenDash's package: removed with EXTRA_REPLACING, then added.
+    private val packages = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.data?.schemeSpecificPart == HelperContract.OPENDASH) {
+                val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                when (intent.action) {
+                    Intent.ACTION_PACKAGE_REMOVED -> if (replacing && Updates.state() == Rules.Update.NONE) Updates.start()
+                    Intent.ACTION_PACKAGE_ADDED -> if (!Hub.linked) Updates.installed()
+                }
+            }
+            update()
+        }
+    }
+
+    override fun onServiceConnected() {
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        Recovery.init(this)
+        ignored = buildSet {
+            add("com.android.systemui")
+            add(HelperContract.HELPER)
+            // The keyboard is a window of its own, not the app in front.
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).inputMethodList.forEach { add(it.packageName) }
+        }
+        registerReceiver(packages, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        })
+        Hub.onChange = { update() }
+        Hub.accessibilityOn = true
+        main.post(tick)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        stop()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        stop()
+        super.onDestroy()
+    }
+
+    private fun stop() {
+        main.removeCallbacks(tick)
+        Hub.onChange = null
+        Hub.accessibilityOn = false
+        try {
+            unregisterReceiver(packages)
+        } catch (_: Exception) {
+        }
+        clear()
+        setLock(false)
+    }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        e ?: return
+        when (e.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val pkg = e.packageName?.toString() ?: return
+                // "android" is the system's own dialogs ("keeps stopping"):
+                // the app under them is still the one in front.
+                if (pkg in ignored || pkg == "android") return
+                if (pkg != front) {
+                    front = pkg
+                    lastTouch = SystemClock.elapsedRealtime()
+                }
+                fullScreen = readFullScreen()
+                update()
+            }
+        }
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Sizes follow the display; redraw everything.
+        drawn = null
+        update()
+    }
+
+    /// The status bar is gone: the app in front is in full screen (a video).
+    /// Read from the insets of the helper's own corner window (the landscape
+    /// lock, up whenever another app is in front): the window list that would
+    /// say it is not given to a service that reads no window content.
+    private var statusBarShown = true
+
+    private fun readFullScreen(): Boolean = lock != null && !statusBarShown
+
+    /// `currentWindowMetrics` is Android 11; Gen 1 is Android 10.
+    @Suppress("DEPRECATION")
+    private fun screenSize(): Pair<Int, Int> {
+        val p = Point()
+        wm.defaultDisplay.getRealSize(p)
+        return p.x to p.y
+    }
+
+    private fun portrait() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    private var knowsHelper = true
+
+    private fun refreshPackages() {
+        val info = try {
+            packageManager.getPackageInfo(HelperContract.OPENDASH, PackageManager.GET_PERMISSIONS)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+        installed = info != null
+        knowsHelper = info == null || info.requestedPermissions?.contains(HelperContract.PERMISSION) == true
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        home = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == HelperContract.OPENDASH
+    }
+
+    private fun inputs(): Rules.Inputs {
+        val now = SystemClock.elapsedRealtime()
+        val s = Hub.state
+        // A dashboard that hangs keeps its link but stops talking: gone, from
+        // the moment it fell silent past the limit.
+        val hung = Hub.hung(now)
+        val linked = Hub.linked && !hung
+        val goneMs = if (hung) now - Hub.lastHeard - HelperContract.HUNG_MS else now - Hub.goneAt
+        if (linked) cardClosed = false else refreshPackages()
+        Recovery.check(linked)
+        val moving = s.getBoolean(HelperContract.K_MOVING, false)
+        val lastMoving = s.getLong(HelperContract.K_LAST_MOVING, 0L)
+        // Android names the app in front only when it changes, and the helper
+        // reads no window content, so after a (re)start it may not know. Then
+        // OpenDash's own word decides, and anything else is "another app".
+        val said = linked && s.containsKey(HelperContract.K_OWN_FRONT)
+        val ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false)
+        val known = when {
+            said && ownFront -> HelperContract.OPENDASH
+            said && front == HelperContract.OPENDASH -> UNKNOWN
+            else -> front ?: UNKNOWN
+        }
+        return Rules.Inputs(
+            front = known,
+            keyguard = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked,
+            fullScreen = fullScreen,
+            idleMs = now - lastTouch,
+            portrait = portrait(),
+            lockSettled = lock != null && now - lockAt > 1000,
+            linked = linked,
+            goneMs = goneMs,
+            installed = installed,
+            home = home,
+            failedOpens = Recovery.failedOpens,
+            cardClosed = cardClosed,
+            update = Updates.state(now),
+            openDashKnowsHelper = knowsHelper,
+            locked = s.getBoolean(HelperContract.K_LOCKED, false),
+            moving = moving,
+            ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false),
+            islandShowing = s.getBoolean(HelperContract.K_ISLAND, false),
+            attention = s.getBoolean(HelperContract.K_ATTENTION, false),
+            sinceMovingMs = if (moving) 0 else if (lastMoving == 0L) Long.MAX_VALUE else now - lastMoving,
+            projection = s.getStringArray(HelperContract.K_PROJECTION)?.toSet() ?: emptySet(),
+            stockChosen = s.getBoolean(HelperContract.K_STOCK_CHOSEN, false),
+        )
+    }
+
+    private fun update() {
+        if (!::wm.isInitialized) return
+        when (Updates.step(Hub.linked)) {
+            // Installed and nobody has started it: once, unless the rider went
+            // to the stock dashboard meanwhile.
+            Updates.Step.LAUNCH -> if (front != HelperContract.STOCK) launchDashboard()
+            Updates.Step.GIVE_UP -> Hub.restartGrace(SystemClock.elapsedRealtime() - Rules.RESTART_GRACE_MS)
+            Updates.Step.NONE -> {}
+        }
+        val out = Rules.decide(inputs())
+        setLock(out.landscapeLock)
+        val shown = out.shown
+        when (shown) {
+            is Shown.Card -> Recovery.shown(shown.cause)
+            is Shown.Row -> shown.cause?.let { Recovery.shown(it) }
+            else -> {}
+        }
+        // The row under the island moves with it.
+        val s = Hub.state
+        val key = listOf(
+            shown,
+            if (shown is Shown.Row && shown.underIsland) listOf(s.getInt(HelperContract.K_ISLAND_X), s.getInt(HelperContract.K_ISLAND_Y), s.getInt(HelperContract.K_ISLAND_W), s.getInt(HelperContract.K_ISLAND_H)) else null,
+            s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE),
+        )
+        if (key == drawn) return
+        drawn = key
+        clear()
+        when (shown) {
+            is Shown.Nothing -> {}
+            is Shown.Card -> card = add(cardView(shown), full = true)
+            is Shown.Row -> if (shown.tucked) tab = add(tabView(), tab = true) else row = add(rowView(shown), place = shown)
+        }
+    }
+
+    private fun look(): Look {
+        val (w, h) = screenSize()
+        return Look(this, maxOf(w, h) / 1280f, Hub.state)
+    }
+
+    // --- Windows -----------------------------------------------------------
+
+    private fun params(w: Int, h: Int, touchable: Boolean = true) = WindowManager.LayoutParams(
+        w, h,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or (if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE),
+        PixelFormat.TRANSLUCENT,
+    )
+
+    private fun add(view: View, full: Boolean = false, tab: Boolean = false, place: Shown.Row? = null): View? {
+        val l = look()
+        val p = when {
+            full -> params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT).apply {
+                flags = flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
+            }
+            tab -> params(l.px(160f), l.px(88f)).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            }
+            else -> {
+                val s = Hub.state
+                if (place?.underIsland == true && s.getInt(HelperContract.K_ISLAND_W) > 0) {
+                    params(s.getInt(HelperContract.K_ISLAND_W), WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                        gravity = Gravity.TOP or Gravity.START
+                        x = s.getInt(HelperContract.K_ISLAND_X)
+                        y = s.getInt(HelperContract.K_ISLAND_Y) + s.getInt(HelperContract.K_ISLAND_H) + l.px(2f)
+                    }
+                } else {
+                    params(l.px(460f), WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                        y = l.px(12f)
+                    }
+                }
+            }
+        }
+        return try {
+            wm.addView(view, p)
+            view
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun clear() {
+        for (v in listOf(row, card, tab)) {
+            if (v == null) continue
+            try {
+                wm.removeView(v)
+            } catch (_: Exception) {
+            }
+        }
+        row = null
+        card = null
+        tab = null
+    }
+
+    /// A 1x1 window that asks for landscape: the window manager takes the
+    /// orientation of windows above the apps first, so an app that asks for
+    /// portrait (NewPipe leaving full screen) stays landscape.
+    private fun setLock(on: Boolean, again: Boolean = false) {
+        if (!on || again) {
+            lock?.let {
+                try {
+                    wm.removeView(it)
+                } catch (_: Exception) {
+                }
+            }
+            lock = null
+            if (!on) return
+        }
+        if (lock != null) return
+        val v = View(this)
+        v.setOnApplyWindowInsetsListener { _, insets ->
+            @Suppress("DEPRECATION")
+            val shown = insets.systemWindowInsetTop > 0
+            if (shown != statusBarShown) {
+                statusBarShown = shown
+                fullScreen = readFullScreen()
+                // Into full screen: the row has its five seconds from now.
+                touched()
+                main.post { update() }
+            }
+            insets
+        }
+        val p = params(1, 1, touchable = false).apply {
+            screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            gravity = Gravity.TOP or Gravity.START
+            // Asks for the system bars' insets, which say whether the status
+            // bar is up (readFullScreen).
+            @Suppress("DEPRECATION")
+            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
+        }
+        try {
+            wm.addView(v, p)
+            lock = v
+            lockAt = SystemClock.elapsedRealtime()
+        } catch (_: Exception) {
+        }
+    }
+
+    // --- Views -------------------------------------------------------------
+
+    private fun touched() {
+        lastTouch = SystemClock.elapsedRealtime()
+    }
+
+    private fun rowView(shown: Shown.Row): View {
+        val l = look()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = l.rounded(l.glass, 36f, l.hair)
+            clipToOutline = true
+            elevation = l.pxf(12f)
+        }
+        when (shown.body) {
+            Body.NONE -> {}
+            Body.RESTARTING -> box.addView(bodyLine(l, Glyph.Kind.SPINNER, "Restarting the dashboard…"))
+            Body.UPDATING -> box.addView(bodyLine(l, Glyph.Kind.SPINNER, "Updating the dashboard…"))
+            Body.STOPPED -> box.addView(bodyLine(l, null, title(shown.cause ?: Cause.STOPPED)))
+        }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(l.px(10f), l.px(0f), l.px(10f), l.px(0f))
+            if (shown.body != Body.NONE) background = l.rounded(l.band, 0f)
+        }
+        shown.buttons.forEachIndexed { i, b ->
+            val primary = i == 0
+            val v = buttonFor(l, b, primary)
+            buttons.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (primary && shown.body == Body.NONE) 1.35f else 1f).apply {
+                if (i > 0) marginStart = l.px(8f)
+            })
+        }
+        box.addView(buttons)
+        return box
+    }
+
+    private fun bodyLine(l: Look, glyph: Glyph.Kind?, words: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = l.px(72f)
+        setPadding(l.px(24f), 0, l.px(24f), 0)
+        if (glyph != null) addView(Glyph(context, glyph, l.ink), LinearLayout.LayoutParams(l.px(30f), l.px(26f)).apply { marginEnd = l.px(14f) })
+        addView(l.text(22f, l.ink).apply { text = words })
+    }
+
+    private fun buttonFor(l: Look, b: Button, primary: Boolean): View = when (b) {
+        Button.DASHBOARD -> l.button("Dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, 22f) { openDashboard("dashboard") }
+        Button.OPEN_DASHBOARD -> l.button("Open dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, 22f) { openDashboard("open") }
+        Button.BACK -> l.button("Back", Glyph.Kind.BACK, primary, 64f, 88f, 22f) {
+            touched()
+            Hub.tap("back")
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+        Button.ROTATE -> l.button("Rotate", Glyph.Kind.ROTATE, primary, 64f, 88f, 22f) {
+            touched()
+            Hub.tap("rotate")
+            setLock(true, again = true)
+            update()
+        }
+        Button.STOCK_DASHBOARD -> l.button("Stock dashboard", null, primary, 64f, 88f, 22f) { openStock() }
+    }
+
+    private fun tabView(): View {
+        val l = look()
+        return FrameLayout(this).apply {
+            addView(View(context).apply { background = l.rounded(Color.argb(217, 232, 234, 240), 8f) }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            contentDescription = "Show the dashboard controls"
+            isClickable = true
+            setOnClickListener {
+                touched()
+                update()
+            }
+        }
+    }
+
+    private fun cardView(shown: Shown.Card): View {
+        val l = look()
+        val ground = if (l.light) Color.rgb(244, 245, 247) else Color.rgb(7, 9, 12)
+        val muted = if (l.light) Color.rgb(74, 80, 90) else Color.rgb(180, 185, 194)
+        val root = FrameLayout(this).apply { setBackgroundColor(ground) }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val updating = shown.cause == Cause.UPDATING
+        col.addView(Glyph(this, if (updating) Glyph.Kind.SPINNER else Glyph.Kind.DIAL, l.ink), LinearLayout.LayoutParams(l.px(96f), l.px(72f)).apply { bottomMargin = l.px(28f) })
+        col.addView(l.text(48f, l.ink, weight = 700, width = 112).apply {
+            text = title(shown.cause)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(l.px(720f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(l.text(24f, muted, weight = 400).apply {
+            text = when (shown.cause) {
+                Cause.UPDATING -> "Keep the scooter switched on. The dashboard opens by itself when it's done."
+                Cause.UPDATE_FAILED -> "Open the dashboard you had, or use the stock dashboard to unlock and ride."
+                Cause.NOT_INSTALLED -> "Use the stock dashboard to unlock and ride."
+                else -> "Open it again, or use the stock dashboard to unlock and ride."
+            }
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(l.px(720f), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = l.px(20f) })
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val list = buildList {
+            if (shown.cause != Cause.NOT_INSTALLED && !updating) add(Button.OPEN_DASHBOARD)
+            add(Button.STOCK_DASHBOARD)
+            if (shown.stockFirst) reverse()
+        }
+        list.forEachIndexed { i, b ->
+            val label = if (b == Button.OPEN_DASHBOARD) "Open dashboard" else "Stock dashboard"
+            // While updating, the stock dashboard is an escape, not the answer.
+            val v = l.button(label, if (b == Button.OPEN_DASHBOARD) Glyph.Kind.DIAL else null, i == 0 && !updating, 112f, 112f, 28f) {
+                if (b == Button.OPEN_DASHBOARD) openDashboard("open") else openStock()
+            }
+            buttons.addView(v, LinearLayout.LayoutParams(0, l.px(112f), 1f).apply { if (i > 0) marginStart = l.px(16f) })
+        }
+        col.addView(buttons, LinearLayout.LayoutParams(l.px(720f), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = l.px(40f) })
+        root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        val close = FrameLayout(this).apply {
+            background = l.rounded(if (l.light) Color.argb(14, 0, 0, 0) else Color.argb(20, 232, 234, 240), 44f)
+            addView(Glyph(context, Glyph.Kind.CLOSE, muted), FrameLayout.LayoutParams(l.px(26f), l.px(20f), Gravity.CENTER))
+            contentDescription = "Close"
+            isClickable = true
+            setOnClickListener {
+                Recovery.chose("close")
+                cardClosed = true
+                update()
+            }
+        }
+        root.addView(close, FrameLayout.LayoutParams(l.px(88f), l.px(88f), Gravity.TOP or Gravity.END).apply {
+            topMargin = l.px(20f)
+            rightMargin = l.px(24f)
+        })
+        return root
+    }
+
+    private fun title(cause: Cause) = when (cause) {
+        Cause.UPDATING -> "Updating the dashboard"
+        Cause.UPDATE_FAILED -> "The update didn't finish"
+        Cause.NOT_INSTALLED -> "The dashboard isn't installed"
+        Cause.NOT_HOME -> "The dashboard isn't the home screen"
+        Cause.STOPPED -> if (Recovery.failedOpens >= Rules.FAILED_OPENS) "The dashboard keeps stopping" else "The dashboard stopped"
+    }
+
+    // --- Actions -----------------------------------------------------------
+
+    /// After an update: open the new OpenDash once, without counting it as a
+    /// rider's try.
+    private fun launchDashboard() {
+        try {
+            startActivity(Intent().setClassName(HelperContract.OPENDASH, HelperContract.OPENDASH_ACTIVITY).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ))
+        } catch (_: Exception) {
+        }
+    }
+
+    /// Straight to OpenDash's activity: Home alone would only bring its task
+    /// forward, with an installer or settings page it opened still on top.
+    /// Home follows if that did not put OpenDash in front.
+    private fun openDashboard(from: String) {
+        touched()
+        Hub.tap(from)
+        if (!Hub.linked || Hub.hung()) {
+            Recovery.chose(from)
+            Recovery.opened()
+        }
+        try {
+            startActivity(Intent().setClassName(HelperContract.OPENDASH, HelperContract.OPENDASH_ACTIVITY).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ))
+        } catch (_: Exception) {
+        }
+        main.postDelayed({ if (front != HelperContract.OPENDASH) performGlobalAction(GLOBAL_ACTION_HOME) }, 2000)
+    }
+
+    private fun openStock() {
+        touched()
+        Hub.tap("stock")
+        Recovery.chose("stock")
+        val intent = packageManager.getLaunchIntentForPackage(HelperContract.STOCK)
+            ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(HelperContract.STOCK)
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+        }
+    }
+}

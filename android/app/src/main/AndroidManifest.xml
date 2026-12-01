@@ -1,5 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- The link to OpenDash Helper (HelperBridge.kt). Declared in both apps,
+         so whichever is installed first defines it; only an app with the same
+         signing key may hold it. -->
+    <permission
+        android:name="in.abhijithvijayan.opendash.permission.HELPER"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="in.abhijithvijayan.opendash.permission.HELPER" />
     <!-- Which app is in front, for the island's way back (granted by the
          rider on Android's "Usage access" page; without it nothing changes). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
@@ -102,6 +109,8 @@
                 android:resource="@xml/island_back_service" />
         </service>
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
+        <!-- The bundled OpenDash Helper's install session (HelperBridge.kt). -->
+        <receiver android:name=".HelperInstallReceiver" android:exported="false" />
         <receiver android:name=".PackageReplacedReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
@@ -155,6 +164,8 @@
         <package android:name="org.localsend.localsend_app" />
         <package android:name="me.zhanghai.android.files" />
         <package android:name="com.termux" />
+        <!-- OpenDash Helper: bound by name, installed and checked (HelperBridge.kt). -->
+        <package android:name="in.abhijithvijayan.opendash.helper" />
         <!-- OTA Shield: its status service is bound by name (Android 11+). -->
         <package android:name="com.hxmst.otablocker" />
         <!-- Stock software whose versions the log records (scooter survey). -->

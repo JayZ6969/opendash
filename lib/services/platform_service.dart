@@ -108,6 +108,11 @@ abstract class PlatformService {
 
   /// Android's Back, for the app in front. False when the service is off.
   Future<bool> islandBack();
+
+  /// Hands the OpenDash Helper bundled in this build to Android's
+  /// installer, which asks the rider to confirm. False when there is none
+  /// to install or the installer refused it at once.
+  Future<bool> installHelper();
   Future<bool> bringToFront();
 
   /// Downloads an APK to the app's cache. For a GitHub releases page,

@@ -227,7 +227,7 @@ class _BodyState extends ConsumerState<_Body> {
                     ),
                     SettingsRailItem(
                       key: const ValueKey('app-${CatalogApp.stockDashboardId}'),
-                      label: 'Ola dashboard',
+                      label: 'Stock dashboard',
                       icon: Icons.speed_rounded,
                       active: false,
                       onTap: () => _launch(catalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId)),
@@ -452,7 +452,7 @@ class _BodyState extends ConsumerState<_Body> {
               child: ConfirmCard(
                 width: 520,
                 title: 'Open stock dashboard',
-                body: 'Launches the original Ola dashboard.\n\n'
+                body: 'Launches the original stock dashboard.\n\n'
                     'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
                     'Restarting the scooter (stock Settings → Reboot Scooter) also '
                     'brings OpenDash back, button or no button.',

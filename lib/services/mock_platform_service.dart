@@ -179,6 +179,14 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  int helperInstalls = 0;
+
+  @override
+  Future<bool> installHelper() async {
+    helperInstalls++;
+    return true;
+  }
+
   @override
   Future<bool> islandBack() async {
     if (!islandBackOn) return false;

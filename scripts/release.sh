@@ -134,6 +134,23 @@ if [[ -n "${RELEASE_CERT_SHA256:-}" && "$CERT" != "$RELEASE_CERT_SHA256" ]]; the
   exit 1
 fi
 
+# OpenDash Helper rides inside the APK (assets/helper/helper.apk) and links
+# to OpenDash by a signature permission: it must carry the same key, or the
+# link is refused on the scooter without a word.
+HELPER_TMP="$(mktemp -d)"
+if ! unzip -q -o "dist/$APK" assets/helper/helper.apk -d "$HELPER_TMP"; then
+  echo "Refusing: the APK carries no OpenDash Helper (assets/helper/helper.apk)."
+  rm -rf "$HELPER_TMP"; rm -f "dist/$APK"
+  exit 1
+fi
+HELPER_CERT="$("$APKSIGNER" verify --print-certs "$HELPER_TMP/assets/helper/helper.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)"
+rm -rf "$HELPER_TMP"
+if [[ "$HELPER_CERT" != "$CERT" ]]; then
+  echo "Refusing: the bundled OpenDash Helper is signed by $HELPER_CERT, OpenDash by $CERT."
+  rm -f "dist/$APK"
+  exit 1
+fi
+
 SHA256="$(shasum -a 256 "dist/$APK" | cut -d' ' -f1)"
 cat > dist/opendash-release.json <<JSON
 { "version": "$VERSION", "build": $BUILD, "apk": "$APK",

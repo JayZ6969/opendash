@@ -53,6 +53,9 @@ android {
         buildConfig = true
     }
 
+    // What OpenDash and OpenDash Helper say to each other (HelperBridge.kt).
+    sourceSets["main"].java.srcDir("../helper-contract")
+
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
@@ -80,6 +83,29 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// OpenDash Helper (android/helper) travels inside OpenDash: the companion
+// installs it from here, and OpenDash offers it when the installed one is
+// older (HelperBridge.kt). The helper is built like OpenDash (debug with
+// debug, else release), so both are signed alike and can link.
+val helperAssets: File = layout.buildDirectory.dir("generated/helperAssets").get().asFile
+android.sourceSets["main"].assets.srcDir(helperAssets)
+for (variant in listOf("Debug", "Profile", "Release")) {
+    val helperVariant = if (variant == "Debug") "debug" else "release"
+    val bundle = tasks.register<Copy>("bundleHelper$variant") {
+        dependsOn(":helper:assemble${helperVariant.replaceFirstChar { it.uppercase() }}")
+        from(project(":helper").layout.buildDirectory.dir("outputs/apk/$helperVariant")) {
+            include("*.apk")
+            rename { "helper.apk" }
+        }
+        into(File(helperAssets, "helper"))
+    }
+    // Every task of this variant that reads the assets waits for the copy
+    // (merging them, and lint's view of them in a release build).
+    tasks.configureEach {
+        if (name != bundle.name && name.contains(variant) && (name.contains("Assets", ignoreCase = true) || name.contains("lint", ignoreCase = true))) dependsOn(bundle)
+    }
 }
 
 dependencies {

@@ -159,6 +159,7 @@ class MainActivity : FlutterActivity() {
         media = MediaBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, channel::bluetoothWitness)
         bluetooth = BluetoothBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger, this)
         DashIsland.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        HelperBridge.attach(applicationContext)
         TouchWatch.attach(flutterEngine.dartExecutor.binaryMessenger)
         TouchWatch.start(applicationContext)
     }
@@ -184,6 +185,7 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         if (retired) return
         DashIsland.foreground(true)
+        HelperBridge.ensure()
         UiWatchdog.resumed(this)
         // The phone is paired from the stock dashboard, with this activity
         // stopped behind it.

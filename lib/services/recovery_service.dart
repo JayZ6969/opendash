@@ -97,6 +97,14 @@ class RecoveryService {
         'echo\${IFS}\$s|grep\${IFS}-q\${IFS}IslandBackService||'
         'settings\${IFS}put\${IFS}secure\${IFS}enabled_accessibility_services\${IFS}\$n;'
         'settings\${IFS}put\${IFS}secure\${IFS}accessibility_enabled\${IFS}1',
+    // OpenDash Helper's service, added the same way (never replacing the
+    // list). Its package is OpenDash's own name plus ".helper".
+    'helper': 'sh -c c=$_package.helper/$_package.helper.HelperService;'
+        's=\$(settings\${IFS}get\${IFS}secure\${IFS}enabled_accessibility_services);'
+        'n=\$c;[\${IFS}x\$s\${IFS}!=\${IFS}x\${IFS}-a\${IFS}x\$s\${IFS}!=\${IFS}xnull\${IFS}]&&n=\$s:\$c;'
+        'echo\${IFS}\$s|grep\${IFS}-q\${IFS}HelperService||'
+        'settings\${IFS}put\${IFS}secure\${IFS}enabled_accessibility_services\${IFS}\$n;'
+        'settings\${IFS}put\${IFS}secure\${IFS}accessibility_enabled\${IFS}1',
   };
 
   /// Switches on one of OpenDash's Android accesses, so the rider need not

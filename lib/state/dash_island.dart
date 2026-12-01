@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
+import 'helper_status.dart';
 import '../theme/signal_colors.dart';
 import 'access_state.dart';
 import 'alert_state.dart';
@@ -49,6 +50,10 @@ abstract class IslandBridge {
   void set(Map<String, Object?> model);
   void hide(String reason);
   void ping();
+
+  /// What OpenDash Helper is told (`HelperBridge.kt`): locked, moving, in
+  /// front, the theme's colours and the projection apps' packages.
+  void helper(Map<String, Object?> state);
 }
 
 class ChannelIslandBridge implements IslandBridge {
@@ -73,6 +78,9 @@ class ChannelIslandBridge implements IslandBridge {
   @override
   void ping() => _send('ping', null);
 
+  @override
+  void helper(Map<String, Object?> state) => _send('helper_state', state);
+
   void _send(String method, Object? args) {
     try {
       _channel.invokeMethod<void>(method, args).catchError((Object e) {
@@ -91,6 +99,8 @@ class NoIslandBridge implements IslandBridge {
   void hide(String reason) {}
   @override
   void ping() {}
+  @override
+  void helper(Map<String, Object?> state) {}
 }
 
 final islandBridgeProvider = Provider<IslandBridge>(
@@ -157,6 +167,13 @@ class DashIsland extends Notifier<IslandModel?> {
   int? _volume;
   Timer? _volumeTimer;
   Set<AlertKey> _seen = {};
+
+  /// OpenDash Helper is linked and its accessibility service is on: it draws
+  /// the way back (Dashboard, Back) under the island and over Android's own
+  /// screens, so the island draws none of its own. Without it, the island's
+  /// pill and the panel's "‹ OpenDash" are the way back, as before.
+  bool _helperDraws = false;
+  String? _helperSent;
 
   /// The rider has opened the panel at least once (kept in prefs): until
   /// then a parked island says it opens.
@@ -371,7 +388,31 @@ class DashIsland extends Notifier<IslandModel?> {
     return left;
   }
 
+  /// The helper hears what it needs to decide when to show, whether or not
+  /// the island is up: it also draws over screens the island never covers.
+  void _sendHelper() {
+    final theme = ref.read(shownThemeProvider);
+    final state = <String, Object?>{
+      'locked': ref.read(vehicleProvider).locked,
+      'moving': ref.read(ridingLockoutProvider),
+      'own_front': ref.read(ownScreenVisibleProvider),
+      'projection': [
+        for (final a in appCatalog)
+          if (a.usableWhileRiding && a.package.isNotEmpty) a.package,
+      ],
+      'stock_chosen': false,
+      'light': theme.isLight,
+      'bone': theme.bone.toARGB32(),
+      'ash': theme.ash.toARGB32(),
+    };
+    final key = jsonEncode(state);
+    if (key == _helperSent) return;
+    _helperSent = key;
+    _bridge.helper(state);
+  }
+
   void _sync(String cause) {
+    _sendHelper();
     final app = ref.read(outsideAppProvider);
     if (app?.id != _presentFor) {
       _presentFor = app?.id;
@@ -514,6 +555,10 @@ class DashIsland extends Notifier<IslandModel?> {
         'moving': v.speedTrusted && ref.read(ridingLockoutProvider),
         'awake': v.provenStopped && _awake && _silentPage(app),
         if (lockIn != null) 'sub': _lockRow(lockIn),
+        // The helper's row is the way back here. The window stays (it is
+        // what keeps the scooter told the rider is there), drawing nothing,
+        // until a lock countdown has something to say.
+        'ghost': _helperDraws && lockIn == null,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
         'ash': theme.ash.toARGB32(),
@@ -661,7 +706,9 @@ class DashIsland extends Notifier<IslandModel?> {
       // for it. Stopped only, as the apps are. Shown whether or not
       // OpenDash's accessibility service is on (Access.back): without it a
       // tap asks for it ([_askForBack]) rather than the button vanishing.
-      'navBack': !moving,
+      'navBack': !moving && !_helperDraws,
+      // "‹ OpenDash" in the panel: the helper's Dashboard button replaces it.
+      'wayBack': !_helperDraws,
       'apps': [
         for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
@@ -679,10 +726,12 @@ class DashIsland extends Notifier<IslandModel?> {
     logEvent('island', 'back_access', {'app': ?app?.id});
     _expanded = false;
     apps.returnFromIsland();
+    // With the helper carried, its Back is the one to switch on.
+    final access = ref.read(helperStatusProvider).carried ? Access.helper : Access.back;
     ref.read(accessProvider.notifier).ask(
       title: 'Turn on the Back button',
-      accesses: const [Access.back],
-      required: const {Access.back},
+      accesses: [access],
+      required: {access},
       all: true,
       scope: 'island-back',
       then: () {
@@ -855,6 +904,24 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'back_service':
         ref.read(accessProvider.notifier).refresh();
         _sync('back_service');
+      // OpenDash Helper linked, went, or its service was switched.
+      case 'helper':
+        final draws = args['connected'] == true && args['a11y'] == true;
+        logEvent('helper', 'state', {
+          'connected': args['connected'] == true,
+          'a11y': args['a11y'] == true,
+          'version': args['version'],
+          'installed': args['installed'],
+        });
+        _helperSent = null;
+        ref.read(helperStatusProvider.notifier).report(args);
+        if (draws != _helperDraws) {
+          _helperDraws = draws;
+          _sync('helper');
+        } else {
+          _sendHelper();
+        }
+        ref.read(accessProvider.notifier).refresh();
       case 'hidden' || 'stale':
         if (method == 'stale' && args['on'] != true) return;
         ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
