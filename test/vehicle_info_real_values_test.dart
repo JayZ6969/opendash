@@ -19,6 +19,7 @@ import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/widgets/overlays/soh_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/stock.dart';
+import 'support/accepted_terms.dart';
 
 /// What Settings says about the scooter itself, against what six real
 /// scooters sent (logs read 2026-11-29): values that come once, never, as
@@ -38,7 +39,7 @@ void main() {
   });
 
   Future<void> prefs([Map<String, Object> saved = const {}]) async {
-    SharedPreferences.setMockInitialValues(saved);
+    SharedPreferences.setMockInitialValues({...acceptedTerms, ...saved});
     await PrefsService.init();
   }
 

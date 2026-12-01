@@ -18,6 +18,7 @@ import 'package:opendash/state/usage_ping.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/accepted_terms.dart';
 
 Future<ProviderContainer> boot(WidgetTester tester, {List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
@@ -43,7 +44,7 @@ Map<String, Object?> lastReverted() => AnalyticsLogger.instance.recent('theme', 
 void main() {
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
   });
   tearDown(PrefsService.resetForTest);
@@ -212,7 +213,7 @@ void main() {
   });
 
   testWidgets('Apex kept before it had a day palette reads its day palette now', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    SharedPreferences.setMockInitialValues({...acceptedTerms, 
       PrefsKeys.themeChoice: jsonEncode({
         'v': 1,
         'theme': 'apex',

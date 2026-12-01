@@ -15,6 +15,7 @@ import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
+import '../../support/accepted_terms.dart';
 
 /// A version of an app the catalogue holds riders off, on the head unit of
 /// a rider who has it: the tile says so, and offers the way back when a
@@ -38,7 +39,7 @@ void main() {
   var heldJson = held;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
   });
   tearDown(() {

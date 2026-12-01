@@ -71,6 +71,21 @@ object CompanionInbox {
         false
     }
 
+    private fun termsPendingFile(context: Context): File? = root(context)?.let { File(it, "terms-pending.json") }
+
+    /// The terms the rider accepted in the companion app; read once, then cleared.
+    fun termsPending(context: Context): String? = try {
+        termsPendingFile(context)?.takeIf { it.isFile && it.length() <= MAX_THEME_BYTES }?.readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    fun termsPendingClear(context: Context): Boolean = try {
+        termsPendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
     private fun apkNamed(json: String): String? = Regex("\"apk\"\\s*:\\s*\"([^\"/]+)\"").find(json)?.groupValues?.get(1)
 
     /// The release file the companion left, or null while there is none or

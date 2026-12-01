@@ -16,6 +16,7 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../support/accepted_terms.dart';
 
 class _FakeRecoveryClient implements RecoveryClient {
   final executed = <String>[];
@@ -281,7 +282,7 @@ void main() {
     // Every app on offer except Weather has been shown before.
     Future<void> weatherIsNew(WidgetTester tester) async {
       final ids = [for (final e in parseCatalog(CatalogStore.bundledJson)!.apps) e['id']! as String].where((id) => id != 'weather');
-      SharedPreferences.setMockInitialValues({PrefsKeys.appsSeen: ids.join(',')});
+      SharedPreferences.setMockInitialValues({...acceptedTerms, PrefsKeys.appsSeen: ids.join(',')});
       await PrefsService.init();
       addTearDown(PrefsService.resetForTest);
     }

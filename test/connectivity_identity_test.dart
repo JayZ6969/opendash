@@ -28,6 +28,7 @@ import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/stock.dart';
+import 'support/accepted_terms.dart';
 
 class _BtOpen extends BtScreenOpen {
   @override
@@ -207,7 +208,7 @@ void main() {
     });
 
     test('head unit: empty at first, built from vehicle commands, persisted', () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({...acceptedTerms});
       await PrefsService.init();
       addTearDown(PrefsService.resetForTest);
       debugUseAidlVehicle = true;
@@ -237,7 +238,7 @@ void main() {
     });
 
     test('head unit: a fault left open by the last run loads as ended; the list is capped', () async {
-      SharedPreferences.setMockInitialValues({
+      SharedPreferences.setMockInitialValues({...acceptedTerms, 
         FaultHistoryNotifier.prefsKey: '[{"code":"C162","title":"x","at":1000,"cleared":null},{"bad":1}]',
       });
       await PrefsService.init();

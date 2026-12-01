@@ -78,6 +78,7 @@ import 'widgets/controls/control_panel.dart';
 import 'widgets/controls/edge_swipe.dart';
 import 'theme/colors.dart';
 import 'theme/typography.dart';
+import 'widgets/overlays/terms_prompt.dart';
 import 'widgets/overlays/unchecked_scooter_dialog.dart';
 import 'widgets/overlays/alert_overlay.dart';
 import 'widgets/overlays/auto_park_modal.dart';
@@ -835,6 +836,8 @@ class _Root extends ConsumerWidget {
             const FirmwareChangeDialog(),
           ],
           if (showChrome) const UncheckedScooterDialog(),
+          // Unlocked only: the lock screen asks for the passcode first.
+          if (optional) const TermsPrompt(),
           if (optional) const BtPairingOverlay(),
           // Stack order from here up, lowest first. test/overlay_order_test.dart
           // pins it.

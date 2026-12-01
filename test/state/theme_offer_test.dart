@@ -22,6 +22,7 @@ import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
+import '../support/accepted_terms.dart';
 
 Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Map<String, Object?>>? themes}) async {
   tester.view.physicalSize = const Size(1280, 768);
@@ -53,7 +54,7 @@ void main() {
   }
 
   Future<void> prefs(Map<String, Object> v) async {
-    SharedPreferences.setMockInitialValues(v);
+    SharedPreferences.setMockInitialValues({...acceptedTerms, ...v});
     await PrefsService.init();
     decide();
   }

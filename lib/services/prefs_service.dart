@@ -242,6 +242,13 @@ abstract final class PrefsKeys {
 
   /// The "Trip has never been reset" hint has been tapped, or the trip reset.
   static const tripHintDone = 'tripHintDone';
+
+  /// The terms version the rider accepted (`lib/state/terms.dart`), where
+  /// ('dash' or 'companion') and when, in ms (absent while the clock was
+  /// untrusted).
+  static const termsAccepted = 'termsAccepted';
+  static const termsAcceptedVia = 'termsAcceptedVia';
+  static const termsAcceptedAt = 'termsAcceptedAt';
 }
 
 /// Thin static wrapper so notifiers can read settings synchronously in

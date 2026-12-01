@@ -14,6 +14,7 @@ import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/accepted_terms.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,7 @@ void main() {
 
   group('crash counter', () {
     Future<void> boot(Map<String, Object> stored) async {
-      SharedPreferences.setMockInitialValues(stored);
+      SharedPreferences.setMockInitialValues({...acceptedTerms, ...stored});
       await PrefsService.init();
     }
 
