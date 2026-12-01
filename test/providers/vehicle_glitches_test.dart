@@ -75,103 +75,33 @@ void main() {
     h.modes.clear();
   }
 
-  group('the NORMAL the service reports first at READY', () {
-    test('is held until the rider\'s mode follows', () {
+  // The 2026-11-30 and 2026-12-01 CAN logs (Gen 1, 4.6.14): every READY
+  // starts in Normal, and each Sport or Hyper after it came 0.2-0.7 s after
+  // a press of the handlebar mode button (0x6AD bit 0). Held for 2 s, the
+  // Normal showed a Sport the scooter was not in, then jumped.
+  group('the mode at READY', () {
+    test('the NORMAL the scooter reports at READY is shown at once', () {
       onFakeClock((async, h) {
         parkedAfter(h, async, 'SPORT');
-        expect(h.state.driveMode, DriveMode.sport);
         h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.vehicleState, VehicleState.ready);
-        expect(h.state.driveMode, DriveMode.sport, reason: '2026-11-30 11:56:30: NORMAL, then SPORT 1.0 s later');
-        async.elapse(const Duration(milliseconds: 1000));
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
+        expect(h.state.driveMode, DriveMode.normal);
         async.elapse(const Duration(seconds: 3));
-        expect(h.state.driveMode, DriveMode.sport);
-        expect(h.modes, isNot(contains(DriveMode.normal)), reason: 'the badge and accent never flashed Normal');
-        expect(events('hhmis', 'mode_settle').map(data).single, containsPair('outcome', 'mode'));
-        expect(events('hhmis', 'drive_mode').map((e) => data(e)['value']), containsAllInOrder(['NORMAL', 'SPORT']),
-            reason: 'the log keeps what the service said');
+        expect(h.modes, everyElement(DriveMode.normal), reason: 'no Sport held, so no jump to Normal later');
       });
     });
 
-    test('the NORMAL arriving in its own batch after READY is held too', () {
-      onFakeClock((async, h) {
-        parkedAfter(h, async, 'HYPER');
-        h.notifier.onEvent({'INT_VEHICLE_STATE': 4});
-        async.elapse(const Duration(milliseconds: 40));
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.driveMode, DriveMode.hyper);
-        async.elapse(const Duration(milliseconds: 1400));
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'HYPER'});
-        expect(h.modes, isNot(contains(DriveMode.normal)));
-      });
-    });
-
-    test('shows NORMAL when nothing else arrives in the window', () {
+    test('back to PARK before the rider presses the mode button: Normal, and it stays', () {
       onFakeClock((async, h) {
         parkedAfter(h, async, 'SPORT');
         h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        async.elapse(AidlVehicleNotifier.modeSettle - const Duration(milliseconds: 1));
-        expect(h.state.driveMode, DriveMode.sport);
-        async.elapse(const Duration(milliseconds: 2));
-        expect(h.state.driveMode, DriveMode.normal);
-        expect(events('hhmis', 'mode_settle').map(data).single, containsPair('outcome', 'timeout'));
-      });
-    });
-
-    test('shows NORMAL at once when the scooter moves off', () {
-      onFakeClock((async, h) {
-        parkedAfter(h, async, 'SPORT');
+        async.elapse(const Duration(milliseconds: 800));
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'STR_VEHICLE_DRIVE_MODE': 'PARKED'});
+        async.elapse(const Duration(seconds: 3));
         h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.driveMode, DriveMode.sport);
-        async.elapse(const Duration(milliseconds: 300));
-        h.notifier.onEvent({'INT_VEHICLE_SPEED': 4, 'INT_VEHICLE_MOTOR_RPM': 1});
-        expect(h.state.driveMode, DriveMode.normal);
-        expect(events('hhmis', 'mode_settle').map(data).single, containsPair('outcome', 'moving'));
-      });
-    });
-
-    test('a NORMAL after the window, or chosen while riding, applies at once', () {
-      onFakeClock((async, h) {
-        parkedAfter(h, async, 'SPORT');
-        h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
-        async.elapse(AidlVehicleNotifier.modeSettle);
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.driveMode, DriveMode.normal);
-        expect(events('hhmis', 'mode_settle'), isEmpty);
-      });
-    });
-
-    test('no hold when the last mode was already Normal', () {
-      onFakeClock((async, h) {
-        parkedAfter(h, async, 'NORMAL');
-        h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.driveMode, DriveMode.normal);
-        expect(events('hhmis', 'mode_settle'), isEmpty);
-      });
-    });
-
-    test('MoveOS 5 does the same (2026-11-27, 5.0.2)', () {
-      onFakeClock(software: 'gen1-moveos5-5.0.2', (async, h) {
-        parkedAfter(h, async, 'SPORT');
-        h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.driveMode, DriveMode.sport);
-        async.elapse(const Duration(milliseconds: 700));
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
-        expect(h.modes, isNot(contains(DriveMode.normal)));
-      });
-    });
-
-    test('a custom ride mode is held the same way', () {
-      onFakeClock(software: 'gen1-moveos5-5.0.2', (async, h) {
-        parkedAfter(h, async, 'Weekend');
-        expect(h.state.customRideActive, isTrue);
-        h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
-        expect(h.state.customRideActive, isTrue);
         async.elapse(const Duration(milliseconds: 500));
-        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'Weekend'});
-        expect(h.state.customRideActive, isTrue);
-        expect(events('hhmis', 'mode_settle').map(data).single, containsPair('held', 'custom'));
+        h.notifier.onEvent({'STR_VEHICLE_DRIVE_MODE': 'SPORT'});
+        expect(h.modes.toSet().toList(), [DriveMode.normal, DriveMode.sport],
+            reason: '2026-12-01 10:16:22: shown Sport, then Normal 2 s later while parked, then Sport');
       });
     });
   });

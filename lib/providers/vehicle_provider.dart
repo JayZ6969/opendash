@@ -122,7 +122,6 @@ abstract final class HhmisCmd {
   static const vehicleStateLock = 0;
   static const vehicleStatePasscode = 2;
   static const vehicleStatePark = 3;
-  static const vehicleStateReady = 4;
   static const touchStatus = 'BOOL_TOUCH_STATUS';
 
   /// BOOL_TRIGGER_SMART_LIGHT_ACTION, true at night. HHMIS persists
@@ -844,19 +843,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
   bool _applyingHeldLock = false;
   Timer? _stalenessTimer;
 
-  /// At PARK -> READY the stock service reports NORMAL first and the
-  /// rider's mode 0.2-1.7 s later: seen on 4.6.14 (2026-11-30, 11:56:30
-  /// NORMAL then SPORT 1.0 s later, and at most READYs that day) and on
-  /// 5.0.2 (2026-11-27, seven of eight READYs), so it is the service's
-  /// way at every generation, not a profile's. A NORMAL in this window is
-  /// held while the scooter is proven stopped and shown only if no other
-  /// mode follows.
-  static const modeSettle = Duration(seconds: 2);
-  static const _settledModes = {'ECO', 'SPORT', 'HYPER', customRideModeName};
-  int? _modeSettleUntilMicros;
-  int? _modeHeldAtMicros;
-  Timer? _modeSettleTimer;
-
   /// The stand reading arrives just before PARK: at 12:09:42 and 14:09:10
   /// on 2026-11-30 the critical stand banner was up for 24 ms. At a
   /// standstill (trusted speed at most [standGraceKmh]) it waits this long.
@@ -936,7 +922,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _vacationTimer?.cancel();
       _coldBindParkTimer?.cancel();
       _lockWhileMovingTimer?.cancel();
-      _modeSettleTimer?.cancel();
       _standGraceTimer?.cancel();
       _chargeSettleTimer?.cancel();
       _trunkWatch?.cancel();
@@ -1701,7 +1686,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
         smartMirror != state.featureMirror['smartHeadlight'];
     final movedOff = state.speed == 0 && next.speed > 0;
     final unlocked = state.locked && !next.locked;
-    next = _settleMode(delta, next, rawState, prevRawState);
     next = _settleCharge(delta, next);
     next = _standGrace(next);
     final bound = !state.hhmisConnected && next.hhmisConnected;
@@ -3806,46 +3790,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
         toast("The boot didn't open. Try again", ToastType.warning);
       });
     });
-  }
-
-  VehicleData _settleMode(Map<Object?, Object?> delta, VehicleData next, Object? rawState, Object? prevRawState) {
-    final now = AnalyticsLogger.instance.monoMicros;
-    if (rawState == HhmisCmd.vehicleStateReady && prevRawState == HhmisCmd.vehicleStatePark) {
-      _modeSettleUntilMicros = now + modeSettle.inMicroseconds;
-    }
-    final mode = delta['STR_VEHICLE_DRIVE_MODE'];
-    if (_modeHeldAtMicros != null) {
-      if (mode is String && _settledModes.contains(mode)) {
-        _endModeHold('mode', apply: false);
-        return next;
-      }
-      if (!next.provenStopped) {
-        _endModeHold('moving', apply: false);
-        return next.copyWith(driveMode: DriveMode.normal, customRideActive: false);
-      }
-      return next.copyWith(driveMode: state.driveMode, customRideActive: state.customRideActive);
-    }
-    final until = _modeSettleUntilMicros;
-    if (mode != 'NORMAL' || until == null || now >= until || !next.provenStopped) return next;
-    if (state.driveMode == DriveMode.normal && !state.customRideActive) return next;
-    _modeHeldAtMicros = now;
-    _modeSettleTimer = Timer(Duration(microseconds: until - now), () => _endModeHold('timeout', apply: true));
-    return next.copyWith(driveMode: state.driveMode, customRideActive: state.customRideActive);
-  }
-
-  void _endModeHold(String outcome, {required bool apply}) {
-    final at = _modeHeldAtMicros;
-    _modeSettleTimer?.cancel();
-    _modeSettleTimer = null;
-    _modeHeldAtMicros = null;
-    _modeSettleUntilMicros = null;
-    if (at == null || !ref.mounted) return;
-    logEvent('hhmis', 'mode_settle', {
-      'held': state.customRideActive ? 'custom' : state.driveMode.name,
-      'outcome': outcome,
-      'after_ms': (AnalyticsLogger.instance.monoMicros - at) ~/ 1000,
-    });
-    if (apply) state = state.copyWith(driveMode: DriveMode.normal, customRideActive: false);
   }
 
   VehicleData _settleCharge(Map<Object?, Object?> delta, VehicleData next) {
