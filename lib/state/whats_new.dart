@@ -104,10 +104,15 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
 /// The lines to show for [notes]: a theme on offer that the notes do not
 /// mention gets a line of its own at the top, and a line for something
 /// [scooter] lacks is left out.
-List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered, ScooterCapabilities scooter) => [
-      if (offered != null && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered))
-        ReleaseNote('theme-$offered', 'Theme: ${themeById(offered).name}. Try it for ${ThemeTrialNotifier.length} seconds.',
-            kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: offered),
+/// Several on offer at once are one line to the theme list, unless the
+/// notes already have one.
+List<ReleaseNote> linesFor(ReleaseNotes notes, List<String> offered, ScooterCapabilities scooter) => [
+      if (offered.length == 1 && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered.single))
+        ReleaseNote('theme-${offered.single}', 'Theme: ${themeById(offered.single).name}. Try it for ${ThemeTrialNotifier.length} seconds.',
+            kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: offered.single),
+      if (offered.length > 1 && !notes.items.any((n) => n.showMe == ShowMe.themes))
+        ReleaseNote('themes-new', '${offered.length} new themes to try: ${themeById(offered.first).name} and more, in Settings → Display.',
+            kind: NoteKind.added, showMe: ShowMe.themes),
       for (final n in notes.items)
         if (switch (n.needs) {
           null => true,
@@ -118,7 +123,7 @@ List<ReleaseNote> linesFor(ReleaseNotes notes, String? offered, ScooterCapabilit
     ];
 
 final whatsNewLinesProvider = Provider.family<List<ReleaseNote>, ReleaseNotes>(
-    (ref, notes) => linesFor(notes, ref.watch(themeOfferProvider), ref.watch(scooterCapabilitiesProvider)));
+    (ref, notes) => linesFor(notes, ref.watch(themeOfferBatchProvider), ref.watch(scooterCapabilitiesProvider)));
 
 /// Lines with somewhere to go here that the rider has not opened.
 final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
@@ -150,6 +155,8 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       // On the theme already: it is what the rider is looking at.
       // Beta, withdrawn or on an unknown channel: the trial would refuse it.
       ShowMe.tryTheme => here.kept == n.theme || !here.selectable.contains(n.theme) ? null : 'Try ${themeById(n.theme!).name}',
+      // Only with a theme to try there: on stable, a beta one is not listed.
+      ShowMe.themes => here.selectable.any((t) => t != here.kept && t != classicTheme.id) ? 'Show me' : null,
       ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
       // Its figures are in Diagnostics only while it is on.
       ShowMe.trueRange => here.trueRange ? 'Show me' : null,
@@ -302,6 +309,13 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
           ref.read(themeOfferProvider.notifier).tryIt(source: 'whats_new');
         } else {
           ref.read(themeTrialProvider.notifier).start(n.theme!, source: 'whats_new');
+        }
+      case ShowMe.themes:
+        ref.read(diagnosticsOpenProvider.notifier).close();
+        if (ref.read(themeOfferProvider) != null) {
+          ref.read(themeOfferProvider.notifier).seeAll();
+        } else {
+          openThemeList(ref);
         }
       case ShowMe.tripPage:
         _home();

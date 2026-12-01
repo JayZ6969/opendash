@@ -141,6 +141,30 @@ A capsule of light over a sunset road around the speed, its ticks lighting with 
 |:---:|:---:|
 | <img src="screenshots/themes/ember-ember-dusk.png" width="420" alt="Ember theme, dark palette" /><br />Ember Dusk | <img src="screenshots/themes/ember-ember-day.png" width="420" alt="Ember theme, light palette" /><br />Ember Day |
 
+### Blades
+
+Mirrored banks of glass blades lean in toward the speed and light from the dial out as it rises; on a mode change they flip over one by one. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/blades-blades.png" width="420" alt="Blades theme, dark palette" /><br />Blades | <img src="screenshots/themes/blades-blades-light.png" width="420" alt="Blades theme, light palette" /><br />Blades Light |
+
+### Ribbon
+
+Strands of light arch over the dash and fill from the left with the speed, swaying with the power. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/ribbon-ribbon.png" width="420" alt="Ribbon theme, dark palette" /><br />Ribbon | <img src="screenshots/themes/ribbon-ribbon-light.png" width="420" alt="Ribbon theme, light palette" /><br />Ribbon Light |
+
+### Terrain
+
+Ridgelines under the speed that roll toward you as you ride and rise with the power, the nearer ones in the mode's colour. The same layout as Pulse. By Nivas. Beta, from OpenDash 0.5.0-beta.3.
+
+| | |
+|:---:|:---:|
+| <img src="screenshots/themes/terrain-terrain.png" width="420" alt="Terrain theme, dark palette" /><br />Terrain | <img src="screenshots/themes/terrain-terrain-light.png" width="420" alt="Terrain theme, light palette" /><br />Terrain Light |
+
 New themes can arrive between updates, from OpenDash's signed list of apps and themes.
 
 ## Supported Scooters

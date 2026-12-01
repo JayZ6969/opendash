@@ -89,6 +89,26 @@ class SettingsScreenOpen extends Notifier<bool> {
   }
 }
 
+/// Asks Settings → Display's theme list to scroll itself into view the next
+/// time it is built: Settings opened for the themes (the offer's See them,
+/// What's new, a trial's Go back) lands on them, not on brightness above.
+final themeListFocusProvider = NotifierProvider<ThemeListFocus, bool>(ThemeListFocus.new);
+
+class ThemeListFocus extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void request() => state = true;
+  void done() => state = false;
+}
+
+/// Settings → Display, at the themes. Refused riding or locked, as Settings.
+void openThemeList(Ref ref) {
+  ref.read(settingsScreenOpenProvider.notifier).open();
+  if (!ref.read(settingsScreenOpenProvider)) return;
+  ref.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+  ref.read(themeListFocusProvider.notifier).request();
+}
+
 final settingsSectionProvider =
     NotifierProvider<SettingsSectionNotifier, SettingsSection>(SettingsSectionNotifier.new);
 

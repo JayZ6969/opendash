@@ -65,6 +65,11 @@ abstract class DashSkin {
   /// generic dial.
   CustomPainter? preview(DashPalette p) => null;
 
+  /// Themes that share one layout and differ in their art or colours: the
+  /// picker shows them together under the family's name, so a rider sees
+  /// they are kin before trying each. Null: a theme of its own.
+  ThemeFamily? get family => null;
+
   PaletteSpec? palette(String id) {
     for (final p in palettes) {
       if (p.id == id) return p;
@@ -81,6 +86,15 @@ abstract class DashSkin {
   }
 
   bool get hasDay => defaultDay != null;
+}
+
+class ThemeFamily {
+  const ThemeFamily(this.id, this.name, this.blurb);
+  final String id;
+  final String name;
+
+  /// What its themes have in common, one short line.
+  final String blurb;
 }
 
 class PaletteSpec {

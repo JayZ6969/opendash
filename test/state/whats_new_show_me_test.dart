@@ -55,9 +55,9 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'dialogs' => null,
       'buttons' => null,
       // 0.5.0-beta.3
-      'cockpit' => theme == 'cockpit' ? null : ['cockpit-speed'],
-      'pulse' || 'ember' => theme == id ? null : ['motion-hero'],
-      'entrance' => null,
+      // On stable the new ones are not listed; on Classic, Apex still is.
+      'new-themes' => theme == 'apex' ? null : ['theme-list-top', 'theme-family-classic'],
+      'theme-cards' || 'theme-trying' || 'entrance' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 

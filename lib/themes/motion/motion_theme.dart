@@ -49,7 +49,10 @@ abstract class MotionTheme extends DashSkin {
   ];
 
   @override
-  Widget buildCluster(ClusterKit kit) => MotionCluster(kit, createArt);
+  Widget buildCluster(ClusterKit kit) => MotionCluster(kit, createArt, background);
+
+  @override
+  ThemeFamily get family => const ThemeFamily('motion', 'Motion', 'One layout, each with its own moving art');
 
   /// The art's own miniature on the shared layout.
   MotionArtPreview get artPreview;
@@ -98,9 +101,10 @@ abstract final class MotionType {
 }
 
 class MotionCluster extends StatelessWidget {
-  const MotionCluster(this.kit, this.create, {super.key});
+  const MotionCluster(this.kit, this.create, this.ground, {super.key});
   final ClusterKit kit;
   final MotionArt Function() create;
+  final BackgroundSpec Function(DashPalette) ground;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +129,7 @@ class MotionCluster extends StatelessWidget {
                       kind: h.kind,
                       riding: h.dial > 0,
                       entrance: t,
+                      ground: ground(p),
                     ),
                   ),
                 ),

@@ -19,6 +19,9 @@ const speedKey = {
   'test-right-edge': 'speed-numeral',
   'pulse': 'motion-hero',
   'ember': 'motion-hero',
+  'blades': 'motion-hero',
+  'ribbon': 'motion-hero',
+  'terrain': 'motion-hero',
 };
 
 void main() {

@@ -5,6 +5,9 @@ enum ShowMe {
   /// The theme's trial, from a theme the rider has not kept.
   tryTheme,
 
+  /// Settings → Display at the theme list: several new themes to look at.
+  themes,
+
   /// The theme's page with this ride and today's figures
   /// (`ThemeTour.panel.trip`).
   tripPage,
@@ -73,12 +76,12 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.5.0-beta.3': ReleaseNotes('0.5.0-beta.3', [
-    ReleaseNote('cockpit', 'Cockpit, a theme by Yatin: twin chevrons around a big speed, light by day.',
-        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'cockpit'),
-    ReleaseNote('pulse', 'Pulse, a theme by Nivas: rings of dots that light with your speed.',
-        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'pulse'),
-    ReleaseNote('ember', 'Ember, a theme by Nivas: a capsule of light over a sunset road.',
-        kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: 'ember'),
+    ReleaseNote('new-themes', 'Six new themes from riders, on beta: Cockpit, and five Motion themes with moving art.',
+        kind: NoteKind.added, showMe: ShowMe.themes),
+    ReleaseNote('theme-cards', 'Each theme shows its own picture in Settings → Display, with BETA on the new ones.',
+        kind: NoteKind.improved),
+    ReleaseNote('theme-trying', 'Go back from a theme you are trying returns you to the list, to try the next.',
+        kind: NoteKind.improved),
     ReleaseNote('entrance', 'The new themes sweep in when you unlock, standing still, and stay calm on the move.',
         kind: NoteKind.added),
   ]),

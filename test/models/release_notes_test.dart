@@ -77,7 +77,7 @@ void main() {
     final n = notes.items.singleWhere((n) => n.id == 'low-battery-ack');
     expect(n.needs, NoteNeed.lowBatteryAck);
     List<String> ids(String build) =>
-        [for (final l in linesFor(notes, null, ScooterCapabilities(software: stockIdentity(build)))) l.id];
+        [for (final l in linesFor(notes, const [], ScooterCapabilities(software: stockIdentity(build)))) l.id];
     expect(ids('gen1-moveos4-4.6.14'), isNot(contains('low-battery-ack')));
     for (final build in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen3-moveos5-7.1.30']) {
       expect(ids(build), contains('low-battery-ack'), reason: build);
