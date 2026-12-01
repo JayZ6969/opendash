@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
@@ -8,12 +10,32 @@ import 'cockpit_theme.dart' show CockpitLayout;
 
 /// The charging face: both chevrons fill with the charge, a bolt where the
 /// speed stands, and when it will be full (a tap there opens core's limit).
-class CockpitChargingFace extends StatelessWidget {
+class CockpitChargingFace extends StatefulWidget {
   const CockpitChargingFace(this.kit, {super.key});
   final ClusterKit kit;
 
   @override
+  State<CockpitChargingFace> createState() => _CockpitChargingFaceState();
+}
+
+class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTickerProviderStateMixin {
+  late final AnimationController _flowCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _flowCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _flowCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final kit = widget.kit;
     final p = kit.palette;
     return Stack(
       key: const ValueKey('cockpit-charging'),
@@ -22,17 +44,22 @@ class CockpitChargingFace extends StatelessWidget {
           child: RepaintBoundary(
             child: kit.charging((context, c) {
               final frac = ((c.soc ?? 0) / 100.0).clamp(0.0, 1.0);
-              return CustomPaint(
-                painter: CockpitChevronPainter(
-                  speedFraction: frac,
-                  powerFraction: frac,
-                  isRegen: false,
-                  chargingMode: true,
-                  modeAccent: p.charging,
-                  regenColor: p.charging,
-                  isLight: p.isLight,
-                  ink: p.ink,
-                  bone: p.bone,
+              final active = !c.complete && !c.notCharging;
+              return AnimatedBuilder(
+                animation: _flowCtrl,
+                builder: (context, _) => CustomPaint(
+                  painter: CockpitChevronPainter(
+                    speedFraction: frac,
+                    powerFraction: frac,
+                    isRegen: false,
+                    chargingMode: true,
+                    chargingFlow: active ? _flowCtrl.value : 0.0,
+                    modeAccent: p.charging,
+                    regenColor: p.charging,
+                    isLight: p.isLight,
+                    ink: p.ink,
+                    bone: p.bone,
+                  ),
                 ),
               );
             }),
@@ -47,16 +74,43 @@ class CockpitChargingFace extends StatelessWidget {
         Positioned(
           left: CockpitLayout.centerLeft,
           width: CockpitLayout.centerWidth,
-          top: CockpitLayout.speedTop,
+          top: CockpitLayout.speedCenteredTop - 42,
           child: kit.charging((context, c) {
             final color = c.complete ? p.eco : (c.notCharging ? p.warning : p.charging);
-            return Center(child: Icon(Icons.bolt_rounded, key: const ValueKey('cockpit-charge-bolt'), size: 144, color: color));
+            final active = !c.complete && !c.notCharging;
+            return Center(
+              child: AnimatedBuilder(
+                animation: _flowCtrl,
+                builder: (context, _) {
+                  final pulse = active ? 0.5 - 0.5 * math.cos(2 * math.pi * _flowCtrl.value) : 1.0;
+                  final innerColor = active
+                      ? (Color.lerp(color.withValues(alpha: 0.62), Color.lerp(color, p.bone, 0.32) ?? color, pulse) ?? color)
+                      : color;
+                  final glowAlpha = active ? 0.28 + 0.45 * pulse : 0.35;
+                  final glowBlur = active ? 10.0 + 18.0 * pulse : 12.0;
+                  return Icon(
+                    Icons.bolt_rounded,
+                    key: const ValueKey('cockpit-charge-bolt'),
+                    size: 184,
+                    color: innerColor,
+                    shadows: p.isLight
+                        ? null
+                        : [
+                            Shadow(
+                              color: color.withValues(alpha: glowAlpha),
+                              blurRadius: glowBlur,
+                            ),
+                          ],
+                  );
+                },
+              ),
+            );
           }),
         ),
         Positioned(
           left: CockpitLayout.navLeft,
           width: CockpitLayout.navWidth,
-          top: CockpitLayout.wordTop + 16,
+          top: CockpitLayout.wordCenteredTop + 16,
           child: kit.charging((context, c) {
             final line = c.complete ? 'CHARGED' : (c.fullAt != null ? 'FULL AT ${c.fullAt}' : c.status.toUpperCase());
             return Center(
