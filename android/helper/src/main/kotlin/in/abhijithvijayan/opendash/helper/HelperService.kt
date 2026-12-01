@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -47,6 +48,7 @@ class HelperService : AccessibilityService() {
     private var lastTouch = SystemClock.elapsedRealtime()
     private var cardClosed = false
     private var installed = true
+    private var forceStopped = false
     private var home = true
 
     private var lock: View? = null
@@ -175,6 +177,7 @@ class HelperService : AccessibilityService() {
             null
         }
         installed = info != null
+        forceStopped = ((info?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_STOPPED) != 0
         knowsHelper = info == null || info.requestedPermissions?.contains(HelperContract.PERMISSION) == true
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         home = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == HelperContract.OPENDASH
@@ -216,6 +219,7 @@ class HelperService : AccessibilityService() {
             linked = linked,
             goneMs = goneMs,
             installed = installed,
+            forceStopped = forceStopped,
             home = home,
             failedOpens = Recovery.failedOpens,
             cardClosed = cardClosed,
