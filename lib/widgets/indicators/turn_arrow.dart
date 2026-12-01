@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/colors.dart';
+import '../../theme/signal_colors.dart';
 
 class TurnArrow extends StatefulWidget {
   const TurnArrow({super.key, required this.on, required this.left, this.hazard = false});
@@ -55,7 +56,10 @@ class _TurnArrowState extends State<TurnArrow> with SingleTickerProviderStateMix
         final lit = widget.on && _blink.value < 0.5;
         return CustomPaint(
           size: const Size(56, 40),
-          painter: _ArrowPainter(lit ? DashColors.warning : DashColors.slate, widget.left, lit),
+          // Green when lit (ISO 2575), the unlit lamp's slate between
+          // flashes: never the palette's warning amber, which on Apex was
+          // lost among the orange of the face.
+          painter: _ArrowPainter(lit ? SignalColors.turn : DashColors.slate, widget.left, lit),
         );
       },
     );
@@ -84,9 +88,8 @@ class _ArrowPainter extends CustomPainter {
       canvas.translate(w, 0);
       canvas.scale(-1, 1);
     }
-    if (lit) {
-      canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.35)..maskFilter = null..strokeWidth = 10..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round);
-    }
+    // No halo: a translucent stroke round the lit arrow read as a muddy
+    // outline on a dark ground rather than as light.
     canvas.drawPath(path, Paint()..color = color);
   }
 

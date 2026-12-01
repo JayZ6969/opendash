@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/colors.dart';
+import '../../theme/signal_colors.dart';
 
 class BeamIcon extends StatelessWidget {
   const BeamIcon({super.key, required this.high, required this.on, this.color});
@@ -12,7 +13,8 @@ class BeamIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = this.color ?? (on ? (high ? DashColors.normal : DashColors.eco) : DashColors.slate);
+    // ISO 2575: high beam blue, low beam green, whatever the palette.
+    final color = this.color ?? (on ? (high ? SignalColors.highBeam : SignalColors.lowBeam) : DashColors.slate);
     return CustomPaint(size: const Size(44, 28), painter: _BeamPainter(color, high));
   }
 }

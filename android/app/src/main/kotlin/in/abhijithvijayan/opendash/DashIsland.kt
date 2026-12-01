@@ -615,8 +615,10 @@ object DashIsland {
                 return
             }
             val warning = int("warning")
-            arrow(canvas, x0 + 34f, mid, true, if (bool("left") && !stale && blinkOn) warning else alpha(bone, 0.16f))
-            arrow(canvas, x0 + w - 34f, mid, false, if (bool("right") && !stale && blinkOn) warning else alpha(bone, 0.16f))
+            // Green, as on the dashboard (SignalColors in Dart).
+            val turn = int("turn")
+            arrow(canvas, x0 + 34f, mid, true, if (bool("left") && !stale && blinkOn) turn else alpha(bone, 0.16f))
+            arrow(canvas, x0 + w - 34f, mid, false, if (bool("right") && !stale && blinkOn) turn else alpha(bone, 0.16f))
 
             var x = x0 + 62f
             fill.color = if (stale) ash else int("accent")

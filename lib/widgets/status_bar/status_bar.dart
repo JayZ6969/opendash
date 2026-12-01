@@ -23,6 +23,7 @@ import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
 import '../../theme/colors.dart';
+import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
 import '../indicators/beam_icon.dart';
@@ -123,7 +124,7 @@ class StatusBar extends ConsumerWidget {
                   Text(
                     'AUTO',
                     key: const ValueKey('status-beam-auto'),
-                    style: DashText.caption(18, color: highBeam ? DashColors.normal : DashColors.eco)
+                    style: DashText.caption(18, color: highBeam ? SignalColors.highBeam : SignalColors.lowBeam)
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
@@ -134,7 +135,7 @@ class StatusBar extends ConsumerWidget {
                   TelltaleIcon(
                     key: const ValueKey('status-position-light'),
                     glyph: TelltaleGlyph.positionLight,
-                    color: theme.eco,
+                    color: SignalColors.lowBeam,
                     background: theme.ink,
                   ),
                 ],

@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
+import '../theme/signal_colors.dart';
 import 'access_state.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
@@ -562,7 +563,10 @@ class DashIsland extends Notifier<IslandModel?> {
       'accent': accent.toARGB32(),
       'critical': theme.critical.toARGB32(),
       'warning': onGlass(theme.warning).toARGB32(),
-      'beam': onGlass(theme.normal).toARGB32(),
+      // The lamp tell-tales' fixed colours (SignalColors), not the
+      // palette's: the day shades are already dark enough for light glass.
+      'beam': SignalColors.highBeamFor(light: light).toARGB32(),
+      'turn': SignalColors.turnFor(light: light).toARGB32(),
       'speed': !live ? '––' : v.isCharging ? '${v.batterySoc}' : parked ? 'P' : '${v.speed}',
       'unit': !live || parked ? '' : v.isCharging ? '%' : 'km/h',
       // The drive mode, in words: the bar's colour alone did not say it.
