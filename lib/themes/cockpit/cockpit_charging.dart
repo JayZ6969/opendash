@@ -28,10 +28,10 @@ class CockpitChargingFace extends StatelessWidget {
                   isRegen: true,
                   chargingMode: true,
                   modeAccent: p.charging,
+                  regenColor: p.charging,
                   isLight: p.isLight,
                   ink: p.ink,
                   bone: p.bone,
-                  critical: p.critical,
                 ),
               );
             }),

@@ -113,76 +113,41 @@ class CockpitTheme extends DashSkin {
   Widget? buildLockFace(LockKit kit) => CockpitLockFace(kit);
 }
 
-class _CockpitCluster extends StatefulWidget {
+class _CockpitCluster extends StatelessWidget {
   const _CockpitCluster(this.kit);
   final ClusterKit kit;
 
   @override
-  State<_CockpitCluster> createState() => _CockpitClusterState();
-}
-
-class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProviderStateMixin {
-  late final AnimationController _sweepCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _sweepCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1350),
-    )..forward();
-  }
-
-  @override
-  void dispose() {
-    _sweepCtrl.dispose();
-    super.dispose();
-  }
-
-  double get _sweepValue {
-    if (!_sweepCtrl.isAnimating) return 0.0;
-    final p = _sweepCtrl.value;
-    final tri = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0;
-    return tri * tri * (3.0 - 2.0 * tri);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final kit = widget.kit;
     final p = kit.palette;
 
     return Stack(
       key: const ValueKey('cockpit-cluster'),
       children: [
-        // Twin-chevron gauges + startup sweep
+        // The chevrons: speed on the left, power on the right. Core's
+        // entrance fills both up and back at a start or an unlock; the
+        // readouts never take part.
         Positioned.fill(
           child: RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _sweepCtrl,
-              builder: (context, _) {
-                final sweep = _sweepValue;
-                return kit.look((context, pal, accent) => kit.hero((context, h) => kit.power((context, pw) {
-                      final speedNum = double.tryParse(h.text) ?? 0.0;
-                      final speedFrac = sweep > 0 ? sweep : (speedNum / 120.0).clamp(0.0, 1.0);
-                      final powerFrac = sweep > 0
-                          ? sweep
-                          : (pw.amps != 0 ? (pw.amps.abs() / 120.0).clamp(0.0, 1.0) : pw.fraction.abs().clamp(0.0, 1.0));
-                      return CustomPaint(
+            child: kit.entrance((context, t) {
+              final sweep = cockpitSweep(t);
+              return kit.look((context, pal, accent) => kit.hero((context, h) => kit.power((context, pw) => CustomPaint(
                         painter: CockpitChevronPainter(
-                          speedFraction: speedFrac,
-                          powerFraction: powerFrac,
-                          isRegen: sweep == 0 && pw.regen,
-                          reverseMode: sweep == 0 && h.kind == HeroKind.reverse,
+                          speedFraction: sweep ?? h.dial,
+                          speedMax: h.dialMax,
+                          speedUnit: h.unit,
+                          powerFraction: sweep ?? pw.fraction.abs().clamp(0.0, 1.0),
+                          powerWord: pw.regen ? 'REGEN' : pw.limited ? 'LIMIT' : 'POWER',
+                          isRegen: sweep == null && pw.regen,
+                          regenColor: pal.charging,
+                          reverseMode: sweep == null && h.kind == HeroKind.reverse,
                           modeAccent: accent,
                           isLight: pal.isLight,
                           ink: pal.ink,
                           bone: pal.bone,
-                          critical: pal.critical,
                         ),
-                      );
-                    })));
-              },
-            ),
+                      ))));
+            }),
           ),
         ),
 
@@ -289,17 +254,12 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          AnimatedBuilder(
-                            animation: _sweepCtrl,
-                            builder: (context, _) {
-                              final sweep = _sweepValue;
-                              return kit.hero((context, h) {
-                                final displayText = sweep > 0 ? '${(sweep * 120).round()}' : h.text;
+                          kit.hero((context, h) {
                                 return Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      displayText,
+                                      h.text,
                                       key: const ValueKey('cockpit-speed'),
                                       style: TextStyle(
                                         fontFamily: 'Chakra Petch',
@@ -316,15 +276,8 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                                     const SizedBox(height: 6),
                                     if (h.kind == HeroKind.reverse)
                                       Text(
-                                        '${h.speedText ?? '0'} ${h.unit}',
-                                        key: const ValueKey('cockpit-reverse-speed'),
-                                        style: TextStyle(
-                                          fontFamily: 'Chakra Petch',
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          color: p.bone,
-                                          fontFeatures: const [FontFeature.tabularFigures()],
-                                        ),
+                                        h.wordText ?? '',
+                                        style: TextStyle(fontFamily: 'Chakra Petch', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: p.warning),
                                       )
                                     else if (h.word == StateWord.parkAssist)
                                       Container(
@@ -360,9 +313,7 @@ class _CockpitClusterState extends State<_CockpitCluster> with SingleTickerProvi
                                       ),
                                   ],
                                 );
-                              });
-                            },
-                          ),
+                              }),
                           if (hasOverlay) const SizedBox(height: 14),
                           if (nav.active) _CockpitNavBar(kit: kit, nav: nav, p: p),
                           if (nav.active && media.hasTrack) const SizedBox(height: 8),
@@ -618,4 +569,12 @@ class _CockpitMediaBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The chevrons' share during core's entrance: up to full and back down,
+/// eased; null once it has run, when they show what the scooter says.
+double? cockpitSweep(double t) {
+  if (t >= 1) return null;
+  final tri = t < 0.5 ? t * 2 : (1 - t) * 2;
+  return tri * tri * (3 - 2 * tri);
 }

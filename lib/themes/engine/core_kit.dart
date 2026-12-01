@@ -199,16 +199,13 @@ final heroViewProvider = Provider<HeroView>((ref) {
   final unit = speedUnit(useMiles).toUpperCase();
   final dialMax = speedDialMax(v.peak, useMiles);
   final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
-  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText, String? speedText}) =>
-      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax, speedText: speedText);
+  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
+      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
   if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
   // Reverse is a safety state and wins over everything else.
-  if (v.reverse) {
-    return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE',
-        speedText: '${toDisplayDistance(v.speed, useMiles)}');
-  }
+  if (v.reverse) return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE');
   if (v.speed == 0 && v.state == VehicleState.parked) {
     return hero(kind: HeroKind.park, text: 'P', word: StateWord.parked, wordText: 'PARKED');
   }
@@ -232,10 +229,10 @@ int speedDialMax(int peakKmh, bool useMiles) {
 }
 
 final powerViewProvider = Provider<PowerView>((ref) {
-  final (power, maxPower, maxRegen, regenActive, limited, packCurrent) = ref.watch(vehicleProvider
-      .select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive, v.batteryAtLimit, v.packCurrent)));
+  final (power, maxPower, maxRegen, regenActive, limited) = ref.watch(vehicleProvider
+      .select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive, v.batteryAtLimit)));
   final f = powerFraction(power, maxPower: maxPower, maxRegen: maxRegen);
-  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive, limited: limited && f >= 0 && !regenActive, amps: -packCurrent);
+  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive, limited: limited && f >= 0 && !regenActive);
 });
 
 final modeViewProvider = Provider<ModeView>((ref) {

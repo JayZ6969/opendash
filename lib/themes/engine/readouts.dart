@@ -22,7 +22,6 @@ class HeroView {
     this.wordText,
     this.dial = 0,
     this.dialMax = 120,
-    this.speedText,
   });
   final HeroKind kind;
 
@@ -41,9 +40,6 @@ class HeroView {
   /// scooter has gone (never a model's number): label the ticks from it.
   final int dialMax;
 
-  /// Numeric speed string even when [kind] is [HeroKind.reverse].
-  final String? speedText;
-
   @override
   bool operator ==(Object other) =>
       other is HeroView &&
@@ -54,14 +50,13 @@ class HeroView {
       other.word == word &&
       other.wordText == wordText &&
       other.dial == dial &&
-      other.dialMax == dialMax &&
-      other.speedText == speedText;
+      other.dialMax == dialMax;
   @override
-  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, dial, dialMax, speedText);
+  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, dial, dialMax);
 }
 
 class PowerView {
-  const PowerView({required this.kw, required this.fraction, required this.regen, this.limited = false, this.amps = 0.0});
+  const PowerView({required this.kw, required this.fraction, required this.regen, this.limited = false});
   final double kw;
 
   /// -1..1 of what this scooter has reported as its peaks (`VehicleData.peaks`).
@@ -74,19 +69,11 @@ class PowerView {
   /// one on every hard pull drew riders' eyes off the road (2026-12-01).
   final bool limited;
 
-  /// Pack current in amps (positive = discharge, negative = regen).
-  final double amps;
-
   @override
   bool operator ==(Object other) =>
-      other is PowerView &&
-      other.kw == kw &&
-      other.fraction == fraction &&
-      other.regen == regen &&
-      other.limited == limited &&
-      other.amps == amps;
+      other is PowerView && other.kw == kw && other.fraction == fraction && other.regen == regen && other.limited == limited;
   @override
-  int get hashCode => Object.hash(kw, fraction, regen, limited, amps);
+  int get hashCode => Object.hash(kw, fraction, regen, limited);
 }
 
 enum ModeKind { drive, custom, reverse, parked, charging }

@@ -11,22 +11,34 @@ class CockpitChevronPainter extends CustomPainter {
     required this.isLight,
     required this.ink,
     required this.bone,
-    required this.critical,
+    required this.regenColor,
+    this.speedMax = 0,
+    this.speedUnit = '',
+    this.powerWord = '',
     this.chargingMode = false,
     this.reverseMode = false,
   });
 
-  /// 0..1 of 120 km/h (or sweep / SOC value).
+  /// 0..1 of [speedMax] (or the entrance's sweep, or the charge).
   final double speedFraction;
 
-  /// 0..1 of peak power/current (or sweep / SOC value).
+  /// The speed dial's full scale in the rider's unit, from the fastest this
+  /// scooter has gone (`HeroView.dialMax`): the ticks are labelled from it.
+  final int speedMax;
+  final String speedUnit;
+
+  /// 0..1 of what this scooter has reported as its peak power or regen
+  /// (`PowerView.fraction`), or the sweep, or the charge.
   final double powerFraction;
+
+  /// POWER, REGEN or LIMIT over the right chevron.
+  final String powerWord;
   final bool isRegen;
+  final Color regenColor;
   final Color modeAccent;
   final bool isLight;
   final Color ink;
   final Color bone;
-  final Color critical;
   final bool chargingMode;
   final bool reverseMode;
 
@@ -68,13 +80,9 @@ class CockpitChevronPainter extends CustomPainter {
               _Tick(t: p / 100.0, major: p % 20 == 0, label: p % 20 == 0 ? '$p' : null),
           ]
         : [
-            for (int s = 0; s <= 120; s += 10)
-              _Tick(
-                t: s / 120.0,
-                major: s % 20 == 0,
-                label: s % 20 == 0 ? '$s' : null,
-                red: s >= 110,
-              ),
+            if (speedMax > 0)
+              for (int s = 0; s <= speedMax; s += 10)
+                _Tick(t: s / speedMax, major: s % 20 == 0, label: s % 20 == 0 ? '$s' : null),
           ];
 
     _drawChevron(
@@ -94,15 +102,9 @@ class CockpitChevronPainter extends CustomPainter {
             for (int p = 0; p <= 100; p += 10)
               _Tick(t: p / 100.0, major: p % 20 == 0, label: p % 20 == 0 ? '$p' : null),
           ]
-        : const [
-            _Tick(t: 0.0, major: true, label: '0'),
-            _Tick(t: 0.167, major: false),
-            _Tick(t: 0.333, major: true, label: '40'),
-            _Tick(t: 0.50, major: false),
-            _Tick(t: 0.667, major: true, label: '80'),
-            _Tick(t: 0.833, major: false),
-            _Tick(t: 0.917, major: false, red: true),
-            _Tick(t: 1.0, major: true, label: '120', red: true),
+        // A share of the scooter's own peak: no number of one model's.
+        : [
+            for (int i = 0; i <= 8; i++) _Tick(t: i / 8, major: i.isEven),
           ];
 
     _drawChevron(
@@ -118,16 +120,8 @@ class CockpitChevronPainter extends CustomPainter {
     );
 
     if (!chargingMode) {
-      // Top wing unit headers
-      _drawText(canvas, 'km/h', const Offset(412, 106), TextAlign.left, bone.withValues(alpha: 0.8), 18);
-      _drawText(
-        canvas,
-        isRegen ? 'REGEN (A)' : 'AMPS (A)',
-        const Offset(868, 106),
-        TextAlign.right,
-        bone.withValues(alpha: 0.8),
-        18,
-      );
+      _drawText(canvas, speedUnit, const Offset(412, 100), TextAlign.left, bone, 20);
+      _drawText(canvas, powerWord, const Offset(868, 100), TextAlign.right, isRegen ? regenColor : bone, 20);
     }
 
     canvas.restore();
@@ -268,27 +262,10 @@ class CockpitChevronPainter extends CustomPainter {
       blockPath.lineTo(ipA.dx, ipA.dy);
       blockPath.close();
 
-      const redThreshold = 0.50; // Both gauges transition to red at the exact same middle apex (60 km/h / 75 A)
-      final List<Color> blockColors;
-      final List<double> blockStops;
-      if (isCharging) {
-        blockColors = [activeColor.withValues(alpha: 0.12), activeColor.withValues(alpha: 0.85)];
-        blockStops = const [0.0, 1.0];
-      } else if (isRegen) {
-        blockColors = const [Color(0x0D38BDF8), Color(0xD938BDF8)];
-        blockStops = const [0.0, 1.0];
-      } else if (f > redThreshold) {
-        final split = (redThreshold / f).clamp(0.05, 0.95);
-        blockColors = [
-          activeColor.withValues(alpha: 0.18),
-          activeColor.withValues(alpha: 0.82),
-          critical.withValues(alpha: 0.92),
-        ];
-        blockStops = [0.0, split, 1.0];
-      } else {
-        blockColors = [activeColor.withValues(alpha: 0.18), activeColor.withValues(alpha: 0.85)];
-        blockStops = const [0.0, 1.0];
-      }
+      // The mode's colour all the way up: red is a fault's, never a speed's.
+      final fill = isRegen ? regenColor : activeColor;
+      final blockColors = [fill.withValues(alpha: isCharging ? 0.12 : 0.18), fill.withValues(alpha: 0.85)];
+      const blockStops = [0.0, 1.0];
 
       final blockPaint = Paint()
         ..shader = LinearGradient(
@@ -301,8 +278,7 @@ class CockpitChevronPainter extends CustomPainter {
 
       final hOut = _ptOn(pts, f);
       final hIn = _ptOn(innerPts, f);
-      final isOverRedThreshold = !isCharging && !isRegen && f > redThreshold;
-      final glowColor = isRegen ? const Color(0xFF38BDF8) : (isOverRedThreshold ? critical : activeColor);
+      final glowColor = fill;
       final glowPaint = Paint()
         ..color = glowColor.withValues(alpha: 0.75)
         ..strokeWidth = 8.0
@@ -448,7 +424,7 @@ class CockpitChevronPainter extends CustomPainter {
       final pIn = _ptOn(innerPts, tk.t);
       final len = tk.major ? 0.36 : 0.18;
       final pTick = Offset(pOut.dx + (pIn.dx - pOut.dx) * len, pOut.dy + (pIn.dy - pOut.dy) * len);
-      final tickCol = (tk.red && tk.t < 0.99) ? critical : (tk.major ? bone : bone.withValues(alpha: 0.5));
+      final tickCol = tk.major ? bone : bone.withValues(alpha: 0.5);
       canvas.drawLine(
         pOut,
         pTick,
@@ -463,7 +439,7 @@ class CockpitChevronPainter extends CustomPainter {
           tk.label!,
           Offset(pOut.dx + (isRight ? 18 : -18), pOut.dy),
           isRight ? TextAlign.left : TextAlign.right,
-          tk.red ? critical : bone,
+          bone,
           22,
         );
       }
@@ -491,7 +467,12 @@ class CockpitChevronPainter extends CustomPainter {
   bool shouldRepaint(covariant CockpitChevronPainter oldDelegate) =>
       oldDelegate.speedFraction != speedFraction ||
       oldDelegate.powerFraction != powerFraction ||
+      oldDelegate.speedMax != speedMax ||
+      oldDelegate.speedUnit != speedUnit ||
+      oldDelegate.powerWord != powerWord ||
       oldDelegate.isRegen != isRegen ||
+      oldDelegate.regenColor != regenColor ||
+      oldDelegate.bone != bone ||
       oldDelegate.modeAccent != modeAccent ||
       oldDelegate.isLight != isLight ||
       oldDelegate.chargingMode != chargingMode ||
@@ -499,9 +480,8 @@ class CockpitChevronPainter extends CustomPainter {
 }
 
 class _Tick {
-  const _Tick({required this.t, required this.major, this.label, this.red = false});
+  const _Tick({required this.t, required this.major, this.label});
   final double t;
   final bool major;
   final String? label;
-  final bool red;
 }
