@@ -31,6 +31,12 @@ class CanReconnectNow extends CanCommand {
   const CanReconnectNow();
 }
 
+/// The scooter woke or unlocked: a link waiting out its backoff on an
+/// asleep bus reconnects now.
+class CanWake extends CanCommand {
+  const CanWake();
+}
+
 class CanSetMotorTemp extends CanCommand {
   const CanSetMotorTemp(this.value);
   final double value;
@@ -328,6 +334,8 @@ class CanLink {
         _resume();
       case CanReconnectNow():
         _reconnectNow();
+      case CanWake():
+        _wake();
       case CanSetMotorTemp(:final value):
         // The first is what the motor reads now, not a change to publish.
         final first = _motorTemp == null;
@@ -721,6 +729,25 @@ class CanLink {
   void _reconnectNow() {
     if (_disposed) return;
     logEvent('grpc', 'reconnect_manual', {});
+    _teardown();
+    _backoff = retryMin;
+    _connect();
+  }
+
+  /// 2026-12-01: the bus slept for an hour, the backoff reached 60 s, and
+  /// after the unlock the first frame came 12 s later; until then a stale
+  /// HHMIS trunk status said the boot was open.
+  void _wake() {
+    if (_disposed || _paused) return;
+    // Neither a session nor a retry pending: a connect is under way.
+    if (_session == null && !(_retry?.isActive ?? false)) return;
+    final last = _lastFrameMicros;
+    if (_session != null &&
+        last != null &&
+        AnalyticsLogger.instance.monoMicros - last < silenceWindow.inMicroseconds) {
+      return;
+    }
+    logEvent('grpc', 'wake_reconnect', {});
     _teardown();
     _backoff = retryMin;
     _connect();

@@ -94,6 +94,58 @@ void main() {
     });
   });
 
+  // 2026-12-01: an hour asleep took the backoff to 60 s, and the first frame
+  // after the unlock came 12 s later, with a stale trunk 2 shown till then.
+  test('an unlock reconnects at once instead of waiting out the backoff', () {
+    fakeAsync((async) {
+      AnalyticsLogger.instance.resetForTest();
+      var attempts = 0;
+      final c = ProviderContainer(overrides: [
+        batteryDiagnosticsProvider.overrideWith(() => GrpcDiagnosticsNotifier(source: () async {
+              attempts++;
+              throw StateError('connection refused');
+            })),
+        vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: const Stream.empty(), invoke: (_, _) async => true)),
+      ]);
+      c.read(batteryDiagnosticsProvider);
+      final v = c.read(vehicleProvider.notifier) as AidlVehicleNotifier;
+      async.flushMicrotasks();
+      async.elapse(GrpcDiagnosticsNotifier.retryMin * 6);
+      final before = attempts;
+      v.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+      async.flushMicrotasks();
+      expect(attempts, before + 1);
+      expect(AnalyticsLogger.instance.recent('grpc', 'wake_reconnect'), hasLength(1));
+      c.dispose();
+    });
+  });
+
+  test('an unlock leaves a stream that is delivering alone', () {
+    fakeAsync((async) {
+      AnalyticsLogger.instance.resetForTest();
+      var opened = 0;
+      final frames = StreamController<List<int>>();
+      final c = ProviderContainer(overrides: [
+        batteryDiagnosticsProvider.overrideWith(() => GrpcDiagnosticsNotifier(source: () async {
+              opened++;
+              return _Session(frames.stream);
+            })),
+        vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), events: const Stream.empty(), invoke: (_, _) async => true)),
+      ]);
+      c.read(batteryDiagnosticsProvider);
+      final v = c.read(vehicleProvider.notifier) as AidlVehicleNotifier;
+      async.flushMicrotasks();
+      frames.add(frame(0x150, [...le16(51200), ...le16(12), 90, 96, 0, 0]));
+      async.elapse(const Duration(milliseconds: 100));
+      v.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+      async.flushMicrotasks();
+      expect(opened, 1);
+      expect(AnalyticsLogger.instance.recent('grpc', 'wake_reconnect'), isEmpty);
+      c.dispose();
+      frames.close();
+    });
+  });
+
   test('a closed stream reconnects and keeps the last reading', () {
     fakeAsync((async) {
       var opened = 0;

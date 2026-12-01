@@ -57,6 +57,10 @@ class GrpcDiagnosticsNotifier extends BatteryDiagnosticsNotifier {
     });
     ref.listen(vehicleProvider.select((v) => v.motorTemp), (_, t) => send(CanSetMotorTemp(t.toDouble())));
     send(CanSetMotorTemp(ref.read(vehicleProvider).motorTemp.toDouble()));
+    ref.listen(vehicleProvider.select((v) => (v.locked, v.scooterAsleep)), (prev, next) {
+      if (prev == null) return;
+      if ((prev.$1 && !next.$1) || (prev.$2 && !next.$2)) send(const CanWake());
+    });
     return const BatteryDiagnostics();
   }
 

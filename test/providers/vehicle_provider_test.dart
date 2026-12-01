@@ -2641,6 +2641,25 @@ void main() {
       });
     });
 
+    // 2026-12-01: HHMIS bound on an asleep bus with a stale 2 and the boot
+    // key went dead until CAN said otherwise; five presses did nothing.
+    test('the boot key sends unlockSeat when the boot reads open or unknown', () {
+      onFakeClock((async, h) {
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+        async.flushMicrotasks();
+        h.calls.clear();
+        h.notifier.toggleTrunk();
+        async.flushMicrotasks();
+        expect(h.calls, ['sendVoidCmd {cmd: ${HhmisCmd.unlockSeat}}'], reason: 'not known yet');
+        async.elapse(AidlVehicleNotifier.trunkThrottle);
+        h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});
+        expect(h.state.trunkOpen, isTrue);
+        h.notifier.toggleTrunk();
+        async.flushMicrotasks();
+        expect(h.calls, hasLength(2), reason: 'reads open');
+      });
+    });
+
     test('HHMIS throwing is "refused", not "not connected"', () {
       fakeAsync((async) {
         final c = ProviderContainer(overrides: [

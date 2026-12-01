@@ -865,15 +865,15 @@ class _LabelKey extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingLockoutProvider);
-    final (locked, trunkKnown, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkStateKnown, v.trunkOpen && v.trunkStateKnown)));
+    final (locked, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkOpen && v.trunkStateKnown)));
     // Settings waits for a stop as the strip's gear does (Settings refuses
-    // on the move itself). The trunk never on the move, and only once the
-    // latch is known (the command is refused on the move in core as well).
+    // on the move itself). The trunk never on the move (the command is
+    // refused on the move in core as well), but open or not yet known.
     final (enabled, refusal) = switch (kind) {
       // Settings is no rider's business on the move: the key goes inert and
       // dim, with no toast to read (Classic's gear is not there at all).
       _KeyKind.settings => (!riding && !locked, null),
-      _KeyKind.trunk => (!riding && trunkKnown, riding ? 'The trunk opens when the scooter is stopped' : null),
+      _KeyKind.trunk => (!riding, riding ? 'The trunk opens when the scooter is stopped' : null),
     };
     final open = kind == _KeyKind.trunk && trunkOpen;
     return GestureDetector(
