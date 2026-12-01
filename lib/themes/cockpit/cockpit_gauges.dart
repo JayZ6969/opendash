@@ -17,7 +17,29 @@ class CockpitChevronPainter extends CustomPainter {
     this.powerWord = '',
     this.chargingMode = false,
     this.reverseMode = false,
+    this.chargingFlow = 0.0,
+    this.decorOnly = false,
   });
+
+  /// Only the parts that never move with the speed or the charge
+  /// ([_drawDecor]), as a layer of their own over the gauges; the gauges
+  /// layer leaves them out.
+  const CockpitChevronPainter.decor({
+    required this.modeAccent,
+    required this.isLight,
+    required this.ink,
+    required this.bone,
+  })  : speedFraction = 0,
+        powerFraction = 0,
+        isRegen = false,
+        regenColor = const Color(0x00000000),
+        speedMax = 0,
+        speedUnit = '',
+        powerWord = '',
+        chargingMode = false,
+        reverseMode = false,
+        chargingFlow = 0,
+        decorOnly = true;
 
   /// 0..1 of [speedMax] (or the entrance's sweep, or the charge).
   final double speedFraction;
@@ -41,6 +63,8 @@ class CockpitChevronPainter extends CustomPainter {
   final Color bone;
   final bool chargingMode;
   final bool reverseMode;
+  final double chargingFlow;
+  final bool decorOnly;
 
   static Offset _ptOn(List<Offset> pts, double t) {
     final c = t.clamp(0.0, 1.0);
@@ -65,12 +89,19 @@ class CockpitChevronPainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    _drawCenterMesh(canvas);
-
     const leftPts = [Offset(405, 650), Offset(240, 384), Offset(405, 120)];
     const leftInner = [Offset(485, 650), Offset(335, 384), Offset(485, 120)];
     const rightPts = [Offset(875, 650), Offset(1040, 384), Offset(875, 120)];
     const rightInner = [Offset(795, 650), Offset(945, 384), Offset(795, 120)];
+
+    if (decorOnly) {
+      _drawDecor(canvas, leftPts, leftInner, false);
+      _drawDecor(canvas, rightPts, rightInner, true);
+      canvas.restore();
+      return;
+    }
+
+    _drawCenterMesh(canvas);
 
     _drawLowerGlowBlades(canvas, leftPts, leftInner, rightPts, rightInner);
 
@@ -179,10 +210,10 @@ class CockpitChevronPainter extends CustomPainter {
         ..close();
       final paint = Paint()
         ..shader = LinearGradient(
-          begin: Alignment.bottomLeft,
-          end: Alignment.topRight,
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
           colors: [bot, top, const Color(0x00000000)],
-          stops: const [0.0, 0.55, 1.0],
+          stops: const [0.0, 0.45, 1.0],
         ).createShader(Rect.fromPoints(pOut0, pIn1));
       canvas.drawPath(path, paint);
     }
@@ -276,15 +307,40 @@ class CockpitChevronPainter extends CustomPainter {
         ).createShader(Rect.fromPoints(pA, ipB));
       canvas.drawPath(blockPath, blockPaint);
 
+      if (isCharging && chargingFlow > 0.0) {
+        final flowCenter = chargingFlow.clamp(0.0, 1.0);
+        final edgeFade = (flowCenter < 0.15
+                ? flowCenter / 0.15
+                : (flowCenter > 0.85 ? (1.0 - flowCenter) / 0.15 : 1.0))
+            .clamp(0.0, 1.0);
+        final pulseCol = Color.lerp(fill, bone, 0.45) ?? fill;
+        final s0 = (flowCenter - 0.22).clamp(0.0, 1.0);
+        final s1 = flowCenter.clamp(0.0, 1.0);
+        final s2 = (flowCenter + 0.22).clamp(0.0, 1.0);
+        final flowPaint = Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              pulseCol.withValues(alpha: 0.0),
+              pulseCol.withValues(alpha: 0.48 * edgeFade),
+              pulseCol.withValues(alpha: 0.0),
+            ],
+            stops: [s0, s1, s2],
+          ).createShader(Rect.fromPoints(pA, ipB));
+        canvas.drawPath(blockPath, flowPaint);
+      }
+
       final hOut = _ptOn(pts, f);
       final hIn = _ptOn(innerPts, f);
-      final glowColor = fill;
-      final glowPaint = Paint()
-        ..color = glowColor.withValues(alpha: 0.75)
-        ..strokeWidth = 8.0
-        ..strokeCap = StrokeCap.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-      canvas.drawLine(hOut, hIn, glowPaint);
+      if (!isLight) {
+        final glowPaint = Paint()
+          ..color = fill.withValues(alpha: 0.75)
+          ..strokeWidth = 8.0
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+        canvas.drawLine(hOut, hIn, glowPaint);
+      }
 
       final barPaint = Paint()
         ..color = bone
@@ -320,71 +376,7 @@ class CockpitChevronPainter extends CustomPainter {
         ..strokeWidth = 1.2,
     );
 
-    // Extra constant thick angled bar beside each gauge, colored by active mode
     final dir = isRight ? -1.0 : 1.0;
-    final barOutA = _ptOn(innerPts, 0.06) + Offset(dir * 14, 0);
-    final barOutB = _ptOn(innerPts, 0.50) + Offset(dir * 14, 0);
-    final barOutC = _ptOn(innerPts, 0.94) + Offset(dir * 14, 0);
-    final barInA = _ptOn(innerPts, 0.06) + Offset(dir * 40, 0);
-    final barInB = _ptOn(innerPts, 0.50) + Offset(dir * 40, 0);
-    final barInC = _ptOn(innerPts, 0.94) + Offset(dir * 40, 0);
-    final extraBar = Path()
-      ..moveTo(barOutA.dx, barOutA.dy)
-      ..lineTo(barOutB.dx, barOutB.dy)
-      ..lineTo(barOutC.dx, barOutC.dy)
-      ..lineTo(barInC.dx, barInC.dy)
-      ..lineTo(barInB.dx, barInB.dy)
-      ..lineTo(barInA.dx, barInA.dy)
-      ..close();
-    canvas.drawPath(
-      extraBar,
-      Paint()
-        ..style = PaintingStyle.fill
-        ..shader = LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            modeAccent.withValues(alpha: 0.06),
-            modeAccent.withValues(alpha: 0.44),
-            modeAccent.withValues(alpha: 0.22),
-            modeAccent.withValues(alpha: 0.03),
-          ],
-          stops: const [0.0, 0.28, 0.55, 1.0],
-        ).createShader(Rect.fromPoints(barOutA, barInC)),
-    );
-
-    // Top horizontal wing: crisp white outer half + 3 equal M-color dashes on both gauges
-    canvas.drawLine(
-      pts[2],
-      Offset(pts[2].dx + dir * 50, pts[2].dy),
-      Paint()
-        ..color = bone
-        ..strokeWidth = 2.4,
-    );
-
-    // One dash in the mode's colour beyond the white half of the wing.
-    final dashStart = pts[2].dx + dir * 55;
-    canvas.drawRect(
-      Rect.fromLTWH(isRight ? dashStart - 45 : dashStart, pts[2].dy - 1.5, 45, 3.0),
-      Paint()..color = modeAccent,
-    );
-
-    // Bottom outward separator line (starts clear of the '0' label)
-    final sepStart = Offset(pts[0].dx + (isRight ? 54.0 : -54.0), pts[0].dy);
-    final sepEnd = Offset(isRight ? 1220.0 : 60.0, pts[0].dy);
-    canvas.drawLine(
-      sepStart,
-      sepEnd,
-      Paint()
-        ..strokeWidth = 1.8
-        ..shader = LinearGradient(
-          begin: isRight ? Alignment.centerLeft : Alignment.centerRight,
-          end: isRight ? Alignment.centerRight : Alignment.centerLeft,
-          colors: [bone.withValues(alpha: 0.72), bone.withValues(alpha: 0.25), bone.withValues(alpha: 0.0)],
-          stops: const [0.0, 0.55, 1.0],
-        ).createShader(Rect.fromPoints(sepStart, sepEnd)),
-    );
-
     // Bottom inward horizontal wing + amber/mode accent line
     canvas.drawLine(
       pts[0],
@@ -441,6 +433,145 @@ class CockpitChevronPainter extends CustomPainter {
     }
   }
 
+  /// The mode bars beside the chevrons, the top wings and the bottom
+  /// separators with their glow: nothing in them moves with the speed, so
+  /// they are their own layer ([decorOnly]) and their blurs are not redrawn
+  /// on every speed frame.
+  void _drawDecor(Canvas canvas, List<Offset> pts, List<Offset> innerPts, bool isRight) {
+    // Extra constant thick angled bar beside each gauge, colored by active mode
+    final dir = isRight ? -1.0 : 1.0;
+    final barOutA = _ptOn(innerPts, 0.06) + Offset(dir * 14, 0);
+    final barOutB = _ptOn(innerPts, 0.50) + Offset(dir * 14, 0);
+    final barOutC = _ptOn(innerPts, 0.94) + Offset(dir * 14, 0);
+    final barInA = _ptOn(innerPts, 0.06) + Offset(dir * 40, 0);
+    final barInB = _ptOn(innerPts, 0.50) + Offset(dir * 40, 0);
+    final barInC = _ptOn(innerPts, 0.94) + Offset(dir * 40, 0);
+    final extraBar = Path()
+      ..moveTo(barOutA.dx, barOutA.dy)
+      ..lineTo(barOutB.dx, barOutB.dy)
+      ..lineTo(barOutC.dx, barOutC.dy)
+      ..lineTo(barInC.dx, barInC.dy)
+      ..lineTo(barInB.dx, barInB.dy)
+      ..lineTo(barInA.dx, barInA.dy)
+      ..close();
+    final extraBarShader = LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      colors: [
+        modeAccent.withValues(alpha: isLight ? 0.10 : 0.14),
+        modeAccent.withValues(alpha: isLight ? 0.45 : 0.62),
+        modeAccent.withValues(alpha: isLight ? 0.85 : 0.96),
+      ],
+      stops: const [0.0, 0.42, 1.0],
+    ).createShader(Rect.fromPoints(barOutA, barInC));
+    canvas.drawPath(
+      extraBar,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10)
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            modeAccent.withValues(alpha: 0.04),
+            modeAccent.withValues(alpha: 0.48),
+            modeAccent.withValues(alpha: 0.72),
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ).createShader(Rect.fromPoints(barOutA, barInC)),
+    );
+    canvas.drawPath(
+      extraBar,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..shader = extraBarShader,
+    );
+
+    // Top horizontal wing: crisp white outer half + 3 equal M-color dashes on both gauges
+    canvas.drawLine(
+      pts[2],
+      Offset(pts[2].dx + dir * 50, pts[2].dy),
+      Paint()
+        ..color = bone
+        ..strokeWidth = 2.4,
+    );
+
+    // One dash in the mode's colour beyond the white half of the wing.
+    final dashStart = pts[2].dx + dir * 55;
+    canvas.drawRect(
+      Rect.fromLTWH(isRight ? dashStart - 45 : dashStart, pts[2].dy - 1.5, 45, 3.0),
+      Paint()..color = modeAccent,
+    );
+
+    // Bottom outward separator line + mode-coloured glow fading to transparent at both ends
+    final sepStart = Offset(pts[0].dx + (isRight ? 54.0 : -54.0), pts[0].dy);
+    final sepEnd = Offset(isRight ? 1220.0 : 60.0, pts[0].dy);
+    final sepLeft = sepStart.dx < sepEnd.dx ? sepStart.dx : sepEnd.dx;
+    final sepRight = sepStart.dx > sepEnd.dx ? sepStart.dx : sepEnd.dx;
+    final sepRect = Rect.fromLTRB(sepLeft, pts[0].dy - 12.0, sepRight, pts[0].dy + 12.0);
+    final sepBegin = isRight ? Alignment.centerLeft : Alignment.centerRight;
+    final sepEndAlign = isRight ? Alignment.centerRight : Alignment.centerLeft;
+
+    if (!isLight) {
+      canvas.drawLine(
+        sepStart,
+        sepEnd,
+        Paint()
+          ..strokeWidth = 10.0
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10)
+          ..shader = LinearGradient(
+            begin: sepBegin,
+            end: sepEndAlign,
+            colors: [
+              modeAccent.withValues(alpha: 0.0),
+              modeAccent.withValues(alpha: 0.72),
+              modeAccent.withValues(alpha: 0.30),
+              modeAccent.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.18, 0.60, 1.0],
+          ).createShader(sepRect),
+      );
+      canvas.drawLine(
+        sepStart,
+        sepEnd,
+        Paint()
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+          ..shader = LinearGradient(
+            begin: sepBegin,
+            end: sepEndAlign,
+            colors: [
+              modeAccent.withValues(alpha: 0.0),
+              modeAccent.withValues(alpha: 0.88),
+              modeAccent.withValues(alpha: 0.40),
+              modeAccent.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.16, 0.58, 1.0],
+          ).createShader(sepRect),
+      );
+    }
+    canvas.drawLine(
+      sepStart,
+      sepEnd,
+      Paint()
+        ..strokeWidth = 1.6
+        ..shader = LinearGradient(
+          begin: sepBegin,
+          end: sepEndAlign,
+          colors: [
+            bone.withValues(alpha: 0.0),
+            bone.withValues(alpha: 0.72),
+            bone.withValues(alpha: 0.25),
+            bone.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.14, 0.58, 1.0],
+        ).createShader(sepRect),
+    );
+
+  }
+
   void _drawText(Canvas canvas, String text, Offset anchor, TextAlign align, Color color, double size) {
     final tp = TextPainter(
       text: TextSpan(
@@ -471,7 +602,9 @@ class CockpitChevronPainter extends CustomPainter {
       oldDelegate.modeAccent != modeAccent ||
       oldDelegate.isLight != isLight ||
       oldDelegate.chargingMode != chargingMode ||
-      oldDelegate.reverseMode != reverseMode;
+      oldDelegate.reverseMode != reverseMode ||
+      oldDelegate.chargingFlow != chargingFlow ||
+      oldDelegate.decorOnly != decorOnly;
 }
 
 class _Tick {

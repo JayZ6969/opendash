@@ -107,7 +107,7 @@ class CockpitTheme extends DashSkin {
   List<ProtectedRegion> get protectedRegions => const [
         ProtectedRegion('left-chevron', Rect.fromLTWH(240, 100, 260, 560), kind: RegionKind.gauge),
         ProtectedRegion('right-chevron', Rect.fromLTWH(780, 100, 260, 560), kind: RegionKind.gauge),
-        ProtectedRegion('speed', Rect.fromLTWH(CockpitLayout.centerLeft, CockpitLayout.speedTop, CockpitLayout.centerWidth, 170)),
+        ProtectedRegion('speed', Rect.fromLTWH(CockpitLayout.centerLeft, CockpitLayout.speedTop, CockpitLayout.centerWidth, 276)),
         ProtectedRegion('battery', Rect.fromLTWH(CockpitLayout.side, CockpitLayout.rowTop, 340, CockpitLayout.rowHeight)),
         ProtectedRegion('range', Rect.fromLTWH(1280 - CockpitLayout.side - 340, CockpitLayout.rowTop, 340, CockpitLayout.rowHeight)),
       ];
@@ -140,9 +140,13 @@ abstract final class CockpitLayout {
   static const emblemTop = 92.0;
   static const messageTop = 92.0;
   static const badgeTop = 132.0;
-  /// Low enough that a ringing call's bar covers under a quarter of it.
+  /// Raised position when nav or media is active (clear of top alert bar).
   static const speedTop = 184.0;
   static const wordTop = 322.0;
+
+  /// Centered position between the chevrons' apexes when nav & media are inactive.
+  static const speedCenteredTop = 290.0;
+  static const wordCenteredTop = 428.0;
 
   /// Nav, then media, between the chevrons' inner bars.
   static const slotTop = 356.0;
@@ -187,23 +191,53 @@ class _CockpitCluster extends StatelessWidget {
           child: RepaintBoundary(
             child: kit.entrance((context, t) {
               final sweep = cockpitSweep(t);
-              return kit.look((context, pal, accent) => kit.hero((context, h) => kit.power((context, pw) => CustomPaint(
-                        painter: CockpitChevronPainter(
-                          speedFraction: sweep ?? h.dial,
-                          speedMax: h.dialMax,
-                          speedUnit: h.unit,
-                          powerFraction: sweep ?? pw.fraction.abs().clamp(0.0, 1.0),
-                          powerWord: pw.regen ? 'REGEN' : pw.limited ? 'LIMIT' : 'POWER',
-                          isRegen: sweep == null && pw.regen,
-                          regenColor: pal.charging,
-                          reverseMode: sweep == null && h.kind == HeroKind.reverse,
-                          modeAccent: accent,
-                          isLight: pal.isLight,
-                          ink: pal.ink,
-                          bone: pal.bone,
-                        ),
-                      ))));
+              return kit.look((context, pal, accent) => TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: accent),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedAccent, _) {
+                      final activeAccent = animatedAccent ?? accent;
+                      return kit.hero((context, h) => kit.power((context, pw) => CustomPaint(
+                            painter: CockpitChevronPainter(
+                              speedFraction: sweep ?? h.dial,
+                              speedMax: h.dialMax,
+                              speedUnit: h.unit,
+                              powerFraction: sweep ?? pw.fraction.abs().clamp(0.0, 1.0),
+                              powerWord: pw.regen ? 'REGEN' : pw.limited ? 'LIMIT' : 'POWER',
+                              isRegen: sweep == null && pw.regen,
+                              regenColor: pal.charging,
+                              reverseMode: sweep == null && h.kind == HeroKind.reverse,
+                              modeAccent: activeAccent,
+                              isLight: pal.isLight,
+                              ink: pal.ink,
+                              bone: pal.bone,
+                            ),
+                          )));
+                    },
+                  ));
             }),
+          ),
+        ),
+        // The blurred mode bars and separators, which do not move with the
+        // speed: a layer of their own, redrawn only when the mode's colour
+        // or the palette changes.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: kit.look((context, pal, accent) => TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: accent),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedAccent, _) => CustomPaint(
+                      painter: CockpitChevronPainter.decor(
+                        modeAccent: animatedAccent ?? accent,
+                        isLight: pal.isLight,
+                        ink: pal.ink,
+                        bone: pal.bone,
+                      ),
+                    ),
+                  )),
+            ),
           ),
         ),
 
@@ -255,26 +289,36 @@ class _CockpitCluster extends StatelessWidget {
           ),
         ),
 
-        // The speed, and under it the unit or the state's word.
-        Positioned(
-          left: CockpitLayout.centerLeft,
-          width: CockpitLayout.centerWidth,
-          top: CockpitLayout.speedTop,
-          child: kit.hero((context, h) => Center(
-                child: Text(
-                  h.text,
-                  key: const ValueKey('cockpit-speed'),
-                  maxLines: 1,
-                  style: CockpitType.style(152, h.stale ? p.ash : (h.kind == HeroKind.reverse ? p.warning : p.bone), height: 0.88, spacing: -2),
-                ),
-              )),
-        ),
-        Positioned(
-          left: CockpitLayout.centerLeft,
-          width: CockpitLayout.centerWidth,
-          top: CockpitLayout.wordTop,
-          child: kit.hero((context, h) => Center(child: _HeroWord(h, p))),
-        ),
+        // The speed (or P), centered when nav & media are inactive, raised when either is active.
+        kit.nav((context, nav) => kit.media((context, media) {
+              final hasSlot = nav.active || media.hasTrack;
+              return AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: CockpitLayout.centerLeft,
+                width: CockpitLayout.centerWidth,
+                top: hasSlot ? CockpitLayout.speedTop : CockpitLayout.speedCenteredTop,
+                child: kit.hero((context, h) => Center(
+                      child: Text(
+                        h.text,
+                        key: const ValueKey('cockpit-speed'),
+                        maxLines: 1,
+                        style: CockpitType.style(152, h.stale ? p.ash : (h.kind == HeroKind.reverse ? p.warning : p.bone), height: 0.88, spacing: -2),
+                      ),
+                    )),
+              );
+            })),
+        kit.nav((context, nav) => kit.media((context, media) {
+              final hasSlot = nav.active || media.hasTrack;
+              return AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: CockpitLayout.centerLeft,
+                width: CockpitLayout.centerWidth,
+                top: hasSlot ? CockpitLayout.wordTop : CockpitLayout.wordCenteredTop,
+                child: kit.hero((context, h) => Center(child: _HeroWord(h, p))),
+              );
+            })),
 
         // Nav, then media; each takes the slot's top when the other is away.
         Positioned(
@@ -354,17 +398,31 @@ class _CockpitCluster extends StatelessWidget {
           width: 200,
           top: CockpitLayout.rowTop,
           height: CockpitLayout.rowHeight,
-          // Parked and charging say so above; the badge keeps its tap.
-          child: kit.modeBadge((context, m, open) => m.kind == ModeKind.parked || m.kind == ModeKind.charging
-              ? const SizedBox.shrink()
-              : Center(
+          // Charging says so above; parked and ride modes show in the bottom mode slot.
+          child: kit.modeBadge((context, m, open) {
+            if (m.kind == ModeKind.charging) return const SizedBox.shrink();
+            final label = m.kind == ModeKind.parked ? 'PARKED' : m.label.toUpperCase();
+            final modeColor = m.colorIn(p);
+            return Center(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                style: CockpitType.style(26, modeColor, spacing: 2.2, height: 1).copyWith(
+                  shadows: p.isLight
+                      ? null
+                      : [
+                          Shadow(color: modeColor.withValues(alpha: 0.72), blurRadius: 14),
+                          Shadow(color: modeColor.withValues(alpha: 0.40), blurRadius: 28),
+                        ],
+                ),
                 child: Text(
-                  m.label.toUpperCase(),
+                  label,
                   key: const ValueKey('cockpit-mode'),
                   maxLines: 1,
-                  style: CockpitType.style(26, m.colorIn(p), spacing: 2.2, height: 1),
                 ),
-              )),
+              ),
+            );
+          }),
         ),
         Positioned(
           right: CockpitLayout.side,
@@ -412,7 +470,7 @@ class _HeroWord extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final word = h.wordText;
+    final word = h.word == StateWord.parked ? null : h.wordText;
     final color = switch (h.word) {
       StateWord.reverse => p.warning,
       StateWord.noData => p.ash,
