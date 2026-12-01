@@ -26,6 +26,7 @@ const _strip = [
   'status-apps',
   'status-settings',
   'status-wifi',
+  'status-hotspot',
   'status-bt',
   'status-bell',
 ];
@@ -35,6 +36,8 @@ void main() {
 
   final scenes = <String, void Function(Dash)>{
     'nothing lit, parked': (d) {},
+    // The widest the right group gets: its icon shows only while it is on.
+    'nothing lit, the hotspot on, parked': (d) => d.vehicle.setHotspot(true),
     'a ride with four tell-tales': (d) => d.vehicle
       ..setVehicleState(VehicleState.ready)
       ..setSideStand(false)

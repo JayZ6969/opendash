@@ -467,6 +467,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Seven installs once timed out on the road and the log could
     // not say whether Wi-Fi was up or what the mobile signal was.
     '_wifi': 'wifi_change',
+    '_hotspot': 'hotspot_change',
     '_signal': 'signal_change',
     '_mobile': 'mobile_change',
     // Capture raw indicator transitions so a ride with working
@@ -1001,6 +1002,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       ambientUsable: _ambientHealth.verdict == AmbientVerdict.usable,
       signalBars: 0,
       wifiConnected: false,
+      hotspotOn: false,
       gpsFix: false,
       scooterBtName: '',
       moveOsVersion: '',

@@ -94,6 +94,42 @@ class _WifiPainter extends CustomPainter {
   bool shouldRepaint(_WifiPainter old) => old.on != on || old.level != level;
 }
 
+/// The scooter's own hotspot: a dot with a pair of waves either side, as
+/// Android draws it. Faint while off.
+class HotspotIcon extends StatelessWidget {
+  const HotspotIcon({super.key, required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: const Size(26, 20), painter: _HotspotPainter(on));
+}
+
+class _HotspotPainter extends CustomPainter {
+  _HotspotPainter(this.on);
+  final bool on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final color = on ? DashColors.bone : _faint(DashColors.bone);
+    canvas.drawCircle(c, 2.6, Paint()..color = color);
+    final wave = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    const sweep = math.pi * 0.5;
+    for (final r in [6.4, 11.0]) {
+      final rect = Rect.fromCircle(center: c, radius: r);
+      canvas.drawArc(rect, math.pi - sweep / 2, sweep, false, wave);
+      canvas.drawArc(rect, -sweep / 2, sweep, false, wave);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HotspotPainter old) => old.on != on;
+}
+
 class BluetoothIcon extends StatelessWidget {
   const BluetoothIcon({super.key, required this.on, this.dot, this.color, this.size = 22});
   final bool on;

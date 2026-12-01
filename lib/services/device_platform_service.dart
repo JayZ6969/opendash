@@ -114,6 +114,16 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('openHotspotSettings') ?? false;
 
   @override
+  Future<HotspotSwitch> setHotspot(bool on) async =>
+      HotspotSwitch.fromNative(await _invoke<String>('setHotspot', on));
+
+  @override
+  bool canWriteSettings() => _read('canWriteSettings', (r) => r.canWriteSettings(), false);
+
+  @override
+  Future<bool> openWriteSettings() async => await _invoke<bool>('openWriteSettings') ?? false;
+
+  @override
   Future<bool> openAppInfo(String packageName) async =>
       await _invoke<bool>('openAppInfo', packageName) ?? false;
 

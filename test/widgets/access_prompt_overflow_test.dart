@@ -24,6 +24,7 @@ void main() {
       ..usageAccess = false
       ..defaultHome = false
       ..islandBackOn = false
+      ..writeSettings = false
       ..grantsRefused = true;
     final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
     addTearDown(c.dispose);

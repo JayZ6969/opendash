@@ -66,6 +66,14 @@ abstract class PlatformService {
   /// of the dashboard in our own task so their back arrow returns here.
   Future<bool> openHotspotSettings();
 
+  /// Switches the scooter's own hotspot on or off (`Hotspot.kt`). Whether it
+  /// is on is the vehicle's `hotspotOn`, from Android's broadcast.
+  Future<HotspotSwitch> setHotspot(bool on);
+
+  /// "Modify system settings", which [setHotspot] needs, and its page.
+  bool canWriteSettings();
+  Future<bool> openWriteSettings();
+
   /// Android's App info page for [packageName], with its Uninstall button.
   Future<bool> openAppInfo(String packageName);
 
@@ -294,4 +302,23 @@ String argsHash(Object args) {
     h = (h * 0x01000193) & 0xffffffff;
   }
   return h.toRadixString(16).padLeft(8, '0');
+}
+
+/// What [PlatformService.setHotspot] got from Android.
+enum HotspotSwitch {
+  /// Switched, or asked to start: the broadcast says when it is up.
+  ok,
+
+  /// "Modify system settings" is off for OpenDash.
+  noAccess,
+
+  /// Refused for another reason, or not possible on this build: Android's
+  /// own hotspot page is the way.
+  failed;
+
+  static HotspotSwitch fromNative(String? r) => switch (r) {
+    'ok' => ok,
+    'no_access' => noAccess,
+    _ => failed,
+  };
 }

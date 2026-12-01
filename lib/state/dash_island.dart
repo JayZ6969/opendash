@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
+import '../theme/signal_colors.dart';
 import 'access_state.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
@@ -572,7 +573,10 @@ class DashIsland extends Notifier<IslandModel?> {
       'accent': accent.toARGB32(),
       'critical': theme.critical.toARGB32(),
       'warning': onGlass(theme.warning).toARGB32(),
-      'beam': onGlass(theme.normal).toARGB32(),
+      // The lamp tell-tales' fixed colours (SignalColors), not the
+      // palette's: the day shades are already dark enough for light glass.
+      'beam': SignalColors.highBeamFor(light: light).toARGB32(),
+      'turn': SignalColors.turnFor(light: light).toARGB32(),
       'speed': !live
           ? '––'
           : v.isCharging
@@ -648,14 +652,38 @@ class DashIsland extends Notifier<IslandModel?> {
         if (!moving) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': v.trunkStateKnown && !v.trunkOpen},
       ],
       // Android's Back for the app in front: the head unit has no button
-      // for it. Stopped only, as the apps are, and only with OpenDash's
-      // accessibility service on (Access.back).
-      'navBack': !moving && _backReady(),
+      // for it. Stopped only, as the apps are. Shown whether or not
+      // OpenDash's accessibility service is on (Access.back): without it a
+      // tap asks for it ([_askForBack]) rather than the button vanishing.
+      'navBack': !moving,
       'apps': [
         for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
     };
     return IslandModel(++_seq, content);
+  }
+
+  /// Back was tapped without OpenDash's accessibility service: OpenDash
+  /// comes to the front and asks for it, every time until it is on, then
+  /// goes back to the app it was over, where Back now works. Turned down,
+  /// the dashboard's "← name" button is the way back to that app.
+  void _askForBack() {
+    final app = ref.read(outsideAppProvider);
+    final apps = ref.read(appManagerProvider.notifier);
+    logEvent('island', 'back_access', {'app': ?app?.id});
+    _expanded = false;
+    apps.returnFromIsland();
+    ref.read(accessProvider.notifier).ask(
+      title: 'Turn on the Back button',
+      accesses: const [Access.back],
+      required: const {Access.back},
+      all: true,
+      scope: 'island-back',
+      then: () {
+        if (app == null || app.id == CatalogApp.stockDashboardId || !appCatalog.any((a) => a.id == app.id)) return;
+        apps.launch(app);
+      },
+    );
   }
 
   bool _backReady() {
@@ -884,10 +912,18 @@ class DashIsland extends Notifier<IslandModel?> {
         apps.returnFromIsland();
       // The panel stays open: going back is often more than one page.
       case 'navBack' when model.content['navBack'] == true && !ref.read(ridingLockoutProvider):
-        uiTap('island-android-back');
-        ref.read(platformServiceProvider).islandBack().then((ok) {
-          if (!ok) logEvent('island', 'android_back_failed', const {});
-        }).catchError((Object _) {});
+        final ready = _backReady();
+        uiTap('island-android-back', {'ready': ready});
+        if (!ready) {
+          _askForBack();
+        } else {
+          ref.read(platformServiceProvider).islandBack().then((ok) {
+            if (ok) return;
+            // The service went off between the read and the press.
+            logEvent('island', 'android_back_failed', const {});
+            if (ref.mounted) _askForBack();
+          }).catchError((Object _) {});
+        }
       case 'att' when kind == 'auto_park_lock':
         uiTap('island-back', {'from': kind});
         apps.returnFromIsland();

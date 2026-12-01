@@ -101,6 +101,7 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
                 initial["_connected"] = service.connected
                 initial["_wifi"] = status.wifi
                 initial["_bt"] = status.bluetooth
+                initial["_hotspot"] = status.hotspot
                 sink.success(initial)
             }
 

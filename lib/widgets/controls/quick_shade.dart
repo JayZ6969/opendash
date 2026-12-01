@@ -6,6 +6,7 @@ import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/trusted_clock.dart';
 import '../../state/apps_state.dart';
+import '../../state/hotspot_state.dart';
 import '../../state/auto_brightness.dart';
 import '../../state/firmware_state.dart';
 import '../../state/format_settings.dart';
@@ -540,12 +541,12 @@ class ShadeCard {
   final VoidCallback? onLongPress;
 }
 
-/// The cards into Wi-Fi, Bluetooth, Updates, Apps and Settings, each gated
+/// The cards into Wi-Fi, the hotspot, Bluetooth, Updates, Apps and Settings, each gated
 /// on the ride and the lock (dimmed, and a tap says why and opens nothing),
 /// logged, and closing the controls before its screen opens.
 List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required VoidCallback onClose}) {
   final p = palette;
-  final v = ref.watch(vehicleProvider.select((v) => (wifi: v.wifiConnected, bt: v.btConnected, locked: v.locked)));
+  final v = ref.watch(vehicleProvider.select((v) => (wifi: v.wifiConnected, hotspot: v.hotspotOn, bt: v.btConnected, locked: v.locked)));
   final riding = ref.watch(ridingLockoutProvider);
   final update = ref.watch(bellProvider);
   final interactive = !riding && !v.locked;
@@ -592,6 +593,15 @@ List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required 
             ref.read(settingsSectionProvider.notifier).set(SettingsSection.connectivity);
           }
         }),
+    // As the strip's hotspot icon: a tap switches it, a long press opens
+    // Android's hotspot page.
+    card('shade-hotspot',
+        icon: HotspotIcon(on: v.hotspot),
+        title: 'HOTSPOT',
+        status: v.hotspot ? 'On' : 'Off',
+        lit: v.hotspot,
+        run: () => ref.read(hotspotProvider.notifier).toggle('quick_shade'),
+        hold: () => ref.read(hotspotProvider.notifier).openPage()),
     card('shade-bt',
         icon: BluetoothIcon(on: v.bt, size: 26),
         title: 'BLUETOOTH',
@@ -632,7 +642,9 @@ class ShadeEdgeColumn extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final live = ref.watch(accentProvider);
     final accent = style.accent?.of(p, live: live) ?? live;
-    final cards = shadeCards(ref, palette: p, onClose: onClose).where((c) => !const {'shade-apps', 'shade-settings'}.contains(c.id));
+    // No room for a fourth: the hotspot is the strip's icon here.
+    final cards = shadeCards(ref, palette: p, onClose: onClose)
+        .where((c) => !const {'shade-hotspot', 'shade-apps', 'shade-settings'}.contains(c.id));
     final height = compact ? DashTouch.min : DashTouch.primary;
     final gap = compact ? 8.0 : 12.0;
     return SizedBox(

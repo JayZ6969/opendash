@@ -96,6 +96,13 @@ class PlatformPlugin private constructor(
                 Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
                 Intent(Settings.ACTION_WIRELESS_SETTINGS),
             )
+            // On or off from the status bar's hotspot icon (`Hotspot`).
+            "setHotspot" -> Hotspot.set(activity, call.arguments as Boolean) { result.success(it) }
+            // "Modify system settings" for OpenDash: what lets [Hotspot] switch.
+            "openWriteSettings" -> openInOurTask(
+                result,
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}")),
+            )
             "openNotificationAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             // App info of a withdrawn app, for its Uninstall button: in our
             // task like the pages above, so Back comes to the dashboard.
@@ -366,6 +373,8 @@ class PlatformPlugin private constructor(
             .orEmpty().split(":").any { it.startsWith(activity.packageName + "/") }
 
     override fun hasIslandBack(): Boolean = IslandBackService.connected
+
+    override fun canWriteSettings(): Boolean = Hotspot.canWriteSettings(activity)
 
     override fun downloadProgress(filename: String): Long = progress[filename]?.get() ?: 0L
 

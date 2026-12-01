@@ -95,6 +95,14 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     var bluetooth = false
         private set
 
+    /// The scooter's own hotspot is on or starting (`Hotspot`).
+    var hotspot = false
+        private set
+
+    private val hotspotReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = setHotspot(Hotspot.isOn(intent))
+    }
+
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             synchronized(wifiNetworks) { wifiNetworks.add(network) }
@@ -243,6 +251,11 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
             addAction(ACTION_HFP_CLIENT_CONNECTION)
         }, ContextCompat.RECEIVER_EXPORTED)
         refreshBluetooth("start")
+        // Sticky: the current state comes back at once, where it was sent.
+        val ap = ContextCompat.registerReceiver(
+            context, hotspotReceiver, IntentFilter(Hotspot.ACTION_AP_STATE), ContextCompat.RECEIVER_EXPORTED,
+        )
+        setHotspot(if (ap != null) Hotspot.isOn(ap) else Hotspot.readState(context) ?: false)
         try {
             telephony?.listen(signalListener, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS)
         } catch (_: RuntimeException) {
@@ -263,6 +276,16 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
             context.unregisterReceiver(btReceiver)
         } catch (_: IllegalArgumentException) {
         }
+        try {
+            context.unregisterReceiver(hotspotReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    private fun setHotspot(on: Boolean) {
+        if (hotspot == on) return
+        hotspot = on
+        onChange("_hotspot", on)
     }
 
     private fun setWifi(on: Boolean) {

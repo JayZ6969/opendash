@@ -94,10 +94,14 @@ void main() {
     'status bar tappable icons meet the shared target floor and the clock stays inside the strip',
     (tester) async {
       await pumpApp(tester);
+      // Its icon shows only while it is on.
+      v().setHotspot(true);
+      await tester.pump(const Duration(milliseconds: 500));
       for (final id in [
         'status-apps',
         'status-settings',
         'status-wifi',
+        'status-hotspot',
         'status-bt',
         'status-bell',
       ]) {

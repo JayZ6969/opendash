@@ -923,7 +923,7 @@ void main() {
       });
     });
 
-    test('Back presses Android\'s Back and keeps the panel open; without the service it is not offered', () {
+    test('Back presses Android\'s Back and keeps the panel open', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
         open(async, c, maps);
@@ -938,13 +938,36 @@ void main() {
           AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']),
           contains('island-android-back'),
         );
+      });
+    });
+
+    test('without the service Back is still offered: a tap asks for it, every time, and goes back to the app once on', () {
+      island((async, c, b, platform, v) {
+        c.listen(accessProvider, (_, _) {});
+        v.setVehicleState(VehicleState.parked);
         platform.islandBackOn = false;
-        b.emit('outside', {});
+        open(async, c, maps);
         b.emit('tap', {'id': 'row'});
-        expect(b.sets.last['navBack'], isFalse);
+        expect(b.sets.last['navBack'], isTrue, reason: 'a feature with a way to its access stays on the island');
         b.emit('tap', {'id': 'navBack'});
         async.flushMicrotasks();
-        expect(platform.backs, 2);
+        expect(platform.backs, 0);
+        expect(c.read(accessProvider).request?.accesses, [Access.back]);
+        // "Not now": nothing goes ahead, and the next tap asks again.
+        c.read(accessProvider.notifier).done();
+        async.flushMicrotasks();
+        expect(c.read(accessProvider).request, isNull);
+        expect(platform.islandBackOn, isFalse);
+        open(async, c, maps);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'navBack'});
+        async.flushMicrotasks();
+        expect(c.read(accessProvider).request?.accesses, [Access.back]);
+        c.read(accessProvider.notifier).allow();
+        async.flushMicrotasks();
+        expect(platform.islandBackOn, isTrue);
+        expect(c.read(accessProvider).request, isNull);
+        expect(c.read(outsideAppProvider)?.id, maps.id, reason: 'back to the app it was over');
       });
     });
 
@@ -955,7 +978,6 @@ void main() {
         platform.islandBackOn = false;
         open(async, c, appCatalog.firstWhere((a) => a.id == 'maps'));
         b.emit('tap', {'id': 'row'});
-        expect(b.sets.last['navBack'], isFalse);
         platform.islandBackOn = true;
         b.emit('back_service', {'connected': true});
         async.flushMicrotasks();

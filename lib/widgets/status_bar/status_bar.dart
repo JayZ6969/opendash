@@ -14,6 +14,7 @@ import '../../state/firmware_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/apps_state.dart';
+import '../../state/hotspot_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
@@ -22,6 +23,7 @@ import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
 import '../../theme/colors.dart';
+import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
 import '../indicators/beam_icon.dart';
@@ -64,6 +66,7 @@ class StatusBar extends ConsumerWidget {
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final hotspot = ref.watch(vehicleProvider.select((v) => v.hotspotOn));
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
     final btDot = ref.watch(vehicleProvider.select((v) => !v.btConnected
         ? null
@@ -120,7 +123,7 @@ class StatusBar extends ConsumerWidget {
                   Text(
                     'AUTO',
                     key: const ValueKey('status-beam-auto'),
-                    style: DashText.caption(18, color: highBeam ? DashColors.normal : DashColors.eco)
+                    style: DashText.caption(18, color: highBeam ? SignalColors.highBeam : SignalColors.lowBeam)
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
@@ -131,7 +134,7 @@ class StatusBar extends ConsumerWidget {
                   TelltaleIcon(
                     key: const ValueKey('status-position-light'),
                     glyph: TelltaleGlyph.positionLight,
-                    color: theme.eco,
+                    color: SignalColors.lowBeam,
                     background: theme.ink,
                   ),
                 ],
@@ -216,10 +219,11 @@ class StatusBar extends ConsumerWidget {
                     },
                     child: GearIcon(color: DashColors.ash, size: 24),
                   ),
-                  const SizedBox(width: 4),
                 ],
+                // No spacers either side of the bars: the cells' own padding
+                // spaces them, and with the hotspot on the strip needs the
+                // room to keep the clock centred at 1280 wide.
                 SignalIcon(bars: bars, none: bars == 0),
-                const SizedBox(width: 8),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.
                 // Long-press: Settings → Connectivity.
                 GestureDetector(
@@ -241,6 +245,27 @@ class StatusBar extends ConsumerWidget {
                         }
                       : null,
                   child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi))),
+                ),
+                // Only while the hotspot is on, as on a phone: it is switched
+                // on from the quick shade's card. Tap: switch it off.
+                // Long-press: Android's hotspot page (name, password),
+                // behind the passcode.
+                if (hotspot) GestureDetector(
+                  key: const ValueKey('status-hotspot'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: interactive
+                      ? () {
+                          uiTap('status-hotspot');
+                          ref.read(hotspotProvider.notifier).toggle('status_bar');
+                        }
+                      : null,
+                  onLongPress: interactive
+                      ? () {
+                          uiLongPress('status-hotspot');
+                          ref.read(hotspotProvider.notifier).openPage();
+                        }
+                      : null,
+                  child: SizedBox(width: DashTouch.control, height: height, child: const Center(child: HotspotIcon(on: true))),
                 ),
                 GestureDetector(
                   key: const ValueKey('status-bt'),
@@ -294,8 +319,16 @@ class _StripLayout extends MultiChildLayoutDelegate {
   final bool clockGivesWay;
 
   static const leftAt = 128.0;
-  static const rightInset = 112.0;
+  // The right group ends where the right turn arrow's box begins
+  // (TurnCorners: 40 from the edge, 56 wide).
+  static const rightInset = 96.0;
   static const gap = 16.0;
+
+  /// Between the clock and the right group. Smaller than [gap]: Apps sits
+  /// 24 px inside its cell and the clock's text 8 px inside its own, so they
+  /// are still 36 px apart, and with the hotspot on that is what keeps the
+  /// clock in the middle (test/conformance/strip_clock_test.dart).
+  static const rightGap = 4.0;
 
   @override
   void performLayout(Size size) {
@@ -310,7 +343,7 @@ class _StripLayout extends MultiChildLayoutDelegate {
       return;
     }
     final from = leftAt + left.width + gap;
-    final to = rightStart - gap;
+    final to = rightStart - rightGap;
     final room = to - from;
     final m = layoutChild(_Slot.middle, BoxConstraints(maxWidth: room < 0 ? 0 : room, maxHeight: size.height));
     var x = (size.width - m.width) / 2;

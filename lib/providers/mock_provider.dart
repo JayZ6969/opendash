@@ -543,6 +543,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
 
   void setWifi(bool on) => state = state.copyWith(wifiConnected: on);
 
+  void setHotspot(bool on) => state = state.copyWith(hotspotOn: on);
+
   void setGps(bool on) => state = state.copyWith(gpsFix: on);
 
   void setNotification(bool on) => state = state.copyWith(hasNotification: on);
