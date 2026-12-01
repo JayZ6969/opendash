@@ -345,6 +345,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const coldBindParkWindow = Duration(seconds: 2);
   static const coldBindParkHold = Duration(milliseconds: 500);
 
+  /// 2026-12-01, owner's Gen 1: HHMIS died at 25 km/h and came back
+  /// reporting LOCK for 6 s before READY, and the lock screen covered the
+  /// speedometer mid-ride. A scooter cannot lock while it moves: a LOCK
+  /// that arrives while the speed is above 0 is held, dropped if any other
+  /// state follows, and applied once the speed has read 0 for
+  /// [lockWhileMovingSettle] or after [lockWhileMovingMax] (a speed that
+  /// HHMIS never sends again after a restart must not keep a real lock off
+  /// the screen for good).
+  static const lockWhileMovingCheck = Duration(milliseconds: 500);
+  static const lockWhileMovingSettle = Duration(seconds: 2);
+  static const lockWhileMovingMax = Duration(seconds: 15);
+
   /// HHMIS streams ~5 batches a second; this long without one when a
   /// passcode went unanswered means another client holds the slot.
   static const passcodeStaleness = Duration(seconds: 2);
@@ -807,6 +819,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Timer? _blePairTimer;
   static const blePairTimeout = Duration(seconds: 30);
   Timer? _coldBindParkTimer;
+  Timer? _lockWhileMovingTimer;
+  int? _lockWhileMovingSinceMicros;
+  int? _lockWhileMovingStoppedMicros;
+  bool _applyingHeldLock = false;
   Timer? _stalenessTimer;
 
   /// At PARK -> READY the stock service reports NORMAL first and the
@@ -900,6 +916,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _blePairTimer?.cancel();
       _vacationTimer?.cancel();
       _coldBindParkTimer?.cancel();
+      _lockWhileMovingTimer?.cancel();
       _modeSettleTimer?.cancel();
       _standGraceTimer?.cancel();
       _chargeSettleTimer?.cancel();
@@ -1178,6 +1195,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         onEvent({'INT_VEHICLE_STATE': HhmisCmd.vehicleStatePark});
       });
     }
+    _holdLockWhileMoving(delta);
     _safetyOneShots(delta);
     // Capture _lastRaw snapshots BEFORE _logBatch mutates them, so
     // transition-aware checks downstream (ESCL debounce) see the real
@@ -4393,6 +4411,69 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _standbyTimer = null;
       if (state.locked && !state.scooterAsleep && _resumed) state = _rest(state, 'standby');
     });
+  }
+
+  void _holdLockWhileMoving(Map<Object?, Object?> delta) {
+    final raw = delta['INT_VEHICLE_STATE'];
+    if (raw == null) return;
+    if (_lockWhileMovingTimer != null && raw != HhmisCmd.vehicleStateLock) {
+      _endLockHold();
+      logEvent('safety', 'lock_while_moving', {'outcome': 'dropped', 'then': raw});
+      return;
+    }
+    if (raw != HhmisCmd.vehicleStateLock || _applyingHeldLock) return;
+    if (_lockWhileMovingTimer != null) {
+      delta.remove('INT_VEHICLE_STATE');
+      return;
+    }
+    // The batch's own speed when it has one: a stop and the lock often
+    // come together.
+    final batchSpeed = delta['INT_VEHICLE_SPEED'];
+    if ((batchSpeed is num ? batchSpeed : state.speed) <= 0) return;
+    delta.remove('INT_VEHICLE_STATE');
+    _lockWhileMovingSinceMicros = AnalyticsLogger.instance.monoMicros;
+    _lockWhileMovingStoppedMicros = null;
+    logEvent('safety', 'lock_while_moving', {
+      'outcome': 'held',
+      'speed': state.speed,
+      'from': _lastRaw['INT_VEHICLE_STATE'],
+      'hhmis_up_s': _upForSeconds(),
+    });
+    _lockWhileMovingTimer = Timer.periodic(lockWhileMovingCheck, (_) => _checkLockHold());
+  }
+
+  void _checkLockHold() {
+    final since = _lockWhileMovingSinceMicros;
+    if (since == null) return _endLockHold();
+    final now = AnalyticsLogger.instance.monoMicros;
+    if (state.speed <= 0) {
+      _lockWhileMovingStoppedMicros ??= now;
+    } else {
+      _lockWhileMovingStoppedMicros = null;
+    }
+    final stopped = _lockWhileMovingStoppedMicros;
+    final settled = stopped != null && now - stopped >= lockWhileMovingSettle.inMicroseconds;
+    final expired = now - since >= lockWhileMovingMax.inMicroseconds;
+    if (!settled && !expired) return;
+    _endLockHold();
+    logEvent('safety', 'lock_while_moving', {
+      'outcome': settled ? 'stopped' : 'expired',
+      'held_ms': (now - since) ~/ 1000,
+      'speed': state.speed,
+    });
+    _applyingHeldLock = true;
+    try {
+      onEvent({'INT_VEHICLE_STATE': HhmisCmd.vehicleStateLock});
+    } finally {
+      _applyingHeldLock = false;
+    }
+  }
+
+  void _endLockHold() {
+    _lockWhileMovingTimer?.cancel();
+    _lockWhileMovingTimer = null;
+    _lockWhileMovingSinceMicros = null;
+    _lockWhileMovingStoppedMicros = null;
   }
 
   VehicleData _rest(VehicleData v, String by) {

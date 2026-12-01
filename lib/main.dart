@@ -86,6 +86,8 @@ import 'widgets/overlays/call_overlay.dart';
 import 'widgets/overlays/connection_badge.dart';
 import 'widgets/overlays/error_overlay.dart';
 import 'widgets/overlays/idle_lock_warning.dart';
+import 'widgets/overlays/memory_restart_notice.dart';
+import 'state/memory_guard.dart';
 import 'widgets/overlays/firmware_overlays.dart';
 import 'state/firmware_state.dart';
 import 'state/ota_state.dart';
@@ -324,6 +326,7 @@ void _start() {
   container.read(stockMissingProvider);
   // The bus log is on by default; it keeps running unless turned off.
   if (useAidlVehicle) container.read(busLogProvider);
+  if (useAidlVehicle) unawaited(container.read(memoryGuardProvider.notifier).reportLastRestart());
   _heartbeat?.stop();
   _heartbeat = AnalyticsHeartbeat(container)..start();
   _rides?.stop();
@@ -517,6 +520,7 @@ class DesignCanvas extends ConsumerWidget {
               // app.
               onPointerDown: (_) {
                 ref.read(touchWatchProvider.notifier).dashboardTouched();
+                if (useAidlVehicle) ref.read(memoryGuardProvider.notifier).touched();
                 if (touchDisabled) _logBlockedTouch();
               },
               child: IgnorePointer(
@@ -729,6 +733,7 @@ class _Root extends ConsumerWidget {
           const AutoParkModal(),
           const SafetyOverlay(),
           const TouchLostNotice(),
+          const MemoryRestartNoticeOverlay(),
           const ToastOverlay(),
           if (devPanel) const DevPanel(),
         ],

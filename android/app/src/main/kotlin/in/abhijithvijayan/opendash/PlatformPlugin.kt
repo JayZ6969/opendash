@@ -245,6 +245,11 @@ class PlatformPlugin private constructor(
                 result.success(null)
             }
             "uiHangTake" -> result.success(UiWatchdog.take(activity))
+            "restartSelf" -> {
+                result.success(true)
+                MemoryRestart.restart(activity, (call.arguments as? Number)?.toInt() ?: 0)
+            }
+            "memoryRestartTake" -> result.success(MemoryRestart.take(activity))
             "updateRecordClear" -> {
                 if (call.arguments == "result") UpdateRecord.clearResult(activity) else UpdateRecord.clear(activity)
                 result.success(true)

@@ -571,6 +571,23 @@ class MockPlatformService implements PlatformService {
     return theme;
   }
 
+  /// The memory each [restartSelf] was asked with, in order.
+  final selfRestarts = <int>[];
+  int? memoryRestart;
+
+  @override
+  Future<bool> restartSelf(int rssMb) async {
+    selfRestarts.add(rssMb);
+    return true;
+  }
+
+  @override
+  Future<int?> memoryRestartTake() async {
+    final mb = memoryRestart;
+    memoryRestart = null;
+    return mb;
+  }
+
   /// What OpenDash wrote for the companion app, in order.
   final published = <String>[];
 
