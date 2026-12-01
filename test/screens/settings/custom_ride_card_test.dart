@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Slider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
@@ -71,6 +72,47 @@ void main() {
     final saved = c.read(vehicleProvider).customRide;
     expect((saved.powerPercent, saved.topSpeedKmh, saved.throttle, saved.regen), (80, 100, 2, 2));
     expect(k('custom-ride-save'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the top-speed scale is the model\'s and stays put; power only moves where it stops', (tester) async {
+    await open(tester);
+    final n = c.read(vehicleProvider.notifier);
+    await n.saveCustomRide(topSpeedKmh: 80, powerPercent: 60, throttle: 2, regen: 2);
+    await tester.pump(const Duration(milliseconds: 300));
+    Slider speed() => tester.widget<Slider>(find.descendant(of: k('custom-ride-speed'), matching: find.byType(Slider)));
+    expect((speed().min, speed().max), (50.0, 125.0));
+    expect(find.text('Up to 80 km/h at 60 % power'), findsOneWidget);
+
+    // The + at the cap goes nowhere, and a drag past it stops at it.
+    final plus = find.descendant(of: k('custom-ride-speed'), matching: find.byType(GestureDetector)).last;
+    await tester.tap(plus);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('80 km/h'), findsWidgets);
+    speed().onChanged!(125);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(speed().value, 80.0);
+
+    // Power at its lowest: the cap is the scale's start, and the slider is still there.
+    final powerMinus = find.descendant(of: k('custom-ride-power'), matching: find.byType(GestureDetector)).first;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(powerMinus);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('30 %'), findsOneWidget);
+    expect((speed().min, speed().max, speed().value), (50.0, 125.0, 50.0));
+    expect(speed().onChanged, isNotNull);
+    expect(find.text('Up to 50 km/h at 30 % power'), findsOneWidget);
+
+    // Back to full power: the scale has not moved, nor has the top speed.
+    final powerPlus = find.descendant(of: k('custom-ride-power'), matching: find.byType(GestureDetector)).last;
+    for (var i = 0; i < 7; i++) {
+      await tester.tap(powerPlus);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('100 %'), findsOneWidget);
+    expect((speed().min, speed().max, speed().value), (50.0, 125.0, 50.0));
+    expect(k('custom-ride-speed-cap'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
