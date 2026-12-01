@@ -24,7 +24,24 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
   @override
   void initState() {
     super.initState();
-    _flowCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+    _flowCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  }
+
+  /// The flow runs only while a charge is going in: a repeat from the first
+  /// frame redrew both chevrons 60 times a second through a charge that
+  /// had finished, all night.
+  void _flow(bool active) {
+    if (active == _flowCtrl.isAnimating) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || active == _flowCtrl.isAnimating) return;
+      if (active) {
+        _flowCtrl.repeat();
+      } else {
+        _flowCtrl
+          ..stop()
+          ..value = 0;
+      }
+    });
   }
 
   @override
@@ -44,7 +61,8 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
           child: RepaintBoundary(
             child: kit.charging((context, c) {
               final frac = ((c.soc ?? 0) / 100.0).clamp(0.0, 1.0);
-              final active = !c.complete && !c.notCharging;
+              final active = c.charging;
+              _flow(active);
               return AnimatedBuilder(
                 animation: _flowCtrl,
                 builder: (context, _) => CustomPaint(
@@ -65,6 +83,15 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
             }),
           ),
         ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: CockpitChevronPainter.decor(modeAccent: p.charging, isLight: p.isLight, ink: p.ink, bone: p.bone),
+              ),
+            ),
+          ),
+        ),
         Positioned(
           left: 0,
           right: 0,
@@ -77,15 +104,16 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
           top: CockpitLayout.speedCenteredTop - 42,
           child: kit.charging((context, c) {
             final color = c.complete ? p.eco : (c.notCharging ? p.warning : p.charging);
-            final active = !c.complete && !c.notCharging;
+            final active = c.charging;
             return Center(
               child: AnimatedBuilder(
                 animation: _flowCtrl,
                 builder: (context, _) {
                   final pulse = active ? 0.5 - 0.5 * math.cos(2 * math.pi * _flowCtrl.value) : 1.0;
-                  final innerColor = active
-                      ? (Color.lerp(color.withValues(alpha: 0.62), Color.lerp(color, p.bone, 0.32) ?? color, pulse) ?? color)
-                      : color;
+                  // Brighter at the pulse's top, never fainter than the
+                  // colour itself: faded to 62 % it fell under the contrast
+                  // floor on the light palette.
+                  final innerColor = active ? (Color.lerp(color, Color.lerp(color, p.bone, 0.32), pulse) ?? color) : color;
                   final glowAlpha = active ? 0.28 + 0.45 * pulse : 0.35;
                   final glowBlur = active ? 10.0 + 18.0 * pulse : 12.0;
                   return Icon(

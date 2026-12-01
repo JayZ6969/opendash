@@ -218,6 +218,28 @@ class _CockpitCluster extends StatelessWidget {
             }),
           ),
         ),
+        // The blurred mode bars and separators, which do not move with the
+        // speed: a layer of their own, redrawn only when the mode's colour
+        // or the palette changes.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: kit.look((context, pal, accent) => TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: accent),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedAccent, _) => CustomPaint(
+                      painter: CockpitChevronPainter.decor(
+                        modeAccent: animatedAccent ?? accent,
+                        isLight: pal.isLight,
+                        ink: pal.ink,
+                        bone: pal.bone,
+                      ),
+                    ),
+                  )),
+            ),
+          ),
+        ),
 
         Positioned(
           left: 0,

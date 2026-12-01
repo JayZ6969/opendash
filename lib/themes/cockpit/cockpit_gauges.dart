@@ -18,7 +18,28 @@ class CockpitChevronPainter extends CustomPainter {
     this.chargingMode = false,
     this.reverseMode = false,
     this.chargingFlow = 0.0,
+    this.decorOnly = false,
   });
+
+  /// Only the parts that never move with the speed or the charge
+  /// ([_drawDecor]), as a layer of their own over the gauges; the gauges
+  /// layer leaves them out.
+  const CockpitChevronPainter.decor({
+    required this.modeAccent,
+    required this.isLight,
+    required this.ink,
+    required this.bone,
+  })  : speedFraction = 0,
+        powerFraction = 0,
+        isRegen = false,
+        regenColor = const Color(0x00000000),
+        speedMax = 0,
+        speedUnit = '',
+        powerWord = '',
+        chargingMode = false,
+        reverseMode = false,
+        chargingFlow = 0,
+        decorOnly = true;
 
   /// 0..1 of [speedMax] (or the entrance's sweep, or the charge).
   final double speedFraction;
@@ -43,6 +64,7 @@ class CockpitChevronPainter extends CustomPainter {
   final bool chargingMode;
   final bool reverseMode;
   final double chargingFlow;
+  final bool decorOnly;
 
   static Offset _ptOn(List<Offset> pts, double t) {
     final c = t.clamp(0.0, 1.0);
@@ -67,12 +89,19 @@ class CockpitChevronPainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    _drawCenterMesh(canvas);
-
     const leftPts = [Offset(405, 650), Offset(240, 384), Offset(405, 120)];
     const leftInner = [Offset(485, 650), Offset(335, 384), Offset(485, 120)];
     const rightPts = [Offset(875, 650), Offset(1040, 384), Offset(875, 120)];
     const rightInner = [Offset(795, 650), Offset(945, 384), Offset(795, 120)];
+
+    if (decorOnly) {
+      _drawDecor(canvas, leftPts, leftInner, false);
+      _drawDecor(canvas, rightPts, rightInner, true);
+      canvas.restore();
+      return;
+    }
+
+    _drawCenterMesh(canvas);
 
     _drawLowerGlowBlades(canvas, leftPts, leftInner, rightPts, rightInner);
 
@@ -347,6 +376,68 @@ class CockpitChevronPainter extends CustomPainter {
         ..strokeWidth = 1.2,
     );
 
+    final dir = isRight ? -1.0 : 1.0;
+    // Bottom inward horizontal wing + amber/mode accent line
+    canvas.drawLine(
+      pts[0],
+      Offset(pts[0].dx + dir * 74, pts[0].dy),
+      Paint()
+        ..color = bone.withValues(alpha: 0.45)
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawLine(
+      Offset(pts[0].dx + dir * 32, pts[0].dy + 8),
+      Offset(pts[0].dx + dir * 105, pts[0].dy + 8),
+      Paint()
+        ..color = reverseMode ? modeAccent : modeAccent.withValues(alpha: 0.75)
+        ..strokeWidth = reverseMode ? 3.0 : 2.0,
+    );
+
+    if (reverseMode) {
+      final revBar = Paint()
+        ..color = modeAccent.withValues(alpha: 0.72)
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round;
+      for (final t in const [0.10, 0.20, 0.30]) {
+        final a = _ptOn(innerPts, t);
+        final b = _ptOn(innerPts, t + 0.05);
+        canvas.drawLine(Offset(a.dx + dir * 8, a.dy), Offset(b.dx + dir * 8, b.dy), revBar);
+      }
+    }
+
+    // Ticks and larger bold gauge numbers
+    for (final tk in ticks) {
+      final pOut = _ptOn(pts, tk.t);
+      final pIn = _ptOn(innerPts, tk.t);
+      final len = tk.major ? 0.36 : 0.18;
+      final pTick = Offset(pOut.dx + (pIn.dx - pOut.dx) * len, pOut.dy + (pIn.dy - pOut.dy) * len);
+      final tickCol = tk.major ? bone : bone.withValues(alpha: 0.5);
+      canvas.drawLine(
+        pOut,
+        pTick,
+        Paint()
+          ..color = tickCol
+          ..strokeWidth = tk.major ? 2.4 : 1.3,
+      );
+
+      if (tk.label != null) {
+        _drawText(
+          canvas,
+          tk.label!,
+          Offset(pOut.dx + (isRight ? 18 : -18), pOut.dy),
+          isRight ? TextAlign.left : TextAlign.right,
+          bone,
+          22,
+        );
+      }
+    }
+  }
+
+  /// The mode bars beside the chevrons, the top wings and the bottom
+  /// separators with their glow: nothing in them moves with the speed, so
+  /// they are their own layer ([decorOnly]) and their blurs are not redrawn
+  /// on every speed frame.
+  void _drawDecor(Canvas canvas, List<Offset> pts, List<Offset> innerPts, bool isRight) {
     // Extra constant thick angled bar beside each gauge, colored by active mode
     final dir = isRight ? -1.0 : 1.0;
     final barOutA = _ptOn(innerPts, 0.06) + Offset(dir * 14, 0);
@@ -479,60 +570,6 @@ class CockpitChevronPainter extends CustomPainter {
         ).createShader(sepRect),
     );
 
-    // Bottom inward horizontal wing + amber/mode accent line
-    canvas.drawLine(
-      pts[0],
-      Offset(pts[0].dx + dir * 74, pts[0].dy),
-      Paint()
-        ..color = bone.withValues(alpha: 0.45)
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawLine(
-      Offset(pts[0].dx + dir * 32, pts[0].dy + 8),
-      Offset(pts[0].dx + dir * 105, pts[0].dy + 8),
-      Paint()
-        ..color = reverseMode ? modeAccent : modeAccent.withValues(alpha: 0.75)
-        ..strokeWidth = reverseMode ? 3.0 : 2.0,
-    );
-
-    if (reverseMode) {
-      final revBar = Paint()
-        ..color = modeAccent.withValues(alpha: 0.72)
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round;
-      for (final t in const [0.10, 0.20, 0.30]) {
-        final a = _ptOn(innerPts, t);
-        final b = _ptOn(innerPts, t + 0.05);
-        canvas.drawLine(Offset(a.dx + dir * 8, a.dy), Offset(b.dx + dir * 8, b.dy), revBar);
-      }
-    }
-
-    // Ticks and larger bold gauge numbers
-    for (final tk in ticks) {
-      final pOut = _ptOn(pts, tk.t);
-      final pIn = _ptOn(innerPts, tk.t);
-      final len = tk.major ? 0.36 : 0.18;
-      final pTick = Offset(pOut.dx + (pIn.dx - pOut.dx) * len, pOut.dy + (pIn.dy - pOut.dy) * len);
-      final tickCol = tk.major ? bone : bone.withValues(alpha: 0.5);
-      canvas.drawLine(
-        pOut,
-        pTick,
-        Paint()
-          ..color = tickCol
-          ..strokeWidth = tk.major ? 2.4 : 1.3,
-      );
-
-      if (tk.label != null) {
-        _drawText(
-          canvas,
-          tk.label!,
-          Offset(pOut.dx + (isRight ? 18 : -18), pOut.dy),
-          isRight ? TextAlign.left : TextAlign.right,
-          bone,
-          22,
-        );
-      }
-    }
   }
 
   void _drawText(Canvas canvas, String text, Offset anchor, TextAlign align, Color color, double size) {
@@ -566,7 +603,8 @@ class CockpitChevronPainter extends CustomPainter {
       oldDelegate.isLight != isLight ||
       oldDelegate.chargingMode != chargingMode ||
       oldDelegate.reverseMode != reverseMode ||
-      oldDelegate.chargingFlow != chargingFlow;
+      oldDelegate.chargingFlow != chargingFlow ||
+      oldDelegate.decorOnly != decorOnly;
 }
 
 class _Tick {
