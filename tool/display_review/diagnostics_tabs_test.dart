@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
+import 'package:opendash/screens/diagnostics/storage_tab.dart';
 import 'package:opendash/services/memory_stats.dart';
+import 'package:opendash/services/storage_wear.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/auto_brightness.dart';
@@ -33,6 +35,22 @@ void main() {
   AutoBrightness.clock = () => DateTime(2026, 1, 1, 12);
   RidingFeature.debugDefaults = const {RidingFeature.autoBrightness: false};
   setUpAll(loadDashFonts);
+  StorageTab.readWear = () async => const StorageWear(
+        chip: 'GX6BAB',
+        made: '01/2023',
+        lifeA: 11,
+        lifeB: 11,
+        preEol: 1,
+        dataWrittenBytes: 148130535936,
+        uptimeSeconds: 166255,
+        ownWrittenBytes: 99229696,
+      );
+  StorageTab.readWriters = () async => const [
+        ProcessWrites('zygote64', 3000000000),
+        ProcessWrites('com.olaelectric.dataaggregator', 500000000),
+        ProcessWrites('/vendor/bin/hw/android.hardware.health@2.1-service', 40000000),
+        ProcessWrites('in.abhijithvijayan.opendash', 20000000),
+      ];
 
   for (final theme in themeRegistry) {
     for (final day in [false, true]) {
@@ -91,6 +109,10 @@ void main() {
           for (final tab in DiagTab.values) {
             c.read(diagTabProvider.notifier).set(tab);
             await settle();
+            if (tab == DiagTab.storage) {
+              await tester.tap(find.byKey(const ValueKey('diag-storage-read')), warnIfMissed: false);
+              await settle();
+            }
             await shot('${tab.index}-${tab.name}-top');
             await tester.drag(find.byKey(const ValueKey('diag-page')), const Offset(0, -150), warnIfMissed: false);
             await settle();

@@ -372,12 +372,12 @@ class _ValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 26,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 26),
       child: Row(
         children: [
-          Text(label, style: DashText.caption(18)),
-          const Spacer(),
+          Expanded(child: Text(label, style: DashText.caption(18))),
+          const SizedBox(width: 12),
           Text(value, style: DashText.value(18, color: color ?? DashColors.bone)),
         ],
       ),

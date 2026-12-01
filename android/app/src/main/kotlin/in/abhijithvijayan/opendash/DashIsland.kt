@@ -268,14 +268,15 @@ object DashIsland {
             const val M = 12f
             const val EDGE = 16
             const val ROW = 72f
-            // One width whether the boot button is there or not: at 440 and
-            // 508 the island changed size at every stop and start, and 550
+            // At least 460, wider only as its content needs ([IslandRow]):
+            // at 460 the boot button sat on "100%" when stopped in a mode.
+            // A fixed 508 changed size at every stop and start, and 550
             // (room for messages in the row) was too wide.
             // Messages go on a line of their own, [SUB] high.
-            const val W_COLLAPSED = 460f
+            const val W_COLLAPSED = IslandRow.MIN
             const val SUB = 44f
             const val W_PILL = 220f
-            const val BOOT = 68f
+            const val BOOT = IslandRow.BOOT
             const val W_ATTENTION = 560f
             const val W_ACTION = 600f
             const val W_EXPANDED = 680f
@@ -454,10 +455,31 @@ object DashIsland {
                     targetH = ROW + H_EXPANDED
                 }
                 else -> {
-                    targetW = if (bool("pill")) W_PILL else W_COLLAPSED
+                    targetW = if (bool("pill")) W_PILL else rowWidth()
                     targetH = ROW + if (model["sub"] != null) SUB else 0f
                 }
             }
+        }
+
+        /// What [drawRow] will draw, measured with its paints.
+        private fun rowWidth(): Float {
+            fun measure(s: String, face: Typeface, size: Float): Float {
+                if (s.isEmpty()) return 0f
+                text.typeface = face
+                text.textSize = size
+                return text.measureText(s)
+            }
+            val speed = str("speed")
+            val soc = model["soc"] as? Number
+            return IslandRow.width(
+                speed = measure(speed, numeral, 50f),
+                speedRoom = if (speed.all { it.isDigit() }) measure("88", numeral, 50f) else 0f,
+                label = maxOf(measure(str("unit"), caption, 20f), measure(str("mode"), label, 20f)),
+                socNumber = if (soc == null) 0f else measure(soc.toInt().toString(), numeral, 30f),
+                percent = if (soc == null) 0f else measure("%", caption, 20f),
+                trunk = bool("trunk") && model["state"] == "collapsed",
+                lamps = listOf("highBeam", "trunkOpen").count { bool(it) },
+            )
         }
 
         /// One resize to the larger of the two sizes, the animation inside
@@ -755,7 +777,7 @@ object DashIsland {
                 canvas.drawText("%", x, mid + 11f, text)
                 x += text.measureText("%") + 14f
             }
-            var right = x0 + w - 62f
+            var right = x0 + w - IslandRow.TRAIL
             if (!stale) {
                 if (bool("trunk") && model["state"] == "collapsed") {
                     right -= BOOT
