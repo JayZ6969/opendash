@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 // Signed like OpenDash: the link between the two is a signature permission,
@@ -33,7 +32,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    sourceSets["main"].java.srcDir("../helper-contract")
+    sourceSets["main"].kotlin.srcDir("../helper-contract")
     // SystemClock answers 0 on the JVM; the tests pass their own times.
     testOptions.unitTests.isReturnDefaultValues = true
 
