@@ -56,7 +56,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'buttons' => null,
       // 0.5.0-beta.3
       'cockpit' => theme == 'cockpit' ? null : ['cockpit-speed'],
-      'pulse' || 'ember' => theme == id ? null : ['motion-hero'],
+      'pulse' || 'ember' || 'blades' || 'ribbon' || 'terrain' => theme == id ? null : ['motion-hero'],
       'entrance' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
