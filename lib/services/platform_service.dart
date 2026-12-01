@@ -210,9 +210,10 @@ abstract class PlatformService {
   /// brings the home app back. Only `MemoryGuard` decides when.
   Future<bool> restartSelf(int rssMb);
 
-  /// The memory (MiB) the last process had when it restarted itself, once;
-  /// null when it did not.
-  Future<int?> memoryRestartTake();
+  /// The memory (MiB) the last process had when it restarted itself, and
+  /// how many seconds ago each recent restart was; once, null when it did
+  /// not restart itself.
+  Future<({int rssMb, List<int> agoS})?> memoryRestartTake();
 
   // ---- updates the companion phone app sends (`companion/` in the external files dir) ----
 

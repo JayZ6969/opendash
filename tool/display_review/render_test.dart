@@ -23,6 +23,8 @@ import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/services/trusted_clock.dart';
+import 'package:opendash/services/memory_stats.dart';
+import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 
 /// Draws the app's screens on both panels in the install reports, as PNGs at
 /// each panel's own resolution, for a look before a release:
@@ -151,6 +153,24 @@ void main() {
       c.read(diagnosticsOpenProvider.notifier).open();
       await settle();
       await shot('11-diagnostics');
+      // A night like 2026-11-30's, so the Memory page has a curve to draw.
+      for (var i = 0; i < 120; i++) {
+        MemoryStats.instance.add(i * 60000000, {
+          'rss_mb': 180 + i * 7,
+          'system_mem_total_mb': 2845,
+          'system_mem_available_mb': 1380 - i * 10,
+          'swap_free_mb': 680 - i * 5,
+          'swap_mb': i * 4,
+          'threads': 61,
+          'fds': 92,
+        });
+      }
+      MemoryStats.instance.setMap(0, {'anon_mb': 640, 'malloc_mb': 160, 'java_mb': 6, 'gpu_mb': 40, 'file_mb': 140});
+      c.read(diagTabProvider.notifier).set(DiagTab.memory);
+      await settle();
+      await shot('11b-diagnostics-memory');
+      MemoryStats.instance.resetForTest();
+      c.read(diagTabProvider.notifier).set(DiagTab.battery);
       c.read(diagnosticsOpenProvider.notifier).close();
       await settle();
       c.read(btScreenOpenProvider.notifier).open();

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
 
 import 'analytics_logger.dart';
+import 'head_unit_memory.dart';
 import 'uds_dtc.dart';
 import 'wifican_codec.dart';
 
@@ -141,6 +142,41 @@ class RecoveryService {
     logEvent('recovery', 'reboot_scooter', {'via': 'shell', 'from': from});
     await AnalyticsLogger.instance.flush();
     return _run(const ['reboot'], name: 'reboot_scooter');
+  }
+
+  /// Read-only: every process's memory, for Diagnostics → Memory. It
+  /// walks every process, so a few seconds; only on the rider's tap.
+  static const meminfoCommand = 'dumpsys meminfo';
+
+  /// The head unit's memory by process, or null when the diagnostics
+  /// service did not answer (Gen 2 has no shell command on it).
+  Future<HeadUnitMemory?> readHeadUnitMemory() async {
+    final start = AnalyticsLogger.instance.monoMicros;
+    RecoveryClient? client;
+    try {
+      client = _clientFactory(host, port);
+      final result = await client.execute(meminfoCommand, const Duration(seconds: 20));
+      if (!result.ok) throw StateError('refused');
+      final m = HeadUnitMemory.parse(result.message);
+      final ours = m.processes.where((p) => p.name == _package).firstOrNull;
+      logEvent('diag', 'head_unit_memory', {
+        'ok': m.processes.isNotEmpty,
+        'processes': m.processes.length,
+        'total_mb': m.totalKb == null ? null : m.totalKb! ~/ 1024,
+        'free_mb': m.freeKb == null ? null : m.freeKb! ~/ 1024,
+        'lost_mb': m.lostKb == null ? null : m.lostKb! ~/ 1024,
+        'opendash_mb': ours?.mb,
+        'top': [for (final p in m.processes.take(8)) '${HeadUnitMemory.loggable(p.name)}:${p.mb}'],
+        'took_ms': (AnalyticsLogger.instance.monoMicros - start) ~/ 1000,
+      });
+      return m.processes.isEmpty ? null : m;
+    } catch (e) {
+      debugPrint('[recovery] head_unit_memory failed: $e');
+      logEvent('diag', 'head_unit_memory', {'ok': false, 'error': e.toString()});
+      return null;
+    } finally {
+      await client?.shutdown();
+    }
   }
 
   /// The one CAN-transmitting command this service sends: a UDS

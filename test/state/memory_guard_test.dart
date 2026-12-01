@@ -6,6 +6,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/memory_guard.dart';
 import 'package:opendash/state/prompt_surface.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -155,7 +156,7 @@ void main() {
 
   test('after a restart the next start says why, once', () {
     run((async, c, v, p) {
-      p.memoryRestart = 912;
+      p.memoryRestart = (rssMb: 912, agoS: [40]);
       c.read(memoryGuardProvider.notifier).reportLastRestart();
       async.flushMicrotasks();
       expect(c.read(toastProvider)?.message, 'OpenDash restarted to free memory (it was using 912 MB)');
@@ -163,6 +164,32 @@ void main() {
       c.read(memoryGuardProvider.notifier).reportLastRestart();
       async.flushMicrotasks();
       expect(outcomes('memory_restart_done'), hasLength(1));
+    });
+  });
+
+  test('the third memory restart within six hours opens Safe Mode with the reason', () {
+    run((async, c, v, p) {
+      c.listen(crashRecoveryProvider, (_, _) {});
+      p.memoryRestart = (rssMb: 870, agoS: [30, 2 * 3600, 5 * 3600]);
+      c.read(memoryGuardProvider.notifier).reportLastRestart();
+      async.flushMicrotasks();
+      final r = c.read(crashRecoveryProvider);
+      expect(r.safeMode, isTrue);
+      expect(r.why, contains('restarted itself 3 times in 6 hours'));
+      expect(r.why, contains('870 MB'));
+      expect(outcomes('memory_restart_loop'), hasLength(1));
+      expect(c.read(toastProvider), isNull, reason: 'Safe Mode says it, not a toast');
+    });
+  });
+
+  test('restarts spread wider than the window are not a loop', () {
+    run((async, c, v, p) {
+      c.listen(crashRecoveryProvider, (_, _) {});
+      p.memoryRestart = (rssMb: 870, agoS: [30, 7 * 3600, 20 * 3600]);
+      c.read(memoryGuardProvider.notifier).reportLastRestart();
+      async.flushMicrotasks();
+      expect(c.read(crashRecoveryProvider).safeMode, isFalse);
+      expect(c.read(toastProvider)?.message, contains('870 MB'));
     });
   });
 }

@@ -21,6 +21,7 @@ import '../settings/widgets.dart';
 import '../../theme/tokens.dart';
 import 'battery_tab.dart';
 import 'connections_tab.dart';
+import 'memory_tab.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/fault_catalog.dart';
 import '../../services/uds_dtc.dart';
@@ -31,7 +32,8 @@ enum DiagTab {
   battery('Battery'),
   liveData('Live Data'),
   faultCodes('Fault codes'),
-  connections('Connections');
+  connections('Connections'),
+  memory('Memory');
 
   const DiagTab(this.label);
   final String label;
@@ -139,7 +141,10 @@ class _Body extends ConsumerWidget {
             key: const ValueKey('diag-page'),
             left: DashSpace.gutter,
             right: DashSpace.gutter,
-            top: DashSpace.overlayTop + 56 + inset,
+            // Under the tab row's whole touch height, not its text: at 56 the
+            // page began 4 px under the underline, and a scrolled page was cut
+            // off against it (seen in Apex, true of every theme).
+            top: DashSpace.overlayTop + DashTouch.control + 8 + inset,
             bottom: DashSpace.bodyBottom,
             child: AnimatedSwitcher(
               duration: DashMotion.fast,
@@ -157,6 +162,7 @@ class _Body extends ConsumerWidget {
                 DiagTab.liveData => const _LiveData(key: ValueKey('live')),
                 DiagTab.faultCodes => const _FaultCodes(key: ValueKey('faults')),
                 DiagTab.connections => const ConnectionsTab(key: ValueKey('connections')),
+                DiagTab.memory => const MemoryTab(key: ValueKey('memory')),
               },
             ),
           ),
