@@ -9,7 +9,7 @@ import '../theme/typography.dart';
 /// The dash island as Chrome can show it, for the mock build only: the
 /// same model that goes to Kotlin, drawn here over a stand-in background.
 ///
-/// This is a second drawing of what `DashIsland.kt` draws, with the same
+/// This is a second drawing of what `IslandWindow.kt` (android/island) draws, with the same
 /// numbers, so the rules and the fit of the text can be looked at without
 /// the scooter. It is not the Kotlin drawing: what the head unit shows is
 /// still only proven on the head unit.
@@ -73,7 +73,7 @@ class IslandPreview extends ConsumerWidget {
   }
 }
 
-/// Sizes and touch targets, as `DashIsland.kt` lays them out.
+/// Sizes and touch targets, as `IslandWindow.kt` (android/island) lays them out.
 class IslandLayout {
   IslandLayout(this.model) {
     final att = model['att'] as Map?;

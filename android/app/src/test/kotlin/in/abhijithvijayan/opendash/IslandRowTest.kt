@@ -1,5 +1,6 @@
 package `in`.abhijithvijayan.opendash
 
+import `in`.abhijithvijayan.opendash.island.IslandRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

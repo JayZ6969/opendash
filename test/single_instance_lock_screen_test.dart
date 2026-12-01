@@ -63,7 +63,7 @@ void main() {
   });
 
   test('a countdown row is drawn without a percentage', () {
-    final island = File('$kotlin/DashIsland.kt').readAsStringSync();
+    final island = File('android/island/in/abhijithvijayan/opendash/island/IslandWindow.kt').readAsStringSync();
     expect(island, contains('sub["percent"] == false'));
   });
 

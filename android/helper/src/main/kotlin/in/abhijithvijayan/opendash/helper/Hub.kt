@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
+import `in`.abhijithvijayan.opendash.island.IslandModel
 
 /// What the helper knows of OpenDash, shared by the link (HelperLink) and
 /// the accessibility service that draws (HelperService). Main thread only.
@@ -29,6 +30,12 @@ object Hub {
     var state: Bundle = Bundle()
         private set
 
+    /// The island OpenDash hands over to draw (contract ISLAND_SINCE), as
+    /// Dart built it; null when there is none, and always once OpenDash is
+    /// gone: a dead dashboard's island would show numbers nobody updates.
+    var island: Map<String, Any?>? = null
+        private set
+
     var accessibilityOn = false
         set(value) {
             field = value
@@ -40,6 +47,7 @@ object Hub {
 
     fun hello(replyTo: Messenger) {
         unlink()
+        island = null
         opendash = replyTo
         val watch = IBinder.DeathRecipient { main.post { gone(replyTo) } }
         try {
@@ -56,6 +64,17 @@ object Hub {
         onChange?.invoke()
     }
 
+    fun island(json: String?) {
+        island = json?.let {
+            try {
+                IslandModel.decode(it)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        onChange?.invoke()
+    }
+
     fun state(next: Bundle) {
         state = next
         onChange?.invoke()
@@ -66,6 +85,7 @@ object Hub {
         if (which != null && which != opendash) return
         if (opendash == null) return
         unlink()
+        island = null
         goneAt = SystemClock.elapsedRealtime()
         onChange?.invoke()
     }
@@ -76,9 +96,11 @@ object Hub {
         private set
 
     fun heard() {
-        val wasHung = hung()
-        lastHeard = SystemClock.elapsedRealtime()
-        if (wasHung) onChange?.invoke()
+        val now = SystemClock.elapsedRealtime()
+        // Hung, or quiet long enough for its island to be drawn stale.
+        val wasQuiet = now - lastHeard > Rules.ISLAND_STALE_MS
+        lastHeard = now
+        if (wasQuiet) onChange?.invoke()
     }
 
     /// Linked, but silent too long: it hangs.
@@ -108,6 +130,12 @@ object Hub {
     })
 
     fun tap(id: String) = send(HelperContract.MSG_TAP, Bundle().apply { putString(HelperContract.K_ID, id) })
+
+    /// Something happened on the island the helper draws ([HelperContract.MSG_ISLAND_EVENT]).
+    fun islandEvent(event: String, fill: Bundle.() -> Unit = {}) = send(HelperContract.MSG_ISLAND_EVENT, Bundle().apply {
+        putString(HelperContract.K_EVENT, event)
+        fill()
+    })
 
     /// Oneway; a dead OpenDash is noticed by the death watch, not here.
     fun send(what: Int, data: Bundle): Boolean {

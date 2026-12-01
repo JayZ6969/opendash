@@ -44,7 +44,8 @@ const _diagnosticsRideApp = CatalogApp(
 );
 
 /// The Kotlin side of the island (`DashIsland.kt`): it draws what it is
-/// sent and reports what it showed.
+/// sent and reports what it showed, or hands it to OpenDash Helper to draw
+/// (`HelperBridge.kt`; the same `IslandWindow.kt` either way).
 abstract class IslandBridge {
   set onEvent(void Function(String method, Map<Object?, Object?> args)? handler);
   void set(Map<String, Object?> model);

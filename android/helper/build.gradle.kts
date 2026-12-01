@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // Raised with every change to the helper: OpenDash offers its bundled
         // helper when the installed one is older.
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     compileOptions {
@@ -33,6 +33,9 @@ android {
     }
 
     sourceSets["main"].kotlin.srcDir("../helper-contract")
+    // The island's window and look: one implementation, drawn by OpenDash
+    // without the helper and by the helper with it.
+    sourceSets["main"].kotlin.srcDir("../island")
     // SystemClock answers 0 on the JVM; the tests pass their own times.
     testOptions.unitTests.isReturnDefaultValues = true
 

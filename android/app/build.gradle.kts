@@ -55,6 +55,8 @@ android {
 
     // What OpenDash and OpenDash Helper say to each other (HelperBridge.kt).
     sourceSets["main"].kotlin.srcDir("../helper-contract")
+    // The island's window and look, drawn by OpenDash or by the helper.
+    sourceSets["main"].kotlin.srcDir("../island")
 
     signingConfigs {
         if (hasReleaseKey) {

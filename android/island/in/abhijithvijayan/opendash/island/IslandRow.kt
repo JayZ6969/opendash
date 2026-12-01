@@ -1,8 +1,8 @@
-package `in`.abhijithvijayan.opendash
+package `in`.abhijithvijayan.opendash.island
 
 /// The closed island's row, left to right: arrow, mode bar, speed, unit or
 /// mode word, divider, battery, then the boot button and the right arrow.
-/// The gaps are the ones [DashIsland] draws with; the widths are measured
+/// The gaps are the ones [IslandWindow] draws with; the widths are measured
 /// with its paints, so this stays free of Android for the JVM tests.
 object IslandRow {
     /// The island's width before it sized to its content, and its least.
