@@ -34,7 +34,8 @@ class ThemeList extends ConsumerWidget {
     if (ref.watch(themeListFocusProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
-        Scrollable.ensureVisible(context, alignment: 0.05, duration: DashMotion.normal);
+        // A jump, not a glide: the page has only just opened.
+        Scrollable.ensureVisible(context, alignment: 0.05);
         ref.read(themeListFocusProvider.notifier).done();
       });
     }
@@ -71,7 +72,7 @@ class ThemeList extends ConsumerWidget {
       key: const ValueKey('theme-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Theme'),
+        const SectionHeader('Theme', key: ValueKey('theme-list-top')),
         wrap(themes.where((t) => t.family == null)),
         for (final members in families.values) ...[
           const SizedBox(height: 24),

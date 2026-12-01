@@ -155,7 +155,8 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       // On the theme already: it is what the rider is looking at.
       // Beta, withdrawn or on an unknown channel: the trial would refuse it.
       ShowMe.tryTheme => here.kept == n.theme || !here.selectable.contains(n.theme) ? null : 'Try ${themeById(n.theme!).name}',
-      ShowMe.themes => here.selectable.length > 1 ? 'Show me' : null,
+      // Only with a theme to try there: on stable, a beta one is not listed.
+      ShowMe.themes => here.selectable.any((t) => t != here.kept && t != classicTheme.id) ? 'Show me' : null,
       ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
       // Its figures are in Diagnostics only while it is on.
       ShowMe.trueRange => here.trueRange ? 'Show me' : null,
