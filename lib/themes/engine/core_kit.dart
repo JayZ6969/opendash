@@ -11,6 +11,8 @@ import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialM
 import '../../screens/apps/app_icons.dart';
 import '../../state/active_theme.dart';
 import '../../state/apps_state.dart';
+import '../../state/greeting_state.dart' show greetingFor;
+import '../../state/profile_state.dart' show profileProvider;
 import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
@@ -106,6 +108,12 @@ class CoreKit implements ClusterKit {
   Widget nav(Widget Function(BuildContext, NavView) builder) => _read('nav', navViewProvider, builder);
   @override
   Widget media(Widget Function(BuildContext, MediaView) builder) => _read('media', mediaViewProvider, builder);
+  @override
+  Widget riderGreeting(Widget Function(BuildContext, String) builder) => _read(
+        'riderGreeting',
+        profileProvider.select((p) => greetingFor(DateTime.now(), p.name)),
+        builder,
+      );
 
   @override
   Widget alertShift(Widget Function(BuildContext, double) builder) =>
@@ -146,6 +154,23 @@ class CoreKit implements ClusterKit {
     placed.add('trunk');
     return _LabelKey(id: 'dash-trunk', label: 'Trunk', icon: null, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
   }
+
+  @override
+  Widget sideStand(Widget Function(BuildContext, bool) builder) =>
+      _read('sideStand', vehicleProvider.select((v) => v.sideStand), builder);
+
+  @override
+  Widget fault(Widget Function(BuildContext, bool active, bool critical) builder) => Consumer(
+        builder: (context, ref, _) {
+          final (active, critical) = ref.watch(vehicleProvider.select((v) {
+            final a = v.alerts;
+            final hasCritical = a.any((x) => x.priority == AlertPriority.critical);
+            final hasWarning = a.any((x) => x.priority == AlertPriority.warning);
+            return (hasCritical || hasWarning, hasCritical);
+          }));
+          return builder(context, active, critical);
+        },
+      );
 
   @override
   Widget mediaTransport({double keySize = DashTouch.min, ControlStyle? style, ControlStyle? primary}) {
@@ -199,13 +224,16 @@ final heroViewProvider = Provider<HeroView>((ref) {
   final unit = speedUnit(useMiles).toUpperCase();
   final dialMax = speedDialMax(v.peak, useMiles);
   final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
-  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
-      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
+  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText, String? speedText}) =>
+      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax, speedText: speedText);
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
   if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
   // Reverse is a safety state and wins over everything else.
-  if (v.reverse) return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE');
+  if (v.reverse) {
+    return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE',
+        speedText: '${toDisplayDistance(v.speed, useMiles)}');
+  }
   if (v.speed == 0 && v.state == VehicleState.parked) {
     return hero(kind: HeroKind.park, text: 'P', word: StateWord.parked, wordText: 'PARKED');
   }
@@ -229,10 +257,10 @@ int speedDialMax(int peakKmh, bool useMiles) {
 }
 
 final powerViewProvider = Provider<PowerView>((ref) {
-  final (power, maxPower, maxRegen, regenActive, limited) = ref.watch(vehicleProvider
-      .select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive, v.batteryAtLimit)));
+  final (power, maxPower, maxRegen, regenActive, limited, packCurrent) = ref.watch(vehicleProvider
+      .select((v) => (v.power, powerBarMaxFor(v), regenBarMaxFor(v), v.regenActive, v.batteryAtLimit, v.packCurrent)));
   final f = powerFraction(power, maxPower: maxPower, maxRegen: maxRegen);
-  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive, limited: limited && f >= 0 && !regenActive);
+  return PowerView(kw: power, fraction: f, regen: f < 0 || regenActive, limited: limited && f >= 0 && !regenActive, amps: -packCurrent);
 });
 
 final modeViewProvider = Provider<ModeView>((ref) {
@@ -914,26 +942,34 @@ class _KeyFace extends ConsumerWidget {
             border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
           ),
           alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (glyph != null) ...[glyph!(fg), const SizedBox(width: 8)],
-              Flexible(
-                child: Text(
-                  style.upperCase ? label.toUpperCase() : label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: style.fontFamily ?? DashText.family,
-                    fontSize: style.labelSize,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 2,
-                    color: fg,
-                  ),
+          child: style.iconOnly
+              ? (style.customGlyph?.call(fg) ?? glyph?.call(fg) ?? const SizedBox.shrink())
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (style.customGlyph != null) ...[
+                      style.customGlyph!(fg),
+                      const SizedBox(width: 8),
+                    ] else if (glyph != null) ...[
+                      glyph!(fg),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        style.upperCase ? label.toUpperCase() : label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: style.fontFamily ?? DashText.family,
+                          fontSize: style.labelSize,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 2,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         );
       },
     );
@@ -1188,8 +1224,8 @@ class _AppsKey extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
                 : Row(mainAxisSize: MainAxisSize.min, children: [
-                    AppsIcon(size: 28, color: fg),
-                    if (size.width >= 140) ...[
+                    style.customGlyph != null ? style.customGlyph!(fg) : AppsIcon(size: 28, color: fg),
+                    if (!style.iconOnly && size.width >= 140) ...[
                       const SizedBox(width: 8),
                       Text('APPS', style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, letterSpacing: 2, color: fg)),
                     ],

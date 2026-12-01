@@ -194,6 +194,7 @@ Future<void> _fonts() async {
     'assets/fonts/BarlowCondensed-Regular.ttf',
     'assets/fonts/BarlowCondensed-SemiBold.ttf',
   ]);
+  await load('Chakra Petch', ['assets/fonts/ChakraPetch-Bold.ttf']);
   final root = Platform.environment['FLUTTER_ROOT'];
   final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   if (root != null && icons.existsSync()) await load('MaterialIcons', [icons.path]);

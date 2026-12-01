@@ -581,6 +581,9 @@ abstract class ClusterKit {
   Widget motor(Widget Function(BuildContext, MotorView) builder);
   Widget today(Widget Function(BuildContext, TodayView) builder);
   Widget charging(Widget Function(BuildContext, ChargingView) builder);
+  Widget riderGreeting(Widget Function(BuildContext, String) builder);
+  Widget sideStand(Widget Function(BuildContext, bool down) builder);
+  Widget fault(Widget Function(BuildContext, bool active, bool critical) builder);
 
   /// The last sessions, newest first.
   Widget chargeHistory(Widget Function(BuildContext, List<ChargeRow>) builder);
@@ -673,7 +676,18 @@ enum RowShape { rounded, slanted }
 /// How a core control is drawn. Colours only from the theme's palette; the
 /// control keeps its own size floor, gating and logging.
 class ControlStyle {
-  const ControlStyle({this.fill, this.foreground, this.radius = 16, this.border, this.fontFamily, this.labelSize = 24, this.upperCase = true, this.onGround = false});
+  const ControlStyle({
+    this.fill,
+    this.foreground,
+    this.radius = 16,
+    this.border,
+    this.fontFamily,
+    this.labelSize = 24,
+    this.upperCase = true,
+    this.onGround = false,
+    this.iconOnly = false,
+    this.customGlyph,
+  });
   final Color? fill;
   final Color? foreground;
   final double radius;
@@ -691,6 +705,12 @@ class ControlStyle {
 
   /// The label in capitals ("SETTINGS", "GET MAPS").
   final bool upperCase;
+
+  /// Render only the icon/glyph with no text label.
+  final bool iconOnly;
+
+  /// Optional theme-supplied vector glyph rendered in the key's foreground colour.
+  final Widget Function(Color color)? customGlyph;
 }
 
 

@@ -432,10 +432,44 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
     r != 'alert-banner' &&
     (d.rect(r)?.overlaps(panel) ?? false);
 
+const cockpitRegions = [
+  'status-apps',
+  'status-settings',
+  'status-wifi',
+  'status-hotspot',
+  'status-bt',
+  'status-bell',
+  'status-clock',
+  'alert-banner',
+  'toast-banner',
+  'telltale-strip',
+  'cockpit-speed',
+  'cockpit-gear',
+  'cockpit-mode',
+  'cockpit-charge-bolt',
+  'cockpit-charge-time',
+  'dash-trunk',
+  'apps-key',
+  'shortcut-key',
+  ...shadeRegions,
+  ...whatsNewRegions,
+];
+
+final cockpitTaps = {
+  'status-apps': (DashTouch.control, DashTouch.control),
+  'status-settings': (DashTouch.control, DashTouch.control),
+  'dash-trunk': (DashTouch.min, DashTouch.min),
+  'apps-key': (DashTouch.min, DashTouch.min),
+  'shortcut-key': (DashTouch.min, DashTouch.min),
+  ...shadeTaps,
+  ...whatsNewTaps,
+};
+
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
   'classic': classicRegions,
   'apex': apexWithShadeRegions,
+  'cockpit': cockpitRegions,
   'test-bottom-strip': bottomStripRegions,
   'test-top-right-pull': topRightPullRegions,
   'test-right-edge': regions,
@@ -443,6 +477,7 @@ final regionsFor = {
 final tapsFor = {
   'classic': classicTaps,
   'apex': apexWithShadeTaps,
+  'cockpit': cockpitTaps,
   'test-bottom-strip': taps,
   'test-top-right-pull': taps,
   'test-right-edge': taps,
