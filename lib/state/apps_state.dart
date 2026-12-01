@@ -188,6 +188,8 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (locked) _lockReturn();
     });
+    ref.listen(vehicleProvider.select(_awaitingAnswer), (_, _) => _answerReturn());
+    ref.listen(promptSurfaceVisibleProvider, (_, _) => _answerReturn());
     // Listened, not watched: a rebuild would drop the downloads in flight.
     ref.listen(catalogProvider, (_, _) {
       // A catalogue that holds other versions may offer another way back.
@@ -1677,6 +1679,26 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     });
     _offerWayBack(app);
     if (!_lockReturned) _bringBack();
+  }
+
+  /// A MoveOS 5 low-battery deration: the scooter will not start again
+  /// until the rider answers it. The island hosts it over an app for the
+  /// ride once it is confirmed on screen; otherwise the dashboard comes
+  /// back for it, once per notice, so a rider who goes back to the app is
+  /// not pulled out again (the island carries it there).
+  static int? _awaitingAnswer(VehicleData v) =>
+      v.notice?.action == AlertAction.ackLowBattery ? v.notice!.command : null;
+  int? _answerReturnedFor;
+
+  void _answerReturn() {
+    final id = _awaitingAnswer(ref.read(vehicleProvider));
+    if (id == null) {
+      _answerReturnedFor = null;
+      return;
+    }
+    if (_outside == null || _answerReturnedFor == id || ref.read(promptSurfaceVisibleProvider)) return;
+    _answerReturnedFor = id;
+    returnForPrompt('deration_ack');
   }
 
   /// A prompt the rider has to answer (the auto-park countdown) takes the

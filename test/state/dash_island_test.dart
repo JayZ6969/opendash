@@ -1351,6 +1351,39 @@ void main() {
       });
     });
 
+    // The scooter will not start again until a MoveOS 5 low-battery
+    // deration is answered, so it is answered from the island too.
+    test('a low-battery deration waits on the island and Got it answers it', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.confirm();
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        final att = b.sets.last['att']! as Map;
+        expect(att['kind'], DashIsland.derationKind);
+        expect(att['action'], 'Got it');
+        expect(b.sets.last['state'], 'attention', reason: 'not set aside for the panel');
+        b.emit('tap', {'id': 'action'});
+        async.flushMicrotasks();
+        expect(c.read(vehicleProvider).notice, isNull);
+        expect(_logged('ui', 'tap').last['target'], 'island-deration-ack');
+      });
+    });
+
+    test('a low-battery deration with no island on screen brings the dashboard back, once', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(188, 'Battery low', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        expect(_logged('apps', 'prompt_return').single['prompt'], 'deration_ack');
+        open(async, c, auto);
+        async.flushMicrotasks();
+        expect(_logged('apps', 'prompt_return'), hasLength(1), reason: 'the rider went back to the app');
+      });
+    });
+
     test('an incoming call shows over a projection app too', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);

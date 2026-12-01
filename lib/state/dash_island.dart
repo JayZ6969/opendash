@@ -235,6 +235,7 @@ class DashIsland extends Notifier<IslandModel?> {
         (v.turnLeft, v.turnRight, v.hazard, v.highBeam),
         (v.trunkOpen, v.trunkStateKnown, v.callIncoming, v.callerLabel),
         (v.hillHoldActive, v.cruiseMode, v.sideStand),
+        v.notice?.action == AlertAction.ackLowBattery ? v.notice : null,
       );
 
   /// The package Android says is in front while the island is up: null
@@ -533,7 +534,7 @@ class DashIsland extends Notifier<IslandModel?> {
     // row. Only what needs an answer or is critical takes the island.
     final passive = attention != null &&
         attention['priority'] != 'critical' &&
-        !const {'auto_park', 'auto_park_lock', 'call'}.contains(attention['kind']);
+        !_answered.contains(attention['kind']);
     final held = passive && _expanded ? attention : null;
     if (held != null) attention = null;
     if (attention != null) _expanded = false;
@@ -725,6 +726,19 @@ class DashIsland extends Notifier<IslandModel?> {
     for (final a in ref.read(visibleAlertsProvider)) {
       if (a.priority == AlertPriority.critical) return _alert(a);
     }
+    // A MoveOS 5 low-battery deration: the scooter will not start again
+    // until the rider answers it, so it waits on the island too.
+    final notice = v.notice;
+    if (notice != null && notice.action == AlertAction.ackLowBattery) {
+      return {
+        'kind': derationKind,
+        'priority': 'warning',
+        'badge': '!',
+        'title': notice.title,
+        'body': notice.body,
+        'action': AlertAction.ackLowBattery.label,
+      };
+    }
     if (_transient != null) return _alert(_transient!);
     final toast = _toast;
     if (toast != null && !_expanded && (toast.type == ToastType.warning || toast.type == ToastType.error)) {
@@ -839,11 +853,16 @@ class DashIsland extends Notifier<IslandModel?> {
     }
   }
 
+  static const derationKind = 'deration_ack';
+
+  /// Attention that waits for the rider's answer: never set aside.
+  static const _answered = {'auto_park', 'auto_park_lock', 'call', derationKind};
+
   /// A warning or a note: it may be set aside for the panel. Not what is
   /// critical or waits for an answer.
   static bool _passive(IslandModel model) {
     final kind = model.attention?['kind'];
-    return kind != null && !model.critical && !const {'auto_park', 'auto_park_lock', 'call'}.contains(kind);
+    return kind != null && !model.critical && !_answered.contains(kind);
   }
 
   void _tap(String id, IslandModel model) {
@@ -900,6 +919,9 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'action' when kind == 'auto_park':
         uiTap('island-keep-riding');
         ref.read(safetyWatchdogProvider.notifier).cancel();
+      case 'action' when kind == derationKind:
+        uiTap('island-deration-ack');
+        vehicle.ackLowBattery();
       case 'action' when kind == 'call':
         uiTap('island-call-accept');
         vehicle.acceptCall();
