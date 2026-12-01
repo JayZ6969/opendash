@@ -164,7 +164,9 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       // The line says "pull down from the top".
       ShowMe.quickControls => here.skin.host.quickControls == QuickControlsPull.rightEdge ? null : 'Show me',
       ShowMe.connectivity => 'Show me',
+      ShowMe.appearance => 'Show me',
       ShowMe.memory => 'Show me',
+      ShowMe.storage => 'Show me',
       ShowMe.apps => 'Show me',
     };
 
@@ -340,8 +342,13 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
         ref.read(controlPanelOpenProvider.notifier).open();
       case ShowMe.connectivity:
         _settings(SettingsSection.connectivity);
+      case ShowMe.appearance:
+        _settings(SettingsSection.display);
       case ShowMe.memory:
         ref.read(diagTabProvider.notifier).set(DiagTab.memory);
+        ref.read(diagnosticsOpenProvider.notifier).open();
+      case ShowMe.storage:
+        ref.read(diagTabProvider.notifier).set(DiagTab.storage);
         ref.read(diagnosticsOpenProvider.notifier).open();
       case ShowMe.apps:
         _home();
