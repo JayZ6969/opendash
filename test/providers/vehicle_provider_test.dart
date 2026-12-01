@@ -1995,6 +1995,72 @@ void main() {
         });
       });
 
+      // 2026-12-01, owner's Gen 1: HHMIS died at 25 km/h, came back with
+      // LOCK, and six seconds later sent READY with the speed. The lock
+      // screen covered the speedometer for those six seconds.
+      group('a LOCK while the speed is above 0', () {
+        void riding(_Harness h) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 25});
+        }
+
+        test('is held and dropped when HHMIS goes on to READY', () {
+          onFakeClock((async, h) {
+            riding(h);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+            expect(h.state.locked, isFalse, reason: 'held: a scooter cannot lock at 25 km/h');
+            async.elapse(const Duration(seconds: 6));
+            expect(h.state.locked, isFalse);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 0});
+            async.elapse(AidlVehicleNotifier.lockWhileMovingMax);
+            expect(h.state.locked, isFalse, reason: 'the LOCK was dropped');
+            final outcomes = [for (final e in events('safety', 'lock_while_moving')) data(e)['outcome']];
+            expect(outcomes, ['held', 'dropped']);
+          });
+        });
+
+        test('is applied once the speed has read 0 for a moment', () {
+          onFakeClock((async, h) {
+            riding(h);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+            h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+            async.elapse(AidlVehicleNotifier.lockWhileMovingSettle);
+            async.elapse(AidlVehicleNotifier.lockWhileMovingCheck);
+            expect(h.state.locked, isTrue);
+            expect(data(events('safety', 'lock_while_moving').last)['outcome'], 'stopped');
+          });
+        });
+
+        test('is applied after the longest hold even if the speed never comes back', () {
+          onFakeClock((async, h) {
+            riding(h);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+            async.elapse(AidlVehicleNotifier.lockWhileMovingMax - const Duration(seconds: 1));
+            expect(h.state.locked, isFalse);
+            async.elapse(const Duration(seconds: 1) + AidlVehicleNotifier.lockWhileMovingCheck);
+            expect(h.state.locked, isTrue);
+            expect(data(events('safety', 'lock_while_moving').last)['outcome'], 'expired');
+          });
+        });
+
+        test('a LOCK that comes with the stop is applied at once', () {
+          onFakeClock((async, h) {
+            riding(h);
+            h.notifier.onEvent({'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_STATE': 0});
+            expect(h.state.locked, isTrue);
+            expect(events('safety', 'lock_while_moving'), isEmpty);
+          });
+        });
+
+        test('a LOCK at 0 km/h is applied at once', () {
+          onFakeClock((async, h) {
+            h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+            expect(h.state.locked, isTrue);
+            expect(events('safety', 'lock_while_moving'), isEmpty);
+          });
+        });
+      });
+
       // A real PARK (after a correct passcode) must still go through.
       test('a PARK that holds is applied after the hold', () {
         onFakeClock((async, h) {
