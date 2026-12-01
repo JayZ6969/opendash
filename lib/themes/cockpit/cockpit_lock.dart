@@ -24,7 +24,7 @@ class CockpitLockFace extends StatelessWidget {
         children: [
           Row(
             children: [
-              CockpitEmblem(bone: p.bone, scale: 0.72),
+              CockpitEmblem(color: p.brand ?? p.normal, scale: 0.72),
               const SizedBox(width: 14),
               Icon(Icons.lock_rounded, size: 22, color: p.ash),
             ],

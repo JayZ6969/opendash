@@ -42,7 +42,7 @@ class CockpitChargingFace extends StatelessWidget {
           left: 0,
           right: 0,
           top: CockpitLayout.emblemTop,
-          child: Center(child: CockpitEmblem(bone: p.bone)),
+          child: Center(child: CockpitEmblem(color: p.charging)),
         ),
         Positioned(
           left: CockpitLayout.centerLeft,

@@ -128,7 +128,7 @@ class CockpitChevronPainter extends CustomPainter {
   }
 
   void _drawCenterMesh(Canvas canvas) {
-    final baseColor = isLight ? const Color(0xFF3B82F6) : const Color(0xFF38BDF8);
+    final baseColor = modeAccent;
     final baseAlpha = isLight ? 0.10 : 0.19;
     const meshRect = Rect.fromLTWH(435, 118, 410, 454);
     final paint = Paint()
@@ -230,7 +230,7 @@ class CockpitChevronPainter extends CustomPainter {
         begin: isRight ? Alignment.centerRight : Alignment.centerLeft,
         end: isRight ? Alignment.centerLeft : Alignment.centerRight,
         colors: [
-          const Color(0x2860A5FA),
+          modeAccent.withValues(alpha: 0.16),
           bone.withValues(alpha: 0.08),
           bone.withValues(alpha: 0.0),
         ],
@@ -362,17 +362,12 @@ class CockpitChevronPainter extends CustomPainter {
         ..strokeWidth = 2.4,
     );
 
-    const mCols = [Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFF38BDF8)];
-    for (int i = 0; i < mCols.length; i++) {
-      // On left gauge: cyan -> blue -> red moving inward; on right gauge: cyan -> blue -> red from inner tip
-      final idx = isRight ? (2 - i) : i;
-      final startX = pts[2].dx + dir * (55 + i * 16);
-      final leftX = isRight ? startX - 13 : startX;
-      canvas.drawRect(
-        Rect.fromLTWH(leftX, pts[2].dy - 1.5, 13, 3.0),
-        Paint()..color = mCols[idx],
-      );
-    }
+    // One dash in the mode's colour beyond the white half of the wing.
+    final dashStart = pts[2].dx + dir * 55;
+    canvas.drawRect(
+      Rect.fromLTWH(isRight ? dashStart - 45 : dashStart, pts[2].dy - 1.5, 45, 3.0),
+      Paint()..color = modeAccent,
+    );
 
     // Bottom outward separator line (starts clear of the '0' label)
     final sepStart = Offset(pts[0].dx + (isRight ? 54.0 : -54.0), pts[0].dy);
@@ -402,7 +397,7 @@ class CockpitChevronPainter extends CustomPainter {
       Offset(pts[0].dx + dir * 32, pts[0].dy + 8),
       Offset(pts[0].dx + dir * 105, pts[0].dy + 8),
       Paint()
-        ..color = reverseMode ? modeAccent : const Color(0xBFF97316)
+        ..color = reverseMode ? modeAccent : modeAccent.withValues(alpha: 0.75)
         ..strokeWidth = reverseMode ? 3.0 : 2.0,
     );
 

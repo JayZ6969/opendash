@@ -207,7 +207,7 @@ class _CockpitCluster extends StatelessWidget {
           left: 0,
           right: 0,
           top: CockpitLayout.emblemTop,
-          child: Center(child: CockpitEmblem(bone: p.bone)),
+          child: Center(child: kit.look((context, pal, accent) => CockpitEmblem(color: accent))),
         ),
 
         // Apps and the trunk on the left, the rider's shortcut on the right:

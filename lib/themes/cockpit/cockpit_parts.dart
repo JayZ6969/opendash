@@ -2,81 +2,44 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
 
-/// Constant tri-color slanted emblem (`///O` for Ola) with zero-gap flush stripes.
+/// Cockpit's mark: three slanted bars in one colour (the live accent),
+/// fading from the left. Palette roles only, no livery.
 class CockpitEmblem extends StatelessWidget {
-  const CockpitEmblem({super.key, required this.bone, this.scale = 1.0});
-  final Color bone;
+  const CockpitEmblem({super.key, required this.color, this.scale = 1.0});
+  final Color color;
   final double scale;
 
   @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(86 * scale, 28 * scale),
-      painter: _CockpitEmblemPainter(bone: bone),
-    );
-  }
+  Widget build(BuildContext context) => CustomPaint(size: Size(86 * scale, 28 * scale), painter: _CockpitEmblemPainter(color));
 }
 
 class _CockpitEmblemPainter extends CustomPainter {
-  const _CockpitEmblemPainter({required this.bone});
-  final Color bone;
+  const _CockpitEmblemPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / 86.0;
-    final sy = size.height / 28.0;
     canvas.save();
-    canvas.scale(sx, sy);
-
-    const h = 28.0;
-    const slant = 15.0;
-    const w = 13.0;
-
-    void stripe(double x0, Color c) {
-      final p = Path()
-        ..moveTo(x0, 0)
-        ..lineTo(x0 + slant, h)
-        ..lineTo(x0 + slant + w, h)
-        ..lineTo(x0 + w, 0)
-        ..close();
-      canvas.drawPath(p, Paint()..color = c);
+    canvas.scale(size.width / 86.0, size.height / 28.0);
+    const h = 28.0, slant = 15.0, w = 16.0, gap = 7.0;
+    const alphas = [1.0, 0.7, 0.45];
+    for (var i = 0; i < alphas.length; i++) {
+      final x0 = i * (w + gap) + 2;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x0, 0)
+          ..lineTo(x0 + slant, h)
+          ..lineTo(x0 + slant + w, h)
+          ..lineTo(x0 + w, 0)
+          ..close(),
+        Paint()..color = color.withValues(alpha: alphas[i]),
+      );
     }
-
-    // Three flush edge-to-edge left-slanted stripes (\)
-    stripe(0, const Color(0xFF29B6F6));
-    stripe(13, const Color(0xFF0265C2));
-    stripe(26, const Color(0xFFE11D48));
-
-    // Flush left-slanted geometric 'O' touching the red stripe edge-to-edge (using evenOdd fill)
-    const ox = 39.0;
-    const ow = 30.0;
-    const padX = 8.0;
-    const padY = 6.5;
-    final innerSlant = slant * ((h - 2 * padY) / h);
-    final ixTop = ox + padX + (slant * padY / h);
-    final ixBot = ixTop + innerSlant;
-    final iw = ow - 2 * padX;
-
-    final oPath = Path()
-      ..fillType = PathFillType.evenOdd
-      ..moveTo(ox, 0)
-      ..lineTo(ox + slant, h)
-      ..lineTo(ox + slant + ow, h)
-      ..lineTo(ox + ow, 0)
-      ..close()
-      ..moveTo(ixTop, padY)
-      ..lineTo(ixBot, h - padY)
-      ..lineTo(ixBot + iw, h - padY)
-      ..lineTo(ixTop + iw, padY)
-      ..close();
-
-    canvas.drawPath(oPath, Paint()..color = bone);
-
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _CockpitEmblemPainter old) => old.bone != bone;
+  bool shouldRepaint(covariant _CockpitEmblemPainter old) => old.color != color;
 }
 
 /// Chakra Petch, the theme's one face (Bold, OFL), with even figures.
