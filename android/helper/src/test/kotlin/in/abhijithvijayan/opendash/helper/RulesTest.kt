@@ -123,6 +123,11 @@ class RulesTest {
     }
 
     @Test
+    fun forceStoppedGoesStraightToTheCard() {
+        assertEquals(Shown.Card(Cause.STOPPED, stockFirst = false), Rules.decide(gone(goneMs = 3_000).copy(forceStopped = true)).shown)
+    }
+
+    @Test
     fun stillGoneOverSettingsIsTheCard() {
         assertEquals(Shown.Card(Cause.STOPPED, stockFirst = false), Rules.decide(gone(goneMs = 10_000)).shown)
     }

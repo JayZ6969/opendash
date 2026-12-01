@@ -43,6 +43,10 @@ object Rules {
         /// Since OpenDash went away (or since the helper started without it).
         val goneMs: Long,
         val installed: Boolean,
+        /// Android holds OpenDash force-stopped (ApplicationInfo.FLAG_STOPPED):
+        /// someone stopped it on purpose and nothing will bring it back by
+        /// itself, so "Restarting…" would be untrue.
+        val forceStopped: Boolean = false,
         val home: Boolean,
         val failedOpens: Int,
         val cardClosed: Boolean,
@@ -131,7 +135,7 @@ object Rules {
             !i.home && !i.stockChosen -> Cause.NOT_HOME
             else -> Cause.STOPPED
         }
-        if (cause == Cause.STOPPED && i.goneMs < RESTART_GRACE_MS) return row(i, Body.RESTARTING, listOf(Button.DASHBOARD), under = false)
+        if (cause == Cause.STOPPED && i.goneMs < RESTART_GRACE_MS && !i.forceStopped) return row(i, Body.RESTARTING, listOf(Button.DASHBOARD), under = false)
         // Opening OpenDash is what fixes "not the home screen" (its own
         // prompt), so only a missing app or one that keeps failing puts the stock
         // dashboard first.
