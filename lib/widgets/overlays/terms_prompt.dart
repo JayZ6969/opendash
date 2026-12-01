@@ -6,14 +6,16 @@ import '../../services/analytics_logger.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/prompt_surface.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/screen_state.dart';
 import '../../state/terms.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 
-/// The terms, parked only, until accepted here or in the companion app
-/// (`termsPendingProvider`). Never over the speedometer: riding takes it
-/// down, and it comes back once parked. "I accept" works only once the
+/// The terms, until accepted here or in the companion app
+/// (`termsPendingProvider`). Parked (or charging) only, never in READY: a
+/// rider who updated and rode off is not stopped at a red light by it, and
+/// the speedometer is never covered. Back once parked again. "I accept" works only once the
 /// whole text has been scrolled through; "Decline" asks first, saying the
 /// stock dashboard will open, so a slip of the finger can still go back.
 class TermsPrompt extends ConsumerWidget {
@@ -22,7 +24,10 @@ class TermsPrompt extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(termsPendingProvider);
-    final visible = ref.watch(ownScreenVisibleProvider) && !ref.watch(ridingLockoutProvider);
+    final screen = ref.watch(screenStateProvider);
+    final visible = ref.watch(ownScreenVisibleProvider) &&
+        !ref.watch(ridingLockoutProvider) &&
+        (screen == ScreenState.parked || screen == ScreenState.charging);
     if (!pending || !visible) return const SizedBox.shrink();
     return const Positioned.fill(key: ValueKey('terms-prompt'), child: _Card());
   }

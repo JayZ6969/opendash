@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
@@ -127,14 +128,22 @@ void main() {
       expect(PrefsService.getString(PrefsKeys.termsAcceptedVia, ''), 'dash');
     });
 
-    testWidgets('never over the speedometer, and back once parked', (tester) async {
+    testWidgets('never in READY or riding, so never at a red light; back once parked', (tester) async {
       await pumpParked(tester);
+      v().setVehicleState(VehicleState.parked);
+      await settle(tester);
       expect(k('terms-prompt'), findsOneWidget);
+      v().setVehicleState(VehicleState.ready);
+      await settle(tester);
+      expect(k('terms-prompt'), findsNothing, reason: 'READY: about to ride');
       v().setSpeed(30);
       await settle(tester);
       expect(k('terms-prompt'), findsNothing);
       v().setSpeed(0);
       await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(k('terms-prompt'), findsNothing, reason: 'stopped in traffic, still READY');
+      v().setVehicleState(VehicleState.parked);
       await settle(tester);
       expect(k('terms-prompt'), findsOneWidget);
     });
