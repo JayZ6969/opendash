@@ -40,7 +40,7 @@ const apartFromCritical = {
 
 /// Palettes that were on riders' screens before this test, below a floor.
 /// Changing them changes what riders see, which is the owner's call
-/// (docs/progress/theme-engine.md, open questions). A new palette may not
+/// (research/progress/theme-engine.md, open questions). A new palette may not
 /// add to this list, and a fixed one has to leave it.
 const knownGaps = {
   'classic/ember deuteranopia SPORT~critical',
