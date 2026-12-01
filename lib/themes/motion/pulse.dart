@@ -87,11 +87,14 @@ class PulseArt extends MotionArt {
     return clampD(d / _heroFadeLen, 0, 1);
   }
 
+  /// Where the art stops: 16 px over the figures, at a stop as riding.
+  static const _floor = MotionLayout.figuresTop - 16;
+
   /// A warm light behind the speed, between the mode badge and the
   /// figures, so neither has the glow under it.
   @override
   void paintUnder(Canvas c, ArtInput a) =>
-      glowSpot(c, const Offset(640, 424), 140, tint, (a.light ? .18 : .26) + .2 * (a.regen ? 0 : power) + .2 * burst);
+      glowSpot(c, const Offset(640, 424), _floor - 424, tint, (a.light ? .18 : .26) + .2 * (a.regen ? 0 : power) + .2 * burst);
 
   @override
   void paint(Canvas c, ArtInput a, double dt) {
@@ -105,10 +108,10 @@ class PulseArt extends MotionArt {
 
     // The entrance: the circle draws round, the rings light from the middle.
     final t = easeOut(a.entrance);
-    strokeArc(c, ctr, _r, -math.pi / 2, math.pi * 2 * t, 2, withA(a.palette.ash, .5));
+    strokeArc(c, ctr, _r, -math.pi / 2, math.pi * 2 * t, 2, withA(a.palette.ash, .5), fadeBelow: _floor);
     const a0 = 135 * math.pi / 180;
     final sw = 270 * math.pi / 180 * n;
-    if (n > .003) strokeArc(c, ctr, _r, a0, sw, 4, dot, glow: a.light ? 0 : 14);
+    if (n > .003) strokeArc(c, ctr, _r, a0, sw, 4, dot, glow: a.light ? 0 : 14, fadeBelow: _floor);
 
     // At a stop the ripple runs at the mode's pace (quicker in SPORT and
     // HYPER); on the move it settles to one slow beat whatever the speed.
@@ -130,9 +133,9 @@ class PulseArt extends MotionArt {
       final sz = d.s * (.6 + .55 * w * (.35 + n)) * on;
       final rel = ((ang - a0) % (math.pi * 2) + math.pi * 2) % (math.pi * 2);
       final at = Offset(ctr.dx + math.cos(ang) * r, ctr.dy + math.sin(ang) * r);
-      final clear = _heroFade(at);
+      final clear = _heroFade(at) * fadeAbove(at.dy + sz, _floor);
       if (clear <= 0) continue;
-      final lit = rel <= sw;
+      final lit = rel < sw;
       final paint = lit ? _lit : _off;
       paint.color = withA(dot, (lit ? .95 : .16 + .08 * w) * gain * clear);
       c.drawCircle(at, math.max(.3, sz), paint);
@@ -140,7 +143,7 @@ class PulseArt extends MotionArt {
 
     if (change < changeSpan) {
       final k = changeT;
-      strokeArc(c, ctr, 60 + easeOut(k) * 360, 0, math.pi * 2, 3 * (1 - k) + .5, withA(dot, .8 * (1 - k) * changeGain));
+      strokeArc(c, ctr, 60 + easeOut(k) * 360, 0, math.pi * 2, 3 * (1 - k) + .5, withA(dot, .8 * (1 - k) * changeGain), fadeBelow: _floor);
     }
   }
 }

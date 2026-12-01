@@ -46,10 +46,15 @@ class EmberArt extends MotionArt {
 
   // Between the battery and the range (x 96..376, 904..1184), 24 px clear
   // of each with the ticks: the rim plus 11 px gap and 14 px tick reaches
-  // x 400..880. Tall enough to frame the speed's three digits, and its top
-  // under the mode badge's clear field so the rim is never notched.
-  static const _w = 430.0, _h = 216.0;
-  static const _ctr = Offset(640, 392);
+  // x 400..880, and y 552 below, 16 px over the figures. Tall enough to
+  // frame the speed's three digits, and its top under the mode badge's
+  // clear field so the rim is never notched.
+  static const _w = 430.0, _h = 242.0;
+  static const _ctr = Offset(640, 405);
+
+  /// The road shows from under the unit's line, fading in over 24 px, so
+  /// no lane mark runs through PARKED or KM/H.
+  static const _roadFrom = MotionLayout.unitTop + 32;
   static const _ticks = 180;
 
   @override
@@ -124,15 +129,20 @@ class EmberArt extends MotionArt {
     final vp = Offset(ctr.dx, horizon);
     final edgeP = Paint()
       ..strokeWidth = 1.4
-      ..color = withA(tint, .45);
+      ..shader = linearV(_roadFrom, _roadFrom + 24, [withA(tint, 0), withA(tint, .45)]);
     c.drawLine(vp, Offset(ctr.dx - 130, bottom), edgeP);
     c.drawLine(vp, Offset(ctr.dx + 130, bottom), edgeP);
-    final dash = Paint()..color = withA(p.isLight ? p.bone : const Color(0xFFFFFFFF), lerpD(.5, .3, calm));
+    final dashColor = p.isLight ? p.bone : const Color(0xFFFFFFFF);
+    final dashA = lerpD(.5, .3, calm);
+    final dash = Paint();
     for (var i = 0; i < 6; i++) {
       final z = ((i + _road) % 6) / 6;
       final z2 = math.min(1.0, z + .07);
       final y0 = horizon + (bottom - horizon) * z * z, y1 = horizon + (bottom - horizon) * z2 * z2;
       final w0 = 1 + 5 * z;
+      final show = 1 - fadeAbove(y0, _roadFrom + 24);
+      if (show <= 0) continue;
+      dash.color = withA(dashColor, dashA * show);
       c.drawRect(Rect.fromLTRB(ctr.dx - w0 / 2, y0, ctr.dx + w0 / 2, y1), dash);
     }
     c.restore();
@@ -158,7 +168,7 @@ class EmberArt extends MotionArt {
       final s = i / _ticks;
       if (s > bk) break;
       final (o, nrm) = _edge(ctr, _w + 22, _h + 22, s);
-      final on = s <= n * .5;
+      final on = s < n * .5;
       final len = on ? 14.0 : 8.0;
       c.drawLine(o, o + nrm * len, on ? lit : off);
     }

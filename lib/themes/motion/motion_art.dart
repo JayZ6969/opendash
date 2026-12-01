@@ -247,42 +247,46 @@ class _ArtPainter extends CustomPainter {
 // Drawing helpers shared by the arts.
 
 /// An arc, and with [glow] a soft halo [glow] px wider: two translucent
-/// strokes, no blur (a blur filter is redrawn on every frame).
-void strokeArc(Canvas c, Offset center, double r, double a0, double sweep, double width, Color color, {double glow = 0, bool round = true}) {
+/// strokes, no blur (a blur filter is redrawn on every frame). With
+/// [fadeBelow] the arc fades out over the 24 px above that y.
+void strokeArc(
+  Canvas c,
+  Offset center,
+  double r,
+  double a0,
+  double sweep,
+  double width,
+  Color color, {
+  double glow = 0,
+  bool round = true,
+  double? fadeBelow,
+}) {
   final rect = Rect.fromCircle(center: center, radius: r);
   final paint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = round ? StrokeCap.round : StrokeCap.butt;
-  if (glow > 0) {
-    c.drawArc(
-      rect,
-      a0,
-      sweep,
-      false,
+  void pass(double w, Color k) {
+    paint.strokeWidth = w;
+    if (fadeBelow == null) {
+      paint.color = k;
+    } else {
       paint
-        ..strokeWidth = width + glow
-        ..color = withA(color, .10),
-    );
-    c.drawArc(
-      rect,
-      a0,
-      sweep,
-      false,
-      paint
-        ..strokeWidth = width + glow / 2
-        ..color = withA(color, .18),
-    );
+        ..color = const Color(0xFF000000)
+        ..shader = linearV(fadeBelow - 24, fadeBelow, [k, withA(k, 0)]);
+    }
+    c.drawArc(rect, a0, sweep, false, paint);
   }
-  c.drawArc(
-    rect,
-    a0,
-    sweep,
-    false,
-    paint
-      ..strokeWidth = width
-      ..color = color,
-  );
+
+  if (glow > 0) {
+    pass(width + glow, withA(color, .10));
+    pass(width + glow / 2, withA(color, .18));
+  }
+  pass(width, color);
 }
+
+/// 1 above [y] - 24, 0 from [y] down: a soft edge for art that must stop
+/// short of a row.
+double fadeAbove(double at, double y) => clampD((y - at) / 24, 0, 1);
 
 /// A soft round glow of [color], [radius] across, drawn only inside its
 /// circle: the ground stays showing everywhere else.
