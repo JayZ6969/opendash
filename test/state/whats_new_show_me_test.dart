@@ -10,6 +10,7 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -40,6 +41,13 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // The Wi-Fi rows' top (the name, on the head unit, is right above).
       'connectivity' => ['wifi-panel'],
       'fixes' => null,
+      // 0.5.0-beta.1
+      'hotspot' => ['shade-hotspot'],
+      'memory' => ['diag-memory'],
+      'low-battery-ack' => null,
+      'apex' => theme == 'apex' ? null : ['apex-hero'],
+      'apps' => ['apps-body'],
+      'passcode' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
@@ -69,8 +77,12 @@ void main() {
     PrefsService.resetForTest();
   });
 
-  test('every line of the newest notes is in the audit', () {
-    for (final n in notesFor(whatsNewVersion)!.items) {
+  // Each version's own notes, as a rider updating to it sees them.
+  const versions = ['0.4.0', '0.5.0-beta.1'];
+
+  test('every line of every audited version is in the audit, and the newest notes are audited', () {
+    expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));
+    for (final n in [for (final v in versions) ...releaseNotes[v]!.items]) {
       for (final theme in ['classic', 'apex']) {
         for (final tr in [true, false]) {
           expect(() => target(n.id, theme: theme, trueRange: tr), returnsNormally, reason: n.id);
@@ -79,11 +91,12 @@ void main() {
     }
   });
 
-  for (final theme in ['classic', 'apex']) {
+  for (final (version, theme) in [for (final v in versions) for (final t in ['classic', 'apex']) (v, t)]) {
     for (final trueRange in [true, false]) {
       for (final stock in ['gen1-moveos5-5.0.2', 'gen1-moveos4-4.6.14']) {
-        testWidgets('on $theme, True Range ${trueRange ? 'on' : 'off'}, $stock: a Show me lands on what its line says, or there is none',
+        testWidgets('$version on $theme, True Range ${trueRange ? 'on' : 'off'}, $stock: a Show me lands on what its line says, or there is none',
             (tester) async {
+          whatsNewVersion = version;
           SharedPreferences.setMockInitialValues({...acceptedTerms, 
             PrefsKeys.whatsNewSeen: '0',
             PrefsKeys.usagePingCounted: true,
@@ -125,6 +138,7 @@ void main() {
             c.read(settingsScreenOpenProvider.notifier).close();
             c.read(diagnosticsOpenProvider.notifier).close();
             c.read(controlPanelOpenProvider.notifier).close();
+            c.read(appLauncherOpenProvider.notifier).close();
             if (c.read(themeTrialProvider) != null) c.read(themeTrialProvider.notifier).revert('go_back');
             await tester.pump(const Duration(milliseconds: 600));
           }

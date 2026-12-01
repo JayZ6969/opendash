@@ -20,6 +20,12 @@ enum ShowMe {
 
   /// Settings → Connectivity.
   connectivity,
+
+  /// Diagnostics → Memory.
+  memory,
+
+  /// Apps, as the swipe up opens it.
+  apps,
 }
 
 /// What a line is, shown as a tag of its own colour before it.
@@ -67,21 +73,21 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.5.0-beta.1': ReleaseNotes('0.5.0-beta.1', [
-    // No Show me: the terms come up by themselves, the hotspot key is in
-    // the status bar, and the rest lands on no one place.
-    ReleaseNote('terms', 'Terms of use: read and accept them once, at a stop, to keep using OpenDash.',
-        kind: NoteKind.added),
+    // No line for the terms: they come up by themselves, before this list.
+    ReleaseNote('hotspot', 'A hotspot key beside Wi-Fi and in quick controls: tap to switch it, hold for settings.',
+        kind: NoteKind.added, showMe: ShowMe.quickControls),
+    ReleaseNote('memory', 'Diagnostics → Memory: what OpenDash uses; it restarts itself, locked, if it stays high.',
+        kind: NoteKind.added, showMe: ShowMe.memory),
     ReleaseNote('low-battery-ack', 'Low battery: tap Got it to ride on, as on the stock dashboard.',
         kind: NoteKind.added, needs: NoteNeed.lowBatteryAck),
-    ReleaseNote('hotspot', 'A hotspot key beside Wi-Fi: tap to switch it, hold to open its settings.',
-        kind: NoteKind.added),
-    ReleaseNote('passcode', 'After the right passcode, Settings asks for it again only after two minutes.',
+    ReleaseNote('apex', 'Apex: a larger clock in the middle of its top strip, and pages that go round.',
+        kind: NoteKind.improved, showMe: ShowMe.tryTheme, theme: 'apex'),
+    ReleaseNote('apps', 'Apps checked by the OpenDash team arrive between updates; a bad version is held back.',
+        kind: NoteKind.improved, showMe: ShowMe.apps),
+    // No Show me: the passcode and the tell-tales land on no one place.
+    ReleaseNote('passcode', 'One right passcode covers two minutes; turn signals green and high beam blue.',
         kind: NoteKind.improved),
-    ReleaseNote('telltales', 'Tell-tales in standard colours: turn signals green, high beam blue.',
-        kind: NoteKind.improved),
-    ReleaseNote('app-list', 'Apps and themes can now arrive between updates; a bad app version is held back.',
-        kind: NoteKind.improved),
-    ReleaseNote('fixes', 'Memory: OpenDash frees itself when locked; also speed, lock screen and island fixes.',
+    ReleaseNote('fixes', 'The island reads clearly over apps and Back works; slow swipes turn pages; speed fixes.',
         kind: NoteKind.fixed),
   ]),
   '0.4.0': ReleaseNotes('0.4.0', [
