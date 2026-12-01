@@ -10,6 +10,7 @@ import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/ambient_health.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/state/passcode_state.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -18,6 +19,7 @@ import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/state/auto_brightness.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/stock.dart';
 
 class _Harness {
@@ -74,6 +76,70 @@ void main() {
     expect(h.state.speed, 37);
     expect(h.state.vehicleState, VehicleState.riding);
     h.dispose();
+  });
+
+  group('the rpm per km/h is learned from this scooter', () {
+    setUp(() async {
+      AnalyticsLogger.instance.resetForTest();
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+    });
+    tearDown(PrefsService.resetForTest);
+
+    void ride(_Harness h, double ratio) {
+      for (var lap = 0; lap < 4; lap++) {
+        for (var speed = 16; speed <= 60; speed++) {
+          h.notifier.onEvent({'INT_VEHICLE_SPEED': speed, 'INT_VEHICLE_MOTOR_RPM': (speed * ratio).round()});
+          expect(h.state.speedTrusted, isTrue, reason: 'a consistent pair at any ratio is trusted, $speed km/h');
+        }
+      }
+    }
+
+    test('an unknown scooter at 36 rpm per km/h rides trusted, then adopts its ratio and keeps it', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      expect(h.state.rpmPerKmh, 0);
+      ride(h, 36.24);
+      expect(h.state.rpmPerKmh, closeTo(36.24, 0.5));
+      final logged = AnalyticsLogger.instance.recent('vehicle', 'rpm_ratio');
+      expect(logged, hasLength(1));
+      expect(logged.single['data'], containsPair('previous', 0));
+      expect(PrefsService.getString(PrefsKeys.rpmPerKmh, ''), startsWith('1|'));
+      h.notifier.onEvent({'INT_VEHICLE_SPEED': 10, 'INT_VEHICLE_MOTOR_RPM': 1450});
+      expect(h.state.speedUntrustedReason, 'speed_rpm_mismatch', reason: 'a learned ratio rejects a pair it does not fit');
+      h.dispose();
+
+      final again = _Harness();
+      again.notifier.onEvent({'_connected': true});
+      expect(again.state.rpmPerKmh, closeTo(36.24, 0.5), reason: 'kept across starts');
+      again.dispose();
+    });
+
+    test('a frozen 0 under a turning motor is untrusted and teaches nothing', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      for (var rpm = 300; rpm < 2500; rpm += 5) {
+        h.notifier.onEvent({'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_MOTOR_RPM': rpm});
+        expect(h.state.speedUntrustedReason, 'speed_rpm_mismatch');
+        expect(h.state.provenStopped, isFalse);
+      }
+      expect(h.state.rpmPerKmh, 0);
+      expect(AnalyticsLogger.instance.recent('vehicle', 'rpm_ratio'), isEmpty);
+      h.dispose();
+    });
+
+    test('stale data teaches nothing', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      h.container.read(vehicleProvider.notifier).state = h.state.copyWith(hhmisStale: true);
+      for (var lap = 0; lap < 4; lap++) {
+        for (var speed = 16; speed <= 60; speed++) {
+          h.container.read(vehicleProvider.notifier).state = h.state.copyWith(speed: speed, rpm: speed * 36);
+        }
+      }
+      expect(h.state.rpmPerKmh, 0);
+      h.dispose();
+    });
   });
 
   group('a speed that has never been reported', () {

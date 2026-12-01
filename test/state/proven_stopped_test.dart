@@ -147,16 +147,48 @@ void main() {
       expect(fresh.copyWith(speed: 50, rpm: 0).speedRpmMismatch, isTrue, reason: 'and the other way round');
     });
 
-    test('the widest pairs seen on recorded rides do not trip it', () {
+    test('the widest pairs seen on recorded rides do not trip it, learned or not', () {
       // (km/h, raw rpm): the extremes of 11,667 heartbeats.
-      for (final (speed, rpm) in [(0, 1), (1, 0), (4, 0), (4, 2), (9, 1), (9, 3), (23, 5), (23, 8), (62, 20), (92, 27), (117, 36)]) {
-        expect(fresh.copyWith(speed: speed, rpm: rpm).speedRpmMismatch, isFalse, reason: '$speed km/h at $rpm');
+      for (final ratio in [0.0, 0.31]) {
+        for (final (speed, rpm) in [(0, 1), (1, 0), (4, 0), (4, 2), (9, 1), (9, 3), (23, 5), (23, 8), (62, 20), (92, 27), (117, 36)]) {
+          final v = fresh.copyWith(speed: speed, rpm: rpm, rpmPerKmh: ratio);
+          expect(v.speedRpmMismatch, isFalse, reason: '$speed km/h at $rpm, ratio $ratio');
+        }
       }
     });
 
     test('the thresholds follow the stored rpm unit', () {
-      expect(VehicleData.rpmPerKmh, 0.31 * VehicleData.rpmStoredPerRaw);
       expect(VehicleData.rpmSpeedTolerance, 3.0 * VehicleData.rpmStoredPerRaw);
+      expect(VehicleData.rpmMinTolerance, 2.0 * VehicleData.rpmStoredPerRaw);
+    });
+
+    test('unlearned: a pair at another ratio rides trusted (a Gen 3 at 36 rpm per km/h)', () {
+      for (final speed in [5, 10, 25, 62]) {
+        final v = fresh.copyWith(speed: speed, rpm: (speed * 36.24).round());
+        expect(v.speedRpmMismatch, isFalse, reason: '$speed km/h');
+        expect(v.speedTrusted, isTrue);
+      }
+    });
+
+    test('unlearned: a frozen 0 under a turning motor is still caught', () {
+      final v = fresh.copyWith(speed: 0, rpm: 362);
+      expect(v.speedUntrustedReason, 'speed_rpm_mismatch');
+      expect(v.provenStopped, isFalse);
+      expect(fresh.copyWith(speed: 30, rpm: 0).speedTrusted, isFalse, reason: 'rpm 0 at a clear speed');
+      expect(fresh.copyWith(speed: 30, rpm: 0, rpmSeen: false).speedRpmMismatch, isFalse, reason: 'an rpm never sent says nothing');
+    });
+
+    test('learned: the tolerance scales with the ratio and catches a mismatch', () {
+      final gen3 = fresh.copyWith(rpmPerKmh: 36.24);
+      expect(gen3.copyWith(speed: 40, rpm: 1450).speedTrusted, isTrue);
+      expect(gen3.copyWith(speed: 40, rpm: 1700).speedTrusted, isTrue, reason: 'inside 10 km/h worth plus a tenth');
+      expect(gen3.copyWith(speed: 40, rpm: 2400).speedUntrustedReason, 'speed_rpm_mismatch');
+      expect(gen3.copyWith(speed: 10, rpm: 1450).speedUntrustedReason, 'speed_rpm_mismatch', reason: 'speed reads a quarter of the motor');
+      expect(gen3.copyWith(speed: 0, rpm: 3).provenStopped, isTrue);
+      expect(gen3.copyWith(speed: 0, rpm: 300).provenStopped, isFalse, reason: 'a learned ratio never loosens the stop');
+      final gen1 = fresh.copyWith(rpmPerKmh: 0.31);
+      expect(gen1.copyWith(speed: 0, rpm: 4).speedRpmMismatch, isTrue, reason: 'as before learning');
+      expect(gen1.copyWith(speed: 50, rpm: 36).speedRpmMismatch, isTrue);
     });
 
     test('the mock is its own source: never unknown', () {

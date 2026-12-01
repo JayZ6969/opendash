@@ -221,10 +221,16 @@ class DashIsland extends Notifier<IslandModel?> {
     return first;
   }
 
+  /// The scooter's data is arriving: bound to HHMIS, neither stale nor
+  /// silent. Not the same as a trusted speed, which also needs the motor's
+  /// rpm to agree. The mock is its own source.
+  static bool dataLive(VehicleData v) => !v.hhmisBacked || (v.hhmisKnown && !v.hhmisSilent);
+
   /// Only what the island draws: the vehicle data changes 30 times a second
   /// on a ride and 100 on the charger, almost never in one of these.
   static Object _shown(VehicleData v) => (
         (v.speed, v.batterySoc, v.range, v.speedTrusted),
+        (v.hhmisConnected, v.hhmisStale, v.hhmisSilent),
         (v.locked, v.vehicleState, v.driveMode, v.isCharging),
         (v.turnLeft, v.turnRight, v.hazard, v.highBeam),
         (v.trunkOpen, v.trunkStateKnown, v.callIncoming, v.callerLabel),
@@ -543,7 +549,11 @@ class DashIsland extends Notifier<IslandModel?> {
     }
     Color onGlass(Color c) => light ? Color.lerp(c, const Color(0xFF000000), 0.22)! : c;
     final accent = onGlass(DashColors.accentFrom(v, theme));
-    final live = v.speedTrusted;
+    // The tell-tales come from the scooter as they are: they show while its
+    // data is live. Only the speed waits for its own check (a speed the
+    // motor's rpm does not back is '––', and is not "Data not live").
+    final live = dataLive(v);
+    final speedShown = v.speedTrusted;
     final parked = v.vehicleState == VehicleState.parked;
 
     final lockIn = _lockIn(v, app);
@@ -563,8 +573,16 @@ class DashIsland extends Notifier<IslandModel?> {
       'critical': theme.critical.toARGB32(),
       'warning': onGlass(theme.warning).toARGB32(),
       'beam': onGlass(theme.normal).toARGB32(),
-      'speed': !live ? '––' : v.isCharging ? '${v.batterySoc}' : parked ? 'P' : '${v.speed}',
-      'unit': !live || parked ? '' : v.isCharging ? '%' : 'km/h',
+      'speed': !live
+          ? '––'
+          : v.isCharging
+          ? '${v.batterySoc}'
+          : parked
+          ? 'P'
+          : speedShown
+          ? '${v.speed}'
+          : '––',
+      'unit': !live || parked ? '' : v.isCharging ? '%' : speedShown ? 'km/h' : '',
       // The drive mode, in words: the bar's colour alone did not say it.
       // Above the unit, where the row has room.
       'mode': !live || parked || v.isCharging ? '' : v.reverse ? 'REVERSE' : v.driveMode.label,
@@ -840,7 +858,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // Nothing on the island can be trusted or used while the data is
       // not live, and OpenDash only mends its link to the scooter when it
       // is in front: the one useful tap is the way back.
-      case 'row' when !ref.read(vehicleProvider).speedTrusted:
+      case 'row' when !dataLive(ref.read(vehicleProvider)):
         uiTap('island-back', {'from': 'not_live'});
         apps.returnFromIsland();
       case 'row':
