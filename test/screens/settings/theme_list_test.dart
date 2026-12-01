@@ -7,6 +7,7 @@ import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -90,6 +91,28 @@ void main() {
     expect(c.read(themeProvider), onScreen);
     await tapCard(tester, 'theme-glacier light');
     expect(c.read(themeProvider), DashTheme.glacierLight);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a style of the other half of the day: a bar names it and counts down, no toast, and ends at a tap', (tester) async {
+    await open(tester);
+    final onScreen = c.read(themeProvider);
+    expect(onScreen.isLight, isTrue, reason: 'noon in the tests');
+    c.read(toastProvider.notifier).dismiss();
+    await tapCard(tester, 'theme-ember');
+    expect(c.read(toastProvider), isNull);
+    expect(find.text('Ember · Light in 15 s'), findsOneWidget);
+    expect(find.text('Kept for the night'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Ember · Light in 12 s'), findsOneWidget);
+    final end = k('style-preview-end');
+    expect(tester.getSize(end).height, greaterThanOrEqualTo(80));
+    await tester.tap(end);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(k('style-preview-bar'), findsNothing);
+    expect(c.read(themeProvider), onScreen);
+    expect(c.read(dayNightStylesProvider).night, DashTheme.ember, reason: 'still kept for the night');
+    expect(c.read(toastProvider), isNull);
     expect(tester.takeException(), isNull);
   });
 

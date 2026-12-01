@@ -90,8 +90,10 @@ class ToastPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = toast.type.color;
+    // A long message wraps; it is never cut (2026-12-01: "Light style:
+    // Glacier Light. Auto brings..." ran out of the pill unread).
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 280, maxWidth: 600, minHeight: 52, maxHeight: 52),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 600, minHeight: 52),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(DashRadius.button),
         child: DecoratedBox(
@@ -100,23 +102,32 @@ class ToastPill extends StatelessWidget {
             border: Border.all(color: DashColors.slate, width: 1),
             borderRadius: BorderRadius.circular(DashRadius.button),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 4, height: 52, color: color),
-              const SizedBox(width: 16),
-              Icon(ToastOverlay.iconFor(toast.type), size: 20, color: color),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  toast.message,
-                  style: DashText.caption(22, color: DashColors.bone),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: IntrinsicHeight(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 4, color: color),
+                const SizedBox(width: 16),
+                Icon(ToastOverlay.iconFor(toast.type), size: 20, color: color),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: Text(
+                        toast.message,
+                        key: const ValueKey('toast-text'),
+                        style: DashText.caption(22, color: DashColors.bone),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 24),
-            ],
+                const SizedBox(width: 24),
+              ],
+            ),
           ),
         ),
       ),
