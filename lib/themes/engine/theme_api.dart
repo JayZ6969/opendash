@@ -582,6 +582,11 @@ abstract class ClusterKit {
   /// The live palette, eased between switches.
   DashPalette get palette;
 
+  /// The ground core painted under the cluster: the theme's background, or
+  /// another a test or a rider's picture put there. Art that dims itself to
+  /// the ground (a veil behind a readout) matches this, not its own idea.
+  BackgroundSpec get ground;
+
   /// Classic's own gauges and panels, as they have always been.
   ClassicParts get classic;
 

@@ -34,7 +34,7 @@ class ChargingScreen extends ConsumerWidget {
     final palette = ref.watch(uiThemeProvider);
     Widget? face;
     try {
-      face = skin.buildChargingFace(CoreKit(palette));
+      face = skin.buildChargingFace(CoreKit(palette, ground: skin.background(palette)));
     } catch (e) {
       if (skin.id == 'classic') rethrow;
       Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
