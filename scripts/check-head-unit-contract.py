@@ -100,6 +100,12 @@ NEVER_SENT = ("BOOL_INSTALL_ERROR_STAT", "VOID_CANCEL_DOWNLOAD", "VOID_CHECK_INS
 KOTLIN_SENDS = ("BOOL_TOUCH_STATUS", "VOID_CHECK_FOR_UPDATE")
 
 # The vehicle states the app cannot do without (`StockContract.APP_STATES`).
+# Commands that only answer a vehicle command (`HhmisCmd.derationAcks`): a
+# build that never sends the vehicle command does not need the answer.
+ANSWERS = {
+    "VOID_CLOSE_DERATION_DRIVE_TO_PARK": "SOC_DERATION_DRIVE_TO_PARK",
+    "VOID_CLOSE_DERATION_UNLOCK": "SOC_DERATION_UNLOCK",
+}
 STATES_NEEDED = ("LOCK", "PASSCODE", "PARK", "MOTOR_ON", "REVERSE", "CHARGING")
 
 
@@ -359,11 +365,14 @@ def main():
             print(line)
 
     needed = commands_needed()
-    missing = [name for name in needed if name not in contract["commands"]]
-    print(f"commands OpenDash sends: {len(needed)}, {len(needed) - len(missing)} of them in this build")
+    unasked = [name for name in needed if name in ANSWERS and ANSWERS[name] not in contract["vehicleCommands"]]
+    missing = [name for name in needed if name not in contract["commands"] and name not in unasked]
+    print(f"commands OpenDash sends: {len(needed)}, {len(needed) - len(missing) - len(unasked)} of them in this build")
     for name in missing:
         problems.append(f"command {name}")
         print(f"  DIFFERENT  {name} is not a command here: the button that sends it would do nothing")
+    for name in unasked:
+        print(f"  note: {name} answers {ANSWERS[name]}, which this build never sends")
     for name in NEVER_SENT:
         if name not in contract["commands"]:
             print(f"  note: never-sent {name} does not exist here")

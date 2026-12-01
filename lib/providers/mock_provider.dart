@@ -1340,6 +1340,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
     state = state.copyWith(unlockFailedWarning: false);
   }
 
+  /// The rider's "Got it" on a low-battery deration the vehicle waits for
+  /// (`AlertAction.ackLowBattery`). The mock just closes it.
+  Future<void> ackLowBattery() async {
+    state = state.copyWith(notice: () => null);
+  }
+
   /// Called when the head unit reports a volume nobody here asked for
   /// (the handlebar buttons, the phone). Set by the volume popup.
   void Function()? onExternalVolume;

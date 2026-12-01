@@ -642,9 +642,29 @@ void main() {
       final body = provider.substring(provider.indexOf('abstract final class HhmisCmd {'), provider.indexOf('\n}\n', provider.indexOf('abstract final class HhmisCmd {')));
       final used = {for (final m in RegExp(r"'([A-Z][A-Z0-9_]{3,})'").allMatches(body)) m.group(1)!};
       expect(used.length, greaterThan(40));
-      for (final name in ['gen1-moveos4-4.6.14', 'gen1-moveos5-5.0.2', 'gen3-moveos5-7.1.30']) {
-        expect(used.difference({...(recorded(name)['commands']! as List)}), isEmpty, reason: name);
+      // An answer to a vehicle command is needed only where it can be asked.
+      const answers = {
+        HhmisCmd.closeDerationDriveToPark: 'SOC_DERATION_DRIVE_TO_PARK',
+        HhmisCmd.closeDerationUnlock: 'SOC_DERATION_UNLOCK',
+      };
+      expect(answers.keys.toSet(), HhmisCmd.derationAcks.values.toSet());
+      for (final name in ['gen1-moveos4-4.6.14', 'gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen3-moveos5-7.1.30']) {
+        final build = recorded(name);
+        final asked = (build['vehicleCommands']! as List).toSet();
+        final needed = used.where((c) => !answers.containsKey(c) || asked.contains(answers[c]));
+        expect(needed.toSet().difference({...(build['commands']! as List)}), isEmpty, reason: name);
       }
+      expect((recorded('gen1-moveos4-4.6.14')['vehicleCommands']! as List).toSet().intersection(answers.values.toSet()),
+          isEmpty, reason: 'MoveOS 4 never asks for the low-battery acknowledgement');
+    });
+
+    test('the app numbers the low-battery derations by their stock names', () {
+      final kt = File('android/app/src/main/kotlin/in/abhijithvijayan/opendash/hhmis/StockFixtures.kt').readAsStringSync();
+      final list = kt.substring(kt.indexOf('APP_VEHICLE_COMMANDS'), kt.indexOf('val ALL'));
+      final app = [for (final m in RegExp(r'"(\w+)"').allMatches(list)) m.group(1)!];
+      expect(app[188], 'SOC_DERATION_DRIVE_TO_PARK');
+      expect(app[189], 'SOC_DERATION_UNLOCK');
+      expect(HhmisCmd.derationAcks, {188: HhmisCmd.closeDerationDriveToPark, 189: HhmisCmd.closeDerationUnlock});
     });
 
     test('the generated Kotlin lists are what contracts/ gives', () {

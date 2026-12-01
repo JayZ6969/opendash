@@ -232,6 +232,15 @@ const vehicleCommands = <int, VehicleCommand>{
       priority: AlertPriority.warning),
   184: VehicleCommand(CommandEffect.info, 'Part mismatch', 'Contact service', priority: AlertPriority.critical),
   185: VehicleCommand(CommandEffect.info, "Can't ride", 'Part mismatch', priority: AlertPriority.critical),
+  // MoveOS 5 SOC_DERATION_DRIVE_TO_PARK / SOC_DERATION_UNLOCK: stock's
+  // LowBatteryAlertPopup and TimeToChargePopup. The VCU waits for the
+  // rider's acknowledgement (`HhmisCmd.derationAcks`); a rider reported
+  // not being able to ride on near 20 % until it was given on the stock
+  // dashboard.
+  188: VehicleCommand(CommandEffect.info, 'Battery low', 'Confirm to ride on',
+      priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
+  189: VehicleCommand(CommandEffect.info, 'Time to charge', 'Confirm to ride on',
+      priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
 };
 
 /// Ordinals HHMIS forwards that have no popup of their own here, logged as
