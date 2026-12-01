@@ -78,11 +78,12 @@ void main() {
           f.writeAsBytesSync(bytes!.buffer.asUint8List());
         });
         final ex = tester.takeException();
-        // ignore: avoid_print
-        if (ex != null)
+        if (ex != null) {
+          // ignore: avoid_print
           print(
             'EXC ${p.$1}-$name: ${ex.toString().split('\n').take(3).join(' | ')}',
           );
+        }
       }
 
       await tester.pump(const Duration(seconds: 3));
