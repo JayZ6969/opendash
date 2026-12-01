@@ -24,3 +24,6 @@ plugins {
 }
 
 include(":app")
+// OpenDash Helper: the way back and the recovery screen, in an app of its
+// own so it outlives OpenDash.
+include(":helper")

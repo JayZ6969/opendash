@@ -53,6 +53,9 @@ android {
         buildConfig = true
     }
 
+    // What OpenDash and OpenDash Helper say to each other (HelperBridge.kt).
+    sourceSets["main"].java.srcDir("../helper-contract")
+
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {

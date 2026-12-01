@@ -1,0 +1,139 @@
+package `in`.abhijithvijayan.opendash.helper
+
+/// Everything the helper decides, from what it knows, with no Android in it
+/// so every case is a JVM test (RulesTest). The spec is
+/// research/superpowers/specs/2026-12-01-nav-helper-design.md §3.
+object Rules {
+    /// OpenDash went away this long ago and the rider still sees
+    /// "Restarting the dashboard…": it often comes back by itself.
+    const val RESTART_GRACE_MS = 10_000L
+
+    /// A ride this recent keeps the recovery small: the rider may be
+    /// navigating, and a full screen would hide the map.
+    const val RECENT_RIDE_MS = 60_000L
+
+    /// An app in full screen, untouched this long, gets the object tucked.
+    const val TUCK_AFTER_MS = 5_000L
+
+    /// This many failed opens put Ola's dashboard first.
+    const val FAILED_OPENS = 3
+
+    enum class Cause { STOPPED, NOT_HOME, NOT_INSTALLED, UPDATING, UPDATE_FAILED }
+
+    enum class Button { DASHBOARD, BACK, ROTATE, OPEN_DASHBOARD, OLA_DASHBOARD }
+
+    enum class Body { NONE, RESTARTING, STOPPED, UPDATING }
+
+    /// An update of OpenDash, announced by the companion or OpenDash itself:
+    /// OpenDash going away then is expected, not a crash.
+    enum class Update { NONE, RUNNING, FAILED }
+
+    data class Inputs(
+        /// The package Android says is in front; null until it has said.
+        val front: String?,
+        val keyguard: Boolean,
+        val fullScreen: Boolean,
+        /// Since the rider last touched the object, or the front app changed.
+        val idleMs: Long,
+        val portrait: Boolean,
+        /// The landscape lock window is up and has had a second to work.
+        val lockSettled: Boolean,
+        /// OpenDash is bound and its binder alive.
+        val linked: Boolean,
+        /// Since OpenDash went away (or since the helper started without it).
+        val goneMs: Long,
+        val installed: Boolean,
+        val home: Boolean,
+        val failedOpens: Int,
+        val cardClosed: Boolean,
+        val update: Update = Update.NONE,
+        // From OpenDash; their last values when it is gone.
+        val locked: Boolean = false,
+        val moving: Boolean = false,
+        val ownFront: Boolean = false,
+        val islandShowing: Boolean = false,
+        val attention: Boolean = false,
+        val sinceMovingMs: Long = Long.MAX_VALUE,
+        val projection: Set<String> = emptySet(),
+        val stockChosen: Boolean = false,
+    )
+
+    sealed class Shown {
+        object Nothing : Shown()
+
+        data class Row(
+            val body: Body,
+            val buttons: List<Button>,
+            val underIsland: Boolean,
+            val tucked: Boolean,
+            val cause: Cause? = null,
+        ) : Shown()
+
+        data class Card(val cause: Cause, val olaFirst: Boolean) : Shown()
+    }
+
+    data class Out(val shown: Shown, val landscapeLock: Boolean)
+
+    private fun ours(p: String) = p == HelperContract.OPENDASH || p == HelperContract.HELPER
+
+    fun decide(i: Inputs): Out {
+        val front = i.front
+        if (i.keyguard || front == null) return Out(Shown.Nothing, false)
+        // OpenDash "in front" but gone past the grace: its window died with it
+        // ("Close app" on Android's crash dialog leaves whatever was under it).
+        val deadInFront = front == HelperContract.OPENDASH && !i.linked && (i.goneMs >= RESTART_GRACE_MS || i.update != Update.NONE)
+        if (ours(front) && !deadInFront) return Out(Shown.Nothing, false)
+        val lock = !ours(front)
+        val stock = front == HelperContract.STOCK
+        return Out(if (i.linked) alive(i, stock) else gone(i, stock), lock && !stock)
+    }
+
+    private fun alive(i: Inputs, stock: Boolean): Shown {
+        if (i.locked || i.ownFront) return Shown.Nothing
+        if (stock) return if (i.stockChosen) Shown.Nothing else row(i, Body.NONE, listOf(Button.DASHBOARD), under = false)
+        // A critical alert holds the island; the row adds nothing to it.
+        if (i.attention) return Shown.Nothing
+        val buttons = buildList {
+            add(Button.DASHBOARD)
+            if (!i.moving) add(Button.BACK)
+            if (i.portrait && i.lockSettled) add(Button.ROTATE)
+        }
+        return row(i, Body.NONE, buttons, under = i.islandShowing)
+    }
+
+    private fun gone(i: Inputs, stock: Boolean): Shown {
+        // The rider is on Ola's dashboard: it unlocks and rides by itself.
+        if (stock) return Shown.Nothing
+        val small = i.front in i.projection || i.sinceMovingMs < RECENT_RIDE_MS || i.cardClosed
+        // An update in progress: OpenDash may be missing or not home for a
+        // while, and that is not something to alarm the rider with.
+        if (i.update == Update.RUNNING) {
+            return if (small) row(i, Body.UPDATING, listOf(Button.OLA_DASHBOARD), under = false, cause = Cause.UPDATING)
+            else Shown.Card(Cause.UPDATING, olaFirst = false)
+        }
+        val cause = when {
+            !i.installed -> Cause.NOT_INSTALLED
+            i.update == Update.FAILED -> Cause.UPDATE_FAILED
+            !i.home && !i.stockChosen -> Cause.NOT_HOME
+            else -> Cause.STOPPED
+        }
+        if (cause == Cause.STOPPED && i.goneMs < RESTART_GRACE_MS) return row(i, Body.RESTARTING, listOf(Button.DASHBOARD), under = false)
+        // Opening OpenDash is what fixes "not the home screen" (its own
+        // prompt), so only a missing app or one that keeps failing puts Ola's
+        // dashboard first.
+        val olaFirst = cause == Cause.NOT_INSTALLED || i.failedOpens >= FAILED_OPENS
+        if (!small) return Shown.Card(cause, olaFirst)
+        val buttons = buildList {
+            if (cause != Cause.NOT_INSTALLED) add(Button.OPEN_DASHBOARD)
+            add(Button.OLA_DASHBOARD)
+            if (olaFirst) reverse()
+        }
+        return row(i, Body.STOPPED, buttons, under = false, cause = cause)
+    }
+
+    private fun row(i: Inputs, body: Body, buttons: List<Button>, under: Boolean, cause: Cause? = null): Shown.Row {
+        // Only a quiet object tucks away, and never on the move.
+        val tucked = body == Body.NONE && i.fullScreen && !i.moving && i.idleMs >= TUCK_AFTER_MS
+        return Shown.Row(body, buttons, under, tucked, cause)
+    }
+}

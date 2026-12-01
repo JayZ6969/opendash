@@ -19,6 +19,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -116,6 +117,7 @@ object DashIsland {
                     "set" -> @Suppress("UNCHECKED_CAST") set(call.arguments as Map<String, Any?>)
                     "hide" -> hide(call.argument<String>("reason") ?: "dart")
                     "ping" -> heard()
+                    "helper_state" -> @Suppress("UNCHECKED_CAST") HelperBridge.dart(call.arguments as Map<String, Any?>)
                 }
                 result.success(null)
             }
@@ -226,6 +228,9 @@ object DashIsland {
     /// after OpenDash starts, after Dart has first looked (seen on the
     /// emulator: +6.7 s), so Dart is told and looks again.
     fun backService(connected: Boolean) = main.post { send("back_service", mapOf("connected" to connected)) }
+
+    /// OpenDash Helper came, went or answered (HelperBridge).
+    fun helper(state: Map<String, Any?>) = main.post { send("helper", state) }
 
     private fun send(method: String, args: Map<String, Any?>) {
         try {
@@ -360,6 +365,7 @@ object DashIsland {
         }
 
         fun remove() {
+            HelperBridge.island(null, false)
             animator?.cancel()
             pulse?.cancel()
             blink?.cancel()
@@ -415,6 +421,7 @@ object DashIsland {
                 pulse = null
                 pulseAlpha = 1f
             }
+            report()
             invalidate()
         }
 
@@ -486,6 +493,24 @@ object DashIsland {
                 else -> (screen.x - ww) / 2
             }
             params.y = if (snap[0] == 'b') screen.y - EDGE - wh + M.toInt() else EDGE - M.toInt()
+            report()
+        }
+
+        /// Where the island will be once any animation ends, for the helper's
+        /// row to sit against; and whether an alert that waits for nothing
+        /// else, or the open panel, holds it (the row steps aside then).
+        fun report() {
+            val vw = destW.toInt()
+            val vh = destH.toInt()
+            val x = when (snap[1]) {
+                'l' -> EDGE
+                'r' -> screen.x - EDGE - vw
+                else -> (screen.x - vw) / 2
+            }
+            val y = if (snap[0] == 'b') screen.y - EDGE - vh else EDGE
+            val a = att()
+            val holding = a?.get("priority") == "critical" || a?.get("action") != null || model["state"] == "expanded"
+            HelperBridge.island(Rect(x, y, x + vw, y + vh), holding)
         }
 
         private fun relayout(width: Float, height: Float) {

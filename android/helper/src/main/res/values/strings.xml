@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenDash Helper</string>
+    <string name="service_label">OpenDash Helper: the way back to the dashboard</string>
+    <string name="service_description">Keeps a Dashboard and a Back button at the top of the screen over every app, keeps the screen in landscape, and offers to reopen the dashboard if it stops. It sees which app is in front, never what is in it, and has no internet access.</string>
+</resources>
