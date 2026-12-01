@@ -167,6 +167,18 @@ const kBundledCatalogJson = r'''{
       "name": "Apex",
       "blurb": "Bold, segmented, orange; light by day",
       "minOpenDash": 40000
+    },
+    {
+      "id": "pulse",
+      "name": "Pulse",
+      "blurb": "Rings of dots that light with the speed",
+      "channel": "beta"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "blurb": "A capsule of light over a sunset road",
+      "channel": "beta"
     }
   ]
 }
