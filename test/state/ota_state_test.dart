@@ -25,6 +25,8 @@ import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/state/usage_ping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/accepted_terms.dart';
+
 /// OpenDash updating itself, against the mock platform's fake release
 /// source: installed build 100, a release of build 120 unless a test says
 /// otherwise.
@@ -33,7 +35,7 @@ void main() {
 
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
     TrustedClock.resetForTest();
     BuildInfo.number = 100;

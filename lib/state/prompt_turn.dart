@@ -1,0 +1,101 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/scooter_model.dart';
+import '../providers/mock_provider.dart';
+import 'access_state.dart';
+import 'crash_recovery.dart';
+import 'firmware_state.dart';
+import 'prompt_surface.dart';
+import 'riding_lockout.dart';
+import 'storage_wear_state.dart';
+import 'terms.dart';
+import 'theme_offer.dart';
+import 'theme_states.dart';
+import 'whats_new.dart';
+
+/// Every prompt, card or dialog that comes up by itself, in the order they
+/// take turns: one at a time, the first that wants the screen. Safety layers
+/// (side stand, faults, low battery, lock countdowns, alert banners) are not
+/// here: they are drawn above all of these whatever is up.
+enum DashPrompt {
+  /// Nothing else is answered before the terms.
+  terms,
+
+  /// What OpenDash needs from Android: the set-up after an install, or what
+  /// an app the rider just tapped needs.
+  access,
+
+  /// Whether the scooter's buttons may send anything on software or a model
+  /// nobody has ridden: decides what the dashboard does.
+  uncheckedScooter,
+
+  /// The scooter's software changed under OpenDash: what is shown may be wrong.
+  firmwareChanged,
+
+  /// The dashboard just went back to Classic by itself: say why at once.
+  themeWithdrawn,
+
+  /// The tour after the rider's own Keep: an answer to their tap.
+  themeGuide,
+
+  /// The head unit's storage is wearing out: about the hardware, before
+  /// news about the app.
+  storageWarning,
+
+  /// An update's notes (or the way back to them after a Show me).
+  whatsNew,
+
+  /// A new theme to try; while What's new is unread, its notes are the offer.
+  themeOffer,
+
+  /// Where something moved on the rider's own theme after an update.
+  themeMoved,
+}
+
+/// [UncheckedScooter] as a provider, for the turn.
+final uncheckedScooterProvider = Provider<UncheckedScooter?>((ref) {
+  final unchecked = ref.watch(vehicleProvider.notifier).unchecked;
+  void changed() => ref.invalidateSelf();
+  unchecked.addListener(changed);
+  ref.onDispose(() => unchecked.removeListener(changed));
+  return unchecked.value;
+});
+
+/// Whether [p] would be up now, by its own gates (the rider's and the
+/// scooter's state), with no other prompt in the way.
+final promptWantsProvider = Provider.family<bool, DashPrompt>((ref, p) => switch (p) {
+      // Holds the floor on our own screen unlocked, READY included, though it
+      // is drawn parked only: nothing is put to the rider before it.
+      DashPrompt.terms => ref.watch(termsPendingProvider) &&
+          !ref.watch(vehicleProvider.select((v) => v.locked)) &&
+          ref.watch(ownScreenVisibleProvider) &&
+          !ref.watch(crashRecoveryProvider.select((c) => c.safeMode)),
+      DashPrompt.access => ref.watch(accessProvider.select((a) => a.request != null)),
+      DashPrompt.uncheckedScooter =>
+        ref.watch(uncheckedScooterProvider) != null && ref.watch(ownScreenVisibleProvider) && !ref.watch(ridingLockoutProvider),
+      DashPrompt.firmwareChanged => ref.watch(firmwareChangeNoticeProvider) != null,
+      DashPrompt.themeWithdrawn => ref.watch(themeWithdrawnCardProvider) != null,
+      DashPrompt.themeGuide => ref.watch(themeGuideProvider) != null,
+      DashPrompt.storageWarning => ref.watch(storageWarningProvider) != null && ref.watch(homeCalmProvider),
+      DashPrompt.whatsNew => ref.watch(whatsNewCardProvider) != null || ref.watch(whatsNewReturnProvider) != null,
+      DashPrompt.themeOffer => ref.watch(themeOfferWantedProvider) != null,
+      DashPrompt.themeMoved => ref.watch(themeMovedWantedProvider) != null,
+    });
+
+/// The one prompt that may be up now: the first in [DashPrompt]'s order
+/// that wants to be. When it is answered the next one comes up.
+final promptTurnProvider = Provider<DashPrompt?>((ref) {
+  for (final p in DashPrompt.values) {
+    if (ref.watch(promptWantsProvider(p))) return p;
+  }
+  return null;
+});
+
+/// A prompt ahead of [p] wants the screen: [p] would not be shown if it
+/// asked now. Watches only those ahead, so a prompt can read it for itself.
+final promptHeldProvider = Provider.family<bool, DashPrompt>((ref, p) {
+  for (final q in DashPrompt.values.takeWhile((q) => q != p)) {
+    if (ref.watch(promptWantsProvider(q))) return true;
+  }
+  return false;
+});

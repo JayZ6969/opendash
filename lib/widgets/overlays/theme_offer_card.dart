@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/analytics_logger.dart';
+import '../../state/prompt_turn.dart';
 import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
 import '../../state/theme_states.dart';
@@ -164,7 +165,7 @@ class ThemeGuideCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final guide = ref.watch(themeGuideProvider) ?? ref.watch(themeMovedShownProvider);
+    final guide = ref.watch(themeGuideShownProvider) ?? ref.watch(themeMovedShownProvider);
     if (guide == null) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     return Positioned(
@@ -223,7 +224,7 @@ class ThemeWithdrawnCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final told = ref.watch(themeWithdrawnCardProvider);
-    if (told == null) return const SizedBox.shrink();
+    if (told == null || ref.watch(promptTurnProvider) != DashPrompt.themeWithdrawn) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     return Positioned(
       left: 240,

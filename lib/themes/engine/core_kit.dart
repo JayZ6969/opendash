@@ -17,7 +17,7 @@ import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
-import '../../state/whats_new.dart' show whatsNewReturnProvider;
+import '../../state/whats_new.dart' show whatsNewReturnProvider, whatsNewTurnProvider;
 import '../../state/widget_panel_state.dart' show clusterPageRequestProvider;
 import '../../widgets/overlays/whats_new_card.dart' show whatsNewReturnAtProvider;
 import '../../theme/colors.dart';
@@ -1309,7 +1309,7 @@ class _ClassicParts implements ClassicParts {
           // `noticeAt`); the app stays in Apps.
           final hidden = resume == null ||
               (!resume.usableWhileRiding && ref.watch(ridingLockoutProvider)) ||
-              (ref.watch(whatsNewReturnProvider) != null && ref.watch(whatsNewReturnAtProvider) != null);
+              (ref.watch(whatsNewReturnProvider) != null && ref.watch(whatsNewTurnProvider) && ref.watch(whatsNewReturnAtProvider) != null);
           return hidden ? const SizedBox.shrink() : RepaintBoundary(child: ResumeProjectionChip(name: resume.chipName));
         },
       );

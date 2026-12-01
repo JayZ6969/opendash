@@ -10,6 +10,7 @@ import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'settings_state.dart';
+import 'prompt_turn.dart';
 import 'theme_choice.dart';
 import 'theme_states.dart';
 import 'theme_trial.dart';
@@ -103,16 +104,20 @@ final themeOfferBatchProvider = Provider<List<String>>((ref) {
   return ref.read(themeOfferProvider.notifier).batch;
 });
 
-/// The card may be up now: unlocked, proven stopped, nothing else asking
-/// for the rider's attention. Moving off hides it until the next stop.
-/// While an update's What's new is unread, that card is the offer.
-final themeOfferShownProvider = Provider<String?>((ref) {
+/// The card would be up now: unlocked, proven stopped, the dash calm.
+/// Moving off hides it until the next stop. While an update's What's new
+/// is unread, that card is the offer.
+final themeOfferWantedProvider = Provider<String?>((ref) {
   final id = ref.watch(themeOfferProvider);
   if (id == null || ref.watch(whatsNewPendingProvider) != null) return null;
   // It used to come up over Settings and Apps too, with only the riding
   // and lock gates; the What's new card's home-only rule is the right one.
   return ref.watch(homeCalmProvider) ? id : null;
 });
+
+/// [themeOfferWantedProvider] on its turn (`promptTurnProvider`).
+final themeOfferShownProvider = Provider<String?>(
+    (ref) => ref.watch(promptTurnProvider) == DashPrompt.themeOffer ? ref.watch(themeOfferWantedProvider) : null);
 
 /// A dot on Settings → Display after "Not now", until the picker is opened.
 final themeDotProvider = NotifierProvider<ThemeDot, bool>(ThemeDot.new);
@@ -257,15 +262,23 @@ class ThemeMoved extends Notifier<ThemeGuide?> {
   }
 }
 
-/// The moved guide may be up now: the dash calm (as for What's new), no
-/// update notes or theme card still waiting, and the rider still on that
-/// theme. Moving off or a lock hides it until the next calm stop.
-final themeMovedShownProvider = Provider<ThemeGuide?>((ref) {
+/// The moved guide would be up now: the dash calm (as for What's new) and
+/// the rider still on that theme. Moving off or a lock hides it until the
+/// next calm stop. Update notes and a theme card go first
+/// (`promptTurnProvider`).
+final themeMovedWantedProvider = Provider<ThemeGuide?>((ref) {
   final g = ref.watch(themeMovedProvider);
   if (g == null || ref.watch(storedThemeIdProvider) != g.theme) return null;
-  if (ref.watch(whatsNewPendingProvider) != null || ref.watch(themeOfferProvider) != null) return null;
   return ref.watch(homeCalmProvider) ? g : null;
 });
+
+/// [themeMovedWantedProvider] on its turn.
+final themeMovedShownProvider = Provider<ThemeGuide?>(
+    (ref) => ref.watch(promptTurnProvider) == DashPrompt.themeMoved ? ref.watch(themeMovedWantedProvider) : null);
+
+/// The guide after a Keep on its turn.
+final themeGuideShownProvider = Provider<ThemeGuide?>(
+    (ref) => ref.watch(promptTurnProvider) == DashPrompt.themeGuide ? ref.watch(themeGuideProvider) : null);
 
 /// The guide's line for one host entry, from where [h] puts it: the gesture
 /// or key first, then what it gives.

@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 import '../services/storage_wear.dart';
-import 'terms.dart';
-import 'theme_offer.dart';
-import 'whats_new.dart';
+import 'prompt_turn.dart';
 
 /// The head unit's eMMC as it last reported itself (`StorageWear`): read
 /// [firstAfter] the start and every [every] after; null until then.
@@ -66,10 +64,8 @@ class StorageWarning extends Notifier<int?> {
 }
 
 /// [storageWarningProvider] where a card about the head unit may come up:
-/// home, calm, after the terms, What's new and a theme offer.
+/// home, calm, on its turn (`promptTurnProvider`).
 final storageWarningShownProvider = Provider<int?>((ref) {
-  final level = ref.watch(storageWarningProvider);
-  if (level == null || ref.watch(termsPendingProvider)) return null;
-  if (ref.watch(whatsNewPendingProvider) != null || ref.watch(themeOfferShownProvider) != null) return null;
-  return ref.watch(homeCalmProvider) ? level : null;
+  if (ref.watch(promptTurnProvider) != DashPrompt.storageWarning) return null;
+  return ref.watch(storageWarningProvider);
 });
