@@ -357,6 +357,7 @@ Future<void> _fonts() async {
     );
   }
   await barlow.load();
+  await load('Chakra Petch', 'assets/fonts/ChakraPetch-Bold.ttf');
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root != null) {
     final f = File(
