@@ -15,9 +15,11 @@ import '../services/build_info.dart';
 import '../services/platform_provider.dart';
 import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
+import '../services/storage_wear.dart';
 import '../services/trusted_clock.dart';
 import 'qr_card.dart';
 import 'scooter_capabilities.dart';
+import 'storage_wear_state.dart';
 
 final usagePingProvider = NotifierProvider<UsagePing, bool>(UsagePing.new);
 
@@ -99,6 +101,7 @@ class UsagePing extends Notifier<bool> {
         android: device['release'] ?? '',
         theme: ref.read(storedThemeIdProvider),
         device: device,
+        storage: ref.read(storageWearProvider),
       ),
     };
   }
@@ -236,6 +239,9 @@ class UsagePing extends Notifier<bool> {
   Future<void> _sendOwn(String week) async {
     final counted = ref.read(usageCountedProvider);
     final device = _platform.deviceInfo();
+    // Sent before the first scheduled read: read it now.
+    final storage = ref.read(storageWearProvider) ?? await StorageWearNotifier.read().catchError((_) => const StorageWear());
+    if (!ref.mounted) return;
     final body = jsonEncode(
       usagePayload(
         week: week,
@@ -245,6 +251,7 @@ class UsagePing extends Notifier<bool> {
         android: device['release'] ?? '',
         theme: ref.read(storedThemeIdProvider),
         device: device,
+        storage: storage,
       ),
     );
     final status = await _platform.usagePing(usagePingUrl, body);
@@ -323,6 +330,7 @@ Map<String, Object?> usagePayload({
   required String android,
   String theme = 'classic',
   Map<String, String> device = const {},
+  StorageWear? storage,
 }) {
   final known = v.hhmisBacked;
   return {
@@ -342,6 +350,27 @@ Map<String, Object?> usagePayload({
     // its palette or accents.
     'theme': theme,
     ...hardwareFacts(device),
+    ...storageFacts(storage),
+  };
+}
+
+/// The fields [storageFacts] adds to the ping.
+const storageKeys = ['emmc_chip', 'emmc_year', 'emmc_life', 'emmc_eol'];
+
+/// The head unit's eMMC, as coarse as says whether scooters of one age wear
+/// out alike: the chip's model (the same on every unit that has it), the
+/// year it was made, its worse life estimate (1-10 tenths of the rated
+/// life, 11 past it) and its spare-block level (1-3). No serial, no
+/// month, nothing written since boot. '' for what is not known.
+Map<String, String> storageFacts(StorageWear? w) {
+  String num(int? v, int max) => v == null || v < 1 || v > max ? '' : '$v';
+  final chip = w?.chip ?? '';
+  final year = RegExp(r'(\d{4})$').firstMatch(w?.made ?? '')?.group(1) ?? '';
+  return {
+    'emmc_chip': RegExp(r'^[A-Za-z0-9]{1,12}$').hasMatch(chip) ? chip : '',
+    'emmc_year': year,
+    'emmc_life': num(w?.life, 11),
+    'emmc_eol': num(w?.preEol, 3),
   };
 }
 

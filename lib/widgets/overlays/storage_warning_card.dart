@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../screens/diagnostics/diagnostics_screen.dart';
+import '../../services/analytics_logger.dart';
+import '../../state/crash_recovery.dart';
+import '../../state/storage_wear_state.dart';
+import '../../state/theme_state.dart';
+import '../../theme/modal.dart';
+import '../../theme/tokens.dart';
+import '../../theme/typography.dart';
+
+/// Once per level, when the head unit's eMMC says its spare blocks are
+/// running out (`storageWarningShownProvider`): what that means, that it
+/// is wear and not OpenDash's to mend, and the way to the details.
+class StorageWarningCard extends ConsumerWidget {
+  const StorageWarningCard({super.key});
+
+  static String title(int level) => level >= 3 ? 'Head unit storage is nearly worn out' : 'Head unit storage is wearing out';
+
+  static String body(int level) =>
+      '${level >= 3 ? 'Its storage chip has almost no spare blocks left' : 'Its storage chip has used 80% of its spare blocks'}. '
+      'When they run out, the chip can turn read-only: the head unit may stop saving settings or starting up. '
+      'This is wear from years of writing, mostly by the scooter\'s own software, and an app cannot repair it. '
+      'A service centre can replace the head unit.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final level = ref.watch(storageWarningShownProvider);
+    if (level == null) return const SizedBox.shrink();
+    final p = ref.watch(uiThemeProvider);
+    final warning = ref.read(storageWarningProvider.notifier);
+
+    Widget button(String id, String label, VoidCallback onTap, {bool primary = false}) => GestureDetector(
+          key: ValueKey(id),
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            uiTap(id, {'pre_eol': level});
+            onTap();
+          },
+          child: Container(
+            width: 180,
+            height: DashTouch.min,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: primary ? p.bone : p.slate, borderRadius: BorderRadius.circular(DashRadius.card)),
+            child: Text(label, style: DashText.value(26, color: primary ? p.ink : p.bone)),
+          ),
+        );
+
+    return Positioned(
+      left: 200,
+      right: 200,
+      top: 130,
+      child: Container(
+        key: const ValueKey('storage-warning'),
+        padding: const EdgeInsets.all(28),
+        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title(level), key: const ValueKey('storage-warning-title'), style: DashText.value(30, color: p.bone)),
+            const SizedBox(height: 10),
+            Text(body(level), style: DashText.caption(20, color: p.bone)),
+            const SizedBox(height: 20),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              button('storage-warning-details', 'Details', () {
+                warning.gotIt();
+                ref.read(diagTabProvider.notifier).set(DiagTab.storage);
+                ref.read(diagnosticsOpenProvider.notifier).open();
+              }),
+              const SizedBox(width: 16),
+              button('storage-warning-ok', 'Got it', warning.gotIt, primary: true),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}

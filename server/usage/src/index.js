@@ -29,6 +29,17 @@ const LONG = /^[\w .()+-]{0,80}$/;
 // a short lowercase name, never free text.
 const THEME = /^[a-z][a-z0-9-]{0,23}$/;
 
+// The head unit's eMMC (OpenDash 0.5 on), to see whether scooters of one age
+// wear out alike: the chip's model, the year it was made, its worse life
+// estimate (1-10 tenths of the rated life, 11 past it) and its spare-block
+// level (1-3). Optional, '' when not sent or not known.
+export const STORAGE = {
+  emmc_chip: /^[A-Za-z0-9]{0,12}$/,
+  emmc_year: /^(\d{4})?$/,
+  emmc_life: /^([1-9]|1[01])?$/,
+  emmc_eol: /^[1-3]?$/,
+};
+
 function text(v, pattern = TEXT) {
   return typeof v === 'string' && pattern.test(v) ? v : null;
 }
@@ -89,6 +100,7 @@ export async function check(raw, now) {
     theme: b.theme === undefined ? '' : text(b.theme, THEME),
     // The firmware build name runs long; the end is the most specific part.
     ...Object.fromEntries(HARDWARE.map((k) => [k, b[k] === undefined ? '' : text(b[k], k === 'fw' ? LONG : TEXT)])),
+    ...Object.fromEntries(Object.entries(STORAGE).map(([k, pattern]) => [k, b[k] === undefined ? '' : text(b[k], pattern)])),
   };
   // No stock service version: the app ran where there is no stock service,
   // a phone and not a scooter (apps before 0.3.3 sent these).
@@ -109,7 +121,7 @@ async function ping(request, env) {
   // changed once, after forks had copied the old one.
   const via = text(env.VIA ?? '') ?? '';
   try {
-    const columns = ['week', 'new', 'app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'theme', ...HARDWARE];
+    const columns = ['week', 'new', 'app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'theme', ...HARDWARE, ...Object.keys(STORAGE)];
     await env.DB.prepare(
       `INSERT INTO pings (${columns.join(', ')}, country, proof, via) VALUES (${columns.map(() => '?').join(', ')}, ?, ?, ?)`,
     )
@@ -171,6 +183,10 @@ async function stats(request, env) {
       countries: await all(`SELECT country, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY country ORDER BY n DESC`),
       // legacy: the address in apps before 0.3.4, which forks copied.
       via: await all(`SELECT via, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY via ORDER BY n DESC`),
+      // Every scooter that sent its eMMC, by chip, age and wear.
+      storage: await all(
+        `SELECT gen, emmc_chip, emmc_year, emmc_life, emmc_eol, COUNT(*) AS n FROM pings WHERE ${latest} AND emmc_chip != '' GROUP BY gen, emmc_chip, emmc_year, emmc_life, emmc_eol ORDER BY n DESC`,
+      ),
       hardware: await all(
         `SELECT gen, ${HARDWARE.join(', ')}, COUNT(*) AS n FROM pings WHERE ${latest} GROUP BY gen, ${HARDWARE.join(', ')} ORDER BY n DESC`,
       ),

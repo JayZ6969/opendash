@@ -60,6 +60,20 @@ test('the theme is kept by its id; an app too old to send it still counts; free 
   }
 });
 
+test('the eMMC is kept as sent; an app too old to send it still counts; anything else is refused', async () => {
+  const ping = payload({ emmc_chip: 'GX6BAB', emmc_year: '2023', emmc_life: '11', emmc_eol: '1' });
+  const row = await check(JSON.stringify({ ping, n: solve(ping, 22) }), NOW);
+  assert.deepEqual([row.emmc_chip, row.emmc_year, row.emmc_life, row.emmc_eol], ['GX6BAB', '2023', '11', '1']);
+  const unknown = payload({ emmc_chip: '', emmc_year: '', emmc_life: '', emmc_eol: '' });
+  assert.equal((await check(JSON.stringify({ ping: unknown, n: solve(unknown, 22) }), NOW)).emmc_life, '');
+  const old = payload();
+  assert.equal((await check(JSON.stringify({ ping: old, n: solve(old, 22) }), NOW)).emmc_chip, '');
+  for (const [k, bad] of [['emmc_chip', 'GX6 BAB'], ['emmc_chip', 'X'.repeat(13)], ['emmc_year', '01/2023'], ['emmc_life', '12'], ['emmc_life', '0'], ['emmc_eol', '4'], ['emmc_eol', 2]]) {
+    const odd = payload({ [k]: bad });
+    assert.equal(await check(JSON.stringify({ ping: odd, n: solve(odd, 22) }), NOW), null, `${k}=${bad}`);
+  }
+});
+
 test('a ping without the stock service version is refused: it came from a phone, not a scooter', async () => {
   const phone = payload({ gen: '', model: '', moveos: '', stock: '', android: '16' });
   assert.equal(await check(JSON.stringify({ ping: phone, n: solve(phone, 22) }), NOW), null);

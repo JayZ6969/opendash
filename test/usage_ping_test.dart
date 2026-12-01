@@ -14,6 +14,8 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
+import 'package:opendash/services/storage_wear.dart';
+import 'package:opendash/state/storage_wear_state.dart';
 import 'package:opendash/state/usage_ping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -61,6 +63,7 @@ void main() {
           'android',
           'theme',
           ...hardwareKeys,
+          ...storageKeys,
         });
         expect(p, containsPair('android', '10'));
         expect(p, containsPair('theme', 'classic'));
@@ -162,6 +165,35 @@ void main() {
     });
   });
 
+  group('storage', () {
+    test('the eMMC as coarse as a chip model, a year and two small numbers', () {
+      expect(
+        storageFacts(const StorageWear(chip: 'GX6BAB', made: '01/2023', lifeA: 11, lifeB: 3, preEol: 1, dataWrittenBytes: 1 << 40, ownWrittenBytes: 99)),
+        {'emmc_chip': 'GX6BAB', 'emmc_year': '2023', 'emmc_life': '11', 'emmc_eol': '1'},
+        reason: 'the worse estimate; never the month, nothing written',
+      );
+    });
+
+    test('unknown or odd values go as empty', () {
+      expect(storageFacts(null), {'emmc_chip': '', 'emmc_year': '', 'emmc_life': '', 'emmc_eol': ''});
+      expect(
+        storageFacts(const StorageWear(chip: 'a chip/with spaces', made: '2023', lifeA: 0, lifeB: 14, preEol: 9)),
+        {'emmc_chip': '', 'emmc_year': '2023', 'emmc_life': '', 'emmc_eol': ''},
+      );
+    });
+
+    test('the ping read before the scheduled read still carries the chip', () {
+      final p = usagePayload(
+        week: '2026-W49',
+        isNew: false,
+        v: const VehicleData(),
+        android: '10',
+        storage: const StorageWear(chip: 'GX6BAB', made: '01/2023', lifeA: 11, lifeB: 11, preEol: 1),
+      );
+      expect(p['emmc_life'], '11');
+    });
+  });
+
   group('sending', () {
     late ProviderContainer container;
     late MockPlatformService platform;
@@ -173,6 +205,7 @@ void main() {
       TrustedClock.resetForTest();
       TrustedClock.wall = () => DateTime(2026, 11, 25, 9);
       UsagePing.sendsHere = () => true;
+      StorageWearNotifier.read = () async => const StorageWear(chip: 'GX6BAB', made: '01/2023', lifeA: 11, lifeB: 11, preEol: 1);
       platform = MockPlatformService();
       backed = true;
       typeKnown = true;
@@ -190,6 +223,7 @@ void main() {
       PrefsService.resetForTest();
       TrustedClock.resetForTest();
       UsagePing.sendsHere = () => false;
+      StorageWearNotifier.read = StorageWear.read;
     });
 
     UsagePing ping() {
@@ -201,6 +235,30 @@ void main() {
       for (final b in platform.usagePings)
         jsonDecode(b) as Map<String, Object?>,
     ];
+
+    test('the sent ping carries the eMMC fields, and with the longest hardware still fits the server\'s 1024 bytes', () {
+      fakeAsync((async) {
+        ping();
+        async.elapse(UsagePing.firstAfter + UsagePing.waitAfter);
+        async.flushMicrotasks();
+        final p = sent().single;
+        expect([p['emmc_chip'], p['emmc_year'], p['emmc_life'], p['emmc_eol']], ['GX6BAB', '2023', '11', '1']);
+      });
+      final worst = usagePayload(
+        week: '2026-W49',
+        isNew: true,
+        v: const VehicleData(),
+        android: '10',
+        theme: 'a' * 24,
+        device: {
+          for (final k in ['manufacturer', 'model', 'board', 'hardware', 'abis', 'screen_px', 'density', 'density_default', 'ram_mb', 'security_patch']) k: 'x' * 40,
+          'build_id': 'y' * 200,
+        },
+        storage: const StorageWear(chip: 'ABCDEFGHIJKL', made: '12/2030', lifeA: 11, lifeB: 11, preEol: 3),
+      );
+      final request = jsonEncode({'ping': jsonEncode(worst), 'n': 99999999});
+      expect(utf8.encode(request).length, lessThanOrEqualTo(usagePingMaxBytes), reason: request);
+    });
 
     test('waits a few minutes for the vehicle type, then goes without it', () {
       fakeAsync((async) {
