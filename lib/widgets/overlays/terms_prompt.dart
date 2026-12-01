@@ -5,6 +5,7 @@ import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/prompt_surface.dart';
+import '../../state/prompt_turn.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/screen_state.dart';
 import '../../state/terms.dart';
@@ -26,7 +27,8 @@ class TermsPrompt extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(termsPendingProvider);
     final screen = ref.watch(screenStateProvider);
-    final visible = ref.watch(ownScreenVisibleProvider) &&
+    final visible = ref.watch(promptTurnProvider) == DashPrompt.terms &&
+        ref.watch(ownScreenVisibleProvider) &&
         !ref.watch(ridingLockoutProvider) &&
         (screen == ScreenState.parked || screen == ScreenState.charging);
     if (!pending || !visible) return const SizedBox.shrink();

@@ -5,6 +5,7 @@ import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/apps_state.dart';
 import '../../state/firmware_state.dart';
+import '../../state/prompt_turn.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../ota/ota_progress_bar.dart';
@@ -60,7 +61,7 @@ class FirmwareChangeDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final change = ref.watch(firmwareChangeNoticeProvider);
-    if (change == null) return const SizedBox.shrink();
+    if (change == null || ref.watch(promptTurnProvider) != DashPrompt.firmwareChanged) return const SizedBox.shrink();
     final n = ref.read(firmwareProvider.notifier);
     final stock = ref.watch(stockMissingProvider) == null;
     return Positioned.fill(

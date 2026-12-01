@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/access_state.dart';
+import '../../state/prompt_turn.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
@@ -34,7 +35,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
   Widget build(BuildContext context) {
     final view = ref.watch(accessProvider);
     final request = view.request;
-    if (request == null) return const SizedBox.shrink();
+    if (request == null || ref.watch(promptTurnProvider) != DashPrompt.access) return const SizedBox.shrink();
     if (!identical(request, _for)) {
       _for = request;
       _skip

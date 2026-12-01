@@ -14,6 +14,8 @@ import 'package:opendash/state/helper_status.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/toast_state.dart';
 
+import '../support/accepted_terms.dart';
+
 void main() {
   setUp(() {
     AnalyticsLogger.instance.resetForTest();
@@ -300,7 +302,7 @@ void main() {
     // hand over a theme and pull a report (seen on the emulator: the
     // setting read null afterwards).
     Future<void> prefs(Map<String, Object> values) async {
-      SharedPreferences.setMockInitialValues({PrefsKeys.accessWelcomed: true, ...values});
+      SharedPreferences.setMockInitialValues({...acceptedTerms, PrefsKeys.accessWelcomed: true, ...values});
       await PrefsService.init();
     }
 

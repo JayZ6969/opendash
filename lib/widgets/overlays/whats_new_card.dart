@@ -90,6 +90,7 @@ class WhatsNewOverlay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(whatsNewListProvider);
     if (open != null) return _List(open);
+    if (!ref.watch(whatsNewTurnProvider)) return const SizedBox.shrink();
     if (ref.watch(whatsNewReturnProvider) case final visit?) return _Return(visit.notes);
     final card = ref.watch(whatsNewCardProvider);
     if (card == null) return const SizedBox.shrink();

@@ -8,7 +8,6 @@ import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
-import 'access_state.dart';
 import 'active_theme.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
@@ -19,6 +18,7 @@ import 'media_state.dart';
 import 'ota_state.dart';
 import 'passcode_gate.dart';
 import 'prompt_surface.dart';
+import 'prompt_turn.dart';
 import 'riding_lockout.dart';
 import 'riding_settings.dart';
 import 'safety_screen.dart';
@@ -222,14 +222,15 @@ final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
   return ref.watch(homeCalmProvider) ? visit : null;
 });
 
+/// The card or the way back may be up: What's new's turn
+/// (`promptTurnProvider`). The list, opened by the rider, does not wait.
+final whatsNewTurnProvider = Provider<bool>((ref) => ref.watch(promptTurnProvider) == DashPrompt.whatsNew);
+
 /// The dash on our own screen with nothing else open, unlocked, proven
 /// stopped, and nothing asking for the rider's attention: where a card
-/// about the app itself may come up. A theme taken off is told first.
-final homeCalmProvider = Provider<bool>((ref) => ref.watch(homeQuietProvider) && ref.watch(themeWithdrawalProvider) == null);
-
-/// [homeCalmProvider] before the "taken off" dialog: the gate that dialog
-/// itself goes by.
-final homeQuietProvider = Provider<bool>((ref) {
+/// about the app itself may come up. Which card, when several want to, is
+/// `promptTurnProvider`'s to decide, not this gate's.
+final homeCalmProvider = Provider<bool>((ref) {
   final home = switch (ref.watch(screenStateProvider)) {
         ScreenState.parked || ScreenState.ready => true,
         _ => false,
@@ -239,16 +240,15 @@ final homeQuietProvider = Provider<bool>((ref) {
       !ref.watch(diagnosticsOpenProvider) &&
       !ref.watch(btScreenOpenProvider) &&
       !ref.watch(otaScreenOpenProvider) &&
-      !ref.watch(controlPanelOpenProvider);
+      !ref.watch(controlPanelOpenProvider) &&
+      ref.watch(whatsNewListProvider) == null;
   final calm = ref.watch(vehicleProvider.select((v) => !v.locked && v.provenStopped)) &&
       !ref.watch(ridingLockoutProvider) &&
       ref.watch(ownScreenVisibleProvider) &&
       ref.watch(visibleAlertsProvider.select((a) => a.isEmpty)) &&
       ref.watch(safetyScreenProvider.select((s) => s.screen == null)) &&
       ref.watch(themeTrialProvider) == null &&
-      ref.watch(themeGuideProvider) == null &&
       ref.watch(greetingProvider) == null &&
-      ref.watch(accessProvider.select((a) => a.request == null)) &&
       !ref.watch(passcodeGateProvider.select((g) => g.open));
   return home && calm;
 });

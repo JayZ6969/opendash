@@ -5,8 +5,7 @@ import '../../models/scooter_model.dart';
 import '../../providers/mock_provider.dart';
 import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
-import '../../state/prompt_surface.dart';
-import '../../state/riding_lockout.dart';
+import '../../state/prompt_turn.dart';
 
 /// Shown, parked only, when the scooter's own software or its model is
 /// one OpenDash has not been checked on. On unchecked software the
@@ -36,30 +35,26 @@ class UncheckedScooterDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final vehicle = ref.read(vehicleProvider.notifier);
-    final visible = ref.watch(ownScreenVisibleProvider) && !ref.watch(ridingLockoutProvider);
-    return ValueListenableBuilder<UncheckedScooter?>(
-      valueListenable: vehicle.unchecked,
-      builder: (context, u, _) {
-        if (u == null || !visible) return const SizedBox.shrink();
-        return Positioned.fill(
-          key: const ValueKey('unchecked-scooter'),
-          child: ConfirmCard(
-            width: 620,
-            title: 'Not checked on this scooter',
-            body: body(u),
-            primaryLabel: 'Use OpenDash here',
-            onPrimary: () {
-              uiTap('unchecked-allow');
-              vehicle.allowUnchecked();
-            },
-            secondaryLabel: 'Not now',
-            onSecondary: () {
-              uiTap('unchecked-later');
-              vehicle.dismissUnchecked();
-            },
-          ),
-        );
-      },
+    // Its own gates (our screen, not riding) are in its want.
+    final u = ref.watch(uncheckedScooterProvider);
+    if (u == null || ref.watch(promptTurnProvider) != DashPrompt.uncheckedScooter) return const SizedBox.shrink();
+    return Positioned.fill(
+      key: const ValueKey('unchecked-scooter'),
+      child: ConfirmCard(
+        width: 620,
+        title: 'Not checked on this scooter',
+        body: body(u),
+        primaryLabel: 'Use OpenDash here',
+        onPrimary: () {
+          uiTap('unchecked-allow');
+          vehicle.allowUnchecked();
+        },
+        secondaryLabel: 'Not now',
+        onSecondary: () {
+          uiTap('unchecked-later');
+          vehicle.dismissUnchecked();
+        },
+      ),
     );
   }
 }

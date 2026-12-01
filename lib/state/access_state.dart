@@ -11,6 +11,7 @@ import '../services/recovery_service.dart';
 import 'apps_state.dart';
 import 'helper_status.dart';
 import 'prompt_surface.dart';
+import 'prompt_turn.dart';
 import 'riding_lockout.dart';
 import 'toast_state.dart';
 
@@ -142,6 +143,10 @@ class AccessNotifier extends Notifier<AccessView> {
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (shown && state.request != null) refresh().then((_) => _finishIfDone());
     });
+    // Asked once the prompt ahead of it (the terms) is answered.
+    ref.listen(promptHeldProvider(DashPrompt.access), (_, held) {
+      if (!held) _afterUnlock();
+    });
     Future.microtask(() async {
       await refresh();
       _afterUnlock();
@@ -236,6 +241,12 @@ class AccessNotifier extends Notifier<AccessView> {
       if (required.every(state.has) || open.isEmpty) then?.call();
       return;
     }
+    // A prompt ahead of this one is up (the terms, READY or parked): this
+    // one would not be seen, so it is not put up, nor logged as asked.
+    if (ref.read(promptHeldProvider(DashPrompt.access))) {
+      logEvent('access', 'held', {'title': title, 'scope': who});
+      return;
+    }
     // The notification-access page used to open by itself at the first
     // projection launch; this prompt is that question now.
     if (open.contains(Access.music)) {
@@ -277,6 +288,8 @@ class AccessNotifier extends Notifier<AccessView> {
     if (v.locked || state.request != null || state.granted.isEmpty) return;
     if (v.vehicleState != VehicleState.parked && v.vehicleState != VehicleState.charging) return;
     if (ref.read(ridingLockoutProvider) || !ref.read(ownScreenVisibleProvider)) return;
+    // Waits for the terms; asked when they are answered (see build).
+    if (ref.read(promptHeldProvider(DashPrompt.access))) return;
     if (!PrefsService.getBool(PrefsKeys.accessWelcomed, false)) {
       PrefsService.setBool(PrefsKeys.accessWelcomed, true);
       _homeAsked = true;

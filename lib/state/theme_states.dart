@@ -241,11 +241,12 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   }
 }
 
-/// The "taken off" dialog may be up now: our home screen, unlocked, proven
-/// stopped and nothing else asking. A ride hides it until the next stop.
+/// The "taken off" dialog would be up now: our home screen, unlocked,
+/// proven stopped and calm. A ride hides it until the next stop. It shows
+/// on its turn (`promptTurnProvider`).
 final themeWithdrawnCardProvider = Provider<({String name, String message})?>((ref) {
   final notice = ref.watch(themeWithdrawalProvider);
-  if (notice == null || !ref.watch(homeQuietProvider)) return null;
+  if (notice == null || !ref.watch(homeCalmProvider)) return null;
   return (
     name: notice.name,
     message: notice.message.isEmpty ? "It's being fixed. Your dashboard is back on Classic." : notice.message,
