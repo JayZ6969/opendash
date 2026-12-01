@@ -206,6 +206,14 @@ abstract class PlatformService {
   /// once; null when none did.
   Future<String?> uiHangTake();
 
+  /// Ends OpenDash's process so it starts again with fresh memory; Android
+  /// brings the home app back. Only `MemoryGuard` decides when.
+  Future<bool> restartSelf(int rssMb);
+
+  /// The memory (MiB) the last process had when it restarted itself, once;
+  /// null when it did not.
+  Future<int?> memoryRestartTake();
+
   // ---- updates the companion phone app sends (`companion/` in the external files dir) ----
 
   /// Writes OpenDash's answer for the companion app (`companion/accepts.json`).

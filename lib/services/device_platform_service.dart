@@ -315,6 +315,12 @@ class DevicePlatformService implements PlatformService {
   Future<String?> uiHangTake() => _invoke<String>('uiHangTake');
 
   @override
+  Future<bool> restartSelf(int rssMb) async => await _invoke<bool>('restartSelf', rssMb) ?? false;
+
+  @override
+  Future<int?> memoryRestartTake() => _invoke<int>('memoryRestartTake');
+
+  @override
   Future<void> companionPublish(String json) =>
       _invoke<bool>('companionPublish', json);
 
