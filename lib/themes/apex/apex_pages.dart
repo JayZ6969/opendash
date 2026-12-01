@@ -92,7 +92,7 @@ class _BatteryPage extends StatelessWidget {
                   Text(r.value == null ? '—' : '${r.value}',
                       key: const ValueKey('apex-range'), style: ApexType.style(56, levelColor(r.level, p, r.approx || r.seen ? p.ash : p.bone))),
                   const SizedBox(width: 8),
-                  Text('${r.unit} ${r.limp ? 'LIMP' : 'RANGE'}', maxLines: 1, style: ApexType.style(26, levelColor(r.level, p, p.ash), spacing: 2)),
+                  Text('${r.unit} ${r.word}', maxLines: 1, style: ApexType.style(26, levelColor(r.level, p, p.ash), spacing: 2)),
                 ],
               ))),
         ],
@@ -304,7 +304,7 @@ class _ChargePage extends StatelessWidget {
               Expanded(
                 child: kit.range((context, r) => ApexReadout(
                       key: const ValueKey('apex-charge-range'),
-                      label: 'RANGE',
+                      label: r.peek ? r.word : 'RANGE',
                       value: r.value == null ? '—' : '${r.value}',
                       unit: r.unit,
                       size: 64,

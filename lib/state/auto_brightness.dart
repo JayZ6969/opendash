@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
@@ -31,8 +33,8 @@ final autoBrightnessProvider =
     NotifierProvider<AutoBrightness, AutoBrightnessState>(AutoBrightness.new);
 
 /// Auto brightness. A light sensor that has proven itself on this scooter
-/// (`VehicleData.ambientReading`) sets the level; otherwise the time of day
-/// does: the rider's day level by day and their night level at night,
+/// (`VehicleData.ambientReading`, acted on by no scooter for now) sets the
+/// level; otherwise the time of day does: the rider's day level by day and their night level at night,
 /// eased between them across the hour around sunrise and the hour before
 /// sunset. (It used to ease across sunset: six minutes after it, auto was
 /// once still at 42 and the rider put it on Low.)
@@ -55,12 +57,30 @@ class AutoBrightness extends Notifier<AutoBrightnessState> {
   /// Taps on the button since the boost began; the fourth returns to auto.
   int _boostTaps = 0;
 
+  static const unlockResend = Duration(seconds: 3);
+  Timer? _unlockResend;
+
   @override
   AutoBrightnessState build() {
     ref.listen(vehicleProvider.select((v) => (v.time, v.ambientReading)), (_, _) => apply());
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
-      if (locked) endBoost('lock');
+      if (locked) {
+        endBoost('lock');
+      } else {
+        // At each unlock the scooter puts the screen back at the level
+        // saved in the rider's profile, and says nothing when that level
+        // has not changed since the last unlock: 91 stayed on the screen
+        // through a night ride while auto brightness thought it was at 19
+        // (owner, 2026-12-01). The level is sent again, same or not, and
+        // once more after [unlockResend], in case the replay lands after it.
+        apply(resend: true);
+        _unlockResend?.cancel();
+        _unlockResend = Timer(unlockResend, () {
+          if (ref.mounted && !ref.read(vehicleProvider).locked) apply(resend: true);
+        });
+      }
     });
+    ref.onDispose(() => _unlockResend?.cancel());
     ref.listen(ridingSettingsProvider.select((r) => r.isOn(RidingFeature.autoBrightness)), (_, on) {
       if (on) {
         apply();
@@ -107,11 +127,12 @@ class AutoBrightness extends Notifier<AutoBrightnessState> {
   }
 
   /// Puts the screen at the level auto brightness wants: the boost while
-  /// one is held, otherwise [target]. Nothing with auto off.
-  void apply() {
+  /// one is held, otherwise [target]. Nothing with auto off. [resend] sends
+  /// it even when it is the level already set.
+  void apply({bool resend = false}) {
     if (!_on) return;
     final level = state.boost ?? target();
-    if (level == null || level == ref.read(brightnessProvider)) return;
+    if (level == null || (!resend && level == ref.read(brightnessProvider))) return;
     ref.read(brightnessProvider.notifier).set(level, persist: false);
   }
 

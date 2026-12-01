@@ -11,6 +11,9 @@ import 'package:opendash/state/auto_brightness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // The sensor path, kept for a scooter with a real sensor.
+  setUp(() => VehicleData.actOnAmbient = true);
+  tearDown(() => VehicleData.actOnAmbient = false);
 
   test('autoScreenBrightness maps ambient onto a 30-100 screen range', () {
     expect(autoScreenBrightness(0), 30);

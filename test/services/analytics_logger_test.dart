@@ -90,7 +90,26 @@ void main() {
     expect(l.currentFilePath, isNull);
     expect(() => l.log('x', 'y', {'obj': Object(), 'nested': {'deep': [1, 2, 3]}}), returnsNormally);
     expect(await l.flush(), 0);
-    expect(l.recentDump().single['evt'], 'y');
+    expect(l.recentDump().map((e) => '${e['cat']}.${e['evt']}'), ['log.file_lost', 'x.y']);
+    await l.dispose();
+  });
+
+  test('a directory that could not be opened is tried again, with what came since', () async {
+    final l = AnalyticsLogger(retryAfter: const Duration(milliseconds: 50));
+    final blocker = File('${tmp.path}${Platform.pathSeparator}later');
+    await blocker.writeAsString('x');
+    l.log('before', 'open');
+    await l.init(directory: Directory(blocker.path));
+    expect(l.currentFilePath, isNull);
+    l.log('while', 'lost');
+    await blocker.delete();
+    await Directory(blocker.path).create();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(l.currentFilePath, isNotNull);
+    await l.dispose();
+    final rows = lines(File(l.currentFilePath!)).map((r) => '${r['cat']}.${r['evt']}').toList();
+    expect(rows, ['before.open', 'log.file_lost', 'while.lost', 'log.reopened'],
+        reason: 'nothing had reached the file: all of it is written once it opens');
   });
 
   test('recentDump keeps the last 500 in order, with monotonic mono', () {

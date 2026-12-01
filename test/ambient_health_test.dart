@@ -229,6 +229,10 @@ void main() {
   });
 
   group('on the bridge', () {
+    // The sensor path, kept for a scooter with a real sensor.
+    setUp(() => VehicleData.actOnAmbient = true);
+    tearDown(() => VehicleData.actOnAmbient = false);
+
     test('an unproven sensor gives no reading: brightness goes by the time of day, health logged', () {
       final b = _Bridge();
       b.container.read(autoBrightnessProvider);

@@ -125,7 +125,7 @@ class BatteryView {
 }
 
 class RangeView {
-  const RangeView({required this.value, required this.unit, required this.approx, required this.limp, this.seen = false});
+  const RangeView({required this.value, required this.unit, required this.approx, required this.limp, this.seen = false, this.peek = false});
   final int? value;
   final String unit;
   final bool approx;
@@ -134,6 +134,14 @@ class RangeView {
   /// [value] is the last one seen, not a reading: draw it dimmed.
   final bool seen;
 
+  /// [value] is the scooter's own estimate, for a few seconds after a tap
+  /// on the range, in place of the range learned from past rides. Core
+  /// owns the tap; a theme draws [word] where it says "range".
+  final bool peek;
+
+  /// What the figure is, in capitals: the theme's caption word.
+  String get word => limp ? 'LIMP' : peek ? 'BY SCOOTER' : 'RANGE';
+
   /// Limp range is critical wherever it is drawn: the scooter's limp mode
   /// is a critical alert ("Pull over when safe"), and the dash and the lock
   /// screen said it in two colours.
@@ -141,9 +149,15 @@ class RangeView {
 
   @override
   bool operator ==(Object other) =>
-      other is RangeView && other.value == value && other.unit == unit && other.approx == approx && other.limp == limp && other.seen == seen;
+      other is RangeView &&
+      other.value == value &&
+      other.unit == unit &&
+      other.approx == approx &&
+      other.limp == limp &&
+      other.seen == seen &&
+      other.peek == peek;
   @override
-  int get hashCode => Object.hash(value, unit, approx, limp, seen);
+  int get hashCode => Object.hash(value, unit, approx, limp, seen, peek);
 }
 
 class RideView {

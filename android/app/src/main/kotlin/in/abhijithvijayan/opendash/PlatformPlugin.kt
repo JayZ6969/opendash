@@ -355,13 +355,24 @@ class PlatformPlugin private constructor(
     // Per-app external storage needs no permission on API 29 and is what
     // `adb pull` can reach without root. Internal storage is the fallback
     // when the external volume is missing; the log then says so.
-    override fun externalFilesDir(): String? {
+    // getExternalFilesDir creates the directory through the storage
+    // service and can wait on it (265 ms after a boot; a Gen 3 that had
+    // just installed an update never reached its first frame, 2026-12-01),
+    // so it runs on its own thread and this read waits only briefly: null
+    // means not yet, and the logger asks again later.
+    private val externalDir = java.util.concurrent.FutureTask {
         val external = try {
             activity.getExternalFilesDir(null)
         } catch (_: Exception) {
             null
         }
-        return (external ?: activity.filesDir)?.absolutePath
+        (external ?: activity.filesDir)?.absolutePath
+    }.also { Thread(it, "opendash-external-dir").apply { isDaemon = true }.start() }
+
+    override fun externalFilesDir(): String? = try {
+        externalDir.get(400, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (_: Exception) {
+        null
     }
 
     // The reads Dart also calls directly (pigeons/platform_reads.dart). They

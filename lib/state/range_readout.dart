@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/battery_health.dart';
 import '../providers/mock_provider.dart';
 import 'battery_health_state.dart';
 import 'riding_settings.dart';
+import '../services/analytics_logger.dart';
 
 enum RangeKind { stock, trueRange, limp }
 
@@ -72,3 +75,36 @@ final rangeReadoutProvider = Provider<RangeReadout>((ref) {
     trueRange: ref.watch(trueRangeProvider),
   );
 });
+
+final rangePeekProvider = NotifierProvider<RangePeek, bool>(RangePeek.new);
+
+/// A tap on the range, on any theme: while the learned range is shown, the
+/// scooter's own estimate takes its place, at its size, for [showFor].
+class RangePeek extends Notifier<bool> {
+  static const showFor = Duration(seconds: 4);
+  Timer? _timer;
+
+  @override
+  bool build() {
+    ref.onDispose(() => _timer?.cancel());
+    // A peek ends when the learned figure is no longer the one shown.
+    ref.listen(rangeReadoutProvider.select((r) => r.kind), (_, kind) {
+      if (kind != RangeKind.trueRange) _end();
+    });
+    return false;
+  }
+
+  void tap() {
+    if (ref.read(rangeReadoutProvider).kind != RangeKind.trueRange) return;
+    uiTap('range-peek');
+    _timer?.cancel();
+    _timer = Timer(showFor, _end);
+    state = true;
+  }
+
+  void _end() {
+    _timer?.cancel();
+    _timer = null;
+    if (ref.mounted) state = false;
+  }
+}

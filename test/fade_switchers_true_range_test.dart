@@ -140,22 +140,28 @@ void main() {
       expect(tester.widget<Text>(find.descendant(of: k('range-value'), matching: find.byType(Text))).data, '$shown');
       expect(tester.widget<Text>(find.descendant(of: k('range-value'), matching: find.byType(Text))).style!.color, DashColors.ash);
 
+      final before = tester.getRect(k('range'));
+      final valueSize = tester.widget<Text>(find.descendant(of: k('range-value'), matching: find.byType(Text))).style!.fontSize;
       await tester.tap(k('range'));
       await settle(tester);
-      expect(tester.widget<Text>(k('range-peek')).data, 'Scooter estimates ${tr.stockRangeKm} km');
-      expect(find.text('Learned from ${tr.ridesUsed} rides'), findsOneWidget);
-      // In the figure's place: under the caption it ran into the page dots
-      // (owner, 2026-12-01).
-      final box = tester.getRect(k('range'));
-      final dots = tester.getRect(find.byType(PageDots));
-      for (final t in [k('range-peek'), find.text('Learned from ${tr.ridesUsed} rides')]) {
-        final r = tester.getRect(t);
-        expect(box.expandToInclude(r), box, reason: '$r inside $box');
-        expect(r.overlaps(dots), isFalse, reason: '$r clear of the dots $dots');
-      }
+      await tester.pump(const Duration(milliseconds: 700));
+      // The scooter's figure in the learned one's place, at its size and
+      // full strength; the caption says whose it is. Shrunk into the
+      // figure's box it was unreadable, and under the caption it ran into
+      // the page dots (owner, 2026-12-01).
+      expect(tester.widget<Text>(k('range-peek')).data, 'by scooter');
+      expect(k('range-caption'), findsNothing);
+      final peeked = tester.widget<Text>(find.descendant(of: k('range-value'), matching: find.byType(Text)));
+      expect(peeked.data, '${tr.stockRangeKm}');
+      expect(peeked.style!.fontSize, valueSize);
+      expect(peeked.style!.color, DashColors.bone);
+      final after = tester.getRect(k('range'));
+      expect((after.top, after.bottom, after.center.dx), (before.top, before.bottom, before.center.dx), reason: 'nothing moves');
+      expect(tester.getRect(k('range-peek')).overlaps(tester.getRect(find.byType(PageDots))), isFalse);
       await tester.pump(const Duration(seconds: 4));
       await settle(tester);
       expect(k('range-peek'), findsNothing, reason: 'the peek goes by itself');
+      expect(find.text('range'), findsOneWidget);
 
       container.read(batteryHealthProvider.notifier).seedSegments([for (var i = 0; i < 8; i++) slow(i)]);
       await settle(tester);
@@ -293,6 +299,12 @@ void main() {
       expect(find.text('Day brightness'), findsOneWidget);
       expect(find.text('Night brightness'), findsOneWidget);
 
+      container.read(vehicleProvider.notifier).setAmbientUsable(true);
+      await settle(tester);
+      expect(find.text('Day brightness'), findsOneWidget, reason: 'no light reading is acted on for now');
+      VehicleData.actOnAmbient = true;
+      addTearDown(() => VehicleData.actOnAmbient = false);
+      container.read(vehicleProvider.notifier).setAmbientUsable(false);
       container.read(vehicleProvider.notifier).setAmbientUsable(true);
       await settle(tester);
       expect(find.text('Day brightness'), findsNothing, reason: 'a working light sensor sets the level instead');

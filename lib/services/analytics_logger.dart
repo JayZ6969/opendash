@@ -30,6 +30,7 @@ class AnalyticsLogger {
     this.generations = defaultGenerations,
     this.flushAt = 32,
     this.flushInterval = const Duration(seconds: 1),
+    this.retryAfter = const Duration(minutes: 1),
   });
 
   static AnalyticsLogger instance = AnalyticsLogger();
@@ -76,28 +77,100 @@ class AnalyticsLogger {
 
   int get monoMicros => monoOverride?.call() ?? _mono.elapsedMicroseconds;
 
+  /// A file operation that has not finished in this long is taken as
+  /// stuck: the external storage once stopped answering on a Gen 3, and
+  /// every write after it queued behind the one that never finished, for
+  /// ten hours (2026-12-01). The update installed that evening waited on the
+  /// same storage before its first frame, until the rider restarted.
+  static const openTimeout = Duration(seconds: 2);
+  static const writeTimeout = Duration(seconds: 5);
+
+  /// After a stuck open or write, the file is tried again this often; the
+  /// events in between stay in memory and the ones still in [ringSize]
+  /// are written when it opens.
+  final Duration retryAfter;
+
+  Directory? Function()? _lookup;
+  Directory? _base;
+  Timer? _retry;
+
+  /// When the file was last given up on (monotonic); null while it is open
+  /// or was never tried.
+  int? _lostAtMicros;
+
+  /// Events from this moment on are not in the file yet: the moment a file
+  /// that was being written was given up on. Null carries the whole ring.
+  int? _carryFrom;
+
   /// Opens `<directory>/analytics/opendash.jsonl`. Without [directory] the
   /// logger stays memory-only (Chrome, tests), which is not an error.
-  Future<void> init({bool enabled = true, Directory? directory}) async {
+  /// [lookup] finds the directory again for a later try, when it was not
+  /// known yet or the storage did not answer.
+  Future<void> init({bool enabled = true, Directory? directory, Directory? Function()? lookup}) async {
     _enabled = enabled;
     _timer?.cancel();
-    if (directory == null) return;
+    _retry?.cancel();
+    _lookup = lookup;
+    _base = directory;
+    if (directory == null) {
+      if (lookup != null) _lost('no_dir');
+      return;
+    }
+    await _open(directory);
+  }
+
+  Future<void> _open(Directory directory) async {
     try {
-      final dir = Directory('${directory.path}${Platform.pathSeparator}$subdir');
-      await dir.create(recursive: true);
-      final file = File('${dir.path}${Platform.pathSeparator}$fileName');
-      _bytes = await file.exists() ? await file.length() : 0;
+      final opened = await () async {
+        final dir = Directory('${directory.path}${Platform.pathSeparator}$subdir');
+        await dir.create(recursive: true);
+        final file = File('${dir.path}${Platform.pathSeparator}$fileName');
+        return (dir, file, await file.exists() ? await file.length() : 0);
+      }()
+          .timeout(openTimeout);
+      final (dir, file, bytes) = opened;
+      _bytes = bytes;
       _dir = dir;
       _file = file;
       // Whatever was logged before the file opened (boot marks, early
-      // bridge events) is still in the ring buffer; carry it over.
-      _pending.addAll(_recent.map(jsonEncode));
+      // bridge events) is still in the ring buffer; carry it over. After a
+      // stall, only what came since: the rest is in the file.
+      final from = _carryFrom;
+      _pending.addAll([
+        for (final e in _recent)
+          if (from == null || (e['mono'] as int? ?? 0) >= from) jsonEncode(e),
+      ]);
+      _carryFrom = null;
+      _timer?.cancel();
       _timer = Timer.periodic(flushInterval, (_) => flush());
+      final lost = _lostAtMicros;
+      if (lost != null) {
+        _lostAtMicros = null;
+        log('log', 'reopened', {'after_s': (monoMicros - lost) ~/ 1000000});
+      }
     } catch (e) {
       debugPrint('[analytics] cannot open log file: $e');
       _dir = null;
       _file = null;
+      _lost(e is TimeoutException ? 'open_timeout' : 'open_failed');
     }
+  }
+
+  /// Stops writing to the file and tries it again after [retryAfter].
+  void _lost(String reason) {
+    if (_file != null) _carryFrom ??= monoMicros;
+    _file = null;
+    _lostAtMicros ??= monoMicros;
+    log('log', 'file_lost', {'reason': reason});
+    _retry?.cancel();
+    _retry = Timer(retryAfter, () {
+      final dir = _lookup?.call() ?? _base;
+      if (dir == null) {
+        _lost('no_dir');
+      } else {
+        _open(dir);
+      }
+    });
   }
 
   /// The settings switch. Straddles the flip with a `log.disabled` /
@@ -163,12 +236,14 @@ class AnalyticsLogger {
     if (file == null) return;
     try {
       final text = '${lines.join('\n')}\n';
-      await file.writeAsString(text, mode: FileMode.append, flush: true);
+      await file.writeAsString(text, mode: FileMode.append, flush: true).timeout(writeTimeout);
       _bytes += utf8.encode(text).length;
       if (_bytes > maxFileBytes) {
         await _rotate();
         log('log', 'rotated', {'generation': _rotations, 'reason': 'size'});
       }
+    } on TimeoutException {
+      if (identical(file, _file)) _lost('write_timeout');
     } catch (e) {
       debugPrint('[analytics] write failed: $e');
     }
@@ -211,6 +286,8 @@ class AnalyticsLogger {
   Future<void> dispose() async {
     _timer?.cancel();
     _timer = null;
+    _retry?.cancel();
+    _retry = null;
     await flush();
     await _io;
   }
@@ -233,6 +310,12 @@ class AnalyticsLogger {
     _enabled = true;
     _timer?.cancel();
     _timer = null;
+    _retry?.cancel();
+    _retry = null;
+    _lookup = null;
+    _base = null;
+    _lostAtMicros = null;
+    _carryFrom = null;
     _file = null;
     _dir = null;
     _bytes = 0;

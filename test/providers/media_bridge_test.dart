@@ -432,6 +432,9 @@ void main() {
     });
 
     test('auto brightness steps do not persist; a preset does', () {
+      // The sensor path, kept for a scooter with a real sensor.
+      VehicleData.actOnAmbient = true;
+      addTearDown(() => VehicleData.actOnAmbient = false);
       final spy = _BrightnessSpy();
       final c = ProviderContainer(overrides: [vehicleProvider.overrideWith(() => spy)]);
       addTearDown(c.dispose);
