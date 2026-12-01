@@ -101,20 +101,24 @@ class MotionCluster extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: kit.look(
-            (context, p, accent) => kit.hero(
-              (context, h) => kit.power(
-                (context, pw) => ArtLayer(
-                  create: create,
-                  input: ArtInput(
-                    palette: p,
-                    // NORMAL wears the theme's own colour, as the
-                    // layouts did; every other state its accent.
-                    accent: accent == p.normal ? (p.brand ?? accent) : accent,
-                    speed: h.kind == HeroKind.speed ? clampD((int.tryParse(h.text) ?? 0) / 120, 0, 1) : 0,
-                    power: clampD(pw.fraction.abs(), 0, 1),
-                    regen: pw.regen,
-                    kind: h.kind,
+          child: kit.entrance(
+            (context, t) => kit.look(
+              (context, p, accent) => kit.hero(
+                (context, h) => kit.power(
+                  (context, pw) => ArtLayer(
+                    create: create,
+                    input: ArtInput(
+                      palette: p,
+                      // NORMAL wears the theme's own colour, as the
+                      // layouts did; every other state its accent.
+                      accent: accent == p.normal ? (p.brand ?? accent) : accent,
+                      speed: h.dial,
+                      power: clampD(pw.fraction.abs(), 0, 1),
+                      regen: pw.regen,
+                      kind: h.kind,
+                      riding: h.dial > 0,
+                      entrance: t,
+                    ),
                   ),
                 ),
               ),

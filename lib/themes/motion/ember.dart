@@ -8,9 +8,9 @@ import 'motion_theme.dart';
 import 'palettes.dart';
 
 /// Ember: a capsule of light over a sunset road. Ticks around its edge
-/// light with the speed, the road's lines run toward the horizon faster as
-/// you ride, and the hills drift by. A mode change washes the sky in the new
-/// colour from the horizon up.
+/// light with the speed; at a stop the road's lines run toward the horizon
+/// and the hills drift by, slowed to a crawl on the move. A mode change
+/// washes the sky in the new colour from the horizon up.
 class EmberTheme extends MotionTheme {
   const EmberTheme();
 
@@ -47,6 +47,9 @@ class EmberArt extends MotionArt {
   static const _w = 940.0, _h = 248.0;
   static const _ticks = 180;
 
+  @override
+  bool get ambient => true;
+
   Path _capsule(Offset c, double w, double h) =>
       Path()..addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: w, height: h), Radius.circular(h / 2)));
 
@@ -78,8 +81,8 @@ class EmberArt extends MotionArt {
   void paint(Canvas c, ArtInput a, double dt) {
     final p = a.palette, n = speed, ctr = MotionLayout.center + const Offset(0, 40);
     final dir = a.reverse ? -1.0 : 1.0;
-    _road += dt * (.2 + n * 3.2) * dir;
-    _hills += dt * (.01 + n * .12) * dir;
+    _road += dt * (.2 + n * 3.2) * ambientRate * dir;
+    _hills += dt * (.01 + n * .12) * ambientRate * dir;
     final shape = _capsule(ctr, _w, _h);
     final horizon = ctr.dy + 40;
     final top = ctr.dy - _h / 2, bottom = ctr.dy + _h / 2;
@@ -87,8 +90,8 @@ class EmberArt extends MotionArt {
     c.save();
     c.clipPath(shape);
     // The sky: the colour rising from the horizon, a new mode washing up.
-    final wash = change < 1.4 ? easeOut(change / 1.4) : 1.0;
-    final skyA = (a.light ? .16 : .26) + .1 * (a.regen ? 0 : power);
+    final wash = change < changeSpan ? easeOut(changeT) : 1.0;
+    final skyA = ((a.light ? .16 : .26) + .1 * (a.regen ? 0 : power)) * easeOut(a.entrance);
     c.drawRect(Rect.fromLTRB(0, top, 1280, horizon), Paint()..shader = linearV(top, horizon, [withA(previous, 0), withA(previous, skyA)]));
     if (wash < 1) {
       final y = horizon - (horizon - top) * wash;
@@ -119,7 +122,7 @@ class EmberArt extends MotionArt {
       ..color = withA(tint, .45);
     c.drawLine(vp, Offset(ctr.dx - 300, bottom), edgeP);
     c.drawLine(vp, Offset(ctr.dx + 300, bottom), edgeP);
-    final dash = Paint()..color = withA(p.isLight ? p.bone : const Color(0xFFFFFFFF), .5);
+    final dash = Paint()..color = withA(p.isLight ? p.bone : const Color(0xFFFFFFFF), lerpD(.5, .3, calm));
     for (var i = 0; i < 6; i++) {
       final z = ((i + _road) % 6) / 6;
       final z2 = math.min(1.0, z + .07);
@@ -130,7 +133,8 @@ class EmberArt extends MotionArt {
     c.restore();
 
     // The rim and its ticks: lit with the speed, clockwise from the left.
-    final bk = easeOut(booting(1.6));
+    // The entrance: the ticks draw round the rim.
+    final bk = easeOut(a.entrance);
     c.drawPath(
       shape,
       Paint()
