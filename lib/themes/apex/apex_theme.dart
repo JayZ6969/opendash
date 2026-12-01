@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
+import 'apex_preview.dart';
 import 'apex_charging.dart';
 import 'apex_lock.dart';
 import 'apex_pages.dart';
@@ -156,6 +157,9 @@ class ApexTheme extends DashSkin {
 
   @override
   Widget buildLockFace(LockKit kit) => ApexLockFace(kit);
+
+  @override
+  CustomPainter preview(DashPalette p) => ApexPreview(p);
 }
 
 /// Positions on the 1280x768 canvas, under core's 72 px status strip.

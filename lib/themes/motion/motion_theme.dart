@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
+import 'motion_preview.dart';
 import 'motion_art.dart';
 
 abstract class MotionTheme extends DashSkin {
@@ -49,6 +50,12 @@ abstract class MotionTheme extends DashSkin {
 
   @override
   Widget buildCluster(ClusterKit kit) => MotionCluster(kit, createArt);
+
+  /// The art's own miniature on the shared layout.
+  MotionArtPreview get artPreview;
+
+  @override
+  CustomPainter preview(DashPalette p) => MotionPreview(p, artPreview);
 }
 
 /// Positions on the 1280x768 canvas, under core's 72 px status strip and the

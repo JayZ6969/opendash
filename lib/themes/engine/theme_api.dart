@@ -58,6 +58,13 @@ abstract class DashSkin {
   /// (Classic's). Never a name: the view carries none.
   Widget? buildLockFace(LockKit kit) => null;
 
+  /// A small true picture of this theme in [p], for its card in Settings →
+  /// Display and the offer card: drawn at any size in the proportions of a
+  /// 190x114 card (scale the canvas by `size.width / 190`), on the
+  /// palette's ink, which the card already paints. Null draws core's
+  /// generic dial.
+  CustomPainter? preview(DashPalette p) => null;
+
   PaletteSpec? palette(String id) {
     for (final p in palettes) {
       if (p.id == id) return p;

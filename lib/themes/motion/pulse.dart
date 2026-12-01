@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
 import 'motion_art.dart';
+import 'motion_preview.dart';
 import 'motion_theme.dart';
 import 'palettes.dart';
 
@@ -16,6 +17,10 @@ class PulseTheme extends MotionTheme {
 
   @override
   String get id => 'pulse';
+  @override
+  @override
+  MotionArtPreview get artPreview => MotionArtPreview.pulse;
+
   @override
   String get name => 'Pulse';
 

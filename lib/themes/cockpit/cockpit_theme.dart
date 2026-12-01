@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
+import 'cockpit_preview.dart';
 import 'cockpit_charging.dart';
 import 'cockpit_gauges.dart';
 import 'cockpit_lock.dart';
@@ -119,6 +120,9 @@ class CockpitTheme extends DashSkin {
 
   @override
   Widget? buildLockFace(LockKit kit) => CockpitLockFace(kit);
+
+  @override
+  CustomPainter preview(DashPalette p) => CockpitPreview(p);
 }
 
 /// Where things sit on the 1280 x 768 canvas. The chevrons are painted
