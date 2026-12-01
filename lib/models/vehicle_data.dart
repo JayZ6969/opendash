@@ -778,6 +778,7 @@ class VehicleData {
     this.regenPowerLimitW = 0,
     this.dischargePowerLimitW = 0,
     this.peaks = const ScooterPeaks(),
+    this.rpmPerKmh = 0,
     this.customRide = const CustomRideMode(),
     this.customRideActive = false,
     this.rangeEcoCan = 0,
@@ -1170,6 +1171,11 @@ class VehicleData {
   final int dischargePowerLimitW;
   final ScooterPeaks peaks;
 
+  /// [rpm] units per km/h on this scooter, learned from its own rides
+  /// (`RpmRatioLearner`, kept across starts by `VehicleNotifier`); 0 until
+  /// it has been.
+  final double rpmPerKmh;
+
   /// The rider's own ride mode, and whether the scooter is in it now
   /// (MoveOS 5; never sent by 4.6.14).
   final CustomRideMode customRide;
@@ -1262,14 +1268,31 @@ class VehicleData {
 
   /// Over a day of Gen 1 rides (11,667 heartbeats, 0-117 km/h) the motor rpm
   /// followed the speed at 0.31 raw per km/h; the widest gap was 2.13 raw
-  /// (5 at 23 km/h) and at 0 km/h it never read above 1. Further apart than
-  /// the tolerance, one of the two is wrong and the speed proves nothing.
-  // TODO(speed-rpm): one scooter's ratio (survey.ratio measured 0.30 on a Gen 1). On another motor or wheel a
-  // correct speed would be called untrusted. Learn it per scooter; design first, it gates commands.
-  static const rpmPerKmh = 0.31 * rpmStoredPerRaw;
+  /// (5 at 23 km/h) and at 0 km/h it never read above 1. Another motor or
+  /// wheel turns at another ratio (a Gen 3 log measured 36.24 raw before
+  /// its profile), so the ratio is learned per scooter ([rpmPerKmh]).
+  ///
+  /// A 0 km/h with the motor past [rpmSpeedTolerance] is untrusted at any
+  /// ratio, learned or not: `provenStopped` rests on it, and a ratio learned
+  /// wrong must not let a turning motor pass for a stop. Until the ratio is
+  /// learned the only other check is an rpm of 0 at [rpmStillAtKmh] or
+  /// more. Once learned, the two may be apart by [rpmToleranceKmh] worth of
+  /// rpm plus [rpmToleranceShare] of the expected rpm, and never less than
+  /// [rpmMinTolerance] (one unit of rounding on a small ratio).
   static const rpmSpeedTolerance = 3.0 * rpmStoredPerRaw;
-  bool get speedRpmMismatch =>
-      (rpm.abs() - speed * rpmPerKmh).abs() > rpmSpeedTolerance;
+  static const rpmStillAtKmh = 20;
+  static const rpmToleranceKmh = 10.0;
+  static const rpmToleranceShare = 0.1;
+  static const rpmMinTolerance = 2.0 * rpmStoredPerRaw;
+  bool get speedRpmMismatch {
+    final turning = rpm.abs();
+    if (speed == 0 && turning > rpmSpeedTolerance) return true;
+    if (rpmPerKmh <= 0) return rpmSeen && turning == 0 && speed >= rpmStillAtKmh;
+    final expected = speed * rpmPerKmh;
+    final base = rpmPerKmh * rpmToleranceKmh;
+    final tolerance = (base > rpmMinTolerance ? base : rpmMinTolerance) + expected * rpmToleranceShare;
+    return (turning - expected).abs() > tolerance;
+  }
 
   /// Why [speed] can't be relied on (the `safety.untrusted_cancel` reason),
   /// or null when it can. A frozen 0 looks exactly like a parked scooter,
@@ -1825,6 +1848,7 @@ class VehicleData {
     int? regenPowerLimitW,
     int? dischargePowerLimitW,
     ScooterPeaks? peaks,
+    double? rpmPerKmh,
     CustomRideMode? customRide,
     bool? customRideActive,
     int? rangeEcoCan,
@@ -2025,6 +2049,7 @@ class VehicleData {
       regenPowerLimitW: regenPowerLimitW ?? this.regenPowerLimitW,
       dischargePowerLimitW: dischargePowerLimitW ?? this.dischargePowerLimitW,
       peaks: peaks ?? this.peaks,
+      rpmPerKmh: rpmPerKmh ?? this.rpmPerKmh,
       customRide: customRide ?? this.customRide,
       customRideActive: customRideActive ?? this.customRideActive,
       rangeEcoCan: rangeEcoCan ?? this.rangeEcoCan,
@@ -2165,6 +2190,7 @@ class VehicleData {
     regenPowerLimitW,
     dischargePowerLimitW,
     peaks,
+    rpmPerKmh,
     rangeEcoCan,
     regenAvailability,
     regenAvailabilityKnown,

@@ -27,6 +27,13 @@ import 'package:opendash/state/toast_state.dart';
 class _Vehicle extends VehicleNotifier {
   void debugUntrusted() =>
       state = state.copyWith(hhmisBacked: true, hhmisConnected: false);
+  /// Live and connected, but the speed reads 0 under a turning motor.
+  void debugSpeedUntrusted() => state = state.copyWith(
+    hhmisBacked: true,
+    hhmisConnected: true,
+    speed: 0,
+    rpm: 400,
+  );
   void debugVolume(int level) => state = state.copyWith(volume: level);
   void debugCall() => state = state.copyWith(callIncoming: true);
 
@@ -371,6 +378,8 @@ void main() {
       island((async, c, b, platform, v) {
         ride(v, 40);
         open(async, c, auto);
+        v.setTurnLeft(true);
+        v.setHighBeam(true);
         v.debugUntrusted();
         async.flushMicrotasks();
         expect(c.read(vehicleProvider).speedTrusted, isFalse);
@@ -379,6 +388,43 @@ void main() {
         expect(m['soc'], isNull);
         expect(m['note'], 'Data not live');
         expect(m['left'], isFalse);
+        expect(m['highBeam'], isFalse);
+      });
+    });
+
+    // A rider's island (2026-11-30) said "Data not live" at 10 km/h and drew
+    // no indicators: the speed failed one scooter's rpm check, not the data.
+    test('a speed the rpm does not back is dashes, but the data is live: tell-tales show, no notice', () {
+      island((async, c, b, platform, v) {
+        ride(v, 40);
+        open(async, c, auto);
+        b.confirm();
+        v.setTurnLeft(true);
+        v.setHighBeam(true);
+        v.setTrunkOpen(true);
+        v.debugSpeedUntrusted();
+        async.flushMicrotasks();
+        final data = c.read(vehicleProvider);
+        expect(data.speedUntrustedReason, 'speed_rpm_mismatch');
+        expect(DashIsland.dataLive(data), isTrue);
+        var m = b.sets.last;
+        expect(m['speed'], '––');
+        expect(m['unit'], '');
+        expect(m['note'], isNot('Data not live'));
+        expect(m['left'], isTrue);
+        expect(m['right'], isFalse);
+        expect(m['highBeam'], isTrue);
+        expect(m['moving'], isTrue, reason: 'the lock-out still counts an unproven speed as moving');
+        expect(m['trunk'], isFalse);
+        v.toggleHazard();
+        async.flushMicrotasks();
+        m = b.sets.last;
+        expect(m['left'], isTrue);
+        expect(m['right'], isTrue);
+        b.emit('tap', {'id': 'row'});
+        async.flushMicrotasks();
+        expect(platform.broughtToFront, 0, reason: 'the data is live: the row opens the panel');
+        expect(b.sets.last['state'], 'expanded');
       });
     });
 

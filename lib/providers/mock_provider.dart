@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/rpm_ratio.dart';
 import '../models/scooter_model.dart';
 import '../models/vehicle_data.dart';
 import '../models/connection_health.dart';
@@ -48,10 +49,35 @@ class VehicleNotifier extends Notifier<VehicleData> {
     PrefsService.getString(PrefsKeys.scooterPeaks, ''),
   );
 
-  /// Every state passes through here, so the peaks cannot be dropped by a
-  /// state that was built from scratch.
+  RpmRatioLearner? _ratio;
+
+  /// How fast this scooter's motor turns per km/h, learned from its own
+  /// rides (`VehicleData.speedRpmMismatch`) and saved when adopted.
+  RpmRatioLearner get rpmRatio => _ratio ??= RpmRatioLearner(
+    adopted: RpmRatio.decode(PrefsService.getString(PrefsKeys.rpmPerKmh, '')),
+  );
+
+  /// Every state passes through here, so the peaks and the learned ratio
+  /// cannot be dropped by a state that was built from scratch.
   @override
   set state(VehicleData next) {
+    // Only what the scooter itself sent, while it is live: the mock and a
+    // frozen or missing value teach nothing.
+    if (next.hhmisBacked && next.hhmisKnown && !next.hhmisSilent && next.speedSeen && next.rpmSeen) {
+      final adopted = rpmRatio.note(next.speed, next.rpm);
+      if (adopted != null) {
+        PrefsService.setString(PrefsKeys.rpmPerKmh, RpmRatio.encode(adopted.ratio));
+        logEvent('vehicle', 'rpm_ratio', {
+          'ratio': double.parse(adopted.ratio.toStringAsFixed(4)),
+          'previous': double.parse(adopted.previous.toStringAsFixed(4)),
+          'samples': adopted.samples,
+          'bands': adopted.bands,
+          'spread': double.parse(adopted.spread.toStringAsFixed(3)),
+        });
+      }
+    }
+    final ratio = rpmRatio.adopted;
+    if (next.rpmPerKmh != ratio) next = next.copyWith(rpmPerKmh: ratio);
     final seen = peaks.seen(
       dischargeLimitW: next.dischargePowerLimitW,
       regenLimitW: next.regenPowerLimitW,

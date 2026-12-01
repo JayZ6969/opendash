@@ -209,6 +209,7 @@ abstract final class PrefsKeys {
   static const fwVersionsSeen = 'fwVersionsSeen';
   static const fwChange = 'fwChange';
   static const scooterPeaks = 'scooterPeaks';
+  static const rpmPerKmh = 'rpmPerKmh';
   static const uncheckedAllowed = 'uncheckedAllowed';
   static const phoneCallsConsent = 'phoneCallsConsent';
 
