@@ -93,6 +93,8 @@ const releaseNotes = <String, ReleaseNotes>{
     ReleaseNote('updating', 'While the dashboard updates, the screen says so and the new one opens by itself.',
         kind: NoteKind.improved),
     ReleaseNote('landscape', 'A video leaving full screen no longer turns the screen sideways.', kind: NoteKind.fixed),
+    ReleaseNote('boot-key', 'The Trunk key opens the boot right after you unlock, even if it wrongly reads open.',
+        kind: NoteKind.fixed),
   ]),
   '0.5.0-beta.3': ReleaseNotes('0.5.0-beta.3', [
     ReleaseNote('new-themes', 'Six new themes from riders, on beta: Cockpit, and five Motion themes with moving art.',
