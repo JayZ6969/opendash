@@ -17,6 +17,7 @@ import 'theme_picker.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/auto_brightness.dart';
 import '../../../state/riding_settings.dart';
+import '../../../state/sun_times.dart';
 
 class DisplaySection extends ConsumerWidget {
   const DisplaySection({super.key});
@@ -28,6 +29,13 @@ class DisplaySection extends ConsumerWidget {
     final levels = ref.watch(autoBrightnessProvider);
     final sensorDrives = ref.watch(vehicleProvider.select((v) => v.ambientReading != null));
     final auto = ref.watch(autoDarkModeProvider);
+    final appearance = ref.watch(appearanceProvider);
+    final bounds = AutoThemeScheduler.bounds(auto, ref.watch(sunTimesProvider));
+    final schedule = auto.mode == AutoThemeMode.ambientSensor
+        ? _Schedule.sensor
+        : auto.followSun
+        ? _Schedule.sun
+        : _Schedule.custom;
     final chosen = ref.watch(themeProvider);
     final styles = ref.watch(dayNightStylesProvider);
     final skin = ref.watch(activeSkinProvider);
@@ -78,8 +86,126 @@ class DisplaySection extends ConsumerWidget {
           _BrightnessNote('Now $brightness%. The screen moves between the two around sunrise and in the hour before sunset.'),
         ],
         const SettingsDivider(),
+        // How the dash looks first, as phones have it: the one switch, then
+        // the theme, then its light and dark styles right under it. The
+        // light styles used to sit three sections down, under the shortcut
+        // key, and the theme grid showed only dark ones at night (owner,
+        // 2026-12-01).
+        const SectionHeader('Appearance'),
+        ChipRow<Appearance>(
+          key: const ValueKey('appearance'),
+          options: Appearance.values,
+          value: appearance,
+          label: (a) => a.label,
+          onSelected: (a) => ref.read(dayNightStylesProvider.notifier).setAppearance(a, source: 'settings'),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Text(
+            switch (appearance) {
+              Appearance.light => skin.hasDay ? 'The light style, day and night.' : '${skin.name} has no light style: it looks the same either way.',
+              Appearance.dark => 'The dark style, day and night.',
+              Appearance.auto => switch (schedule) {
+                  _Schedule.sun => 'Light from sunrise (${_hhmm(bounds.light)}), dark from sunset (${_hhmm(bounds.dark)}).',
+                  _Schedule.custom => 'Light from ${_hhmm(auto.lightAfter)}, dark from ${_hhmm(auto.darkAfter)}.',
+                  _Schedule.sensor => "The scooter's light sensor decides: light in daylight, dark when it gets dark.",
+                },
+            },
+            key: const ValueKey('appearance-description'),
+            style: DashText.caption(18, color: DashColors.ash),
+          ),
+        ),
+        AnimatedSize(
+          duration: DashMotion.fast,
+          curve: DashMotion.valueCurve,
+          alignment: Alignment.topLeft,
+          child: appearance != Appearance.auto
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ChipRow<_Schedule>(
+                        key: const ValueKey('auto-theme-schedule'),
+                        options: [
+                          _Schedule.sun,
+                          _Schedule.custom,
+                          if (AutoThemeMode.offered.contains(AutoThemeMode.ambientSensor)) _Schedule.sensor,
+                        ],
+                        value: schedule,
+                        label: (k) => k.label,
+                        onSelected: (k) {
+                          final n = ref.read(autoDarkModeProvider.notifier);
+                          n.setMode(k == _Schedule.sensor ? AutoThemeMode.ambientSensor : AutoThemeMode.timeBased, toast: false);
+                          if (k != _Schedule.sensor) n.setFollowSun(k == _Schedule.sun);
+                        },
+                      ),
+                      if (schedule == _Schedule.custom)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Row(
+                            children: [
+                              TimeStepField(
+                                label: 'Light after',
+                                value: auto.lightAfter,
+                                onChanged: ref.read(autoDarkModeProvider.notifier).setLightAfter,
+                              ),
+                              const SizedBox(width: 24),
+                              TimeStepField(
+                                label: 'Dark after',
+                                value: auto.darkAfter,
+                                onChanged: ref.read(autoDarkModeProvider.notifier).setDarkAfter,
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (schedule == _Schedule.sensor && !ref.watch(vehicleProvider.select((v) => v.ambientUsable)))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            "This scooter's light sensor hasn't shown usable readings yet. Sunset to sunrise decides instead.",
+                            key: const ValueKey('auto-theme-sensor-note'),
+                            style: DashText.caption(18, color: DashColors.warning),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        const SizedBox(height: 24),
         // Its heading inside: the list scrolls into view with it.
         const ThemeList(),
+        const SizedBox(height: 24),
+        if (!skin.hasDay) ...[
+          const SectionHeader('Style'),
+          StyleCards(
+            key: const ValueKey('styles-all'),
+            styles: [for (final p in skin.palettes) p.palette],
+            selected: chosen.name,
+            onPick: ref.read(themeProvider.notifier).setTheme,
+          ),
+        ] else ...[
+          // Both sides always: the one not on screen is a tap away, and a
+          // tap on it shows it (for a moment, while auto decides).
+          const SectionHeader('Light style'),
+          StyleCards(
+            key: const ValueKey('styles-day'),
+            styles: [for (final p in skin.palettes) if (p.palette.isLight) p.palette],
+            selected: styles.day.name,
+            onScreen: chosen.isLight ? chosen.name : null,
+            onPick: ref.read(dayNightStylesProvider.notifier).setDay,
+          ),
+          const SizedBox(height: 24),
+          const SectionHeader('Dark style'),
+          StyleCards(
+            key: const ValueKey('styles-night'),
+            styles: [for (final p in skin.palettes) if (!p.palette.isLight) p.palette],
+            selected: styles.night.name,
+            onScreen: chosen.isLight ? null : chosen.name,
+            onPick: ref.read(dayNightStylesProvider.notifier).setNight,
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: GestureDetector(
@@ -99,102 +225,8 @@ class DisplaySection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // With the theme: what sits on the dashboard is chosen here.
         const SectionHeader('Shortcut key'),
         const _ShortcutChoice(),
-        const SizedBox(height: 24),
-        // Above the styles, because it decides how they are offered: one
-        // choice, or one for the day and one for the night.
-        const SectionHeader('Auto theme'),
-        ChipRow<AutoThemeMode>(
-          key: const ValueKey('auto-theme-mode'),
-          options: AutoThemeMode.offered,
-          value: auto.mode,
-          label: (m) => m.label,
-          onSelected: ref.read(autoDarkModeProvider.notifier).setMode,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 4),
-          child: Text(
-            switch (auto.mode) {
-              AutoThemeMode.off => 'The style you pick stays until you change it.',
-              AutoThemeMode.timeBased => 'The day style from "Light after", the night style from "Dark after".',
-              AutoThemeMode.ambientSensor => "The scooter's light sensor decides: the day style in daylight, the night style when it gets dark.",
-            },
-            key: const ValueKey('auto-theme-description'),
-            style: DashText.caption(18, color: DashColors.ash),
-          ),
-        ),
-        // The choice stays the rider's; this only says what the sensor is
-        // doing on this scooter.
-        if (auto.mode == AutoThemeMode.ambientSensor && !ref.watch(vehicleProvider.select((v) => v.ambientUsable)))
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 4),
-            child: Text(
-              "This scooter's light sensor hasn't shown usable readings yet. Time-based follows the clock instead.",
-              key: const ValueKey('auto-theme-sensor-note'),
-              style: DashText.caption(18, color: DashColors.warning),
-            ),
-          ),
-        AnimatedSize(
-          duration: DashMotion.fast,
-          curve: DashMotion.valueCurve,
-          alignment: Alignment.topLeft,
-          child: auto.mode != AutoThemeMode.timeBased
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: Row(
-                    children: [
-                      TimeStepField(
-                        label: 'Dark after',
-                        value: auto.darkAfter,
-                        onChanged: ref.read(autoDarkModeProvider.notifier).setDarkAfter,
-                      ),
-                      const SizedBox(width: 24),
-                      TimeStepField(
-                        label: 'Light after',
-                        value: auto.lightAfter,
-                        onChanged: ref.read(autoDarkModeProvider.notifier).setLightAfter,
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-        const SizedBox(height: 24),
-        if (auto.mode == AutoThemeMode.off || !skin.hasDay) ...[
-          const SectionHeader('Style'),
-          if (auto.mode != AutoThemeMode.off)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text('${skin.name} has no day palette: it looks the same by day and by night.',
-                  key: const ValueKey('no-day-note'), style: DashText.caption(18, color: DashColors.ash)),
-            ),
-          StyleCards(
-            key: const ValueKey('styles-all'),
-            styles: [for (final p in skin.palettes) p.palette],
-            selected: chosen.name,
-            onPick: ref.read(themeProvider.notifier).setTheme,
-          ),
-        ] else ...[
-          const SectionHeader('Day style'),
-          StyleCards(
-            key: const ValueKey('styles-day'),
-            styles: [for (final p in skin.palettes) if (p.palette.isLight) p.palette],
-            selected: styles.day.name,
-            onScreen: chosen.isLight ? chosen.name : null,
-            onPick: ref.read(dayNightStylesProvider.notifier).setDay,
-          ),
-          const SizedBox(height: 24),
-          const SectionHeader('Night style'),
-          StyleCards(
-            key: const ValueKey('styles-night'),
-            styles: [for (final p in skin.palettes) if (!p.palette.isLight) p.palette],
-            selected: styles.night.name,
-            onScreen: chosen.isLight ? null : chosen.name,
-            onPick: ref.read(dayNightStylesProvider.notifier).setNight,
-          ),
-        ],
         const SizedBox(height: 24),
         const SectionHeader('Custom accents'),
         Padding(
@@ -308,3 +340,15 @@ class _BrightnessNote extends StatelessWidget {
         child: Text(text, style: DashText.caption(18, color: DashColors.ash)),
       );
 }
+
+/// How auto appearance decides.
+enum _Schedule {
+  sun('Sunset to sunrise'),
+  custom('Custom'),
+  sensor('Light sensor');
+
+  const _Schedule(this.label);
+  final String label;
+}
+
+String _hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

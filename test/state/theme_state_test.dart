@@ -1,6 +1,8 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/sun_times.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -211,12 +213,25 @@ void main() {
       expect(c.read(themeProvider), DashTheme.ember, reason: 'off through the next morning: the schedule decides');
     });
 
-    test('a day style picked at night waits for the morning, and the night stays as it is', () {
-      c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
-      expect(c.read(themeProvider), DashTheme.ember, reason: 'still night');
-      expect(c.read(dayNightStylesProvider).day, DashTheme.glacierLight);
-      s().evaluate(at(7));
-      expect(c.read(themeProvider), DashTheme.glacierLight);
+    test('a day style picked at night is shown for a moment, then waits for the morning', () {
+      fakeAsync((async) {
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        async.flushTimers(flushPeriodicTimers: false);
+        expect(c.read(dayNightStylesProvider).day, DashTheme.glacierLight);
+        expect(c.read(themeProvider), DashTheme.ember, reason: 'shown for ${DayNightStyles.previewFor.inSeconds} s, then night again');
+        s().evaluate(at(7));
+        expect(c.read(themeProvider), DashTheme.glacierLight);
+      });
+    });
+
+    test('the picked style is on screen while it is shown', () {
+      fakeAsync((async) {
+        c.read(dayNightStylesProvider.notifier).setDay(DashTheme.glacierLight);
+        async.elapse(const Duration(seconds: 1));
+        expect(c.read(themeProvider), DashTheme.glacierLight, reason: 'seen, not only saved for later');
+        async.elapse(DayNightStyles.previewFor);
+        expect(c.read(themeProvider), DashTheme.ember);
+      });
     });
 
     test('a night style picked at night is on screen at once', () {
@@ -243,8 +258,31 @@ void main() {
       expect(c.read(dayNightStylesProvider).night, DashTheme.carbonGt);
     });
 
+    test('sunset to sunrise: the scooter\'s times, 06:00 and 18:00 until it sends them, the rider\'s own once set', () {
+      const auto = AutoDarkMode();
+      expect(auto.followSun, isTrue);
+      final none = AutoThemeScheduler.bounds(auto, const SunTimes());
+      expect((none.light, none.dark), (const TimeOfDay(hour: 6, minute: 0), const TimeOfDay(hour: 18, minute: 0)));
+      final sun = AutoThemeScheduler.bounds(auto, SunTimes.parse('2026-12-02 06:31:00', '2026-12-02 17:52:00'));
+      expect((sun.light, sun.dark), (const TimeOfDay(hour: 6, minute: 31), const TimeOfDay(hour: 17, minute: 52)));
+      expect(AutoThemeScheduler.isLightHours(const TimeOfDay(hour: 17, minute: 55), sun), isFalse, reason: 'after sunset, before the old 18:30');
+      final own = AutoThemeScheduler.bounds(auto.copyWith(followSun: false), SunTimes.parse('2026-12-02 06:31:00', '2026-12-02 17:52:00'));
+      expect((own.light, own.dark), (auto.lightAfter, auto.darkAfter));
+    });
+
+    test('saved before the sun was the schedule: untouched times become the sun, changed ones stay', () {
+      expect(AutoDarkMode.fromJsonObject({'mode': 'timeBased', 'darkAfter': '18:30', 'lightAfter': '06:30'}).followSun, isTrue);
+      expect(AutoDarkMode.fromJsonObject({'mode': 'timeBased', 'darkAfter': '20:00', 'lightAfter': '06:30'}).followSun, isFalse);
+      expect(AutoDarkMode.fromJsonObject({'mode': 'timeBased', 'darkAfter': '18:30', 'lightAfter': '06:30', 'followSun': false}).followSun, isFalse);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.read(autoDarkModeProvider.notifier).setDarkAfter(const TimeOfDay(hour: 19, minute: 0));
+      expect(c.read(autoDarkModeProvider).followSun, isFalse, reason: 'a time set by hand is the rider\'s schedule');
+    });
+
     test('switch times between two moments', () {
-      const mode = AutoDarkMode();
+      const d = AutoDarkMode();
+      final mode = (light: d.lightAfter, dark: d.darkAfter);
       final night = DateTime(2026, 1, 1, 22);
       expect(AutoThemeScheduler.switchedBetween(night, DateTime(2026, 1, 2, 3), mode), isFalse);
       expect(AutoThemeScheduler.switchedBetween(night, DateTime(2026, 1, 2, 9), mode), isTrue);

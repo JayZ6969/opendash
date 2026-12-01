@@ -37,6 +37,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   }
 
+  Future<void> tapChip(WidgetTester tester, String label) async {
+    final chip = find.descendant(of: k('appearance'), matching: find.text(label));
+    Scrollable.ensureVisible(tester.element(chip), alignment: 0.5);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(chip);
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
   Future<void> tapCard(WidgetTester tester, String id) async {
     // Mid-screen, clear of the toolbar over the top of the list.
     Scrollable.ensureVisible(tester.element(k(id)), alignment: 0.5);
@@ -70,14 +78,39 @@ void main() {
     expect(find.descendant(of: k('styles-night'), matching: k('theme-ember')), findsOneWidget);
     expect(find.descendant(of: k('styles-night'), matching: k('theme-light')), findsNothing);
 
-    // Noon in the tests: picking a night style keeps the day on screen.
+    // Noon in the tests: a dark style picked now is shown for a moment,
+    // kept for the night, and the day comes back.
     final onScreen = c.read(themeProvider);
     expect(onScreen.isLight, isTrue);
     await tapCard(tester, 'theme-ember');
-    expect(c.read(themeProvider), onScreen);
+    expect(c.read(themeProvider), DashTheme.ember, reason: 'seen, not only saved for later');
     expect(c.read(dayNightStylesProvider).night, DashTheme.ember);
+    await tester.pump(DayNightStyles.previewFor);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(c.read(themeProvider), onScreen);
     await tapCard(tester, 'theme-glacier light');
     expect(c.read(themeProvider), DashTheme.glacierLight);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('appearance: light and dark hold the side, auto lets the schedule decide', (tester) async {
+    await open(tester);
+    expect(c.read(appearanceProvider), Appearance.auto);
+    await tapChip(tester, 'Dark');
+    expect(c.read(appearanceProvider), Appearance.dark);
+    expect(c.read(autoDarkModeProvider).enabled, isFalse);
+    expect(c.read(themeProvider), c.read(dayNightStylesProvider).night);
+    await tapChip(tester, 'Light');
+    expect(c.read(themeProvider), c.read(dayNightStylesProvider).day);
+    expect(k('auto-theme-schedule'), findsNothing);
+    await tapCard(tester, 'theme-ember');
+    expect(c.read(appearanceProvider), Appearance.dark, reason: 'a dark style picked by hand is a switch to dark');
+    await tapChip(tester, 'Auto');
+    expect(c.read(autoDarkModeProvider).enabled, isTrue);
+    expect(c.read(themeProvider).isLight, isTrue, reason: 'noon in the tests');
+    expect(k('auto-theme-schedule'), findsOneWidget);
+    expect(c.read(autoDarkModeProvider).followSun, isTrue, reason: 'sunset to sunrise by default');
+    expect(find.textContaining('Light from sunrise (06:00), dark from sunset (18:00)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -99,12 +132,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('with auto theme off, one list of every style', (tester) async {
+  testWidgets('with auto theme off, both rows still, and a tap puts the style on screen', (tester) async {
     await open(tester);
     c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.off);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(k('styles-all'), findsOneWidget);
-    expect(k('styles-day'), findsNothing);
+    expect(k('styles-all'), findsNothing);
+    expect(k('styles-day'), findsOneWidget);
+    expect(k('styles-night'), findsOneWidget);
     await tapCard(tester, 'theme-ember');
     expect(c.read(themeProvider), DashTheme.ember);
     expect(tester.takeException(), isNull);

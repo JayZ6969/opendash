@@ -259,8 +259,14 @@ class AutoDarkMode {
     this.lightAfter = const TimeOfDay(hour: 6, minute: 30),
     this.ambientLightThreshold = 40,
     this.ambientDarkThreshold = 25,
+    this.followSun = true,
   });
   final AutoThemeMode mode;
+
+  /// The schedule is the scooter's sunset to sunrise (as auto brightness
+  /// and the headlight have it), not [darkAfter] and [lightAfter]: the fixed
+  /// 18:30 and 06:30 were half an hour off the sun for much of the year.
+  final bool followSun;
   final TimeOfDay darkAfter;
   final TimeOfDay lightAfter;
 
@@ -271,13 +277,14 @@ class AutoDarkMode {
 
   bool get enabled => mode != AutoThemeMode.off;
 
-  AutoDarkMode copyWith({AutoThemeMode? mode, TimeOfDay? darkAfter, TimeOfDay? lightAfter}) =>
+  AutoDarkMode copyWith({AutoThemeMode? mode, TimeOfDay? darkAfter, TimeOfDay? lightAfter, bool? followSun}) =>
       AutoDarkMode(
         mode: mode ?? this.mode,
         darkAfter: darkAfter ?? this.darkAfter,
         lightAfter: lightAfter ?? this.lightAfter,
         ambientLightThreshold: ambientLightThreshold,
         ambientDarkThreshold: ambientDarkThreshold,
+        followSun: followSun ?? this.followSun,
       );
 
   @override
@@ -287,15 +294,17 @@ class AutoDarkMode {
       other.darkAfter == darkAfter &&
       other.lightAfter == lightAfter &&
       other.ambientLightThreshold == ambientLightThreshold &&
-      other.ambientDarkThreshold == ambientDarkThreshold;
+      other.ambientDarkThreshold == ambientDarkThreshold &&
+      other.followSun == followSun;
 
   @override
-  int get hashCode => Object.hash(mode, darkAfter, lightAfter, ambientLightThreshold, ambientDarkThreshold);
+  int get hashCode => Object.hash(mode, darkAfter, lightAfter, ambientLightThreshold, ambientDarkThreshold, followSun);
 
   Map<String, Object> toJson() => {
         'mode': mode.name,
         'darkAfter': _hhmm(darkAfter),
         'lightAfter': _hhmm(lightAfter),
+        'followSun': followSun,
       };
 
   /// Anything malformed yields the default schedule. An old-format
@@ -321,7 +330,11 @@ class AutoDarkMode {
     // While no light reading is acted on (`VehicleData.actOnAmbient`) the
     // sensor choice is the schedule, and says so.
     final shown = mode == AutoThemeMode.ambientSensor && !VehicleData.actOnAmbient ? AutoThemeMode.timeBased : mode;
-    return AutoDarkMode(mode: shown, darkAfter: dark, lightAfter: light);
+    // Saved before the sun was the schedule: times the rider changed stay
+    // theirs, the untouched defaults become the sun.
+    const d = AutoDarkMode();
+    final followSun = json['followSun'] is bool ? json['followSun'] as bool : dark == d.darkAfter && light == d.lightAfter;
+    return AutoDarkMode(mode: shown, darkAfter: dark, lightAfter: light, followSun: followSun);
   }
 }
 
@@ -349,22 +362,35 @@ class AutoDarkModeNotifier extends Notifier<AutoDarkMode> {
 
   void setEnabled(bool on) => setMode(on ? AutoThemeMode.timeBased : AutoThemeMode.off);
 
-  void setMode(AutoThemeMode mode) {
+  /// [toast] false when the caller says what happened itself (the
+  /// appearance switch).
+  void setMode(AutoThemeMode mode, {bool toast = true}) {
     logSettingsChange('autoDark.mode', state.mode, mode);
     state = state.copyWith(mode: mode);
     _save();
-    ref.read(toastProvider.notifier).show(mode == AutoThemeMode.off ? 'Auto dark mode disabled' : 'Auto dark mode enabled');
+    if (toast) {
+      ref.read(toastProvider.notifier).show(mode == AutoThemeMode.off ? 'Auto dark mode disabled' : 'Auto dark mode enabled');
+    }
   }
 
+  /// Sunset to sunrise, or the rider's own times.
+  void setFollowSun(bool on) {
+    if (on == state.followSun) return;
+    logSettingsChange('autoDark.followSun', state.followSun, on);
+    state = state.copyWith(followSun: on);
+    _save();
+  }
+
+  /// A time set by hand is the rider's own schedule.
   void setDarkAfter(TimeOfDay t) {
     logSettingsChange('autoDark.darkAfter', _hhmm(state.darkAfter), _hhmm(t));
-    state = state.copyWith(darkAfter: t);
+    state = state.copyWith(darkAfter: t, followSun: false);
     _save();
   }
 
   void setLightAfter(TimeOfDay t) {
     logSettingsChange('autoDark.lightAfter', _hhmm(state.lightAfter), _hhmm(t));
-    state = state.copyWith(lightAfter: t);
+    state = state.copyWith(lightAfter: t, followSun: false);
     _save();
   }
 }
