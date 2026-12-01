@@ -117,6 +117,21 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    // MoveOS 5 low-battery derations: the VCU waits for "Got it", so a
+    // close button that only hid the banner here would leave it waiting.
+    testWidgets('a low-battery deration closes only through Got it', (tester) async {
+      await pumpApp(tester);
+      v().setNotice(const VehicleNotice(188, 'Battery low', 'Confirm to ride on', AlertPriority.warning,
+          action: AlertAction.ackLowBattery));
+      await settle(tester);
+      expect(find.text('Got it'), findsOneWidget);
+      expect(find.byKey(const ValueKey('alert-dismiss')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('alert-action')));
+      await settle(tester);
+      expect(container.read(vehicleProvider).notice, isNull);
+      expect(find.text('Battery low'), findsNothing);
+    });
+
     testWidgets('an alert without an action has no button', (tester) async {
       await pumpApp(tester);
       v().failLock();

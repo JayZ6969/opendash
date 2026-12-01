@@ -406,10 +406,18 @@ class VehicleNotice {
 /// its handlebar-unlock popup both have one.
 enum AlertAction {
   restartScooter('Restart'),
-  retryUnlock('Retry unlock');
+  retryUnlock('Retry unlock'),
+
+  /// Stock's "Got it" on its MoveOS 5 low-battery derations: the vehicle
+  /// waits for it, so the button is the only way to close the banner.
+  ackLowBattery('Got it');
 
   const AlertAction(this.label);
   final String label;
+
+  /// The scooter is told when the banner closes, so it has no close button
+  /// of its own that would hide it here alone.
+  bool get closes => this == ackLowBattery;
 }
 
 /// Identity used to dismiss and track an alert. Most alerts are one per

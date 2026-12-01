@@ -1067,6 +1067,84 @@ void main() {
       h.dispose();
     });
 
+    // MoveOS 5 SOC_DERATION_DRIVE_TO_PARK / SOC_DERATION_UNLOCK: the VCU
+    // waits for the rider's "Got it", which stock sends by name.
+    group('low-battery derations', () {
+      const acks = {
+        188: 'VOID_CLOSE_DERATION_DRIVE_TO_PARK',
+        189: 'VOID_CLOSE_DERATION_UNLOCK',
+      };
+      for (final software in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen3-moveos5-7.1.30']) {
+        for (final e in acks.entries) {
+          test('${e.key} on $software: Got it sends ${e.value} and closes it', () async {
+            AnalyticsLogger.instance.resetForTest();
+            final h = _Harness(software: software);
+            h.notifier.onEvent({'INT_VEHICLE_COMMAND': e.key});
+            expect(h.state.notice?.action, AlertAction.ackLowBattery);
+            expect(h.state.notice?.priority, AlertPriority.warning);
+            expect(h.state.deratingActive, isFalse);
+            await h.notifier.ackLowBattery();
+            expect(h.calls, ['sendVoidCmd {cmd: ${e.value}}']);
+            expect(h.state.notice, isNull);
+            expect(AnalyticsLogger.instance.recent('hhmis', 'deration_ack').single['data'], {'command': e.key, 'sent': true});
+            h.dispose();
+          });
+        }
+      }
+
+      test('the VCU closing it sends nothing', () {
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 188});
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 189});
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 0});
+        expect(h.calls, isEmpty);
+        h.dispose();
+      });
+
+      test('Got it on a notice the VCU already closed only closes it', () {
+        fakeAsync((async) {
+          final h = _Harness(software: 'gen1-moveos5-5.0.2');
+          h.notifier.onEvent({'INT_VEHICLE_COMMAND': 188});
+          h.notifier.onEvent({'INT_VEHICLE_COMMAND': 0});
+          expect(h.state.notice?.command, 188, reason: 'held a moment so it can be read');
+          h.notifier.ackLowBattery();
+          async.flushMicrotasks();
+          expect(h.calls, isEmpty);
+          expect(h.state.notice, isNull);
+          h.dispose();
+        });
+      });
+
+      test('another notice is never answered with it', () async {
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 34});
+        await h.notifier.ackLowBattery();
+        expect(h.calls, isEmpty);
+        expect(h.state.notice?.command, 34);
+        h.dispose();
+      });
+
+      test('on 4.6.14 the name has no number: nothing is sent, the notice stays', () async {
+        final h = _Harness();
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 188});
+        await h.notifier.ackLowBattery();
+        expect(h.calls, isEmpty);
+        expect(h.state.notice?.command, 188);
+        h.dispose();
+      });
+
+      test('held on a build nobody has ridden: nothing is sent, the notice stays', () async {
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        h.notifier.onEvent({'_contract': stockContract('gen1-moveos5-5.0.2', version: '5.0.9')});
+        expect(h.notifier.unchecked.value?.serviceVersion, '5.0.9');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 189});
+        await h.notifier.ackLowBattery();
+        expect(h.calls, isEmpty);
+        expect(h.state.notice?.command, 189);
+        h.dispose();
+      });
+    });
+
     test('restart faults 72 and 75 carry the restart action', () {
       final h = _Harness();
       for (final ordinal in [72, 75]) {

@@ -136,6 +136,22 @@ abstract final class HhmisCmd {
   static const projectLoaded = 'PROJECT_LOADED';
   static const rebootOnFaultAck = 'VOID_REBOOT_ON_FAULT_ACK';
 
+  /// What stock's "Got it" on its two MoveOS 5 low-battery derations sends
+  /// (`VehicleInfoManager.handleLowBtteryPopup` -> `onLowBatteryPopupDismissed`,
+  /// 5.0.2 and 7.1.30). HHMIS answers both with one CAN ack to the VCU,
+  /// `BD_Drv_Prk_Ack` (`VPServerConnection.sendCommandForLowBattery`). Only
+  /// the rider's tap sends it; the VCU closing the popup sends nothing.
+  /// MoveOS 4 has neither the commands nor the derations.
+  static const closeDerationDriveToPark = 'VOID_CLOSE_DERATION_DRIVE_TO_PARK';
+  static const closeDerationUnlock = 'VOID_CLOSE_DERATION_UNLOCK';
+
+  /// The deration each one answers, by the app's vehicle-command number
+  /// (`SOC_DERATION_DRIVE_TO_PARK`, `SOC_DERATION_UNLOCK`).
+  static const derationAcks = {
+    188: closeDerationDriveToPark,
+    189: closeDerationUnlock,
+  };
+
   /// AUTODOWNLOAD_UPDATE: the stock dashboard's auto-download setting, 1 on
   /// / 0 off. HHMIS only stores it in the rider's profile
   /// (`IClientServiceInterfaceBuilder$1.onIntegerHMICmd` ->
@@ -187,6 +203,8 @@ abstract final class HhmisCmd {
   static const names = {
     projectLoaded: 'projectLoaded',
     rebootOnFaultAck: 'rebootOnFaultAck',
+    closeDerationDriveToPark: 'closeDerationDriveToPark',
+    closeDerationUnlock: 'closeDerationUnlock',
     autoDownloadUpdate: 'autoDownloadUpdate',
     blePairStat: 'blePairStat',
     triggerSmartLight: 'triggerSmartLight',
@@ -3514,6 +3532,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }).then((r) {
       if (!r.ok) _toastFailure(r);
     });
+  }
+
+  /// Stock sends the acknowledgement only from the popup's button, and
+  /// closes it on a 0 without one: a notice the vehicle has already closed
+  /// (held here a moment so it can be read) just goes. One that cannot be
+  /// sent (software not known yet, a build not allowed, or one without the
+  /// command) stays up, so it never looks answered when it was not.
+  @override
+  Future<void> ackLowBattery() async {
+    final id = state.notice?.command;
+    final cmd = HhmisCmd.derationAcks[id];
+    if (cmd == null) return;
+    if (_deferredCommand == 0) {
+      logEvent('hhmis', 'deration_ack', {'command': id, 'sent': false, 'why': 'closed'});
+      _closeNotice(id!);
+      return;
+    }
+    final r = await _send('sendVoidCmd', {'cmd': cmd});
+    logEvent('hhmis', 'deration_ack', {'command': id, 'sent': r.ok, 'held': ?r.held});
+    if (!r.ok) return _toastFailure(r);
+    _closeNotice(id!);
+  }
+
+  void _closeNotice(int id) {
+    if (state.notice?.command != id) return;
+    _noticeTimer?.cancel();
+    _clearNoticeHold();
+    state = state.copyWith(notice: () => null);
   }
 
   void _lock(LockSource source, String cmd, int value) {

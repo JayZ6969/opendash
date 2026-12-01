@@ -102,6 +102,8 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
         ref.read(scooterRestartProvider.notifier).request('alert_banner');
       case AlertAction.retryUnlock:
         ref.read(vehicleProvider.notifier).retryUnlock();
+      case AlertAction.ackLowBattery:
+        ref.read(vehicleProvider.notifier).ackLowBattery();
     }
   }
 
@@ -189,9 +191,9 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                   child: Text(action.label, style: DashText.value(20, color: color)),
                 ),
               ),
-              if (priority != AlertPriority.warning) const SizedBox(width: 16),
+              if (priority != AlertPriority.warning || action.closes) const SizedBox(width: 16),
             ],
-            if (priority == AlertPriority.warning)
+            if (priority == AlertPriority.warning && !(action?.closes ?? false))
               GestureDetector(
                 key: const ValueKey('alert-dismiss'),
                 behavior: HitTestBehavior.opaque,
