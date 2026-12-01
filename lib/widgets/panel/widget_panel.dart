@@ -749,80 +749,79 @@ class _RangeDisplayState extends ConsumerState<_RangeDisplay> {
       key: const ValueKey('range'),
       behavior: HitTestBehavior.opaque,
       onTap: _tap,
-      child: Column(
+      // The peek takes the figure's place, at its size, for [peekFor]: drawn
+      // under the caption it ran into the page dots (owner, 2026-12-01).
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              if (km == null && stale != null)
-                Text(
-                  '${toDisplayDistance(stale, useMiles)}',
-                  key: const ValueKey('range-stale'),
-                  style: valueStyle,
-                )
-              else if (km == null)
-                Text(
-                  '—',
-                  key: const ValueKey('range-unknown'),
-                  style: valueStyle,
-                )
-              else
-                AnimatedValue(
-                  key: ValueKey(limp ? 'range-limp' : 'range-value'),
-                  value: toDisplayDistance(km, useMiles).toDouble(),
-                  style: valueStyle,
-                ),
-              const SizedBox(width: 8),
-              Text(
-                distanceUnit(useMiles),
-                style: DashText.caption(24, color: theme.ash),
-              ),
-            ],
-          ),
-          Text(
-            limp ? 'limp range' : 'range',
-            key: const ValueKey('range-caption'),
-            style: DashText.caption(
-              18,
-              color: limp ? theme.critical : theme.ash,
-            ),
-          ),
-          // Drawn into the empty space under the caption without taking
-          // any height, so the ring above neither jumps when it appears nor
-          // sits off-centre while it is away (seen in Chrome).
-          SizedBox(
-            height: 0,
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: 0,
-              maxHeight: 64,
-              child: !peeking
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.topCenter,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Scooter estimates ${toDisplayDistance(learned.stockRangeKm, useMiles)} ${distanceUnit(useMiles)}',
-                              key: const ValueKey('range-peek'),
-                              style: DashText.caption(18, color: theme.bone),
-                            ),
-                            Text(
-                              'Learned from ${learned.ridesUsed} ${learned.ridesUsed == 1 ? 'ride' : 'rides'}',
-                              style: DashText.caption(18, color: theme.ash),
-                            ),
-                          ],
-                        ),
+          Visibility(
+            visible: !peeking,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Column(
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    if (km == null && stale != null)
+                      Text(
+                        '${toDisplayDistance(stale, useMiles)}',
+                        key: const ValueKey('range-stale'),
+                        style: valueStyle,
+                      )
+                    else if (km == null)
+                      Text(
+                        '—',
+                        key: const ValueKey('range-unknown'),
+                        style: valueStyle,
+                      )
+                    else
+                      AnimatedValue(
+                        key: ValueKey(limp ? 'range-limp' : 'range-value'),
+                        value: toDisplayDistance(km, useMiles).toDouble(),
+                        style: valueStyle,
                       ),
+                    const SizedBox(width: 8),
+                    Text(
+                      distanceUnit(useMiles),
+                      style: DashText.caption(24, color: theme.ash),
                     ),
+                  ],
+                ),
+                Text(
+                  limp ? 'limp range' : 'range',
+                  key: const ValueKey('range-caption'),
+                  style: DashText.caption(
+                    18,
+                    color: limp ? theme.critical : theme.ash,
+                  ),
+                ),
+              ],
             ),
           ),
+          if (peeking)
+            Positioned.fill(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Scooter estimates ${toDisplayDistance(learned.stockRangeKm, useMiles)} ${distanceUnit(useMiles)}',
+                      key: const ValueKey('range-peek'),
+                      style: DashText.caption(18, color: theme.bone),
+                    ),
+                    Text(
+                      'Learned from ${learned.ridesUsed} ${learned.ridesUsed == 1 ? 'ride' : 'rides'}',
+                      style: DashText.caption(18, color: theme.ash),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

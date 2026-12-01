@@ -126,15 +126,27 @@ final _comment = RegExp(r'<!--.*?-->', dotAll: true);
 /// The part of a release's text written for the scooter's update screen:
 /// what is before `<!-- /app -->` (from `<!-- app -->` where there is one),
 /// markers GitHub does not show, so the release page reads as one text.
-/// Without them, the text from the top, as before. Builds before 0.4.0 show
-/// the first [riderNotesCap] letters as they are, so the part goes first,
-/// with no opening marker for them to show.
+/// A release without them has nothing for riders: GitHub's generated notes
+/// are pull requests and links, shown as raw markdown on 2026-12-01. The
+/// screen draws plain text, so headings, bullets, emphasis and links are
+/// turned into it. Builds before 0.4.0 show the first [riderNotesCap]
+/// letters as they are, so the part goes first, with no opening marker.
 String riderNotes(String body) {
   final text = body.replaceAll('\r\n', '\n');
   final marked = _riderNotes.firstMatch(text)?.group(1);
-  final notes = (marked ?? text).replaceAll(_comment, '').trim();
+  if (marked == null) return '';
+  final notes = _plain(marked.replaceAll(_comment, '')).trim();
   return notes.length > riderNotesCap ? notes.substring(0, riderNotesCap) : notes;
 }
+
+String _plain(String md) => md
+    .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+    .replaceAllMapped(RegExp(r'(\*\*|__)(.+?)\1'), (m) => m[2]!)
+    .replaceAllMapped(RegExp(r'`([^`]*)`'), (m) => m[1]!)
+    .replaceAll(RegExp(r'^[ \t]*#{1,6}[ \t]+', multiLine: true), '')
+    .replaceAll(RegExp(r'^[ \t]*[-*+][ \t]+', multiLine: true), '• ')
+    .replaceAll(RegExp(r'^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$', multiLine: true), '')
+    .replaceAll(RegExp(r'\n{3,}'), '\n\n');
 
 class OtaData {
   const OtaData({

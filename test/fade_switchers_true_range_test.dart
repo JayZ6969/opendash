@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/widgets/panel/widget_panel.dart' show PageDots;
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/main.dart';
@@ -143,6 +144,15 @@ void main() {
       await settle(tester);
       expect(tester.widget<Text>(k('range-peek')).data, 'Scooter estimates ${tr.stockRangeKm} km');
       expect(find.text('Learned from ${tr.ridesUsed} rides'), findsOneWidget);
+      // In the figure's place: under the caption it ran into the page dots
+      // (owner, 2026-12-01).
+      final box = tester.getRect(k('range'));
+      final dots = tester.getRect(find.byType(PageDots));
+      for (final t in [k('range-peek'), find.text('Learned from ${tr.ridesUsed} rides')]) {
+        final r = tester.getRect(t);
+        expect(box.expandToInclude(r), box, reason: '$r inside $box');
+        expect(r.overlaps(dots), isFalse, reason: '$r clear of the dots $dots');
+      }
       await tester.pump(const Duration(seconds: 4));
       await settle(tester);
       expect(k('range-peek'), findsNothing, reason: 'the peek goes by itself');

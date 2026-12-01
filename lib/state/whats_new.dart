@@ -157,6 +157,8 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       // The line says "pull down from the top".
       ShowMe.quickControls => here.skin.host.quickControls == QuickControlsPull.rightEdge ? null : 'Show me',
       ShowMe.connectivity => 'Show me',
+      ShowMe.memory => 'Show me',
+      ShowMe.apps => 'Show me',
     };
 
 /// The card at a stop: an update's notes not yet closed, the dash on our own
@@ -324,6 +326,12 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
         ref.read(controlPanelOpenProvider.notifier).open();
       case ShowMe.connectivity:
         _settings(SettingsSection.connectivity);
+      case ShowMe.memory:
+        ref.read(diagTabProvider.notifier).set(DiagTab.memory);
+        ref.read(diagnosticsOpenProvider.notifier).open();
+      case ShowMe.apps:
+        _home();
+        ref.read(appLauncherOpenProvider.notifier).open();
       case null:
         break;
     }
