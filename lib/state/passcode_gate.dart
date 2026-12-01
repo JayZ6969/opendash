@@ -73,11 +73,18 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
   static const lockoutDuration = Duration(seconds: 30);
   static const clearDelay = PasscodeNotifier.clearDelay;
 
+  /// After the right code, the next gates pass without asking for this
+  /// long, counted from that entry and not extended by use. A rider typing
+  /// the code for every Settings page in a row, in public, gives it away
+  /// more than once (2026-11-30). Locking or moving ends it.
+  static const grace = Duration(minutes: 2);
+
   VoidCallback? _onSuccess;
   bool _allowUnknown = false;
   int _attempts = maxAttempts;
   Timer? _clearTimer;
   Timer? _lockoutTimer;
+  Timer? _graceTimer;
 
   int get attemptsRemaining => _attempts;
 
@@ -86,14 +93,21 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
     ref.onDispose(() {
       _clearTimer?.cancel();
       _lockoutTimer?.cancel();
+      _graceTimer?.cancel();
     });
     ref.listen(vehicleProvider.select((v) => v.speed > 0), (_, riding) {
-      if (riding) _cancel('state_change');
+      if (!riding) return;
+      _endGrace();
+      _cancel('state_change');
     });
     onRidingLockout(ref, () {
+      _endGrace();
       if (!_allowUnknown) _cancel('state_change');
     });
-    onLock(ref, () => _cancel('locked'));
+    onLock(ref, () {
+      _endGrace();
+      _cancel('locked');
+    });
     // A success hands over before the action runs, so an action that opens
     // another app does not cancel its own gate.
     onOwnScreenLost(ref, () {
@@ -109,6 +123,11 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
   void request({required String purpose, required VoidCallback onSuccess, bool allowUnknown = false}) {
     final v = ref.read(vehicleProvider);
     if (v.speed > 0 || v.locked || (!allowUnknown && ref.read(ridingLockoutProvider))) return;
+    if (_graceTimer != null && !state.open) {
+      logEvent('modal', 'passcode_grace', {'name': 'lock_passcode_gate', 'reason': purpose});
+      onSuccess();
+      return;
+    }
     _clearTimer?.cancel();
     _onSuccess = onSuccess;
     _allowUnknown = allowUnknown;
@@ -174,6 +193,8 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
       _onSuccess = null;
       logModalDismiss('lock_passcode_gate', reason: 'success');
       state = const PasscodeGateState();
+      _graceTimer?.cancel();
+      _graceTimer = Timer(grace, () => _graceTimer = null);
       done?.call();
       return;
     }
@@ -188,6 +209,11 @@ class PasscodeGate extends Notifier<PasscodeGateState> {
     _clearTimer = Timer(clearDelay, () {
       if (state.failed) state = state.copyWith(enteredDigits: const [], failed: false);
     });
+  }
+
+  void _endGrace() {
+    _graceTimer?.cancel();
+    _graceTimer = null;
   }
 
   void _startLockout() {
