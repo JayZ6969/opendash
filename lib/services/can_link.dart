@@ -97,6 +97,15 @@ class CanDispose extends CanCommand {
   const CanDispose();
 }
 
+/// Lock as the phone app does, answered with a [CanLockResult]. A command
+/// that reaches the link after [deadlineMicros] (the `mono` clock: a
+/// worker that was restarting) is answered without writing.
+class CanLock extends CanCommand {
+  const CanLock(this.token, this.deadlineMicros);
+  final int token;
+  final int deadlineMicros;
+}
+
 /// What a [CanLink] tells its owner. Plain values only, as for [CanCommand].
 sealed class CanEvent {
   const CanEvent();
@@ -221,6 +230,15 @@ class CanContext extends CanEvent {
 class CanBootMark extends CanEvent {
   const CanBootMark(this.stage);
   final String stage;
+}
+
+/// [via] is the frame the server took (`app` or `hmi`), or null when none
+/// was written; [reason] says why not.
+class CanLockResult extends CanEvent {
+  const CanLockResult(this.token, this.via, [this.reason]);
+  final int token;
+  final String? via;
+  final String? reason;
 }
 
 /// BMS cell data from `diagnostics_server` (gRPC on localhost:50005),
@@ -360,7 +378,37 @@ class CanLink {
         _emitBusLogStatus();
       case CanDispose():
         dispose();
+      case CanLock(:final token, :final deadlineMicros):
+        unawaited(lockLikeApp(token, deadlineMicros));
     }
+  }
+
+  /// `CommandFromAPP` (0x6A1) = 2 is the phone app's lock; the VCU acts on
+  /// it outside any popup, unlike HHMIS's CTA_LOCK. `CommandFromHMI`
+  /// (0x6BC) = 1 (Lock_with_Steering) is the fallback S1Mods uses too. The
+  /// only frames OpenDash writes; the caller has proven the scooter stopped.
+  static const appCommandId = 0x6A1;
+  static const appLock = [2, 0, 0, 0, 0, 0, 0, 0];
+  static const hmiCommandId = 0x6BC;
+  static const hmiLockWithSteering = [1, 0, 0, 0, 0, 0, 0, 0];
+
+  @visibleForTesting
+  Future<void> lockLikeApp(int token, int deadlineMicros) async {
+    final session = _session;
+    String? reason;
+    String? via;
+    if (AnalyticsLogger.instance.monoMicros > deadlineMicros) {
+      reason = 'late';
+    } else if (_disposed || session == null) {
+      reason = 'no_link';
+    } else if (await session.write(appCommandId, appLock)) {
+      via = 'app';
+    } else if (!_disposed && identical(session, _session) && await session.write(hmiCommandId, hmiLockWithSteering)) {
+      via = 'hmi';
+    } else {
+      reason = 'refused';
+    }
+    emit(CanLockResult(token, via, reason));
   }
 
   /// Completes when the bus log's files are closed.

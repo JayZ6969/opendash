@@ -17,7 +17,7 @@ import '../../themes/registry.dart';
 class ThemeTrialBar extends ConsumerWidget {
   const ThemeTrialBar({super.key});
 
-  static const height = 112.0;
+  static const height = 128.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -106,9 +106,9 @@ class _BarState extends ConsumerState<_Bar> with SingleTickerProviderStateMixin 
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Keep ${themeById(trial.to).name}?', style: DashText.value(28, color: p.bone)),
+                      Text('Trying ${themeById(trial.to).name}', style: DashText.value(28, color: p.bone)),
                       const SizedBox(height: 4),
-                      Text('Going back in ${trial.secondsLeft} s',
+                      Text('Keep saves it. Otherwise ${themeById(trial.from).name} returns in ${trial.secondsLeft} s.',
                           key: const ValueKey('theme-trial-countdown'), style: DashText.caption(22, color: p.ash)),
                     ],
                   ),

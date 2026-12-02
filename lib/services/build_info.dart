@@ -9,6 +9,9 @@ import '../constants.dart';
 abstract final class BuildInfo {
   static const gitSha = String.fromEnvironment('GIT_SHA');
 
+  /// Beta-only experiments may be exposed without reaching stable builds.
+  static bool get isBeta => appVersion.contains('-beta');
+
   /// Android's version code; null on the web and before it has been read.
   static int? number;
 

@@ -13,6 +13,10 @@ abstract interface class FrameSession {
   /// `CanDumpStream`: every frame on the bus, for when [stream] is silent.
   Stream<List<int>> openDump();
 
+  /// `WriteCanFrame`: true only when the server answers `RESP_SUCCESS`.
+  /// Only [CanLink.lockLikeApp] calls it.
+  Future<bool> write(int canId, List<int> data);
+
   Future<void> close();
 }
 
@@ -61,10 +65,19 @@ class _GrpcSession implements FrameSession {
   Stream<List<int>> openDump() => canFrames(_client.canDumpStream());
 
   @override
+  Future<bool> write(int canId, List<int> data) async {
+    try {
+      return (await _client.writeCanFrame(canId, data)).ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<void> close() => _channel.shutdown();
 }
 
-/// Only the three read-only RPCs the dashboard is allowed to call.
+/// The three read-only RPCs, and `WriteCanFrame` for the lock alone.
 class _WifiCanClient extends Client {
   _WifiCanClient(super.channel);
 
@@ -88,6 +101,15 @@ class _WifiCanClient extends Client {
     (_) => encodeEmpty(),
     (List<int> bytes) => bytes,
   );
+
+  static final _writeCanFrame = ClientMethod<(int, List<int>), WifiCanResponse>(
+    '/wifican.WifiCanRpc/WriteCanFrame',
+    (f) => encodeCanPacket(f.$1, f.$2),
+    (bytes) => decodeResponse(bytes),
+  );
+
+  ResponseFuture<WifiCanResponse> writeCanFrame(int canId, List<int> data) =>
+      $createUnaryCall(_writeCanFrame, (canId, data), options: CallOptions(timeout: const Duration(seconds: 3)));
 
   ResponseStream<List<int>> readCanStream() => $createStreamingCall(_readCanStream, emptyCanRequest());
 

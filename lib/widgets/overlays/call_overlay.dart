@@ -134,7 +134,7 @@ class ActiveCallBar extends ConsumerWidget {
     final duration = ref.watch(vehicleProvider.select((v) => v.callDuration));
     final muted = ref.watch(vehicleProvider.select((v) => v.callMuted));
     final n = ref.read(vehicleProvider.notifier);
-    final toolbar = ref.watch(overlayToolbarVisibleProvider) && !ref.watch(statusBarPeekProvider);
+    final toolbar = ref.watch(overlayToolbarVisibleProvider);
     final bannerShift = ref.watch(alertBannerShiftProvider);
 
     return Positioned(

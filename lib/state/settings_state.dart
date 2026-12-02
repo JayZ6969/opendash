@@ -19,6 +19,7 @@ import 'theme_state.dart';
 import 'toast_state.dart';
 import '../services/analytics_logger.dart';
 import 'auto_brightness.dart';
+import 'control_panel.dart';
 
 enum SettingsSection {
   display('Display'),
@@ -57,6 +58,9 @@ void autoCloseOverlay(Ref ref, void Function() close, {bool onRiding = true}) {
 /// their back arrow returns there; Settings and Apps are top level.
 /// [self] is the caller's own provider, which a notifier may not read.
 void closeAllOverlays(Ref ref, {required Object self, bool keepSettings = false}) {
+  // Quick controls belong to the dashboard; don't reveal them when an
+  // overlay closes after they have been covered.
+  ref.read(controlPanelOpenProvider.notifier).close();
   if (!keepSettings && self != settingsScreenOpenProvider) ref.read(settingsScreenOpenProvider.notifier).close();
   if (self != appLauncherOpenProvider) ref.read(appLauncherOpenProvider.notifier).close();
   if (self != diagnosticsOpenProvider) ref.read(diagnosticsOpenProvider.notifier).close();

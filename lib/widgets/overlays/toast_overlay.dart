@@ -20,8 +20,8 @@ final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
   if (screen == ScreenState.locked) return (top: ToastOverlay.lockTop, centerX: ToastOverlay.lockCenterX);
   final themed = ref.watch(activeSkinProvider.select((t) => t.host.messageAt));
   final dashboard = const {ScreenState.parked, ScreenState.ready, ScreenState.riding}.contains(screen) && ref.watch(overlayTitleProvider) == null;
-  if (themed != null && dashboard) return (top: themed.top, centerX: themed.centerX);
   final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
+  if (themed != null && dashboard && !navActive) return (top: themed.top, centerX: themed.centerX);
   return (top: navActive ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
 });
 

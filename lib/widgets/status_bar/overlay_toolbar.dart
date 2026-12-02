@@ -11,7 +11,6 @@ import '../overlays/alert_overlay.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import 'status_icons.dart';
-import '../../services/analytics_logger.dart';
 
 /// Slim strip that stands in for the status bar while a full-screen
 /// overlay is up: back, the overlay's title, clock and battery. Nothing
@@ -50,7 +49,6 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     // Change passcode is a sub-screen of settings; this is its only back arrow.
     final changeOpen = ref.watch(changePasscodeOpenProvider);
     final theme = ref.watch(uiThemeProvider);
-    final peek = ref.read(statusBarPeekProvider.notifier);
     // The back target normally hangs 16px below the strip, where a thumb
     // overshoots; under an alert banner it stays inside the strip so the
     // banner keeps every tap that lands on it.
@@ -63,15 +61,6 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
           GestureDetector(
             key: const ValueKey('overlay-toolbar'),
             behavior: HitTestBehavior.opaque,
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 0) {
-                uiSwipe('status-bar-pull');
-                peek.peek();
-              }
-            },
-            onVerticalDragUpdate: (d) {
-              if (d.primaryDelta != null && d.primaryDelta! > 4) peek.peek();
-            },
             child: Container(
               height: OverlayToolbar.height,
               decoration: BoxDecoration(

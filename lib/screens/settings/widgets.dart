@@ -832,7 +832,7 @@ class SettingsRailItem extends StatelessWidget {
               AnimatedContainer(
                 duration: DashMotion.fast,
                 width: 10,
-                height: active ? 36 : 0,
+                height: active ? 40 : 0,
                 margin: const EdgeInsets.only(left: 50),
                 child: SettingsMark(color: s.accentColor, slanted: true),
               )
@@ -840,7 +840,7 @@ class SettingsRailItem extends StatelessWidget {
               AnimatedContainer(
                 duration: DashMotion.fast,
                 width: 4,
-                height: active ? 36 : 0,
+                height: active ? 40 : 0,
                 margin: const EdgeInsets.only(left: 56),
                 decoration: BoxDecoration(color: s.accentColor, borderRadius: BorderRadius.circular(2)),
               ),
@@ -849,7 +849,7 @@ class SettingsRailItem extends StatelessWidget {
               SizedBox(width: 22, child: Center(child: glyph!(active ? on : DashColors.ash))),
               const SizedBox(width: 10),
             ] else if (icon != null) ...[
-              Icon(icon, size: 22, color: active ? on : DashColors.ash),
+              Icon(icon, size: 24, color: active ? on : DashColors.ash),
               const SizedBox(width: 10),
             ],
             Flexible(

@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,34 +54,4 @@ bool closeTopOverlay(WidgetRef ref) {
     return false;
   }
   return true;
-}
-
-final statusBarPeekProvider = NotifierProvider<StatusBarPeek, bool>(StatusBarPeek.new);
-
-/// A pull-down on the toolbar shows the full status bar over it for
-/// [duration]; a tap anywhere else, or the overlay closing, ends it early.
-class StatusBarPeek extends Notifier<bool> {
-  static const duration = Duration(seconds: 3);
-  Timer? _timer;
-
-  @override
-  bool build() {
-    ref.onDispose(() => _timer?.cancel());
-    ref.listen(overlayToolbarVisibleProvider, (_, open) {
-      if (!open) hide();
-    });
-    return false;
-  }
-
-  void peek() {
-    _timer?.cancel();
-    state = true;
-    _timer = Timer(duration, hide);
-  }
-
-  void hide() {
-    _timer?.cancel();
-    _timer = null;
-    if (state) state = false;
-  }
 }

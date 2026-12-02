@@ -184,6 +184,9 @@ void main() {
         platform.setInstalled(weather.package);
         helper(b);
         open(async, c, weather);
+        expect(b.sets.last['state'], 'expanded', reason: 'shown for a moment, so the rider sees where it went');
+        expect(_logged('island', 'reveal'), [{'app': 'weather'}]);
+        async.elapse(DashIsland.expandedFor);
         expect(b.sets.last['ghost'], isTrue);
         expect(b.sets.last['expandable'], isTrue);
         b.emit('tap', {'id': 'more'});
@@ -211,6 +214,7 @@ void main() {
         c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
         async.flushMicrotasks();
         expect(c.read(outsideAppProvider)?.id, 'system-notification_access');
+        async.elapse(DashIsland.expandedFor);
         expect(b.sets.last['pill'], isTrue);
         expect(b.sets.last['expandable'], isTrue);
         b.emit('tap', {'id': 'more'});
@@ -236,10 +240,26 @@ void main() {
         platform.setInstalled(weather.package);
         helper(b);
         open(async, c, weather);
+        async.elapse(DashIsland.expandedFor);
         ride(v);
         async.flushMicrotasks();
         b.emit('tap', {'id': 'more'});
         expect(b.sets.last['state'], isNot('expanded'));
+      });
+    });
+
+    test('a ride app, or any app on the move, is not opened for the rider', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        open(async, c, auto);
+        expect(b.sets.last['state'], 'collapsed');
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        ride(v);
+        async.flushMicrotasks();
+        open(async, c, weather);
+        expect(b.sets.last['state'], isNot('expanded'));
+        expect(_logged('island', 'reveal'), isEmpty);
       });
     });
 
@@ -1461,7 +1481,7 @@ void main() {
           'Bluetooth connected',
           reason: 'a line under the row, not the space beside the battery',
         );
-        async.elapse(DashIsland.toastFor);
+        async.elapse(ToastNotifier.defaultDuration);
         expect(b.sets.last['sub'], isNull);
       });
     });

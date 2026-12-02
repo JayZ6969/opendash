@@ -26,6 +26,7 @@ import '../state/cruise_watch.dart';
 import '../state/toast_state.dart';
 import 'hhmis_mapping.dart';
 import 'media_bridge.dart';
+import '../services/can_link.dart' show CanLockResult;
 import 'mock_provider.dart';
 import 'stock_profile.dart';
 import 'vehicle_commands.dart';
@@ -750,6 +751,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Timer? _passcodeChangeTimer;
   Timer? _unknownTimer;
   Timer? _lockTimer;
+  bool _rawBeamOn = false;
   Timer? _lockFailedTimer;
   Timer? _esclLockFailDebounce;
   Timer? _esclUnlockFailDebounce;
@@ -1665,8 +1667,21 @@ class AidlVehicleNotifier extends VehicleNotifier {
       next = next.copyWith(hhmisSilent: false);
       if (_resumed) logEvent('hhmis', 'stale', {'on': false, 'in_front': true});
     }
+    // HHMIS keeps saying false while our own key holds the beam on, so only
+    // a fall from true is the rider's handlebar switch, and it wins.
+    final rawBeam = delta['BOOL_HIGH_BEAM_STATUS'];
+    final rawBeamFell = rawBeam == false && _rawBeamOn;
+    if (rawBeam is bool) _rawBeamOn = rawBeam;
     if (_highBeamOverride) {
-      if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
+      if (rawBeamFell) {
+        _highBeamOverride = false;
+        _highBeamCheck?.cancel();
+        logEvent('hhmis', 'high_beam_override', {
+          'on': false,
+          'source': 'handlebar',
+        });
+        next = next.copyWith(highBeam: false);
+      } else if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
         _highBeamOverride = false;
         logEvent('hhmis', 'high_beam_override', {
           'on': false,
@@ -3475,12 +3490,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _bool(String cmd, bool value) =>
       _cmd('sendBoolCmd', {'cmd': cmd, 'value': value});
 
-  /// CTA_LOCK (0x6BC 16) is the VCU's own popup reply; outside one the VCU
-  /// may ignore it, so "sent" proves nothing. The lock stays pending until
-  /// ESCL echoes "locked".
+  /// The phone app's lock over the bus first (`CanLink.lockLikeApp`), as
+  /// S1Mods does: CTA_LOCK (`INT_ESCL_LOCK_CMD`=0, 0x6BC 16) is the VCU's
+  /// own popup reply, and outside one the VCU may ignore it. CTA_LOCK only
+  /// when no frame could be written. Either way the lock stays pending
+  /// until ESCL echoes "locked".
   @override
-  void lockScooter() =>
-      _lock(LockSource.userLock, HhmisCmd.esclLock, HhmisCmd.esclLockValue);
+  void lockScooter() => _lock(
+    LockSource.userLock,
+    HhmisCmd.esclLock,
+    HhmisCmd.esclLockValue,
+    overCan: true,
+  );
 
   /// Lock_Now (0x6BC 54); a ride log showed the VCU ignoring it
   /// unsolicited, so it waits for the echo like [lockScooter].
@@ -3548,7 +3569,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     state = state.copyWith(notice: () => null);
   }
 
-  void _lock(LockSource source, String cmd, int value) {
+  /// The bus lock, given by `GrpcDiagnosticsNotifier` while its link lives
+  /// (it depends on this notifier, so it cannot be read from here).
+  Future<CanLockResult> Function()? canLock;
+
+  void _lock(LockSource source, String cmd, int value, {bool overCan = false}) {
     if (refuseUnlessStopped(
       ref,
       state,
@@ -3591,7 +3616,24 @@ class AidlVehicleNotifier extends VehicleNotifier {
       lockEchoTimeout,
       () => _lockFailed(attempt, timedOut: true),
     );
-    _send('sendIntCmd', {'cmd': cmd, 'value': value}).then((r) {
+    Future<void> send() async {
+      final lockOverCan = canLock;
+      if (overCan && lockOverCan != null) {
+        final can = await lockOverCan();
+        logEvent('safety', 'lock_can', {'via': can.via, 'why': ?can.reason});
+        if (state.pendingLock != attempt) return;
+        if (can.via != null) {
+          toast('Locking');
+          return;
+        }
+        // The bus write took a moment: the scooter must still be stopped.
+        if (!state.provenStopped) {
+          _lockTimer?.cancel();
+          state = state.copyWith(pendingLock: () => null);
+          return;
+        }
+      }
+      final r = await _send('sendIntCmd', {'cmd': cmd, 'value': value});
       if (r.ok) {
         toast('Locking');
         return;
@@ -3600,7 +3642,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
       if (state.pendingLock != attempt) return;
       _lockTimer?.cancel();
       state = state.copyWith(pendingLock: () => null);
-    });
+    }
+
+    unawaited(send());
   }
 
   /// No echo in time, or ESCL said "lock failed" (4). A timeout is only a

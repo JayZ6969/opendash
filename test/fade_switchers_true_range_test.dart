@@ -48,7 +48,6 @@ void main() {
       tester.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == 1280 && w.height == 768).first);
   double scale(WidgetTester tester) => canvas(tester).height / 768;
   double designTop(WidgetTester tester, Finder f) => (tester.getRect(f).top - canvas(tester).top) / scale(tester);
-  bool statusBarShown(WidgetTester tester) => tester.getRect(find.byType(StatusBar)).top >= canvas(tester).top - 0.5;
 
   void setTrueRange(bool on) => container.read(ridingSettingsProvider.notifier).forceFeature(RidingFeature.predictedRange, on);
 
@@ -242,38 +241,6 @@ void main() {
       v().endCall();
       await settle(tester);
       expect(k('active-call'), findsNothing);
-    });
-
-    testWidgets('status bar peek restarts its timer on tap', (tester) async {
-      await openSettings(tester);
-      await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
-      await settle(tester);
-      expect(statusBarShown(tester), isTrue);
-      await tester.pump(const Duration(seconds: 2));
-      final c = canvas(tester);
-      await tester.tapAt(Offset(c.left + 400 * scale(tester), c.top + 36 * scale(tester)));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 2));
-      expect(statusBarShown(tester), isTrue, reason: 'the tap bought another three seconds');
-      expect(container.read(settingsScreenOpenProvider), isTrue);
-      await tester.pump(const Duration(seconds: 1, milliseconds: 200));
-      await settle(tester);
-      expect(statusBarShown(tester), isFalse);
-    });
-
-    testWidgets('alert banner drops below the peeking status bar', (tester) async {
-      await openSettings(tester);
-      v().setLimpMode(true);
-      await settle(tester);
-      expect(designTop(tester, k('alert-banner')), closeTo(OverlayToolbar.height, 1));
-      await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
-      await settle(tester);
-      expect(statusBarShown(tester), isTrue);
-      expect(designTop(tester, k('alert-banner')), closeTo(StatusBar.height, 1));
-      await tester.pump(const Duration(seconds: 3, milliseconds: 200));
-      await settle(tester);
-      expect(statusBarShown(tester), isFalse);
-      expect(designTop(tester, k('alert-banner')), closeTo(OverlayToolbar.height, 1));
     });
 
     testWidgets('display section opens on the brightness controls', (tester) async {

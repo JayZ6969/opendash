@@ -199,12 +199,11 @@ class OtaData {
 
   String get versionName => release?.version ?? '';
 
-  /// The bell and the dot on the Updates row: a release the rider has
-  /// neither seen on the screen nor skipped. No popup, toast or sound.
+  /// The bell and the Updates dot remain until this release is installed or
+  /// skipped; opening Updates acknowledges it but does not dismiss the alert.
   bool get bell =>
       (status == OtaStatus.available || status == OtaStatus.ready) &&
       release != null &&
-      release!.build != seenBuild &&
       release!.build != skippedBuild;
 
   /// Shown as an update, i.e. not one the rider skipped.
@@ -677,7 +676,8 @@ class OtaNotifier extends Notifier<OtaData> {
     }
   }
 
-  /// The Updates screen is showing it: the bell goes out for this release.
+  /// The Updates screen showed this release. The pending bell remains until
+  /// it is installed or skipped.
   void markSeen() {
     final build = state.release?.build;
     if (build == null || build == state.seenBuild) return;

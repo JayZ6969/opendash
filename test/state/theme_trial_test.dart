@@ -60,7 +60,7 @@ void main() {
     expect(find.byKey(const ValueKey('theme-trial-bar')), findsOneWidget);
     await tester.pump(const Duration(seconds: 29));
     expect(c.read(activeSkinProvider).id, 'apex');
-    expect(find.text('Going back in 1 s'), findsOneWidget);
+    expect(find.text('Keep saves it. Otherwise Classic returns in 1 s.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(c.read(activeSkinProvider).id, 'classic');
     expect(c.read(shownThemeProvider), DashTheme.ember);
@@ -77,12 +77,12 @@ void main() {
       c.read(themeTrialProvider.notifier).start('apex', source: 'test');
       await tester.pump();
       expect(left(tester), closeTo(1, 0.01));
-      expect(find.text('Going back in 30 s'), findsOneWidget);
+      expect(find.text('Keep saves it. Otherwise Classic returns in 30 s.'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 7500));
       expect(left(tester), closeTo(0.75, 0.01));
       await tester.pump(const Duration(milliseconds: 7500));
       expect(left(tester), closeTo(0.5, 0.01));
-      expect(find.text('Going back in 15 s'), findsOneWidget);
+      expect(find.text('Keep saves it. Otherwise Classic returns in 15 s.'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 14500));
       expect(left(tester), closeTo(1 / 60, 0.01));
     });

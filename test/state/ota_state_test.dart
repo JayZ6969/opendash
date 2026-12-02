@@ -405,17 +405,18 @@ void main() {
   });
 
   group('the notice', () {
-    test('the bell lights once per release; seen and skipped put it out', () {
+    test('the bell stays until the release is installed or skipped; seeing it is not enough', () {
       run((async, c, p, o, v) {
         c.listen(bellProvider, (_, _) {});
         o.check();
         async.flushMicrotasks();
         expect(c.read(bellProvider), isTrue);
         c.read(otaScreenOpenProvider.notifier).open();
-        expect(c.read(bellProvider), isFalse);
+        expect(c.read(bellProvider), isTrue, reason: 'still not installed');
         c.read(otaScreenOpenProvider.notifier).close();
-        expect(c.read(bellProvider), isFalse, reason: 'seen once');
+        expect(c.read(bellProvider), isTrue);
         o.skip();
+        expect(c.read(bellProvider), isFalse, reason: 'skipped');
         expect(s(c).offered, isFalse);
 
         p.release = MockPlatformService.fakeRelease(

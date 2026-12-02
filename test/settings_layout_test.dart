@@ -8,6 +8,7 @@ import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/theme/tokens.dart';
+import 'package:opendash/theme/typography.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart';
 
 void main() {
@@ -55,22 +56,22 @@ void main() {
           ],
         ),
       );
-      expect(sizeOf(tester, find.text('HEAD')), 18);
+      expect(sizeOf(tester, find.text('HEAD')), DashType.floor);
       expect(sizeOf(tester, find.text('Toggle')), 20);
-      expect(sizeOf(tester, find.text('Caption')), 18);
+      expect(sizeOf(tester, find.text('Caption')), DashType.floor);
       expect(sizeOf(tester, find.text('Key')), 20);
       expect(sizeOf(tester, find.text('Value')), 20);
       expect(sizeOf(tester, find.text('Slide')), 20);
       expect(sizeOf(tester, find.text('5 u')), 20);
-      expect(sizeOf(tester, find.text('chip1')), 18);
+      expect(sizeOf(tester, find.text('chip1')), DashType.floor);
       expect(sizeOf(tester, find.text('Go')), 20);
       expect(sizeOf(tester, find.text('Link')), 20);
     });
 
     testWidgets('data card label and unit grew too', (tester) async {
       await pumpWidget(tester, const DataCard(label: 'Torque', value: 12, unit: 'Nm'));
-      expect(sizeOf(tester, find.text('Torque')), 18);
-      expect(sizeOf(tester, find.text('Nm')), 18);
+      expect(sizeOf(tester, find.text('Torque')), DashType.floor);
+      expect(sizeOf(tester, find.text('Nm')), DashType.floor);
     });
   });
 

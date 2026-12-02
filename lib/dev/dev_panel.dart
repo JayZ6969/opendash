@@ -868,7 +868,7 @@ class _SliderRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: DashText.caption(18, color: _dark.ash)),
+            Flexible(child: Text(label, style: DashText.caption(18, color: _dark.ash), overflow: TextOverflow.ellipsis)),
             Text(display, style: DashText.value(18, color: _dark.bone)),
           ],
         ),

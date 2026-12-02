@@ -51,7 +51,10 @@ class GrpcDiagnosticsNotifier extends BatteryDiagnosticsNotifier {
 
   @override
   BatteryDiagnostics build() {
+    final vehicle = ref.read(vehicleProvider.notifier);
+    if (vehicle is AidlVehicleNotifier) vehicle.canLock = lockOverCan;
     ref.onDispose(() {
+      if (vehicle is AidlVehicleNotifier && vehicle.canLock == lockOverCan) vehicle.canLock = null;
       disposeHost();
       AnalyticsLogger.instance.context.remove('grpc_dump');
     });
@@ -144,7 +147,7 @@ class GrpcDiagnosticsNotifier extends BatteryDiagnosticsNotifier {
         }
       case CanBootMark(:final stage):
         bootMark(stage);
-      case CanBusLogStatus() || CanRawStatus():
+      case CanBusLogStatus() || CanRawStatus() || CanLockResult():
         super.onCanEvent(event);
     }
   }
