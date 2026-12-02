@@ -155,6 +155,7 @@ class _RecoveryPanel extends ConsumerWidget {
     // Stopping it stays: a no-op that does no harm.
     final stockMissing = ref.watch(stockMissingProvider);
     final stockReason = stockMissing == null ? null : StockMissing.text(stockMissing);
+    final executeAvailable = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -167,6 +168,11 @@ class _RecoveryPanel extends ConsumerWidget {
           style: DashText.caption(18, color: riding ? DashColors.warning : DashColors.ash),
         ),
         const SizedBox(height: 12),
+        if (!executeAvailable) ...[
+          Text('Recovery commands are not available on this scooter’s software.',
+              key: const ValueKey('recovery-command-unavailable'), style: DashText.caption(18, color: DashColors.ash)),
+          const SizedBox(height: 12),
+        ] else ...[
         _RecoveryCard(
           id: 'wake',
           title: 'Wake display',
@@ -199,11 +205,12 @@ class _RecoveryPanel extends ConsumerWidget {
           enabled: !riding && stockReason == null,
           onTap: panel.openStock,
         ),
+        ],
         const SizedBox(height: 4),
         const SizedBox(height: 8),
         // A button, as in Vehicle Info: as a line of text it did not look
         // like something to press.
-        if (ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute))))
+        if (executeAvailable)
         Opacity(
           opacity: riding ? 0.4 : 1,
           child: PrimaryButton(

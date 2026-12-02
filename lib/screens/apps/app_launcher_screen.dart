@@ -22,6 +22,8 @@ import 'app_icons.dart';
 import '../../widgets/controls/edge_swipe.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/build_info.dart';
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 
 class AppLauncherScreen extends ConsumerWidget {
   const AppLauncherScreen({super.key});
@@ -173,7 +175,8 @@ class _BodyState extends ConsumerState<_Body> {
     final beta = ref.watch(betaChannelProvider);
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     // Removed or turned off on this scooter: no tile that cannot open.
-    final stockGone = ref.watch(stockMissingProvider) != null;
+    final stockGone = ref.watch(stockMissingProvider) != null ||
+        !ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     final focus = ref.watch(appsFocusProvider);
     final section = ref.watch(appsSectionProvider);
     final fresh = ref.watch(newAppsProvider);

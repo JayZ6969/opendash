@@ -453,7 +453,11 @@ class AccessNotifier extends Notifier<AccessView> {
       logEvent('access', 'helper_install', {'handed': handed});
       if (!ref.mounted) return false;
     }
-    final ok = p is MockPlatformService ? p.grant(a.name) : await recoveryService.grantAccess(a.name);
+    final ok = p is MockPlatformService
+        ? p.grant(a.name)
+        : recoveryService.executeAbsent
+            ? false
+            : await recoveryService.grantAccess(a.name);
     logEvent('access', 'grant', {'access': a.name, 'sent': ok});
     return ok;
   }

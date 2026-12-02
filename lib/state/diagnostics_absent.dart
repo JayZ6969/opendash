@@ -34,7 +34,10 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
       }
       _apply(next);
     });
-    final initial = _load(ref.read(vehicleProvider).moveOsVersion);
+    final version = ref.read(vehicleProvider).moveOsVersion;
+    // Startup recovery can run before the vehicle reports its software
+    // version, so use the conservative union until discovery completes.
+    final initial = version.isEmpty ? _loadAnyVersion() : _load(version);
     recoveryService.executeAbsent = initial.contains(DiagMethod.execute);
     return initial;
   }
@@ -62,6 +65,11 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
     final raw = PrefsService.getString(keyFor(version), '');
     return {...raw.split(',').where((m) => m.isNotEmpty)};
   }
+
+  Set<String> _loadAnyVersion() => {
+        for (final key in PrefsService.keysStartingWith('diagAbsent:'))
+          ...PrefsService.getString(key, '').split(',').where((m) => m.isNotEmpty),
+      };
 
   void _store(String version, Set<String> methods) => PrefsService.setString(keyFor(version), (methods.toList()..sort()).join(','));
 }

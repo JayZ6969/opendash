@@ -43,7 +43,7 @@ void main() {
     c.dispose();
 
     final next = container();
-    expect(recoveryService.executeAbsent, isFalse, reason: 'not known until the version is');
+    expect(recoveryService.executeAbsent, isTrue, reason: 'unknown software uses the conservative remembered union');
     (next.read(vehicleProvider.notifier) as _Scooter).moveOs('4.0.5');
     expect(next.read(diagnosticsAbsentProvider), {DiagMethod.execute});
     expect(recoveryService.executeAbsent, isTrue, reason: 'nothing is sent on the next start');

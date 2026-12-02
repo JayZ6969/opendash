@@ -39,6 +39,7 @@ import 'services/analytics_health.dart';
 import 'services/analytics_heartbeat.dart';
 import 'services/analytics_logger.dart';
 import 'services/recovery_service.dart';
+import 'services/diagnostics_methods.dart';
 import 'services/analytics_transitions.dart';
 import 'services/platform_provider.dart';
 import 'services/prefs_service.dart';
@@ -170,6 +171,11 @@ Future<void> main() async {
     // The process ends, as a build whose Dart side cannot run would.
     exit(1);
   }
+  await PrefsService.init();
+  // Boot recovery runs before Riverpod and vehicle discovery.
+  recoveryService.executeAbsent = PrefsService.keysStartingWith('diagAbsent:').any(
+    (key) => PrefsService.getString(key, '').split(',').contains(DiagMethod.execute),
+  );
   if (useAidlVehicle) {
     unawaited(() async {
       // An update that has started too often without reaching a stable
@@ -185,7 +191,6 @@ Future<void> main() async {
       }
     }());
   }
-  await PrefsService.init();
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
   ThemeOffer.decideSeen(firstStart: firstStart);
