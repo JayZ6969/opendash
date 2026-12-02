@@ -190,7 +190,6 @@ class _Strip extends StatelessWidget {
             if (i > 0) const SizedBox(width: QuickShade.gap),
             _ShadeKey(k, height: size, style: style, palette: p),
           ],
-          const Spacer(),
         ],
       ),
     );
