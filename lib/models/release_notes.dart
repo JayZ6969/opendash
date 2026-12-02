@@ -81,6 +81,9 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.8': ReleaseNotes('0.5.0-beta.8', [
+    ReleaseNote('island-controls', 'Dashboard, Back and More stay in a compact row over other apps.', kind: NoteKind.improved),
+  ]),
   '0.5.0-beta.7': ReleaseNotes('0.5.0-beta.7', [
     ReleaseNote('lock-phone', 'The Lock control now uses the scooter bus, as the phone app does.', kind: NoteKind.improved),
     ReleaseNote('diagnostics-available', 'Diagnostics only offers actions this scooter supports.', kind: NoteKind.improved),
