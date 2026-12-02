@@ -10,7 +10,7 @@ void main() {
   setUpAll(loadDashFonts);
 
   Map<String, Object?> model({String speed = '0', String unit = 'km/h', String mode = 'NORMAL', int? soc = 100, bool trunk = true}) => {
-        'state': 'collapsed',
+        'state': 'compact',
         'speed': speed,
         'unit': unit,
         'mode': mode,

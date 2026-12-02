@@ -162,7 +162,7 @@ void main() {
         helper(b);
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['wayBack'], isFalse);
         expect(b.sets.last['navBack'], isFalse);
       });
@@ -178,19 +178,18 @@ void main() {
       });
     });
 
-    test('over a parked app the island waits behind the row\'s More, which opens its panel', () {
+    test('over a parked app the navigation row stays visible until More opens the panel', () {
       island((async, c, b, platform, v) {
         final weather = appCatalog.firstWhere((a) => a.id == 'weather');
         platform.setInstalled(weather.package);
         helper(b);
         open(async, c, weather);
-        expect(b.sets.last['state'], 'expanded', reason: 'shown for a moment, so the rider sees where it went');
-        expect(_logged('island', 'reveal'), [{'app': 'weather'}]);
-        async.elapse(DashIsland.expandedFor);
+        expect(b.sets.last['state'], 'controls');
         expect(b.sets.last['ghost'], isTrue);
         expect(b.sets.last['expandable'], isTrue);
+        expect(_logged('island', 'reveal'), isEmpty);
         b.emit('tap', {'id': 'more'});
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['ghost'], isFalse);
         expect(_logged('ui', 'tap').last, {'target': 'island-expand', 'from': 'helper_more'});
       });
@@ -214,11 +213,11 @@ void main() {
         c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
         async.flushMicrotasks();
         expect(c.read(outsideAppProvider)?.id, 'system-notification_access');
-        async.elapse(DashIsland.expandedFor);
+        expect(b.sets.last['state'], 'controls');
         expect(b.sets.last['pill'], isTrue);
         expect(b.sets.last['expandable'], isTrue);
         b.emit('tap', {'id': 'more'});
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['pill'], isNot(isTrue));
         expect(c.read(outsideAppProvider)?.id, 'system-notification_access', reason: 'still on Android\'s page');
       });
@@ -240,11 +239,11 @@ void main() {
         platform.setInstalled(weather.package);
         helper(b);
         open(async, c, weather);
-        async.elapse(DashIsland.expandedFor);
+        async.elapse(DashIsland.panelAutoClose);
         ride(v);
         async.flushMicrotasks();
         b.emit('tap', {'id': 'more'});
-        expect(b.sets.last['state'], isNot('expanded'));
+        expect(b.sets.last['state'], isNot('panel'));
       });
     });
 
@@ -252,13 +251,13 @@ void main() {
       island((async, c, b, platform, v) {
         helper(b);
         open(async, c, auto);
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
         final weather = appCatalog.firstWhere((a) => a.id == 'weather');
         platform.setInstalled(weather.package);
         ride(v);
         async.flushMicrotasks();
         open(async, c, weather);
-        expect(b.sets.last['state'], isNot('expanded'));
+        expect(b.sets.last['state'], isNot('panel'));
         expect(_logged('island', 'reveal'), isEmpty);
       });
     });
@@ -298,7 +297,7 @@ void main() {
           async.flushMicrotasks();
           expect(b.sets, isEmpty, reason: 'OpenDash is still in front');
           c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
-          expect(b.sets.last['state'], 'collapsed');
+          expect(b.sets.last['state'], 'compact');
           expect(b.sets.last['speed'], '47');
           expect(b.sets.last['app'], auto.id);
         });
@@ -417,7 +416,7 @@ void main() {
           expect(b.sets, isEmpty);
           b.emit('covered', {'on': true});
           expect(c.read(ownScreenVisibleProvider), isFalse);
-          expect(b.sets.last['state'], 'collapsed');
+          expect(b.sets.last['state'], 'compact');
           expect(b.sets.last['app'], auto.id);
           expect(_logged('app', 'covered').single, {'by': auto.id});
         });
@@ -502,7 +501,7 @@ void main() {
     });
   });
 
-  group('collapsed content', () {
+  group('compact and controls content', () {
     test('parked shows P and the range', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
@@ -580,7 +579,7 @@ void main() {
         b.emit('tap', {'id': 'row'});
         async.flushMicrotasks();
         expect(platform.broughtToFront, 0, reason: 'the data is live: the row opens the panel');
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
       });
     });
 
@@ -596,7 +595,7 @@ void main() {
         b.emit('tap', {'id': 'row'});
         async.flushMicrotasks();
         expect(platform.broughtToFront, 1);
-        expect(b.sets.any((m) => m['state'] == 'expanded'), isFalse);
+        expect(b.sets.any((m) => m['state'] == 'panel'), isFalse);
       });
     });
 
@@ -624,21 +623,21 @@ void main() {
     });
   });
 
-  group('expanded', () {
-    test('stopped, the boot button is on the collapsed island; a tap on the row opens the controls', () {
+  group('panel', () {
+    test('stopped, the boot button is on the compact island; a tap on the row opens the panel', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
         open(async, c, auto);
         expect(b.sets.last['trunk'], isTrue);
         b.emit('tap', {'id': 'row'});
         final m = b.sets.last;
-        expect(m['state'], 'expanded');
+        expect(m['state'], 'panel');
         expect(
           [for (final x in m['controls']! as List) (x as Map)['id']],
           ['hazard', 'highBeam', 'trunk'],
         );
-        async.elapse(DashIsland.expandedFor);
-        expect(b.sets.last['state'], 'collapsed');
+        async.elapse(DashIsland.panelAutoClose);
+        expect(b.sets.last['state'], 'compact');
       });
     });
 
@@ -931,11 +930,11 @@ void main() {
         );
         expect(m['apps'], isEmpty);
         async.elapse(
-          DashIsland.expandedForMoving - const Duration(milliseconds: 1),
+          DashIsland.panelAutoCloseMoving - const Duration(milliseconds: 1),
         );
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         async.elapse(const Duration(milliseconds: 1));
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
       });
     });
 
@@ -944,7 +943,7 @@ void main() {
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
         b.emit('outside');
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
       });
     });
 
@@ -977,7 +976,7 @@ void main() {
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
         c.read(toastProvider.notifier).show('High beam on');
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['note'], 'High beam on');
       });
     });
@@ -1089,7 +1088,7 @@ void main() {
         b.emit('tap', {'id': 'navBack'});
         async.flushMicrotasks();
         expect(platform.backs, 2);
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(
           AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']),
           contains('island-android-back'),
@@ -1154,7 +1153,7 @@ void main() {
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['opens'], isFalse);
         b.emit('tap', {'id': 'row'});
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
         expect(b.sets.last['sub'], isNull, reason: 'opened once: not told again');
       });
     });
@@ -1475,7 +1474,7 @@ void main() {
         ride(v);
         open(async, c, auto);
         c.read(toastProvider.notifier).show('Bluetooth connected');
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
         expect(
           (b.sets.last['sub']! as Map)['text'],
           'Bluetooth connected',
@@ -1497,7 +1496,7 @@ void main() {
         expect((b.sets.last['att']! as Map)['badge'], '!');
         b.emit('tap', {'id': 'att'});
         async.flushMicrotasks();
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['att'], isNull);
         expect(platform.broughtToFront, 0);
       });
@@ -1523,7 +1522,7 @@ void main() {
         open(async, c, auto);
         v.debugVolume(70);
         expect(b.sets.last['sub'], {'text': 'Volume', 'bar': 0.7});
-        expect(b.sets.last['state'], 'collapsed');
+        expect(b.sets.last['state'], 'compact');
         async.elapse(DashIsland.volumeFor);
         expect(b.sets.last['sub'], isNull);
       });
@@ -1642,7 +1641,7 @@ void main() {
         expect(m.content['app'], 'carplay');
         expect(m.content['speed'], '37');
         c.read(dashIslandProvider.notifier).previewEvent('tap', {'id': 'row'});
-        expect(c.read(dashIslandProvider)!.state, 'expanded');
+        expect(c.read(dashIslandProvider)!.state, 'panel');
         c.read(islandPreviewProvider.notifier).set(null);
         expect(c.read(dashIslandProvider), isNull);
       });
@@ -1671,11 +1670,11 @@ void main() {
           open(async, c, auto);
           b.emit('tap', {'id': 'row'});
           async.flushMicrotasks();
-          expect(b.sets.last['state'], 'expanded');
+          expect(b.sets.last['state'], 'panel');
           v.setTrunkOpen(true);
           async.elapse(const Duration(milliseconds: 50));
           final m = b.sets.last;
-          expect(m['state'], 'expanded');
+          expect(m['state'], 'panel');
           expect(m['att'], isNull);
           expect(m['note'], isNot(''));
           expect(m['noteStrong'], isTrue);
@@ -1692,7 +1691,7 @@ void main() {
         expect(b.sets.last['state'], 'attention');
         b.emit('tap', {'id': 'att'});
         async.flushMicrotasks();
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(platform.broughtToFront, 0);
       });
     });
@@ -1706,7 +1705,7 @@ void main() {
         expect(b.sets.last['state'], 'attention');
         b.emit('tap', {'id': 'row'});
         async.flushMicrotasks();
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
       });
     });
 
@@ -1739,7 +1738,7 @@ void main() {
           expect(b.sets.every((m) => m['dot'] != true), isTrue);
           v.setTrunkOpen(false);
           async.elapse(const Duration(milliseconds: 50));
-          expect(b.sets.last['state'], 'collapsed');
+          expect(b.sets.last['state'], 'compact');
           expect(b.sets.last['att'], isNull);
         });
       },
@@ -1753,7 +1752,7 @@ void main() {
         async.elapse(const Duration(milliseconds: 50));
         b.emit('tap', {'id': 'att'});
         async.flushMicrotasks();
-        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['noteStrong'], isTrue);
         async.elapse(const Duration(seconds: 10));
         expect(

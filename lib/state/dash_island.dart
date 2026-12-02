@@ -142,8 +142,8 @@ final dashIslandProvider = NotifierProvider<DashIsland, IslandModel?>(DashIsland
 /// dashboard's own: this only picks from the providers that already hold
 /// them, and every tap calls the method the dashboard's control calls.
 class DashIsland extends Notifier<IslandModel?> {
-  static const expandedFor = Duration(seconds: 8);
-  static const expandedForMoving = Duration(seconds: 5);
+  static const panelAutoClose = Duration(seconds: 8);
+  static const panelAutoCloseMoving = Duration(seconds: 5);
   static const volumeFor = Duration(seconds: 2);
   static const confirmWithin = Duration(seconds: 1);
   static const keepAliveEvery = Duration(seconds: 1);
@@ -156,10 +156,9 @@ class DashIsland extends Notifier<IslandModel?> {
   int _seq = 0;
   int _shownSeq = -1;
   int _criticalSeq = -1;
-  bool _expanded = false;
-  String? _revealFor;
+  bool _panelOpen = false;
   String _hiddenReason = 'no_app';
-  Timer? _collapse;
+  Timer? _panelTimer;
   Timer? _keepAlive;
   Timer? _toastTimer;
   Timer? _confirm;
@@ -170,9 +169,9 @@ class DashIsland extends Notifier<IslandModel?> {
   Set<AlertKey> _seen = {};
 
   /// OpenDash Helper is linked and its accessibility service is on: it draws
-  /// the way back (Dashboard, Back) under the island and over Android's own
-  /// screens, so the island draws none of its own. Without it, the island's
-  /// pill and the panel's "‹ OpenDash" are the way back, as before.
+  /// the navigation row (Dashboard, Back, More) instead of the island body
+  /// over non-ride apps. More opens the full panel. Without it, the compact
+  /// island and panel's "‹ OpenDash" are the way back.
   bool _helperDraws = false;
   String? _helperSent;
 
@@ -188,24 +187,13 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.onDispose(() {
       _idleTimer?.cancel();
       _bridge.onEvent = null;
-      for (final t in [_collapse, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd]) {
+      for (final t in [_panelTimer, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd]) {
         t?.cancel();
       }
     });
     void on(ProviderListenable<Object?> p) => ref.listen<Object?>(p, (_, _) => _sync('data'));
     // Kotlin can report the cover before Dart has heard the launch answer.
-    ref.listen(outsideAppProvider, (previous, next) {
-      // Over a parked, non-ride app the island is only the helper's row
-      // (ghost): open it for a moment when such an app comes forward, so the
-      // rider sees where it went. It folds back after [expandedFor].
-      // The island is hidden until OpenDash leaves the front, so the opening
-      // waits for it to show over this app ([_derive]).
-      _revealFor = next != null &&
-              previous?.id != next.id &&
-              !next.usableWhileRiding &&
-              next.id != CatalogApp.stockDashboardId
-          ? next.id
-          : null;
+    ref.listen(outsideAppProvider, (_, _) {
       _applyCover();
     });
     ref.listen(ownScreenVisibleProvider, (_, shown) {
@@ -442,7 +430,7 @@ class DashIsland extends Notifier<IslandModel?> {
     if (next == null) {
       if (was == null) return;
       state = null;
-      _collapse?.cancel();
+      _panelTimer?.cancel();
       ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
       _bridge.hide(_hiddenReason);
       logEvent('island', 'state', {'from': was.state, 'to': 'hidden', 'cause': _hiddenReason});
@@ -542,7 +530,7 @@ class DashIsland extends Notifier<IslandModel?> {
       if (_idleWarned) _noteIdleWarning(null, ref.read(vehicleProvider));
       _hiddenReason = hidden ?? 'no_app';
       _front = null;
-      _expanded = false;
+      _panelOpen = false;
       _transient = null;
       _toast = null;
       _volume = null;
@@ -550,25 +538,17 @@ class DashIsland extends Notifier<IslandModel?> {
       _seen = active;
       return null;
     }
-    if (_revealFor == app.id) {
-      _revealFor = null;
-      if (_helperDraws && !ref.read(ridingLockoutProvider) && !ref.read(vehicleProvider).locked) {
-        logEvent('island', 'reveal', {'app': app.id});
-        _expanded = true;
-        _armCollapse();
-      }
-    }
-
     final theme = ref.read(shownThemeProvider);
     // The stock dashboard takes the data feed, and Android's own screens are
     // not a place to ride from: over those the island is only the way back.
-    if (app.id == CatalogApp.stockDashboardId || (app.id.startsWith('system-') && !_expanded)) {
+    if (app.id == CatalogApp.stockDashboardId || (app.id.startsWith('system-') && !_panelOpen)) {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
+      final showControls = _helperDraws && lockIn == null;
       _noteIdleWarning(lockIn, v);
       return IslandModel(++_seq, {
         'app': app.id,
-        'state': 'collapsed',
+        'state': showControls ? 'controls' : 'compact',
         'pill': true,
         // It may be moved unless the scooter is known to be moving. Over
         // the stock dashboard OpenDash has no live data (stock holds the
@@ -580,7 +560,7 @@ class DashIsland extends Notifier<IslandModel?> {
         // The helper's row is the way back here. The window stays (it is
         // what keeps the scooter told the rider is there), drawing nothing,
         // until a lock countdown has something to say.
-        'ghost': _helperDraws && lockIn == null,
+        'ghost': showControls,
         'expandable': _helperDraws && app.id != CatalogApp.stockDashboardId,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
@@ -609,9 +589,9 @@ class DashIsland extends Notifier<IslandModel?> {
     final passive = attention != null &&
         attention['priority'] != 'critical' &&
         !_answered.contains(attention['kind']);
-    final held = passive && _expanded ? attention : null;
+    final held = passive && _panelOpen ? attention : null;
     if (held != null) attention = null;
-    if (attention != null) _expanded = false;
+    if (attention != null) _panelOpen = false;
     // A toast never takes the panel away from a rider who is using it, and
     // only one that says something went wrong grows the island.
     final toast = attention?['kind'] == 'toast' ? null : _toast;
@@ -633,17 +613,22 @@ class DashIsland extends Notifier<IslandModel?> {
 
     final lockIn = _lockIn(v, app);
     _noteIdleWarning(lockIn, v);
+    final showControls = _helperDraws &&
+        !app.usableWhileRiding &&
+        !_panelOpen &&
+        attention == null &&
+        live;
 
     final content = <String, Object?>{
       'app': app.id,
       // Draw over OpenDash's own screen too (the Diagnostics tab covering the
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagRide,
-      'state': attention != null ? 'attention' : _expanded ? 'expanded' : 'collapsed',
+      'state': attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
       // More reveals this same island and its controls; ride apps keep the
       // compact island available and open the panel directly when tapped.
-      'ghost': _helperDraws && !app.usableWhileRiding && !_expanded && attention == null && live,
+      'ghost': showControls,
       'expandable': _helperDraws && !app.usableWhileRiding,
       'moving': moving,
       'light': light,
@@ -678,26 +663,26 @@ class DashIsland extends Notifier<IslandModel?> {
           ? 'Data not live'
           : held != null
               ? '${held['title']}'
-              : _expanded && toast != null
+              : _panelOpen && toast != null
                   ? toast.message
                   : v.cruiseMode == CruiseMode.active
                   ? 'Cruise'
                   : v.isCharging
                       ? 'Charging'
-                      : parked || _expanded
+                      : parked || _panelOpen
                           ? '${v.range} km'
                           : '',
-      'noteStrong': !live || held != null || (_expanded && toast != null),
+      'noteStrong': !live || held != null || (_panelOpen && toast != null),
       'noteColor': (!live || held?['priority'] == 'warning'
               ? onGlass(theme.warning)
-              : held != null || (_expanded && toast != null)
+              : held != null || (_panelOpen && toast != null)
                   ? theme.bone
                   : theme.ash)
           .toARGB32(),
       // A message or the volume gets a line of its own under the row for
       // its few seconds: beside the battery it was cut off, and making the
       // island wide enough for it made it too wide.
-      'sub': !live || _expanded || attention != null
+      'sub': !live || _panelOpen || attention != null
           ? null
           : lockIn != null
               ? _lockRow(lockIn)
@@ -714,7 +699,7 @@ class DashIsland extends Notifier<IslandModel?> {
                           ? {'text': 'Tap for more'}
                           : null,
       // A small handle on the closed island: a tap on the row opens it.
-      'opens': live && !_expanded && attention == null,
+      'opens': live && !_panelOpen && attention == null,
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
@@ -753,7 +738,7 @@ class DashIsland extends Notifier<IslandModel?> {
     final app = ref.read(outsideAppProvider);
     final apps = ref.read(appManagerProvider.notifier);
     logEvent('island', 'back_access', {'app': ?app?.id});
-    _expanded = false;
+    _panelOpen = false;
     apps.returnFromIsland();
     // With the helper carried, its Back is the one to switch on.
     final access = ref.read(helperStatusProvider).carried ? Access.helper : Access.back;
@@ -852,7 +837,7 @@ class DashIsland extends Notifier<IslandModel?> {
     }
     if (_transient != null) return _alert(_transient!);
     final toast = _toast;
-    if (toast != null && !_expanded && (toast.type == ToastType.warning || toast.type == ToastType.error)) {
+    if (toast != null && !_panelOpen && (toast.type == ToastType.warning || toast.type == ToastType.error)) {
       return {
         'kind': 'toast',
         'priority': toast.type == ToastType.error ? 'critical' : 'warning',
@@ -967,7 +952,7 @@ class DashIsland extends Notifier<IslandModel?> {
         _sync('touch');
       case 'outside':
         _present();
-        if (_expanded) _setExpanded(false, 'outside');
+        if (_panelOpen) _setPanelOpen(false, 'outside');
         _sync('touch');
       case 'tap':
         _present();
@@ -998,7 +983,7 @@ class DashIsland extends Notifier<IslandModel?> {
     final vehicle = ref.read(vehicleProvider.notifier);
     final apps = ref.read(appManagerProvider.notifier);
     final kind = model.attention?['kind'];
-    if (_expanded) _armCollapse();
+    if (_panelOpen) _armPanelClose();
     switch (id) {
       case 'row' when model.content['pill'] == true:
         uiTap('island-back', {'from': 'pill'});
@@ -1010,18 +995,18 @@ class DashIsland extends Notifier<IslandModel?> {
         uiTap('island-back', {'from': 'not_live'});
         apps.returnFromIsland();
       case 'row':
-        if (_expanded) {
-          _setExpanded(false, 'tap');
+        if (_panelOpen) {
+          _setPanelOpen(false, 'tap');
         } else if (model.attention == null || _passive(model)) {
           // The row above a warning opens the panel too: that is where the
           // rider's finger goes for it (seen in Chrome).
           uiTap('island-expand', {'from': ?kind});
-          _setExpanded(true, 'tap');
+          _setPanelOpen(true, 'tap');
         }
       case 'more' when !ref.read(ridingLockoutProvider):
-        if (!_expanded && (model.attention == null || _passive(model))) {
+        if (!_panelOpen && (model.attention == null || _passive(model))) {
           uiTap('island-expand', {'from': 'helper_more'});
-          _setExpanded(true, 'tap');
+          _setPanelOpen(true, 'tap');
         }
       case 'hazard':
         uiTap('island-hazard');
@@ -1057,7 +1042,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // mid-ride once opened the dashboard.
       case 'att' when _passive(model):
         uiTap('island-expand', {'from': kind});
-        _setExpanded(true, 'tap');
+        _setPanelOpen(true, 'tap');
       case 'action' when kind == 'auto_park':
         uiTap('island-keep-riding');
         ref.read(safetyWatchdogProvider.notifier).cancel();
@@ -1074,7 +1059,7 @@ class DashIsland extends Notifier<IslandModel?> {
         final current = ref.read(outsideAppProvider);
         if (id == 'app:dashboard' && current != null) {
           uiTap('island-dashboard');
-          _expanded = false;
+          _panelOpen = false;
           apps.returnFromIsland();
           return;
         }
@@ -1083,25 +1068,28 @@ class DashIsland extends Notifier<IslandModel?> {
           final target = _switchable(current).where((a) => a.id == id.substring(4)).firstOrNull;
           if (target == null) return;
           uiTap('island-app', {'id': target.id});
-          _expanded = false;
+          _panelOpen = false;
           apps.launch(target);
         }
     }
   }
 
-  void _setExpanded(bool on, String cause) {
-    _expanded = on;
+  void _setPanelOpen(bool on, String cause) {
+    _panelOpen = on;
     if (on && !_openedOnce) {
       _opened = true;
       PrefsService.setBool(PrefsKeys.islandOpened, true);
     }
-    _collapse?.cancel();
-    if (on) _armCollapse();
+    _panelTimer?.cancel();
+    if (on) _armPanelClose();
     _sync(cause);
   }
 
-  void _armCollapse() {
-    _collapse?.cancel();
-    _collapse = Timer(ref.read(ridingLockoutProvider) ? expandedForMoving : expandedFor, () => _setExpanded(false, 'timeout'));
+  void _armPanelClose() {
+    _panelTimer?.cancel();
+    _panelTimer = Timer(
+      ref.read(ridingLockoutProvider) ? panelAutoCloseMoving : panelAutoClose,
+      () => _setPanelOpen(false, 'timeout'),
+    );
   }
 }

@@ -77,17 +77,17 @@ class IslandPreview extends ConsumerWidget {
 class IslandLayout {
   IslandLayout(this.model) {
     final att = model['att'] as Map?;
-    final expanded = model['state'] == 'expanded';
+    final panelOpen = model['state'] == 'panel';
     final width = att != null
         ? (att['action'] != null ? 600.0 : 560.0)
-        : expanded
+        : panelOpen
             ? 680.0
             : model['pill'] == true
                 ? 220.0
                 : rowWidth(model);
     final extra = att != null
         ? (att['action'] != null ? 120.0 : 96.0)
-        : expanded
+        : panelOpen
             ? 220.0
             : model['sub'] != null
                 ? 44.0
@@ -95,7 +95,7 @@ class IslandLayout {
     size = Size(width, row + extra);
     hits.add((Rect.fromLTWH(0, 0, width, row), 'row'));
     if (model['pill'] == true) return;
-    if (att == null && !expanded && model['trunk'] == true) {
+    if (att == null && !panelOpen && model['trunk'] == true) {
       hits.add((Rect.fromLTWH(width - 62 - boot, 0, boot, row), 'trunk'));
     }
     if (att != null) {
@@ -112,7 +112,7 @@ class IslandLayout {
       }
       textRight = right - 8;
     }
-    if (expanded) {
+    if (panelOpen) {
       final controls = (model['controls'] as List? ?? const []).cast<Map>();
       const gap = 12.0;
       final inner = width - 36;
@@ -149,7 +149,7 @@ class IslandLayout {
     var x = 79 + math.max(measure(speed, 50, 600, width: 125), digits ? measure('88', 50, 600, width: 125) : 0.0) + 7;
     x += math.max(measure(m['unit'] as String? ?? '', 20, 400), measure(m['mode'] as String? ?? '', 20, 600)) + 16 + 17;
     if (soc != null) x += 43 + measure('$soc', 30, 600, width: 125) + 3 + measure('%', 20, 400) + 14;
-    if (m['trunk'] == true && m['state'] == 'collapsed') x += boot;
+    if (m['trunk'] == true && m['state'] == 'compact') x += boot;
     x += 40 * [m['highBeam'], m['trunkOpen']].where((b) => b == true).length;
     return math.max(460, (x + 62).ceilToDouble());
   }
@@ -211,7 +211,7 @@ class _IslandPainter extends CustomPainter {
     final ash = _c('ash');
     final hair = bone.withValues(alpha: 0.12);
     final rect = Offset.zero & size;
-    final radius = Radius.circular(m['state'] == 'expanded' ? 32 : 36);
+    final radius = Radius.circular(m['state'] == 'panel' ? 32 : 36);
     final rr = RRect.fromRectAndRadius(rect, radius);
 
     canvas.drawRRect(
@@ -270,8 +270,8 @@ class _IslandPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(1, IslandLayout.row, size.width - 2, 1), Paint()..color = hair);
     if (att != null) {
       _attention(canvas, att, size, bone, ash, hair);
-    } else if (m['state'] == 'expanded') {
-      _expanded(canvas, bone, hair);
+    } else if (m['state'] == 'panel') {
+      _panel(canvas, bone, hair);
     } else if (m['sub'] is Map) {
       _sub(canvas, m['sub']! as Map, size.width, bone, hair);
     }
@@ -326,7 +326,7 @@ class _IslandPainter extends CustomPainter {
     }
 
     var right = w - 62;
-    if (_b('trunk') && m['state'] == 'collapsed') {
+    if (_b('trunk') && m['state'] == 'compact') {
       right -= IslandLayout.boot;
       final button = RRect.fromRectAndRadius(Rect.fromLTRB(right + 6, mid - 28, right + 62, mid + 28), const Radius.circular(28));
       canvas.drawRRect(button, Paint()..color = bone.withValues(alpha: 0.09));
@@ -404,7 +404,7 @@ class _IslandPainter extends CustomPainter {
     if (body.isNotEmpty) _text(canvas, body, 96, mid + 24, 20, 400, ash, maxWidth: room);
   }
 
-  void _expanded(Canvas canvas, Color bone, Color hair) {
+  void _panel(Canvas canvas, Color bone, Color hair) {
     for (final (rect, c) in layout.controls) {
       final on = c['on'] == true;
       final a = c['enabled'] != false ? 1.0 : 0.38;

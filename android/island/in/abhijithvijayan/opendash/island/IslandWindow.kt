@@ -114,7 +114,7 @@ class IslandWindow(
         /// holds the island: nothing else goes beside it.
         fun holding(model: Map<String, Any?>): Boolean {
             val a = model["att"] as? Map<*, *>
-            return a?.get("priority") == "critical" || a?.get("action") != null || model["state"] == "expanded"
+            return a?.get("priority") == "critical" || a?.get("action") != null || model["state"] == "panel"
         }
     }
 
@@ -342,7 +342,7 @@ class IslandWindow(
                 targetW = if (action) W_ACTION else W_ATTENTION
                 targetH = ROW + if (action) H_ACTION else H_ATTENTION
             }
-            model["state"] == "expanded" -> {
+            model["state"] == "panel" -> {
                 targetW = W_EXPANDED
                 targetH = ROW + H_EXPANDED
             }
@@ -369,7 +369,7 @@ class IslandWindow(
             label = maxOf(measure(str("unit"), caption, 20f), measure(str("mode"), label, 20f)),
             socNumber = if (soc == null) 0f else measure(soc.toInt().toString(), numeral, 30f),
             percent = if (soc == null) 0f else measure("%", caption, 20f),
-            trunk = bool("trunk") && model["state"] == "collapsed",
+            trunk = bool("trunk") && model["state"] == "compact",
             lamps = listOf("highBeam", "trunkOpen").count { bool(it) },
         )
     }
@@ -547,7 +547,7 @@ class IslandWindow(
         }
         val top = if (snap[0] == 'b') height - M - h else M
         rect.set(left, top, left + w, top + h)
-        val radius = if (model["state"] == "expanded") 32f else 36f
+        val radius = if (model["state"] == "panel") 32f else 36f
         hits.clear()
 
         if (glass == null || gradientFor != h || glassLight != light) {
@@ -618,7 +618,7 @@ class IslandWindow(
             val fade = ((grow - 0.5f) * 2f).coerceIn(0f, 1f)
             canvas.saveLayerAlpha(rect.left, extraTop, rect.right, extraTop + h - ROW, (fade * 255).toInt())
             if (a != null) drawAttention(canvas, a, rect.left, extraTop, bone, ash, hair)
-            else if (model["state"] == "expanded") drawExpanded(canvas, rect.left, extraTop, bone, ash, hair)
+            else if (model["state"] == "panel") drawPanel(canvas, rect.left, extraTop, bone, ash, hair)
             else (model["sub"] as? Map<*, *>)?.let { drawSub(canvas, it, rect.left, extraTop, bone, hair) }
             canvas.restore()
             canvas.restore()
@@ -708,7 +708,7 @@ class IslandWindow(
         }
         var right = x0 + w - IslandRow.TRAIL
         if (!stale) {
-            if (bool("trunk") && model["state"] == "collapsed") {
+            if (bool("trunk") && model["state"] == "compact") {
                 right -= BOOT
                 tmp.set(right + 6f, mid - 28f, right + 62f, mid + 28f)
                 fill.color = alpha(bone, 0.09f)
@@ -737,7 +737,7 @@ class IslandWindow(
         }
         // A handle on the edge the panel opens from: the closed island
         // gave no sign that a tap opens it.
-        if (bool("opens") && !stale && model["state"] == "collapsed") {
+        if (bool("opens") && !stale && model["state"] == "compact") {
             fill.color = alpha(bone, 0.28f)
             val hy = if (snap[0] == 'b') y0 + 5f else y0 + ROW - 9f
             tmp.set(x0 + w / 2 - 18f, hy, x0 + w / 2 + 18f, hy + 4f)
@@ -838,7 +838,7 @@ class IslandWindow(
         }
     }
 
-    private fun drawExpanded(canvas: Canvas, x0: Float, y0: Float, bone: Int, ash: Int, hair: Int) {
+    private fun drawPanel(canvas: Canvas, x0: Float, y0: Float, bone: Int, ash: Int, hair: Int) {
         val controls = (model["controls"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
         val gap = 12f
         val inner = w - 36f
