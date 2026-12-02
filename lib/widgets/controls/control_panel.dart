@@ -28,7 +28,6 @@ import 'edge_swipe.dart';
 import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
-import '../../services/build_info.dart';
 import '../../services/diagnostics_methods.dart';
 import '../../state/auto_brightness.dart';
 import '../../state/scooter_capabilities.dart';
@@ -52,10 +51,9 @@ class ControlPanel extends ConsumerWidget {
   static const columnGap = 16.0;
   static const swipeVelocity = 200.0;
 
-  /// The lock key, on beta builds only until the bus lock is proven on a
-  /// scooter. Tests set it; null goes back to the build's own answer.
+  /// The lock key is available to everyone. Tests can override its visibility.
   static bool? _showLockOverride;
-  static bool get showLock => _showLockOverride ?? BuildInfo.isBeta;
+  static bool get showLock => _showLockOverride ?? true;
   @visibleForTesting
   static set showLock(bool? value) => _showLockOverride = value;
 
