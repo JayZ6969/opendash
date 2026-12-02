@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/diagnostics_methods.dart';
 import 'package:opendash/services/recovery_service.dart';
+import 'package:opendash/state/diagnostics_absent.dart';
 import 'package:opendash/services/wifican_codec.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/scooter_restart.dart';
@@ -58,11 +60,21 @@ void main() {
 
   ScooterRestart restart() => c.read(scooterRestartProvider.notifier);
 
+
   void park() {
     vehicle.setConnected(true);
     vehicle.setLocked(false);
     vehicle.setVehicleState(VehicleState.parked);
   }
+
+  test('a scooter whose diagnostics server lacks ExecuteADBCommand is told where to restart instead', () {
+    park();
+    c.listen(diagnosticsAbsentProvider, (_, _) {});
+    c.read(diagnosticsAbsentProvider.notifier).markAbsent(DiagMethod.execute);
+    restart().request('settings');
+    expect(c.read(passcodeGateProvider).open, isFalse, reason: 'no passcode for something that cannot happen');
+    expect(c.read(toastProvider)?.message, contains('Settings → Reboot Scooter'));
+  });
 
   void enterPasscode() {
     for (final d in [1, 2, 3, 4, 5, 6]) {

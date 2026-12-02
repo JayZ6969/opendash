@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
+import '../../../services/diagnostics_methods.dart';
+import '../../../state/scooter_capabilities.dart';
 import '../../../state/raw_recording_state.dart';
 import '../../../state/bus_log_state.dart';
 import '../../../state/analytics_settings.dart';
@@ -201,6 +203,7 @@ class _RecoveryPanel extends ConsumerWidget {
         const SizedBox(height: 8),
         // A button, as in Vehicle Info: as a line of text it did not look
         // like something to press.
+        if (ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute))))
         Opacity(
           opacity: riding ? 0.4 : 1,
           child: PrimaryButton(

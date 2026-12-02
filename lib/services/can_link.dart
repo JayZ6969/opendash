@@ -9,6 +9,7 @@ import 'analytics_logger.dart';
 import 'bms_decoder.dart';
 import 'bus_log.dart';
 import 'can_session.dart';
+import 'diagnostics_methods.dart';
 import 'fault_catalog.dart';
 import 'raw_recorder.dart';
 import 'scooter_survey.dart';
@@ -232,6 +233,13 @@ class CanBootMark extends CanEvent {
   final String stage;
 }
 
+/// The server answered [method] with UNIMPLEMENTED: this scooter's
+/// software does not have it ([DiagMethod]).
+class CanMethodAbsent extends CanEvent {
+  const CanMethodAbsent(this.method);
+  final String method;
+}
+
 /// [via] is the frame the server took (`app` or `hmi`), or null when none
 /// was written; [reason] says why not.
 class CanLockResult extends CanEvent {
@@ -383,14 +391,15 @@ class CanLink {
     }
   }
 
-  /// `CommandFromAPP` (0x6A1) = 2 is the phone app's lock; the VCU acts on
-  /// it outside any popup, unlike HHMIS's CTA_LOCK. `CommandFromHMI`
-  /// (0x6BC) = 1 (Lock_with_Steering) is the fallback S1Mods uses too. The
-  /// only frames OpenDash writes; the caller has proven the scooter stopped.
+  /// `CommandFromApp.Vehicle_LOCK` (2) on 0x6A1: the phone app's lock,
+  /// which the VCU acts on at any time. The stock head unit can write 0x6A1
+  /// (`MasterCommander.sendCloudCommandsToScooter`) but never sends this
+  /// value, and its own CTA_LOCK on 0x6BC is only a reply to the VCU's
+  /// popup; S1Mods locks this way. 0x6BC Lock_with_Steering, which no stock
+  /// app sends, is not tried. The only frame OpenDash writes; the caller has
+  /// proven the scooter stopped.
   static const appCommandId = 0x6A1;
   static const appLock = [2, 0, 0, 0, 0, 0, 0, 0];
-  static const hmiCommandId = 0x6BC;
-  static const hmiLockWithSteering = [1, 0, 0, 0, 0, 0, 0, 0];
 
   @visibleForTesting
   Future<void> lockLikeApp(int token, int deadlineMicros) async {
@@ -399,14 +408,22 @@ class CanLink {
     String? via;
     if (AnalyticsLogger.instance.monoMicros > deadlineMicros) {
       reason = 'late';
+    } else if (_noWrite) {
+      reason = 'absent';
     } else if (_disposed || session == null) {
       reason = 'no_link';
-    } else if (await session.write(appCommandId, appLock)) {
-      via = 'app';
-    } else if (!_disposed && identical(session, _session) && await session.write(hmiCommandId, hmiLockWithSteering)) {
-      via = 'hmi';
     } else {
-      reason = 'refused';
+      try {
+        if (await session.write(appCommandId, appLock)) {
+          via = 'app';
+        } else {
+          reason = 'refused';
+        }
+      } on DiagMethodAbsent {
+        _noWrite = true;
+        _absent(DiagMethod.write);
+        reason = 'absent';
+      }
     }
     emit(CanLockResult(token, via, reason));
   }
@@ -534,7 +551,7 @@ class CanLink {
 
   Future<void> _connect() async {
     final open = _open;
-    if (open == null || !_started || _disposed || _paused) return;
+    if (open == null || !_started || _disposed || _paused || _noBus) return;
     _attempt++;
     _connectStartedMicros = AnalyticsLogger.instance.monoMicros;
     logEvent('grpc', 'connect', {'attempt': _attempt});
@@ -561,8 +578,23 @@ class CanLink {
       _emitHealth();
     } catch (e) {
       logEvent('grpc', 'init_fail', {'error': e.toString()});
+      if (isUnimplemented(e)) {
+        // Asked again on the next start, never in a loop: no bus to read.
+        _noBus = true;
+        _absent(DiagMethod.init);
+        _emitHealth();
+        return;
+      }
       _lost('connect failed: $e');
     }
+  }
+
+  bool _noBus = false;
+  bool _noWrite = false;
+
+  void _absent(String method) {
+    logEvent('grpc', 'method_absent', {'method': method});
+    emit(CanMethodAbsent(method));
   }
 
   void _setDumpFallback(bool on) {

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../services/build_info.dart';
 import '../../models/connection_health.dart';
 import '../../providers/battery_diagnostics_provider.dart';
@@ -53,6 +55,7 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
   Widget build(BuildContext context) {
     final hhmis = ref.read(vehicleProvider.notifier).health;
     final grpc = ref.read(batteryDiagnosticsProvider.notifier).health;
+    final busReadable = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.init)));
     if (hhmis != null && _prevHhmis != null && hhmis.batches >= _prevHhmis!.batches) {
       _batchRate = hhmis.batches - _prevHhmis!.batches;
     }
@@ -104,7 +107,9 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
           else ...[
             DiagLine(
               'Status',
-              grpc.connected ? (grpc.receivingFrames ? 'Streaming' : 'Connected, no frames yet') : 'Retrying in ≤ ${grpc.backoffSeconds} s',
+              !busReadable
+                  ? "Not on this scooter's software"
+                  : grpc.connected ? (grpc.receivingFrames ? 'Streaming' : 'Connected, no frames yet') : 'Retrying in ≤ ${grpc.backoffSeconds} s',
               ok: grpc.connected && grpc.receivingFrames,
             ),
             DiagLine('Stream', grpc.dump ? 'Dump fallback' : 'ReadCanStream', ok: null),

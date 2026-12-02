@@ -4,6 +4,7 @@ import '../models/scooter_model.dart';
 import '../providers/mock_provider.dart';
 import '../providers/stock_profile.dart';
 import '../providers/vehicle_provider.dart';
+import 'diagnostics_absent.dart';
 import 'riding_settings.dart';
 
 /// What the scooter in front of the app has: the one place a screen or a
@@ -19,13 +20,20 @@ import 'riding_settings.dart';
 /// first moments of a start and never in the mock, and the scooter sends
 /// each availability flag only when it changes.
 class ScooterCapabilities {
-  const ScooterCapabilities({this.software, this.available = const {}, this.vehicleType});
+  const ScooterCapabilities({this.software, this.available = const {}, this.vehicleType, this.diagnosticsAbsent = const {}});
 
   final StockIdentity? software;
 
   /// `VehicleData.featureAvailable`.
   final Map<String, bool> available;
   final int? vehicleType;
+
+  /// `diagnostics_server` methods this software answered UNIMPLEMENTED.
+  final Set<String> diagnosticsAbsent;
+
+  /// Whether the scooter's `diagnostics_server` has [method]
+  /// ([DiagMethod]); unknown counts as yes, as for [sends].
+  bool diagnostics(String method) => !diagnosticsAbsent.contains(method);
 
   /// Whether the scooter's software has the stock command [cmd] and acts
   /// on it (`StockProfile.ignores`).
@@ -90,5 +98,10 @@ final scooterCapabilitiesProvider = Provider<ScooterCapabilities>((ref) {
   software.addListener(changed);
   ref.onDispose(() => software.removeListener(changed));
   final (available, type) = ref.watch(vehicleProvider.select((v) => (v.featureAvailable, v.vehicleType)));
-  return ScooterCapabilities(software: software.value, available: available, vehicleType: type);
+  return ScooterCapabilities(
+    software: software.value,
+    available: available,
+    vehicleType: type,
+    diagnosticsAbsent: ref.watch(diagnosticsAbsentProvider),
+  );
 });

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grpc/grpc.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/diagnostics_methods.dart';
 import 'package:opendash/services/recovery_service.dart';
 import 'package:opendash/services/uds_dtc.dart';
 import 'package:opendash/services/wifican_codec.dart';
@@ -16,12 +18,16 @@ class _FakeClient implements RecoveryClient {
   /// Index of the one command that answers RESP_FAIL.
   int? failAt;
   bool throwOnExecute;
+  bool unimplemented = false;
+  int calls = 0;
   String errorMessage;
   final executed = <String>[];
   int shutdowns = 0;
 
   @override
   Future<WifiCanResponse> execute(String command, Duration timeout) async {
+    calls++;
+    if (unimplemented) throw const GrpcError.unimplemented('Method not found: wifican.WifiCanRpc/ExecuteADBCommand');
     if (throwOnExecute) throw Exception('rpc refused');
     executed.add(command);
     final pass = ok && executed.length - 1 != failAt;
@@ -37,6 +43,30 @@ class _FakeClient implements RecoveryClient {
 void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(AnalyticsLogger.instance.resetForTest);
+
+  group('a server without ExecuteADBCommand (UNIMPLEMENTED)', () {
+    test('is learned once, reported, and never called again', () async {
+      final fake = _FakeClient()..unimplemented = true;
+      final svc = RecoveryService(clientFactory: (_, _) => fake);
+      final absent = <String>[];
+      svc.onAbsent = absent.add;
+      expect(await svc.forceStopStockDashboard(), isFalse);
+      expect(svc.executeAbsent, isTrue);
+      expect(absent, [DiagMethod.execute]);
+      expect(await svc.readHeadUnitMemory(), isNull);
+      expect(await svc.rebootHeadUnit(from: 'test'), isFalse);
+      expect(fake.calls, 1, reason: 'nothing more is sent once the server said it has no such method');
+    });
+
+    test('a refusal or a dropped link is not taken for absence', () async {
+      final fake = _FakeClient()..throwOnExecute = true;
+      final svc = RecoveryService(clientFactory: (_, _) => fake);
+      expect(await svc.forceStopStockDashboard(), isFalse);
+      expect(svc.executeAbsent, isFalse);
+      fake.throwOnExecute = false;
+      expect(await svc.forceStopStockDashboard(), isTrue);
+    });
+  });
 
   test('readFaults sends only the DTC read request and parses the response', () async {
     // MCU returns three stored codes (status 0x08 = not active).

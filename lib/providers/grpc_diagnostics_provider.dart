@@ -8,6 +8,7 @@ import '../services/can_host.dart';
 import '../services/can_link.dart';
 import '../services/can_session.dart';
 import '../state/active_faults.dart';
+import '../state/diagnostics_absent.dart';
 import 'battery_diagnostics_provider.dart';
 import 'mock_provider.dart';
 import 'vehicle_provider.dart';
@@ -147,6 +148,8 @@ class GrpcDiagnosticsNotifier extends BatteryDiagnosticsNotifier {
         }
       case CanBootMark(:final stage):
         bootMark(stage);
+      case CanMethodAbsent(:final method):
+        ref.read(diagnosticsAbsentProvider.notifier).markAbsent(method);
       case CanBusLogStatus() || CanRawStatus() || CanLockResult():
         super.onCanEvent(event);
     }
