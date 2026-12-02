@@ -81,6 +81,18 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.5': ReleaseNotes('0.5.0-beta.5', [
+    ReleaseNote('helper-updates', 'The dashboard helper offers itself after updates, and again when a newer one is ready.',
+        kind: NoteKind.improved),
+    ReleaseNote('island', 'The floating island fits its contents and stays together as one clear control.',
+        kind: NoteKind.improved),
+    ReleaseNote('diagnostics', 'Long labels in Diagnostics stay whole, with every value lined up.', kind: NoteKind.fixed),
+    ReleaseNote('style-preview', 'Style previews show their countdown; each tap gets one toast, with text that wraps.',
+        kind: NoteKind.improved),
+    ReleaseNote('prompts', 'Prompts take turns in a steady order, so one does not cover another.', kind: NoteKind.fixed),
+    ReleaseNote('trunk-key', 'The boot key works after unlock even when the scooter reports the boot open.',
+        kind: NoteKind.fixed),
+  ]),
   '0.5.0-beta.4': ReleaseNotes('0.5.0-beta.4', [
     ReleaseNote('helper', "A Dashboard and a Back button over every app, on Android's own screens too.",
         kind: NoteKind.added),
