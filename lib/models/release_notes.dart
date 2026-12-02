@@ -82,7 +82,11 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.5.0-beta.8': ReleaseNotes('0.5.0-beta.8', [
-    ReleaseNote('island-controls', 'Dashboard, Back and More stay in a compact row over other apps.', kind: NoteKind.improved),
+    ReleaseNote('island-controls', 'Dashboard, Back and More stay together in a compact row over other apps.', kind: NoteKind.improved),
+    ReleaseNote('island-more', 'Tap More to open the full island over your app.', kind: NoteKind.improved),
+    ReleaseNote('lock-stable', 'The Lock control is available in the quick panel on stable builds too.',
+        kind: NoteKind.added, showMe: ShowMe.quickControls),
+    ReleaseNote('lock-progress', 'A clear progress ring shows while the scooter is locking.', kind: NoteKind.improved),
   ]),
   '0.5.0-beta.7': ReleaseNotes('0.5.0-beta.7', [
     ReleaseNote('lock-phone', 'The Lock control now uses the scooter bus, as the phone app does.', kind: NoteKind.improved),

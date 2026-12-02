@@ -67,7 +67,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // 0.5.0-beta.7: these lines lead to no single destination.
       'lock-phone' || 'diagnostics-available' || 'side-stand-caption' || 'text-floor' => null,
       // 0.5.0-beta.8: these lines lead to no single destination.
-      'island-controls' => null,
+      'island-controls' || 'island-more' || 'lock-progress' => null,
+      'lock-stable' => ['quick-shade'],
       'appearance' => ['appearance'],
       'storage' => ['diag-storage'],
       _ => throw StateError('no Show me audit entry for "$id"'),
