@@ -191,8 +191,6 @@ class _Strip extends StatelessWidget {
             _ShadeKey(k, height: size, style: style, palette: p),
           ],
           const Spacer(),
-          Text('MORE WHEN STOPPED', style: _label(style, 20, p.ash)),
-          const SizedBox(width: QuickShade.gap),
         ],
       ),
     );
