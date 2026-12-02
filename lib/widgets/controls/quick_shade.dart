@@ -405,12 +405,11 @@ typedef _Brightness = ({int level, bool auto, String caption, void Function(doub
 _Brightness _brightness(WidgetRef ref) {
   final level = ref.watch(brightnessProvider);
   final auto = ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.autoBrightness)));
-  final sensor = ref.watch(vehicleProvider.select((v) => v.ambientReading != null));
   final b = ref.read(brightnessProvider.notifier);
   return (
     level: level,
     auto: auto,
-    caption: autoBrightnessCaption(on: auto, sensor: sensor, level: level),
+    caption: autoBrightnessCaption(on: auto, level: level),
     set: (x, {persist = true}) => b.set(x.round(), persist: persist),
     toggleAuto: () {
       uiToggle('shade-auto', !auto);

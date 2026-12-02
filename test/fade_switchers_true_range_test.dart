@@ -276,7 +276,7 @@ void main() {
       await settle(tester);
       expect(find.text('Day brightness'), findsNothing, reason: 'a working light sensor sets the level instead');
       expect(find.byKey(const ValueKey('auto-brightness-note')), findsNothing);
-      expect(find.textContaining("Following this scooter's light sensor. Now"), findsOneWidget);
+      expect(find.textContaining("Following your day and night levels. Now"), findsOneWidget);
     });
   });
 }

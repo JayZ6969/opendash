@@ -218,7 +218,7 @@ void main() {
       // Settings → Display's words for what auto brightness is doing.
       expect(
         text('shade-brightness-caption'),
-        autoBrightnessCaption(on: true, sensor: c.read(vehicleProvider).ambientReading != null, level: c.read(brightnessProvider)),
+        autoBrightnessCaption(on: true, level: c.read(brightnessProvider)),
       );
       // The level is auto's now: the slider does not take it.
       final before = c.read(brightnessProvider);

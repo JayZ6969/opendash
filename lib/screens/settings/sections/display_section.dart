@@ -51,10 +51,8 @@ class DisplaySection extends ConsumerWidget {
         ToggleRow(
           key: const ValueKey('display-autoBrightness'),
           label: RidingFeature.autoBrightness.label,
-          // With a working sensor there is nothing more to set: what it is
-          // doing is the caption. It used to follow the caption as a second
-          // grey line 16 px lower, two sentences that read as one broken one.
-          caption: autoBrightnessCaption(on: autoBrightnessOn, sensor: sensorDrives, level: brightness),
+          // Keep the current behavior with the feature description in one line.
+          caption: autoBrightnessCaption(on: autoBrightnessOn, level: brightness),
           value: autoBrightnessOn,
           onChanged: (on) => ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, on),
         ),

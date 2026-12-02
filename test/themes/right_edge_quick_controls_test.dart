@@ -155,7 +155,7 @@ void main() {
       expect(AnalyticsLogger.instance.recent('ui', 'toggle').map((e) => (e['data'] as Map)['target']), contains('shade-auto'));
       expect(
         text('shade-brightness-caption'),
-        autoBrightnessCaption(on: true, sensor: c.read(vehicleProvider).ambientReading != null, level: c.read(brightnessProvider)),
+        autoBrightnessCaption(on: true, level: c.read(brightnessProvider)),
       );
       // The round key says so too.
       expect(find.descendant(of: k('ctl-brightness'), matching: find.text('AUTO')), findsOneWidget);

@@ -31,7 +31,7 @@ void main() {
     expect(RidingFeature.autoBrightness.defaultOn, isTrue, reason: 'what ships');
     expect(RidingSettings().isOn(RidingFeature.autoBrightness), isTrue);
     expect(RidingFeature.autoBrightness.label, 'Auto brightness');
-    expect(RidingFeature.autoBrightness.caption, 'Follows the time of day, or a working light sensor');
+    expect(RidingFeature.autoBrightness.caption, 'Sets screen brightness for day and night around sunrise and sunset');
   });
 
   group('auto brightness', () {

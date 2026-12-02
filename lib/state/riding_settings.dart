@@ -58,7 +58,7 @@ enum RidingFeature {
         vacationMode => 'Reduces battery drain during long periods of no use',
         predictedRange => 'Learns your riding style to show a more accurate range estimate',
         takeMeHome => 'Keeps headlight on after parking for the set duration',
-        autoBrightness => 'Follows the time of day, or a working light sensor',
+        autoBrightness => 'Sets screen brightness for day and night around sunrise and sunset',
       };
 }
 

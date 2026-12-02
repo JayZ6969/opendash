@@ -181,7 +181,5 @@ class AutoBrightness extends Notifier<AutoBrightnessState> {
 }
 
 /// What auto brightness is doing, in Settings → Display and the quick shade.
-/// With a working sensor there is nothing more to set: what it is doing is
-/// the caption.
-String autoBrightnessCaption({required bool on, required bool sensor, required int level}) =>
-    on && sensor ? "Following this scooter's light sensor. Now $level%." : RidingFeature.autoBrightness.caption!;
+String autoBrightnessCaption({required bool on, required int level}) =>
+    on ? 'Following your day and night levels. Now $level%.' : RidingFeature.autoBrightness.caption!;
