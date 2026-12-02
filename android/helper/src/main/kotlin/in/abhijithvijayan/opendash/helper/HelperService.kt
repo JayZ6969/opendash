@@ -664,7 +664,9 @@ class HelperService : AccessibilityService() {
     private fun tabView(): View {
         val l = look()
         return FrameLayout(this).apply {
-            addView(View(context).apply { background = l.rounded(Color.argb(217, 232, 234, 240), 8f) }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            val tab = l.primaryFill
+            val visible = Color.argb(217, Color.red(tab), Color.green(tab), Color.blue(tab))
+            addView(View(context).apply { background = l.rounded(visible, 8f) }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {
