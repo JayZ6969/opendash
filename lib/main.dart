@@ -5,6 +5,7 @@ import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
 import 'state/touch_test.dart';
+import 'state/companion_query.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -703,6 +704,8 @@ class _Root extends ConsumerWidget {
     // auto-download setting is switched off, the block is read.
     ref.listen(firmwareProvider, (_, _) {});
     ref.listen(usagePingProvider, (_, _) {});
+    // The companion phone app asks, over adb, whether it may restart the scooter.
+    ref.listen(companionQueryProvider, (_, _) {});
     // Its own update check, and what the companion phone app sends, run from
     // start-up, not from the first screen that shows the bell.
     ref.listen(otaProvider, (_, _) {});

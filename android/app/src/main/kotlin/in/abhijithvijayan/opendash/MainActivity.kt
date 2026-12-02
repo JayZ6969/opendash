@@ -161,11 +161,13 @@ class MainActivity : FlutterActivity() {
         DashIsland.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         HelperBridge.attach(applicationContext)
         TouchWatch.attach(flutterEngine.dartExecutor.binaryMessenger)
+        CompanionQuery.attach(flutterEngine.dartExecutor.binaryMessenger)
         TouchWatch.start(applicationContext)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         PlatformPlugin.unregister(flutterEngine)
+        CompanionQuery.detach(flutterEngine.dartExecutor.binaryMessenger)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

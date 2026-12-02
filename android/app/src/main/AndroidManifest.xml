@@ -116,6 +116,16 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
+        <!-- The companion phone app's questions over adb (CompanionQuery.kt):
+             only the shell holds DUMP, so no app on the scooter can ask. -->
+        <receiver
+            android:name=".CompanionQueryReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="in.abhijithvijayan.opendash.RESTART_CHECK"/>
+            </intent-filter>
+        </receiver>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
