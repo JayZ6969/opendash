@@ -6,6 +6,7 @@ import '../../../models/version_text.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../providers/stock_profile.dart';
 import '../../../services/analytics_logger.dart';
+import '../../../services/diagnostics_methods.dart';
 import '../../../state/scooter_capabilities.dart';
 import '../../../state/scooter_restart.dart';
 import '../../../state/settings_state.dart';
@@ -65,6 +66,7 @@ class VehicleInfoSection extends ConsumerWidget {
             ),
           ),
         ),
+        if (ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)))) ...[
         const SectionHeader('Restart'),
         Opacity(
           opacity: canRestart ? 1 : 0.4,
@@ -80,6 +82,7 @@ class VehicleInfoSection extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         Text('Parked and unplugged only. Asks for the passcode. Takes about a minute.', style: DashText.caption(18, color: DashColors.ash)),
+        ],
       ],
     );
   }

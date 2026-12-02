@@ -71,6 +71,7 @@ import 'state/theme_offer.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/control_panel.dart';
+import 'state/diagnostics_absent.dart';
 import 'themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull;
 import 'state/strip_edge.dart';
 import 'widgets/controls/apps_swipe_zone.dart';
@@ -703,6 +704,8 @@ class _Root extends ConsumerWidget {
     // 13 s into a session; the CAN-only signals belong on the
     // dash from boot. Listen, not watch: it publishes every 500 ms.
     if (useAidlVehicle) ref.listen(batteryDiagnosticsProvider, (_, _) {});
+    // Kept alive so a method the diagnostics server lacks is remembered.
+    ref.listen(diagnosticsAbsentProvider, (_, _) {});
     // "kWh used" is integrated while riding, whether or not its page is up.
     if (useAidlVehicle) ref.listen(energyUsedProvider, (_, _) {});
     // The last SoC, range and odometer are kept whichever screen is up.

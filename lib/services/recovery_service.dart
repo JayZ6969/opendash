@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
 
 import 'analytics_logger.dart';
+import 'diagnostics_methods.dart';
 import 'head_unit_memory.dart';
 import 'storage_wear.dart';
 import 'uds_dtc.dart';
@@ -166,7 +167,7 @@ class RecoveryService {
     RecoveryClient? client;
     try {
       client = _clientFactory(host, port);
-      final result = await client.execute(meminfoCommand, const Duration(seconds: 20));
+      final result = await _execute(client, meminfoCommand, const Duration(seconds: 20));
       if (!result.ok) throw StateError('refused');
       final m = HeadUnitMemory.parse(result.message);
       final ours = m.processes.where((p) => p.name == _package).firstOrNull;
@@ -198,7 +199,7 @@ class RecoveryService {
     try {
       client = _clientFactory(host, port);
       Future<Map<int, (String, int)>> once() async {
-        final r = await client!.execute(HeadUnitWrites.command, const Duration(seconds: 20));
+        final r = await _execute(client!, HeadUnitWrites.command, const Duration(seconds: 20));
         if (!r.ok) throw StateError('refused');
         return HeadUnitWrites.parse(r.message);
       }
@@ -249,9 +250,9 @@ class RecoveryService {
     RecoveryClient? client;
     try {
       client = _clientFactory(host, port);
-      var payload = parseIsotpHex((await client.execute(dtcReadCommand(ecu), timeout)).message);
+      var payload = parseIsotpHex((await _execute(client, dtcReadCommand(ecu), timeout)).message);
       if (payload.isEmpty) {
-        payload = parseIsotpHex((await client.execute(dtcReadCommand(ecu), timeout)).message);
+        payload = parseIsotpHex((await _execute(client, dtcReadCommand(ecu), timeout)).message);
       }
       final result = ecuFaultResult(ecu, payload, catalog);
       logEvent('recovery', 'read_faults', {
@@ -273,6 +274,27 @@ class RecoveryService {
 
   /// Sends [commands] in order over one channel and stops at the first that
   /// fails; one `recovery.action` for the whole action.
+  /// `ExecuteADBCommand` lacking on this scooter's server ([DiagMethod]):
+  /// set from what is remembered for its software, and on the first
+  /// UNIMPLEMENTED. While absent nothing is sent.
+  bool executeAbsent = false;
+  void Function(String method)? onAbsent;
+
+  Future<WifiCanResponse> _execute(RecoveryClient client, String command, Duration timeout) async {
+    if (executeAbsent) throw const DiagMethodAbsent(DiagMethod.execute);
+    try {
+      return await client.execute(command, timeout);
+    } catch (e) {
+      if (isUnimplemented(e)) {
+        executeAbsent = true;
+        logEvent('recovery', 'method_absent', {'method': DiagMethod.execute});
+        onAbsent?.call(DiagMethod.execute);
+        throw const DiagMethodAbsent(DiagMethod.execute);
+      }
+      rethrow;
+    }
+  }
+
   Future<bool> _run(List<String> commands, {required String name}) async {
     final start = AnalyticsLogger.instance.monoMicros;
     RecoveryClient? client;
@@ -282,7 +304,7 @@ class RecoveryService {
       var ok = true;
       var message = '';
       for (; step < commands.length && ok; step++) {
-        final result = await client.execute(commands[step], timeout);
+        final result = await _execute(client, commands[step], timeout);
         ok = result.ok;
         message = result.message;
       }

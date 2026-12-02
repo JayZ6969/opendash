@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grpc/grpc.dart';
 import 'package:opendash/models/battery_diagnostics.dart';
 import 'package:opendash/providers/battery_diagnostics_provider.dart';
 import 'package:opendash/providers/grpc_diagnostics_provider.dart';
@@ -12,6 +13,8 @@ import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/bms_decoder.dart';
 import 'package:opendash/services/can_link.dart';
+import 'package:opendash/services/diagnostics_methods.dart';
+import 'package:opendash/state/diagnostics_absent.dart';
 import '../helpers/stock.dart';
 
 Uint8List frame(int id, List<int> data) {
@@ -49,8 +52,11 @@ class _Session implements FrameSession {
   final writes = <(int, List<int>)>[];
   final refuse = <int>{};
 
+  bool writeAbsent = false;
+
   @override
   Future<bool> write(int canId, List<int> data) async {
+    if (writeAbsent) throw const DiagMethodAbsent(DiagMethod.write);
     writes.add((canId, data));
     return !refuse.contains(canId);
   }
@@ -98,7 +104,7 @@ void main() {
       });
     });
 
-    test('falls back to the HMI lock with steering when the app frame is refused', () {
+    test('a refused app frame is not followed by any other frame', () {
       fakeAsync((async) {
         final frames = StreamController<List<int>>();
         final session = _Session(frames.stream)..refuse.add(0x6A1);
@@ -108,9 +114,9 @@ void main() {
         CanLockResult? r;
         c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then((v) => r = v);
         async.flushMicrotasks();
-        expect(r?.via, 'hmi');
-        expect(session.writes.map((w) => w.$1), [0x6A1, 0x6BC]);
-        expect(session.writes.last.$2, CanLink.hmiLockWithSteering);
+        expect(r?.via, isNull);
+        expect(r?.reason, 'refused');
+        expect(session.writes.map((w) => w.$1), [0x6A1], reason: 'stock never sends 0x6BC Lock_with_Steering');
         c.dispose();
         frames.close();
       });
@@ -142,6 +148,45 @@ void main() {
         expect(r?.reason, 'late');
         expect(session.writes, isEmpty);
         link.dispose();
+      });
+    });
+  });
+
+  group('a server that lacks a method (UNIMPLEMENTED)', () {
+    test('no Init: asked once, never retried, and remembered as absent', () {
+      fakeAsync((async) {
+        var attempts = 0;
+        final c = harness(() async {
+          attempts++;
+          throw const GrpcError.unimplemented('Method not found: wifican.WifiCanRpc/Init');
+        });
+        c.read(batteryDiagnosticsProvider);
+        async.flushMicrotasks();
+        async.elapse(GrpcDiagnosticsNotifier.retryMax * 3);
+        expect(attempts, 1);
+        expect(c.read(diagnosticsAbsentProvider), {DiagMethod.init});
+        c.dispose();
+      });
+    });
+
+    test('no WriteCanFrame: the lock says absent at once, and is not tried again', () {
+      fakeAsync((async) {
+        final frames = StreamController<List<int>>();
+        final session = _Session(frames.stream)..writeAbsent = true;
+        final c = harness(() async => session);
+        c.read(batteryDiagnosticsProvider);
+        async.flushMicrotasks();
+        final results = <CanLockResult>[];
+        c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then(results.add);
+        async.flushMicrotasks();
+        session.writeAbsent = false;
+        c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then(results.add);
+        async.flushMicrotasks();
+        expect(results.map((r) => r.reason), ['absent', 'absent']);
+        expect(session.writes, isEmpty);
+        expect(c.read(diagnosticsAbsentProvider), {DiagMethod.write});
+        c.dispose();
+        frames.close();
       });
     });
   });

@@ -29,6 +29,7 @@ import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/build_info.dart';
+import '../../services/diagnostics_methods.dart';
 import '../../state/auto_brightness.dart';
 import '../../state/scooter_capabilities.dart';
 
@@ -306,6 +307,8 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
   final armed = ref.watch(lockConfirmProvider);
   final locking = ref.watch(lockingProvider);
   final canRestart = ref.watch(vehicleProvider.select(restartAvailable));
+  // A reduced diagnostics server cannot restart the head unit.
+  final hasRestart = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
   final hazard = ref.watch(vehicleProvider.select((v) => v.hazard));
   final hazardAvailable = ref.watch(
     scooterCapabilitiesProvider.select((c) => c.hazard),
@@ -438,6 +441,7 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
             icon: (fg) => LockGlyph(armed: armed, locking: locking, ringSize: ControlPanel.buttonSize - 14),
           ),
         // Behind the passcode: a mis-tap here would reboot the head unit.
+        if (hasRestart)
         QuickKey(
           id: 'ctl-restart',
           enabled: canRestart,

@@ -23,6 +23,8 @@ import 'battery_tab.dart';
 import 'connections_tab.dart';
 import 'memory_tab.dart';
 import 'storage_tab.dart';
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/fault_catalog.dart';
 import '../../services/uds_dtc.dart';
@@ -524,6 +526,7 @@ class _EcuFaultRead extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dtc = ref.watch(dtcReadProvider);
     final riding = ref.watch(ridingLockoutProvider);
+    final canRead = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -531,6 +534,9 @@ class _EcuFaultRead extends ConsumerWidget {
           children: [
             const SectionHeader('ECU faults'),
             const Spacer(),
+            if (!canRead)
+              Text("Not on this scooter's software", key: const ValueKey('diag-read-faults-absent'), style: DashText.caption(20, color: DashColors.ash))
+            else
             GestureDetector(
               key: const ValueKey('diag-read-faults'),
               // Still tappable while riding: the notifier refuses and says why.

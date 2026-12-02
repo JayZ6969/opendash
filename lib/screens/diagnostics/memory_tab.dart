@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/head_unit_memory.dart';
 import '../../services/memory_stats.dart';
@@ -73,6 +75,7 @@ class _MemoryTabState extends ConsumerState<MemoryTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canRead = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     final stats = MemoryStats.instance;
     final l = stats.latest;
     final map = stats.map;
@@ -142,13 +145,16 @@ class _MemoryTabState extends ConsumerState<MemoryTab> {
             DiagLine('Not in any app (kernel, graphics)', _mb(_headUnit!.lostKb), ok: null),
             for (final p in _headUnit!.processes.take(MemoryTab.processRows))
               DiagLine(_label(p.name), '${p.mb} MB', ok: null, key: ValueKey('diag-memory-proc-${p.name}')),
-          ] else
+          ] else if (!canRead)
+            const DiagLine('Not on this scooter', "Its software doesn't offer this read", ok: null)
+          else
             DiagLine(
               _readFailed ? 'Could not read' : 'Not read yet',
               _readFailed ? 'The diagnostics service did not answer' : 'Takes a few seconds; parked only',
               ok: _readFailed ? false : null,
             ),
           const SizedBox(height: BatteryTab.gap),
+          if (canRead)
           Opacity(
             opacity: riding || _reading ? 0.4 : 1,
             child: PrimaryButton(

@@ -5,6 +5,8 @@ import '../../models/battery_diagnostics.dart';
 import '../../models/battery_health.dart';
 import '../../providers/battery_diagnostics_provider.dart';
 import '../../providers/mock_provider.dart';
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../state/battery_health_state.dart';
 import '../../state/charge_energy_state.dart';
 import '../../state/format_settings.dart';
@@ -15,6 +17,7 @@ import '../../theme/tokens.dart';
 import 'cell_bar_chart.dart';
 import 'diag_info.dart';
 import 'temp_heatmap.dart';
+import 'connections_tab.dart' show DiagLine;
 
 /// The motor and its controller read exactly 0 while the controller sleeps
 /// (`VehicleData.motorTempKnown`); that is no reading, so it shows as none.
@@ -102,6 +105,7 @@ class BatteryTab extends ConsumerWidget {
     final rangeKnown = ref.watch(vehicleProvider.select((v) => v.rangeKnown));
     final useMiles = ref.watch(useMilesProvider);
     final health = ref.watch(batteryHealthProvider);
+    final busReadable = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.init)));
     final (packMin, packMax) = ref.watch(vehicleProvider.select((v) => (v.batteryMinTemp, v.batteryMaxTemp)));
     final useF = ref.watch(useFahrenheitProvider);
     final motorOn = ref.watch(vehicleProvider.select((v) => v.vehicleState.motorOn));
@@ -129,6 +133,11 @@ class BatteryTab extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!busReadable) ...[
+            const DiagLine('Cell data', "Not on this scooter's software: it does not share the battery bus", ok: null,
+                key: ValueKey('diag-battery-no-bus')),
+            const SizedBox(height: BatteryTab.gap),
+          ],
           Row(
             children: [
               Expanded(

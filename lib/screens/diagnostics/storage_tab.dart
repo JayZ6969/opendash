@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/diagnostics_methods.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/recovery_service.dart';
 import '../../services/storage_wear.dart';
@@ -54,6 +56,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
 
   @override
   Widget build(BuildContext context) {
+    final canRead = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     final w = _wear;
     final riding = ref.watch(ridingLockoutProvider);
     final rate = w?.dataGbPerDay;
@@ -82,6 +85,8 @@ class _StorageTabState extends ConsumerState<StorageTab> {
           if (_writers != null)
             for (final p in _writers!.take(StorageTab.processRows))
               DiagLine(_label(p.name), _mb(p.bytesPerHour), ok: null, key: ValueKey('diag-storage-proc-${p.name}'))
+          else if (!canRead)
+            const DiagLine('Not on this scooter', "Its software doesn't offer this read", ok: null)
           else
             DiagLine(
               _readFailed ? 'Could not read' : 'Not read yet',
@@ -89,6 +94,7 @@ class _StorageTabState extends ConsumerState<StorageTab> {
               ok: _readFailed ? false : null,
             ),
           const SizedBox(height: BatteryTab.gap),
+          if (canRead)
           Opacity(
             opacity: riding || _reading ? 0.4 : 1,
             child: PrimaryButton(

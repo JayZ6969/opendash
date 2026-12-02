@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
+import '../services/diagnostics_methods.dart';
 import '../services/recovery_service.dart';
 import 'passcode_gate.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
+import 'scooter_capabilities.dart';
 import 'toast_state.dart';
 
 bool hasLiveVehicleData(VehicleData v) => v.hhmisKnown;
@@ -94,6 +96,14 @@ class ScooterRestart extends Notifier<RestartConfirm?> {
 
   void request(String from) {
     final v = ref.read(vehicleProvider);
+    if (!ref.read(scooterCapabilitiesProvider).diagnostics(DiagMethod.execute)) {
+      logEvent('recovery', 'restart_refused', {'from': from, 'why': 'execute_absent'});
+      ref.read(toastProvider.notifier).show(
+        "This scooter's software can't be restarted from here. Use the stock dashboard: Settings → Reboot Scooter.",
+        type: ToastType.warning,
+      );
+      return;
+    }
     if (!restartAvailable(v)) return _blocked(from, v);
     logEvent('recovery', 'restart_requested', {'from': from, 'live_data': hasLiveVehicleData(v)});
     ref.read(passcodeGateProvider.notifier).request(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:grpc/grpc.dart';
 
 import 'bms_decoder.dart';
+import 'diagnostics_methods.dart';
 import 'wifican_codec.dart';
 
 /// An open connection delivering raw 16-byte CAN frames.
@@ -13,8 +14,9 @@ abstract interface class FrameSession {
   /// `CanDumpStream`: every frame on the bus, for when [stream] is silent.
   Stream<List<int>> openDump();
 
-  /// `WriteCanFrame`: true only when the server answers `RESP_SUCCESS`.
-  /// Only [CanLink.lockLikeApp] calls it.
+  /// `WriteCanFrame`: true only when the server answers `RESP_SUCCESS`;
+  /// throws [DiagMethodAbsent] when the server lacks it. Only
+  /// [CanLink.lockLikeApp] calls it.
   Future<bool> write(int canId, List<int> data);
 
   Future<void> close();
@@ -68,7 +70,8 @@ class _GrpcSession implements FrameSession {
   Future<bool> write(int canId, List<int> data) async {
     try {
       return (await _client.writeCanFrame(canId, data)).ok;
-    } catch (_) {
+    } catch (e) {
+      if (isUnimplemented(e)) throw const DiagMethodAbsent(DiagMethod.write);
       return false;
     }
   }
