@@ -54,8 +54,7 @@ enum RidingFeature {
         autoHeadlight => 'Turns the headlight on automatically when riding',
         autoTurnOff => 'Turns off indicators after a set time',
         motorCutOff => 'Cuts motor power if the throttle is stuck open',
-        sideStandCutOff =>
-          'When disabled, the scooter ignores the side stand sensor. Enable this bypass if your stand sensor is damaged.',
+        sideStandCutOff => "On: the scooter won't ride with the stand down. Turn off only if the stand sensor is broken.",
         vacationMode => 'Reduces battery drain during long periods of no use',
         predictedRange => 'Learns your riding style to show a more accurate range estimate',
         takeMeHome => 'Keeps headlight on after parking for the set duration',

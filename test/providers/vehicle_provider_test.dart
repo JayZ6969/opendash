@@ -2398,6 +2398,20 @@ void main() {
           expect(h.state.pendingLock?.source, LockSource.userLock, reason: 'still waits for the ESCL echo');
           h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 3});
           expect(h.state.pendingLock, isNull);
+          async.elapse(AidlVehicleNotifier.canLockEchoWait);
+          expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty, reason: 'echoed: nothing more');
+        });
+      });
+
+      test('a bus lock the scooter does not echo is followed by CTA_LOCK', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true});
+          h.notifier.canLock = () async => const CanLockResult(0, 'app');
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          async.elapse(AidlVehicleNotifier.canLockEchoWait);
+          expect(h.calls, contains('sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: 0}'));
+          expect(events('safety', 'lock_can_unconfirmed'), hasLength(1));
         });
       });
 

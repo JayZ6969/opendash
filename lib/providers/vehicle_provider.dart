@@ -393,6 +393,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// arriving ~12 s after the send; 15 s leaves a margin without masking
   /// a genuinely dead lock for long.
   static const lockEchoTimeout = Duration(seconds: 15);
+
+  /// How long a bus lock may go unechoed before CTA_LOCK is sent as well.
+  static const canLockEchoWait = Duration(seconds: 4);
   static const lockFailedHold = Duration(seconds: 10);
 
   /// OpenDash's own debounce (stock raises no popup from the status
@@ -752,6 +755,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Timer? _unknownTimer;
   Timer? _lockTimer;
   bool _rawBeamOn = false;
+  Timer? _lockCanCheck;
   Timer? _lockFailedTimer;
   Timer? _esclLockFailDebounce;
   Timer? _esclUnlockFailDebounce;
@@ -908,6 +912,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _unknownTimer?.cancel();
       _lockTimer?.cancel();
       _lockFailedTimer?.cancel();
+      _lockCanCheck?.cancel();
       _esclLockFailDebounce?.cancel();
       _esclUnlockFailDebounce?.cancel();
       _lockRecheck?.cancel();
@@ -3520,6 +3525,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// `unlockFailedWarning` for the banner.
   @override
   void retryUnlock() {
+    // Stock's own sender of CTA_UNLOCK is unreachable in every build: this
+    // is ours, so it goes only on proven-stopped data like the lock.
+    if (refuseUnlessStopped(ref, state, 'retry_unlock', 'Stop to retry the handlebar unlock')) return;
     _esclUnlockFailDebounce?.cancel();
     _esclUnlockFailDebounce = Timer(esclFailDebounce, () {
       _esclUnlockFailDebounce = null;
@@ -3583,8 +3591,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     )) {
       return;
     }
-    // Stock turns hazards off with the lock (SettingsInfoManager on
-    // ACTION_LOCKSCOOTER).
+    // Hazards off with the lock, as stock's vacation flow does before its
+    // lock (SettingsInfoManager on ACTION_LOCKSCOOTER, the vacation popup's
+    // button): a lock that leaves them flashing drains the battery.
     if (state.hazard) _setHazard(false);
     // Stock's LOCK_HANDLE_PRESSED re-checks 3 s later: still failed means
     // CTA_IGNORE again and the negative chime.
@@ -3604,6 +3613,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final attempt = LockAttempt(sentAtMicros: sentAt, source: source);
     _lockTimer?.cancel();
     _lockFailedTimer?.cancel();
+    _lockCanCheck?.cancel();
     state = state.copyWith(
       pendingLock: () => attempt,
       lockFailedAtMicros: () => null,
@@ -3625,6 +3635,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
         if (state.pendingLock != attempt) return;
         if (can.via != null) {
           toast('Locking');
+          // The server's success says the frame was queued, not that the VCU
+          // saw it (an asleep bridge drops it and still answers success):
+          // with no "locked" echo in time, CTA_LOCK goes too.
+          _lockCanCheck?.cancel();
+          _lockCanCheck = Timer(canLockEchoWait, () {
+            _lockCanCheck = null;
+            if (state.pendingLock != attempt || !state.provenStopped) return;
+            logEvent('safety', 'lock_can_unconfirmed', {'via': can.via});
+            _send('sendIntCmd', {'cmd': cmd, 'value': value});
+          });
           return;
         }
         // The bus write took a moment: the scooter must still be stopped.
