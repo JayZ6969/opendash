@@ -717,7 +717,7 @@ class LockGlyph extends StatelessWidget {
                 key: const ValueKey('lock-progress'),
                 strokeWidth: 2,
                 color: DashColors.critical,
-                trackColor: DashColors.ash.withValues(alpha: 0.35),
+                backgroundColor: DashColors.ash.withValues(alpha: 0.35),
                 strokeCap: StrokeCap.round,
               ),
             )
