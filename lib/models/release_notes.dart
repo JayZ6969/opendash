@@ -81,6 +81,12 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.7': ReleaseNotes('0.5.0-beta.7', [
+    ReleaseNote('lock-phone', 'The Lock control now uses the scooter bus, as the phone app does.', kind: NoteKind.improved),
+    ReleaseNote('diagnostics-available', 'Diagnostics only offers actions this scooter supports.', kind: NoteKind.improved),
+    ReleaseNote('side-stand-caption', 'Side stand captions and thermal runaway warnings say what to expect.', kind: NoteKind.improved),
+    ReleaseNote('text-floor', 'Dashboard text stays above a readable 20 px minimum.', kind: NoteKind.fixed),
+  ]),
   '0.5.0-beta.6': ReleaseNotes('0.5.0-beta.6', [
     ReleaseNote('companion-restart', 'The companion app restarts the scooter only when it is parked and unplugged.',
         kind: NoteKind.added),
