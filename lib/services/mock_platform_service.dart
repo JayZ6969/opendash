@@ -468,6 +468,7 @@ class MockPlatformService implements PlatformService {
   /// The installer: null takes the file, a string refuses it.
   String? installError;
   final selfInstalls = <(String, int)>[];
+  final selfInstallsWithHelper = <bool>[];
   Map<String, Object?> record = {'from': 0, 'to': 0, 'starts': 0};
 
   static Map<String, Object?> fakeRelease({
@@ -564,8 +565,9 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Future<String?> selfUpdateInstall(String filePath, int build) async {
+  Future<String?> selfUpdateInstall(String filePath, int build, {bool withHelper = false}) async {
     selfInstalls.add((filePath, build));
+    selfInstallsWithHelper.add(withHelper);
     if (installError != null) return installError;
     record = {'from': installedBuild, 'to': build, 'starts': 0};
     return null;

@@ -203,7 +203,9 @@ abstract class PlatformService {
 
   /// Hands the checked file to Android's installer as build [build]. Null
   /// when Android took it (its own confirmation follows), else why not.
-  Future<String?> selfUpdateInstall(String filePath, int build);
+  /// [withHelper]: the newer OpenDash Helper the file carries may go in the
+  /// same confirmation (Android 11 and later only).
+  Future<String?> selfUpdateInstall(String filePath, int build, {bool withHelper = false});
 
   /// The update handed to the installer and not yet seen to run: `from`,
   /// `to`, `starts`, `installed`, and the installer's `status` / `message`

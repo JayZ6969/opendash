@@ -17,6 +17,7 @@ import 'access_state.dart';
 import 'active_theme.dart';
 import 'apps_state.dart';
 import 'firmware_state.dart';
+import 'helper_status.dart';
 import 'passcode_gate.dart';
 import 'presence_hold.dart';
 import 'prompt_surface.dart';
@@ -1116,16 +1117,22 @@ class OtaNotifier extends Notifier<OtaData> {
       _toast(refusalText(refusal), warning: true);
       return;
     }
+    // Only a helper the rider already has, and has not switched off for
+    // good, is updated along with OpenDash. One they never added or turned
+    // down is offered by itself after the update, never brought along.
+    final helper = ref.read(helperStatusProvider);
+    final withHelper = helper.installed >= 0 && !PrefsService.getBool(PrefsKeys.helperRefused, false);
     logEvent('selfupdate', 'install_start', {
       'from': _installed,
       'to': release.build,
+      'helper': withHelper,
     });
     await AnalyticsLogger.instance.flush();
     state = state.copyWith(
       status: OtaStatus.installing,
       pendingBuild: release.build,
     );
-    final error = await _platform.selfUpdateInstall(path, release.build);
+    final error = await _platform.selfUpdateInstall(path, release.build, withHelper: withHelper);
     if (!ref.mounted) return;
     if (error == null) {
       // Android's confirmation normally takes the screen, and coming back

@@ -10,8 +10,10 @@ import android.os.SystemClock
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import `in`.abhijithvijayan.opendash.helper.HelperContract
 import java.io.File
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 /// OpenDash updating itself from its GitHub releases: the question asked of
 /// GitHub, the hand-over to Android's installer, and the record of an
@@ -128,36 +130,128 @@ object SelfUpdate {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /// Hands [apk] to Android's package installer as an update of this app.
-    /// Android then shows its own confirmation (`InstallResultReceiver`
-    /// opens it); nothing is installed until the rider confirms there.
+    /// Hands [apk] to Android's package installer as an update of this app,
+    /// and, when Dart says so ([withHelper]) and the APK carries a newer
+    /// helper, stages both packages in one multi-package session. Android
+    /// then shows its own confirmation; nothing is installed until the rider
+    /// confirms there.
     /// The record of the pending update is written first: the process does
     /// not survive a successful install to write it afterwards.
-    fun install(context: Context, apk: File, toBuild: Long): String? = try {
+    fun install(context: Context, apk: File, toBuild: Long, withHelper: Boolean = false): String? = try {
         UpdateRecord.pending(context, from = UpdateRecord.installedBuild(context), to = toBuild)
         // The helper tells the rider the dashboard is updating while it is
         // gone, not that it stopped (confirmation, install and restart).
         HelperBridge.updating(expectMs = 3 * 60_000L)
         val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
-        val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            apk.inputStream().use { input ->
-                session.openWrite("opendash", 0, apk.length()).use { out ->
-                    input.copyTo(out)
-                    session.fsync(out)
-                }
-            }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val result = PendingIntent.getBroadcast(context, id, Intent(context, InstallResultReceiver::class.java), flags)
-            session.commit(result.intentSender)
+        // Android 10's PackageInstaller session implementation on the
+        // supported API 29 image drops the child links at commit. Keep its
+        // established app update path; the restarted app then offers the
+        // helper through the normal, explicit install flow.
+        val helper = if (withHelper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) newerBundledHelper(context, apk) else null
+        if (helper == null) installOne(installer, context, apk)
+        else try {
+            installTogether(installer, context, apk, helper)
+        } catch (e: Exception) {
+            // The helper must never cost the rider the OpenDash update.
+            Analytics.log("selfupdate", "multi_package_failed", mapOf("error" to e.javaClass.simpleName))
+            installOne(installer, context, apk)
+        } finally {
+            helper.delete()
         }
         null
     } catch (e: Exception) {
         UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, e.javaClass.simpleName)
         e.javaClass.simpleName
     }
+
+    /// The helper APK travels as an asset inside the OpenDash APK. Stage it
+    /// only when the downloaded build carries a newer helper than the one
+    /// already installed; a missing or malformed asset leaves the normal app
+    /// update path available, and OpenDash can offer the helper afterwards.
+    private fun newerBundledHelper(context: Context, update: File): File? = try {
+        ZipFile(update).use { zip ->
+            val entry = zip.getEntry("assets/helper/helper.apk") ?: return null
+            val dir = File(context.cacheDir, "update-helper").apply { mkdirs() }
+            val helper = File(dir, "helper-${update.length()}.apk")
+            zip.getInputStream(entry).use { input -> helper.outputStream().use { output -> input.copyTo(output) } }
+            val info = context.packageManager.getPackageArchiveInfo(helper.path, 0)
+            val installed = HelperBridge.installedVersion(context)
+            if (installed < 0 || info?.packageName != HelperContract.HELPER || info.longVersionCode <= installed) {
+                helper.delete()
+                null
+            } else helper
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    internal fun installOne(installer: PackageInstaller, context: Context, apk: File) {
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        val id = installer.createSession(params)
+        installer.openSession(id).use { session ->
+            write(session, "opendash", apk)
+            session.commit(resultSender(context, id).intentSender)
+        }
+    }
+
+    /// Android 11+ commits both child packages with one system confirmation.
+    private fun installTogether(installer: PackageInstaller, context: Context, app: File, helper: File) {
+        val parentParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setMultiPackage()
+        }
+        val parent = installer.createSession(parentParams)
+        var appSession = -1
+        var helperSession = -1
+        var committed = false
+        try {
+            installer.openSession(parent).use { session ->
+                val appParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(context.packageName)
+                }
+                appSession = installer.createSession(appParams)
+                session.addChildSessionId(appSession)
+
+                val helperParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(HelperContract.HELPER)
+                }
+                helperSession = installer.createSession(helperParams)
+                session.addChildSessionId(helperSession)
+
+                installer.openSession(appSession).use { write(it, "opendash", app) }
+                installer.openSession(helperSession).use { write(it, "helper", helper) }
+                session.commit(resultSender(context, parent, retryAlone = app).intentSender)
+            }
+            committed = true
+            Analytics.log("selfupdate", "multi_package", mapOf("helper_version" to context.packageManager.getPackageArchiveInfo(helper.path, 0)?.longVersionCode))
+        } finally {
+            if (!committed) {
+                runCatching { installer.abandonSession(parent) }
+                if (appSession >= 0) runCatching { installer.abandonSession(appSession) }
+                if (helperSession >= 0) runCatching { installer.abandonSession(helperSession) }
+            }
+        }
+    }
+
+    private fun write(session: PackageInstaller.Session, name: String, apk: File) {
+        apk.inputStream().use { input ->
+            session.openWrite(name, 0, apk.length()).use { output ->
+                input.copyTo(output)
+                session.fsync(output)
+            }
+        }
+    }
+
+    /// [retryAlone]: the app APK of a multi-package session, put alone in a
+    /// session of its own if the pair fails (`InstallResultReceiver`).
+    private fun resultSender(context: Context, id: Int, retryAlone: File? = null): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        val intent = Intent(context, InstallResultReceiver::class.java)
+        if (retryAlone != null) intent.putExtra(EXTRA_RETRY_ALONE, retryAlone.path)
+        return PendingIntent.getBroadcast(context, id, intent, flags)
+    }
+
+    const val EXTRA_RETRY_ALONE = "retry_alone"
 }
 
 /// What Android's installer says about the session `SelfUpdate.install`
@@ -176,6 +270,24 @@ class InstallResultReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, "confirm: ${e.javaClass.simpleName}")
             }
+            return
+        }
+        // The pair failed (a helper Android would not take, say) and the
+        // rider did not cancel: OpenDash goes again alone, with its own
+        // confirmation; the helper is offered once the new build runs.
+        val alone = intent.getStringExtra(SelfUpdate.EXTRA_RETRY_ALONE)?.let(::File)
+        if (alone != null && alone.exists() && status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            Analytics.log("selfupdate", "multi_package_failed", mapOf("status" to status))
+            val pending = goAsync()
+            Thread {
+                try {
+                    SelfUpdate.installOne(context.packageManager.packageInstaller, context, alone)
+                } catch (e: Exception) {
+                    UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, e.javaClass.simpleName)
+                } finally {
+                    pending.finish()
+                }
+            }.start()
             return
         }
         UpdateRecord.result(context, status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty())

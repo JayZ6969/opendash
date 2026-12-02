@@ -178,6 +178,71 @@ void main() {
       });
     });
 
+    test('over a parked app the island waits behind the row\'s More, which opens its panel', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        helper(b);
+        open(async, c, weather);
+        expect(b.sets.last['ghost'], isTrue);
+        expect(b.sets.last['expandable'], isTrue);
+        b.emit('tap', {'id': 'more'});
+        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['ghost'], isFalse);
+        expect(_logged('ui', 'tap').last, {'target': 'island-expand', 'from': 'helper_more'});
+      });
+    });
+
+    test('a ride app keeps its island and needs no More', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        open(async, c, auto);
+        expect(b.sets.last['ghost'], isFalse);
+        expect(b.sets.last['expandable'], isFalse);
+      });
+    });
+
+    test('over Android\'s own screens More opens the panel; it is not the way back', () {
+      island((async, c, b, platform, v) {
+        platform.notificationAccess = false;
+        helper(b);
+        c.read(appManagerProvider.notifier).launch(auto);
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        async.flushMicrotasks();
+        expect(c.read(outsideAppProvider)?.id, 'system-notification_access');
+        expect(b.sets.last['pill'], isTrue);
+        expect(b.sets.last['expandable'], isTrue);
+        b.emit('tap', {'id': 'more'});
+        expect(b.sets.last['state'], 'expanded');
+        expect(b.sets.last['pill'], isNot(isTrue));
+        expect(c.read(outsideAppProvider)?.id, 'system-notification_access', reason: 'still on Android\'s page');
+      });
+    });
+
+    test('over the stock dashboard there is nothing to expand', () {
+      island((async, c, b, platform, v) {
+        helper(b);
+        c.read(appManagerProvider.notifier).trackOutsideStock();
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        expect(b.sets.last['expandable'], isFalse);
+      });
+    });
+
+    test('More does nothing on the move', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        helper(b);
+        open(async, c, weather);
+        ride(v);
+        async.flushMicrotasks();
+        b.emit('tap', {'id': 'more'});
+        expect(b.sets.last['state'], isNot('expanded'));
+      });
+    });
+
     test('over the stock dashboard the pill draws nothing but its window stays', () {
       island((async, c, b, platform, v) {
         helper(b);

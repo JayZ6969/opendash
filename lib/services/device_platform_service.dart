@@ -310,8 +310,8 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('deleteFile', filePath) ?? false;
 
   @override
-  Future<String?> selfUpdateInstall(String filePath, int build) =>
-      _invoke<String>('selfUpdateInstall', {'path': filePath, 'build': build});
+  Future<String?> selfUpdateInstall(String filePath, int build, {bool withHelper = false}) =>
+      _invoke<String>('selfUpdateInstall', {'path': filePath, 'build': build, 'helper': withHelper});
 
   @override
   Map<String, Object?> updateRecord() =>

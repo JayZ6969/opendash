@@ -16,6 +16,7 @@ import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/firmware_state.dart';
+import 'package:opendash/state/helper_status.dart';
 import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/presence_hold.dart';
@@ -530,7 +531,8 @@ void main() {
           passcode(async, c);
           expect(p.selfInstalls.single, (MockPlatformService.updatePath, 120));
           expect(s(c).status, OtaStatus.installing);
-          expect(log('install_start').single, {'from': 100, 'to': 120});
+          expect(log('install_start').single, {'from': 100, 'to': 120, 'helper': false});
+          expect(p.selfInstallsWithHelper.single, isFalse, reason: 'no helper installed: offered, not brought along');
           expect(p.record, {'from': 100, 'to': 120, 'starts': 0});
           // Nothing closes the screen while Android has it.
           c.read(otaScreenOpenProvider.notifier).open();
@@ -539,6 +541,20 @@ void main() {
         });
       },
     );
+
+    for (final (installed, refused, expected) in [(-1, false, false), (6, false, true), (6, true, false)]) {
+      test('helper installed $installed, switched off for good $refused: it goes with the update $expected', () {
+        if (refused) PrefsService.setBool(PrefsKeys.helperRefused, true);
+        run((async, c, p, o, v) {
+          c.read(helperStatusProvider.notifier).report({'installed': installed, 'bundled': 7});
+          toReady(async, o);
+          o.startInstall();
+          passcode(async, c);
+          expect(p.selfInstallsWithHelper.single, expected);
+          expect(log('install_start').single['helper'], expected);
+        });
+      });
+    }
 
     test('while Android\'s installer has the update the rider counts as present for the idle lock', () {
       run((async, c, p, o, v) {

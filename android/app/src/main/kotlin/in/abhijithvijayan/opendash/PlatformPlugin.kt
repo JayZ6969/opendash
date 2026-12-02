@@ -199,8 +199,9 @@ class PlatformPlugin private constructor(
             "selfUpdateInstall" -> {
                 val file = File(call.argument<String>("path")!!)
                 val to = (call.argument<Number>("build")!!).toLong()
+                val withHelper = call.argument<Boolean>("helper") == true
                 Thread {
-                    val error = SelfUpdate.install(activity.applicationContext, file, to)
+                    val error = SelfUpdate.install(activity.applicationContext, file, to, withHelper)
                     activity.runOnUiThread { result.success(error) }
                 }.start()
             }

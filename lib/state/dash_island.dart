@@ -541,7 +541,7 @@ class DashIsland extends Notifier<IslandModel?> {
     final theme = ref.read(shownThemeProvider);
     // The stock dashboard takes the data feed, and Android's own screens are
     // not a place to ride from: over those the island is only the way back.
-    if (app.id == CatalogApp.stockDashboardId || app.id.startsWith('system-')) {
+    if (app.id == CatalogApp.stockDashboardId || (app.id.startsWith('system-') && !_expanded)) {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
       _noteIdleWarning(lockIn, v);
@@ -560,6 +560,7 @@ class DashIsland extends Notifier<IslandModel?> {
         // what keeps the scooter told the rider is there), drawing nothing,
         // until a lock countdown has something to say.
         'ghost': _helperDraws && lockIn == null,
+        'expandable': _helperDraws && app.id != CatalogApp.stockDashboardId,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
         'ash': theme.ash.toARGB32(),
@@ -618,6 +619,11 @@ class DashIsland extends Notifier<IslandModel?> {
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagRide,
       'state': attention != null ? 'attention' : _expanded ? 'expanded' : 'collapsed',
+      // Outside ride apps the helper keeps only the way-back row visible.
+      // More reveals this same island and its controls; ride apps keep the
+      // compact island available and open the panel directly when tapped.
+      'ghost': _helperDraws && !app.usableWhileRiding && !_expanded && attention == null && live,
+      'expandable': _helperDraws && !app.usableWhileRiding,
       'moving': moving,
       'light': light,
       'bone': theme.bone.toARGB32(),
@@ -988,6 +994,11 @@ class DashIsland extends Notifier<IslandModel?> {
           // The row above a warning opens the panel too: that is where the
           // rider's finger goes for it (seen in Chrome).
           uiTap('island-expand', {'from': ?kind});
+          _setExpanded(true, 'tap');
+        }
+      case 'more' when !ref.read(ridingLockoutProvider):
+        if (!_expanded && (model.attention == null || _passive(model))) {
+          uiTap('island-expand', {'from': 'helper_more'});
           _setExpanded(true, 'tap');
         }
       case 'hazard':

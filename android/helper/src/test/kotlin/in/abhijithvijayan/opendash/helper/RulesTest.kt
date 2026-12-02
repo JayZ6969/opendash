@@ -32,9 +32,14 @@ class RulesTest {
     }
 
     @Test
-    fun moreOpensTheIslandsPanelOnlyStoppedAndOnlyWithAnIsland() {
+    fun theRideIslandOpensItselfWhileParkedAppsUseMore() {
         assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), row(alive(carplay).copy(islandShowing = true)).buttons)
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true)).buttons)
+        assertEquals(
+            listOf(Button.DASHBOARD, Button.BACK, Button.MORE),
+            row(handed(settings).copy(islandGhost = true, islandExpandable = true)).buttons,
+        )
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK), row(handed()).buttons)
         assertFalse(Button.MORE in row(alive()).buttons)
     }
 
@@ -200,17 +205,17 @@ class RulesTest {
         assertTrue(r.island)
         assertTrue(r.underIsland)
         assertFalse(r.islandStale)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
     }
 
     @Test
     fun overAndroidsOwnScreensTheRowAloneIsTheObjectAndStillDrags() {
         // Dart's ghost: no island body, the row is the way back; it stays in
         // the island's window so it drags and snaps (it could not, alone).
-        val r = row(handed(settings).copy(islandGhost = true))
+        val r = row(handed(settings).copy(islandGhost = true, islandExpandable = true))
         assertTrue(r.island)
         assertFalse(r.underIsland)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
     }
 
     @Test
@@ -226,7 +231,7 @@ class RulesTest {
     fun theRowTravelsWithTheHelpersIslandInsteadOfSteppingAside() {
         val r = row(handed().copy(islandShowing = true, islandMoving = true))
         assertTrue(r.island)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
     }
 
     @Test

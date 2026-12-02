@@ -81,6 +81,8 @@ object Rules {
         /// That model draws no island (Dart's `ghost`: Android's own screens,
         /// where the row is the way back): the row alone is the object.
         val islandGhost: Boolean = false,
+        /// A parked, non-ride app can reveal the island from its More button.
+        val islandExpandable: Boolean = false,
         /// Since OpenDash last said anything.
         val silentMs: Long = 0,
     )
@@ -151,10 +153,10 @@ object Rules {
         val buttons = buildList {
             add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
-            // The island's panel (hazard, high beam, boot), which riders
-            // did not find behind a tap on the island. Stopped only: on the
-            // move a third button costs attention, and the island still opens.
-            if (!i.moving && showing) add(Button.MORE)
+            // The ride island itself opens its panel, so it needs no duplicate
+            // More button. A parked, non-ride app hides the island, so More
+            // reveals it. Older, separately drawn islands keep their action.
+            if (!i.moving && (if (draws) i.islandGhost && i.islandExpandable else showing)) add(Button.MORE)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
         return row(i, Body.NONE, buttons, under = showing, island = draws, stale = stale)

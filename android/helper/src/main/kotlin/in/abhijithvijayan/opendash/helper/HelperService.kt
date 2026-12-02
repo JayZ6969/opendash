@@ -256,6 +256,7 @@ class HelperService : AccessibilityService() {
             stockChosen = s.getBoolean(HelperContract.K_STOCK_CHOSEN, false),
             islandModel = model != null,
             islandGhost = model?.get("ghost") == true,
+            islandExpandable = model?.get("expandable") == true,
             silentMs = now - Hub.lastHeard,
         )
     }
