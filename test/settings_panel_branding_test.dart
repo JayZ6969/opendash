@@ -102,7 +102,10 @@ void main() {
         expect(f.caption!.startsWith('When enabled'), isFalse, reason: f.name);
         if (f != RidingFeature.sideStandCutOff) expect(f.caption!.length, lessThanOrEqualTo(72), reason: f.name);
       }
-      expect(RidingFeature.sideStandCutOff.caption, contains('ignores the side stand sensor'));
+      expect(
+        RidingFeature.sideStandCutOff.caption,
+        "On: the scooter won't ride with the stand down. Turn off only if the stand sensor is broken.",
+      );
     });
   });
 
