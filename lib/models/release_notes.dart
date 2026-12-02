@@ -81,6 +81,15 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0-beta.6': ReleaseNotes('0.5.0-beta.6', [
+    ReleaseNote('companion-restart', 'The companion app restarts the scooter only when it is parked and unplugged.',
+        kind: NoteKind.added),
+    ReleaseNote('helper-more', "The helper's More opens the island over parked apps and Android's screens.",
+        kind: NoteKind.improved),
+    ReleaseNote('helper-update', 'Updates bring the helper along only if you already use it.', kind: NoteKind.improved),
+    ReleaseNote('update-retry', 'If an update with the helper fails, OpenDash installs again on its own.',
+        kind: NoteKind.fixed),
+  ]),
   '0.5.0-beta.5': ReleaseNotes('0.5.0-beta.5', [
     ReleaseNote('helper-updates', 'The dashboard helper offers itself after updates, and again when a newer one is ready.',
         kind: NoteKind.improved),
