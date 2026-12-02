@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/battery_diagnostics.dart';
 import '../models/connection_health.dart';
 import '../models/vehicle_data.dart' show VehicleState;
+import '../services/analytics_logger.dart';
 import '../services/can_host.dart';
 import '../services/can_link.dart';
 import 'grpc_diagnostics_provider.dart';
@@ -68,6 +69,27 @@ class BatteryDiagnosticsNotifier extends Notifier<BatteryDiagnostics> {
   void onCanEvent(CanEvent event) {
     if (event is CanBusLogStatus) busLogStatus.value = event;
     if (event is CanRawStatus) rawStatus.value = event;
+    if (event is CanLockResult) _locks.remove(event.token)?.complete(event);
+  }
+
+  static const lockWait = Duration(seconds: 4);
+  final _locks = <int, Completer<CanLockResult>>{};
+  int _nextLock = 0;
+
+  /// The phone app's lock over the bus ([CanLink.lockLikeApp]). Answers
+  /// within [lockWait]; the mock, with no bus, answers `no_link` at once.
+  Future<CanLockResult> lockOverCan() {
+    final token = _nextLock++;
+    final done = _locks[token] = Completer<CanLockResult>();
+    if (_hostDisposed) {
+      _locks.remove(token);
+      return Future.value(CanLockResult(token, null, 'disposed'));
+    }
+    send(CanLock(token, AnalyticsLogger.instance.monoMicros + 2 * Duration.microsecondsPerSecond));
+    return done.future.timeout(lockWait, onTimeout: () {
+      _locks.remove(token);
+      return CanLockResult(token, null, 'timeout');
+    });
   }
 
   void reconnectNow() {}

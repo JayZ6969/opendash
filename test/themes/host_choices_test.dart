@@ -289,15 +289,12 @@ void main() {
       expect(c.read(appLauncherOpenProvider), isTrue);
     });
 
-    testWidgets("a full-screen page keeps core's top layout: the strip leaves for the toolbar and peeks at the top", (tester) async {
+    testWidgets("a full-screen page keeps core's top layout: the strip leaves for the toolbar", (tester) async {
       final c = await boot(tester, const BottomStripTheme());
       await tester.tap(find.byKey(const ValueKey('status-settings')));
       await settle(tester);
       expect(c.read(settingsScreenOpenProvider), isTrue);
       expect(strip(tester).bottom, lessThanOrEqualTo(0));
-      await tester.flingFrom(const Offset(640, 20), const Offset(0, 120), 1000);
-      await settle(tester);
-      expect(strip(tester).top, 0);
       c.read(settingsScreenOpenProvider.notifier).close();
       await tester.pump(const Duration(seconds: 4));
       await settle(tester);

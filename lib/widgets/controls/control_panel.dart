@@ -28,6 +28,7 @@ import 'edge_swipe.dart';
 import 'quick_shade.dart';
 import '../../theme/tokens.dart';
 import '../../services/analytics_logger.dart';
+import '../../services/build_info.dart';
 import '../../state/auto_brightness.dart';
 import '../../state/scooter_capabilities.dart';
 
@@ -50,11 +51,12 @@ class ControlPanel extends ConsumerWidget {
   static const columnGap = 16.0;
   static const swipeVelocity = 200.0;
 
-  /// The lock button. Hidden for now: locking from the panel does not work
-  /// on the scooter yet.
-  // TODO(panel-lock): show it again once locking from the panel works on the scooter.
+  /// The lock key, on beta builds only until the bus lock is proven on a
+  /// scooter. Tests set it; null goes back to the build's own answer.
+  static bool? _showLockOverride;
+  static bool get showLock => _showLockOverride ?? BuildInfo.isBeta;
   @visibleForTesting
-  static bool showLock = false;
+  static set showLock(bool? value) => _showLockOverride = value;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -427,7 +429,7 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
             activeColor: DashColors.critical,
             armed: armed,
             enabled: !locking,
-            caption: armed ? 'LOCK?' : 'LOCK',
+            caption: locking ? 'LOCKING' : armed ? 'LOCK?' : 'LOCK',
             captionColor: armed || locking ? DashColors.critical : null,
             onTap: () {
               uiTap('ctl-lock', {'armed': armed});
@@ -700,33 +702,50 @@ class LockGlyph extends StatelessWidget {
     return SizedBox(
       width: ringSize,
       height: ringSize,
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey(locking),
-        tween: Tween(begin: 0, end: locking ? 1 : 0),
-        duration: locking ? LockingNotifier.duration : Duration.zero,
-        curve: Curves.easeInOut,
-        builder: (context, t, _) => CustomPaint(
-          key: const ValueKey('lock-progress'),
-          painter: LockProgressPainter(
-            locking ? t : 0,
-            DashColors.ash.withValues(alpha: 0.35),
-            DashColors.critical,
-          ),
-          child: Center(
-            child: Transform.rotate(
-              angle: locking ? t * 2 * math.pi : 0,
-              child: Icon(
-                locking
-                    ? Icons.sync_rounded
-                    : armed
-                    ? Icons.lock_rounded
-                    : Icons.lock_outline_rounded,
-                size: ringSize * 0.6,
-                color: color,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (locking && useAidlVehicle)
+            SizedBox.square(
+              dimension: ringSize - 4,
+              child: CircularProgressIndicator(
+                key: const ValueKey('lock-progress'),
+                strokeWidth: 2,
+                color: DashColors.critical,
+              ),
+            )
+          else
+            TweenAnimationBuilder<double>(
+              key: ValueKey(locking),
+              tween: Tween(begin: 0, end: locking ? 1 : 0),
+              duration: locking ? LockingNotifier.duration : Duration.zero,
+              curve: Curves.easeInOut,
+              builder: (context, t, _) => CustomPaint(
+                key: const ValueKey('lock-progress'),
+                painter: LockProgressPainter(
+                  locking ? t : 0,
+                  DashColors.ash.withValues(alpha: 0.35),
+                  DashColors.critical,
+                ),
+                child: Center(
+                  child: Transform.rotate(
+                    angle: locking ? t * 2 * math.pi : 0,
+                    child: Icon(
+                      locking
+                          ? Icons.sync_rounded
+                          : armed
+                          ? Icons.lock_rounded
+                          : Icons.lock_outline_rounded,
+                      size: ringSize * 0.6,
+                      color: color,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
+          if (locking && useAidlVehicle)
+            Icon(Icons.sync_rounded, size: ringSize * 0.48, color: color)
+        ],
       ),
     );
   }
@@ -910,7 +929,7 @@ class _ControlButtonState extends State<ControlButton>
                 ),
               ),
               if (widget.caption != null) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 SizedBox(
                   width: widget.size,
                   child: Text(

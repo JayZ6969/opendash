@@ -224,24 +224,15 @@ void main() {
       expect(container.read(accentProvider), DashColors.sport);
     });
 
-    testWidgets('status bar icons swap sub-screens instead of stacking them', (tester) async {
+    testWidgets('over an overlay the status bar stays behind the toolbar; a pull-down does not bring it', (tester) async {
       await pumpApp(tester);
       await tester.tap(k('status-settings'));
       await settle(tester);
       expect(container.read(settingsScreenOpenProvider), isTrue);
-      // The status bar is collapsed behind the toolbar; a pull-down peeks it.
       await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
       await settle(tester);
-      await tester.tap(k('status-apps'));
-      await settle(tester);
-      expect(container.read(appLauncherOpenProvider), isTrue);
-      expect(container.read(settingsScreenOpenProvider), isFalse);
-      await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
-      await settle(tester);
-      await tester.tap(k('status-settings'));
-      await settle(tester);
+      expect(k('status-apps').hitTestable(), findsNothing);
       expect(container.read(settingsScreenOpenProvider), isTrue);
-      expect(container.read(appLauncherOpenProvider), isFalse);
     });
 
     testWidgets('nav bar shows the totals once with no separate eta', (tester) async {

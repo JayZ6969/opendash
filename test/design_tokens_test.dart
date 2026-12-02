@@ -10,6 +10,7 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/locked/keypad.dart';
 import 'package:opendash/state/control_panel.dart';
+import 'package:opendash/widgets/controls/control_panel.dart' show ControlPanel;
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -252,7 +253,7 @@ void main() {
       container.read(controlPanelOpenProvider.notifier).open();
       await settle(tester);
       expect(k('ctl-settings'), findsOneWidget);
-      expect(k('ctl-lock'), findsNothing, reason: 'hidden until locking from the panel works');
+      expect(k('ctl-lock'), ControlPanel.showLock ? findsOneWidget : findsNothing, reason: 'beta builds only, until the bus lock is proven');
       expect(k('ctl-reverse'), findsNothing, reason: 'reverse is the handlebar switch alone');
       v().setSpeed(30);
       v().setLowBeam(true);

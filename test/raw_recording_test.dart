@@ -29,6 +29,9 @@ class _Session implements FrameSession {
   }
 
   @override
+  Future<bool> write(int canId, List<int> data) async => false;
+
+  @override
   Future<void> close() async => closed++;
 }
 

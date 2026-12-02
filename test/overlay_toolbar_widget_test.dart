@@ -272,31 +272,14 @@ void main() {
       expect(body.top, greaterThanOrEqualTo(OverlayToolbar.height * scale(tester) - 0.5), reason: 'content starts under the toolbar');
     });
 
-    testWidgets('pull-down peeks the full status bar for three seconds', (tester) async {
+    testWidgets('a pull-down on the toolbar leaves the status bar behind it', (tester) async {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
       expect(statusBarShown(tester), isFalse);
       await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
       await settle(tester);
-      expect(statusBarShown(tester), isTrue);
-      // The bar needs its own opaque backdrop, not the canvas's, or the
-      // toolbar's title shows through it while it peeks.
-      final backdrop = tester.widget<ColoredBox>(find.ancestor(of: find.byType(StatusBar), matching: find.byType(ColoredBox)).first);
-      expect(backdrop.color.a, 1.0);
-      expect(find.descendant(of: find.byWidget(backdrop), matching: find.byType(OverlayToolbar)), findsNothing,
-          reason: 'the peeking bar covers the toolbar, not blends with it');
-      await tester.pump(const Duration(seconds: 2));
-      expect(statusBarShown(tester), isTrue);
-      await tester.pump(const Duration(seconds: 1, milliseconds: 100));
-      await settle(tester);
-      expect(statusBarShown(tester), isFalse, reason: 'auto-hides');
-      await tester.drag(k('overlay-toolbar'), const Offset(0, 80));
-      await settle(tester);
-      expect(statusBarShown(tester), isTrue);
-      await tester.tapAt(Offset(canvas(tester).center.dx, canvas(tester).center.dy));
-      await settle(tester);
-      expect(statusBarShown(tester), isFalse, reason: 'a tap outside hides it');
+      expect(statusBarShown(tester), isFalse);
       expect(container.read(settingsScreenOpenProvider), isTrue);
     });
 

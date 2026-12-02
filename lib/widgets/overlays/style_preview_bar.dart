@@ -10,7 +10,7 @@ import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 
-/// "Glacier Light · Dark in 12 s" while a style of the other half of the
+/// "Showing Glacier Dark · Light returns in 12 s" while a style of the other half of the
 /// day is previewed with Appearance on Auto, in the theme trial bar's place
 /// and manner, with one key to bring Auto's side back now.
 class StylePreviewBar extends ConsumerWidget {
@@ -85,7 +85,7 @@ class _BarState extends ConsumerState<_Bar> with SingleTickerProviderStateMixin 
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${preview.style.name} · ${preview.returning} in ${preview.secondsLeft} s',
+                        'Showing ${preview.style.name} · ${preview.returning} returns in ${preview.secondsLeft} s',
                         key: const ValueKey('style-preview-countdown'),
                         style: DashText.value(28, color: p.bone),
                         maxLines: 1,

@@ -59,4 +59,12 @@ void main() {
     final packet = [0x0a, 0xc8, 0x01, ...big];
     expect(decodeCanPacket(packet)!.length, 200);
   });
+
+  test('a written frame has the layout the streams deliver, and reads back', () {
+    final packet = encodeCanPacket(0x6A1, [2, 0, 0, 0, 0, 0, 0, 0]);
+    expect(packet.take(2), [0x0a, 16]);
+    final frame = decodeCanPacket(packet)!;
+    expect(frame.sublist(0, 5), [0, 0, 0x06, 0xA1, 8]);
+    expect(frame.sublist(8), [2, 0, 0, 0, 0, 0, 0, 0]);
+  });
 }

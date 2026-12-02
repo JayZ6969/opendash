@@ -46,6 +46,15 @@ class _Session implements FrameSession {
     return dump ?? const Stream.empty();
   }
 
+  final writes = <(int, List<int>)>[];
+  final refuse = <int>{};
+
+  @override
+  Future<bool> write(int canId, List<int> data) async {
+    writes.add((canId, data));
+    return !refuse.contains(canId);
+  }
+
   @override
   Future<void> close() async => closed++;
 }
@@ -68,6 +77,72 @@ void main() {
       expect(d.busVoltage, closeTo(51.2, 1e-6));
       c.dispose();
       frames.close();
+    });
+  });
+
+  group('the lock over the bus', () {
+    test('writes the phone app\'s lock (0x6A1 = 2) and nothing else', () {
+      fakeAsync((async) {
+        final frames = StreamController<List<int>>();
+        final session = _Session(frames.stream);
+        final c = harness(() async => session);
+        c.read(batteryDiagnosticsProvider);
+        async.flushMicrotasks();
+        CanLockResult? r;
+        c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then((v) => r = v);
+        async.flushMicrotasks();
+        expect(r?.via, 'app');
+        expect(session.writes, [(0x6A1, CanLink.appLock)]);
+        c.dispose();
+        frames.close();
+      });
+    });
+
+    test('falls back to the HMI lock with steering when the app frame is refused', () {
+      fakeAsync((async) {
+        final frames = StreamController<List<int>>();
+        final session = _Session(frames.stream)..refuse.add(0x6A1);
+        final c = harness(() async => session);
+        c.read(batteryDiagnosticsProvider);
+        async.flushMicrotasks();
+        CanLockResult? r;
+        c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then((v) => r = v);
+        async.flushMicrotasks();
+        expect(r?.via, 'hmi');
+        expect(session.writes.map((w) => w.$1), [0x6A1, 0x6BC]);
+        expect(session.writes.last.$2, CanLink.hmiLockWithSteering);
+        c.dispose();
+        frames.close();
+      });
+    });
+
+    test('with no link, nothing is written and the answer is no', () {
+      fakeAsync((async) {
+        final c = harness(() async => throw StateError('connection refused'));
+        c.read(batteryDiagnosticsProvider);
+        async.flushMicrotasks();
+        CanLockResult? r;
+        c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then((v) => r = v);
+        async.flushMicrotasks();
+        expect(r?.via, isNull);
+        expect(r?.reason, 'no_link');
+        c.dispose();
+      });
+    });
+
+    test('a command that arrives after its deadline is not written', () {
+      fakeAsync((async) {
+        final session = _Session(const Stream.empty());
+        CanLockResult? r;
+        final link = CanLink(source: () async => session, emit: (e) {
+          if (e is CanLockResult) r = e;
+        });
+        link.lockLikeApp(1, AnalyticsLogger.instance.monoMicros - 1);
+        async.flushMicrotasks();
+        expect(r?.reason, 'late');
+        expect(session.writes, isEmpty);
+        link.dispose();
+      });
     });
   });
 

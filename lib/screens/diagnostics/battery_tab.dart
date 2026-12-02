@@ -399,7 +399,7 @@ class DiagStatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final info = infoFor(infoId);
     final tile = Container(
-      height: 72,
+      height: 76,
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       decoration: BoxDecoration(color: DashColors.inkLift, borderRadius: BorderRadius.circular(DashRadius.card)),
       child: Column(
@@ -490,7 +490,7 @@ class _RideHistoryTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final recent = segments.length > 10 ? segments.sublist(segments.length - 10) : segments;
     final reversed = recent.reversed.toList();
-    final hStyle = TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
+    final hStyle = TextStyle(fontSize: DashType.floor, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
     final vStyle = DashText.caption(18, color: DashColors.bone);
     // Columns share the card's width. They were fixed widths sized for a
     // smaller type: at 18 px "Distance" and the mode names broke mid-word

@@ -588,8 +588,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
   @override
   Widget build(BuildContext context) {
     final overlay = ref.watch(overlayToolbarVisibleProvider);
-    final peek = ref.watch(statusBarPeekProvider);
-    final collapsed = overlay && !peek;
+    final collapsed = overlay;
     if (overlay) _toolbarMounted = true;
     final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
     final bottom = ref.watch(stripAtBottomProvider);
@@ -606,17 +605,6 @@ class _ChromeState extends ConsumerState<_Chrome> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (peek)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: StatusBar.height,
-            bottom: 0,
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => ref.read(statusBarPeekProvider.notifier).hide(),
-            ),
-          ),
         AnimatedPositioned(
           duration: DashMotion.fast,
           curve: Curves.easeOut,
@@ -638,29 +626,22 @@ class _ChromeState extends ConsumerState<_Chrome> {
           right: 0,
           top: bottom ? 768 - StatusBar.height : collapsed ? -StatusBar.height : 0,
           height: StatusBar.height,
-          // Opaque so a peek covers the toolbar instead of blending with it.
-          // A tap on the peeking bar keeps it for another three seconds.
-          child: GestureDetector(
-            behavior: peek ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
-            onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
-            // The strip's own cells still take taps.
-            child: RepaintBoundary(
-              child: ColoredBox(
-                color: ref.watch(uiThemeProvider).ink,
-                // At the bottom edge the swipe up into Apps starts on the
-                // strip itself; it only listens, so the cells under it
-                // still take their taps.
-                child: swipeUp
-                    ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
-                    : EdgeSwipe(
-                        key: const ValueKey('ctl-pull-zone'),
-                        target: 'ctl-pull',
-                        down: true,
-                        accepts: (start) => pulls && fromRight(start),
-                        onSwipe: open,
-                        child: StatusBar(arrows: !bottom),
-                      ),
-              ),
+          child: RepaintBoundary(
+            child: ColoredBox(
+              color: ref.watch(uiThemeProvider).ink,
+              // At the bottom edge the swipe up into Apps starts on the
+              // strip itself; it only listens, so the cells under it
+              // still take their taps.
+              child: swipeUp
+                  ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
+                  : EdgeSwipe(
+                      key: const ValueKey('ctl-pull-zone'),
+                      target: 'ctl-pull',
+                      down: true,
+                      accepts: (start) => pulls && fromRight(start),
+                      onSwipe: open,
+                      child: StatusBar(arrows: !bottom),
+                    ),
             ),
           ),
         ),

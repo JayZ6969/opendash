@@ -3,11 +3,12 @@ import 'package:flutter/painting.dart';
 import 'colors.dart';
 
 /// Text size floors, in design pixels. On a 7 inch panel a design pixel is
-/// 0.12 mm, and the 800×480 panels draw it with 0.625 of a real pixel, so
-/// 18 is the smallest text that is still eleven real pixels tall there.
+/// about 0.12 mm; 20 design pixels become 12.5 raster pixels on an 800×480
+/// panel. This is a conservative baseline, not a substitute for legibility
+/// checks at the rider's viewing distance.
 abstract final class DashType {
   /// Anything, on any screen.
-  static const floor = 18.0;
+  static const floor = 20.0;
 
   /// A word shown on the dashboard on the move: a caption or a unit.
   static const ridingLabel = 20.0;
@@ -53,19 +54,27 @@ abstract final class DashText {
   static TextStyle get soc => _socBase.copyWith(color: DashColors.bone);
   static TextStyle get socUnit => _socUnitBase.copyWith(color: DashColors.ash);
 
-  static TextStyle value(double size, {Color? color}) =>
-      _style(size: size, weight: 500, width: 100, color: color ?? DashColors.bone, letterSpacing: -size * 0.02);
+  static TextStyle value(double size, {Color? color}) {
+    final readableSize = size < DashType.floor ? DashType.floor : size;
+    return _style(size: readableSize, weight: 500, width: 100, color: color ?? DashColors.bone, letterSpacing: -readableSize * 0.02);
+  }
 
-  static TextStyle caption(double size, {Color? color}) =>
-      _style(size: size, weight: 400, width: 100, color: color ?? DashColors.ash);
+  static TextStyle caption(double size, {Color? color}) {
+    final readableSize = size < DashType.floor ? DashType.floor : size;
+    return _style(size: readableSize, weight: 400, width: 100, color: color ?? DashColors.ash);
+  }
 
-  static TextStyle mode(Color color, {double size = 30}) =>
-      _style(size: size, weight: 600, width: 112, color: color, letterSpacing: size * 0.18);
+  static TextStyle mode(Color color, {double size = 30}) {
+    final readableSize = size < DashType.floor ? DashType.floor : size;
+    return _style(size: readableSize, weight: 600, width: 112, color: color, letterSpacing: readableSize * 0.18);
+  }
 
   static TextStyle get scale => _scaleBase.copyWith(color: DashColors.ash);
 
   static TextStyle get clock => _clockBase.copyWith(color: DashColors.bone);
 
-  static TextStyle title(double size, {Color? color}) =>
-      _style(size: size, weight: 600, width: 105, color: color ?? DashColors.bone, letterSpacing: -size * 0.01);
+  static TextStyle title(double size, {Color? color}) {
+    final readableSize = size < DashType.floor ? DashType.floor : size;
+    return _style(size: readableSize, weight: 600, width: 105, color: color ?? DashColors.bone, letterSpacing: -readableSize * 0.01);
+  }
 }

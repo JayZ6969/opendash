@@ -39,7 +39,7 @@ class AlertOverlay extends ConsumerWidget {
     final alerts = ref.watch(visibleAlertsProvider);
     final index = ref.watch(alertCycleProvider);
     final alert = alerts.isEmpty ? null : alerts[index.clamp(0, alerts.length - 1)];
-    final overlay = ref.watch(overlayToolbarVisibleProvider) && !ref.watch(statusBarPeekProvider);
+    final overlay = ref.watch(overlayToolbarVisibleProvider);
     final bare = ref.watch(screenStateProvider.select((s) => s == ScreenState.locked));
     return Positioned(
       left: 0,

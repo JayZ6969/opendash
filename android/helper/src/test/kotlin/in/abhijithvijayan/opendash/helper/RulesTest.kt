@@ -159,8 +159,12 @@ class RulesTest {
 
     @Test
     fun notInstalledOffersOnlyStock() {
-        assertEquals(Shown.Card(Cause.NOT_INSTALLED, stockFirst = true), Rules.decide(gone(goneMs = 0).copy(installed = false)).shown)
-        assertEquals(listOf(Button.STOCK_DASHBOARD), row(gone(carplay).copy(installed = false)).buttons)
+        // A row, not a card over the app in front: nothing on a card fixes it.
+        for (front in listOf(settings, carplay)) {
+            val r = row(gone(front, goneMs = 0).copy(installed = false))
+            assertEquals(Cause.NOT_INSTALLED, r.cause)
+            assertEquals(listOf(Button.STOCK_DASHBOARD), r.buttons)
+        }
     }
 
     @Test
@@ -182,7 +186,7 @@ class RulesTest {
     @Test
     fun anUpdateThatDidNotFinishOffersTheOldDashboardAndStock() {
         assertEquals(Shown.Card(Cause.UPDATE_FAILED, stockFirst = false), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED)).shown)
-        assertEquals(Shown.Card(Cause.NOT_INSTALLED, stockFirst = true), Rules.decide(gone(goneMs = 0).copy(update = Rules.Update.FAILED, installed = false)).shown)
+        assertEquals(Cause.NOT_INSTALLED, row(gone(goneMs = 0).copy(update = Rules.Update.FAILED, installed = false)).cause)
     }
 
     @Test
@@ -239,6 +243,19 @@ class RulesTest {
         val r = row(handed().copy(moving = true))
         assertTrue(r.island)
         assertEquals(listOf(Button.DASHBOARD), r.buttons)
+    }
+
+    @Test
+    fun onTheMoveAnIslandThatOffersDashboardNeedsNoRowUnderIt() {
+        val r = row(handed().copy(moving = true, islandOffersDashboard = true))
+        assertTrue(r.island)
+        assertEquals(emptyList<Button>(), r.buttons)
+        // A quiet OpenDash's island may not answer a tap: the row stays.
+        assertEquals(listOf(Button.DASHBOARD), row(handed().copy(moving = true, islandOffersDashboard = true, silentMs = Rules.ISLAND_STALE_MS + 1)).buttons)
+        // Parked, the row is the way back as ever.
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK), row(handed().copy(islandOffersDashboard = true)).buttons)
+        // OpenDash's own island (not handed over) keeps the row's Dashboard.
+        assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true, islandOffersDashboard = true)).buttons)
     }
 
     @Test

@@ -27,6 +27,21 @@ List<int> encodeRegister(List<int> canIds) {
   return [0x0a, ..._varint(payload.length), ...payload];
 }
 
+/// `CANPacket{bytes can_frame = 1}` for `WriteCanFrame`: the same 16-byte
+/// layout the streams deliver (id big-endian in 0..3, length at 4, data
+/// from 8).
+List<int> encodeCanPacket(int canId, List<int> data) {
+  final length = data.length > 8 ? 8 : data.length;
+  final frame = Uint8List(16)
+    ..[0] = (canId >> 24) & 0xff
+    ..[1] = (canId >> 16) & 0xff
+    ..[2] = (canId >> 8) & 0xff
+    ..[3] = canId & 0xff
+    ..[4] = length;
+  frame.setRange(8, 8 + length, data);
+  return [0x0a, ..._varint(frame.length), ...frame];
+}
+
 /// The `can_frame` bytes, or null when the message carries none. grpc hands
 /// over a `Uint8List`, so the frame is a view into the message, not a copy;
 /// the decoder reads it before the next message arrives and keeps nothing.

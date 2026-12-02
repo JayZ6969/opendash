@@ -28,6 +28,7 @@ class ThemeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kept = ref.watch(storedThemeIdProvider);
+    final trial = ref.watch(themeTrialProvider);
     final palette = ref.watch(themeProvider);
     final states = ref.watch(themeStatesProvider);
     final themes = ref.watch(selectableThemesProvider);
@@ -45,10 +46,10 @@ class ThemeList extends ConsumerWidget {
       return _Card(
         key: ValueKey('theme-family-${t.id}'),
         label: t.name,
-        tag: t.id == kept ? null : 'Try it',
+        tag: t.id == trial?.to ? 'Preview · not saved' : t.id == kept ? 'Kept' : 'Try it',
         beta: states[t.id]?.beta ?? false,
         credit: t.credits == null ? null : 'by ${t.credits!.author} · ${t.credits!.license}',
-        selected: t.id == kept,
+        selected: t.id == kept || t.id == trial?.to,
         ground: shown.ink,
         painter: previewFor(t, shown),
         onTap: () {
@@ -117,7 +118,11 @@ class StyleCards extends ConsumerWidget {
             _Card(
               key: ValueKey('theme-${t.name.toLowerCase()}'),
               label: t.name,
-              tag: onScreen == t.name ? 'On screen' : null,
+              tag: onScreen == t.name
+                  ? 'On screen'
+                  : selected == t.name
+                      ? 'Selected · ${t.isLight ? 'day' : 'night'}'
+                      : null,
               selected: selected == t.name,
               ground: t.ink,
               painter: previewFor(ref.watch(activeSkinProvider), t),
@@ -172,7 +177,7 @@ class _Card extends StatelessWidget {
                   borderRadius: BorderRadius.circular(DashRadius.card),
                   border: Border.all(
                     color: selected ? DashColors.bone : DashColors.slate,
-                    width: selected ? 2 : 1.5,
+                    width: selected ? 3 : 1.5,
                   ),
                 ),
                 child: Stack(children: [
@@ -259,9 +264,11 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 22,
+          runSpacing: 12,
           children: [
-            for (final mode in DashTheme.accentModes) ...[
+            for (final mode in DashTheme.accentModes)
               GestureDetector(
                 key: ValueKey('accent-$mode'),
                 behavior: HitTestBehavior.opaque,
@@ -286,8 +293,6 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                   ],
                 ),
               ),
-              const SizedBox(width: 22),
-            ],
           ],
         ),
         AnimatedSize(

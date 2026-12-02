@@ -10,6 +10,7 @@ import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/ambient_health.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/can_link.dart' show CanLockResult;
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/state/passcode_state.dart';
@@ -275,6 +276,19 @@ void main() {
       expect(h.state.highBeam, isFalse);
       await Future<void>.delayed(Duration.zero);
       expect(h.calls, ['sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_ON}', 'sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_OFF}']);
+      h.dispose();
+    });
+
+    test('the handlebar switching the beam off ends an override', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
+      h.notifier.toggleHighBeam();
+      h.notifier.onEvent({'BOOL_HIGH_BEAM_STATUS': true});
+      expect(h.state.highBeam, isTrue);
+      h.notifier.onEvent({'BOOL_HIGH_BEAM_STATUS': false});
+      expect(h.state.highBeam, isFalse);
+      expect(AnalyticsLogger.instance.recent('hhmis', 'high_beam_override').last['data'], {'on': false, 'source': 'handlebar'});
+      await Future<void>.delayed(Duration.zero);
       h.dispose();
     });
 
@@ -2373,6 +2387,46 @@ void main() {
     });
 
     group('lock waits for the ESCL echo', () {
+      test('the lock goes over the bus first; CTA_LOCK is not sent when the frame was taken', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true});
+          h.notifier.canLock = () async => const CanLockResult(0, 'app');
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty);
+          expect(data(events('safety', 'lock_can').single), {'via': 'app'});
+          expect(h.state.pendingLock?.source, LockSource.userLock, reason: 'still waits for the ESCL echo');
+          h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 3});
+          expect(h.state.pendingLock, isNull);
+        });
+      });
+
+      test('no frame written: CTA_LOCK goes out as before', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true});
+          h.notifier.canLock = () async => const CanLockResult(0, null, 'no_link');
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          expect(h.calls, contains('sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: 0}'));
+          expect(data(events('safety', 'lock_can').single), {'via': null, 'why': 'no_link'});
+        });
+      });
+
+      test('moving off while the bus write is out sends nothing more and drops the lock', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true});
+          final can = Completer<CanLockResult>();
+          h.notifier.canLock = () => can.future;
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          h.notifier.onEvent({'INT_VEHICLE_SPEED': 12});
+          can.complete(const CanLockResult(0, null, 'timeout'));
+          async.flushMicrotasks();
+          expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty);
+          expect(h.state.pendingLock, isNull);
+        });
+      });
+
       test('lockScooter is pending until ESCL says locked', () {
         onFakeClock((async, h) {
           h.notifier.onEvent({'_connected': true});

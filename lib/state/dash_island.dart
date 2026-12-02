@@ -144,7 +144,6 @@ final dashIslandProvider = NotifierProvider<DashIsland, IslandModel?>(DashIsland
 class DashIsland extends Notifier<IslandModel?> {
   static const expandedFor = Duration(seconds: 8);
   static const expandedForMoving = Duration(seconds: 5);
-  static const toastFor = Duration(seconds: 4);
   static const volumeFor = Duration(seconds: 2);
   static const confirmWithin = Duration(seconds: 1);
   static const keepAliveEvery = Duration(seconds: 1);
@@ -158,6 +157,7 @@ class DashIsland extends Notifier<IslandModel?> {
   int _shownSeq = -1;
   int _criticalSeq = -1;
   bool _expanded = false;
+  String? _revealFor;
   String _hiddenReason = 'no_app';
   Timer? _collapse;
   Timer? _keepAlive;
@@ -194,7 +194,20 @@ class DashIsland extends Notifier<IslandModel?> {
     });
     void on(ProviderListenable<Object?> p) => ref.listen<Object?>(p, (_, _) => _sync('data'));
     // Kotlin can report the cover before Dart has heard the launch answer.
-    ref.listen(outsideAppProvider, (_, _) => _applyCover());
+    ref.listen(outsideAppProvider, (previous, next) {
+      // Over a parked, non-ride app the island is only the helper's row
+      // (ghost): open it for a moment when such an app comes forward, so the
+      // rider sees where it went. It folds back after [expandedFor].
+      // The island is hidden until OpenDash leaves the front, so the opening
+      // waits for it to show over this app ([_derive]).
+      _revealFor = next != null &&
+              previous?.id != next.id &&
+              !next.usableWhileRiding &&
+              next.id != CatalogApp.stockDashboardId
+          ? next.id
+          : null;
+      _applyCover();
+    });
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (shown) _coverApplied = false;
     });
@@ -215,7 +228,7 @@ class DashIsland extends Notifier<IslandModel?> {
       if (toast == null || state == null) return;
       _toast = toast;
       _toastTimer?.cancel();
-      _toastTimer = Timer(toastFor, () {
+      _toastTimer = Timer(toast.duration, () {
         _toast = null;
         _sync('timeout');
       });
@@ -537,6 +550,14 @@ class DashIsland extends Notifier<IslandModel?> {
       _seen = active;
       return null;
     }
+    if (_revealFor == app.id) {
+      _revealFor = null;
+      if (_helperDraws && !ref.read(ridingLockoutProvider) && !ref.read(vehicleProvider).locked) {
+        logEvent('island', 'reveal', {'app': app.id});
+        _expanded = true;
+        _armCollapse();
+      }
+    }
 
     final theme = ref.read(shownThemeProvider);
     // The stock dashboard takes the data feed, and Android's own screens are
@@ -717,6 +738,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // "‹ OpenDash" in the panel: the helper's Dashboard button replaces it.
       'wayBack': !_helperDraws,
       'apps': [
+        if (moving && _helperDraws) {'id': 'dashboard', 'label': 'Dashboard'},
         for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
     };
@@ -1050,6 +1072,12 @@ class DashIsland extends Notifier<IslandModel?> {
         vehicle.rejectCall();
       default:
         final current = ref.read(outsideAppProvider);
+        if (id == 'app:dashboard' && current != null) {
+          uiTap('island-dashboard');
+          _expanded = false;
+          apps.returnFromIsland();
+          return;
+        }
         if (id.startsWith('app:') && current != null) {
           // Only what the panel offers now: never on the move.
           final target = _switchable(current).where((a) => a.id == id.substring(4)).firstOrNull;

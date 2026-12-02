@@ -122,7 +122,7 @@ class CockpitLockFace extends StatelessWidget {
                     v.charge ?? '',
                     style: TextStyle(
                       fontFamily: 'Chakra Petch',
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: chargeColor,
                       letterSpacing: 0.8,

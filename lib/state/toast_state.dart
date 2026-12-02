@@ -52,18 +52,23 @@ class ToastNotifier extends Notifier<ToastData?> {
   /// [logAs] replaces the text in the analytics log when the message
   /// carries something personal (a network name).
   void show(String message, {ToastType type = ToastType.info, Duration? duration, String? logAs}) {
+    final d = duration ?? (message.length > 72
+        ? const Duration(seconds: 7)
+        : message.length > 42
+            ? const Duration(seconds: 5)
+            : defaultDuration);
     // The same message again while it is still up (two "Charger connected
     // but not charging" in one second): keep it up, once.
     final current = state;
     if (current != null && current.message == message && current.type == type) {
       _timer?.cancel();
-      _timer = Timer(duration ?? defaultDuration, dismiss);
+      _timer = Timer(d, dismiss);
       return;
     }
     final text = logAs ?? message;
     logEvent('ui', 'toast', {'message': text.length > logCap ? text.substring(0, logCap) : text, 'type': type.name});
     _timer?.cancel();
-    final d = duration ?? defaultDuration;
+    // Longer updates and recovery messages need more time to read.
     state = ToastData(id: _nextId++, message: message, type: type, duration: d);
     _timer = Timer(d, dismiss);
   }

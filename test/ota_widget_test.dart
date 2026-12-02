@@ -81,7 +81,7 @@ void main() {
     expect(container.read(otaScreenOpenProvider), isFalse);
   });
 
-  testWidgets('"Check now" finds the release: notes, a dot on the Updates row, and the bell until it is seen', (tester) async {
+  testWidgets('"Check now" finds the release: notes, a dot on the Updates row, and the bell until it is installed or skipped', (tester) async {
     await pumpApp(tester);
     await tester.tap(k('status-bell'));
     await settle(tester);
@@ -101,11 +101,11 @@ void main() {
     expect(find.textContaining('build 120'), findsOneWidget);
     expect(find.textContaining('23 MB'), findsOneWidget);
     expect(k('ota-notes'), findsOneWidget);
-    expect(container.read(bellProvider), isFalse, reason: 'seen');
+    expect(container.read(bellProvider), isTrue, reason: 'seen, but not installed');
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('on the scooter too, the Updates row has the dot until the release is seen', (tester) async {
+  testWidgets('on the scooter too, the Updates row keeps the dot after the release is seen', (tester) async {
     await pumpApp(tester, overrides: [vehicleProvider.overrideWith(_ScooterData.new)]);
     expect(v().state.hhmisBacked, isTrue);
     ota().check();
@@ -120,7 +120,7 @@ void main() {
     container.read(otaScreenOpenProvider.notifier).close();
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
-    expect(k('updates-badge'), findsNothing, reason: 'seen');
+    expect(k('updates-badge'), findsOneWidget, reason: 'seen, but not installed or skipped');
     await tester.pump(const Duration(seconds: 5));
   });
 

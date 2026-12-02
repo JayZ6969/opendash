@@ -73,15 +73,22 @@ class LockConfirm extends Notifier<bool> {
 
 final lockingProvider = NotifierProvider<LockingNotifier, bool>(LockingNotifier.new);
 
-/// True while the lock command is in flight. The mock takes [duration];
-/// Phase 2 ends it on the AIDL lock callback instead.
+/// True while locking. The mock simulates [duration]; live scooters wait for
+/// the lock state, ESCL failure or a bounded timeout.
 class LockingNotifier extends Notifier<bool> {
   static const duration = Duration(milliseconds: 1500);
+  static const liveTimeout = Duration(seconds: 20);
   Timer? _timer;
+  bool _liveAttemptSeen = false;
 
   @override
   bool build() {
     ref.onDispose(() => _timer?.cancel());
+    ref.listen(vehicleProvider.select((v) => (v.locked, v.pendingLock, v.lockFailedAtMicros)), (_, status) {
+      if (!useAidlVehicle || !state) return;
+      if (status.$2 != null) _liveAttemptSeen = true;
+      if (status.$1 || status.$3 != null || (_liveAttemptSeen && status.$2 == null)) cancel();
+    });
     ref.listen(vehicleProvider.select((v) => v.provenStopped), (_, stopped) {
       if (stopped || !state) return;
       cancel();
@@ -105,6 +112,14 @@ class LockingNotifier extends Notifier<bool> {
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'lock', 'Stop to lock the scooter')) return;
     state = true;
     _timer?.cancel();
+    _liveAttemptSeen = false;
+    if (useAidlVehicle) {
+      // The live command waits for the vehicle's state/ESCL echo. Do not
+      // send it again after an animation timer; the scooter may take seconds.
+      ref.read(vehicleProvider.notifier).lockScooter();
+      _timer = Timer(liveTimeout, cancel);
+      return;
+    }
     _timer = Timer(duration, () {
       _timer = null;
       state = false;

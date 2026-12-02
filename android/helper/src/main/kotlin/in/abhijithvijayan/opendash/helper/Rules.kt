@@ -83,6 +83,8 @@ object Rules {
         val islandGhost: Boolean = false,
         /// A parked, non-ride app can reveal the island from its More button.
         val islandExpandable: Boolean = false,
+        /// The model's panel lists Dashboard (OpenDash does on the move).
+        val islandOffersDashboard: Boolean = false,
         /// Since OpenDash last said anything.
         val silentMs: Long = 0,
     )
@@ -151,7 +153,10 @@ object Rules {
         // The helper's own island carries the row with it.
         if (!draws && i.islandShowing && i.islandMoving) return Shown.Nothing
         val buttons = buildList {
-            add(Button.DASHBOARD)
+            // On the move a live island whose panel offers Dashboard is the
+            // way back, and a row under it only takes projection space. Any
+            // other island (stale, OpenDash's own, an older OpenDash's) keeps it.
+            if (!i.moving || !(body && !stale && i.islandOffersDashboard)) add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
             // The ride island itself opens its panel, so it needs no duplicate
             // More button. A parked, non-ride app hides the island, so More
@@ -183,7 +188,10 @@ object Rules {
         // prompt), so only a missing app or one that keeps failing puts the stock
         // dashboard first.
         val stockFirst = cause == Cause.NOT_INSTALLED || i.failedOpens >= FAILED_OPENS
-        if (!small) return Shown.Card(cause, stockFirst)
+        // A missing OpenDash (an install cancelled at Android's prompt) is
+        // not fixed from a card: the row says so and offers the stock
+        // dashboard without standing over the app in front.
+        if (!small && cause != Cause.NOT_INSTALLED) return Shown.Card(cause, stockFirst)
         val buttons = buildList {
             if (cause != Cause.NOT_INSTALLED) add(Button.OPEN_DASHBOARD)
             add(Button.STOCK_DASHBOARD)

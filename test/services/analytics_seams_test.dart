@@ -33,6 +33,9 @@ class _Session implements FrameSession {
   @override
   Stream<List<int>> openDump() => dump.stream;
   @override
+  Future<bool> write(int canId, List<int> data) async => false;
+
+  @override
   Future<void> close() async {}
 }
 
