@@ -324,7 +324,7 @@ class _ShadeKey extends StatelessWidget {
           ),
           child: Row(
             children: [
-              SizedBox(width: 44, child: Center(child: k.icon(fg))),
+              SizedBox(width: k.shadeIconWidth, child: Center(child: k.icon(fg))),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

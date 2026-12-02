@@ -246,6 +246,7 @@ class QuickKey {
     this.armed = false,
     this.captionColor,
     this.onLongPress,
+    this.shadeIconWidth = 44,
   });
 
   final String id;
@@ -263,6 +264,7 @@ class QuickKey {
   final bool enabled;
   final bool armed;
   final Color? captionColor;
+  final double shadeIconWidth;
 
   String get word => label ?? caption;
 
@@ -429,6 +431,7 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
         if (ControlPanel.showLock)
           QuickKey(
             id: 'ctl-lock',
+            shadeIconWidth: ControlPanel.buttonSize - 14,
             activeColor: DashColors.critical,
             armed: armed,
             enabled: !locking,
@@ -716,6 +719,8 @@ class LockGlyph extends StatelessWidget {
                 key: const ValueKey('lock-progress'),
                 strokeWidth: 2,
                 color: DashColors.critical,
+                trackColor: DashColors.ash.withValues(alpha: 0.35),
+                strokeCap: StrokeCap.round,
               ),
             )
           else
