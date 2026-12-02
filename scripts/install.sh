@@ -1,10 +1,11 @@
 #!/bin/bash
-# Install the latest OpenDash APK from a folder onto the scooter.
+# Install the latest OpenDash APK from a folder onto the scooter, including
+# the helper APK bundled inside it.
 #
 # For handing someone a prebuilt build: drop one or more opendash APKs in a
 # folder (e.g. opendash-0.1.1-beta.6.apk), run this from there, and it flashes
 # the newest one. Unlike deploy.sh it does NOT build — it installs an existing
-# .apk file.
+# .apk file and the helper bundled inside it.
 #
 # Usage: scripts/install.sh <scooter-ip> [apk-dir] [--no-home]
 #   apk-dir defaults to the current directory.
@@ -86,6 +87,27 @@ fi
 
 echo "=== Disabling screensaver ==="
 adb -s "$DEV" shell settings put secure screensaver_enabled 0 || true
+
+echo "=== Installing OpenDash Helper ==="
+HELPER_TMP="$(mktemp -d)"
+trap 'rm -rf "$HELPER_TMP"' EXIT
+HELPER="in.abhijithvijayan.opendash.helper/in.abhijithvijayan.opendash.helper.HelperService"
+if unzip -q -o "$APK" assets/helper/helper.apk -d "$HELPER_TMP" 2>/dev/null; then
+  if adb -s "$DEV" install -r "$HELPER_TMP/assets/helper/helper.apk"; then
+    CURRENT="$(adb -s "$DEV" shell settings get secure enabled_accessibility_services | tr -d '\r')"
+    if [[ "$CURRENT" != *"$HELPER"* ]]; then
+      if [[ -z "$CURRENT" || "$CURRENT" == "null" ]]; then NEXT="$HELPER"; else NEXT="$CURRENT:$HELPER"; fi
+      adb -s "$DEV" shell settings put secure enabled_accessibility_services "$NEXT"
+    fi
+    adb -s "$DEV" shell settings put secure accessibility_enabled 1
+  else
+    echo "Helper install failed; OpenDash will offer it on its next start."
+  fi
+else
+  echo "This APK carries no helper; skipping."
+fi
+rm -rf "$HELPER_TMP"
+trap - EXIT
 
 echo "=== Installing APK ==="
 # Stop the running app first: installing over a live instance can leave it on a
