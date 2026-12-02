@@ -1558,8 +1558,10 @@ class VehicleData {
         const DashAlert(
           AlertKind.thermalRunaway,
           AlertPriority.critical,
-          'Scooter Issue',
-          'please maintain a safe distance',
+          // Stock says "Scooter Issue / please maintain a safe distance":
+          // the most dangerous alert, so it says what is wrong and what to do.
+          'Battery overheating',
+          'Stop, get off and move away from the scooter',
         ),
       );
     }

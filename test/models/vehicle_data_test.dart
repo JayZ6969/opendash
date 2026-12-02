@@ -243,8 +243,8 @@ void main() {
       final a = const VehicleData(thermalRunaway: true).alerts.single;
       expect(a.kind, AlertKind.thermalRunaway);
       expect(a.priority, AlertPriority.critical);
-      expect(a.title, 'Scooter Issue');
-      expect(a.body, 'please maintain a safe distance');
+      expect(a.title, 'Battery overheating');
+      expect(a.body, 'Stop, get off and move away from the scooter');
     });
 
     test('fault body carries the fault code', () {
