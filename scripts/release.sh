@@ -74,6 +74,8 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   exit 1
 fi
 
+bash scripts/check-helper-version.sh
+
 BUILD="$(scripts/build-number.sh "$VERSION" "${TRIAL:+trial}")"
 GIT_SHA="$(git rev-parse --short HEAD)"
 MIN_BUILD="${MIN_BUILD:-0}"
