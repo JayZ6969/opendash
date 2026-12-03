@@ -40,7 +40,7 @@ void main() {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    // As the bundled catalogue lists them: the contributed themes on beta.
+    // Exercise the picker with a family of beta themes.
     await tester.pumpWidget(ProviderScope(overrides: [
       catalogThemesProvider.overrideWithValue([
         {'id': 'classic', 'name': 'Classic'},

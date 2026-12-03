@@ -208,7 +208,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(visibleAlertsProvider);
     on(safetyWatchdogProvider);
     on(safetyScreenProvider.select((s) => s.screen != null));
-    on(shownThemeProvider);
+    on(activePaletteProvider);
     on(termsPendingProvider);
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
@@ -394,7 +394,7 @@ class DashIsland extends Notifier<IslandModel?> {
   /// The helper hears what it needs to decide when to show, whether or not
   /// the island is up: it also draws over screens the island never covers.
   void _sendHelper() {
-    final theme = ref.read(shownThemeProvider);
+    final theme = ref.read(activePaletteProvider);
     final state = <String, Object?>{
       'locked': ref.read(vehicleProvider).locked,
       'moving': ref.read(ridingLockoutProvider),
@@ -539,7 +539,7 @@ class DashIsland extends Notifier<IslandModel?> {
       _seen = active;
       return null;
     }
-    final theme = ref.read(shownThemeProvider);
+    final theme = ref.read(activePaletteProvider);
     // The stock dashboard takes the data feed, and Android's own screens are
     // not a place to ride from: over those the island is only the way back.
     if (app.id == CatalogApp.stockDashboardId || (app.id.startsWith('system-') && !_panelOpen)) {
@@ -597,8 +597,6 @@ class DashIsland extends Notifier<IslandModel?> {
     // only one that says something went wrong grows the island.
     final toast = attention?['kind'] == 'toast' ? null : _toast;
     final light = theme.isLight;
-    // TODO(island-look): logging only. A dark island was seen by day and the log could not say
-    // why; read island.look in the next log, and decide then whether the island should also weigh what is behind it.
     if (light != _loggedLight) {
       _loggedLight = light;
       logEvent('island', 'look', {'light': light, 'theme': theme.name});

@@ -20,7 +20,9 @@ import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/safety_screen.dart';
 import 'package:opendash/state/safety_watchdog.dart';
 import 'package:opendash/state/screen_state.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/theme/dash_theme.dart';
 
 /// The mock is never "HHMIS-backed", so its speed is always trusted; this
 /// one can be told the feed went away.
@@ -154,6 +156,23 @@ void main() {
         v.setSpeed(31);
         async.flushMicrotasks();
         expect(b.helperStates.length, sent, reason: 'only a change the helper uses is sent');
+      });
+    });
+
+    test('over another app the island and helper follow the selected palette while charging', () {
+      island((async, c, b, platform, v) {
+        final styles = c.read(themeProvider.notifier);
+        styles.setTheme(DashTheme.light, toast: false);
+        v.setCharging(true);
+        expect(c.read(shownThemeProvider).isLight, isFalse, reason: 'the charging screen uses its night palette');
+        open(async, c, auto);
+        expect(b.sets.last['light'], isTrue);
+        expect(b.helperStates.last['light'], isTrue);
+
+        styles.setTheme(DashTheme.carbonGt, toast: false);
+        async.elapse(Duration.zero);
+        expect(b.sets.last['light'], isFalse);
+        expect(b.helperStates.last['light'], isFalse);
       });
     });
 

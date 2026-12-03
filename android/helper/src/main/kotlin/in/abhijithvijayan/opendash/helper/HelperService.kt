@@ -663,10 +663,21 @@ class HelperService : AccessibilityService() {
 
     private fun tabView(): View {
         val l = look()
+        // Settings follows Android's day/night mode. Other apps can draw any
+        // colour here, so the tab also needs an edge that contrasts with its fill.
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val fill = if (front == "com.android.settings") {
+            when (night) {
+                Configuration.UI_MODE_NIGHT_NO -> Color.rgb(20, 22, 26)
+                Configuration.UI_MODE_NIGHT_YES -> Color.rgb(232, 234, 240)
+                else -> l.primaryFill
+            }
+        } else l.primaryFill
+        val edge = if (Color.luminance(fill) > 0.18f) Color.BLACK else Color.WHITE
         return FrameLayout(this).apply {
-            val tab = l.primaryFill
-            val visible = Color.argb(217, Color.red(tab), Color.green(tab), Color.blue(tab))
-            addView(View(context).apply { background = l.rounded(visible, 8f) }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(View(context).apply {
+                background = l.rounded(fill, 8f).apply { setStroke(maxOf(1, l.px(2f)), edge) }
+            }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {

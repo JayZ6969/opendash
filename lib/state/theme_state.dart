@@ -82,19 +82,21 @@ class ThemeNotifier extends Notifier<DashTheme> {
   bool isBase(DashTheme builtIn) => state == builtIn;
 }
 
-/// The palette on screen. A scooter on the charger sits for hours, often
-/// at night in a garage: the charging screen is never a white panel, so a
-/// rider on a light theme gets the dark palette while it is up.
-final shownThemeProvider = Provider<DashTheme>((ref) {
-  // Always a palette of the theme on screen: one theme's palette never
-  // dresses another's cluster (a theme that failed hands Classic back its
-  // default).
+/// The rider's current palette, including a theme trial or a fallback to Classic.
+/// The island uses this over other apps even when the dashboard behind them is charging.
+final activePaletteProvider = Provider<DashTheme>((ref) {
   final skin = ref.watch(activeSkinProvider);
-  var chosen = ref.watch(themeProvider);
+  final chosen = ref.watch(themeProvider);
   // A theme on trial by day shows its day palette.
   if (!skin.palettes.any((p) => p.palette.name == chosen.name)) {
-    chosen = ((chosen.isLight ? skin.defaultDay : null) ?? skin.defaultNight).palette;
+    return ((chosen.isLight ? skin.defaultDay : null) ?? skin.defaultNight).palette;
   }
+  return chosen;
+});
+
+/// The charging screen uses the night palette even during the day.
+final shownThemeProvider = Provider<DashTheme>((ref) {
+  final chosen = ref.watch(activePaletteProvider);
   if (!chosen.isLight) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
   return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
