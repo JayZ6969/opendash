@@ -560,5 +560,37 @@ void main() {
         });
       });
     });
+
+    test('Settings → Updates opens Accessibility after install when command grant is refused', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(
+          before: (p) => p.grantsRefused = true,
+          async,
+          (c, platform, n) {
+            platform.onInstallHelper = () async {
+              report(c, installed: 2, bundled: 2, on: false);
+              return true;
+            };
+            n.setUpHelper();
+            async.flushMicrotasks();
+            expect(platform.helperInstalls, 1);
+            expect(platform.systemPages, contains('accessibility'));
+          },
+        );
+      });
+    });
+
+    test('openPage for missing helper installs without leaving an outside system flow', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          n.openPage(Access.helper);
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1);
+          expect(c.read(outsideAppProvider), isNull);
+        });
+      });
+    });
   });
 }

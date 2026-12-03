@@ -278,6 +278,7 @@ class RecoveryService {
   /// set from what is remembered for its software, and on the first
   /// UNIMPLEMENTED. While absent nothing is sent.
   bool executeAbsent = false;
+  final Set<String> unnotifiedAbsent = {};
   void Function(String method)? onAbsent;
 
   Future<WifiCanResponse> _execute(RecoveryClient client, String command, Duration timeout) async {
@@ -288,7 +289,12 @@ class RecoveryService {
       if (isUnimplemented(e)) {
         executeAbsent = true;
         logEvent('recovery', 'method_absent', {'method': DiagMethod.execute});
-        onAbsent?.call(DiagMethod.execute);
+        final cb = onAbsent;
+        if (cb != null) {
+          cb(DiagMethod.execute);
+        } else {
+          unnotifiedAbsent.add(DiagMethod.execute);
+        }
         throw const DiagMethodAbsent(DiagMethod.execute);
       }
       rethrow;

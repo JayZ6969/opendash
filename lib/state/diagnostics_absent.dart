@@ -36,7 +36,12 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
       _apply(next);
     });
     final version = ref.read(vehicleProvider).moveOsVersion;
-    final initial = version.isEmpty ? atBoot() : _load(version);
+    final pending = recoveryService.unnotifiedAbsent.toList();
+    recoveryService.unnotifiedAbsent.clear();
+    if (version.isEmpty) _unfiled.addAll(pending);
+    final stored = version.isEmpty ? atBoot() : _load(version);
+    final initial = {...stored, ...pending};
+    if (version.isNotEmpty && initial.length != stored.length) _store(version, initial);
     recoveryService.executeAbsent = initial.contains(DiagMethod.execute);
     return initial;
   }

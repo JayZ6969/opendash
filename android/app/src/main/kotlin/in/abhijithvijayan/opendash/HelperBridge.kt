@@ -227,9 +227,13 @@ object HelperBridge {
     /// Complete only after Android reports the installer outcome. Committing
     /// the session can bring up a confirmation while the package is still absent.
     fun installBundled(context: Context, done: (Boolean) -> Unit) {
-        if (pendingInstall != null) return done(false)
-        val file = bundled(context) ?: return done(false)
         val installer = context.packageManager.packageInstaller
+        pendingInstall?.let { (oldId, oldDone) ->
+            if (installer.getSessionInfo(oldId) != null) return done(false)
+            pendingInstall = null
+            oldDone(false)
+        }
+        val file = bundled(context) ?: return done(false)
         var sessionId: Int? = null
         try {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -244,7 +248,8 @@ object HelperBridge {
                     }
                 }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                val result = PendingIntent.getBroadcast(context, id, Intent(context, HelperInstallReceiver::class.java), flags)
+                val appContext = context.applicationContext
+                val result = PendingIntent.getBroadcast(appContext, id, Intent(appContext, HelperInstallReceiver::class.java), flags)
                 pendingInstall = id to done
                 session.commit(result.intentSender)
             }
@@ -262,7 +267,9 @@ object HelperBridge {
         if (pending.first != id) return
         pendingInstall = null
         tell()
-        pending.second(installed)
+        // Deliver the updated helper status to Dart before resolving the
+        // method call, so callers reading helperStatusProvider see it at once.
+        main.post { pending.second(installed) }
     }
 
     /// OpenDash's own updater is about to replace OpenDash: what follows is an

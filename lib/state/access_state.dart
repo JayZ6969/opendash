@@ -149,7 +149,13 @@ class AccessNotifier extends Notifier<AccessView> {
     // Back on our own screen with nothing up: what waited for it is asked.
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (!shown) return;
-      state.request != null ? refresh().then((_) => _finishIfDone()) : _afterUnlock();
+      if (state.request != null) {
+        refresh().then((_) {
+          if (ref.mounted && !state.busy) _finishIfDone();
+        });
+      } else {
+        _afterUnlock();
+      }
     });
     // Kotlin reports the helper after the first frame, after an update too:
     // it is offered then, not at the next unlock.
@@ -503,6 +509,15 @@ class AccessNotifier extends Notifier<AccessView> {
   /// make. The island's "‹ OpenDash" is the way back.
   Future<void> openPage(Access a) async {
     final p = _platform;
+    if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
+      logEvent('access', 'page', {'access': a.name, 'install': true});
+      final installed = await p.installHelper();
+      logEvent('access', 'helper_install', {'installed': installed});
+      if (!ref.mounted) return;
+      await refresh();
+      if (ref.mounted) _finishIfDone();
+      return;
+    }
     final open = switch (a) {
       Access.overlay => p.openOverlayPermissionSettings,
       Access.install => p.openInstallPermissionSettings,
@@ -511,7 +526,7 @@ class AccessNotifier extends Notifier<AccessView> {
       Access.home => p.openHomeSettings,
       Access.back => p.openAccessibilitySettings,
       Access.hotspot => p.openWriteSettings,
-      Access.helper => ref.read(helperStatusProvider).needsInstall ? p.installHelper : p.openAccessibilitySettings,
+      Access.helper => p.openAccessibilitySettings,
     };
     logEvent('access', 'page', {'access': a.name});
     final ok = await ref.read(appManagerProvider.notifier).openAccessPage(a.name, a.label, open);

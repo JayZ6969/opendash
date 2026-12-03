@@ -180,11 +180,12 @@ class MockPlatformService implements PlatformService {
   }
 
   int helperInstalls = 0;
+  Future<bool> Function()? onInstallHelper;
 
   @override
   Future<bool> installHelper() async {
     helperInstalls++;
-    return true;
+    return onInstallHelper != null ? await onInstallHelper!() : true;
   }
 
   @override
