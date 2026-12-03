@@ -238,6 +238,7 @@ class DashIsland extends Notifier<IslandModel?> {
       _bridge.ping();
       if (t.tick.isEven) _readFront();
     });
+    _sendHelper(); // Request helper status even when the first frame is already parked and quiet.
     final first = _derive();
     if (first != null) _bridge.set(first.toMap());
     return first;

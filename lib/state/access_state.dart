@@ -136,7 +136,11 @@ class AccessNotifier extends Notifier<AccessView> {
   AccessView build() {
     ref.listen(vehicleProvider.select((v) => (v.locked, v.vehicleState)), (_, _) => _afterUnlock());
     ref.listen(ridingLockoutProvider, (_, moving) {
-      if (moving) _close('riding');
+      if (moving) {
+        _close('riding');
+      } else {
+        _afterUnlock();
+      }
     });
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
       if (locked) _close('locked');
@@ -435,7 +439,11 @@ class AccessNotifier extends Notifier<AccessView> {
       if (!ref.mounted) return false;
       await refresh();
       if (!ref.mounted) return false;
-      if (!sent && !state.has(Access.helper)) await openPage(Access.helper);
+      if (!sent && !state.has(Access.helper)) {
+        if (ref.read(helperStatusProvider).needsInstall) return false;
+        if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return false;
+        await openPage(Access.helper);
+      }
       return true;
     } finally {
       _helperBusy = false;
@@ -444,14 +452,14 @@ class AccessNotifier extends Notifier<AccessView> {
 
   /// One access through the command service. The helper is an app of its
   /// own: installed first when it is missing or older (Android asks the
-  /// rider to confirm); its service may be switched on before Android has
-  /// it, and starts once it is there.
+  /// rider to confirm). Its accessibility service can be enabled once the
+  /// package exists.
   Future<bool> _switchOn(Access a) async {
     final p = _platform;
     if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
-      final handed = await p.installHelper();
-      logEvent('access', 'helper_install', {'handed': handed});
-      if (!ref.mounted) return false;
+      final installed = await p.installHelper();
+      logEvent('access', 'helper_install', {'installed': installed});
+      if (!installed || !ref.mounted || ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return false;
     }
     final ok = p is MockPlatformService
         ? p.grant(a.name)
@@ -479,7 +487,7 @@ class AccessNotifier extends Notifier<AccessView> {
       if (state.has(a) || _skipped.contains(a)) continue;
       asked.add(a);
       await _switchOn(a);
-      if (!ref.mounted) return;
+      if (!ref.mounted || !identical(request, state.request)) return;
     }
     await refresh();
     if (!ref.mounted) return;

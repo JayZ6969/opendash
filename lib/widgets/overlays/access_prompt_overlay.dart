@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/access_state.dart';
+import '../../state/helper_status.dart';
 import '../../state/prompt_turn.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
@@ -45,6 +46,15 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
     final access = ref.read(accessProvider.notifier);
     final off = [for (final a in request.accesses) if (!view.has(a)) a];
     final on = [for (final a in off) if (!_skip.contains(a)) a];
+    final helperOnly = request.scope == AccessNotifier.helperScope;
+    final needsInstall = helperOnly && ref.watch(helperStatusProvider).needsInstall;
+    final openAccessibility = helperOnly && !needsInstall && view.failed.contains(Access.helper);
+    final helperCaption = needsInstall
+        ? (view.failed.contains(Access.helper)
+            ? 'Installation did not finish. You can try again or set up the helper later in Updates.'
+            : 'Android will ask you to install OpenDash Helper. It adds Dashboard and Back over other apps.')
+        : openAccessibility ? 'In Android Accessibility, select OpenDash Helper and turn on its service to use Dashboard and Back over other apps.'
+        : 'Enable OpenDash Helper to use Dashboard and Back over other apps.';
     return Positioned.fill(
       key: const ValueKey('access-prompt'),
       child: GestureDetector(
@@ -68,13 +78,13 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                   Text(request.title, key: const ValueKey('access-title'), style: DashText.title(22, color: DashColors.bone)),
                   const SizedBox(height: 6),
                   Text(
-                    off.isEmpty
+                    helperOnly ? helperCaption : off.isEmpty
                         ? 'Everything here is allowed.'
                         : 'Continue lets OpenDash do what is switched on below. Nothing else on the scooter changes.',
                     style: DashText.caption(18, color: DashColors.ash),
                   ),
                   const SizedBox(height: 10),
-                  Flexible(
+                  if (!helperOnly) Flexible(
                     child: SingleChildScrollView(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -121,7 +131,7 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      if (off.isNotEmpty)
+                      if (off.isNotEmpty && !view.busy)
                         TextButtonLink(
                           'Not now',
                           key: const ValueKey('access-done'),
@@ -135,11 +145,21 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
                       Opacity(
                         opacity: view.busy ? 0.4 : 1,
                         child: PrimaryButton(
-                          view.busy ? 'Allowing…' : off.isEmpty ? 'Done' : 'Continue',
+                          view.busy ? 'Setting up…' : off.isEmpty ? 'Done'
+                              : openAccessibility ? 'Open Accessibility'
+                              : needsInstall ? 'Install helper'
+                              : helperOnly ? 'Enable helper' : 'Continue',
                           key: const ValueKey('access-allow'),
                           onTap: () {
                             uiTap('access-allow', {'on': on.length, 'off': _skip.length});
-                            off.isEmpty ? access.done() : access.allow(skip: {..._skip});
+                            if (view.busy) return;
+                            if (openAccessibility) {
+                              access.openPage(Access.helper);
+                            } else if (off.isEmpty) {
+                              access.done();
+                            } else {
+                              access.allow(skip: {..._skip});
+                            }
                           },
                         ),
                       ),

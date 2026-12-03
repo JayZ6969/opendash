@@ -10,6 +10,7 @@ import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/access_state.dart';
+import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/helper_status.dart';
 import 'package:opendash/state/screen_state.dart';
@@ -355,11 +356,12 @@ void main() {
     // and Back prompts, and before Kotlin had said a helper was carried.
     var now = DateTime(2026, 12, 2, 10);
     setUp(() {
+      TrustedClock.resetForTest();
       now = DateTime(2026, 12, 2, 10);
       TrustedClock.wall = () => now;
     });
     tearDown(() {
-      TrustedClock.wall = DateTime.now;
+      TrustedClock.resetForTest();
       PrefsService.resetForTest();
     });
 
@@ -423,6 +425,26 @@ void main() {
           async.flushMicrotasks();
           expect(platform.helperInstalls, 1);
           expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], contains('helper'));
+        });
+      });
+    });
+
+    test('offers the helper when stopped speed settles after the parked state arrives', () async {
+      await prefs({});
+      final previous = RidingLockout.settle;
+      RidingLockout.settle = RidingLockout.settleOnScooter;
+      addTearDown(() => RidingLockout.settle = previous);
+      fakeAsync((async) {
+        start(vehicle: VehicleState.ready, async, (c, platform, n) {
+          final v = c.read(vehicleProvider.notifier);
+          v.setSpeed(10);
+          async.flushMicrotasks();
+          v.setSpeed(0);
+          v.setVehicleState(VehicleState.parked);
+          async.flushMicrotasks();
+          expect(view(c).request, isNull);
+          async.elapse(RidingLockout.settle);
+          expect(view(c).request?.accesses, [Access.helper]);
         });
       });
     });

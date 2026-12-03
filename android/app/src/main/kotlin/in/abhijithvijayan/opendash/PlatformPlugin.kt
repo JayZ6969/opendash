@@ -125,7 +125,7 @@ class PlatformPlugin private constructor(
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             "openAccessibilitySettings" -> openInOurTask(result, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "islandBack" -> result.success(IslandBackService.back())
-            "installHelper" -> result.success(HelperBridge.installBundled(activity))
+            "installHelper" -> HelperBridge.installBundled(activity) { result.success(it) }
             "requestWifiNameAccess" -> (activity as? MainActivity)?.requestWifiNameAccess { result.success(it) } ?: result.success(false)
             "dismissWifiNameAccess" -> {
                 (activity as? MainActivity)?.dismissWifiNameAccess()

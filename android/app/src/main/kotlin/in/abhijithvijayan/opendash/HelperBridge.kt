@@ -140,6 +140,7 @@ object HelperBridge {
     }
 
     fun attach(context: Context) {
+        toldDart = false // The new Flutter engine needs its own initial status.
         if (app != null) return
         app = context.applicationContext
         context.applicationContext.registerReceiver(packages, IntentFilter().apply {
@@ -221,16 +222,20 @@ object HelperBridge {
         code
     }
 
-    /// Hands the bundled helper to Android's installer; Android shows its
-    /// confirmation (HelperInstallReceiver opens it). Never silent: OpenDash
-    /// installs nothing without the rider (CLAUDE.md).
-    fun installBundled(context: Context): Boolean {
-        val file = bundled(context) ?: return false
-        return try {
-            val installer = context.packageManager.packageInstaller
+    private var pendingInstall: Pair<Int, (Boolean) -> Unit>? = null
+
+    /// Complete only after Android reports the installer outcome. Committing
+    /// the session can bring up a confirmation while the package is still absent.
+    fun installBundled(context: Context, done: (Boolean) -> Unit) {
+        if (pendingInstall != null) return done(false)
+        val file = bundled(context) ?: return done(false)
+        val installer = context.packageManager.packageInstaller
+        var sessionId: Int? = null
+        try {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(HelperContract.HELPER)
             val id = installer.createSession(params)
+            sessionId = id
             installer.openSession(id).use { session ->
                 file.inputStream().use { input ->
                     session.openWrite("helper", 0, file.length()).use { out ->
@@ -240,14 +245,24 @@ object HelperBridge {
                 }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 val result = PendingIntent.getBroadcast(context, id, Intent(context, HelperInstallReceiver::class.java), flags)
+                pendingInstall = id to done
                 session.commit(result.intentSender)
             }
             Analytics.log("helper", "install", mapOf("state" to "handed", "to" to bundledVersion(context), "from" to installedVersion(context)))
-            true
         } catch (e: Exception) {
+            pendingInstall = null
+            sessionId?.let { runCatching { installer.abandonSession(it) } }
             Analytics.log("helper", "install", mapOf("state" to "failed", "error" to e.javaClass.simpleName))
-            false
+            done(false)
         }
+    }
+
+    fun installFinished(id: Int, installed: Boolean) {
+        val pending = pendingInstall ?: return
+        if (pending.first != id) return
+        pendingInstall = null
+        tell()
+        pending.second(installed)
     }
 
     /// OpenDash's own updater is about to replace OpenDash: what follows is an
@@ -363,6 +378,7 @@ object HelperBridge {
 /// anything else is the end, logged.
 class HelperInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             @Suppress("DEPRECATION")
@@ -370,10 +386,12 @@ class HelperInstallReceiver : BroadcastReceiver() {
             try {
                 context.startActivity(confirm!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: Exception) {
+                HelperBridge.installFinished(id, false)
                 Analytics.log("helper", "install", mapOf("state" to "confirm_failed", "error" to e.javaClass.simpleName))
             }
             return
         }
+        HelperBridge.installFinished(id, status == PackageInstaller.STATUS_SUCCESS)
         Analytics.log("helper", "install", mapOf("state" to if (status == PackageInstaller.STATUS_SUCCESS) "installed" else "refused", "status" to status))
     }
 }
