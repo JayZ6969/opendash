@@ -92,14 +92,19 @@ echo "=== Installing OpenDash Helper ==="
 HELPER_TMP="$(mktemp -d)"
 trap 'rm -rf "$HELPER_TMP"' EXIT
 HELPER="in.abhijithvijayan.opendash.helper/in.abhijithvijayan.opendash.helper.HelperService"
+enable_helper() {
+  local current next
+  current="$(adb -s "$DEV" shell settings get secure enabled_accessibility_services | tr -d '\r')" || return 1
+  if [[ ":$current:" != *":$HELPER:"* ]]; then
+    if [[ -z "$current" || "$current" == "null" ]]; then next="$HELPER"; else next="$current:$HELPER"; fi
+    adb -s "$DEV" shell settings put secure enabled_accessibility_services "$next" || return 1
+  fi
+  adb -s "$DEV" shell settings put secure accessibility_enabled 1
+}
+
 if unzip -q -o "$APK" assets/helper/helper.apk -d "$HELPER_TMP" 2>/dev/null; then
   if adb -s "$DEV" install -r "$HELPER_TMP/assets/helper/helper.apk"; then
-    CURRENT="$(adb -s "$DEV" shell settings get secure enabled_accessibility_services | tr -d '\r')"
-    if [[ "$CURRENT" != *"$HELPER"* ]]; then
-      if [[ -z "$CURRENT" || "$CURRENT" == "null" ]]; then NEXT="$HELPER"; else NEXT="$CURRENT:$HELPER"; fi
-      adb -s "$DEV" shell settings put secure enabled_accessibility_services "$NEXT"
-    fi
-    adb -s "$DEV" shell settings put secure accessibility_enabled 1
+    enable_helper || echo "Could not enable OpenDash Helper. You can enable it from OpenDash after installation."
   else
     echo "Helper install failed; OpenDash will offer it on its next start."
   fi
