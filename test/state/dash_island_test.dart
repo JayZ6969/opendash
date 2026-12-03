@@ -137,7 +137,7 @@ void main() {
 
   group('with OpenDash Helper', () {
     void helper(_Bridge b, {bool connected = true, bool a11y = true}) =>
-        b.emit('helper', {'connected': connected, 'a11y': a11y, 'version': 1, 'installed': 1});
+        b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': 3, 'installed': 9});
 
     test('the helper hears locked, moving, in front and the projection apps, whether or not the island is up', () {
       island((async, c, b, platform, v) {
@@ -154,6 +154,17 @@ void main() {
         v.setSpeed(31);
         async.flushMicrotasks();
         expect(b.helperStates.length, sent, reason: 'only a change the helper uses is sent');
+      });
+    });
+
+    test('with a version 2 helper OpenDash draws the panel and keeps its own controls', () {
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'version': 2, 'installed': 8, 'drawsIsland': false});
+        open(async, c, auto);
+        expect(b.sets.last['ghost'], isFalse);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.last['wayBack'], isTrue);
       });
     });
 

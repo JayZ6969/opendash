@@ -9,7 +9,15 @@ import org.json.JSONObject
 object IslandModel {
     fun encode(model: Map<String, Any?>): String = JSONObject(model).toString()
 
-    fun decode(json: String): Map<String, Any?> = map(JSONObject(json))
+    fun decode(json: String): Map<String, Any?> {
+        val model = JSONObject(json)
+        // A newly installed helper can still be paired with an older dashboard.
+        when (model.optString("state")) {
+            "expanded" -> model.put("state", "panel")
+            "collapsed" -> model.put("state", if (model.optBoolean("ghost")) "controls" else "compact")
+        }
+        return map(model)
+    }
 
     private fun map(o: JSONObject): Map<String, Any?> = buildMap {
         for (key in o.keys()) put(key, value(o.opt(key)))

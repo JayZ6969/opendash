@@ -920,7 +920,7 @@ class DashIsland extends Notifier<IslandModel?> {
         _sync('back_service');
       // OpenDash Helper linked, went, or its service was switched.
       case 'helper':
-        final draws = args['connected'] == true && args['a11y'] == true;
+        final draws = args['drawsIsland'] == true;
         logEvent('helper', 'state', {
           'connected': args['connected'] == true,
           'a11y': args['a11y'] == true,

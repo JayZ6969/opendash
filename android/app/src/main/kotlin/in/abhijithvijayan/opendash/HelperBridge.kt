@@ -351,6 +351,7 @@ object HelperBridge {
             "connected" to connected,
             "version" to version,
             "a11y" to accessibilityOn,
+            "drawsIsland" to drawsIsland,
             "installed" to installedVersion(context),
             "bundled" to bundledVersion(context),
         ))

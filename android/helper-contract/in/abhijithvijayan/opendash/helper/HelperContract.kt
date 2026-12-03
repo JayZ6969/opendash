@@ -10,13 +10,16 @@ package `in`.abhijithvijayan.opendash.helper
 object HelperContract {
     /// Raised with every change to this file's meaning. Each side says its
     /// own (MSG_HELLO, MSG_WELCOME) and uses only what both know.
-    const val VERSION = 2
+    const val VERSION = 3
 
+    /// Version 3 understands the compact, controls and panel model states.
+    /// Version 2 helpers shipped with different state names under the same
+    /// version code. Let the dashboard draw its own island with those helpers.
     /// From this version on, the helper draws the island (MSG_ISLAND) and
     /// OpenDash's own island window stands aside while it does. With an
     /// older helper, or an older OpenDash, OpenDash draws its island itself
     /// and the helper only its row under it, as before.
-    const val ISLAND_SINCE = 2
+    const val ISLAND_SINCE = 3
 
     const val OPENDASH = "in.abhijithvijayan.opendash"
     const val OPENDASH_ACTIVITY = "in.abhijithvijayan.opendash.MainActivity"
