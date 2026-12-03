@@ -8,6 +8,12 @@ enum ShowMe {
   /// Settings → Display at the theme list: several new themes to look at.
   themes,
 
+  /// The gesture and control guide for the rider's current theme.
+  themeGuide,
+
+  /// OpenDash Helper's status and setup in Settings → Updates.
+  helper,
+
   /// The theme's page with this ride and today's figures
   /// (`ThemeTour.panel.trip`).
   tripPage,
@@ -81,6 +87,22 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.5.0': ReleaseNotes('0.5.0', [
+    ReleaseNote('stable-themes', 'Try Cockpit, Pulse, Ember, Blades, Ribbon and Terrain in Settings → Display.',
+        kind: NoteKind.added, showMe: ShowMe.themes),
+    ReleaseNote('theme-guide', 'See where to find apps, quick controls and ride information on your theme.',
+        kind: NoteKind.improved, showMe: ShowMe.themeGuide),
+    ReleaseNote('helper-setup', 'OpenDash Helper keeps Dashboard and Back over other apps. Set it up in Settings → Updates.',
+        kind: NoteKind.added, showMe: ShowMe.helper),
+    ReleaseNote('hotspot', 'Open quick controls to switch the hotspot on or lock the parked scooter.',
+        kind: NoteKind.added, showMe: ShowMe.quickControls),
+    ReleaseNote('appearance', 'Choose day and night styles and switch them automatically at sunrise and sunset.',
+        kind: NoteKind.added, showMe: ShowMe.appearance),
+    ReleaseNote('memory', 'See how much memory OpenDash is using in Diagnostics → Memory.',
+        kind: NoteKind.added, showMe: ShowMe.memory),
+    ReleaseNote('storage', 'Check storage wear and see which apps write the most in Diagnostics → Storage.',
+        kind: NoteKind.added, showMe: ShowMe.storage),
+  ]),
   '0.5.0-beta.8': ReleaseNotes('0.5.0-beta.8', [
     ReleaseNote('island-controls', 'Dashboard, Back and More stay together in a compact row over other apps.', kind: NoteKind.improved),
     ReleaseNote('island-more', 'Tap More to open the full island over your app.', kind: NoteKind.improved),

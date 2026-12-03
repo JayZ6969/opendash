@@ -11,8 +11,11 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/helper_status.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_choice.dart';
@@ -71,6 +74,9 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'lock-stable' => ['quick-shade'],
       'appearance' => ['appearance'],
       'storage' => ['diag-storage'],
+      'theme-guide' => ['theme-guide-title'],
+      'stable-themes' => ['theme-family-cockpit'],
+      'helper-setup' => ['helper-status'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
@@ -78,7 +84,10 @@ Future<ProviderContainer> boot(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  await tester.pumpWidget(ProviderScope(overrides: [
+    if (whatsNewVersion == '0.5.0')
+      catalogThemesProvider.overrideWithValue([for (final theme in themeRegistry) {'id': theme.id, 'name': theme.name}]),
+  ], child: const OpenDashApp()));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
   await tester.pump(const Duration(seconds: 3));
   c.read(vehicleProvider.notifier)
@@ -101,7 +110,7 @@ void main() {
   });
 
   // Each version's own notes, as a rider updating to it sees them.
-  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8'];
+  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8', '0.5.0'];
 
   test('every line of every audited version is in the audit, and the newest notes are audited', () {
     expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));
@@ -121,16 +130,17 @@ void main() {
             (tester) async {
           whatsNewVersion = version;
           SharedPreferences.setMockInitialValues({...acceptedTerms, 
-            PrefsKeys.whatsNewSeen: '0',
+            PrefsKeys.whatsNewSeen: version == '0.5.0' ? '0.4.0' : '0',
             PrefsKeys.usagePingCounted: true,
-            // Every theme seen: the audit is of the notes' own lines.
-            PrefsKeys.themeSeen: themeRegistry.map((t) => t.id).join(','),
+            // A 0.4.0 rider could already have tried Classic and Apex.
+            PrefsKeys.themeSeen: version == '0.5.0' ? 'classic,apex' : themeRegistry.map((t) => t.id).join(','),
             PrefsKeys.themeChoice: jsonEncode(ThemeChoice.defaultsFor(themeById(theme)).toJson()),
           });
           await PrefsService.init();
           WhatsNew.decideSeen();
           ThemeOffer.decideSeen();
           final c = await boot(tester);
+          if (version == '0.5.0') c.read(helperStatusProvider.notifier).report({'bundled': 10, 'installed': -1});
           final v = c.read(vehicleProvider.notifier);
           v.software.value = stockIdentity(stock);
           v.setCustomRideSetUp(true);
@@ -159,6 +169,8 @@ void main() {
             }
 
             // Back to the dash for the next line.
+            c.read(otaScreenOpenProvider.notifier).close();
+            if (c.read(themeGuideProvider) != null) await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
             c.read(settingsScreenOpenProvider.notifier).close();
             c.read(diagnosticsOpenProvider.notifier).close();
             c.read(controlPanelOpenProvider.notifier).close();

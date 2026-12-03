@@ -14,6 +14,7 @@ import 'apps_state.dart';
 import 'control_panel.dart';
 import 'crash_recovery.dart';
 import 'greeting_state.dart';
+import 'helper_status.dart';
 import 'media_state.dart';
 import 'ota_state.dart';
 import 'passcode_gate.dart';
@@ -138,7 +139,7 @@ final whatsNewLeftProvider = Provider.family<int, ReleaseNotes>((ref, notes) {
 /// What decides whether a Show me has anything to show: the rider's kept
 /// theme, the themes they may pick, the theme on screen, True Range, and
 /// DIY mode as the scooter has sent it.
-typedef ShowMeHere = ({String kept, Set<String> selectable, DashSkin skin, bool trueRange, bool customRide});
+typedef ShowMeHere = ({String kept, Set<String> selectable, DashSkin skin, bool trueRange, bool customRide, bool helper});
 
 final showMeHereProvider = Provider<ShowMeHere>((ref) => (
       kept: ref.watch(storedThemeIdProvider),
@@ -146,6 +147,7 @@ final showMeHereProvider = Provider<ShowMeHere>((ref) => (
       skin: ref.watch(activeSkinProvider),
       trueRange: ref.watch(ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange))),
       customRide: ref.watch(vehicleProvider.select((v) => v.customRide.known)),
+      helper: ref.watch(helperStatusProvider.select((s) => s.carried)),
     ));
 
 /// The label of a line's key, or null when tapping it would not land on
@@ -158,6 +160,8 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       // Only with a theme to try there: on stable, a beta one is not listed.
       ShowMe.themes => here.selectable.any((t) => t != here.kept && t != classicTheme.id) ? 'Show me' : null,
       ShowMe.tripPage => here.skin.tour?.panel?.trip == null ? null : 'Show me',
+      ShowMe.themeGuide => 'Show me',
+      ShowMe.helper => here.helper ? 'Show me' : null,
       // Its figures are in Diagnostics only while it is on.
       ShowMe.trueRange => here.trueRange ? 'Show me' : null,
       ShowMe.customRide => here.customRide ? 'Show me' : null,
@@ -330,6 +334,11 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
             ref.read(clusterPageRequestProvider.notifier).show(panel.id, page);
           }
         }
+      case ShowMe.themeGuide:
+        _home();
+        ref.read(themeGuideProvider.notifier).replay();
+      case ShowMe.helper:
+        ref.read(otaScreenOpenProvider.notifier).open(helperFirst: true);
       case ShowMe.trueRange:
         ref.read(diagTabProvider.notifier).set(DiagTab.battery);
         ref.read(diagnosticsOpenProvider.notifier).open();

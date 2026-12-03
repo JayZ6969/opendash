@@ -54,6 +54,7 @@ class _Body extends ConsumerWidget {
     final ackOpen = ref.watch(firmwareProvider.select((f) => f.ackOpen));
     final shield = ref.watch(otaShieldShownProvider);
     final helper = ref.watch(helperStatusProvider.select((h) => h.carried));
+    final helperFirst = helper && ref.read(otaScreenOpenProvider.notifier).helperFirst;
     return ColoredBox(
       key: const ValueKey('ota-body'),
       color: DashColors.ink,
@@ -71,9 +72,10 @@ class _Body extends ConsumerWidget {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (helperFirst) ...const [HelperCard(), SizedBox(height: 16)],
                         const _OpenDashCard(),
                         const SizedBox(height: 16),
-                        if (helper) ...const [HelperCard(), SizedBox(height: 16)],
+                        if (helper && !helperFirst) ...const [HelperCard(), SizedBox(height: 16)],
                         if (shield) ...const [OtaShieldCard(), SizedBox(height: 16)],
                         const FirmwareCard(),
                       ],

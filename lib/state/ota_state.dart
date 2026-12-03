@@ -1206,10 +1206,14 @@ class OtaScreenOpen extends Notifier<bool> {
 
   bool get _installing => ref.read(otaProvider).status == OtaStatus.installing;
 
-  void open() {
+  bool _helperFirst = false;
+  bool get helperFirst => _helperFirst;
+
+  void open({bool helperFirst = false}) {
     final v = ref.read(vehicleProvider);
     if (ref.read(ridingLockoutProvider) || v.locked) return;
     closeAllOverlays(ref, self: otaScreenOpenProvider, keepSettings: true);
+    _helperFirst = helperFirst;
     state = true;
     ref.read(firmwareProvider.notifier).screenOpened();
     ref.read(otaProvider.notifier).markSeen();
