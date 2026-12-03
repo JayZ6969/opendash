@@ -173,9 +173,7 @@ Future<void> main() async {
   }
   await PrefsService.init();
   // Boot recovery runs before Riverpod and vehicle discovery.
-  recoveryService.executeAbsent = PrefsService.keysStartingWith('diagAbsent:').any(
-    (key) => PrefsService.getString(key, '').split(',').contains(DiagMethod.execute),
-  );
+  recoveryService.executeAbsent = DiagnosticsAbsent.atBoot().contains(DiagMethod.execute);
   if (useAidlVehicle) {
     unawaited(() async {
       // An update that has started too often without reaching a stable

@@ -644,18 +644,27 @@ class FirmwareNotifier extends Notifier<FirmwareState> {
 
   // ---- after a firmware change ------------------------------------------
 
+  static Map<String, String>? _storedVersions(String raw) {
+    try {
+      final data = jsonDecode(raw);
+      if (data is Map) return {for (final e in data.entries) if (e.value is String) '${e.key}': e.value as String};
+    } on FormatException {
+      // No usable version record yet.
+    }
+    return null;
+  }
+
+  static String get lastMoveOsVersion =>
+      _storedVersions(PrefsService.getString(PrefsKeys.fwVersions, ''))?[moveOsKey] ?? '';
+
   void _loadVersions() {
     final raw = PrefsService.getString(PrefsKeys.fwVersions, '');
     _stored = null;
     _seen.clear();
     _firstRun = raw.isEmpty;
     if (raw.isEmpty) return;
-    try {
-      final m = jsonDecode(raw);
-      if (m is Map) _stored = {for (final e in m.entries) if (e.value is String) '${e.key}': e.value as String};
-    } on FormatException {
-      _firstRun = true;
-    }
+    _stored = _storedVersions(raw);
+    _firstRun = _stored == null;
     final seenRaw = PrefsService.getString(PrefsKeys.fwVersionsSeen, '');
     if (seenRaw.isEmpty) {
       // A build from before values were remembered: an ECU-only change it

@@ -5,6 +5,7 @@ import '../services/analytics_logger.dart';
 import '../services/diagnostics_methods.dart';
 import '../services/prefs_service.dart';
 import '../services/recovery_service.dart';
+import 'firmware_state.dart';
 
 final diagnosticsAbsentProvider = NotifierProvider<DiagnosticsAbsent, Set<String>>(DiagnosticsAbsent.new);
 
@@ -26,7 +27,7 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
     // Learned before the version was known: filed under it once it is.
     // Another version starts from its own record: an update may add it.
     ref.listen(vehicleProvider.select((v) => v.moveOsVersion), (_, version) {
-      final stored = _load(version);
+      final stored = version.isEmpty ? atBoot() : _load(version);
       final next = {...stored, ..._unfiled};
       if (version.isNotEmpty) {
         if (next.length != stored.length) _store(version, next);
@@ -35,9 +36,7 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
       _apply(next);
     });
     final version = ref.read(vehicleProvider).moveOsVersion;
-    // Startup recovery can run before the vehicle reports its software
-    // version, so use the conservative union until discovery completes.
-    final initial = version.isEmpty ? _loadAnyVersion() : _load(version);
+    final initial = version.isEmpty ? atBoot() : _load(version);
     recoveryService.executeAbsent = initial.contains(DiagMethod.execute);
     return initial;
   }
@@ -60,16 +59,13 @@ class DiagnosticsAbsent extends Notifier<Set<String>> {
     state = next;
   }
 
-  Set<String> _load(String version) {
+  static Set<String> _load(String version) {
     if (version.isEmpty) return const {};
     final raw = PrefsService.getString(keyFor(version), '');
     return {...raw.split(',').where((m) => m.isNotEmpty)};
   }
 
-  Set<String> _loadAnyVersion() => {
-        for (final key in PrefsService.keysStartingWith('diagAbsent:'))
-          ...PrefsService.getString(key, '').split(',').where((m) => m.isNotEmpty),
-      };
+  static Set<String> atBoot() => _load(FirmwareNotifier.lastMoveOsVersion);
 
   void _store(String version, Set<String> methods) => PrefsService.setString(keyFor(version), (methods.toList()..sort()).join(','));
 }

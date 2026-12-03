@@ -86,10 +86,11 @@ class ScooterCapabilities {
       other is ScooterCapabilities &&
       identical(other.software, software) &&
       identical(other.available, available) &&
+      identical(other.diagnosticsAbsent, diagnosticsAbsent) &&
       other.vehicleType == vehicleType;
 
   @override
-  int get hashCode => Object.hash(software, available, vehicleType);
+  int get hashCode => Object.hash(software, available, diagnosticsAbsent, vehicleType);
 }
 
 final scooterCapabilitiesProvider = Provider<ScooterCapabilities>((ref) {

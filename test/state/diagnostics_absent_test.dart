@@ -42,8 +42,9 @@ void main() {
     expect(PrefsService.getString(DiagnosticsAbsent.keyFor('4.0.5'), ''), DiagMethod.execute);
     c.dispose();
 
+    PrefsService.setString(PrefsKeys.fwVersions, '{"moveos":"4.0.5"}');
     final next = container();
-    expect(recoveryService.executeAbsent, isTrue, reason: 'unknown software uses the conservative remembered union');
+    expect(recoveryService.executeAbsent, isTrue, reason: 'boot uses the most recently observed software');
     (next.read(vehicleProvider.notifier) as _Scooter).moveOs('4.0.5');
     expect(next.read(diagnosticsAbsentProvider), {DiagMethod.execute});
     expect(recoveryService.executeAbsent, isTrue, reason: 'nothing is sent on the next start');
@@ -52,12 +53,18 @@ void main() {
 
   test('a software update that adds the method brings the feature back', () {
     PrefsService.setString(DiagnosticsAbsent.keyFor('4.0.5'), DiagMethod.execute);
+    PrefsService.setString(PrefsKeys.fwVersions, '{"moveos":"5.0.2"}');
     final c = container();
+    expect(recoveryService.executeAbsent, isFalse);
+    final availability = <bool>[];
+    c.listen(scooterCapabilitiesProvider.select((v) => v.diagnostics(DiagMethod.execute)),
+        (_, next) => availability.add(next), fireImmediately: true);
     (c.read(vehicleProvider.notifier) as _Scooter).moveOs('4.0.5');
     expect(c.read(scooterCapabilitiesProvider).diagnostics(DiagMethod.execute), isFalse);
     (c.read(vehicleProvider.notifier) as _Scooter).moveOs('5.0.2');
     expect(c.read(scooterCapabilitiesProvider).diagnostics(DiagMethod.execute), isTrue);
     expect(recoveryService.executeAbsent, isFalse);
+    expect(availability, [true, false, true]);
     c.dispose();
   });
 }
