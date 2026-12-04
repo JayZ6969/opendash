@@ -330,6 +330,11 @@ class IslandWindow(
 
     private fun att(): Map<*, *>? = model["att"] as? Map<*, *>
 
+    private fun navCount(): Int {
+        val apps = (model["apps"] as? List<*>)?.size ?: 0
+        return apps + (if (bool("navBack")) 1 else 0) + (if (model["wayBack"] != false) 1 else 0)
+    }
+
     private fun measureTarget() {
         val a = att()
         when {
@@ -350,8 +355,10 @@ class IslandWindow(
                 targetH = ROW + if (action) H_ACTION else H_ATTENTION
             }
             model["state"] == "panel" -> {
-                targetW = W_EXPANDED
-                targetH = ROW + H_EXPANDED
+                val count = navCount()
+                // Allow 144 px per destination plus the gaps and side insets.
+                targetW = maxOf(rowWidth(), (36f + 144f * count + 12f * (count - 1)).coerceAtMost(W_EXPANDED))
+                targetH = ROW + if (count == 0) 132f else H_EXPANDED
             }
             else -> {
                 targetW = if (bool("pill")) W_PILL else rowWidth()
@@ -899,12 +906,14 @@ class IslandWindow(
 
         val apps = (model["apps"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
         val navBack = bool("navBack")
-        val extra = apps.size + if (navBack) 1 else 0
-        val weights = 1.3f + extra
-        val unit = (inner - gap * extra) / weights
+        val count = navCount()
+        if (count == 0) return
+        val dashboard = model["wayBack"] != false
+        val weights = count + if (dashboard) 0.3f else 0f
+        val unit = (inner - gap * (count - 1)) / weights
         var x = x0 + 18f
         val top = y0 + 130f
-        if (model["wayBack"] != false) {
+        if (dashboard) {
             tmp.set(x, top, x + unit * 1.3f, top + 72f)
             fill.color = bone
             canvas.drawRoundRect(tmp, 20f, 20f, fill)
@@ -935,6 +944,8 @@ class IslandWindow(
             hits.add(RectF(tmp) to "navBack")
             x += unit + gap
         }
+        text.typeface = label
+        text.textSize = 22f
         for (app in apps) {
             tmp.set(x, top, x + unit, top + 72f)
             fill.color = alpha(bone, 0.09f)

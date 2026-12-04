@@ -78,17 +78,21 @@ class IslandLayout {
   IslandLayout(this.model) {
     final att = model['att'] as Map?;
     final panelOpen = model['state'] == 'panel';
+    final apps = (model['apps'] as List? ?? const []).cast<Map>();
+    final dashboard = model['wayBack'] != false;
+    final navBack = model['navBack'] == true;
+    final count = apps.length + (dashboard ? 1 : 0) + (navBack ? 1 : 0);
     final width = att != null
         ? (att['action'] != null ? 600.0 : 560.0)
         : panelOpen
-            ? 680.0
+            ? math.max(rowWidth(model), math.min(680.0, 36.0 + 144 * count + 12 * (count - 1)))
             : model['pill'] == true
                 ? 220.0
                 : rowWidth(model);
     final extra = att != null
         ? (att['action'] != null ? 120.0 : 96.0)
         : panelOpen
-            ? 220.0
+            ? (count == 0 ? 132.0 : 220.0)
             : model['sub'] != null
                 ? 44.0
                 : 0.0;
@@ -122,12 +126,20 @@ class IslandLayout {
         this.controls.add((r, controls[i]));
         if (controls[i]['enabled'] != false) hits.add((r, controls[i]['id'] as String));
       }
-      final apps = (model['apps'] as List? ?? const []).cast<Map>();
-      final unit = (inner - gap * apps.length) / (1.3 + apps.length);
+      if (count == 0) return;
+      final unit = (inner - gap * (count - 1)) / (count + (dashboard ? 0.3 : 0));
       var x = 18.0;
-      back = Rect.fromLTWH(x, row + 130, unit * 1.3, 72);
-      hits.add((back!, 'back'));
-      x += unit * 1.3 + gap;
+      if (dashboard) {
+        back = Rect.fromLTWH(x, row + 130, unit * 1.3, 72);
+        hits.add((back!, 'back'));
+        x += unit * 1.3 + gap;
+      }
+      if (navBack) {
+        final r = Rect.fromLTWH(x, row + 130, unit, 72);
+        this.apps.add((r, 'Back'));
+        hits.add((r, 'navBack'));
+        x += unit + gap;
+      }
       for (final app in apps) {
         final r = Rect.fromLTWH(x, row + 130, unit, 72);
         this.apps.add((r, app['label'] as String));
