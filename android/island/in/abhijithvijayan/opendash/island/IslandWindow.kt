@@ -127,10 +127,8 @@ class IslandWindow(
         }
     var draws = 0
     var maxDrawNanos = 0L
-    // The parked tab always sits at the top. Untucking restores the
-    // position the rider chose for the full island.
+    // The tab and the full island share the saved anchor for this app.
     var snap = "tc"
-        get() = if (bool("tucked")) "tc" else field
         private set
 
     /// Another window draws this island (OpenDash, while the helper does):
@@ -564,7 +562,7 @@ class IslandWindow(
             fill.color = alpha(if (light) bone else ash, 0.92f)
             canvas.drawRoundRect(tmp, h / 2f, h / 2f, fill)
             hits.clear()
-            hits.add(RectF(tmp) to "untuck")
+            hits.add(RectF(tmp).apply { inset(-M, -M) } to "untuck")
             draws++
             maxDrawNanos = max(maxDrawNanos, System.nanoTime() - started)
             return

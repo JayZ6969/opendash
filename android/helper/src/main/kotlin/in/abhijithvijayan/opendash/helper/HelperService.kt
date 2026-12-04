@@ -287,7 +287,8 @@ class HelperService : AccessibilityService() {
     /// row never blinks when the island lands somewhere else.
     private fun show(shown: Shown) {
         val s = Hub.state
-        val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE))
+        val tabGravity = if (shown is Shown.Row && shown.tucked) tabGravity() else null
+        val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE), tabGravity)
         if (shown is Shown.Row && shown.island && showIsland(shown, content)) return
         dropIsland()
         val current = win
@@ -306,7 +307,7 @@ class HelperService : AccessibilityService() {
         win = null
         val view = when (shown) {
             is Shown.Card -> cardView(shown)
-            is Shown.Row -> if (shown.tucked) tabView() else rowView(shown)
+            is Shown.Row -> if (tabGravity != null) tabView(tabGravity) else rowView(shown)
             else -> return
         }
         val params = placement(shown, view)
@@ -506,8 +507,7 @@ class HelperService : AccessibilityService() {
         val row = shown as Shown.Row
         if (row.tucked) {
             return params(l.px(160f), l.px(88f)).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = (sw - l.px(160f)) / 2
+                gravity = tabGravity()
             }
         }
         val s = Hub.state
@@ -673,7 +673,18 @@ class HelperService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
-    private fun tabView(): View {
+    private fun tabGravity(): Int {
+        val snap = Hub.island?.get(HelperContract.K_SNAP) as? String
+        val vertical = if (snap?.getOrNull(0) == 'b') Gravity.BOTTOM else Gravity.TOP
+        val horizontal = when (snap?.getOrNull(1)) {
+            'l' -> Gravity.LEFT
+            'r' -> Gravity.RIGHT
+            else -> Gravity.CENTER_HORIZONTAL
+        }
+        return vertical or horizontal
+    }
+
+    private fun tabView(gravity: Int): View {
         val l = look()
         // Settings follows Android's day/night mode. Other apps can draw any
         // colour here, so the tab also needs an edge that contrasts with its fill.
@@ -689,7 +700,7 @@ class HelperService : AccessibilityService() {
         return FrameLayout(this).apply {
             addView(View(context).apply {
                 background = l.rounded(fill, 8f).apply { setStroke(maxOf(1, l.px(2f)), edge) }
-            }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), gravity))
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {
