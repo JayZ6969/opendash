@@ -22,9 +22,8 @@ import java.io.File
 /// interrupt count (`/proc/interrupts`, Gen 1's Atmel maXTouch) against the
 /// touches that reached the window. A finger on the glass raises it at
 /// tens a second and idle leaves it still (measured on the owner's head
-/// unit), so a count that climbs with no touch arriving is a panel that
-/// works and touches Android does not deliver. A count that stays still
-/// says nothing: nobody may be touching.
+/// unit). Compare that activity with window events. Whether it produced
+/// a touch report can be checked with a live driver trace.
 ///
 /// Main thread only.
 object TouchWatch {
@@ -35,6 +34,29 @@ object TouchWatch {
     private var input: InputManager? = null
     private var lastDownMs = 0L
     private var lastScreens: Int? = null
+    // One summary per active two seconds, including gestures that never end.
+    private var downs = 0
+    private var moves = 0
+    private var ups = 0
+    private var cancels = 0
+    private var firstEventMs: Long? = null
+    private var lastEventMs: Long? = null
+    private var maxDeliveryMs = 0L
+    private val flushInput = Runnable {
+        if (firstEventMs != null) {
+            Analytics.log("touch", "window_input", mapOf(
+                "downs" to downs, "moves" to moves, "ups" to ups, "cancels" to cancels,
+                "first_uptime_ms" to firstEventMs, "last_uptime_ms" to lastEventMs,
+                "max_delivery_ms" to maxDeliveryMs,
+            ))
+            firstEventMs = null
+            downs = 0
+            moves = 0
+            ups = 0
+            cancels = 0
+            maxDeliveryMs = 0L
+        }
+    }
 
     private const val TICK_MS = 1000L
     /// Interrupts in a second that mean a finger; idle is 0.
@@ -43,6 +65,7 @@ object TouchWatch {
     private const val MISSES_TO_TELL = 2
     private var irqUnavailable = false
     private var lastIrq: Long? = null
+    private var lastSampleMs = 0L
     private var events = 0
     private var misses = 0
     private var told = false
@@ -58,6 +81,9 @@ object TouchWatch {
                 return
             }
             val irq = readIrq() ?: return stopIrq()
+            val now = SystemClock.uptimeMillis()
+            val sampleMs = now - lastSampleMs
+            lastSampleMs = now
             val delta = lastIrq?.let { irq - it } ?: 0L
             lastIrq = irq
             val seen = events
@@ -77,7 +103,10 @@ object TouchWatch {
             misses++
             if (misses == MISSES_TO_TELL && !told) {
                 told = true
-                Analytics.log("touch", "irq_without_touch", mapOf("irq_per_s" to delta))
+                Analytics.log("touch", "irq_without_touch", mapOf(
+                    "irq_per_s" to delta, "sample_ms" to sampleMs, "uptime_ms" to now, "screens" to enabledScreens(),
+                    "since_window_event_ms" to lastEventMs?.let { now - it },
+                ))
                 send("irq_without_touch", mapOf("irq_per_s" to delta))
             }
         }
@@ -89,6 +118,7 @@ object TouchWatch {
     fun focus(on: Boolean) {
         if (on == focused) return
         focused = on
+        Analytics.log("touch", "window_focus", mapOf("focused" to on, "uptime_ms" to SystemClock.uptimeMillis()))
         main.removeCallbacks(tick)
         lastIrq = null
         events = 0
@@ -131,6 +161,9 @@ object TouchWatch {
     }
 
     fun detach() {
+        main.removeCallbacks(flushInput)
+        flushInput.run()
+        focus(false)
         channel?.setMethodCallHandler(null)
         channel = null
     }
@@ -147,8 +180,21 @@ object TouchWatch {
     /// From the activity's dispatchTouchEvent: the finger reached our window.
     fun nativeTouch(event: MotionEvent) {
         events++
-        if (event.actionMasked != MotionEvent.ACTION_DOWN) return
         val now = SystemClock.uptimeMillis()
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> downs++
+            MotionEvent.ACTION_MOVE -> moves++
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> ups++
+            MotionEvent.ACTION_CANCEL -> cancels++
+            else -> return
+        }
+        if (firstEventMs == null) {
+            firstEventMs = event.eventTime
+            main.postDelayed(flushInput, 2000L)
+        }
+        lastEventMs = event.eventTime
+        maxDeliveryMs = maxOf(maxDeliveryMs, now - event.eventTime)
+        if (event.actionMasked != MotionEvent.ACTION_DOWN) return
         if (now - lastDownMs < DOWN_EVERY_MS) return
         lastDownMs = now
         send("native_down", emptyMap())
@@ -167,6 +213,14 @@ object TouchWatch {
         if (device != null && !isScreen(device)) return
         val screens = enabledScreens()
         if (device == null && screens == lastScreens) return
+        // At wake the controller can disappear from /proc/interrupts until
+        // Android registers the replacement touchscreen.
+        if (irqUnavailable && screens > 0 && how == "added") {
+            irqUnavailable = false
+            lastIrq = null
+            misses = 0
+            if (focused) main.postDelayed(tick, TICK_MS)
+        }
         Analytics.log("touch", "device", mapOf(
             "change" to how,
             "id" to id,

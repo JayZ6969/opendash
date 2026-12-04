@@ -355,6 +355,14 @@ bash scripts/pull-logs.sh <scooter-ip>
 
 The logs land in `logs/logs-<date-time>/`. Attach them to an [issue](https://github.com/abhijithvijayan/opendash/issues/new) along with what you were doing and roughly when.
 
+For a missed drag, the app log includes `touch.window_input` (Android) and `touch.canvas_input` (Flutter). Each summarizes two seconds of input starting with the first event and includes event timestamps in milliseconds of device uptime. Compare their time ranges with `ui.swipe_attempt`. Android and Flutter can batch movement differently.
+
+To also capture what the touchscreen driver reports, start this on a computer with an active ADB connection before trying the drag. The trace records contact changes and position-update flags with device uptime in seconds. Press Ctrl-C to finish. If the touchscreen disconnects and reconnects during a lock or wake, restart the trace to select the current input device.
+
+```bash
+bash scripts/trace-touch.sh <scooter-ip>:5555 > touch-driver.log
+```
+
 The log is written so that it can be shared: identifiers such as the VIN, serial numbers, phone names and network names are left out or masked before anything is written. Still, read it before you post it publicly. The log can be turned off in **Settings → Developer**.
 
 ## Privacy

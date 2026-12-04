@@ -527,6 +527,7 @@ class DesignCanvas extends ConsumerWidget {
   }
 
   Widget _canvas(WidgetRef ref, bool touchDisabled) {
+    final watch = ref.watch(touchWatchProvider.notifier);
     return Center(
         child: FittedBox(
           child: SizedBox.fromSize(
@@ -535,11 +536,14 @@ class DesignCanvas extends ConsumerWidget {
               // Count downs on empty dashboard space and while the power
               // gate below is blocking controls.
               behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) {
-                ref.read(touchWatchProvider.notifier).dashboardTouched();
+              onPointerDown: (e) {
+                watch.canvasPointer(e);
                 if (useAidlVehicle) ref.read(memoryGuardProvider.notifier).touched();
                 if (touchDisabled) _logBlockedTouch();
               },
+              onPointerMove: watch.canvasPointer,
+              onPointerUp: watch.canvasPointer,
+              onPointerCancel: watch.canvasPointer,
               child: IgnorePointer(
               ignoring: touchDisabled,
               child: Listener(

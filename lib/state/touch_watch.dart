@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,8 +18,8 @@ enum TouchLoss {
   /// gets none of them.
   notReachingDashboard,
 
-  /// The touch controller is busy (its interrupts climb) and no touch
-  /// reaches OpenDash's window: the panel works, Android does not deliver.
+  /// The controller's interrupts climb while OpenDash's focused window
+  /// receives no touch events.
   notReachingApp,
 }
 
@@ -78,6 +79,12 @@ class TouchWatch extends Notifier<TouchLoss?> {
   bool _lockedWhileLost = false;
   bool _hinted = false;
   final _checks = <Timer>{};
+  Timer? _inputSummary;
+  int _downs = 0;
+  int _moves = 0;
+  int _ups = 0;
+  int _cancels = 0;
+  int _lastEventMs = 0;
 
   @override
   TouchLoss? build() {
@@ -86,6 +93,7 @@ class TouchWatch extends Notifier<TouchLoss?> {
     ref.onDispose(() {
       bridge.onEvent = null;
       _touchedFor?.cancel();
+      _inputSummary?.cancel();
       _goneCheck?.cancel();
       for (final t in _checks) {
         t.cancel();
@@ -101,13 +109,42 @@ class TouchWatch extends Notifier<TouchLoss?> {
     return null;
   }
 
+  /// Match Android's window_input summaries to what reached the canvas,
+  /// including moves that never became a widget's swipe. No positions.
+  void canvasPointer(PointerEvent event) {
+    switch (event) {
+      case PointerDownEvent():
+        _downs++;
+        dashboardTouched();
+      case PointerMoveEvent():
+        _moves++;
+      case PointerUpEvent():
+        _ups++;
+      case PointerCancelEvent():
+        _cancels++;
+      default:
+        return;
+    }
+    _lastEventMs = event.timeStamp.inMilliseconds;
+    if (_inputSummary != null) return;
+    final firstEventMs = _lastEventMs;
+    _inputSummary = Timer(const Duration(seconds: 2), () {
+      logEvent('touch', 'canvas_input', {
+        'downs': _downs, 'moves': _moves, 'ups': _ups, 'cancels': _cancels,
+        'first_uptime_ms': firstEventMs, 'last_uptime_ms': _lastEventMs,
+      });
+      _downs = _moves = _ups = _cancels = 0;
+      _inputSummary = null;
+    });
+  }
+
   /// Every pointer down the dashboard's canvas receives, blocked or not.
   void dashboardTouched() {
     _dashboardTouched = true;
     _touchedFor?.cancel();
     _touchedFor = Timer(answerWithin + answerWithin ~/ 2, () => _dashboardTouched = false);
     _misses = 0;
-    if (state == TouchLoss.notReachingDashboard || state == TouchLoss.notReachingApp) _recover();
+    if (state == TouchLoss.notReachingDashboard || state == TouchLoss.notReachingApp) _recover('canvas_down');
   }
 
   void _onEvent(String method, Map<Object?, Object?> args) {
@@ -130,7 +167,7 @@ class TouchWatch extends Notifier<TouchLoss?> {
           _sawScreen = true;
           _goneCheck?.cancel();
           _goneCheck = null;
-          if (state == TouchLoss.screenGone) _recover();
+          if (state == TouchLoss.screenGone) _recover('screens');
         } else if (_sawScreen && before != 0 && state != TouchLoss.screenGone) {
           // Only a screen that was there and went, and stays gone: a head
           // unit that never listed one would otherwise carry the notice for
@@ -145,7 +182,7 @@ class TouchWatch extends Notifier<TouchLoss?> {
       case 'irq_without_touch':
         if (state == null) _lose(TouchLoss.notReachingApp, {'irq_per_s': args['irq_per_s']});
       case 'irq_ok':
-        if (state == TouchLoss.notReachingApp) _recover();
+        if (state == TouchLoss.notReachingApp) _recover('window_input');
     }
   }
 
@@ -160,13 +197,19 @@ class TouchWatch extends Notifier<TouchLoss?> {
     _lostAtMicros = AnalyticsLogger.instance.monoMicros;
     _lockedWhileLost = ref.read(vehicleProvider).locked;
     _hinted = false;
-    logEvent('touch', 'lost', {'why': loss.name, ...data});
+    logEvent('touch', 'lost', {
+      'why': loss.name, ...data,
+      'screen': ref.read(screenStateProvider).name,
+      'touch_disabled': ref.read(vehicleProvider).touchDisabled,
+      'screens': _screens,
+    });
     state = loss;
   }
 
-  void _recover() {
+  void _recover(String source) {
     logEvent('touch', 'back', {
       'why': state?.name,
+      'source': source,
       'lost_ms': (AnalyticsLogger.instance.monoMicros - _lostAtMicros) ~/ 1000,
       'hinted': _hinted,
       'locked_while_lost': _lockedWhileLost,
