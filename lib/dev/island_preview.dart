@@ -44,7 +44,7 @@ class IslandPreview extends ConsumerWidget {
         if (layout != null)
           Positioned(
             left: (1280 - layout.size.width) / 2,
-            top: 16,
+            top: model!.content['tucked'] == true ? 4 : 16,
             width: layout.size.width,
             height: layout.size.height,
             child: GestureDetector(
@@ -54,7 +54,7 @@ class IslandPreview extends ConsumerWidget {
                 final id = layout.hitAt(d.localPosition);
                 if (id != null) island.previewEvent('tap', {'id': id});
               },
-              child: CustomPaint(painter: _IslandPainter(model!.content, layout)),
+              child: CustomPaint(painter: _IslandPainter(model.content, layout)),
             ),
           ),
         if (label)
@@ -77,6 +77,11 @@ class IslandPreview extends ConsumerWidget {
 class IslandLayout {
   IslandLayout(this.model) {
     final att = model['att'] as Map?;
+    if (model['tucked'] == true) {
+      size = const Size(144, 56);
+      hits.add((Offset.zero & size, 'untuck'));
+      return;
+    }
     final panelOpen = model['state'] == 'panel';
     final apps = (model['apps'] as List? ?? const []).cast<Map>();
     final dashboard = model['wayBack'] != false;
@@ -219,6 +224,12 @@ class _IslandPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final light = _b('light');
+    if (_b('tucked')) {
+      final bar = RRect.fromRectAndRadius(Rect.fromLTWH((size.width - 120) / 2, 0, 120, 12), const Radius.circular(6));
+      canvas.drawRRect(bar, Paint()..color = light ? const Color(0xFFFFFFFF) : const Color(0xFF000000));
+      canvas.drawRRect(bar.deflate(2), Paint()..color = light ? const Color(0xFF14161A) : const Color(0xFFE8EAF0));
+      return;
+    }
     final bone = _c('bone');
     final ash = _c('ash');
     final hair = bone.withValues(alpha: 0.12);

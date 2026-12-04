@@ -183,6 +183,8 @@ class IslandWindow(
     private var pulse: ValueAnimator? = null
     private var pulseAlpha = 1f
 
+    private val lightTab = IslandTab.drawable(true)
+    private val darkTab = IslandTab.drawable(false)
     private val rect = RectF()
     private val tmp = RectF()
     private val icon = RectF()
@@ -337,8 +339,8 @@ class IslandWindow(
         val a = att()
         when {
             bool("tucked") -> {
-                targetW = 120f
-                targetH = 18f
+                targetW = IslandTab.HIT_WIDTH - 2 * M
+                targetH = IslandTab.HIT_HEIGHT - 2 * M
             }
             // The window stays (OpenDash's is what tells the scooter the
             // rider is there, BackgroundTouch), draws no island and, with
@@ -552,17 +554,25 @@ class IslandWindow(
         val hair = alpha(bone, 0.12f)
 
         if (bool("tucked")) {
-            val left = when (snap[1]) {
-                'l' -> 0f
-                'r' -> width - w
-                else -> (width - w) / 2f
+            val hitLeft = when (snap[1]) {
+                'l' -> 0
+                'r' -> width - IslandTab.HIT_WIDTH
+                else -> (width - IslandTab.HIT_WIDTH) / 2
             }
-            val top = if (snap[0] == 'b') height - h else 0f
-            tmp.set(left, top, left + w, top + h)
-            fill.color = alpha(if (light) bone else ash, 0.92f)
-            canvas.drawRoundRect(tmp, h / 2f, h / 2f, fill)
+            val bottom = snap[0] == 'b'
+            val hitTop = if (bottom) height - IslandTab.HIT_HEIGHT else 0
+            val left = when (snap[1]) {
+                'l' -> hitLeft
+                'r' -> hitLeft + IslandTab.HIT_WIDTH - IslandTab.WIDTH
+                else -> hitLeft + (IslandTab.HIT_WIDTH - IslandTab.WIDTH) / 2
+            }
+            val top = if (bottom) height - IslandTab.HEIGHT else hitTop
+            val tab = if (light) lightTab else darkTab
+            tab.setBounds(left, top, left + IslandTab.WIDTH, top + IslandTab.HEIGHT)
+            tab.draw(canvas)
             hits.clear()
-            hits.add(RectF(tmp).apply { inset(-M, -M) } to "untuck")
+            hits.add(RectF(hitLeft.toFloat(), hitTop.toFloat(),
+                (hitLeft + IslandTab.HIT_WIDTH).toFloat(), (hitTop + IslandTab.HIT_HEIGHT).toFloat()) to "untuck")
             draws++
             maxDrawNanos = max(maxDrawNanos, System.nanoTime() - started)
             return

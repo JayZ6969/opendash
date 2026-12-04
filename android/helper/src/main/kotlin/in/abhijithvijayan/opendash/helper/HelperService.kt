@@ -29,6 +29,7 @@ import `in`.abhijithvijayan.opendash.helper.Rules.Button
 import `in`.abhijithvijayan.opendash.helper.Rules.Cause
 import `in`.abhijithvijayan.opendash.helper.Rules.Shown
 import `in`.abhijithvijayan.opendash.island.IslandHost
+import `in`.abhijithvijayan.opendash.island.IslandTab
 import `in`.abhijithvijayan.opendash.island.IslandWindow
 
 /// The helper's eyes and hands. It sees which app is in front (never what
@@ -497,8 +498,10 @@ class HelperService : AccessibilityService() {
         }
         val row = shown as Shown.Row
         if (row.tucked) {
-            return params(l.px(160f), l.px(88f)).apply {
+            return params(IslandTab.HIT_WIDTH, IslandTab.HIT_HEIGHT).apply {
                 gravity = tabGravity()
+                x = if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) 0 else IslandTab.EDGE
+                y = IslandTab.EDGE
             }
         }
         val s = Hub.state
@@ -659,22 +662,10 @@ class HelperService : AccessibilityService() {
     }
 
     private fun tabView(gravity: Int): View {
-        val l = look()
-        // Settings follows Android's day/night mode. Other apps can draw any
-        // colour here, so the tab also needs an edge that contrasts with its fill.
-        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val fill = if (front == "com.android.settings") {
-            when (night) {
-                Configuration.UI_MODE_NIGHT_NO -> Color.rgb(20, 22, 26)
-                Configuration.UI_MODE_NIGHT_YES -> Color.rgb(232, 234, 240)
-                else -> l.primaryFill
-            }
-        } else l.primaryFill
-        val edge = if (Color.luminance(fill) > 0.18f) Color.BLACK else Color.WHITE
+        val tab = IslandTab.drawable(look().light)
         return FrameLayout(this).apply {
-            addView(View(context).apply {
-                background = l.rounded(fill, 8f).apply { setStroke(maxOf(1, l.px(2f)), edge) }
-            }, FrameLayout.LayoutParams(l.px(120f), l.px(10f), gravity))
+            addView(View(context).apply { background = tab },
+                FrameLayout.LayoutParams(IslandTab.WIDTH, IslandTab.HEIGHT, gravity))
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {
