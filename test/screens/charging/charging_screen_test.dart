@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,23 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
+
+  testWidgets('Classic charging content is centered like the home dial', (tester) async {
+    await pumpApp(tester);
+    v().setCharging(true);
+    await settle(tester);
+
+    final canvas = tester.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == 1280 && w.height == 768).first);
+    final scale = canvas.height / 768;
+    Rect design(Finder finder) {
+      final rect = tester.getRect(finder);
+      return Rect.fromLTWH((rect.left - canvas.left) / scale, (rect.top - canvas.top) / scale, rect.width / scale, rect.height / scale);
+    }
+
+    expect(design(k('classic-charge-center-group')).center.dy, closeTo(372, 1));
+    expect(design(k('classic-charge-left-column')).center.dy, closeTo(326, 1));
+    expect(design(k('classic-charge-range-column')).center.dy, closeTo(384, 1));
+  });
 
   testWidgets('energy stats accumulate while charging', (tester) async {
     await pumpApp(tester);
