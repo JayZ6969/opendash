@@ -20,6 +20,19 @@ import `in`.abhijithvijayan.opendash.island.IslandWindow
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
+internal fun shouldHideIslandOnResume(model: Map<String, Any?>?): Boolean = model?.get("over_self") != true
+
+internal fun helperIslandModel(
+    model: Map<String, Any?>?,
+    inFront: Boolean,
+    drawsIsland: Boolean,
+    snap: String,
+    stale: Boolean,
+): Map<String, Any?>? {
+    if (model == null || inFront || !drawsIsland) return null
+    return model + mapOf(HelperContract.K_SNAP to snap, HelperContract.K_STALE to stale)
+}
+
 /// The dash island: a glass capsule over an app opened from Apps, showing
 /// what Dart tells it to (`lib/state/dash_island.dart`). Every rule about
 /// what may be shown or done is Dart's; this draws the model, reports taps
@@ -162,7 +175,12 @@ object DashIsland {
 
     fun foreground(resumed: Boolean) {
         inFront = resumed
-        if (resumed) hide("foreground")
+        // Do not wait for Dart's next model update to remove the Helper
+        // overlay. On Back, the activity can resume while Helper still owns
+        // its old window; that window can flash over the dashboard during
+        // the lifecycle handoff.
+        toHelper()
+        if (resumed && shouldHideIslandOnResume(model)) hide("foreground")
     }
 
     /// Loading the variable font took most of the 650 ms the first island
@@ -269,11 +287,14 @@ object DashIsland {
     /// draw islands.
     private fun toHelper() {
         val m = model
-        if (m == null || inFront || !HelperBridge.drawsIsland) {
-            HelperBridge.islandModel(null)
-            return
-        }
-        HelperBridge.islandModel(m + mapOf(HelperContract.K_SNAP to snapOf(m["app"]), HelperContract.K_STALE to stale))
+        val helperModel = helperIslandModel(
+            m,
+            inFront,
+            HelperBridge.drawsIsland,
+            m?.let { snapOf(it["app"]) } ?: "tc",
+            stale,
+        )
+        HelperBridge.islandModel(helperModel)
     }
 
     /// The helper came, went, or turned its service on or off.
