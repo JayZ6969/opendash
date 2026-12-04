@@ -532,11 +532,9 @@ class DesignCanvas extends ConsumerWidget {
           child: SizedBox.fromSize(
             size: designSize,
             child: Listener(
-              // Every finger the canvas gets, for the touch watch (fingers
-              // Android saw and the dashboard did not), and the ones the
-              // power-flag gate swallows, so a "the keypad didn't respond"
-              // report can be told apart from taps that never reached the
-              // app.
+              // Count downs on empty dashboard space and while the power
+              // gate below is blocking controls.
+              behavior: HitTestBehavior.translucent,
               onPointerDown: (_) {
                 ref.read(touchWatchProvider.notifier).dashboardTouched();
                 if (useAidlVehicle) ref.read(memoryGuardProvider.notifier).touched();
