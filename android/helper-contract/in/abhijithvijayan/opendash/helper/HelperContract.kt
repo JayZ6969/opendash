@@ -10,7 +10,7 @@ package `in`.abhijithvijayan.opendash.helper
 object HelperContract {
     /// Raised with every change to this file's meaning. Each side says its
     /// own (MSG_HELLO, MSG_WELCOME) and uses only what both know.
-    const val VERSION = 3
+    const val VERSION = 4
 
     /// Version 3 understands the compact, controls and panel model states.
     /// Version 2 helpers shipped with different state names under the same
@@ -71,6 +71,7 @@ object HelperContract {
     /// OpenDash's own island window reports to Dart, unchanged in meaning.
     const val MSG_ISLAND_EVENT = 104
     const val EV_TAP = "tap" // K_ID: the island's hit id ("row", "trunk", "att", ...)
+    const val EV_CARRIED = "carried" // K_ON: picked up or landed
     const val EV_TOUCH = "touch"
     const val EV_OUTSIDE = "outside"
     const val EV_SNAP = "snap" // K_APP, K_SNAP

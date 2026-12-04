@@ -353,7 +353,9 @@ class HelperService : AccessibilityService() {
             }
         }
 
-        override fun carried(on: Boolean) {}
+        override fun carried(on: Boolean) {
+            Hub.islandEvent(HelperContract.EV_CARRIED) { putBoolean(HelperContract.K_ON, on) }
+        }
 
         override fun drawn(seq: Int, state: Any?, ghost: Boolean) {
             // Only now, with its first frame on screen, does OpenDash's own

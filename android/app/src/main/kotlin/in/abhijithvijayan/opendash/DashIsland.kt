@@ -129,7 +129,10 @@ object DashIsland {
 
         override fun snapped(model: Map<String, Any?>, snap: String) = saveSnap(snap)
 
-        override fun carried(on: Boolean) = HelperBridge.islandMoving(on)
+        override fun carried(on: Boolean) {
+            HelperBridge.islandMoving(on)
+            send("carried", mapOf("on" to on))
+        }
 
         override fun drawn(seq: Int, state: Any?, ghost: Boolean) {
             if (!ghost) send("shown", mapOf("seq" to seq, "state" to state))
@@ -331,6 +334,7 @@ object DashIsland {
         when (event) {
             HelperContract.EV_HOSTED -> hosted(on && !inFront && model != null && model?.get("over_self") != true)
             HelperContract.EV_DRAWN -> if (model != null) send("shown", mapOf("seq" to seq, "state" to state))
+            HelperContract.EV_CARRIED -> send("carried", mapOf("on" to on))
             HelperContract.EV_TOUCH -> host.touched()
             HelperContract.EV_OUTSIDE -> host.outside()
             HelperContract.EV_TAP -> if (model != null && id != null) tapped(id)

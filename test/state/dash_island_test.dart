@@ -1008,6 +1008,25 @@ void main() {
       });
     }
 
+    test('the menu and idle clocks start again after a drag lands', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('carried', {'on': true});
+        async.elapse(const Duration(seconds: 15));
+        expect(b.sets.last['state'], 'panel');
+        b.emit('carried', {'on': false});
+        async.elapse(DashIsland.panelAutoClose);
+        expect(b.sets.last['state'], 'compact');
+        b.emit('carried', {'on': true});
+        async.elapse(DashIsland.tuckAfter);
+        expect(b.sets.last['state'], 'compact');
+        b.emit('carried', {'on': false});
+        async.elapse(DashIsland.tuckAfter);
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
     test('moving off closes the parked panel and a deliberate ride expansion still works', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);

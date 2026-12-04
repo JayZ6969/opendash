@@ -162,6 +162,7 @@ class DashIsland extends Notifier<IslandModel?> {
   bool _panelOpen = false;
   String? _panelApp;
   bool _tucked = false;
+  bool _carried = false;
   Timer? _tuckTimer;
   String _hiddenReason = 'no_app';
   Timer? _panelTimer;
@@ -513,6 +514,7 @@ class DashIsland extends Notifier<IslandModel?> {
         : ref.read(outsideAppProvider) ?? (preview ? appCatalog.firstWhere((a) => a.id == 'carplay') : null);
     if (app?.id != _panelApp) {
       _panelApp = app?.id;
+      _carried = false;
       _resetTuck(diagnostics && !ref.read(ridingLockoutProvider));
       _panelOpen = false;
       _panelTimer?.cancel();
@@ -961,6 +963,8 @@ class DashIsland extends Notifier<IslandModel?> {
         ref.read(helperStatusProvider.notifier).report(args);
         if (draws != _helperDraws) {
           _helperDraws = draws;
+          _carried = false;
+          if (_panelOpen) _armPanelClose();
           _sync('helper');
         } else {
           _sendHelper();
@@ -976,6 +980,10 @@ class DashIsland extends Notifier<IslandModel?> {
         // Kotlin's background sender told the vehicle "in use"
         // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
         ref.read(vehicleProvider.notifier).notePresent();
+      case 'carried':
+        _carried = args['on'] == true;
+        if (_panelOpen) _armPanelClose();
+        _sync('drag');
       case 'touch':
         _resetTuck(_tucked);
         if (_panelOpen) _armPanelClose();
@@ -1119,7 +1127,7 @@ class DashIsland extends Notifier<IslandModel?> {
   // Only interactions extend the idle period. Vehicle samples can arrive
   // many times a second and must never keep a quiet menu on screen.
   bool _quietTab(bool eligible) {
-    if (!eligible) {
+    if (!eligible || _carried) {
       _resetTuck(false);
     } else if (!_tucked) {
       _tuckTimer ??= Timer(tuckAfter, () {
@@ -1144,6 +1152,7 @@ class DashIsland extends Notifier<IslandModel?> {
 
   void _armPanelClose() {
     _panelTimer?.cancel();
+    if (_carried) return;
     _panelTimer = Timer(
       ref.read(ridingLockoutProvider) ? panelAutoCloseMoving : panelAutoClose,
       () => _setPanelOpen(false, 'timeout'),
