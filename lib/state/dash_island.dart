@@ -605,6 +605,7 @@ class DashIsland extends Notifier<IslandModel?> {
     // data is live. Only the speed waits for its own check (a speed the
     // motor's rpm does not back is '––', and is not "Data not live").
     final live = dataLive(v);
+    final canOpenBoot = live && !moving && v.provenStopped && v.trunkStateKnown && !v.trunkOpen;
     final speedShown = v.speedTrusted;
     final parked = v.vehicleState == VehicleState.parked;
 
@@ -704,7 +705,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
-      'trunk': live && !moving && !(v.trunkOpen && v.trunkStateKnown),
+      'trunk': canOpenBoot,
       'highBeam': live && v.highBeam,
       'trunkOpen': live && v.trunkOpen && v.trunkStateKnown,
       // Never lit now: a warning is shown in words while it holds.
@@ -714,7 +715,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'controls': [
         {'id': 'hazard', 'label': 'Hazard', 'on': v.hazard, 'enabled': true},
         {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
-        if (!moving) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
+        if (canOpenBoot) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
       ],
       // Android's Back for the app in front: the head unit has no button
       // for it. Stopped only, as the apps are. Shown whether or not
@@ -1019,9 +1020,9 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'highBeam':
         uiTap('island-high-beam');
         vehicle.toggleHighBeam();
-      case 'trunk':
+      case 'trunk' when model.content['trunk'] == true:
         uiTap('island-trunk');
-        vehicle.toggleTrunk();
+        vehicle.openTrunk();
       case 'back':
         uiTap('island-back');
         _panelOpen = false;

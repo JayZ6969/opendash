@@ -692,6 +692,19 @@ void main() {
       });
     });
 
+    test('Open boot disappears once open and a delayed second tap does nothing', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'trunk'});
+        expect(c.read(vehicleProvider).trunkOpen, isTrue);
+        expect(b.sets.last['trunk'], isFalse);
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'highBeam']);
+        b.emit('tap', {'id': 'trunk'});
+        expect(_logged('ui', 'tap').where((e) => e['target'] == 'island-trunk'), hasLength(1));
+      });
+    });
+
     test('stopped, the projection app in use is the first shortcut: the way back from a page it opened', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
