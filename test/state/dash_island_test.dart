@@ -1622,6 +1622,21 @@ void main() {
       });
     });
 
+    test('parked Diagnostics reveals Hill Hold and keeps counting if its panel is opened', () {
+      island((async, c, b, platform, v) {
+        c.read(diagnosticsOpenProvider.notifier).open();
+        v.setNotice(hillHoldReleasing.notice(hillHoldNoticeId, secondsLeft: 3));
+        async.elapse(Duration.zero);
+        expect(b.sets.last['state'], 'attention');
+        b.emit('tap', {'id': 'att'});
+        v.setNotice(hillHoldReleasing.notice(hillHoldNoticeId, secondsLeft: 2));
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.last['note'], 'Hill hold · Releasing in 2 s');
+        v.setNotice(null);
+        expect(b.sets.last['note'], isNot(contains('Releasing')));
+      });
+    });
+
     test('hill hold uses each countdown update and clears with the vehicle notice', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);

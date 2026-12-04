@@ -269,7 +269,7 @@ class DashIsland extends Notifier<IslandModel?> {
         (v.turnLeft, v.turnRight, v.hazard, v.highBeam),
         (v.trunkOpen, v.trunkStateKnown, v.callIncoming, v.callerLabel),
         (v.hillHoldActive, v.cruiseMode, v.sideStand),
-        v.notice?.action == AlertAction.ackLowBattery ? v.notice : null,
+        v.notice?.action == AlertAction.ackLowBattery || v.notice?.command == hillHoldNoticeId ? v.notice : null,
       );
 
   /// The package Android says is in front while the island is up: null
@@ -634,7 +634,7 @@ class DashIsland extends Notifier<IslandModel?> {
     final helperRow = _helperDraws && !diagnostics;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
         lockIn == null && _volume == null && _toast == null);
-    final showControls = !tucked && helperRow &&
+    final showControls = !tucked && lockIn == null && helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
         attention == null &&
@@ -684,7 +684,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'note': !live
           ? 'Data not live'
           : held != null
-              ? _transient?.noticeCommand == hillHoldNoticeId ? '${held['body']}' : '${held['title']}'
+              ? held['panelNote'] ?? held['title']
               : _panelOpen && toast != null
                   ? toast.message
                   : v.cruiseMode == CruiseMode.active
@@ -854,6 +854,15 @@ class DashIsland extends Notifier<IslandModel?> {
         'title': notice.title,
         'body': notice.body,
         'action': AlertAction.ackLowBattery.label,
+      };
+    }
+    // Parked Diagnostics filters warnings from its toolbar. The brief release
+    // countdown still belongs on the island, including while it is tucked.
+    if (notice != null && notice.command == hillHoldNoticeId &&
+        !ref.read(dismissedAlertsProvider).contains(const AlertKey(AlertKind.vehicleNotice, hillHoldNoticeId))) {
+      return {
+        ..._alert(DashAlert(AlertKind.vehicleNotice, notice.priority, notice.title, notice.body)),
+        'panelNote': '${notice.title} · ${notice.body}',
       };
     }
     if (_transient != null) return _alert(_transient!);
