@@ -69,7 +69,6 @@ object HelperBridge {
                 event = d.getString(HelperContract.K_EVENT),
                 id = d.getString(HelperContract.K_ID),
                 snap = d.getString(HelperContract.K_SNAP),
-                app = d.getString(HelperContract.K_APP),
                 seq = d.getInt(HelperContract.K_SEQ, -1),
                 state = d.getString(HelperContract.K_STATE),
                 on = d.getBoolean(HelperContract.K_ON),

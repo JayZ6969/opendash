@@ -151,6 +151,7 @@ object DashIsland {
 
     fun attach(context: Context, messenger: BinaryMessenger) {
         app = context.applicationContext
+        prefs()?.getString("snap", null)?.let(HelperBridge::anchor)
         main.post { faces(context.applicationContext) }
         // An engine that is being replaced no longer speaks for the island.
         channel?.setMethodCallHandler(null)
@@ -330,7 +331,7 @@ object DashIsland {
 
     /// What happened on the island the helper draws: the same as on this
     /// window's own.
-    fun helperEvent(event: String?, id: String?, snap: String?, app: Any?, seq: Int, state: Any?, on: Boolean) = main.post {
+    fun helperEvent(event: String?, id: String?, snap: String?, seq: Int, state: Any?, on: Boolean) = main.post {
         when (event) {
             HelperContract.EV_HOSTED -> hosted(on && !inFront && model != null && model?.get("over_self") != true)
             HelperContract.EV_DRAWN -> if (model != null) send("shown", mapOf("seq" to seq, "state" to state))
