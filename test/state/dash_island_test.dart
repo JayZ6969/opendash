@@ -21,6 +21,7 @@ import 'package:opendash/state/safety_screen.dart';
 import 'package:opendash/state/safety_watchdog.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
 
@@ -187,13 +188,13 @@ void main() {
       });
     });
 
-    test('the open panel has no way back of its own: the helper\'s row is it', () {
+    test('the expanded panel keeps Dashboard when the helper row disappears', () {
       island((async, c, b, platform, v) {
         helper(b);
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['state'], 'panel');
-        expect(b.sets.last['wayBack'], isFalse);
+        expect(b.sets.last['wayBack'], isTrue);
         expect(b.sets.last['navBack'], isFalse);
       });
     });
@@ -304,12 +305,12 @@ void main() {
       });
     });
 
-    test('the helper going away brings the island\'s own way back', () {
+    test('Dashboard stays available across helper disconnect', () {
       island((async, c, b, platform, v) {
         helper(b);
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
-        expect(b.sets.last['wayBack'], isFalse);
+        expect(b.sets.last['wayBack'], isTrue);
         helper(b, connected: false);
         expect(b.sets.last['wayBack'], isTrue);
         expect(_logged('helper', 'state').last['connected'], isFalse);
@@ -366,6 +367,28 @@ void main() {
           expectIsland(tucked: true, speed: 'P');
           ride(v, 18);
           expectIsland(tucked: false, speed: '18');
+        });
+      });
+    }
+
+    for (final moving in [false, true]) {
+      test('Dashboard leaves Diagnostics and its parent Settings, moving=$moving', () {
+        island((async, c, b, platform, v) {
+          c.read(settingsScreenOpenProvider.notifier).open();
+          c.read(diagnosticsOpenProvider.notifier).open();
+          if (moving) {
+            ride(v);
+          } else {
+            b.emit('tap', {'id': 'untuck'});
+          }
+          b.emit('tap', {'id': 'row'});
+          expect(b.sets.last['state'], 'panel');
+          expect(b.sets.last['wayBack'], isTrue);
+          expect(b.sets.last['navBack'], isFalse);
+          b.emit('tap', {'id': 'back'});
+          expect(c.read(diagnosticsOpenProvider), isFalse);
+          expect(c.read(settingsScreenOpenProvider), isFalse);
+          expect(c.read(dashIslandProvider), isNull);
         });
       });
     }

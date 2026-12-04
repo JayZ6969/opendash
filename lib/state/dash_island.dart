@@ -25,6 +25,7 @@ import 'terms.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
 import 'safety_watchdog.dart';
+import 'settings_state.dart';
 import 'theme_state.dart';
 import 'toast_state.dart';
 
@@ -172,7 +173,7 @@ class DashIsland extends Notifier<IslandModel?> {
   /// OpenDash Helper is linked and its accessibility service is on: it draws
   /// the navigation row (Dashboard, Back, More) instead of the island body
   /// over non-ride apps. More opens the full panel. Without it, the compact
-  /// island and panel's "‹ OpenDash" are the way back.
+  /// island and its Dashboard button are the way back.
   bool _helperDraws = false;
   String? _helperSent;
 
@@ -720,10 +721,9 @@ class DashIsland extends Notifier<IslandModel?> {
       // OpenDash's accessibility service is on (Access.back): without it a
       // tap asks for it ([_askForBack]) rather than the button vanishing.
       'navBack': !diagnostics && !moving && !_helperDraws,
-      // "‹ OpenDash" in the panel: the helper's Dashboard button replaces it.
-      'wayBack': !diagnostics && !_helperDraws,
+      // The expanded panel replaces the helper row and owns its Dashboard action.
+      'wayBack': true,
       'apps': [
-        if (moving && helperRow) {'id': 'dashboard', 'label': 'Dashboard'},
         if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
     };
@@ -1023,7 +1023,13 @@ class DashIsland extends Notifier<IslandModel?> {
         vehicle.toggleTrunk();
       case 'back':
         uiTap('island-back');
-        apps.returnFromIsland();
+        _panelOpen = false;
+        if (model.content['over_self'] == true) {
+          ref.read(settingsScreenOpenProvider.notifier).close();
+          ref.read(diagnosticsOpenProvider.notifier).close();
+        } else {
+          apps.returnFromIsland();
+        }
       // The panel stays open: going back is often more than one page.
       case 'navBack' when model.content['navBack'] == true && !ref.read(ridingLockoutProvider):
         final ready = _backReady();
@@ -1061,12 +1067,6 @@ class DashIsland extends Notifier<IslandModel?> {
         vehicle.rejectCall();
       default:
         final current = ref.read(outsideAppProvider);
-        if (id == 'app:dashboard' && current != null) {
-          uiTap('island-dashboard');
-          _panelOpen = false;
-          apps.returnFromIsland();
-          return;
-        }
         if (id.startsWith('app:') && current != null) {
           // Only what the panel offers now: never on the move.
           final target = _switchable(current).where((a) => a.id == id.substring(4)).firstOrNull;

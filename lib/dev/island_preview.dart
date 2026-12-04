@@ -436,7 +436,7 @@ class _IslandPainter extends CustomPainter {
   }
 
   void _backLabel(Canvas canvas, double cx, double cy, double size, Color color) {
-    const name = 'OpenDash';
+    const name = 'Dashboard';
     final arrow = size * 0.8;
     final gap = size * 0.45;
     final left = cx - (arrow + gap + IslandLayout.measure(name, size, 600)) / 2;

@@ -904,6 +904,17 @@ class IslandWindow(
         val unit = (inner - gap * extra) / weights
         var x = x0 + 18f
         val top = y0 + 130f
+        if (model["wayBack"] != false) {
+            tmp.set(x, top, x + unit * 1.3f, top + 72f)
+            fill.color = bone
+            canvas.drawRoundRect(tmp, 20f, 20f, fill)
+            text.typeface = label
+            text.textSize = 22f
+            text.color = if (bool("light")) Color.WHITE else Color.rgb(11, 13, 17)
+            backLabel(canvas, tmp.centerX(), tmp.centerY(), 22f, text.color)
+            hits.add(RectF(tmp) to "back")
+            x += unit * 1.3f + gap
+        }
         // Android's Back, for the page in the app: a curved arrow, so it
         // does not read as the way back to OpenDash beside it.
         if (navBack) {
@@ -923,19 +934,6 @@ class IslandWindow(
             canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)
             hits.add(RectF(tmp) to "navBack")
             x += unit + gap
-        }
-        // With OpenDash Helper drawing the way back under the island, the
-        // panel has none of its own.
-        if (model["wayBack"] != false) {
-            tmp.set(x, top, x + unit * 1.3f, top + 72f)
-            fill.color = bone
-            canvas.drawRoundRect(tmp, 20f, 20f, fill)
-            text.typeface = label
-            text.textSize = 22f
-            text.color = if (bool("light")) Color.WHITE else Color.rgb(11, 13, 17)
-            backLabel(canvas, tmp.centerX(), tmp.centerY(), 22f, text.color)
-            hits.add(RectF(tmp) to "back")
-            x += unit * 1.3f + gap
         }
         for (app in apps) {
             tmp.set(x, top, x + unit, top + 72f)
@@ -1019,7 +1017,7 @@ class IslandWindow(
     /// and a head, round ends) with the name beside it, so leaving
     /// another app looks like going back does inside OpenDash.
     private fun backLabel(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
-        val name = "OpenDash"
+        val name = "Dashboard"
         text.typeface = label
         text.textSize = size
         text.color = color
