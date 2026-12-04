@@ -87,6 +87,12 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.2': ReleaseNotes('0.6.0-beta.2', [
+    ReleaseNote('diagnostics-island', 'The speed and mode island stays visible over Diagnostics while riding.', kind: NoteKind.fixed),
+    ReleaseNote('diagnostics-tuck', 'When stopped in Diagnostics, the island tucks to a small edge tab.', kind: NoteKind.improved),
+    ReleaseNote('diagnostics-latch', 'The Diagnostics ride indicator works even if created after movement begins.', kind: NoteKind.fixed),
+    ReleaseNote('diagnostics-untuck', 'Tap the edge tab to bring the island back over Diagnostics.', kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.1': ReleaseNotes('0.6.0-beta.1', [
     ReleaseNote('touch-diagnostics', 'Touch diagnostics now show whether taps reach the dashboard.', kind: NoteKind.improved),
     ReleaseNote('quick-controls-centered', 'The riding quick controls are centered in the pull-down strip.', kind: NoteKind.fixed),

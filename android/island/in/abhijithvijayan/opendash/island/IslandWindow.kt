@@ -330,6 +330,10 @@ class IslandWindow(
     private fun measureTarget() {
         val a = att()
         when {
+            bool("tucked") -> {
+                targetW = 120f
+                targetH = 18f
+            }
             // The window stays (OpenDash's is what tells the scooter the
             // rider is there, BackgroundTouch), draws no island and, with
             // nothing hung under it, takes no touch.
@@ -538,6 +542,23 @@ class IslandWindow(
         val bone = int("bone")
         val ash = int("ash")
         val hair = alpha(bone, 0.12f)
+
+        if (bool("tucked")) {
+            val left = when (snap[1]) {
+                'l' -> 0f
+                'r' -> width - w
+                else -> (width - w) / 2f
+            }
+            val top = if (snap[0] == 'b') height - h else 0f
+            tmp.set(left, top, left + w, top + h)
+            fill.color = alpha(if (light) bone else ash, 0.92f)
+            canvas.drawRoundRect(tmp, h / 2f, h / 2f, fill)
+            hits.clear()
+            hits.add(RectF(tmp) to "untuck")
+            draws++
+            maxDrawNanos = max(maxDrawNanos, System.nanoTime() - started)
+            return
+        }
 
         // The island keeps its snapped edge while it changes size.
         val left = when (snap[1]) {

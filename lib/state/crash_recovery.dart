@@ -217,44 +217,30 @@ class DiagnosticsOpen extends Notifier<bool> {
   void close() => state = false;
 }
 
-/// True during a "ride with Diagnostics open" session. Latched when the
-/// scooter first moves with the tab open, held across brief stops, and
-/// released when the tab closes or the scooter has been settled stopped for
-/// [hold]. While it is true the dash island shows the speedo over the tab
-/// (`dash_island.dart`) and the overlay toolbar stays hidden, so neither
-/// flickers on stop-and-go.
+/// True once the scooter moves with Diagnostics open, and kept true until
+/// that tab closes. The island stays available over Diagnostics after the
+/// rider stops, so they can use its parked-only actions without reopening the
+/// dashboard. The island itself reports whether the scooter is moving.
 final diagnosticsRidingProvider = NotifierProvider<DiagnosticsRiding, bool>(DiagnosticsRiding.new);
 
 class DiagnosticsRiding extends Notifier<bool> {
-  static const hold = Duration(seconds: 4);
-  Timer? _release;
-
   @override
   bool build() {
-    ref.onDispose(() => _release?.cancel());
     ref.listen(diagnosticsOpenProvider, (_, open) {
-      if (!open) {
-        _release?.cancel();
-        _release = null;
-        if (state) state = false;
-      }
+      if (!open && state) state = false;
     });
     ref.listen(ridingLockoutProvider, (_, lockout) => _update(lockout));
-    return false;
+    // The provider can be created after the ride has already started (for
+    // example when the Diagnostics route is restored). Seed from the current
+    // state as well as listening for later transitions, or the latch would
+    // wait forever for another lockout change.
+    return ref.read(diagnosticsOpenProvider) && ref.read(ridingLockoutProvider);
   }
 
   void _update(bool lockout) {
     if (!ref.read(diagnosticsOpenProvider)) return;
     if (lockout) {
-      _release?.cancel();
-      _release = null;
       if (!state) state = true;
-    } else if (state) {
-      // Settled, not just a stop-and-go pause: release after the hold.
-      _release ??= Timer(hold, () {
-        _release = null;
-        if (!ref.read(ridingLockoutProvider) && ref.read(diagnosticsOpenProvider)) state = false;
-      });
     }
   }
 }

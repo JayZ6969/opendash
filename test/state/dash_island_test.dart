@@ -365,6 +365,13 @@ void main() {
           reason: 'latched: no flicker on a stop',
         );
         expect(b.sets.last['speed'], '0');
+        expect(b.sets.last['tucked'], isTrue, reason: 'parked Diagnostics leaves its content clear');
+        b.emit('tap', {'id': 'untuck'});
+        async.flushMicrotasks();
+        expect(b.sets.last['tucked'], isFalse, reason: 'the edge tab restores the island');
+        ride(v, 18);
+        async.flushMicrotasks();
+        expect(b.sets.last['tucked'], isFalse, reason: 'movement restores the island');
         // Closing the tab drops the latch and hides the island.
         c.read(diagnosticsOpenProvider.notifier).close();
         async.flushMicrotasks();

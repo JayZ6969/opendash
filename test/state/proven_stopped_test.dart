@@ -472,7 +472,7 @@ void main() {
       });
     });
 
-    test('diagnosticsRiding latches on movement, holds a brief stop, releases when settled', () {
+    test('diagnosticsRiding stays latched through stops until Diagnostics closes', () {
       live((async, c, v) {
         c.listen(diagnosticsRidingProvider, (_, _) {});
         c.read(diagnosticsOpenProvider.notifier).open();
@@ -488,17 +488,30 @@ void main() {
         v.setSpeed(15);
         async.flushMicrotasks();
         expect(c.read(diagnosticsRidingProvider), isTrue);
-        // A settled stop past the hold releases it.
+        // The island stays available while the rider works in Diagnostics,
+        // including after a settled stop so parked-only actions remain usable.
         v.setSpeed(0);
-        async.elapse(DiagnosticsRiding.hold + const Duration(seconds: 1));
-        expect(c.read(diagnosticsRidingProvider), isFalse, reason: 'released after a settled stop');
-        // Moving again re-latches; closing the tab drops it at once.
+        async.elapse(const Duration(seconds: 10));
+        expect(c.read(diagnosticsRidingProvider), isTrue, reason: 'kept while Diagnostics stays open');
+        // Closing the tab drops the island session at once.
         v.setSpeed(20);
         async.flushMicrotasks();
         expect(c.read(diagnosticsRidingProvider), isTrue);
         c.read(diagnosticsOpenProvider.notifier).close();
         async.flushMicrotasks();
         expect(c.read(diagnosticsRidingProvider), isFalse, reason: 'tab closed');
+      });
+    });
+
+    test('diagnosticsRiding initializes from an already active ride', () {
+      live((async, c, v) {
+        c.read(diagnosticsOpenProvider.notifier).open();
+        v.setSpeed(20);
+        async.flushMicrotasks();
+        expect(c.read(ridingLockoutProvider), isTrue);
+        // First instantiate the latch after the lockout transition. It must
+        // not depend on hearing a transition that has already happened.
+        expect(c.read(diagnosticsRidingProvider), isTrue);
       });
     });
 

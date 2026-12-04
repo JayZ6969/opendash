@@ -157,6 +157,7 @@ class DashIsland extends Notifier<IslandModel?> {
   int _shownSeq = -1;
   int _criticalSeq = -1;
   bool _panelOpen = false;
+  bool _untuckedDiagnostics = false;
   String _hiddenReason = 'no_app';
   Timer? _panelTimer;
   Timer? _keepAlive;
@@ -581,6 +582,7 @@ class DashIsland extends Notifier<IslandModel?> {
     _transient ??= others.isEmpty ? null : others.first;
 
     final moving = ref.read(ridingLockoutProvider);
+    if (diagRide && moving) _untuckedDiagnostics = false;
     var attention = _attention(v);
     // A warning or a note does not take the panel from a rider who has it
     // open, and does not keep it shut: the speed-limit warning once
@@ -623,6 +625,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // Draw over OpenDash's own screen too (the Diagnostics tab covering the
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagRide,
+      'tucked': diagRide && !moving && !_untuckedDiagnostics && attention == null && !_panelOpen,
       'state': attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
       // More reveals this same island and its controls; ride apps keep the
@@ -984,6 +987,10 @@ class DashIsland extends Notifier<IslandModel?> {
     final kind = model.attention?['kind'];
     if (_panelOpen) _armPanelClose();
     switch (id) {
+      case 'untuck' when model.content['tucked'] == true:
+        _untuckedDiagnostics = true;
+        uiTap('island-untuck');
+        _sync('untuck');
       case 'row' when model.content['pill'] == true:
         uiTap('island-back', {'from': 'pill'});
         apps.returnFromIsland();
