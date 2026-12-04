@@ -52,7 +52,6 @@ class HelperService : AccessibilityService() {
     private val main get() = Hub.main
 
     private var front: String? = null
-    private var fullScreen = false
     private var lastTouch = SystemClock.elapsedRealtime()
     private var cardClosed = false
     private var installed = true
@@ -151,7 +150,6 @@ class HelperService : AccessibilityService() {
                     front = pkg
                     lastTouch = SystemClock.elapsedRealtime()
                 }
-                fullScreen = readFullScreen()
                 update()
             }
         }
@@ -168,14 +166,6 @@ class HelperService : AccessibilityService() {
         island = null
         update()
     }
-
-    /// The status bar is gone: the app in front is in full screen (a video).
-    /// Read from the insets of the helper's own corner window (the landscape
-    /// lock, up whenever another app is in front): the window list that would
-    /// say it is not given to a service that reads no window content.
-    private var statusBarShown = true
-
-    private fun readFullScreen(): Boolean = lock != null && !statusBarShown
 
     /// `currentWindowMetrics` is Android 11; Gen 1 is Android 10.
     @Suppress("DEPRECATION")
@@ -232,7 +222,6 @@ class HelperService : AccessibilityService() {
         return Rules.Inputs(
             front = known,
             keyguard = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked,
-            fullScreen = fullScreen,
             idleMs = now - lastTouch,
             portrait = portrait(),
             lockSettled = lock != null && now - lockAt > 1000,
@@ -256,6 +245,8 @@ class HelperService : AccessibilityService() {
             stockChosen = s.getBoolean(HelperContract.K_STOCK_CHOSEN, false),
             islandModel = model != null,
             islandGhost = model?.get("ghost") == true,
+            islandManagesTuck = model?.get("autoTuck") == true,
+            islandTucked = model?.get("tucked") == true,
             islandExpandable = model?.get("expandable") == true,
             islandOffersDashboard = model?.get("wayBack") == true || (model?.get("apps") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("id") == "dashboard" },
             silentMs = now - Hub.lastHeard,
@@ -565,25 +556,9 @@ class HelperService : AccessibilityService() {
         }
         if (lock != null) return
         val v = View(this)
-        v.setOnApplyWindowInsetsListener { _, insets ->
-            @Suppress("DEPRECATION")
-            val shown = insets.systemWindowInsetTop > 0
-            if (shown != statusBarShown) {
-                statusBarShown = shown
-                fullScreen = readFullScreen()
-                // Into full screen: the row has its five seconds from now.
-                touched()
-                main.post { update() }
-            }
-            insets
-        }
         val p = params(1, 1, touchable = false).apply {
             screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             gravity = Gravity.TOP or Gravity.START
-            // Asks for the system bars' insets, which say whether the status
-            // bar is up (readFullScreen).
-            @Suppress("DEPRECATION")
-            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
         }
         try {
             wm.addView(v, p)

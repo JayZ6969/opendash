@@ -14,7 +14,7 @@ class RulesTest {
     private val carplay = "com.shihab.diplay"
 
     private fun alive(front: String? = settings) = Rules.Inputs(
-        front = front, keyguard = false, fullScreen = false, idleMs = 0, portrait = false, lockSettled = false,
+        front = front, keyguard = false, idleMs = 0, portrait = false, lockSettled = false,
         linked = true, goneMs = 0, installed = true, home = true, failedOpens = 0, cardClosed = false,
         projection = setOf(carplay),
     )
@@ -112,8 +112,8 @@ class RulesTest {
     }
 
     @Test
-    fun fullScreenTucksAfterFiveQuietSecondsWhenStopped() {
-        val video = alive().copy(fullScreen = true)
+    fun navigationTucksAfterFiveQuietSecondsWhenStopped() {
+        val video = alive()
         assertFalse(row(video.copy(idleMs = 4_999)).tucked)
         assertTrue(row(video.copy(idleMs = 5_000)).tucked)
         assertFalse(row(video.copy(idleMs = 60_000, moving = true)).tucked)
@@ -293,12 +293,21 @@ class RulesTest {
 
     @Test
     fun aTuckedRowLeavesTheIslandsWindow() {
-        val video = handed(settings).copy(islandGhost = true, fullScreen = true, idleMs = 60_000)
+        val video = handed(settings).copy(islandGhost = true, idleMs = 60_000)
         val r = row(video)
         assertTrue(r.tucked)
         assertFalse(r.island)
         // With an island body it never tucks.
         assertFalse(row(video.copy(islandGhost = false)).tucked)
+    }
+
+    @Test
+    fun dashboardModelOwnsItsIdleTimerAndItsTabHasNoExtraRow() {
+        val i = handed(settings).copy(islandManagesTuck = true, islandGhost = true, idleMs = 60_000)
+        assertFalse(row(i).tucked)
+        val tab = row(i.copy(islandGhost = false, islandTucked = true))
+        assertTrue(tab.island)
+        assertTrue(tab.buttons.isEmpty())
     }
 
     @Test

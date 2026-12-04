@@ -38,7 +38,6 @@ object Rules {
         /// The package Android says is in front; null until it has said.
         val front: String?,
         val keyguard: Boolean,
-        val fullScreen: Boolean,
         /// Since the rider last touched the object, or the front app changed.
         val idleMs: Long,
         val portrait: Boolean,
@@ -81,6 +80,9 @@ object Rules {
         /// That model draws no island (Dart's `ghost`: Android's own screens,
         /// where the row is the way back): the row alone is the object.
         val islandGhost: Boolean = false,
+        // Modern OpenDash manages idle time, including for navigation-only models.
+        val islandManagesTuck: Boolean = false,
+        val islandTucked: Boolean = false,
         /// A parked, non-ride app can reveal the island from its More button.
         val islandExpandable: Boolean = false,
         /// The model's panel lists Dashboard (OpenDash does on the move).
@@ -139,9 +141,12 @@ object Rules {
         val body = draws && !i.islandGhost
         val stale = draws && i.silentMs > ISLAND_STALE_MS
         val showing = if (draws) body else i.islandShowing
+        if (stock && i.stockChosen) return Shown.Nothing
+        if (draws && i.islandTucked) {
+            return Shown.Row(Body.NONE, emptyList(), underIsland = true, tucked = false, island = true, islandStale = stale)
+        }
         if (stock) {
-            return if (i.stockChosen) Shown.Nothing
-            else row(i, Body.NONE, listOf(Button.DASHBOARD), under = body, island = draws, stale = stale)
+            return row(i, Body.NONE, listOf(Button.DASHBOARD), under = body, island = draws, stale = stale)
         }
         // A critical alert holds the island; the row adds nothing to it.
         if (i.attention) {
@@ -204,7 +209,7 @@ object Rules {
         // Only a quiet row on its own tucks away, and never on the move. Under
         // the island it stays: the island stays over a video too, and half an
         // object tucked would read as broken.
-        val tucked = body == Body.NONE && !under && i.fullScreen && !i.moving && i.idleMs >= TUCK_AFTER_MS
+        val tucked = body == Body.NONE && !under && !i.islandManagesTuck && !i.moving && i.idleMs >= TUCK_AFTER_MS
         return Shown.Row(body, buttons, under, tucked, cause, island = island && !tucked, islandStale = island && !tucked && stale)
     }
 }

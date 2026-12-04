@@ -121,7 +121,7 @@ class IslandModel {
   Map<String, Object?>? get attention => content['att'] as Map<String, Object?>?;
   bool get critical => attention?['priority'] == 'critical' && attention?['kind'] != 'toast';
 
-  Map<String, Object?> toMap() => {...content, 'seq': seq};
+  Map<String, Object?> toMap() => {...content, 'seq': seq, 'autoTuck': true};
 
   bool sameContent(IslandModel? other) => other != null && other._key == _key;
 }
@@ -144,6 +144,7 @@ final dashIslandProvider = NotifierProvider<DashIsland, IslandModel?>(DashIsland
 /// dashboard's own: this only picks from the providers that already hold
 /// them, and every tap calls the method the dashboard's control calls.
 class DashIsland extends Notifier<IslandModel?> {
+  static const tuckAfter = Duration(seconds: 5);
   static const panelAutoClose = Duration(seconds: 8);
   static const panelAutoCloseMoving = Duration(seconds: 5);
   static const volumeFor = Duration(seconds: 2);
@@ -160,7 +161,8 @@ class DashIsland extends Notifier<IslandModel?> {
   int _criticalSeq = -1;
   bool _panelOpen = false;
   String? _panelApp;
-  bool _untuckedDiagnostics = false;
+  bool _tucked = false;
+  Timer? _tuckTimer;
   String _hiddenReason = 'no_app';
   Timer? _panelTimer;
   Timer? _keepAlive;
@@ -191,7 +193,7 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.onDispose(() {
       _idleTimer?.cancel();
       _bridge.onEvent = null;
-      for (final t in [_panelTimer, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd]) {
+      for (final t in [_tuckTimer, _panelTimer, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd]) {
         t?.cancel();
       }
     });
@@ -211,6 +213,7 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.listen(ridingLockoutProvider, (_, moving) {
       _panelOpen = false;
       _panelTimer?.cancel();
+      _resetTuck(!moving && _panelApp == _diagnosticsRideApp.id);
       _sync(moving ? 'ride_started' : 'stopped');
     });
     on(visibleAlertsProvider);
@@ -505,12 +508,12 @@ class DashIsland extends Notifier<IslandModel?> {
     final preview = ref.read(islandPreviewProvider) != null;
     final ownScreen = ref.read(ownScreenVisibleProvider);
     final diagnostics = ownScreen && !preview && ref.read(diagnosticsOpenProvider);
-    if (!diagnostics) _untuckedDiagnostics = false;
     final app = diagnostics
         ? _diagnosticsRideApp
         : ref.read(outsideAppProvider) ?? (preview ? appCatalog.firstWhere((a) => a.id == 'carplay') : null);
     if (app?.id != _panelApp) {
       _panelApp = app?.id;
+      _resetTuck(diagnostics && !ref.read(ridingLockoutProvider));
       _panelOpen = false;
       _panelTimer?.cancel();
     }
@@ -537,6 +540,7 @@ class DashIsland extends Notifier<IslandModel?> {
     if (hidden != null || app == null) {
       _idleTimer?.cancel();
       if (_idleWarned) _noteIdleWarning(null, ref.read(vehicleProvider));
+      _resetTuck(false);
       _hiddenReason = hidden ?? 'no_app';
       _front = null;
       _panelOpen = false;
@@ -553,17 +557,20 @@ class DashIsland extends Notifier<IslandModel?> {
     if (app.id == CatalogApp.stockDashboardId || (app.id.startsWith('system-') && !_panelOpen)) {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
-      final showControls = _helperDraws && lockIn == null;
+      final moving = v.speedTrusted && ref.read(ridingLockoutProvider);
+      final tucked = _quietTab(!moving && lockIn == null);
+      final showControls = _helperDraws && lockIn == null && !tucked;
       _noteIdleWarning(lockIn, v);
       return IslandModel(++_seq, {
         'app': app.id,
-        'state': showControls ? 'controls' : 'compact',
+        'state': tucked ? 'tucked' : showControls ? 'controls' : 'compact',
+        'tucked': tucked,
         'pill': true,
         // It may be moved unless the scooter is known to be moving. Over
         // the stock dashboard OpenDash has no live data (stock holds the
         // feed), and "not known" used to count as moving, so it could not
         // be dragged there.
-        'moving': v.speedTrusted && ref.read(ridingLockoutProvider),
+        'moving': moving,
         'awake': v.provenStopped && _awake && _silentPage(app),
         if (lockIn != null) 'sub': _lockRow(lockIn),
         // The helper's row is the way back here. The window stays (it is
@@ -590,7 +597,6 @@ class DashIsland extends Notifier<IslandModel?> {
     _transient ??= others.isEmpty ? null : others.first;
 
     final moving = ref.read(ridingLockoutProvider);
-    if (diagnostics && moving) _untuckedDiagnostics = false;
     var attention = _attention(v);
     // A warning or a note does not take the panel from a rider who has it
     // open, and does not keep it shut: the speed-limit warning once
@@ -626,7 +632,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // Helper never draws its navigation row over OpenDash. A ghost model
     // here would leave both the ride readout and the parked tab invisible.
     final helperRow = _helperDraws && !diagnostics;
-    final showControls = helperRow &&
+    final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
+        lockIn == null && _volume == null && _toast == null);
+    final showControls = !tucked && helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
         attention == null &&
@@ -637,8 +645,8 @@ class DashIsland extends Notifier<IslandModel?> {
       // Draw over OpenDash's own screen too (the Diagnostics tab covering the
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagnostics,
-      'tucked': diagnostics && !moving && !_untuckedDiagnostics && attention == null && !_panelOpen,
-      'state': attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
+      'tucked': tucked,
+      'state': tucked ? 'tucked' : attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
       // More reveals this same island and its controls; ride apps keep the
       // compact island available and open the panel directly when tapped.
@@ -960,6 +968,7 @@ class DashIsland extends Notifier<IslandModel?> {
         // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
         ref.read(vehicleProvider.notifier).notePresent();
       case 'touch':
+        _resetTuck(_tucked);
         if (_panelOpen) _armPanelClose();
         // A finger on the island that is not (yet) a tap: a drag, say.
         _present();
@@ -1000,7 +1009,7 @@ class DashIsland extends Notifier<IslandModel?> {
     if (_panelOpen) _armPanelClose();
     switch (id) {
       case 'untuck' when model.content['tucked'] == true:
-        _untuckedDiagnostics = true;
+        _resetTuck(false);
         uiTap('island-untuck');
         _sync('untuck');
       case 'row' when model.content['pill'] == true:
@@ -1090,6 +1099,27 @@ class DashIsland extends Notifier<IslandModel?> {
           apps.launch(target);
         }
     }
+  }
+
+  void _resetTuck(bool tucked) {
+    _tuckTimer?.cancel();
+    _tuckTimer = null;
+    _tucked = tucked;
+  }
+
+  // Only interactions extend the idle period. Vehicle samples can arrive
+  // many times a second and must never keep a quiet menu on screen.
+  bool _quietTab(bool eligible) {
+    if (!eligible) {
+      _resetTuck(false);
+    } else if (!_tucked) {
+      _tuckTimer ??= Timer(tuckAfter, () {
+        _tuckTimer = null;
+        _tucked = true;
+        _sync('idle_tuck');
+      });
+    }
+    return _tucked;
   }
 
   void _setPanelOpen(bool on, String cause) {

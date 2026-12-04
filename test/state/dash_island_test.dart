@@ -346,7 +346,7 @@ void main() {
             final model = b.sets.last;
             expect(model['app'], 'diagnostics-ride');
             expect(model['over_self'], isTrue);
-            expect(model['state'], 'compact');
+            expect(model['state'], tucked ? 'tucked' : 'compact');
             expect(model['ghost'], isFalse);
             expect(model['tucked'], tucked);
             expect(model['speed'], speed);
@@ -981,6 +981,32 @@ void main() {
         });
       },
     );
+
+    for (final app in [auto, appCatalog.firstWhere((a) => a.id == 'weather')]) {
+      test('${app.id} tucks after five quiet seconds, restores on tap, and stays visible on attention', () {
+        island((async, c, b, platform, v) {
+          b.emit('helper', {'drawsIsland': true, 'connected': true, 'a11y': true});
+          platform.setInstalled(app.package);
+          open(async, c, app);
+          final resting = b.sets.last['state'];
+          async.elapse(const Duration(seconds: 4));
+          b.emit('touch');
+          async.elapse(const Duration(seconds: 4));
+          expect(b.sets.last['state'], resting);
+          async.elapse(const Duration(seconds: 1));
+          expect(b.sets.last['state'], 'tucked');
+          expect(b.sets.last['ghost'], isFalse);
+          b.emit('tap', {'id': 'untuck'});
+          expect(b.sets.last['state'], resting);
+          async.elapse(DashIsland.tuckAfter);
+          v.debugCall();
+          async.elapse(Duration.zero);
+          expect(b.sets.last['state'], 'attention');
+          async.elapse(DashIsland.tuckAfter);
+          expect(b.sets.last['tucked'], isFalse);
+        });
+      });
+    }
 
     test('moving off closes the parked panel and a deliberate ride expansion still works', () {
       island((async, c, b, platform, v) {
