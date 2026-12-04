@@ -248,38 +248,35 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
           top: DashboardScreen.trunkTop,
           child: RepaintBoundary(child: DashboardTrunkButton()),
         ),
-        Positioned.fill(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 80),
-              child: Column(
-                key: const ValueKey('classic-charge-range-column'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final r in c.ranges) ...[
-                    _ModeRange(
-                      key: r.mode == null ? const ValueKey('custom-range') : ValueKey('range-${r.mode!.name}'),
-                      label: r.mode?.label ?? r.label,
-                      color: r.colorIn(p),
-                      km: r.value,
-                      unit: unit,
-                    ),
-                    const SizedBox(height: 22),
-                  ],
-                  _ChargeHistory(
-                    history: ref.watch(chargeEnergyProvider.select((e) => e.history)),
-                    open: _historyOpen,
-                    onToggle: () => setState(() => _historyOpen = !_historyOpen),
-                  ),
-                  const SizedBox(height: 8),
-                  // Stock arms the limit on a hyper or boost charger only; on a
-                  // home charger it would promise a stop nothing enforces.
-                  if (c.limit != null) _LimitKey(limit: c.limit!, onTap: ref.read(chargeLimitPopupProvider.notifier).open),
-                ],
+        Positioned(
+          right: 80,
+          top: 0,
+          bottom: 0,
+          child: Column(
+            key: const ValueKey('classic-charge-range-column'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final r in c.ranges) ...[
+                _ModeRange(
+                  key: r.mode == null ? const ValueKey('custom-range') : ValueKey('range-${r.mode!.name}'),
+                  label: r.mode?.label ?? r.label,
+                  color: r.colorIn(p),
+                  km: r.value,
+                  unit: unit,
+                ),
+                const SizedBox(height: 22),
+              ],
+              _ChargeHistory(
+                history: ref.watch(chargeEnergyProvider.select((e) => e.history)),
+                open: _historyOpen,
+                onToggle: () => setState(() => _historyOpen = !_historyOpen),
               ),
-            ),
+              const SizedBox(height: 8),
+              // Stock arms the limit on a hyper or boost charger only; on a
+              // home charger it would promise a stop nothing enforces.
+              if (c.limit != null) _LimitKey(limit: c.limit!, onTap: ref.read(chargeLimitPopupProvider.notifier).open),
+            ],
           ),
         ),
         if (c.limit != null && ref.watch(chargeLimitPopupProvider)) ...[
