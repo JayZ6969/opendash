@@ -185,6 +185,7 @@ class _Strip extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(QuickShade.stripPadding, band, QuickShade.stripPadding, 0),
       decoration: decoration,
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (final (i, k) in keys.indexed) ...[
             if (i > 0) const SizedBox(width: QuickShade.gap),

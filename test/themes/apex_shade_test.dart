@@ -288,7 +288,11 @@ void main() {
       for (final key in [...cards, 'ctl-restart', 'ctl-settings', 'shade-brightness-slider', 'shade-auto']) {
         expect(k(key), findsNothing, reason: key);
       }
-      expect(tester.getRect(k('quick-shade-strip')).bottom, lessThanOrEqualTo(ApexLayout.heroTop));
+      final strip = tester.getRect(k('quick-shade-strip'));
+      final leftMargin = tester.getRect(k('ctl-hazard')).left - strip.left;
+      final rightMargin = strip.right - tester.getRect(k('ctl-brightness')).right;
+      expect(leftMargin, closeTo(rightMargin, 0.5));
+      expect(strip.bottom, lessThanOrEqualTo(ApexLayout.heroTop));
       await tester.tap(k('ctl-hazard'));
       await settle(tester);
       expect(c.read(vehicleProvider).hazard, isTrue);
