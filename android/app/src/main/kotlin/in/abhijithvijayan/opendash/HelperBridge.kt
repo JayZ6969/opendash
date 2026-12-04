@@ -331,6 +331,12 @@ object HelperBridge {
         send(HelperContract.MSG_ISLAND, Bundle().apply { if (model != null) putString(HelperContract.K_MODEL, json) })
     }
 
+    fun anchor(snap: String) {
+        if (dart.getString(HelperContract.K_SNAP) == snap) return
+        dart.putString(HelperContract.K_SNAP, snap)
+        sendState()
+    }
+
     private fun sendState() {
         if (service == null) return
         val b = Bundle(dart)

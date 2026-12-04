@@ -127,7 +127,7 @@ object DashIsland {
 
         override fun tap(id: String) = tapped(id)
 
-        override fun snapped(model: Map<String, Any?>, snap: String) = saveSnap(model["app"], snap)
+        override fun snapped(model: Map<String, Any?>, snap: String) = saveSnap(snap)
 
         override fun carried(on: Boolean) = HelperBridge.islandMoving(on)
 
@@ -212,10 +212,22 @@ object DashIsland {
 
     private fun prefs() = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun snapOf(app: Any?): String = prefs()?.getString("snap_$app", "tc") ?: "tc"
+    private fun snapOf(app: Any?): String {
+        val prefs = prefs() ?: return "tc"
+        prefs.getString("snap", null)?.let { return it }
+        // Older builds saved one anchor per app and did not record drag times.
+        // Preserve the Diagnostics choice first, then the current app's.
+        val saved = prefs.getString("snap_diagnostics-ride", null)
+            ?: prefs.getString("snap_$app", null)
+            ?: prefs.all.toSortedMap().entries.firstOrNull { it.key.startsWith("snap_") }?.value as? String
+            ?: "tc"
+        prefs.edit().putString("snap", saved).apply()
+        return saved
+    }
 
-    private fun saveSnap(app: Any?, snap: String) {
-        prefs()?.edit()?.putString("snap_$app", snap)?.apply()
+    private fun saveSnap(snap: String) {
+        prefs()?.edit()?.putString("snap", snap)?.apply()
+        HelperBridge.anchor(snap)
         Analytics.log("island", "drag", mapOf("snap" to snap, "helper" to helperHosts))
     }
 
@@ -231,6 +243,7 @@ object DashIsland {
         // covers the dial while riding). TYPE_APPLICATION_OVERLAY
         // floats above our activity, so the same view renders on top.
         if (inFront && next["over_self"] != true) return
+        HelperBridge.anchor(snapOf(next["app"]))
         model = next
         if (next["over_self"] == true) hosted(false)
         toHelper()
@@ -322,8 +335,8 @@ object DashIsland {
             HelperContract.EV_OUTSIDE -> host.outside()
             HelperContract.EV_TAP -> if (model != null && id != null) tapped(id)
             HelperContract.EV_SNAP -> if (snap != null) {
-                saveSnap(app, snap)
-                if (view?.model?.get("app") == app) view?.snapTo(snap)
+                saveSnap(snap)
+                view?.snapTo(snap)
                 // A window the helper puts up again finds it there too.
                 toHelper()
             }

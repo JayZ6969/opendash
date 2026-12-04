@@ -514,10 +514,9 @@ class HelperService : AccessibilityService() {
         val iw = s.getInt(HelperContract.K_ISLAND_W)
         val edge = l.px(12f)
         if (!row.underIsland || iw <= 0) {
-            val w = l.px(460f)
-            return params(w, WindowManager.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = (sw - w) / 2
+            return params(l.px(460f), WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                gravity = tabGravity()
+                x = if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) 0 else edge
                 y = edge
             }
         }
@@ -674,7 +673,7 @@ class HelperService : AccessibilityService() {
     }
 
     private fun tabGravity(): Int {
-        val snap = Hub.island?.get(HelperContract.K_SNAP) as? String
+        val snap = Hub.state.getString(HelperContract.K_SNAP) ?: Hub.island?.get(HelperContract.K_SNAP) as? String
         val vertical = if (snap?.getOrNull(0) == 'b') Gravity.BOTTOM else Gravity.TOP
         val horizontal = when (snap?.getOrNull(1)) {
             'l' -> Gravity.LEFT
