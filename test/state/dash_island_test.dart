@@ -394,6 +394,25 @@ void main() {
       });
     }
 
+    for (final helperRow in [true, false]) {
+      test('Dashboard clears Diagnostics left underneath an external app, helperRow=$helperRow', () {
+        island((async, c, b, platform, v) {
+          c.read(settingsScreenOpenProvider.notifier).open();
+          c.read(diagnosticsOpenProvider.notifier).open();
+          c.read(outsideAppProvider.notifier).set(auto);
+          c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+          if (helperRow) {
+            b.emit('dashboard');
+          } else {
+            b.emit('tap', {'id': 'row'});
+            b.emit('tap', {'id': 'back'});
+          }
+          expect(c.read(diagnosticsOpenProvider), isFalse);
+          expect(c.read(settingsScreenOpenProvider), isFalse);
+        });
+      });
+    }
+
     test('Maps stays in front while riding, with the island over it', () {
       island((async, c, b, platform, v) {
         final maps = appCatalog.firstWhere((a) => a.id == 'maps');

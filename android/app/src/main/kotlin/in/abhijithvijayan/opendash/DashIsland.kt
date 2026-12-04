@@ -359,6 +359,8 @@ object DashIsland {
     /// A button on the helper's row that stands for a tap on the island.
     fun helperTap(id: String) = main.post { if (model != null) tapped(id) }
 
+    fun helperDashboard() = main.post { send("dashboard", emptyMap()) }
+
     /// OpenDash Helper came, went or answered (HelperBridge).
     fun helper(state: Map<String, Any?>) = main.post { send("helper", state) }
 

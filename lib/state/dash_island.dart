@@ -976,6 +976,9 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'covered':
         _covered = args['on'] == true;
         _applyCover();
+      case 'dashboard':
+        // Helper has already brought our activity forward.
+        _closeDiagnostics();
       case 'present':
         // Kotlin's background sender told the vehicle "in use"
         // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
@@ -1019,6 +1022,18 @@ class DashIsland extends Notifier<IslandModel?> {
     return kind != null && !model.critical && !_answered.contains(kind);
   }
 
+  void _closeDiagnostics() {
+    if (!ref.read(diagnosticsOpenProvider)) return;
+    ref.read(settingsScreenOpenProvider.notifier).close();
+    ref.read(diagnosticsOpenProvider.notifier).close();
+  }
+
+  void _returnToDashboard(IslandModel model) {
+    _panelOpen = false;
+    _closeDiagnostics();
+    if (model.content['over_self'] != true) ref.read(appManagerProvider.notifier).returnFromIsland();
+  }
+
   void _tap(String id, IslandModel model) {
     final vehicle = ref.read(vehicleProvider.notifier);
     final apps = ref.read(appManagerProvider.notifier);
@@ -1031,13 +1046,13 @@ class DashIsland extends Notifier<IslandModel?> {
         _sync('untuck');
       case 'row' when model.content['pill'] == true:
         uiTap('island-back', {'from': 'pill'});
-        apps.returnFromIsland();
+        _returnToDashboard(model);
       // Nothing on the island can be trusted or used while the data is
       // not live, and OpenDash only mends its link to the scooter when it
       // is in front: the one useful tap is the way back.
       case 'row' when !dataLive(ref.read(vehicleProvider)):
         uiTap('island-back', {'from': 'not_live'});
-        apps.returnFromIsland();
+        _returnToDashboard(model);
       case 'row':
         if (_panelOpen) {
           _setPanelOpen(false, 'tap');
@@ -1063,13 +1078,7 @@ class DashIsland extends Notifier<IslandModel?> {
         vehicle.openTrunk();
       case 'back':
         uiTap('island-back');
-        _panelOpen = false;
-        if (model.content['over_self'] == true) {
-          ref.read(settingsScreenOpenProvider.notifier).close();
-          ref.read(diagnosticsOpenProvider.notifier).close();
-        } else {
-          apps.returnFromIsland();
-        }
+        _returnToDashboard(model);
       // The panel stays open: going back is often more than one page.
       case 'navBack' when model.content['navBack'] == true && !ref.read(ridingLockoutProvider):
         final ready = _backReady();

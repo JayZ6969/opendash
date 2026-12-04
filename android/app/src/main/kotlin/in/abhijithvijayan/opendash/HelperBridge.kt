@@ -79,6 +79,7 @@ object HelperBridge {
                 // The row's More opens the island's panel. Not a "row" tap:
                 // over Android's own screens that tap is the way back.
                 if (id == "more") DashIsland.helperTap("more")
+                if (id == "dashboard") DashIsland.helperDashboard()
             }
             HelperContract.MSG_RECOVERY -> Analytics.log("helper", "recovery", mapOf(
                 "cause" to d.getString(HelperContract.K_CAUSE),
