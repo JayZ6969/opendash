@@ -46,6 +46,12 @@ class BatteryRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final soc = this.soc;
+    // Keep the full-charge `100%` inside the ring's inner edge. The painter's
+    // centre line is diameter / 2 - 2 * stroke; reserve half a stroke on each
+    // side and a little breathing room for the value.
+    final valueWidth = (diameter - 5 * stroke - 12)
+        .clamp(0.0, diameter)
+        .toDouble();
     final fill = soc == null
         ? theme.slate
         : stale
@@ -83,17 +89,32 @@ class BatteryRing extends StatelessWidget {
                   ),
                 ),
                 Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(soc == null ? '—' : value.round().toString(), style: (valueStyle ?? DashText.soc).copyWith(color: stale ? theme.ash : theme.bone)),
-                        const SizedBox(width: 2),
-                        Text('%', style: (unitStyle ?? DashText.socUnit).copyWith(color: theme.ash)),
-                      ],
+                  child: SizedBox(
+                    key: const ValueKey('battery-ring-value-lane'),
+                    width: valueWidth,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        key: const ValueKey('battery-ring-value'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            soc == null ? '—' : value.round().toString(),
+                            style: (valueStyle ?? DashText.soc).copyWith(
+                              color: stale ? theme.ash : theme.bone,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            '%',
+                            style: (unitStyle ?? DashText.socUnit).copyWith(
+                              color: theme.ash,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
