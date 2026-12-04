@@ -982,6 +982,21 @@ void main() {
       },
     );
 
+    test('moving off closes the parked panel and a deliberate ride expansion still works', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        ride(v);
+        expect(b.sets.last['state'], 'compact');
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        async.elapse(DashIsland.panelAutoCloseMoving);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['speed'], '30');
+      });
+    });
+
     test('moving: no boot, no apps, and it closes after five seconds', () {
       island((async, c, b, platform, v) {
         ride(v);

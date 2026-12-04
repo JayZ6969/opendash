@@ -159,6 +159,7 @@ class DashIsland extends Notifier<IslandModel?> {
   int _shownSeq = -1;
   int _criticalSeq = -1;
   bool _panelOpen = false;
+  String? _panelApp;
   bool _untuckedDiagnostics = false;
   String _hiddenReason = 'no_app';
   Timer? _panelTimer;
@@ -207,7 +208,11 @@ class DashIsland extends Notifier<IslandModel?> {
     on(ownScreenVisibleProvider);
     on(diagnosticsOpenProvider);
     on(vehicleProvider.select(_shown));
-    on(ridingLockoutProvider);
+    ref.listen(ridingLockoutProvider, (_, moving) {
+      _panelOpen = false;
+      _panelTimer?.cancel();
+      _sync(moving ? 'ride_started' : 'stopped');
+    });
     on(visibleAlertsProvider);
     on(safetyWatchdogProvider);
     on(safetyScreenProvider.select((s) => s.screen != null));
@@ -504,6 +509,11 @@ class DashIsland extends Notifier<IslandModel?> {
     final app = diagnostics
         ? _diagnosticsRideApp
         : ref.read(outsideAppProvider) ?? (preview ? appCatalog.firstWhere((a) => a.id == 'carplay') : null);
+    if (app?.id != _panelApp) {
+      _panelApp = app?.id;
+      _panelOpen = false;
+      _panelTimer?.cancel();
+    }
     final v = ref.read(vehicleProvider);
     final others = [
       for (final a in ref.read(visibleAlertsProvider))
