@@ -29,7 +29,7 @@ internal fun helperIslandModel(
     snap: String,
     stale: Boolean,
 ): Map<String, Any?>? {
-    if (model == null || inFront || !drawsIsland) return null
+    if (model == null || model["over_self"] == true || inFront || !drawsIsland) return null
     return model + mapOf(HelperContract.K_SNAP to snap, HelperContract.K_STALE to stale)
 }
 
@@ -232,6 +232,7 @@ object DashIsland {
         // floats above our activity, so the same view renders on top.
         if (inFront && next["over_self"] != true) return
         model = next
+        if (next["over_self"] == true) hosted(false)
         toHelper()
         val existing = view
         if (existing != null) {
@@ -315,7 +316,7 @@ object DashIsland {
     /// window's own.
     fun helperEvent(event: String?, id: String?, snap: String?, app: Any?, seq: Int, state: Any?, on: Boolean) = main.post {
         when (event) {
-            HelperContract.EV_HOSTED -> hosted(on && model != null)
+            HelperContract.EV_HOSTED -> hosted(on && !inFront && model != null && model?.get("over_self") != true)
             HelperContract.EV_DRAWN -> if (model != null) send("shown", mapOf("seq" to seq, "state" to state))
             HelperContract.EV_TOUCH -> host.touched()
             HelperContract.EV_OUTSIDE -> host.outside()

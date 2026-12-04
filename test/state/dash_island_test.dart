@@ -334,50 +334,41 @@ void main() {
       },
     );
 
-    test('it rides over the open Diagnostics tab: the speedo on top, hidden again when stopped', () {
-      island((async, c, b, platform, v) {
-        c.listen(diagnosticsOpenProvider, (_, _) {});
-        // Opened stopped; on our own screen the island stays hidden.
-        c.read(diagnosticsOpenProvider.notifier).open();
-        expect(c.read(diagnosticsOpenProvider), isTrue);
-        async.flushMicrotasks();
-        expect(
-          b.sets,
-          isEmpty,
-          reason: 'stopped on our own screen, nothing to show',
-        );
-        // Start riding: the island appears over the tab with the speedo, and
-        // carries over_self so the native side draws it in front.
-        ride(v, 42);
-        async.flushMicrotasks();
-        expect(b.sets.last['app'], 'diagnostics-ride');
-        expect(b.sets.last['over_self'], isTrue);
-        expect(b.sets.last['speed'], '42');
-        expect(b.sets.last['moving'], isTrue);
-        // Briefly stop: latched, so the speedo stays (no stop-and-go flicker),
-        // reading 0 rather than vanishing.
-        v.setSpeed(0);
-        v.setVehicleState(VehicleState.ready);
-        async.flushMicrotasks();
-        expect(
-          b.sets.last['app'],
-          'diagnostics-ride',
-          reason: 'latched: no flicker on a stop',
-        );
-        expect(b.sets.last['speed'], '0');
-        expect(b.sets.last['tucked'], isTrue, reason: 'parked Diagnostics leaves its content clear');
-        b.emit('tap', {'id': 'untuck'});
-        async.flushMicrotasks();
-        expect(b.sets.last['tucked'], isFalse, reason: 'the edge tab restores the island');
-        ride(v, 18);
-        async.flushMicrotasks();
-        expect(b.sets.last['tucked'], isFalse, reason: 'movement restores the island');
-        // Closing the tab drops the latch and hides the island.
-        c.read(diagnosticsOpenProvider.notifier).close();
-        async.flushMicrotasks();
-        expect(b.hides.last, 'no_app', reason: 'tab closed, island hidden');
+    for (final helperConnected in [false, true]) {
+      test('Diagnostics shows a parked tab and ride speed with helper connected=$helperConnected', () {
+        island((async, c, b, platform, v) {
+          b.emit('helper', {'drawsIsland': helperConnected, 'connected': helperConnected, 'a11y': helperConnected});
+          final diagnostics = c.read(diagnosticsOpenProvider.notifier);
+          void expectIsland({required bool tucked, required String speed}) {
+            async.flushMicrotasks();
+            final model = b.sets.last;
+            expect(model['app'], 'diagnostics-ride');
+            expect(model['over_self'], isTrue);
+            expect(model['state'], 'compact');
+            expect(model['ghost'], isFalse);
+            expect(model['tucked'], tucked);
+            expect(model['speed'], speed);
+          }
+
+          diagnostics.open();
+          expectIsland(tucked: true, speed: 'P');
+          ride(v, 42);
+          expectIsland(tucked: false, speed: '42');
+          v.setSpeed(0);
+          v.setVehicleState(VehicleState.parked);
+          expectIsland(tucked: true, speed: 'P');
+          b.emit('tap', {'id': 'untuck'});
+          expectIsland(tucked: false, speed: 'P');
+          diagnostics.close();
+          async.flushMicrotasks();
+          expect(b.hides.last, 'no_app');
+          diagnostics.open();
+          expectIsland(tucked: true, speed: 'P');
+          ride(v, 18);
+          expectIsland(tucked: false, speed: '18');
+        });
       });
-    });
+    }
 
     test('Maps stays in front while riding, with the island over it', () {
       island((async, c, b, platform, v) {

@@ -127,7 +127,10 @@ class IslandWindow(
         }
     var draws = 0
     var maxDrawNanos = 0L
+    // The parked tab always sits at the top. Untucking restores the
+    // position the rider chose for the full island.
     var snap = "tc"
+        get() = if (bool("tucked")) "tc" else field
         private set
 
     /// Another window draws this island (OpenDash, while the helper does):
@@ -1084,7 +1087,7 @@ class IslandWindow(
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean = e.actionMasked == MotionEvent.ACTION_MOVE && pickUp()
 
     private fun pickUp(): Boolean {
-        val movable = !bool("moving") && !stale
+        val movable = !bool("moving") && !bool("tucked") && !stale
         if (!dragging && movable && travelled > 2 * slop) {
             dragging = true
             settle?.cancel()

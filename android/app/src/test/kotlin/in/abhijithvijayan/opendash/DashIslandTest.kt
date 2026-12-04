@@ -24,12 +24,18 @@ class DashIslandTest {
     }
 
     @Test
+    fun `diagnostics is local even during a foreground handoff`() {
+        val model = mapOf<String, Any?>("app" to "diagnostics-ride", "over_self" to true)
+        assertTrue(helperIslandModel(model, inFront = false, drawsIsland = true, snap = "tc", stale = false) == null)
+    }
+
+    @Test
     fun `helper overlay keeps its saved position while dashboard is backgrounded`() {
-        val model = mapOf<String, Any?>("app" to "diagnostics-ride")
+        val model = mapOf<String, Any?>("app" to "carplay")
 
         assertTrue(
             helperIslandModel(model, inFront = false, drawsIsland = true, snap = "br", stale = false) ==
-                mapOf<String, Any?>("app" to "diagnostics-ride", "snap" to "br", "stale" to false),
+                mapOf<String, Any?>("app" to "carplay", "snap" to "br", "stale" to false),
         )
     }
 }

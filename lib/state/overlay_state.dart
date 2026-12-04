@@ -27,10 +27,7 @@ final overlayTitleProvider = Provider<String?>((ref) {
 /// closes on the lockout; an OTA install is the one that outlives it.
 final overlayToolbarVisibleProvider = Provider<bool>((ref) =>
     ref.watch(overlayTitleProvider) != null &&
-    !ref.watch(ridingLockoutProvider) &&
-    // During a Diagnostics ride the island is the readout; the back-arrow bar
-    // stays hidden so it does not flash in on every stop.
-    !ref.watch(diagnosticsRidingProvider));
+    !ref.watch(ridingLockoutProvider));
 
 /// Closes whatever the toolbar is titled for. An OTA install refuses to
 /// close, which is why the result says whether anything happened.

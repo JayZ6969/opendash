@@ -472,49 +472,6 @@ void main() {
       });
     });
 
-    test('diagnosticsRiding stays latched through stops until Diagnostics closes', () {
-      live((async, c, v) {
-        c.listen(diagnosticsRidingProvider, (_, _) {});
-        c.read(diagnosticsOpenProvider.notifier).open();
-        async.flushMicrotasks();
-        expect(c.read(diagnosticsRidingProvider), isFalse, reason: 'opened stopped: not yet');
-        v.setSpeed(20);
-        async.flushMicrotasks();
-        expect(c.read(diagnosticsRidingProvider), isTrue, reason: 'latches on movement');
-        // A brief stop stays latched, so the speedo and toolbar do not flicker.
-        v.setSpeed(0);
-        async.elapse(const Duration(seconds: 2));
-        expect(c.read(diagnosticsRidingProvider), isTrue, reason: 'held across a brief stop');
-        v.setSpeed(15);
-        async.flushMicrotasks();
-        expect(c.read(diagnosticsRidingProvider), isTrue);
-        // The island stays available while the rider works in Diagnostics,
-        // including after a settled stop so parked-only actions remain usable.
-        v.setSpeed(0);
-        async.elapse(const Duration(seconds: 10));
-        expect(c.read(diagnosticsRidingProvider), isTrue, reason: 'kept while Diagnostics stays open');
-        // Closing the tab drops the island session at once.
-        v.setSpeed(20);
-        async.flushMicrotasks();
-        expect(c.read(diagnosticsRidingProvider), isTrue);
-        c.read(diagnosticsOpenProvider.notifier).close();
-        async.flushMicrotasks();
-        expect(c.read(diagnosticsRidingProvider), isFalse, reason: 'tab closed');
-      });
-    });
-
-    test('diagnosticsRiding initializes from an already active ride', () {
-      live((async, c, v) {
-        c.read(diagnosticsOpenProvider.notifier).open();
-        v.setSpeed(20);
-        async.flushMicrotasks();
-        expect(c.read(ridingLockoutProvider), isTrue);
-        // First instantiate the latch after the lockout transition. It must
-        // not depend on hearing a transition that has already happened.
-        expect(c.read(diagnosticsRidingProvider), isTrue);
-      });
-    });
-
     test('the error card minimises on unknown data, like riding', () {
       live((async, c, v) {
         c.listen(errorMinimizedProvider, (_, _) {});

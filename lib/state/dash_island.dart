@@ -203,7 +203,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(outsideAppProvider);
     on(islandPreviewProvider);
     on(ownScreenVisibleProvider);
-    on(diagnosticsRidingProvider);
+    on(diagnosticsOpenProvider);
     on(vehicleProvider.select(_shown));
     on(ridingLockoutProvider);
     on(visibleAlertsProvider);
@@ -496,17 +496,12 @@ class DashIsland extends Notifier<IslandModel?> {
 
   IslandModel? _derive() {
     final preview = ref.read(islandPreviewProvider) != null;
-    // The Diagnostics tab is allowed to ride, and it covers the dial; while a
-    // ride session is on (latched across stop-and-go by diagnosticsRiding) the
-    // island stands in for the speedo over our own screen, so it carries
-    // `over_self` to tell the native side to draw it even in front.
-    final diagRide = ref.read(diagnosticsRidingProvider);
-    final app = ref.read(outsideAppProvider) ??
-        (preview
-            ? appCatalog.firstWhere((a) => a.id == 'carplay')
-            : diagRide
-                ? _diagnosticsRideApp
-                : null);
+    final ownScreen = ref.read(ownScreenVisibleProvider);
+    final diagnostics = ownScreen && !preview && ref.read(diagnosticsOpenProvider);
+    if (!diagnostics) _untuckedDiagnostics = false;
+    final app = diagnostics
+        ? _diagnosticsRideApp
+        : ref.read(outsideAppProvider) ?? (preview ? appCatalog.firstWhere((a) => a.id == 'carplay') : null);
     final v = ref.read(vehicleProvider);
     final others = [
       for (final a in ref.read(visibleAlertsProvider))
@@ -517,7 +512,7 @@ class DashIsland extends Notifier<IslandModel?> {
         ? 'no_app'
         // Our own screen hides the island, except the riding Diagnostics tab,
         // which is the whole point: show the speedo over it.
-        : ref.read(ownScreenVisibleProvider) && !preview && !diagRide
+        : ownScreen && !preview && !diagnostics
             ? 'foreground'
             : v.locked
                 ? 'locked'
@@ -582,7 +577,7 @@ class DashIsland extends Notifier<IslandModel?> {
     _transient ??= others.isEmpty ? null : others.first;
 
     final moving = ref.read(ridingLockoutProvider);
-    if (diagRide && moving) _untuckedDiagnostics = false;
+    if (diagnostics && moving) _untuckedDiagnostics = false;
     var attention = _attention(v);
     // A warning or a note does not take the panel from a rider who has it
     // open, and does not keep it shut: the speed-limit warning once
@@ -614,7 +609,10 @@ class DashIsland extends Notifier<IslandModel?> {
 
     final lockIn = _lockIn(v, app);
     _noteIdleWarning(lockIn, v);
-    final showControls = _helperDraws &&
+    // Helper never draws its navigation row over OpenDash. A ghost model
+    // here would leave both the ride readout and the parked tab invisible.
+    final helperRow = _helperDraws && !diagnostics;
+    final showControls = helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
         attention == null &&
@@ -624,14 +622,14 @@ class DashIsland extends Notifier<IslandModel?> {
       'app': app.id,
       // Draw over OpenDash's own screen too (the Diagnostics tab covering the
       // dial), which the native side otherwise suppresses while in front.
-      'over_self': diagRide,
-      'tucked': diagRide && !moving && !_untuckedDiagnostics && attention == null && !_panelOpen,
+      'over_self': diagnostics,
+      'tucked': diagnostics && !moving && !_untuckedDiagnostics && attention == null && !_panelOpen,
       'state': attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
       // More reveals this same island and its controls; ride apps keep the
       // compact island available and open the panel directly when tapped.
       'ghost': showControls,
-      'expandable': _helperDraws && !app.usableWhileRiding,
+      'expandable': helperRow && !app.usableWhileRiding,
       'moving': moving,
       'light': light,
       'bone': theme.bone.toARGB32(),
@@ -721,12 +719,12 @@ class DashIsland extends Notifier<IslandModel?> {
       // for it. Stopped only, as the apps are. Shown whether or not
       // OpenDash's accessibility service is on (Access.back): without it a
       // tap asks for it ([_askForBack]) rather than the button vanishing.
-      'navBack': !moving && !_helperDraws,
+      'navBack': !diagnostics && !moving && !_helperDraws,
       // "‹ OpenDash" in the panel: the helper's Dashboard button replaces it.
-      'wayBack': !_helperDraws,
+      'wayBack': !diagnostics && !_helperDraws,
       'apps': [
-        if (moving && _helperDraws) {'id': 'dashboard', 'label': 'Dashboard'},
-        for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
+        if (moving && helperRow) {'id': 'dashboard', 'label': 'Dashboard'},
+        if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
     };
     return IslandModel(++_seq, content);

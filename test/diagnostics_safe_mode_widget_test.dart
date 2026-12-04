@@ -98,6 +98,13 @@ void main() {
     await settle(tester);
     expect(container.read(diagnosticsOpenProvider), isTrue, reason: 'it rides: stays open on the move');
     expect(k('diag-body'), findsOneWidget, reason: 'the tab stays up; the island shows the speedo over it');
+    expect(k('diag-back'), findsOneWidget);
+    v().setSpeed(0);
+    await settle(tester);
+    expect(k('diag-back'), findsNothing);
+    await tester.tap(k('toolbar-back'));
+    await settle(tester);
+    expect(container.read(diagnosticsOpenProvider), isFalse);
   });
 
   testWidgets('diagnostics: the live fault read is refused on the move', (tester) async {
