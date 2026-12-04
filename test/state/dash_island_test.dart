@@ -6,6 +6,7 @@ import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
+import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
@@ -1577,6 +1578,20 @@ void main() {
         async.flushMicrotasks();
         expect(b.sets.last['state'], 'attention');
         expect(platform.broughtToFront, 0);
+      });
+    });
+
+    test('hill hold uses each countdown update and clears with the vehicle notice', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        for (final seconds in [3, 2, 1]) {
+          v.setNotice(hillHoldReleasing.notice(hillHoldNoticeId, secondsLeft: seconds));
+          async.elapse(Duration.zero);
+          expect((b.sets.last['att'] as Map)['body'], 'Releasing in $seconds s');
+        }
+        v.setNotice(null);
+        async.elapse(Duration.zero);
+        expect(b.sets.last['att'], isNull);
       });
     });
 

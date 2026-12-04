@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import '../models/app_catalog.dart';
 import '../models/vehicle_data.dart';
 import '../providers/vehicle_provider.dart';
+import '../providers/vehicle_commands.dart' show hillHoldNoticeId;
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
@@ -573,7 +574,8 @@ class DashIsland extends Notifier<IslandModel?> {
     _seen.retainAll(active);
     if (_transient != null && !active.contains(_transient!.key)) _transient = null;
     for (final a in others) {
-      if (_seen.add(a.key)) _transient = a;
+      // A countdown keeps its alert key while its body changes every second.
+      if (_seen.add(a.key) || _transient?.key == a.key) _transient = a;
     }
     _transient ??= others.isEmpty ? null : others.first;
 
@@ -664,7 +666,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'note': !live
           ? 'Data not live'
           : held != null
-              ? '${held['title']}'
+              ? _transient?.noticeCommand == hillHoldNoticeId ? '${held['body']}' : '${held['title']}'
               : _panelOpen && toast != null
                   ? toast.message
                   : v.cruiseMode == CruiseMode.active
