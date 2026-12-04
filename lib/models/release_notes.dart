@@ -87,6 +87,12 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.1': ReleaseNotes('0.6.0-beta.1', [
+    ReleaseNote('touch-diagnostics', 'Touch diagnostics now show whether taps reach the dashboard.', kind: NoteKind.improved),
+    ReleaseNote('quick-controls-centered', 'The riding quick controls are centered in the pull-down strip.', kind: NoteKind.fixed),
+    ReleaseNote('touch-failure-toast', 'A dashboard touch failure now shows a more accurate message.', kind: NoteKind.fixed),
+    ReleaseNote('touch-event-tracing', 'Touch diagnostics trace delivery through Android and Flutter.', kind: NoteKind.improved),
+  ]),
   '0.5.0': ReleaseNotes('0.5.0', [
     ReleaseNote('stable-themes', 'Try Cockpit, Pulse, Ember, Blades, Ribbon and Terrain in Settings → Display.',
         kind: NoteKind.added, showMe: ShowMe.themes),
