@@ -342,6 +342,14 @@ class HelperService : AccessibilityService() {
                 openDashboard("island")
                 return
             }
+            if (id == "navBack") {
+                val model = Hub.island
+                if (model?.get("state") == "panel" && model["navBack"] == true &&
+                    !Hub.state.getBoolean(HelperContract.K_MOVING) && !Hub.state.getBoolean(HelperContract.K_OWN_FRONT)) {
+                    androidBack()
+                }
+                return
+            }
             Hub.islandEvent(HelperContract.EV_TAP) { putString(HelperContract.K_ID, id) }
         }
 
@@ -643,9 +651,7 @@ class HelperService : AccessibilityService() {
         Button.DASHBOARD -> l.button("Dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, size, pad) { openDashboard("dashboard") }
         Button.OPEN_DASHBOARD -> l.button("Open dashboard", Glyph.Kind.DIAL, primary, 64f, 88f, size, pad) { openDashboard("open") }
         Button.BACK -> l.button("Back", Glyph.Kind.BACK, primary, 64f, 88f, size, pad) {
-            touched()
-            Hub.tap("back")
-            performGlobalAction(GLOBAL_ACTION_BACK)
+            androidBack()
         }
         Button.MORE -> l.button("More", Glyph.Kind.MORE, primary, 64f, 88f, size, pad) {
             touched()
@@ -659,6 +665,12 @@ class HelperService : AccessibilityService() {
             update()
         }
         Button.STOCK_DASHBOARD -> l.button("Stock dashboard", null, primary, 64f, 88f, size, pad) { openStock() }
+    }
+
+    private fun androidBack() {
+        touched()
+        Hub.tap("back")
+        performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
     private fun tabView(): View {

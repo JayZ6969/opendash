@@ -720,7 +720,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // for it. Stopped only, as the apps are. Shown whether or not
       // OpenDash's accessibility service is on (Access.back): without it a
       // tap asks for it ([_askForBack]) rather than the button vanishing.
-      'navBack': !diagnostics && !moving && !_helperDraws,
+      'navBack': !diagnostics && !moving,
       // The expanded panel replaces the helper row and owns its Dashboard action.
       'wayBack': true,
       'apps': [
@@ -947,6 +947,7 @@ class DashIsland extends Notifier<IslandModel?> {
         // (`BackgroundTouch.kt`): the same sign for the dashboard's clock.
         ref.read(vehicleProvider.notifier).notePresent();
       case 'touch':
+        if (_panelOpen) _armPanelClose();
         // A finger on the island that is not (yet) a tap: a drag, say.
         _present();
         _sync('touch');

@@ -195,7 +195,7 @@ void main() {
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['state'], 'panel');
         expect(b.sets.last['wayBack'], isTrue);
-        expect(b.sets.last['navBack'], isFalse);
+        expect(b.sets.last['navBack'], isTrue);
       });
     });
 
