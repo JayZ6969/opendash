@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
@@ -1070,12 +1071,231 @@ void main() {
       // 160 is 59's popup.
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 160});
       expect(h.state.hintStandToRide, isTrue);
-      expect(knownUnmappedCommands, {60, 111, 148}, reason: '60 and 148: stock shows nothing of its own; 111: the charge status says it once');
+      expect(knownUnmappedCommands, {60, 111, 148, 192, 208}, reason: '60, 148, 192 and 208: stock shows nothing of its own; 111: the charge status says it once');
       final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
       expect(logged.where((d) => d['value'] != 0).every((d) => d['known'] == true), isTrue);
       expect(logged.any((d) => d['unmapped'] == true), isFalse);
       h.dispose();
     }));
+
+    // MoveOS 5 HHMIC `handleDerateEvents` and `COTAConfigurationManager`'s
+    // default texts: refusals that say why a press did nothing.
+    group('MoveOS 5 refusal and restriction notices', () {
+      List<String> appCommands() {
+        final kt = File('android/app/src/main/kotlin/in/abhijithvijayan/opendash/hhmis/StockFixtures.kt').readAsStringSync();
+        final list = kt.substring(kt.indexOf('APP_VEHICLE_COMMANDS'), kt.indexOf('val ALL'));
+        return [for (final m in RegExp(r'"(\w+)"').allMatches(list)) m.group(1)!];
+      }
+
+      const named = {
+        152: 'Accident_Detected',
+        176: 'UPGRADE_FOR_BOOSTCHARGER',
+        177: 'UPGRADE_FOR_FASTCHARGER',
+        178: 'UPGRADE_FOR_HILLHOLD',
+        187: 'ENABLE_RIDE_TO_REVERSE',
+        194: 'PM_SCHEME_NOTIF_1',
+        198: 'PM_SCHEME_NOTIF_5',
+        201: 'ENABLE_RIDE_TO_SWITCH_MODE',
+        202: 'COME_TO_HALT_TO_TURNOFF',
+        203: 'TP_HYPER_NA',
+        204: 'TP_SPORT_NA',
+        205: 'TP_ECO_NA',
+        206: 'TP_REVERSE_NA',
+        207: 'TP_CRUISE_NA',
+        208: 'TP_CHARGING_NA',
+        211: 'JOB_OPEN_RANGE_EXHAUST',
+        212: 'NOT_DELIVERED_RANGE_EXHAUST',
+        213: 'NOT_DELIVER_RESTRICTED_ECO',
+        214: 'NOT_DELIVER_RESTRICTED_NORMAL',
+        215: 'JOB_OPEN_RESTRICTED_ECO',
+        216: 'JOB_OPEN_RESTRICTED_NORMAL',
+      };
+
+      test('the app numbers them by their stock names', () {
+        final app = appCommands();
+        for (final MapEntry(key: ordinal, value: name) in named.entries) {
+          expect(app[ordinal], name, reason: '$ordinal');
+        }
+      });
+
+      test('held refusals and restrictions show until the next command', () => fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        const held = {
+          201: "Can't change mode",
+          202: "Can't switch off",
+          203: 'Hyper not included',
+          204: 'Sport not included',
+          205: 'Eco not included',
+          206: 'Reverse not included',
+          207: 'Cruise not included',
+          211: 'Service mode',
+          212: 'Pre-delivery',
+          213: 'Pre-delivery',
+          214: 'Pre-delivery',
+          215: 'Service mode',
+          216: 'Service mode',
+          194: 'PM e-drive incomplete',
+          198: 'PM e-drive incomplete',
+        };
+        for (final MapEntry(key: ordinal, value: title) in held.entries) {
+          h.notifier.onEvent({'INT_VEHICLE_COMMAND': ordinal});
+          async.elapse(AidlVehicleNotifier.noticeMinDisplay);
+          expect(h.state.notice?.command, ordinal);
+          expect(h.state.notice?.title, title);
+          expect(vehicleCommands[ordinal]!.effect, CommandEffect.info, reason: '$ordinal');
+        }
+        expect(vehicleCommands[194]!.priority, AlertPriority.critical, reason: 'red in stock');
+        expect(vehicleCommands[207]!.body, 'Needs MoveOS+');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 0});
+        expect(h.state.notice, isNull);
+        expect(knownUnmappedCommands, contains(208), reason: 'stock has no popup for TP_CHARGING_NA');
+        final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
+        expect(logged.every((d) => d['known'] == true), isTrue);
+        h.dispose();
+      }));
+
+      test('the brake hint for reverse is a toast, the MoveOS+ upsells close by themselves', () => fakeAsync((async) {
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        final shown = <String>[];
+        h.container.listen(toastProvider, (_, t) {
+          if (t != null) shown.add(t.message);
+        });
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 187});
+        expect(shown, ['Hold the brake and press Reverse']);
+        expect(h.state.notice, isNull);
+        for (final ordinal in [176, 177, 178]) {
+          h.notifier.onEvent({'INT_VEHICLE_COMMAND': ordinal});
+          expect(h.state.notice?.command, ordinal);
+          expect(h.state.notice?.body, 'Needs MoveOS+');
+          async.elapse(const Duration(seconds: 5));
+          expect(h.state.notice, isNull, reason: 'stock closes it after 5 s');
+        }
+        h.dispose();
+      }));
+
+      // 7.1.30 `handleDerateEvents` 142/143, `BBW_DRIVE_POPUP` / `BBW_PARK_POPUP`.
+      test('Gen 3 brake-by-wire failures are held until the scooter clears them', () {
+        AnalyticsLogger.instance.resetForTest();
+        final app = appCommands();
+        expect([app[190], app[191], app[192]], ['BBW_BRAKE_FAILURE_DRIVE', 'BBW_BRAKE_FAILURE_PARK', 'BBW_BREAKSENSOR_FAULT']);
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 190});
+        expect(h.state.notice?.body, 'Turning off brake by wire');
+        expect(h.state.notice?.priority, AlertPriority.warning);
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 191});
+        expect(h.state.notice?.body, 'Turn off brake by wire');
+        expect(h.state.notice?.priority, AlertPriority.critical);
+        expect(h.state.faultActive, isFalse, reason: 'closed by 0, latches nothing');
+        expect(knownUnmappedCommands, contains(192), reason: 'no case in the 7.1.30 dashboard');
+        final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
+        expect(logged.every((d) => d['known'] == true), isTrue);
+        h.dispose();
+      });
+
+      test('Accident_Detected is a 3 s line on 4.6.14 only; MoveOS 5 shows the screen alone', () {
+        for (final (software, line) in [('gen1-moveos4-4.6.14', true), ('gen1-moveos5-5.0.2', false)]) {
+          AnalyticsLogger.instance.resetForTest();
+          final h = _Harness(software: software);
+          final shown = <String>[];
+          h.container.listen(toastProvider, (_, t) {
+            if (t != null) shown.add(t.message);
+          });
+          h.notifier.onEvent({'INT_VEHICLE_COMMAND': 152});
+          expect(shown, line ? ['Fall detected. Changed to Park'] : isEmpty, reason: software);
+          final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
+          expect(logged.last['known'], isTrue, reason: software);
+          h.dispose();
+        }
+      });
+    });
+
+    // MoveOS 5 `NotificationInfoManager.onNotificationMessageReceived`:
+    // PARK, MOTOR_ON and PARK_ASSIST only, 5 s, chime 2.
+    group('phone-app notifications', () {
+      const message = '{"applicationId":1,"messageType":0,"senderName":"Asha","senderMessage":"On my way"}';
+
+      test('shown for 5 s with the success chime, the text never logged', () => fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+        h.calls.clear();
+        h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': message});
+        async.flushMicrotasks();
+        final t = h.container.read(toastProvider)!;
+        expect(t.message, 'WhatsApp · Asha: On my way');
+        expect(t.duration, const Duration(seconds: 5));
+        expect(h.calls, contains('sendIntCmd {cmd: ${HhmisCmd.playChime}, value: ${HhmisCmd.chimeSuccess}}'));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'app_notification').single['data'], {'app': 1, 'type': 0, 'shown': true});
+        final logged = [for (final cat in ['ui', 'hhmis', 'survey']) ...AnalyticsLogger.instance.recent(cat)].map((e) => '${e['data']}').join();
+        expect(logged, isNot(contains('Asha')));
+        expect(logged, isNot(contains('On my way')));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'unknown_key_seen'), isEmpty);
+        h.dispose();
+      }));
+
+      test('not while locked, charging or reversing, and nothing from a message it cannot read', () => fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        for (final state in [0, 5, 6]) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': state});
+          h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': message});
+        }
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
+        h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': 'not json'});
+        async.flushMicrotasks();
+        expect(h.container.read(toastProvider), isNull);
+        expect(h.calls.where((c) => c.contains(HhmisCmd.playChime)), isEmpty);
+        expect(AnalyticsLogger.instance.recent('hhmis', 'app_notification').map((e) => (e['data']! as Map)['shown']),
+            [false, false, false, false]);
+        h.dispose();
+      }));
+    });
+
+    // Whether 7.1.30's ABS lamp means a fault or ABS at work is not settled:
+    // a Gen 3 log should say.
+    test('the ABS lamp is logged when it changes', () {
+      AnalyticsLogger.instance.resetForTest();
+      final h = _Harness(software: 'gen3-moveos5-7.1.30');
+      h.notifier.onEvent({'_connected': true, 'BOOL_ABS_STATUS': true});
+      h.notifier.onEvent({'BOOL_ABS_STATUS': true});
+      h.notifier.onEvent({'BOOL_ABS_STATUS': false});
+      expect(h.state.absLamp, isFalse);
+      expect(AnalyticsLogger.instance.recent('hhmis', 'abs_lamp').map((e) => e['data']), [
+        {'on': true},
+        {'on': false},
+      ]);
+      h.dispose();
+    });
+
+    // HHMIS `cruiseControlAvailability`: 2 / 3 come with the refusal beep.
+    test('a cruise refusal from the service says why, without the CAN link', () {
+      AnalyticsLogger.instance.resetForTest();
+      final h = _Harness();
+      final shown = <String>[];
+      h.container.listen(toastProvider, (_, t) {
+        if (t != null) shown.add(t.message);
+      });
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_CRUISE_MODE_STATUS': 0});
+      h.notifier.onEvent({'INT_VEHICLE_CRUISE_MODE_STATUS': 2});
+      expect(shown, ['Cruise not available in this mode']);
+      expect(h.state.cruiseMode, CruiseMode.off);
+      h.notifier.onEvent({'INT_VEHICLE_CRUISE_MODE_STATUS': 2});
+      expect(shown, hasLength(1), reason: 'a repeat is no new refusal');
+      expect(AnalyticsLogger.instance.recent('hhmis', 'cruise_refused').single['data'], {'status': 2});
+      h.dispose();
+    });
+
+    test('a cruise status replayed while parked is no refusal', () {
+      final h = _Harness();
+      final shown = <String>[];
+      h.container.listen(toastProvider, (_, t) {
+        if (t != null) shown.add(t.message);
+      });
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_CRUISE_MODE_STATUS': 3});
+      expect(shown, isEmpty);
+      h.dispose();
+    });
 
     // The VCU's own low-battery message.
     test('GENERAL_LOW_BATTERY (34) is a held warning that latches nothing', () {

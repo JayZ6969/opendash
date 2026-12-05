@@ -41,6 +41,10 @@ class StockProfile {
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
 
+  /// Vehicle commands (app numbering) this software's dashboard answers
+  /// with a screen of its own and no notice.
+  Set<int> get screenOnlyCommands => const {};
+
   /// The command that carries the rider's custom ride mode, which the
   /// stock dashboard resends at every owner unlock; none before MoveOS 5.
   String? get customRideCommand => null;
@@ -53,6 +57,14 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+  /// The command that sets Gen 3's brake-by-wire strength; none before
+  /// service 7.
+  String? get brakeByWireCommand => null;
+
+  /// How many brake-by-wire strengths this software's dashboard offers
+  /// (`REGEN_BBW_UPDATE` 0 to one less); 0 where it has none.
+  int get brakeByWireLevels => 0;
+
   /// What Settings calls the version Android reports for the scooter's
   /// software (`_moveOs`).
   String get osVersionLabel => 'MoveOS';
@@ -173,6 +185,10 @@ class MoveOs5Profile extends StockProfile {
 
   bool get obeysTechPackRegen => false;
 
+  /// `handleAccidentScreen` only; 4.6.14 also shows a 3 s line for 152.
+  @override
+  Set<int> get screenOnlyCommands => accidentCommands;
+
   @override
   String? get customRideCommand => 'CUSTOM_RIDE_DATA';
 
@@ -209,6 +225,14 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   String get name => 'service7';
+
+  /// `BBWRange` OFF, LOW, MEDIUM, HIGH: what HVSM `setBrakeByWireData`
+  /// writes to the motor controller, which checks nothing itself.
+  @override
+  int get brakeByWireLevels => 4;
+
+  @override
+  String? get brakeByWireCommand => 'REGEN_BBW_UPDATE';
 
   @override
   bool get obeysTechPackRegen => true;
