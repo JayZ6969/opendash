@@ -87,6 +87,13 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.3': ReleaseNotes('0.6.0-beta.3', [
+    ReleaseNote('island-position', 'Drag the island once to choose its position in Diagnostics and across apps.', kind: NoteKind.improved),
+    ReleaseNote('island-idle-tab', 'Parked controls tuck into the same edge tab after five quiet seconds.', kind: NoteKind.improved),
+    ReleaseNote('island-ride-panel', 'Starting a ride closes the menu and shows your speed. Tap to reopen the controls.', kind: NoteKind.improved),
+    ReleaseNote('island-dashboard', 'Dashboard returns to the dial. Back stays in the parked menu over other apps.', kind: NoteKind.fixed),
+    ReleaseNote('island-hill-hold', 'The island counts down each second as Hill Hold releases.', kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.2': ReleaseNotes('0.6.0-beta.2', [
     ReleaseNote('diagnostics-island', 'The speed and mode island stays visible over Diagnostics while riding.', kind: NoteKind.fixed),
     ReleaseNote('diagnostics-tuck', 'When stopped in Diagnostics, the island tucks to a small edge tab.', kind: NoteKind.improved),
