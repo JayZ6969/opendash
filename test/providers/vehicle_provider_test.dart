@@ -1437,8 +1437,8 @@ void main() {
   });
 
   // Stock `updateVehicleESCLLockStatus`.
-  group('handlebar prompt (ESCL unlock-failed -> unlocked)', () {
-    test('2 -> 1 raises the prompt with Retry unlock; it closes after 10 s', () {
+  group('handlebar notice (ESCL unlock-failed -> unlocked)', () {
+    test('2 -> 1 confirms the handlebar unlocked, as stock, for 3 s', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
         final h = _Harness();
@@ -1447,12 +1447,14 @@ void main() {
         expect(h.state.notice, isNull);
         h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 1});
         expect(h.state.notice?.command, handlebarNoticeId);
-        expect(h.state.notice?.action, AlertAction.retryUnlock);
+        expect(h.state.notice?.title, 'Handlebar unlocked');
+        expect(h.state.notice?.action, isNull, reason: 'stock confirms, it does not ask for a retry');
+        expect(h.state.notice?.priority, AlertPriority.info);
         expect(h.state.unlockFailedWarning, isFalse);
         expect(AnalyticsLogger.instance.recent('safety', 'handlebar_prompt'), hasLength(1));
-        async.elapse(const Duration(seconds: 9));
-        expect(h.state.notice?.body, 'Turn the handlebar, then retry', reason: 'timed, but no countdown in the text');
-        async.elapse(const Duration(seconds: 1));
+        async.elapse(const Duration(milliseconds: 2900));
+        expect(h.state.notice?.body, '', reason: 'no countdown in the text');
+        async.elapse(const Duration(milliseconds: 100));
         expect(h.state.notice, isNull);
         h.dispose();
       });

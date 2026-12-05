@@ -65,9 +65,9 @@ class VehicleCommand {
 }
 
 /// `INT_HILL_HOLD_STATUS` 4 (stock `onHillHoldActive`: `HILL_HOLD_POPUP`,
-/// "Deactivating Hillhold in", 3 s `GenericTimerPopUp`) and the handlebar
-/// prompt stock raises when the ESCL goes unlock-failed -> unlocked
-/// (`showESCLUnlockPopup`). Neither is a `CommandFromVehicle`, so they take
+/// "Deactivating Hillhold in", 3 s `GenericTimerPopUp`) and the
+/// "Handlebar Unlocked" stock shows when the ESCL goes unlock-failed ->
+/// unlocked (`showESCLUnlockPopup`). Neither is a `CommandFromVehicle`, so they take
 /// ids no ordinal can have and share the one-notice-at-a-time slot.
 const hillHoldNoticeId = -1;
 const handlebarNoticeId = -2;
@@ -75,12 +75,11 @@ const hillHoldReleasing =
     VehicleCommand(CommandEffect.info, 'Hill hold', 'Releasing in', seconds: 3, priority: AlertPriority.warning);
 const handlebarPrompt = VehicleCommand(
   CommandEffect.info,
-  'Handlebar may still be locked',
-  'Turn the handlebar, then retry',
-  seconds: 10,
+  'Handlebar unlocked',
+  '',
+  seconds: 3,
   countsDown: false,
-  priority: AlertPriority.warning,
-  action: AlertAction.retryUnlock,
+  priority: AlertPriority.info,
 );
 
 const _overheated = VehicleCommand(CommandEffect.derate, 'Overheated', 'Wait for the scooter to cool down');

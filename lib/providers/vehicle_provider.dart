@@ -1538,9 +1538,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (escl is int) {
       _esclDebounce(escl, previous: prevEscl, unlocked: !next.locked);
     }
-    // Stock `updateVehicleESCLLockStatus` shows
-    // its handlebar-unlock popup when the ESCL goes unlock-failed (2) ->
-    // unlocked (1); the popup's button is CTA_UNLOCK.
+    // Stock `updateVehicleESCLLockStatus` confirms "Handlebar Unlocked"
+    // when the ESCL goes unlock-failed (2) -> unlocked (1).
     if (escl == esclStatusUnlocked && prevEscl == esclStatusUnlockFailed) {
       logEvent('safety', 'handlebar_prompt', {});
       next = _withNotice(next, handlebarNoticeId, handlebarPrompt);
