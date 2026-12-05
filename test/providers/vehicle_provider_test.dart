@@ -367,7 +367,7 @@ void main() {
     });
 
     // A refused start reaches us as a vehicle command (59 / 62), as a TX 14
-    // popup (3 / 4 / 6 / 7), or as both: one banner, never a toast as well.
+    // popup (3 / 6), or as both: one banner, never a toast as well.
     test('a ride refusal is one surface: its banner, no toast and no notice', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
@@ -377,11 +377,9 @@ void main() {
           ({'INT_VEHICLE_COMMAND': 59}, AlertKind.standToRide),
           ({'INT_VEHICLE_COMMAND': 62}, AlertKind.brakeToStart),
           ({'_notificationPopup': {'id': 3, 'type': 0, 'status': true}}, AlertKind.driveModeInPark),
-          ({'_notificationPopup': {'id': 4, 'type': 0, 'status': true}}, AlertKind.brakeToStart),
           ({'_notificationPopup': {'id': 6, 'type': 0, 'status': true}}, AlertKind.unplugChargerToRide),
-          ({'_notificationPopup': {'id': 7, 'type': 0, 'status': true}}, AlertKind.standToRide),
           // Both callbacks for the one refusal.
-          ({'INT_VEHICLE_COMMAND': 59, '_notificationPopup': {'id': 7, 'type': 0, 'status': true}}, AlertKind.standToRide),
+          ({'INT_VEHICLE_COMMAND': 130, '_notificationPopup': {'id': 6, 'type': 0, 'status': true}}, AlertKind.unplugChargerToRide),
         ];
         for (final (batch, kind) in refusals) {
           h.notifier.onEvent(batch);
@@ -1492,15 +1490,17 @@ void main() {
       h.dispose();
     });
 
-    test('a cleared state popup, the side-stand id and unknown ids show nothing', () {
+    test('a cleared state popup, the side-stand id and ids no HHMIS sends show nothing', () {
       AnalyticsLogger.instance.resetForTest();
       final h = _Harness();
       h.container.listen(toastProvider, (_, _) {});
-      h.notifier.onEvent({'_notificationPopup': {'id': 4, 'type': 1, 'status': false}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 6, 'type': 1, 'status': false}});
       h.notifier.onEvent({'_notificationPopup': {'id': 1, 'type': 0, 'status': true}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 4, 'type': 0, 'status': true}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 7, 'type': 0, 'status': true}});
       h.notifier.onEvent({'_notificationPopup': {'id': 99, 'type': 0, 'status': true}});
       expect(h.container.read(toastProvider), isNull);
-      expect(AnalyticsLogger.instance.recent('hhmis', 'notification_popup'), hasLength(3));
+      expect(AnalyticsLogger.instance.recent('hhmis', 'notification_popup'), hasLength(5));
       h.dispose();
     });
   });

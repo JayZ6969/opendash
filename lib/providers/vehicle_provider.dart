@@ -185,12 +185,6 @@ abstract final class HhmisCmd {
     'checkFirmwareUpdate',
   };
 
-  /// The versions of the stock service (`com.android.hmiserverapp`) whose
-  /// command and event numbers match the tables here and in Kotlin
-  /// (`scripts/check-head-unit-contract.py`). On any other, the numbered
-  /// commands are held until the rider allows them.
-  static const checkedServiceVersions = {'4.6.14'};
-
   static bool sendable(String method, String? cmd) =>
       cmd == null || (!neverSent.contains(cmd) && cmd != checkForUpdate);
 
@@ -1798,14 +1792,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// HHMIS's `showNotificationPopup` ids (stock `Constants.NotificationPopupId`)
   /// and what the stock popups they drive tell the rider. HHMIS plays the
   /// chime itself; without the text the rider hears a warning and sees
-  /// nothing (seen on a ride attempt with the charger plugged in).
+  /// nothing (seen on a ride attempt with the charger plugged in). Only
+  /// the ids some HHMIS sends: 4.6.14 {2, 3, 5, 6}, 5.0.x {5, 6}, 7.1.30
+  /// {3, 5, 6}.
   static const notificationPopups = {
     2: 'Start the motor to use reverse',
     3: 'Start the motor to change mode',
-    4: 'Hold the brake to start',
     5: 'Stop the scooter to switch off',
     6: 'Unplug the charger to ride',
-    7: 'Close the side stand to ride',
   };
 
   /// `INT_VEHICLE_COMMAND` one-shots that are a toast. Derate, fault and
@@ -2032,9 +2026,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final text = notificationPopups[id];
     final hint = switch (id) {
       3 => showModeHint,
-      4 => showBrakeHint,
       6 => showUnplugHint,
-      7 => showStandHint,
       _ => null,
     };
     logEvent('hhmis', 'notification_popup', {

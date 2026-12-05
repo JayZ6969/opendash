@@ -647,7 +647,6 @@ VehicleData _applyOne(
     case 'STR_REGEN_GENERATED_DURING_THE_DAY':
       final n = _num(raw);
       return n == null ? v : v.copyWith(regenRangeKm: n);
-    case 'INT_VEHICLE_VOLUME':
     case '_volume':
       final i = _int(raw);
       return i == null ? v : v.copyWith(volume: i.clamp(0, 100));
@@ -843,7 +842,6 @@ const ignoredHhmisKeys = {
   'BOOL_SMART_HEADLIGHT_TOGGLE_STAT',
   'BOOL_SMART_DRL_TOGGLE_STAT',
   'BOOL_AUTO_HEADLIGHT_TOGGLE_STAT',
-  'BOOL_HAZARD_LIGHT_TOGGLE_STAT',
   'BOOL_AUTO_INDICATOR_TURNOFF_TOGGLE_STAT',
   'BOOL_MOTOR_CUTOFF_TOGGLE_STAT',
   'BOOL_VACATION_MODE_TOGGLE_STAT',
