@@ -66,14 +66,28 @@ class ProfileManagerClient(private val context: Context) {
         }
     }
 
-    /// Main thread. [status] is [HpmsCalls.DUES_PAID] or [HpmsCalls.DUES_SNA].
+    /// Main thread. [status] is one of [HpmsCalls.DUE_STATUSES].
     fun sendDueStatus(status: Int, done: (String?) -> Unit) {
-        if (status != HpmsCalls.DUES_PAID && status != HpmsCalls.DUES_SNA) {
+        if (status !in HpmsCalls.DUE_STATUSES) {
             done("not allowed")
             return
         }
         call(TIMEOUT_MS, done) { service, finish ->
             transact(service, HpmsCalls.dueStatus(calls(), status)) { writeInt(status) }
+            finish(null)
+        }
+    }
+
+    /// Main thread: stock `sendHCSocLimitTrigger`, the charge limit [soc]
+    /// reached, as `sendClientAlertToCCM(HYPER_CHARGING_ALERT, soc)`.
+    fun sendLimitAlert(soc: Int, done: (String?) -> Unit) {
+        call(TIMEOUT_MS, done) { service, finish ->
+            val (code, ordinal) = HpmsCalls.limitAlert(calls())
+            transact(service, code) {
+                writeInt(1)
+                writeInt(ordinal)
+                writeInt(soc)
+            }
             finish(null)
         }
     }

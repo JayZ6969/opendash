@@ -369,8 +369,8 @@ class VehicleLinkApi {
     return pigeonVar_replyValue as String?;
   }
 
-  /// The due status the profile service passes to the vehicle: 2 paid or
-  /// 0 nothing to say; never 1, which also stops the charge.
+  /// The due status the profile service passes to the vehicle: 2 paid,
+  /// 1 pending (which also stops the charge) or 0 nothing to say.
   Future<bool> sendHyperChargerDueStatus(int status) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.VehicleLinkApi.sendHyperChargerDueStatus$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -379,6 +379,26 @@ class VehicleLinkApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[status]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// The charge limit [soc] was reached, told to Ola through the profile
+  /// service, as the stock dashboard's `sendHCSocLimitTrigger`.
+  Future<bool> sendHyperChargeLimitTrigger(int soc) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.VehicleLinkApi.sendHyperChargeLimitTrigger$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[soc]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,

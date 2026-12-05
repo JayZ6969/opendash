@@ -227,6 +227,12 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
             callback(Result.success(error == null))
         }
 
+    override fun sendHyperChargeLimitTrigger(soc: Long, callback: (Result<Boolean>) -> Unit) =
+        profile.sendLimitAlert(soc.toInt()) { error ->
+            if (error != null) Analytics.log("hpms", "kotlin_limit_alert_failed", mapOf("error" to error))
+            callback(Result.success(error == null))
+        }
+
     override fun acknowledgePopup(callback: (Result<Boolean>) -> Unit) =
         offMain(callback) { sent("acknowledgePopup", service.command { onPopUpCommandAcknowledged() }) }
 

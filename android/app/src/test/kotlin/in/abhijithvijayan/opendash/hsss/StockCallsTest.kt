@@ -167,14 +167,26 @@ class StockCallsTest {
     }
 
     @Test
-    fun `the hypercharger calls are the stock ones, and only paid or nothing is told`() {
+    fun `the hypercharger calls are the stock ones, and only the due statuses stock sends`() {
         val hpms = HpmsCalls.resolve(null)
         assertEquals(39, HpmsCalls.paymentStatus(hpms))
         assertEquals(1 to 2, HpmsCalls.responseCodes(hpms))
         assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_PAID))
         assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_SNA))
-        // DUES_PENDING also stops the charge: OpenDash never says it.
-        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 1) }
+        assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_PENDING))
+        // CONNECTION_FAILED: no stock dashboard sends it.
         assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 3) }
+    }
+
+    @Test
+    fun `the charge limit alert goes only with numbers read from the scooter`() {
+        assertThrows(NoSuchMethodException::class.java) { HpmsCalls.limitAlert(HpmsCalls.resolve(null)) }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("sendClientAlertToCCM" to 30),
+                HpmsCalls.ALERT to mapOf("TIME_FENCE_ALERT" to 8, "HYPER_CHARGING_ALERT" to 9),
+            ),
+        )
+        assertEquals(30 to 9, HpmsCalls.limitAlert(read))
     }
 }
