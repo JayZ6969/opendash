@@ -1270,6 +1270,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setChimeVolume(int level) {}
   void setSoundMood(int mood) {}
 
+  /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
+  void playChime(int chime) => logEvent('hhmis', 'chime', {'chime': chime});
+
   /// A riding feature toggle; the bridge forwards it as a ClientCmd.
   void setFeature(RidingFeature feature, bool on) {}
 

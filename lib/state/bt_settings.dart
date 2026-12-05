@@ -8,6 +8,8 @@ import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/bt_bridge.dart';
 import '../services/hsss_bluetooth.dart';
+import '../services/platform_provider.dart';
+import '../providers/vehicle_provider.dart' show HhmisCmd;
 import '../services/prefs_service.dart';
 import '../services/recovery_service.dart';
 import 'prompt_surface.dart';
@@ -149,9 +151,9 @@ final btSettingsProvider = NotifierProvider<BtSettingsNotifier, BtSettings>(
 /// the phone picks it, and the code arrives here to be confirmed. Stock has
 /// no list of nearby devices and HSSS no call that starts a bond.
 class BtSettingsNotifier extends Notifier<BtSettings> {
-  /// The Bluetooth stack gives up on an unanswered request after about
-  /// this long; nothing in HSSS dismisses the prompt when it does.
-  static const pairingTimeout = Duration(seconds: 30);
+  /// Stock rejects an unanswered request after 10 s
+  /// (`BTInfoManager.enablePairingPopUp`).
+  static const pairingTimeout = Duration(seconds: 10);
 
   /// Stock rejects a pairing request once six phones are paired.
   static const maxPhones = 6;
@@ -351,7 +353,9 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
 
   /// A phone asked to pair. Refused at once, as stock does, while riding or
   /// locked, with a phone already connected or with [maxPhones] paired; and
-  /// with no screen to show it on.
+  /// with no surface the rider can see. Over an app for the ride the island
+  /// is that surface, but cannot host the prompt, so the dashboard comes
+  /// forward to show it, as stock's is always in front.
   void onPairingRequest({required String name, required String code}) {
     logEvent('bt', 'pairing', {'stage': 'requested', 'has_code': code.isNotEmpty});
     _attempt = true;
@@ -362,7 +366,7 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
         ? 'locked'
         : ref.read(ridingLockoutProvider)
             ? 'moving'
-            : !ref.read(ownScreenVisibleProvider)
+            : !ref.read(promptSurfaceVisibleProvider)
                 ? 'background'
                 : state.connected != null
                     ? 'phone_connected'
@@ -380,7 +384,9 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
     _pairTimer?.cancel();
     _pairTimer = Timer(pairingTimeout, () => _reject('timeout'));
     state = state.copyWith(pairingOpen: true, pairingCode: code, pairingName: name, pairFailed: false);
-    logEvent('bt', 'pairing', {'stage': 'shown'});
+    final forward = !ref.read(ownScreenVisibleProvider);
+    logEvent('bt', 'pairing', {'stage': 'shown', if (forward) 'brought_forward': true});
+    if (forward) ref.read(platformServiceProvider).bringToFront().catchError((Object _) => false);
   }
 
   void _closePrompt() {
@@ -434,7 +440,10 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   @protected
   void onPairFailed({required String reason, bool popup = false}) {
     _closePrompt();
-    if (popup) state = state.copyWith(pairFailed: true);
+    if (popup) {
+      state = state.copyWith(pairFailed: true);
+      ref.read(vehicleProvider.notifier).playChime(HhmisCmd.chimeNeutral);
+    }
     if (!_attempt) return;
     _attempt = false;
     logEvent('bt', 'pairing', {'stage': 'failed', 'reason': reason});

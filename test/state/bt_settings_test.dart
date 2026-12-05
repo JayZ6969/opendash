@@ -10,7 +10,9 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/bt_bridge.dart';
 import 'package:opendash/services/hsss_bluetooth.dart';
+import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/parcel_codec.dart';
+import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/recovery_service.dart';
 import 'package:opendash/state/bt_settings.dart';
 import 'package:opendash/state/media_state.dart';
@@ -128,6 +130,7 @@ void main() {
   /// (unlocked, stopped, data trusted).
   Future<void> start({bool bound = true, String? connected}) async {
     c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(MockPlatformService()),
       btBridgeProvider.overrideWithValue(bridge),
       btSettingsProvider.overrideWith(HsssBtSettingsNotifier.new),
     ]);
@@ -521,6 +524,20 @@ void main() {
       }
     });
 
+    test('over an app for the ride the island is the surface: the dashboard comes forward with the prompt', () async {
+      await start();
+      c.read(promptSurfaceVisibleProvider.notifier)
+        ..screenShown(false)
+        ..islandShown(true);
+      await pumpEventQueue();
+      request();
+      await pumpEventQueue();
+      expect(bt().pairingOpen, isTrue);
+      expect(actions(), isEmpty);
+      expect((c.read(platformServiceProvider) as MockPlatformService).broughtToFront, 1);
+      expect(log('bt', 'pairing').last, {'stage': 'shown', 'brought_forward': true});
+    });
+
     test('refused with six phones paired', () async {
       await start();
       bridge.emit({
@@ -588,6 +605,7 @@ void main() {
       bridge.emit({'pairing': {'event': 'fail', 'value': null}});
       expect(bt().pairFailed, isTrue);
       expect(log('bt', 'pairing').last, {'stage': 'failed', 'reason': 'hsss'});
+      expect(log('hhmis', 'chime').single, {'chime': 3}, reason: 'stock plays the neutral chime with it');
       n().dismissPairFailed();
       expect(bt().pairFailed, isFalse);
     });

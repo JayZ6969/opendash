@@ -114,8 +114,9 @@ abstract final class HhmisCmd {
   static const esclIgnoreValue = 2;
   static const playChime = 'INT_PLAY_CHIME';
 
-  /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS.
+  /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS, 3 = NEUTRAL.
   static const chimeNegative = 1;
+  static const chimeNeutral = 3;
   static const hazardOn = 1;
   static const esclStatusLocked = 3;
   static const esclStatusLockFailed = 4;
@@ -4391,6 +4392,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setSoundMood(int mood) => _int(HhmisCmd.modeUpdate, mood);
+
+  @override
+  void playChime(int chime) => _int(HhmisCmd.playChime, chime);
 
   @override
   void setFeature(RidingFeature feature, bool on) {
