@@ -760,6 +760,149 @@ void main() {
     });
   });
 
+  group('pulls', () {
+    final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+
+    test('pull down opens the panel, pull up closes it, a second pull up tucks', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2});
+        expect(b.sets.last['state'], 'compact');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 3});
+        expect(b.sets.last['state'], 'tucked');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'compact', 'to': 'tucked'});
+      });
+    });
+
+    test('a pull from the helper reaches Dart as a gesture', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('the nav row tucks on a pull up', () {
+      island((async, c, b, platform, v) {
+        platform.setInstalled(weather.package);
+        helper5(b);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('pulls are ignored on the move', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        expect(b.sets.last['pulls'], isFalse);
+        final before = b.sets.length;
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.length, before);
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'compact', 'to': 'ignored', 'why': 'moving'});
+      });
+    });
+
+    test('pulls never act on an island holding an alert', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'attention');
+        expect(b.sets.last['pulls'], isFalse);
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'attention');
+        expect(_logged('island', 'gesture').last['why'], 'held');
+      });
+    });
+
+    test('no pulls during an idle-lock countdown', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 5));
+        b.emit('outside', {});
+        async.elapse(AidlVehicleNotifier.idleLockAfter - AidlVehicleNotifier.idleLockWarning + const Duration(seconds: 1));
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking in '));
+        expect(b.sets.last['pulls'], isFalse);
+      });
+    });
+
+    test('no pulls while data is not live', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.debugUntrusted();
+        async.flushMicrotasks();
+        expect(b.sets.last['pulls'], isFalse);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(_logged('island', 'gesture').last['why'], 'not_live');
+      });
+    });
+
+    test('hold is logged and changes nothing', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'hold', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last['kind'], 'hold');
+      });
+    });
+
+    test('a pull down on the tab brings the island back', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'tucked', 'to': 'compact'});
+      });
+    });
+
+    test('a pull up on the tab does nothing', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('over Android\'s own screens the tucked row untucks on a pull down', () {
+      island((async, c, b, platform, v) {
+        platform.notificationAccess = false;
+        helper5(b);
+        c.read(appManagerProvider.notifier).launch(auto);
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'controls');
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'controls');
+      });
+    });
+  });
+
   group('panel', () {
     test('stopped, the boot button is on the compact island; a tap on the row opens the panel', () {
       island((async, c, b, platform, v) {

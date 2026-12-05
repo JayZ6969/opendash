@@ -611,7 +611,8 @@ class DashIsland extends Notifier<IslandModel?> {
         // until a lock countdown has something to say.
         'ghost': showControls,
         'expandable': _helperDraws && app.id != CatalogApp.stockDashboardId,
-        if (_pullsUnderstood) 'pulls': false,
+        // Here a pull only brings the tucked row back.
+        if (_pullsUnderstood) 'pulls': tucked,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
         'ash': theme.ash.toARGB32(),
@@ -692,7 +693,9 @@ class DashIsland extends Notifier<IslandModel?> {
       // compact island available and open the panel directly when tapped.
       'ghost': showControls,
       'expandable': helperRow && !app.usableWhileRiding,
-      if (_pullsUnderstood) 'pulls': false,
+      // Never on the move, nor on an island holding an alert, a lock
+      // countdown or "Data not live" (it never tucks then either).
+      if (_pullsUnderstood) 'pulls': !moving && live && attention == null && lockIn == null,
       'moving': moving,
       'light': light,
       'bone': theme.bone.toARGB32(),
@@ -1046,6 +1049,11 @@ class DashIsland extends Notifier<IslandModel?> {
         _present();
         if (_panelOpen) _setPanelOpen(false, 'outside');
         _sync('touch');
+      case 'gesture':
+        _present();
+        _resetTuck(_tucked);
+        if (model == null || ref.read(vehicleProvider).locked) return;
+        _gesture(args['kind'] as String? ?? '', model);
       case 'tap':
         _present();
         if (model != null && !ref.read(vehicleProvider).locked) {
@@ -1175,6 +1183,50 @@ class DashIsland extends Notifier<IslandModel?> {
         }
     }
   }
+
+  /// A pull or a hold Kotlin recognised on the island or its tab
+  /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
+  /// Apps sheet; up closes the panel, then tucks.
+  void _gesture(String kind, IslandModel model) {
+    final from = model.state;
+    if (kind == 'hold') {
+      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
+      return;
+    }
+    if (model.content['pulls'] != true) {
+      final why = ref.read(ridingLockoutProvider)
+          ? 'moving'
+          : !dataLive(ref.read(vehicleProvider))
+              ? 'not_live'
+              : 'held';
+      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': why});
+      return;
+    }
+    switch ((kind, from)) {
+      case ('pull_down', 'tucked'):
+        _resetTuck(false);
+        uiTap('island-untuck', {'from': 'pull'});
+        _sync('untuck');
+      case ('pull_down', 'compact'):
+        uiTap('island-expand', {'from': 'pull'});
+        _setPanelOpen(true, 'pull');
+      case ('pull_down', 'panel' || 'controls'):
+        _openAllApps('pull');
+      case ('pull_up', 'panel'):
+        _setPanelOpen(false, 'pull');
+      case ('pull_up', 'compact' || 'controls'):
+        _panelTimer?.cancel();
+        _tucked = true;
+        _sync('pull_tuck');
+      default:
+        logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': 'no_step'});
+        return;
+    }
+    logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': state?.state ?? 'hidden'});
+  }
+
+  /// Until the Apps sheet opens over apps: nothing.
+  void _openAllApps(String from) {}
 
   void _resetTuck(bool tucked) {
     _tuckTimer?.cancel();
