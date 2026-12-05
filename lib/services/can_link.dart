@@ -88,6 +88,14 @@ class CanRawPoll extends CanCommand {
   const CanRawPoll();
 }
 
+/// The `diagnostics_server` methods recorded absent for this software
+/// (`ScooterCapabilities.diagnostics`): neither `Init` nor `WriteCanFrame`
+/// is asked again once it is in [methods].
+class CanMethodsAbsent extends CanCommand {
+  const CanMethodsAbsent(this.methods);
+  final List<String> methods;
+}
+
 /// The wall-clock offset as it is now; answered with a [CanBusLogStatus].
 class CanUpdateWallClock extends CanCommand {
   const CanUpdateWallClock(this.wallOffsetMicros);
@@ -388,6 +396,8 @@ class CanLink {
         dispose();
       case CanLock(:final token, :final deadlineMicros):
         unawaited(lockLikeApp(token, deadlineMicros));
+      case CanMethodsAbsent(:final methods):
+        _recordedAbsent(methods);
     }
   }
 
@@ -596,10 +606,25 @@ class CanLink {
 
   bool _noBus = false;
   bool _noWrite = false;
+  final _learnedAbsent = <String>{};
 
   void _absent(String method) {
+    _learnedAbsent.add(method);
     logEvent('grpc', 'method_absent', {'method': method});
     emit(CanMethodAbsent(method));
+  }
+
+  /// What this link learned itself stays: the record may lag behind it.
+  /// A method the record no longer has (another software version) is asked
+  /// again.
+  void _recordedAbsent(List<String> methods) {
+    final absent = {...methods, ..._learnedAbsent};
+    _noWrite = absent.contains(DiagMethod.write);
+    final noBus = absent.contains(DiagMethod.init);
+    if (noBus == _noBus) return;
+    _noBus = noBus;
+    if (!noBus && _session == null) _connect();
+    _emitHealth();
   }
 
   void _setDumpFallback(bool on) {

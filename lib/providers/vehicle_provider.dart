@@ -2599,8 +2599,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (cmd == null) return;
     final json = customRideJson(state.customRide, sendsDefault: customRideSendsDefault);
     final listed = capabilities.sends(cmd);
-    if (json == null || state.locked || !state.provenStopped || !listed) {
-      logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked, 'listed': listed});
+    if (json == null || state.locked || lockHeld || !state.provenStopped || !listed) {
+      logEvent('hhmis', 'custom_ride_skipped', {'known': json != null, 'locked': state.locked, 'held': lockHeld, 'listed': listed});
       return;
     }
     _cmd('sendStringCmd', {'cmd': cmd, 'value': json});
@@ -3859,8 +3859,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Don't send unlockSeat while locked. What the VCU
     // does with the command in LOCK is still unknown; the error
     // overlay and safe-mode screen also hide the button in this state.
-    if (state.locked || lockHeld) {
-      if (lockHeld) logEvent('safety', 'held_lock_refused', {'flow': 'trunk'});
+    if (state.locked) {
       toast('Unlock the scooter to open the boot', ToastType.warning);
       return;
     }
@@ -4527,6 +4526,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'hhmis_up_s': _upForSeconds(),
     });
     _lockWhileMovingTimer = Timer.periodic(lockWhileMovingCheck, (_) => _checkLockHold());
+    ref.read(lockHeldProvider.notifier).set(true);
   }
 
   /// A LOCK is being held back until the scooter is seen stopped: the
@@ -4564,6 +4564,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _endLockHold() {
     _lockWhileMovingTimer?.cancel();
     _lockWhileMovingTimer = null;
+    if (ref.mounted) ref.read(lockHeldProvider.notifier).set(false);
     _lockWhileMovingSinceMicros = null;
     _lockWhileMovingStoppedMicros = null;
   }

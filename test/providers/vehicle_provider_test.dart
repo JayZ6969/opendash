@@ -17,6 +17,7 @@ import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/state/passcode_state.dart';
+import 'package:opendash/state/riding_lockout.dart' show lockHeldProvider;
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -2149,7 +2150,12 @@ void main() {
             expect(h.state.provenStopped, isTrue);
             h.notifier.openTrunk();
             expect(h.calls.where((c) => c.contains(HhmisCmd.unlockSeat)), isEmpty);
-            expect(events('safety', 'held_lock_refused'), hasLength(1));
+            expect(data(events('safety', 'held_lock_refused').single), {'flow': 'trunk'});
+            h.notifier.lockScooter();
+            expect(h.state.pendingLock, isNull, reason: 'every stop-gated command waits for the held LOCK');
+            async.elapse(AidlVehicleNotifier.lockWhileMovingSettle + AidlVehicleNotifier.lockWhileMovingCheck);
+            expect(h.state.locked, isTrue);
+            expect(h.container.read(lockHeldProvider), isFalse);
           });
         });
 

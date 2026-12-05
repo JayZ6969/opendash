@@ -100,12 +100,33 @@ class RidingLockout extends Notifier<bool> {
   }
 }
 
+final lockHeldProvider = NotifierProvider<LockHeld, bool>(LockHeld.new);
+
+/// `AidlVehicleNotifier.lockHeld`, for what cannot read that notifier
+/// (the notifier itself, through [refuseUnlessStopped]).
+class LockHeld extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool held) {
+    if (state != held) state = held;
+  }
+}
+
 /// For an action that is only safe at a standstill: true (with a toast) when
 /// [v] does not prove one. Nothing is done with no surface showing
 /// ([promptSurfaceVisibleProvider]): a callback that lands behind another
 /// app is not the rider's tap.
+///
+/// While a LOCK is held back ([lockHeldProvider]) the scooter may really be
+/// locked though it reads unlocked and stopped: refused too.
 bool refuseUnlessStopped(Ref ref, VehicleData v, String flow, String movingMessage) {
   final seen = ref.read(promptSurfaceVisibleProvider) || islandTapInHand;
+  if (ref.read(lockHeldProvider)) {
+    logEvent('safety', 'held_lock_refused', {'flow': flow});
+    if (seen) ref.read(toastProvider.notifier).show(untrustedDataMessage, type: ToastType.warning);
+    return true;
+  }
   if (seen && v.provenStopped) return false;
   final reason = v.speed > 0
       ? null
