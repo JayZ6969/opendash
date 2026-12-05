@@ -380,6 +380,7 @@ void main() {
       expect(on5({'STR_VEHICLE_DRIVE_MODE': 'PARKED'})['BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS'], isFalse);
       expect(on5({'INT_VEHICLE_SPEED': 12}), {'INT_VEHICLE_SPEED': 12});
       expect(on5({'INT_VEHICLE_COMMAND': 0}), {'INT_VEHICLE_COMMAND': 0, 'BOOL_ACCIDENT_SEVERITY_STAT': false});
+      expect(on5({'INT_TECH_PACH_REGEN': 2}), {'INT_TECH_PACH_REGEN': 1}, reason: '5.0.x stock offers regen whatever the tech pack says');
       final four = {'INT_BOOST_HYPER_CHARGE_STATUS': 3, 'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_COMMAND': 152, 'INT_VEHICLE_MOTOR_RPM': 17};
       const StockProfile().normalise(four);
       expect(four, {'INT_BOOST_HYPER_CHARGE_STATUS': 3, 'INT_VEHICLE_SPEED': 0, 'INT_VEHICLE_COMMAND': 152, 'INT_VEHICLE_MOTOR_RPM': 17},
@@ -403,6 +404,9 @@ void main() {
       expect(delta['INT_VEHICLE_MOTOR_RPM'], 36);
       expect(delta['_chimeVolume'], 7);
       expect(delta['_motorVolume'], 5);
+      final pack = <Object?, Object?>{'INT_TECH_PACH_REGEN': 2};
+      p.normalise(pack);
+      expect(pack['INT_TECH_PACH_REGEN'], 2, reason: '7.1.30 obeys the tech pack, as 4.6.14 does');
       final five = <Object?, Object?>{'_chimeVolume': 7};
       StockProfile.of(stockIdentity('gen1-moveos5-5.0.2')).normalise(five);
       expect(five['_chimeVolume'], 7, reason: '5.0.2 already echoes 0-7');

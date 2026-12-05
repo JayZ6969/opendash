@@ -238,6 +238,7 @@ class SohPopupOpen extends Notifier<bool> {
   void open() {
     if (ridingOrLocked(ref)) return;
     state = true;
+    ref.read(vehicleProvider.notifier).acknowledgeHealthPopup();
   }
 
   void close() => state = false;

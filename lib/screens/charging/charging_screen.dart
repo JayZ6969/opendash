@@ -487,6 +487,10 @@ class _ChargeLimitPopup extends ConsumerWidget {
             display: '',
             onChanged: (x) => ref.read(vehicleProvider.notifier).setChargeLimit(x.round()),
           ),
+          TextButtonLink('Stop charging', key: const ValueKey('charge-stop'), color: DashColors.warning, onTap: () {
+            ref.read(chargeLimitPopupProvider.notifier).close();
+            ref.read(vehicleProvider.notifier).stopCharging();
+          }),
           Align(
             alignment: Alignment.centerRight,
             child: TextButtonLink('Done', key: const ValueKey('charge-limit-done'), color: DashColors.bone,

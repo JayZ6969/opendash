@@ -69,6 +69,10 @@ abstract final class HhmisCmd {
   static const chargeLimit = 'INT_HC_SOC_LIMIT_SET';
   static const passcodeChange = 'STR_PROFILE_PASSCODE_CHANGE';
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
+  static const stopCharge = 'VOID_STOP_CHARGE';
+  static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
+  static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
+  static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
   /// `VOID_RESET_TRIPO_METER_B` (ordinal 28). It zeroes
   /// `STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS` (raw-value capture),
@@ -190,12 +194,6 @@ abstract final class HhmisCmd {
     'sendStringCmd',
     'checkFirmwareUpdate',
   };
-
-  /// The versions of the stock service (`com.android.hmiserverapp`) whose
-  /// command and event numbers match the tables here and in Kotlin
-  /// (`scripts/check-head-unit-contract.py`). On any other, the numbered
-  /// commands are held until the rider allows them.
-  static const checkedServiceVersions = {'4.6.14'};
 
   static bool sendable(String method, String? cmd) =>
       cmd == null || (!neverSent.contains(cmd) && cmd != checkForUpdate);
@@ -540,6 +538,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'mediaKey' => _link.mediaKey(args! as String),
       'btSnapshot' => _link.btSnapshot(args as String? ?? ''),
       'reattachCallback' => _link.reattachCallback(),
+      'acknowledgePopup' => _link.acknowledgePopup(),
+      'hyperChargePaymentStatus' => _link.hyperChargePaymentStatus(),
+      'sendHyperChargerDueStatus' => _link.sendHyperChargerDueStatus(args! as int),
       _ => throw MissingPluginException('no vehicle link method $method'),
     };
   }
@@ -562,6 +563,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'mediaKey',
     'btSnapshot',
     'reattachCallback',
+    'acknowledgePopup',
+    'hyperChargePaymentStatus',
+    'sendHyperChargerDueStatus',
   };
 
   final Stream<dynamic> _events;
@@ -1143,6 +1147,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _part(1);
     // From here on everything reads what 4.6.14 sends.
     final p = profile;
+    final charger = delta['INT_BOOST_HYPER_CHARGE_STATUS'];
+    if (charger is int) _chargerPayment(charger, p);
     final before = p is MoveOs5Profile ? Map<Object?, Object?>.of(delta) : null;
     p.normalise(delta);
     if (before != null) _logRewrites(p, before, delta);
@@ -1585,7 +1591,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Stock re-arms the limit each time a hyper or
     // boost charger starts.
     if (next.hyperCharging && !state.hyperCharging) {
-      _sendChargeLimitAtHyperStart(next);
+      next = _sendChargeLimitAtHyperStart(next);
+    } else if (!next.hyperCharging) {
+      _hcLimit = noLimit;
+    } else if (next.batterySoc != state.batterySoc) {
+      _chargeLimitReached(next);
     }
     // Mirror HHMIS's brightness echo into the slider. Direct ref.read on
     // the brightness notifier here (not ref.listen in the brightness
@@ -1831,14 +1841,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// HHMIS's `showNotificationPopup` ids (stock `Constants.NotificationPopupId`)
   /// and what the stock popups they drive tell the rider. HHMIS plays the
   /// chime itself; without the text the rider hears a warning and sees
-  /// nothing (seen on a ride attempt with the charger plugged in).
+  /// nothing (seen on a ride attempt with the charger plugged in). Only
+  /// the ids some HHMIS sends: 4.6.14 {2, 3, 5, 6}, 5.0.x {5, 6}, 7.1.30
+  /// {3, 5, 6}.
   static const notificationPopups = {
     2: 'Start the motor to use reverse',
     3: 'Start the motor to change mode',
-    4: 'Hold the brake to start',
     5: 'Stop the scooter to switch off',
     6: 'Unplug the charger to ride',
-    7: 'Close the side stand to ride',
   };
 
   /// `INT_VEHICLE_COMMAND` one-shots that are a toast. Derate, fault and
@@ -2092,13 +2102,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   /// Stock `BatteryInfoManager.setHyperChargeStatus`: 0, then 150 ms later
-  /// the limit, or 100 once the pack is already past it. Stock's 70 %
-  /// default for a rider who never set one is not copied; ours stays "none".
-  void _sendChargeLimitAtHyperStart(VehicleData v) {
-    final limit = v.chargeLimit > v.batterySoc ? v.chargeLimit : 100;
+  /// the limit. A rider who never set one, or whose limit the pack is
+  /// already past, gets stock's default for the session: 70 below 70 %,
+  /// else 100.
+  VehicleData _sendChargeLimitAtHyperStart(VehicleData v) {
+    final rider = _riderLimit;
+    final limit = rider == -1 || rider <= v.batterySoc
+        ? (v.batterySoc < defaultLimitBelow ? defaultLimitBelow : 100)
+        : rider;
+    _riderLimit = limit;
+    _hcLimit = limit;
     logEvent('hhmis', 'charge_limit_armed', {
       'limit': limit,
       'soc': v.batterySoc,
+      'rider': rider,
     });
     _int(HhmisCmd.chargeLimit, 0);
     _chargeLimitTimer?.cancel();
@@ -2106,9 +2123,130 @@ class AidlVehicleNotifier extends VehicleNotifier {
       chargeLimitDelay,
       () => _int(HhmisCmd.chargeLimit, limit),
     );
+    return v.copyWith(chargeLimit: limit);
+  }
+
+  static const defaultLimitBelow = 70;
+
+  @override
+  void stopCharging() {
+    final sends = state.hyperCharging && capabilities.sends(HhmisCmd.stopCharge);
+    logEvent('hhmis', 'stop_charge', {'sent': sends, 'soc': state.batterySoc});
+    if (!sends) return;
+    _hcLimit = noLimit;
+    _void(HhmisCmd.stopCharge, onSent: 'Stopping the charge');
+  }
+
+  /// Stock `onAccessRevokeStatus`: the profile service's time fence for the
+  /// rider ended (revoke) or was changed or deleted (restore); the vehicle
+  /// decides what a revoked rider may still do.
+  void _driverAccess(bool revoke) {
+    final cmd = revoke ? HhmisCmd.driverAccessRevoked : HhmisCmd.driverAccessRestored;
+    final sends = capabilities.sends(cmd);
+    logEvent('hhmis', 'driver_access', {'revoke': revoke, 'sent': sends});
+    if (sends) _void(cmd);
+  }
+
+  /// The rider's own limit (-1: never set); stock's default takes its place
+  /// for the rest of the boot once used, as `userSetSocLimit` does.
+  late int _riderLimit = PrefsService.getInt(PrefsKeys.chargeLimit, -1);
+
+  /// Stock `hcSocLimitSet`: where this session stops; [noLimit] once
+  /// reached, or with no hyper or boost charger.
+  static const noLimit = 101;
+  int _hcLimit = noLimit;
+
+  /// Stock `onBatterySocChanged`: at the limit on a charger that is not the
+  /// rider's own (`always_allow_PrivateBC`), "limit reached" and stop
+  /// charge; on their own charger the limit becomes 100.
+  void _chargeLimitReached(VehicleData v) {
+    if (!v.hyperCharging || v.batterySoc != _hcLimit) return;
+    logEvent('hhmis', 'charge_limit_reached', {'limit': _hcLimit, 'private': _privateCharger});
+    if (_privateCharger) {
+      _hcLimit = 100;
+      return;
+    }
+    _hcLimit = noLimit;
+    toast('Charge limit reached', ToastType.info);
+    _void(HhmisCmd.stopCharge);
   }
 
   static const chargeLimitDelay = Duration(milliseconds: 150);
+
+  /// What the profile service may answer about paying at this charger, and
+  /// whether the stock dashboard then tells the vehicle the dues are paid
+  /// (`startHcCharging` / always allow). The others block the session on
+  /// stock, which also sends DUES_PENDING; OpenDash never does: that stops
+  /// the charge.
+  static const chargerPaymentAnswers = {
+    'always_allow': true,
+    'always_allow_PrivateBC': true,
+    'true2_showFTUX': true,
+    'true2_hideFTUX': true,
+    'offline_true': true,
+    'offline_false': false,
+  };
+
+  /// `ChargingDueStatus.DUES_PAID` / `SNA`, as HPMS passes them to the
+  /// vehicle (CAN 0x439).
+  static const duesPaid = 2, duesNothing = 0;
+
+  int _chargerPrev = -1;
+  int _chargerZeros = 0;
+  int _chargerSession = 0;
+  int? _duesSent;
+  bool _privateCharger = false;
+
+  /// Stock `setHyperChargeStatus` / `setChargingStatus`: a new paid-charger
+  /// state asks the profile service, which asks Ola; an allowed session is
+  /// told DUES_PAID. Leaving it clears the status (SNA). Zeros count only
+  /// from the fourth in a row, as on stock, so a blip does not ask again.
+  /// Unproven: whether a charger or the VCU waits for it is not in any
+  /// head-unit code (`hpms.*` in the log says what happened).
+  void _chargerPayment(int status, StockProfile p) {
+    if (status != _chargerPrev) {
+      if (p.paidChargerStates.contains(status)) {
+        _askChargerPayment(status);
+      } else {
+        _chargerSession++;
+        _privateCharger = false;
+        if (_duesSent == duesPaid) _sendDues(duesNothing);
+      }
+    }
+    if (status == 0 && _chargerZeros < 3) {
+      _chargerZeros++;
+    } else {
+      _chargerZeros = 0;
+      _chargerPrev = status;
+    }
+  }
+
+  Future<void> _askChargerPayment(int status) async {
+    final session = ++_chargerSession;
+    logEvent('hpms', 'payment_ask', {'charger': status});
+    Object? answer;
+    try {
+      answer = await _rawInvoke('hyperChargePaymentStatus', null);
+    } catch (_) {}
+    final allowed = chargerPaymentAnswers[answer];
+    final current = session == _chargerSession;
+    if (current) _privateCharger = answer == 'always_allow_PrivateBC';
+    logEvent('hpms', 'payment_answer', {
+      'answer': answer == null || allowed != null ? answer : 'other',
+      'paid': allowed == true,
+      'current': current,
+    });
+    if (allowed == true && current) _sendDues(duesPaid);
+  }
+
+  Future<void> _sendDues(int status) async {
+    _duesSent = status;
+    Object? ok;
+    try {
+      ok = await _rawInvoke('sendHyperChargerDueStatus', status);
+    } catch (_) {}
+    logEvent('hpms', 'due_status', {'status': status, 'ok': ok == true});
+  }
 
   void _notificationPopup(Map<Object?, Object?> popup) {
     final id = popup['id'];
@@ -2118,9 +2256,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final text = notificationPopups[id];
     final hint = switch (id) {
       3 => showModeHint,
-      4 => showBrakeHint,
       6 => showUnplugHint,
-      7 => showStandHint,
       _ => null,
     };
     logEvent('hhmis', 'notification_popup', {
@@ -2241,6 +2377,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _inbound.reset();
       _inboundFromBatch = _batchCounter;
     }
+    final revoke = delta['_accessRevoke'];
+    if (revoke is bool) _driverAccess(revoke);
+    final calibrated = delta['BOOL_USER_CALIBRATION_STATUS'];
+    if (calibrated is bool) _calibrationAnswer(calibrated);
     if (delta['_vdpMissing'] == true) {
       logEvent('hhmis', 'unbind', {
         'reason': 'vdp_missing',
@@ -2451,9 +2591,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
           );
     }
     // The cloud battery-health popup. Stock HHMIC's handler for this
-    // callback is empty and sends no acknowledgement (it acknowledges only
-    // its own, file-driven SOH popup once that is on screen), so neither do
-    // we: nothing is shown, and HHMIS keeps its copy.
+    // callback is empty; it acknowledges once its own battery-health popup
+    // is on screen, as [acknowledgeHealthPopup] does for ours.
     final popup = delta['_popupCommand'];
     if (popup is Map) {
       final content = popup['content'];
@@ -4286,6 +4425,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
   @override
   void acceptHillHoldTerms() => _void(HhmisCmd.hillHoldConditionAccepted);
 
+  /// When the rider last asked for a calibration: its answer
+  /// (`BOOL_USER_CALIBRATION_STATUS`, which stock only logs) is told only
+  /// within [calibrationAnswerWindow] of that.
+  int? _calibrationAskedMicros;
+  static const calibrationAnswerWindow = Duration(seconds: 30);
+
+  @override
+  void calibrateHillHold() {
+    final sends = capabilities.sends(HhmisCmd.hillHoldCalibration);
+    logEvent('hhmis', 'hill_hold_calibration', {'asked': true, 'sent': sends});
+    if (!sends) return;
+    _calibrationAskedMicros = AnalyticsLogger.instance.monoMicros;
+    _void(HhmisCmd.hillHoldCalibration);
+  }
+
+  void _calibrationAnswer(bool ok) {
+    final asked = _calibrationAskedMicros;
+    final mine = asked != null &&
+        AnalyticsLogger.instance.monoMicros - asked <= calibrationAnswerWindow.inMicroseconds;
+    logEvent('hhmis', 'hill_hold_calibration', {'ok': ok, 'asked_by_rider': mine});
+    if (!mine) return;
+    _calibrationAskedMicros = null;
+    toast(
+      ok ? 'Hill hold calibrated' : 'Calibration failed. Park on level ground and try again',
+      ok ? ToastType.success : ToastType.warning,
+    );
+  }
+
   @override
   void sendAlarmSound(int index) => _int(HhmisCmd.alarmSoundAlert, index);
 
@@ -4504,14 +4671,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// The limit is stock's hypercharge
   /// limit. It is kept across restarts and sent only while a hyper or boost
   /// charger is connected; [_sendChargeLimitAtHyperStart] sends it when one
-  /// starts. VOID_STOP_CHARGE (25) at the limit is not sent: whether the
-  /// VCU stops by itself is unanswered.
+  /// starts, and [_chargeLimitReached] stops the charge there, as stock.
   @override
   void setChargeLimit(int percent) {
     final limit = percent.clamp(50, 100);
+    _riderLimit = limit;
     state = state.copyWith(chargeLimit: limit);
     PrefsService.setInt(PrefsKeys.chargeLimit, limit);
-    if (state.hyperCharging) _int(HhmisCmd.chargeLimit, limit);
+    if (state.hyperCharging) {
+      _hcLimit = limit;
+      _int(HhmisCmd.chargeLimit, limit);
+    }
   }
 
   @override
@@ -4546,6 +4716,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
+
+  @override
+  void acknowledgeHealthPopup() {
+    _send('acknowledgePopup', null).then((r) => logEvent('hhmis', 'popup_ack', {'ok': r.ok}));
+  }
 
   @override
   void setSoundMood(int mood) => _int(HhmisCmd.modeUpdate, mood);

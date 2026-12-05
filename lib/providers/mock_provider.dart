@@ -205,6 +205,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         lockState: 4,
         odometer: 12408,
         tripMeter: 128.4,
+        inclinationDegrees: 0,
         time: _now(),
         lowBeam: false,
         rejectCallAllowed: false,
@@ -1278,6 +1279,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// them.
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
+
+  /// The battery-health card is on screen: stock acknowledges HHMIS's saved
+  /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
+  void acknowledgeHealthPopup() {}
   void setSoundMood(int mood) {}
 
   /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
@@ -1289,6 +1294,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The rest of the riding settings that reach the vehicle; all ClientCmds
   /// on the bridge, nothing to do in the mock.
   void acceptHillHoldTerms() {}
+
+  /// Stock `ACTION_SCOOTER_CALIBRATION` step 4: HILL_HOLD_CALIBRATION_REQ.
+  void calibrateHillHold() {}
+
+  /// Stock `ACTION_STOP_CHARGING_PRESSED` on the hypercharging screen.
+  void stopCharging() {}
   void sendAlarmSound(int index) {}
   void stopAlarmSound() {}
   void sendSafetySensitivity(int level) {}

@@ -54,6 +54,9 @@ class _Harness {
                 projectLoaded++;
               } else if (args is Map && method == 'sendBoolCmd' && args['cmd'] == HhmisCmd.touchStatus) {
                 touches.add(args['value'] as bool);
+              } else if (method == 'hyperChargePaymentStatus' || method == 'sendHyperChargerDueStatus') {
+                // hypercharger_dues_test.dart
+                return null;
               } else {
                 calls.add('$method $args');
               }
@@ -382,7 +385,7 @@ void main() {
     });
 
     // A refused start reaches us as a vehicle command (59 / 62), as a TX 14
-    // popup (3 / 4 / 6 / 7), or as both: one banner, never a toast as well.
+    // popup (3 / 6), or as both: one banner, never a toast as well.
     test('a ride refusal is one surface: its banner, no toast and no notice', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
@@ -392,11 +395,9 @@ void main() {
           ({'INT_VEHICLE_COMMAND': 59}, AlertKind.standToRide),
           ({'INT_VEHICLE_COMMAND': 62}, AlertKind.brakeToStart),
           ({'_notificationPopup': {'id': 3, 'type': 0, 'status': true}}, AlertKind.driveModeInPark),
-          ({'_notificationPopup': {'id': 4, 'type': 0, 'status': true}}, AlertKind.brakeToStart),
           ({'_notificationPopup': {'id': 6, 'type': 0, 'status': true}}, AlertKind.unplugChargerToRide),
-          ({'_notificationPopup': {'id': 7, 'type': 0, 'status': true}}, AlertKind.standToRide),
           // Both callbacks for the one refusal.
-          ({'INT_VEHICLE_COMMAND': 59, '_notificationPopup': {'id': 7, 'type': 0, 'status': true}}, AlertKind.standToRide),
+          ({'INT_VEHICLE_COMMAND': 130, '_notificationPopup': {'id': 6, 'type': 0, 'status': true}}, AlertKind.unplugChargerToRide),
         ];
         for (final (batch, kind) in refusals) {
           h.notifier.onEvent(batch);
@@ -1653,7 +1654,7 @@ void main() {
       });
     });
 
-    test('a limit the pack is already past is sent as 100; stop-charge (25) is never sent', () {
+    test('a limit the pack is already past falls back to stock\'s default: 100 from 70 %', () {
       fakeAsync((async) {
         final h = _Harness();
         h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 85});
@@ -1662,9 +1663,56 @@ void main() {
         expect(h.state.isBoostCharger, isTrue);
         async.elapse(const Duration(seconds: 1));
         expect(h.calls, ['sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 0}', 'sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 100}']);
-        h.notifier.onEvent({'INT_BATTERY_SOC': 100});
+        h.dispose();
+      });
+    });
+
+    test('a rider who never set one gets stock\'s 70 below 70 %, and only for this session', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 40});
+        h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
         async.elapse(const Duration(seconds: 1));
-        expect(h.calls.where((c) => c.contains('cmd: 25')), isEmpty);
+        expect(h.calls.last, 'sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 70}');
+        expect(h.state.chargeLimit, 70);
+        expect(PrefsService.getInt(PrefsKeys.chargeLimit, -1), -1, reason: 'the default is not the rider\'s choice');
+        h.dispose();
+      });
+    });
+
+    test('"Stop charging" sends stock\'s VOID_STOP_CHARGE, only on a hyper or boost charger', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 40});
+      h.notifier.stopCharging();
+      await pumpEventQueue();
+      expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), isEmpty);
+      h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
+      h.notifier.stopCharging();
+      await pumpEventQueue();
+      expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+      h.dispose();
+    });
+
+    test('at the limit on a public charger: told, and the charge is stopped, once', () {
+      fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 68});
+        h.notifier.setChargeLimit(70);
+        h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
+        async.elapse(const Duration(seconds: 1));
+        h.notifier.onEvent({'INT_BATTERY_SOC': 69});
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), isEmpty);
+        h.notifier.onEvent({'INT_BATTERY_SOC': 70});
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+        expect(h.container.read(toastProvider)?.message, 'Charge limit reached');
+        h.notifier.onEvent({'INT_BATTERY_SOC': 71});
+        h.notifier.onEvent({'INT_BATTERY_SOC': 70});
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'charge_limit_reached'), hasLength(1));
         h.dispose();
       });
     });
@@ -1726,15 +1774,17 @@ void main() {
       h.dispose();
     });
 
-    test('a cleared state popup, the side-stand id and unknown ids show nothing', () {
+    test('a cleared state popup, the side-stand id and ids no HHMIS sends show nothing', () {
       AnalyticsLogger.instance.resetForTest();
       final h = _Harness();
       h.container.listen(toastProvider, (_, _) {});
-      h.notifier.onEvent({'_notificationPopup': {'id': 4, 'type': 1, 'status': false}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 6, 'type': 1, 'status': false}});
       h.notifier.onEvent({'_notificationPopup': {'id': 1, 'type': 0, 'status': true}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 4, 'type': 0, 'status': true}});
+      h.notifier.onEvent({'_notificationPopup': {'id': 7, 'type': 0, 'status': true}});
       h.notifier.onEvent({'_notificationPopup': {'id': 99, 'type': 0, 'status': true}});
       expect(h.container.read(toastProvider), isNull);
-      expect(AnalyticsLogger.instance.recent('hhmis', 'notification_popup'), hasLength(3));
+      expect(AnalyticsLogger.instance.recent('hhmis', 'notification_popup'), hasLength(5));
       h.dispose();
     });
   });

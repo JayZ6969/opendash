@@ -27,6 +27,12 @@ class StockProfile {
   /// For the log.
   String get name => 'moveOs4';
 
+  /// The `INT_BOOST_HYPER_CHARGE_STATUS` values, as this software sends
+  /// them, at which its dashboard asks the profile service whether the
+  /// session may be paid for: boost and hyper (4.6.14
+  /// `BatteryInfoManager.setHyperChargeStatus`).
+  Set<int> get paidChargerStates => const {1, 2};
+
   /// Rewrites one batch of events from the stock service, in place, into
   /// what 4.6.14 sends.
   void normalise(Map<Object?, Object?> delta) {}
@@ -135,6 +141,11 @@ class MoveOs5Profile extends StockProfile {
   @override
   String get name => 'moveOs5';
 
+  /// The ordinary charger too (5.0.2 `ChargingPaymentInfoManager.
+  /// setChargingStatus`, 7.1.30 `BatteryInfoManager`).
+  @override
+  Set<int> get paidChargerStates => const {1, 2, slowChargerOn};
+
   @override
   void normalise(Map<Object?, Object?> delta) {
     // Whole rpm, where 4.6.14 `VehicleManager.setMotorRpm` sends hundreds
@@ -163,6 +174,12 @@ class MoveOs5Profile extends StockProfile {
       delta['STR_VEHICLE_DRIVE_MODE'] = customRideModeName;
     }
 
+    // 5.0.2 and 5.0.4 `TechPackInfoManager` hold regen available (1)
+    // whatever the service reports; 4.6.14 and 7.1.30 obey it.
+    if (!obeysTechPackRegen && delta.containsKey('INT_TECH_PACH_REGEN')) {
+      delta['INT_TECH_PACH_REGEN'] = 1;
+    }
+
     // The service sets the power-boost light only from the VCU's drive
     // mode and leaves it at a stop; the 5.0.2 dashboard clears it at speed
     // 0 and on PARK.
@@ -170,6 +187,8 @@ class MoveOs5Profile extends StockProfile {
       delta['BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS'] = false;
     }
   }
+
+  bool get obeysTechPackRegen => false;
 
   /// `handleAccidentScreen` only; 4.6.14 also shows a 3 s line for 152.
   @override
@@ -221,11 +240,17 @@ class Service7Profile extends MoveOs5Profile {
   String? get brakeByWireCommand => 'REGEN_BBW_UPDATE';
 
   @override
+  bool get obeysTechPackRegen => true;
+
+  @override
   void normalise(Map<Object?, Object?> delta) {
     super.normalise(delta);
     // 4.6.14 and 5.0.2 `SettingsServerConnection.setChimeVolume` /
     // `setMotorVolume` halve the 0-14 they are sent and echo 0-7; 7.1.30
-    // keeps it whole (chime 14 becomes 15) and echoes that.
+    // keeps it whole (chime 14 becomes 15) and echoes that. What goes out
+    // stays 0-14: the 7.1.30 dashboard sends its slider's 0-14 as 5.0.2's
+    // does (`SettingsInfoManager` cases 2, 10, 16), and the service's
+    // 14 -> 15 is there for it.
     for (final key in const ['_chimeVolume', '_motorVolume']) {
       final level = delta[key];
       if (level is int) delta[key] = (level / 2).round().clamp(0, 7);

@@ -4,31 +4,43 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
 import `in`.abhijithvijayan.opendash.Analytics
 
-/// `IProfileManagerService.updateInt` on HPMS
-/// (`com.olaelectric.profilemanagerservice`), for the two profile values
-/// behind "phone calls on the dashboard", each named by its
-/// `ProfileManagerCmd` constant. The transaction code and the constant's
-/// ordinal are those of the HPMS installed on this scooter, read before
-/// each write ([StockCallsReader]), or [HpmsCalls.BUILTIN] when that
-/// cannot be read; `bt.stock_calls` says which. Stock HHMIC writes them the same
-/// way (`TelephonyInfoManager.setPhoneCallAllowed` /
+/// HPMS (`com.olaelectric.profilemanagerservice`), `IProfileManagerService`.
+///
+/// `updateInt`, for the profile values behind "phone calls on the
+/// dashboard" and the custom ride mode's switches, each named by its
+/// `ProfileManagerCmd` constant. Stock HHMIC writes them the same way
+/// (`TelephonyInfoManager.setPhoneCallAllowed` /
 /// `setPhoneCallConsentAccepted`); HHMIS has no ClientCmd for them and only
 /// replays them at unlock (`INT_PERSISTED_SYNC_CONTACT` / `_CONSENT`).
 ///
-/// The service is exported with no permission and `ProfileController.
-/// updateInt` checks no caller. Bound for the one call and released, so
-/// HPMS sees a client only while a value is being written.
+/// The hypercharger pair the stock dashboard calls at every boost or hyper
+/// charger session: `getHyperChargePaymentStatus` (HPMS asks Ola, answers
+/// later on an `IGenericNetworkCallResponse`) and
+/// `sendHyperChargerDueStatus`, which HPMS hands to the vehicle parser as
+/// CAN 0x439.
+///
+/// Transaction codes and ordinals are those of the HPMS installed on this
+/// scooter, read before each call ([StockCallsReader]), or
+/// [HpmsCalls.BUILTIN] when that cannot be read; `bt.stock_calls` says
+/// which. The service is exported with no permission and checks no caller.
+/// Bound for the one call and released, so HPMS sees a client only while
+/// it is being asked something.
 class ProfileManagerClient(private val context: Context) {
     companion object {
         val COMPONENT = ComponentName(HpmsCalls.PACKAGE, "${HpmsCalls.PACKAGE}.services.ProfileManagerService")
         private const val DESCRIPTOR = "com.olaelectric.pmservice.IProfileManagerService"
+        private const val RESPONSE_DESCRIPTOR = "com.olaelectric.pmservice.IGenericNetworkCallResponse"
         private const val TIMEOUT_MS = 5000L
+
+        /// HPMS answers the payment question after a call to Ola's servers.
+        private const val PAYMENT_TIMEOUT_MS = 30_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -39,19 +51,100 @@ class ProfileManagerClient(private val context: Context) {
             done("not allowed")
             return
         }
-        withService({ write(it, cmd, value) }) { _, error -> done(error) }
+        call(TIMEOUT_MS, done) { service, finish ->
+            val calls = calls()
+            val (code, ordinal) = HpmsCalls.updateInt(calls, cmd)
+            transact(service, code) {
+                writeInt(1)
+                writeInt(ordinal)
+                writeInt(value)
+            }
+            finish(null)
+        }
+    }
+
+    /// Main thread. [status] is [HpmsCalls.DUES_PAID] or [HpmsCalls.DUES_SNA].
+    fun sendDueStatus(status: Int, done: (String?) -> Unit) {
+        if (status != HpmsCalls.DUES_PAID && status != HpmsCalls.DUES_SNA) {
+            done("not allowed")
+            return
+        }
+        call(TIMEOUT_MS, done) { service, finish ->
+            transact(service, HpmsCalls.dueStatus(calls(), status)) { writeInt(status) }
+            finish(null)
+        }
+    }
+
+    /// Main thread. [done] gets HPMS's answer (`always_allow`,
+    /// `true2_showFTUX`, `offline_false`, ...), or null and what went wrong.
+    fun paymentStatus(done: (String?, String?) -> Unit) {
+        var answer: String? = null
+        call(PAYMENT_TIMEOUT_MS, { error -> done(if (error == null) answer else null, error) }) { service, finish ->
+            val calls = calls()
+            val (success, failure) = HpmsCalls.responseCodes(calls)
+            val response = object : Binder() {
+                init {
+                    attachInterface(null, RESPONSE_DESCRIPTOR)
+                }
+
+                override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+                    if (code != success && code != failure) return super.onTransact(code, data, reply, flags)
+                    data.enforceInterface(RESPONSE_DESCRIPTOR)
+                    val text = data.readString()
+                    reply?.writeNoException()
+                    // The failure text is HPMS's own message: never logged.
+                    if (code == success) answer = text
+                    finish(if (code == success) null else "failure")
+                    return true
+                }
+            }
+            transact(service, HpmsCalls.paymentStatus(calls)) { writeStrongBinder(response) }
+        }
     }
 
     /// Main thread. The unlocking rider's profile type (stock compares it
     /// with "OWNER" at every unlock, `ProfileManagerServiceSingle.
     /// onScooterUnlocked`), from `getProfileData`. Only that one string
     /// leaves this class; nothing else of the profile is read on.
-    fun profileType(done: (String?, String?) -> Unit) = withService(::readProfileType, done)
+    fun profileType(done: (String?, String?) -> Unit) {
+        var type: String? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) type else null, error) }) { service, finish ->
+            val code = calls().need(HpmsCalls.SERVICE, HpmsCalls.GET_PROFILE_DATA)
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(DESCRIPTOR)
+                service.transact(code, data, reply, 0)
+                reply.readException()
+                type = HpmsCalls.profileTypeOf(reply)
+            } finally {
+                reply.recycle()
+                data.recycle()
+            }
+            finish(null)
+        }
+    }
 
-    private fun <T> withService(work: (IBinder) -> T, done: (T?, String?) -> Unit) {
+    private fun calls(): StockCalls {
+        val calls = HpmsCalls.resolve(StockCallsReader.hpms(context))
+        Analytics.log(
+            "bt", "stock_calls",
+            mapOf("service" to "hpms", "source" to calls.source, "differs" to calls.differences(HpmsCalls.BUILTIN)),
+        )
+        return calls
+    }
+
+    /// Binds HPMS, runs [work] on a thread of its own (the calls block, and
+    /// reading the service's classes is disk work), and releases it once
+    /// [work] calls its `finish`, from any thread, or after [timeoutMs].
+    private fun call(
+        timeoutMs: Long,
+        done: (String?) -> Unit,
+        work: (IBinder, finish: (String?) -> Unit) -> Unit,
+    ) {
         var finished = false
         lateinit var connection: ServiceConnection
-        fun finish(value: T?, error: String?) {
+        fun finish(error: String?) {
             if (finished) return
             finished = true
             main.removeCallbacksAndMessages(connection)
@@ -59,23 +152,23 @@ class ProfileManagerClient(private val context: Context) {
                 context.unbindService(connection)
             } catch (_: IllegalArgumentException) {
             }
-            done(value, error)
+            done(error)
         }
+        val finishAnyThread: (String?) -> Unit = { error -> main.post { finish(error) } }
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) {
                 Thread {
-                    val (value, error) = try {
-                        work(service) to null
+                    try {
+                        work(service, finishAnyThread)
                     } catch (e: Exception) {
-                        null to e.toString()
+                        finishAnyThread(e.toString())
                     }
-                    main.post { finish(value, error) }
                 }.start()
             }
 
-            override fun onServiceDisconnected(name: ComponentName) = finish(null, "disconnected")
+            override fun onServiceDisconnected(name: ComponentName) = finish("disconnected")
 
-            override fun onNullBinding(name: ComponentName) = finish(null, "null binding")
+            override fun onNullBinding(name: ComponentName) = finish("null binding")
         }
         val ok = try {
             context.bindService(Intent().setComponent(COMPONENT), connection, Context.BIND_AUTO_CREATE)
@@ -83,43 +176,18 @@ class ProfileManagerClient(private val context: Context) {
             false
         }
         if (!ok) {
-            finish(null, "bind refused")
+            finish("bind refused")
             return
         }
-        main.postAtTime({ finish(null, "timeout") }, connection, android.os.SystemClock.uptimeMillis() + TIMEOUT_MS)
+        main.postAtTime({ finish("timeout") }, connection, android.os.SystemClock.uptimeMillis() + timeoutMs)
     }
 
-    private fun readProfileType(service: IBinder): String? {
-        val code = HpmsCalls.resolve(StockCallsReader.hpms(context)).need(HpmsCalls.SERVICE, HpmsCalls.GET_PROFILE_DATA)
+    private inline fun transact(service: IBinder, code: Int, write: Parcel.() -> Unit) {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken(DESCRIPTOR)
-            service.transact(code, data, reply, 0)
-            reply.readException()
-            return HpmsCalls.profileTypeOf(reply)
-        } finally {
-            reply.recycle()
-            data.recycle()
-        }
-    }
-
-    /// The enum parcels as a presence int and its ordinal, then the value.
-    /// A value this HPMS has no constant for is not written.
-    private fun write(service: IBinder, cmd: String, value: Int) {
-        val calls = HpmsCalls.resolve(StockCallsReader.hpms(context))
-        Analytics.log(
-            "bt", "stock_calls",
-            mapOf("service" to "hpms", "source" to calls.source, "differs" to calls.differences(HpmsCalls.BUILTIN)),
-        )
-        val (code, ordinal) = HpmsCalls.updateInt(calls, cmd)
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        try {
-            data.writeInterfaceToken(DESCRIPTOR)
-            data.writeInt(1)
-            data.writeInt(ordinal)
-            data.writeInt(value)
+            data.write()
             service.transact(code, data, reply, 0)
             reply.readException()
         } finally {
