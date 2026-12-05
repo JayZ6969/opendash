@@ -3610,8 +3610,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _bool(String cmd, bool value) =>
       _cmd('sendBoolCmd', {'cmd': cmd, 'value': value});
 
-  /// The phone app's lock over the bus first (`CanLink.lockLikeApp`), as
-  /// S1Mods does: CTA_LOCK (`INT_ESCL_LOCK_CMD`=0, 0x6BC 0x16) is what the
+  /// The phone app's lock over the bus first (`CanLink.lockLikeApp`):
+  /// CTA_LOCK (`INT_ESCL_LOCK_CMD`=0, 0x6BC 0x16) is what the
   /// stock head unit sends, but only as the reply to the VCU's lock popup,
   /// and outside one the VCU may ignore it. CTA_LOCK only when the frame
   /// could not be written. Either way the lock stays pending

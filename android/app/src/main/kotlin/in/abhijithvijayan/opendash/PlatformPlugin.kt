@@ -43,7 +43,7 @@ class PlatformPlugin private constructor(
             "ro.build.date.utc", "ro.vendor.build.date.utc", "ro.vendor.build.version.incremental",
             "ro.sf.lcd_density", "gsm.version.baseband",
         )
-        /// Switched to `serv` by some mods (S1 Mods): Diagnostics says so.
+        /// Switched to `serv` by some mods: Diagnostics says so.
         /// Read, never written.
         private const val SCOOTER_MODE = "persist.ola.security.scootermode"
         private const val ICON_PX = 96
