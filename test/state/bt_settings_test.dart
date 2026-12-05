@@ -508,6 +508,23 @@ void main() {
       expect(log('bt', 'reconnect').single, isEmpty, reason: 'no address in the log');
     });
 
+    test('locked, with no word yet on the Bluetooth lock, the link is left as it is', () async {
+      await prefs({PrefsKeys.btOn: false});
+      c = ProviderContainer(overrides: [
+        platformServiceProvider.overrideWithValue(MockPlatformService()),
+        btBridgeProvider.overrideWithValue(bridge),
+        btSettingsProvider.overrideWith(HsssBtSettingsNotifier.new),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(btSettingsProvider, (_, _) {});
+      v().setLocked(true);
+      bridge.emit(adapter());
+      bridge.emit({'hsss': true});
+      await pumpEventQueue();
+      expect(log('bt', 'restore'), isEmpty);
+      expect(bridge.writes.where((w) => w.method == HsssBluetooth.setScanMode), isEmpty);
+    });
+
     test('with the rider\'s switch off the lock changes nothing', () async {
       await prefs({PrefsKeys.btOn: false});
       await start();

@@ -648,6 +648,9 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   void _restore() {
     final lock = ref.read(vehicleProvider).btLock;
     _lockApplied = lock;
+    // Locked, with no word yet on the Bluetooth lock: left as it is, for
+    // the lock's own word to settle.
+    if (lock == null && ref.read(vehicleProvider).locked) return;
     final want = _riderOn && lock != true;
     if (want == state.on) return;
     logEvent('bt', 'restore', {'on': want, 'rider_on': _riderOn, 'bt_lock': lock});
