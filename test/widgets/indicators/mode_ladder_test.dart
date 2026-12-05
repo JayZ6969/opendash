@@ -6,6 +6,9 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/widgets/indicators/mode_ladder.dart';
+import 'package:opendash/state/scooter_capabilities.dart';
+
+import '../../helpers/stock.dart';
 
 void main() {
   late ProviderContainer container;
@@ -17,8 +20,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> pumpReady(WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  Future<void> pumpReady(WidgetTester tester, {ScooterCapabilities? caps}) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [if (caps != null) scooterCapabilitiesProvider.overrideWithValue(caps)],
+      child: const OpenDashApp(),
+    ));
     await tester.pump();
     container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 2));
@@ -34,6 +40,12 @@ void main() {
   double ladderOpacity(WidgetTester tester) => rowOpacity(tester, 'SPORT');
   double paintedOpacity(WidgetTester tester, String label) =>
       tester.widget<FadeTransition>(find.ancestor(of: row(label), matching: find.byType(FadeTransition)).first).opacity.value;
+
+  testWidgets('a Gen 3 model without HYPER gets no HYPER row', (tester) async {
+    await pumpReady(tester, caps: ScooterCapabilities(software: stockIdentity('gen3-moveos5-7.1.30'), vehicleType: 24));
+    expect(row('HYPER'), findsNothing);
+    expect(row('SPORT'), findsOneWidget);
+  });
 
   testWidgets('a tap at speed 0 selects the mode', (tester) async {
     await pumpReady(tester);

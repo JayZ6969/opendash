@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../state/theme_state.dart';
 import '../../state/toast_state.dart';
 import '../../theme/typography.dart';
@@ -24,12 +25,14 @@ class ModeLadder extends ConsumerWidget {
 
   final double rowHeight;
 
-  static const rows = [
-    DriveMode.hyper,
-    DriveMode.sport,
-    DriveMode.normal,
-    DriveMode.eco,
-  ];
+  /// HYPER is left out on a scooter without it ([ScooterCapabilities.hyper]),
+  /// unless the scooter says it is in it.
+  static List<DriveMode> rowsFor({required bool hyper, DriveMode? active}) => [
+        if (hyper || active == DriveMode.hyper) DriveMode.hyper,
+        DriveMode.sport,
+        DriveMode.normal,
+        DriveMode.eco,
+      ];
   static const readOnlyOpacity = 0.4;
   static const unavailableOpacity = 0.2;
   static const maxRowHeight = DashTouch.min;
@@ -47,6 +50,7 @@ class ModeLadder extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(vehicleProvider.select((v) => v.driveMode));
+    final rows = rowsFor(hyper: ref.watch(scooterCapabilitiesProvider.select((c) => c.hyper)), active: active);
     final modesAvailable = ref.watch(
       vehicleProvider.select((v) => v.modesAvailable),
     );

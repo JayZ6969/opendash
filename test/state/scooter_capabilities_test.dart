@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/scooter_model.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/widgets/indicators/mode_ladder.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/scooter_capabilities.dart';
@@ -51,5 +53,19 @@ void main() {
         expect(c.feature(f), offered, reason: '${f.name} on ${c.software!.name}');
       }
     }
+  });
+
+  test('HYPER only on the Gen 3 models 7.1.30 shows it for; the others leave it to the scene', () {
+    final gen3 = stockIdentity('gen3-moveos5-7.1.30');
+    for (final t in [3, 6, 25, 26, null]) {
+      expect(ScooterCapabilities(software: gen3, vehicleType: t).hyper, isTrue, reason: 'type $t');
+    }
+    for (final t in [1, 2, 5, 24]) {
+      expect(ScooterCapabilities(software: gen3, vehicleType: t).hyper, isFalse, reason: 'type $t');
+      expect(ScooterCapabilities(software: stockIdentity('gen1-moveos5-5.0.2'), vehicleType: t).hyper, isTrue);
+      expect(ScooterCapabilities(software: stockIdentity(), vehicleType: t).hyper, isTrue);
+    }
+    expect(ModeLadder.rowsFor(hyper: false), [DriveMode.sport, DriveMode.normal, DriveMode.eco]);
+    expect(ModeLadder.rowsFor(hyper: false, active: DriveMode.hyper).first, DriveMode.hyper, reason: 'the mode the scooter is in is always shown');
   });
 }
