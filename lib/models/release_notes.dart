@@ -87,6 +87,15 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.4': ReleaseNotes('0.6.0-beta.4', [
+    ReleaseNote('phone-setup', 'Setting up from the companion app no longer flashes the terms or a theme change.', kind: NoteKind.improved),
+    ReleaseNote('phone-update', 'An update sent from the companion app waits on a card until you install it at a stop.', kind: NoteKind.added),
+    ReleaseNote('helper-install-stuck', "Installing OpenDash Helper can't get stuck. Tap Install to bring Android's screen back.", kind: NoteKind.fixed),
+    ReleaseNote('lock-resend', 'A lock that failed or was cancelled is no longer sent again a few seconds later.', kind: NoteKind.fixed),
+    ReleaseNote('charging-modes', "Charging shows each mode on True Range. Tap the range for the scooter's own figure.", kind: NoteKind.improved),
+    ReleaseNote('island-fit', 'The island fits 800x480 screens and shows True Range in your units.', kind: NoteKind.fixed),
+    ReleaseNote('tidy-keys', 'One key per app, evenly spaced status icons, and charge history on one line.', kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.3': ReleaseNotes('0.6.0-beta.3', [
     ReleaseNote('island-position', 'Drag the island once to choose its position in Diagnostics and across apps.', kind: NoteKind.improved),
     ReleaseNote('island-idle-tab', 'Parked controls tuck into the same edge tab after five quiet seconds.', kind: NoteKind.improved),
