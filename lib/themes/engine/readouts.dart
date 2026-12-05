@@ -387,19 +387,27 @@ class TodayView {
 }
 
 /// What a full battery is worth in one mode. [mode] is null for the
-/// rider's own mode.
+/// rider's own mode. While the range shown is the learned one, [value] is
+/// the scooter's figure corrected by the same factor, so the screen does
+/// not say two things; during a peek ([RangeView.peek]) it is the
+/// scooter's own again.
 class ModeRange {
-  const ModeRange({required this.label, required this.mode, required this.value});
+  const ModeRange({required this.label, required this.mode, required this.value, this.approx = false});
   final String label;
   final DriveMode? mode;
   final String value;
 
+  /// A rough learned figure, rounded to 5: draw [value] dimmed, as
+  /// [RangeView.approx].
+  final bool approx;
+
   Color colorIn(DashPalette p) => mode == null ? p.custom : p.accentFor(mode!);
 
   @override
-  bool operator ==(Object other) => other is ModeRange && other.label == label && other.mode == mode && other.value == value;
+  bool operator ==(Object other) =>
+      other is ModeRange && other.label == label && other.mode == mode && other.value == value && other.approx == approx;
   @override
-  int get hashCode => Object.hash(label, mode, value);
+  int get hashCode => Object.hash(label, mode, value, approx);
 }
 
 enum ChargerKind { standard, boost, hyper }

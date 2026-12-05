@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/battery_health.dart';
 import '../providers/mock_provider.dart';
 import 'battery_health_state.dart';
+import 'format_settings.dart';
 import 'riding_settings.dart';
 import '../services/analytics_logger.dart';
 
@@ -64,6 +65,38 @@ RangeReadout rangeReadout({
     approx: conf < 70,
     stockKm: differs ? stock : null,
   );
+}
+
+/// The scooter's per-mode figures put on the scale of the range shown above
+/// them: True Range learns one km per % for all modes, so each mode's VCU
+/// figure is corrected by the same factor as the current mode's.
+class ModeRangeScale {
+  const ModeRangeScale(this.factor, {this.approx = false});
+  final double factor;
+
+  /// As [RangeReadout.approx]: shown to the nearest 5 and dimmed.
+  final bool approx;
+
+  /// [vcuKm] as the rider reads it, in km or miles; to the nearest 5 of
+  /// that unit while [approx].
+  int shown(int vcuKm, bool useMiles) {
+    final d = toDisplayDistance((vcuKm * factor).round(), useMiles);
+    return approx ? (d / 5).round() * 5 : d;
+  }
+
+  @override
+  bool operator ==(Object other) => other is ModeRangeScale && other.factor == factor && other.approx == approx;
+  @override
+  int get hashCode => Object.hash(factor, approx);
+}
+
+/// Null while the VCU's figures stand as they are: True Range off, too
+/// young, limp, unknown, no VCU figure to scale from, or the rider peeking
+/// at the scooter's own figures.
+ModeRangeScale? modeRangeScale(RangeReadout readout, {required int stockKm, required bool peeking}) {
+  final km = readout.km;
+  if (peeking || readout.kind != RangeKind.trueRange || km == null || stockKm <= 0) return null;
+  return ModeRangeScale(km / stockKm, approx: readout.approx);
 }
 
 final rangeReadoutProvider = Provider<RangeReadout>((ref) {

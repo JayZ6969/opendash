@@ -399,7 +399,7 @@ class _RangesPage extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      Text(r.value, style: ApexType.style(row - 6, p.bone)),
+                      Text(r.value, style: ApexType.style(row - 6, r.approx ? p.ash : p.bone)),
                       const SizedBox(width: 8),
                       SizedBox(width: 44, child: Text(c.distanceUnit, style: ApexType.style(20, p.ash, spacing: 1))),
                     ],

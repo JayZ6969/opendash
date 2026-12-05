@@ -17,6 +17,7 @@ import '../../widgets/gauges/battery_ring.dart';
 import '../settings/widgets.dart';
 import '../../theme/tokens.dart';
 import '../../services/trusted_clock.dart';
+import '../../state/range_readout.dart';
 import '../../state/active_theme.dart';
 import '../../themes/engine/core_kit.dart';
 import '../../themes/engine/theme_api.dart';
@@ -264,6 +265,7 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
                   color: r.colorIn(p),
                   km: r.value,
                   unit: unit,
+                  valueColor: r.approx ? p.ash : p.bone,
                 ),
                 const SizedBox(height: 22),
               ],
@@ -301,34 +303,53 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
 }
 
 /// The range now, as the dashboard shows it: the last one seen or a rough
-/// one dimmed, limp range in the critical colour.
-class _RangeStat extends StatelessWidget {
+/// one dimmed, limp range in the critical colour. A tap shows the
+/// scooter's own figure for a while, as on the dashboard.
+class _RangeStat extends ConsumerWidget {
   const _RangeStat({required this.range, required this.palette});
   final RangeView range;
   final DashPalette palette;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+    return GestureDetector(
+      key: const ValueKey('charge-range-peek'),
+      behavior: HitTestBehavior.opaque,
+      onTap: ref.read(rangePeekProvider.notifier).tap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.min),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              range.value == null ? '—' : '${range.value}',
-              key: const ValueKey('charge-range'),
-              style: DashText.value(36, color: levelColor(range.level, p, range.approx || range.seen ? p.ash : p.bone)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  range.value == null ? '—' : '${range.value}',
+                  key: const ValueKey('charge-range'),
+                  style: DashText.value(36, color: levelColor(range.level, p, range.approx || range.seen ? p.ash : p.bone)),
+                ),
+                const SizedBox(width: 6),
+                Text(range.unit.toLowerCase(), style: DashText.caption(20)),
+              ],
             ),
-            const SizedBox(width: 6),
-            Text(range.unit.toLowerCase(), style: DashText.caption(20)),
+            const SizedBox(height: 2),
+            Text(
+              range.limp
+                  ? 'limp range'
+                  : range.peek
+                  ? 'by scooter'
+                  : 'range',
+              key: ValueKey(range.peek ? 'charge-range-by-scooter' : 'charge-range-caption'),
+              style: DashText.caption(18, color: levelColor(range.level, p, p.ash)),
+            ),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(range.limp ? 'limp range' : 'range', style: DashText.caption(18, color: levelColor(range.level, p, p.ash))),
-      ],
+      ),
     );
   }
 }
@@ -607,11 +628,12 @@ class _ChargeHistory extends StatelessWidget {
 }
 
 class _ModeRange extends StatelessWidget {
-  const _ModeRange({super.key, required this.label, required this.color, required this.km, required this.unit});
+  const _ModeRange({super.key, required this.label, required this.color, required this.km, required this.unit, required this.valueColor});
   final String label;
   final Color color;
   final String km;
   final String unit;
+  final Color valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -624,7 +646,7 @@ class _ModeRange extends StatelessWidget {
         const SizedBox(width: 18),
         SizedBox(
           width: 72,
-          child: Text(km, style: DashText.value(36), textAlign: TextAlign.right),
+          child: Text(km, style: DashText.value(36, color: valueColor), textAlign: TextAlign.right),
         ),
         const SizedBox(width: 6),
         Text(unit, style: DashText.caption(18)),

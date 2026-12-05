@@ -3,6 +3,7 @@ import 'package:opendash/models/charge_session.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/charge_energy_state.dart';
+import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
@@ -77,6 +78,12 @@ void main() {
       final v = view(charging.copyWith(rangeEco: 151, rangeNormal: 120, rangeSport: 0, rangeHyper: 0));
       expect([for (final r in v.ranges) r.mode], [DriveMode.eco, DriveMode.normal]);
       expect(v.ranges.first.value, '151');
+    });
+
+    test('ranges by mode on the learned range\'s scale while it is shown', () {
+      final v = chargingViewFor(charging.copyWith(rangeEco: 150, rangeNormal: 133), const ChargeEnergyState(),
+          useMiles: false, useF: false, use24: true, now: now, scale: const ModeRangeScale(0.8, approx: true));
+      expect([for (final r in v.ranges) (r.value, r.approx)], [('120', true), ('105', true)]);
     });
   });
 
