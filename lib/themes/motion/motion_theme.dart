@@ -312,7 +312,7 @@ class _Battery extends StatelessWidget {
       value: b.soc?.toString() ?? '--',
       unit: '%',
       caption: b.charging ? 'CHARGING' : 'BATTERY',
-      color: levelColor(b.level, p, b.seen ? p.bone : p.ash),
+      color: levelColor(b.level, p, b.seen ? p.ash : p.bone),
       p: p,
       alignEnd: false,
     );
@@ -331,7 +331,7 @@ class _Range extends StatelessWidget {
       value: r.value == null ? '--' : '${r.approx ? '~' : ''}${r.value}',
       unit: r.unit,
       caption: r.limp ? 'LIMP RANGE' : r.word,
-      color: r.limp ? p.warning : (r.seen ? p.bone : p.ash),
+      color: r.limp ? p.warning : (r.approx || r.seen ? p.ash : p.bone),
       p: p,
       alignEnd: true,
     );
