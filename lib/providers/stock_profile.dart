@@ -57,6 +57,11 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+
+  /// Whether this software's dashboard shows HYPER for scooter model
+  /// [vehicleType]. 4.6.14 and 5.0.x leave it to their Kanzi scene.
+  bool showsHyper(int? vehicleType) => true;
+
   /// The command that sets Gen 3's brake-by-wire strength; none before
   /// service 7.
   String? get brakeByWireCommand => null;
@@ -271,6 +276,11 @@ class Service7Profile extends MoveOs5Profile {
   /// rider's choice; 5.0.2 writes a literal 0.
   @override
   bool get customRideSendsDefault => true;
+
+  /// 7.1.30 `VehicleInfoManager.onVehicleTypeRecieved` shows HYPER only
+  /// for these models, once the model is known.
+  @override
+  bool showsHyper(int? vehicleType) => vehicleType == null || const {3, 6, 25, 26}.contains(vehicleType);
 
   /// A Gen 3 sold as MoveOS 5 reports 7.1.16 or 7.1.7 there (logs read
   /// 2026-11-29): its own build number, not a MoveOS version.

@@ -199,6 +199,10 @@ abstract final class PrefsKeys {
   /// not resumed yet (the vehicle was told "off"; the setting stays on).
   static const smartHeadlightPaused = 'smartHeadlightPaused';
 
+  /// OpenDash lit the high beam itself (`PARTY_MODE_HIGH_BEAM_ON`) and has
+  /// not put it out yet.
+  static const highBeamOverride = 'highBeamOverride';
+
   /// The vehicle's stored "smart headlight off" was written by a pause of
   /// ours and has not yet been seen replaced by "on".
   static const smartHeadlightOffIsOurs = 'smartHeadlightOffIsOurs';
@@ -206,6 +210,14 @@ abstract final class PrefsKeys {
   /// "Phone calls on the dashboard": 1 on, 0 off, absent until the rider
   /// or the vehicle profile has said. And whether the consent was given.
   static const phoneCalls = 'phoneCalls';
+
+  /// The rider's Bluetooth switch (stock `bt_toggle_status`), put back
+  /// whenever HSSS binds; absent means on.
+  static const btOn = 'btOn';
+
+  /// The phone last connected, reconnected at unlock as stock does. Never
+  /// logged.
+  static const btLastPhone = 'btLastPhone';
 
   /// Scooter firmware control (`lib/state/firmware_state.dart`). `fwMode`:
   /// `off` / `ask`. `fwStockAutoDownloadFirst`: the stock auto-download

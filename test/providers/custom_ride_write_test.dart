@@ -22,6 +22,7 @@ class _Profile extends BtBridge {
 
   @override
   Future<Object?> invoke(String method, [Object? args]) async {
+    if (method == 'profileType') return 'OWNER';
     writes.add('$method $args');
     return ok;
   }

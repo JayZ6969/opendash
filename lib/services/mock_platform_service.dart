@@ -265,6 +265,14 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  final keyboardThemes = <bool>[];
+
+  @override
+  Future<bool> sendKeyboardTheme({required bool dark}) async {
+    keyboardThemes.add(dark);
+    return true;
+  }
+
   /// Test counters.
   int downloads = 0;
   int installs = 0;

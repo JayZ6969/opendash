@@ -58,6 +58,8 @@ object HsssCalls {
         "enableBT", "isBtEnabled", "pairingAction", "forgetDevice", "disconnectDevice", "connectDevice", "callAction",
         "registerAllBtProfiles", "setScanMode", "setAllBtProfilesPriority", "getBondedDevices", "isBTProfileNull",
         "getConnectionState", "getScanMode", "enablePhoneCalls",
+        "setAudioRouteAllowed", "connectAudio", "disconnectAudio", "getAudioState", "syncPhonebookAgain",
+        "setDiscoverableName",
     )
 
     /// `IPairingStatusUpdate` methods as the events Dart hears.
@@ -91,6 +93,12 @@ object HsssCalls {
             "getConnectionState" to 0x35,
             "getScanMode" to 0x37,
             "enablePhoneCalls" to 0x38,
+            "setAudioRouteAllowed" to 0x2d,
+            "connectAudio" to 0x2e,
+            "disconnectAudio" to 0x2f,
+            "getAudioState" to 0x30,
+            "syncPhonebookAgain" to 0x3a,
+            "setDiscoverableName" to 0x2a,
         ),
         PAIRING to mapOf("disablePairingPopUp" to 1, "showPairFailPopUp" to 2, "updateBTPairingPin" to 3, "enablePairingPopUp" to 4),
         CALL to mapOf(ON_CALL_STATE_CHANGED to 1, ON_CALL_AUTO_REJECTED to 2),
@@ -133,6 +141,21 @@ object HpmsCalls {
     /// OpenDash says only these two; DUES_PENDING also stops the charge.
     const val DUES_SNA = 0
     const val DUES_PAID = 2
+
+    const val GET_PROFILE_DATA = "getProfileData"
+
+    /// `UserProfileData`'s fields ahead of `profileType`, in parcel order
+    /// (HPMS 5.0.0 and 7.1.9 alike): 7 strings, 26 ints, 8 strings, 7 ints.
+    private val BEFORE_PROFILE_TYPE = listOf(7 to true, 26 to false, 8 to true, 7 to false)
+
+    /// The profile type from a `getProfileData` reply past its exception
+    /// header; null for no profile. The fields before it are skipped
+    /// unread.
+    fun profileTypeOf(reply: android.os.Parcel): String? {
+        if (reply.readInt() == 0) return null
+        for ((count, strings) in BEFORE_PROFILE_TYPE) repeat(count) { if (strings) reply.readString() else reply.readInt() }
+        return reply.readString()
+    }
 
     /// The only profile values OpenDash writes.
     val ALLOWED = setOf(

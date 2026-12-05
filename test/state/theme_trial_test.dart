@@ -178,6 +178,9 @@ void main() {
 
   testWidgets('Apex is light by day and dark at night, as Classic is', (tester) async {
     final c = await boot(tester);
+    // Parked: an automatic switch waits for the motor to be off.
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+    await tester.pump();
     final auto = c.read(autoThemeProvider.notifier);
     auto.evaluate(const TimeOfDay(hour: 21, minute: 0));
     await tester.pump();

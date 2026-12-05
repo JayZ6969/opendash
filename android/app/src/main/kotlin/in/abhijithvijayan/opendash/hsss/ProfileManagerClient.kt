@@ -102,6 +102,29 @@ class ProfileManagerClient(private val context: Context) {
         }
     }
 
+    /// Main thread. The unlocking rider's profile type (stock compares it
+    /// with "OWNER" at every unlock, `ProfileManagerServiceSingle.
+    /// onScooterUnlocked`), from `getProfileData`. Only that one string
+    /// leaves this class; nothing else of the profile is read on.
+    fun profileType(done: (String?, String?) -> Unit) {
+        var type: String? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) type else null, error) }) { service, finish ->
+            val code = calls().need(HpmsCalls.SERVICE, HpmsCalls.GET_PROFILE_DATA)
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(DESCRIPTOR)
+                service.transact(code, data, reply, 0)
+                reply.readException()
+                type = HpmsCalls.profileTypeOf(reply)
+            } finally {
+                reply.recycle()
+                data.recycle()
+            }
+            finish(null)
+        }
+    }
+
     private fun calls(): StockCalls {
         val calls = HpmsCalls.resolve(StockCallsReader.hpms(context))
         Analytics.log(

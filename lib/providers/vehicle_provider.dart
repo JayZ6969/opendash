@@ -118,8 +118,9 @@ abstract final class HhmisCmd {
   static const esclIgnoreValue = 2;
   static const playChime = 'INT_PLAY_CHIME';
 
-  /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS.
+  /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS, 3 = NEUTRAL.
   static const chimeNegative = 1;
+  static const chimeNeutral = 3;
 
   /// INT_PLAY_CHIME 2 = OLA_NOTIFICATION_SUCCESS.
   static const chimeSuccess = 2;
@@ -494,6 +495,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     '_hotspot': 'hotspot_change',
     '_signal': 'signal_change',
     '_mobile': 'mobile_change',
+    '_wifiValidated': 'wifi_validated_change',
     // Capture raw indicator transitions so a ride with working
     // switches can settle whether BOOL_*_INDICATOR_STATUS follows the
     // handlebar steady-on (= animate locally) or the blink itself (=
@@ -903,6 +905,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int? _connectedAtMicros;
   bool _everConnected = false;
   bool _highBeamOverride = false;
+
+  /// Kept across a restart: HHMIS never echoes the lamp these commands
+  /// light, so a dashboard that died with it on must still put it out at
+  /// LOCK.
+  void _setHighBeamOverride(bool on) {
+    if (_highBeamOverride == on) return;
+    _highBeamOverride = on;
+    PrefsService.setBool(PrefsKeys.highBeamOverride, on);
+  }
   int _volumeSteps = defaultVolumeSteps;
   int? _volumeIndex;
   int? _volumeSentIndex;
@@ -990,6 +1001,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       false,
     );
     if (_smartHeadlightPaused || _smartOffIsOurs) _smartHeadlightOn = true;
+    _highBeamOverride = PrefsService.getBool(PrefsKeys.highBeamOverride, false);
+    if (_highBeamOverride) logEvent('hhmis', 'high_beam_override', {'on': true, 'source': 'restored'});
     final knownFeatures = _savedFeatureAvailability();
     if (knownFeatures.isNotEmpty) {
       logEvent('hhmis', 'feature_available_seed', {'features': knownFeatures});
@@ -1025,6 +1038,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       hotspotOn: false,
       gpsFix: false,
       scooterBtName: '',
+      btAdapterName: '',
       moveOsVersion: '',
       vswVersion: '',
       vdpVersion: '',
@@ -1695,7 +1709,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (rawBeam is bool) _rawBeamOn = rawBeam;
     if (_highBeamOverride) {
       if (rawBeamFell) {
-        _highBeamOverride = false;
+        _setHighBeamOverride(false);
         _highBeamCheck?.cancel();
         logEvent('hhmis', 'high_beam_override', {
           'on': false,
@@ -1703,7 +1717,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         });
         next = next.copyWith(highBeam: false);
       } else if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
-        _highBeamOverride = false;
+        _setHighBeamOverride(false);
         logEvent('hhmis', 'high_beam_override', {
           'on': false,
           'source': 'lock',
@@ -2695,7 +2709,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (!_smartHeadlightPaused) return;
     _setSmartHeadlightPaused(false, source);
     if (_highBeamOverride) {
-      _highBeamOverride = false;
+      _setHighBeamOverride(false);
       logEvent('hhmis', 'high_beam_override', {
         'on': false,
         'source': 'smart_resume',
@@ -2808,9 +2822,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (live) _scheduleCustomRide();
   }
 
-  void _sendCustomRide() {
+  Future<void> _sendCustomRide() async {
     final cmd = profile.customRideCommand;
     if (cmd == null) return;
+    final owner = await _riderIsOwner();
+    if (!ref.mounted) return;
+    if (owner == false) return _sendGuestCustomRide(cmd);
     final json = customRideJson(state.customRide, sendsDefault: customRideSendsDefault);
     final listed = capabilities.sends(cmd);
     if (json == null || state.locked || lockHeld || !state.provenStopped || !listed) {
@@ -2818,6 +2835,39 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     _cmd('sendStringCmd', {'cmd': cmd, 'value': json});
+  }
+
+  /// Whether the rider who unlocked is the owner, from HPMS's profile type
+  /// as stock reads it at every unlock; null when it cannot be read, which
+  /// keeps the owner's resend.
+  Future<bool?> _riderIsOwner() async {
+    try {
+      final type = await ref.read(btBridgeProvider).invoke('profileType');
+      final owner = type is String ? type == 'OWNER' : null;
+      logEvent('custom_ride', 'profile_type', {'owner': owner});
+      return owner;
+    } catch (e) {
+      logEvent('custom_ride', 'profile_type', {'owner': null, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()});
+      return null;
+    }
+  }
+
+  /// Stock `sendCustomRideBasedOnProfile(false)`: anyone but the owner gets
+  /// a Save with the mode off, full power, throttle 2 and regen 3 at the
+  /// profile's top speed, so a guest never rides the owner's My Mode. Held
+  /// to the same limits as every save.
+  void _sendGuestCustomRide(String cmd) {
+    final speed = state.customRide.topSpeedKmh;
+    final limits = customRideLimits;
+    final allowed = speed != null && limits != null && limits.allows(power: 100, topSpeed: speed);
+    if (!allowed || state.locked || lockHeld || !state.provenStopped || !capabilities.sends(cmd)) {
+      logEvent('custom_ride', 'guest_skipped', {'allowed': allowed, 'locked': state.locked, 'held': lockHeld});
+      return;
+    }
+    final off = CustomRideMode(enabled: false, isDefault: false, topSpeedKmh: speed, powerPercent: 100, throttle: 2, regen: 3);
+    _cmd('sendStringCmd', {'cmd': cmd, 'value': customRideJson(off, save: true)!});
+    logEvent('custom_ride', 'guest_off', {});
+    state = state.copyWith(customRide: state.customRide.copyWith(enabled: false));
   }
 
   /// `HMIServerConnectionSingle.onCustomRideModeUpdate` for the owner: every
@@ -3563,9 +3613,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
   final _versions = VersionTally();
 
   /// HHMIS TX 2 `onUpdateHardwareInfo(int id, String value)`. Ids from the
-  /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN.
-  /// 0x14-0x16 are bootloaders the UI doesn't surface.
+  /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN;
+  /// 20-22 the BCM, BMS and head unit bootloaders (stock
+  /// `VersionInfoManager`).
+  static const _bootloaders = {20: 'BCM Bootloader', 21: 'BMS Bootloader', 22: 'Head Unit Bootloader'};
+
   VehicleData _applyHardwareInfo(VehicleData v, int id, String value) {
+    final boot = _bootloaders[id];
+    if (boot != null) return value.isEmpty ? v : v.copyWith(moreVersions: {...v.moreVersions, boot: value});
     if (id != 4 && id != 6) value = _versions.add('$id', value);
     switch (id) {
       case 0:
@@ -4288,7 +4343,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     final on = !state.highBeam;
-    _highBeamOverride = on;
+    _setHighBeamOverride(on);
     logEvent('hhmis', 'high_beam_override', {'on': on, 'source': 'tap'});
     state = state.copyWith(
       highBeam: on || _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
@@ -4542,6 +4597,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     _report(HhmisCmd.btCallActiveStatus, update.activeStatus);
     _report(HhmisCmd.callStatus, update.callStatus);
+    callStateHandler?.call();
   }
 
   /// Switch-cube press while HHMIS knows a call is up (`setDepadEvent`):
@@ -4668,6 +4724,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setSoundMood(int mood) => _int(HhmisCmd.modeUpdate, mood);
+
+  @override
+  void playChime(int chime) => _int(HhmisCmd.playChime, chime);
 
   @override
   void setFeature(RidingFeature feature, bool on) {
