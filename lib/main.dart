@@ -6,6 +6,8 @@ import 'widgets/overlays/phone_update_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
+import 'state/emergency_sos.dart';
+import 'state/parental_fence.dart';
 import 'state/outside_apps.dart';
 import 'state/touch_test.dart';
 import 'state/companion_query.dart';
@@ -693,6 +695,8 @@ class _Root extends ConsumerWidget {
     ref.watch(autoBrightnessProvider);
     ref.watch(greetingProvider);
     ref.listen(faultHistoryProvider, (_, _) {});
+    ref.listen(emergencySosProvider, (_, _) {});
+    ref.listen(parentalFenceProvider, (_, _) {});
     // Firmware control runs from start-up: the mode is logged, the stock
     // auto-download setting is switched off, the block is read.
     ref.listen(firmwareProvider, (_, _) {});

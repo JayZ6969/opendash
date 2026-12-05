@@ -105,7 +105,7 @@ void main() {
     }
 
     test('service mode lists only real packages', () {
-      expect(ServiceModeOpen.apps, [('HMFG App', 'com.ola.mfgapp'), ('UDS Test', 'com.olaelectric.udstestapp')]);
+      expect(ServiceModeOpen.apps, [('HMFG App', 'com.ola.mfgapp')], reason: 'stock never starts the UDS test app');
     });
 
     test('settings has no Access Controls section', () {

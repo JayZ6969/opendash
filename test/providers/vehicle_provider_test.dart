@@ -1719,8 +1719,8 @@ void main() {
   });
 
   // Stock `updateVehicleESCLLockStatus`.
-  group('handlebar prompt (ESCL unlock-failed -> unlocked)', () {
-    test('2 -> 1 raises the prompt with Retry unlock; it closes after 10 s', () {
+  group('handlebar notice (ESCL unlock-failed -> unlocked)', () {
+    test('2 -> 1 confirms the handlebar unlocked, as stock, for 3 s', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
         final h = _Harness();
@@ -1729,12 +1729,14 @@ void main() {
         expect(h.state.notice, isNull);
         h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 1});
         expect(h.state.notice?.command, handlebarNoticeId);
-        expect(h.state.notice?.action, AlertAction.retryUnlock);
+        expect(h.state.notice?.title, 'Handlebar unlocked');
+        expect(h.state.notice?.action, isNull, reason: 'stock confirms, it does not ask for a retry');
+        expect(h.state.notice?.priority, AlertPriority.info);
         expect(h.state.unlockFailedWarning, isFalse);
         expect(AnalyticsLogger.instance.recent('safety', 'handlebar_prompt'), hasLength(1));
-        async.elapse(const Duration(seconds: 9));
-        expect(h.state.notice?.body, 'Turn the handlebar, then retry', reason: 'timed, but no countdown in the text');
-        async.elapse(const Duration(seconds: 1));
+        async.elapse(const Duration(milliseconds: 2900));
+        expect(h.state.notice?.body, '', reason: 'no countdown in the text');
+        async.elapse(const Duration(milliseconds: 100));
         expect(h.state.notice, isNull);
         h.dispose();
       });
@@ -1963,6 +1965,17 @@ void main() {
     h.notifier.onEvent({'INT_BT_MUSIC_COMMAND': 7});
     await Future<void>.delayed(Duration.zero);
     expect(h.calls.length, 3, reason: 'unknown keys do nothing');
+    h.dispose();
+  });
+
+  // HHMIS answers every unlock with (true, 0): it zeroes its limit first.
+  test('a passcode success never reports attempts, so (true, 0) starts no lockout', () async {
+    final h = _Harness();
+    h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 0}});
+    expect(h.container.read(passcodeReportProvider), isNull);
+    expect(h.notifier.passcodeAttemptsRemaining, VehicleNotifier.maxPasscodeAttempts);
+    h.notifier.onEvent({'_passcode': {'success': false, 'remaining': 2}});
+    expect(h.container.read(passcodeReportProvider)?.remaining, 2, reason: 'failures still count');
     h.dispose();
   });
 
@@ -2532,6 +2545,20 @@ void main() {
         });
       });
 
+      // HHMIS answers addCallback with LOCK and leaves its passcode blocker
+      // set, holding back LOCK and CHARGING until PARK (U05-F2).
+      test('silence on the passcode screen does not reattach; an unanswered PIN still does', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 2});
+          async.elapse(const Duration(seconds: 40));
+          expect(reattaches(h), 0);
+          expect(events('hhmis', 'reattach_held'), isNotEmpty);
+          h.notifier.verifyPasscode('123456');
+          async.elapse(AidlVehicleNotifier.passcodeTimeout + const Duration(milliseconds: 1));
+          expect(reattaches(h), 1, reason: 'the rider waits on an answer, and the unlock that follows clears the blocker');
+        });
+      });
+
       test('resume with fresh data does not reattach', () {
         onFakeClock((async, h) {
           h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_SPEED': 0});
@@ -3014,8 +3041,15 @@ void main() {
           h.notifier.onEvent({'BOOL_PROFILE_PASSCODE_CHANGED_ACK': false});
           async.flushMicrotasks();
           expect(h.container.read(changePasscodeOpenProvider), isTrue);
-          expect(h.container.read(changePasscodeProvider).lastResult, ChangePasscodeResult.failure);
-          async.elapse(ChangePasscodeNotifier.clearDelay);
+          expect(h.container.read(changePasscodeProvider).lastResult, ChangePasscodeResult.notChanged,
+              reason: 'a refusal is not a wrong passcode');
+          async.elapse(ChangePasscodeNotifier.notChangedDelay);
+          expect(h.container.read(changePasscodeProvider).step, PasscodeStep.verify, reason: 'stock starts over');
+          enter('123456');
+          async.flushMicrotasks();
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': -1}});
+          async.flushMicrotasks();
+          enter('246810');
           enter('246810');
           async.flushMicrotasks();
           h.notifier.onEvent({'BOOL_PROFILE_PASSCODE_CHANGED_ACK': true});

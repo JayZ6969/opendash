@@ -502,7 +502,7 @@ class ChangePasscodeOpen extends Notifier<bool> {
 
 enum PasscodeStep { verify, create, confirm }
 
-enum ChangePasscodeResult { failure, mismatch, success }
+enum ChangePasscodeResult { failure, mismatch, notChanged, success }
 
 class ChangePasscodeState {
   const ChangePasscodeState({
@@ -542,6 +542,7 @@ final changePasscodeProvider =
 class ChangePasscodeNotifier extends Notifier<ChangePasscodeState> {
   static const length = PasscodeNotifier.length;
   static const clearDelay = Duration(milliseconds: 500);
+  static const notChangedDelay = Duration(seconds: 3);
   Timer? _timer;
 
   @override
@@ -606,7 +607,7 @@ class ChangePasscodeNotifier extends Notifier<ChangePasscodeState> {
       state = state.copyWith(lastResult: () => ChangePasscodeResult.success);
       ref.read(changePasscodeOpenProvider.notifier).close();
     } else {
-      _fail(ChangePasscodeResult.failure);
+      _fail(ChangePasscodeResult.notChanged);
     }
   }
 
@@ -627,16 +628,18 @@ class ChangePasscodeNotifier extends Notifier<ChangePasscodeState> {
   void _fail(ChangePasscodeResult result) {
     state = state.copyWith(lastResult: () => result, failures: state.failures + 1);
     _timer?.cancel();
-    _timer = Timer(clearDelay, _clearNow);
+    _timer = Timer(result == ChangePasscodeResult.notChanged ? notChangedDelay : clearDelay, _clearNow);
   }
 
   void _clearNow() {
     _timer?.cancel();
     if (state.lastResult == null || state.lastResult == ChangePasscodeResult.success) return;
     final backToCreate = state.lastResult == ChangePasscodeResult.mismatch;
+    // Stock starts a refused change over from the current passcode.
+    final startOver = state.lastResult == ChangePasscodeResult.notChanged;
     state = state.copyWith(
-      step: backToCreate ? PasscodeStep.create : null,
-      newPasscode: backToCreate ? '' : null,
+      step: backToCreate ? PasscodeStep.create : startOver ? PasscodeStep.verify : null,
+      newPasscode: backToCreate || startOver ? '' : null,
       enteredDigits: const [],
       lastResult: () => null,
     );

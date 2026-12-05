@@ -67,6 +67,39 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the Emergency SOS calls go only with numbers read from the scooter, and nothing else goes that way`() {
+        for (method in HpmsCalls.SOS) {
+            assertThrows(method, NoSuchMethodException::class.java) { HpmsCalls.sos(HpmsCalls.resolve(null), method) }
+        }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("updateInt" to 8, "getEmergencySOSSetting" to 51, "sendSOSToContacts" to 52, "sendMarkAsSafeToContacts" to 53, "sendLivelocationToContacts" to 54),
+                HpmsCalls.CMD to mapOf("INT_SYNC_CONTACTS" to 38),
+            ),
+        )
+        assertEquals(51, HpmsCalls.sos(read, HpmsCalls.GET_SOS_SETTING))
+        assertEquals(52, HpmsCalls.sos(read, HpmsCalls.SEND_SOS))
+        assertEquals(53, HpmsCalls.sos(read, HpmsCalls.SEND_SAFE))
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.sos(read, "sendLivelocationToContacts") }
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.sos(read, "updateInt") }
+    }
+
+    @Test
+    fun `the fence calls go only with numbers read from the scooter, and only the two fence alerts`() {
+        assertThrows(NoSuchMethodException::class.java) { HpmsCalls.fence(HpmsCalls.resolve(null), HpmsCalls.INSIDE_TIME_FENCE, null) }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("isInsideTimeFence" to 26, "isInsideGeoFence" to 27, "sendClientAlertToCCM" to 29),
+                HpmsCalls.ALERT to mapOf("TIME_FENCE_ALERT" to 0, "GEO_FENCE_ALERT" to 1, "GET_HELP_ACCIDENT_ALERT" to 4),
+            ),
+        )
+        assertEquals(26 to null, HpmsCalls.fence(read, HpmsCalls.INSIDE_TIME_FENCE, null))
+        assertEquals(29 to 1, HpmsCalls.fence(read, HpmsCalls.SEND_ALERT, "GEO_FENCE_ALERT"))
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.fence(read, HpmsCalls.SEND_ALERT, "GET_HELP_ACCIDENT_ALERT") }
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.fence(read, "restartScooter", null) }
+    }
+
+    @Test
     fun `a service read with the built-in numbers reports no difference`() {
         val same = HsssCalls.resolve(HsssCalls.BUILTIN)
         assertEquals(StockCalls.READ, same.source)

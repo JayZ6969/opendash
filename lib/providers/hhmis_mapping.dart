@@ -1,6 +1,10 @@
 import '../models/vehicle_data.dart';
 import '../models/wifi_name.dart';
 
+/// `ACCIDENT_EMERGENCY_WINDOW` in the app's numbering of vehicle commands
+/// (`StockFixtures.APP_VEHICLE_COMMANDS`); MoveOS 5 only.
+const accidentEmergencyWindowCommand = 186;
+
 /// Folds one batch of HHMIS updates into [current]. Keys are `ServerCmd`
 /// names (or `_`-prefixed bridge keys, see `HhmisService.kt`), values are
 /// whatever the callback carried. Anything unknown or mistyped is skipped:
@@ -301,6 +305,9 @@ VehicleData _applyOne(
       return _mirror(v, raw, 'motorCutOff');
     case 'BOOL_VACATION_PERSIST_TOGGLE_STAT':
       return _mirror(v, raw, 'vacationMode');
+    case 'BOOL_VACATION_MODE_FLAG':
+      final allowed = _bool(raw);
+      return allowed == null ? v : v.copyWith(vacationAllowed: () => allowed);
     case 'BOOL_PREDICT_RANGE_PERSIST_TOGGLE_STAT':
       return _mirror(v, raw, 'predictedRange');
     case 'BOOL_TAKE_ME_HOME_PERSIST_TOGGLE_STAT':
@@ -383,6 +390,11 @@ VehicleData _applyOne(
     case 'INT_VEHICLE_INCLINATION_DEGREE':
       final i = _int(raw);
       return i == null ? v : v.copyWith(inclinationDegrees: () => i);
+    case 'FLOAT_VEHICLE_GYRO_X':
+      final g = _double(raw);
+      if (g == null) return v;
+      final steady = g.abs() <= 5;
+      return v.gyroSteady == steady ? v : v.copyWith(gyroSteady: () => steady);
     case 'FLOAT_VEHICLE_TORQUE':
       final t = _double(raw);
       return t == null ? v : v.copyWith(torque: t);
@@ -804,13 +816,16 @@ VehicleData _applyOne(
         rangeSport: r[2],
         rangeHyper: r[3],
       );
+    // Otherwise acted on in AidlVehicleNotifier.onEvent.
+    case 'INT_VEHICLE_COMMAND':
+      final window = raw == accidentEmergencyWindowCommand;
+      return v.accidentEmergencyWindow == window ? v : v.copyWith(accidentEmergencyWindow: window);
     // Acted on in AidlVehicleNotifier.onEvent, not folded into state.
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
     case 'INT_CALL_VOLUME':
     case 'BOOL_BBW_RESPONSE':
     case 'STR_APP_NOTIFICATION_MESSAGE':
-    case 'INT_VEHICLE_COMMAND':
     case 'INT_PROFILE_REMAINING_ATTEMPTS':
     case 'BOOL_PROFILE_PASSCODE_CHANGED_ACK':
     case 'INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST':
@@ -842,13 +857,11 @@ const ignoredHhmisKeys = {
   'FLOAT_VEHICLE_ACCEL_X',
   'FLOAT_VEHICLE_ACCEL_Y',
   'FLOAT_VEHICLE_ACCEL_Z',
-  'FLOAT_VEHICLE_GYRO_X',
   'FLOAT_VEHICLE_GYRO_Y',
   'FLOAT_VEHICLE_GYRO_Z',
   'FLOAT_VEHICLE_MOTOR_TORQUE',
   // Ola's tech-pack fences and vacation mode: cloud-side features.
   'BOOL_TECH_PACH_VACATION_MODE',
-  'BOOL_VACATION_MODE_FLAG',
   'INT_TECH_PACH_GEO_FENCE',
   'INT_TECH_PACH_MODE_FENCE',
   'INT_TECH_PACH_TIME_FENCE',

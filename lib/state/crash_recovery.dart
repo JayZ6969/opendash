@@ -155,9 +155,10 @@ final serviceModeOpenProvider = NotifierProvider<ServiceModeOpen, bool>(ServiceM
 /// Technician overlay. Closes the moment the scooter moves, or its speed
 /// can no longer be trusted.
 class ServiceModeOpen extends Notifier<bool> {
+  /// The stock dashboard starts the manufacturing app only, never the UDS
+  /// test app (U21-F3).
   static const apps = [
     ('HMFG App', 'com.ola.mfgapp'),
-    ('UDS Test', 'com.olaelectric.udstestapp'),
   ];
 
   @override

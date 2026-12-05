@@ -825,10 +825,13 @@ class VehicleData {
     this.featureAvailable = const {},
     this.moreVersions = const {},
     this.hillHoldConsent,
+    this.vacationAllowed,
+    this.accidentEmergencyWindow = false,
     this.alarmSoundIndex,
     this.safetySensitivity,
     this.stockAutoDownload,
     this.inclinationDegrees,
+    this.gyroSteady,
     this.touchDisabled = false,
     this.scooterAsleep = false,
   });
@@ -1311,6 +1314,15 @@ class VehicleData {
   /// replays the profile.
   final bool? hillHoldConsent;
 
+  /// HHMIS's `BOOL_VACATION_MODE_FLAG`, which is "no charger plugged"
+  /// (`checkVacationModeFlag`); stock greys the vacation row on false.
+  final bool? vacationAllowed;
+
+  /// The last vehicle command was `ACCIDENT_EMERGENCY_WINDOW` (MoveOS 5),
+  /// which stock answers with the accident screen's second page and no
+  /// SOS countdown.
+  final bool accidentEmergencyWindow;
+
   /// `INT_PERSISTED_ALARM_ALERT_SOUND`: 0 or 1, the two stock alarm sounds.
   final int? alarmSoundIndex;
 
@@ -1324,6 +1336,10 @@ class VehicleData {
 
   /// `INT_VEHICLE_INCLINATION_DEGREE`, whole degrees.
   final int? inclinationDegrees;
+
+  /// `FLOAT_VEHICLE_GYRO_X` within stock's ±5 (`setVehicleGyro`), kept as
+  /// a yes/no so the stream of readings does not rebuild anything.
+  final bool? gyroSteady;
 
   /// True when the VCU has cut (or is cutting) the head-unit's power supply
   /// (`BOOL_HEAD_UNIT_POWER_FLAG = false`). Stock HHMIC's `setTouchDisabled`
@@ -1941,10 +1957,13 @@ class VehicleData {
     Map<String, bool>? featureAvailable,
     Map<String, String>? moreVersions,
     bool? Function()? hillHoldConsent,
+    bool? Function()? vacationAllowed,
+    bool? accidentEmergencyWindow,
     int? Function()? alarmSoundIndex,
     int? Function()? safetySensitivity,
     int? Function()? stockAutoDownload,
     int? Function()? inclinationDegrees,
+    bool? Function()? gyroSteady,
     bool? touchDisabled,
     bool? scooterAsleep,
   }) {
@@ -2156,6 +2175,8 @@ class VehicleData {
       hillHoldConsent: hillHoldConsent != null
           ? hillHoldConsent()
           : this.hillHoldConsent,
+      vacationAllowed: vacationAllowed != null ? vacationAllowed() : this.vacationAllowed,
+      accidentEmergencyWindow: accidentEmergencyWindow ?? this.accidentEmergencyWindow,
       alarmSoundIndex: alarmSoundIndex != null
           ? alarmSoundIndex()
           : this.alarmSoundIndex,
@@ -2168,6 +2189,7 @@ class VehicleData {
       inclinationDegrees: inclinationDegrees != null
           ? inclinationDegrees()
           : this.inclinationDegrees,
+      gyroSteady: gyroSteady != null ? gyroSteady() : this.gyroSteady,
       touchDisabled: touchDisabled ?? this.touchDisabled,
       scooterAsleep: scooterAsleep ?? this.scooterAsleep,
     );
@@ -2295,10 +2317,13 @@ class VehicleData {
     featureAvailable,
     moreVersions,
     hillHoldConsent,
+    vacationAllowed,
+    accidentEmergencyWindow,
     alarmSoundIndex,
     safetySensitivity,
     stockAutoDownload,
     inclinationDegrees,
+    gyroSteady,
     hyperMinutesTo80, regenNotification, touchDisabled, scooterAsleep,
     vehicleBrightness, customRide, customRideActive,
   ];

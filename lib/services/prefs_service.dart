@@ -120,6 +120,11 @@ abstract final class PrefsKeys {
   /// A stored "sensor off" without it is not honoured.
   static const standBypassConfirmed = 'standBypassConfirmed';
 
+  /// Stock `tow_tamper_auto_indicator_fall_detection_checkbox_click`: once
+  /// fall, tamper or auto turn-off has been switched on, the flat-ground
+  /// check is not made again.
+  static const flatCheckPassed = 'flatCheckPassed';
+
   /// The scooter refused over the stand while bypassed: its VCU does not
   /// take the bypass. Cleared by a bypass that holds.
   static const standBypassIgnored = 'standBypassIgnored';

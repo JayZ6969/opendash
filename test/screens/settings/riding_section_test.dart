@@ -6,6 +6,7 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
+import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/scooter_capabilities.dart';
@@ -136,13 +137,26 @@ void main() {
 
     n.setFeature(RidingFeature.vacationMode, true);
     await settle(tester);
-    await tester.tap(find.text('Enter vacation mode'));
+    expect(find.text('Enabling vacation mode'), findsOneWidget, reason: "stock's popup");
+    await tester.tap(find.text('Lock Scooter'));
     await settle(tester);
     expect(k('vacation-prompt'), findsNothing);
     expect(v().vacationEntered, 1);
     expect(v().features, isEmpty, reason: 'the notifier runs the sequence, not the plain toggle');
     expect(container.read(ridingSettingsProvider).isOn(RidingFeature.vacationMode), isTrue);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('with a charger plugged the vacation row is greyed and says why', (tester) async {
+    await openRiding(tester);
+    v().put((d) => d.copyWith(vacationAllowed: () => false));
+    await settle(tester);
+    final row = tester.widget<ToggleRow>(k('riding-vacationMode'));
+    expect(row.enabled, isFalse);
+    expect(row.caption, RidingSettingsNotifier.vacationChargerMessage);
+    v().put((d) => d.copyWith(vacationAllowed: () => true));
+    await settle(tester);
+    expect(tester.widget<ToggleRow>(k('riding-vacationMode')).enabled, isTrue);
   });
 
   testWidgets('diagnostics: pack min / max on the battery tab, incline in live data', (tester) async {

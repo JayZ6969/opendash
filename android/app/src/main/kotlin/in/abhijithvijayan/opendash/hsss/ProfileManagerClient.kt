@@ -41,6 +41,9 @@ class ProfileManagerClient(private val context: Context) {
 
         /// HPMS answers the payment question after a call to Ola's servers.
         private const val PAYMENT_TIMEOUT_MS = 30_000L
+
+        /// How long the two SOS sends wait for HPMS's own answer.
+        private const val SOS_ANSWER_MS = 30_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -125,13 +128,112 @@ class ProfileManagerClient(private val context: Context) {
         }
     }
 
-    private fun calls(): StockCalls {
-        val calls = HpmsCalls.resolve(StockCallsReader.hpms(context))
+    /// One of [HpmsCalls.SOS], main thread. [done] gets the answer and null,
+    /// or null and what went wrong: the setting for [HpmsCalls.GET_SOS_SETTING];
+    /// for the two sends, HPMS's own answer (true for onSuccess, false for
+    /// onFailure), or null when it gave none within [SOS_ANSWER_MS]. What
+    /// HPMS says alongside (contacts, a location) is never read.
+    fun sos(method: String, notify: Boolean, done: (Any?, String?) -> Unit) {
+        if (method !in HpmsCalls.SOS) {
+            done(null, "not allowed")
+            return
+        }
+        var answered = false
+        val token = Any()
+        fun answer(value: Boolean?) {
+            if (answered) return
+            answered = true
+            main.removeCallbacksAndMessages(token)
+            done(value, null)
+        }
+        var setting: Any? = null
+        call(TIMEOUT_MS, { error ->
+            when {
+                error != null -> done(null, error)
+                method == HpmsCalls.GET_SOS_SETTING -> done(setting, null)
+                else -> main.postAtTime({ answer(null) }, token, android.os.SystemClock.uptimeMillis() + SOS_ANSWER_MS)
+            }
+        }) { service, finish ->
+            setting = sosCall(service, method, notify) { ok -> main.post { answer(ok) } }
+            finish(null)
+        }
+    }
+
+    /// One of [HpmsCalls.FENCE], main thread: the answer of an
+    /// `isInside*` (true when HPMS has no such fence on), null for an
+    /// alert; or what went wrong. [state] is the vehicle state the alert
+    /// carries, as stock sends it.
+    fun fence(method: String, alert: String?, state: Int, done: (Any?, String?) -> Unit) {
+        if (method !in HpmsCalls.FENCE) {
+            done(null, "not allowed")
+            return
+        }
+        var value: Any? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) value else null, error) }) { service, finish ->
+            val (code, ordinal) = HpmsCalls.fence(calls(), method, alert)
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(DESCRIPTOR)
+                if (ordinal != null) {
+                    data.writeInt(1)
+                    data.writeInt(ordinal)
+                    data.writeInt(state)
+                }
+                service.transact(code, data, reply, 0)
+                reply.readException()
+                value = if (ordinal == null) reply.readInt() != 0 else null
+            } finally {
+                reply.recycle()
+                data.recycle()
+            }
+            finish(null)
+        }
+    }
+
+    private fun sosCall(service: IBinder, method: String, notify: Boolean, onAnswer: (Boolean) -> Unit): Any? {
+        val calls = calls()
+        val code = HpmsCalls.sos(calls, method)
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(DESCRIPTOR)
+            if (method == HpmsCalls.SEND_SAFE) data.writeInt(if (notify) 1 else 0)
+            if (method != HpmsCalls.GET_SOS_SETTING) data.writeStrongBinder(Answer(calls, onAnswer))
+            service.transact(code, data, reply, 0)
+            reply.readException()
+            return if (method == HpmsCalls.GET_SOS_SETTING) reply.readInt() != 0 else null
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
+    }
+
+    /// `ILocationApiCallback`: only which of its two methods HPMS called.
+    private class Answer(private val calls: StockCalls, private val onAnswer: (Boolean) -> Unit) : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            val ok = when (code) {
+                calls.code(HpmsCalls.CALLBACK, HpmsCalls.ON_SUCCESS) -> true
+                calls.code(HpmsCalls.CALLBACK, HpmsCalls.ON_FAILURE) -> false
+                else -> return super.onTransact(code, data, reply, flags)
+            }
+            onAnswer(ok)
+            reply?.writeNoException()
+            return true
+        }
+    }
+
+    private var readCalls: StockCalls? = null
+
+    /// Read from the installed HPMS once per process (the fence check runs
+    /// at every stop); a failed read falls back to the built-in numbers and
+    /// is tried again next time.
+    private fun calls(): StockCalls = readCalls ?: HpmsCalls.resolve(StockCallsReader.hpms(context)).also {
         Analytics.log(
             "bt", "stock_calls",
-            mapOf("service" to "hpms", "source" to calls.source, "differs" to calls.differences(HpmsCalls.BUILTIN)),
+            mapOf("service" to "hpms", "source" to it.source, "differs" to it.differences(HpmsCalls.BUILTIN)),
         )
-        return calls
+        if (it.source == StockCalls.READ) readCalls = it
     }
 
     /// Binds HPMS, runs [work] on a thread of its own (the calls block, and
