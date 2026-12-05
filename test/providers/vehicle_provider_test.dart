@@ -1070,7 +1070,7 @@ void main() {
       // 160 is 59's popup.
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 160});
       expect(h.state.hintStandToRide, isTrue);
-      expect(knownUnmappedCommands, {60, 111, 148, 208}, reason: '60, 148 and 208: stock shows nothing of its own; 111: the charge status says it once');
+      expect(knownUnmappedCommands, {60, 111, 148, 192, 208}, reason: '60, 148, 192 and 208: stock shows nothing of its own; 111: the charge status says it once');
       final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
       expect(logged.where((d) => d['value'] != 0).every((d) => d['known'] == true), isTrue);
       expect(logged.any((d) => d['unmapped'] == true), isFalse);
@@ -1172,6 +1172,25 @@ void main() {
         }
         h.dispose();
       }));
+
+      // 7.1.30 `handleDerateEvents` 142/143, `BBW_DRIVE_POPUP` / `BBW_PARK_POPUP`.
+      test('Gen 3 brake-by-wire failures are held until the scooter clears them', () {
+        AnalyticsLogger.instance.resetForTest();
+        final app = appCommands();
+        expect([app[190], app[191], app[192]], ['BBW_BRAKE_FAILURE_DRIVE', 'BBW_BRAKE_FAILURE_PARK', 'BBW_BREAKSENSOR_FAULT']);
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 190});
+        expect(h.state.notice?.body, 'Turning off brake by wire');
+        expect(h.state.notice?.priority, AlertPriority.warning);
+        h.notifier.onEvent({'INT_VEHICLE_COMMAND': 191});
+        expect(h.state.notice?.body, 'Turn off brake by wire');
+        expect(h.state.notice?.priority, AlertPriority.critical);
+        expect(h.state.faultActive, isFalse, reason: 'closed by 0, latches nothing');
+        expect(knownUnmappedCommands, contains(192), reason: 'no case in the 7.1.30 dashboard');
+        final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
+        expect(logged.every((d) => d['known'] == true), isTrue);
+        h.dispose();
+      });
 
       test('Accident_Detected is a 3 s line on 4.6.14 only; MoveOS 5 shows the screen alone', () {
         for (final (software, line) in [('gen1-moveos4-4.6.14', true), ('gen1-moveos5-5.0.2', false)]) {

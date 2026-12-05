@@ -256,6 +256,12 @@ const vehicleCommands = <int, VehicleCommand>{
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
   189: VehicleCommand(CommandEffect.info, 'Time to charge', 'Confirm to ride on',
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
+  // Gen 3 brake by wire (7.1.30). Stock's park popup also has a button to
+  // its brake-by-wire setting, which OpenDash does not have: that setting
+  // is a write to the motor controller.
+  190: VehicleCommand(CommandEffect.info, 'Brake issue', 'Turning off brake by wire', priority: AlertPriority.warning),
+  191: VehicleCommand(CommandEffect.info, 'Brake system issue', 'Turn off brake by wire',
+      priority: AlertPriority.critical),
   // ENABLE_RIDE_TO_REVERSE: stock's two texts ("… to enable Smart Park" /
   // "… Reverse") differ only in what the press would have started.
   187: VehicleCommand(CommandEffect.info, 'Hold the brake and press Reverse', '', held: false),
@@ -297,6 +303,8 @@ const knownUnmappedCommands = <int>{
   // PRNTCNTRL_ACS_RESET: not in stock's `handleDerateEvents` switch; shows
   // nothing. Once per unlock, just before a 0.
   148,
+  // BBW_BREAKSENSOR_FAULT: forwarded by 7.1.30, no case in its dashboard.
+  192,
   // TP_CHARGING_NA: forwarded by 5.0.2 and 5.0.4, no case in their
   // dashboards.
   208,
