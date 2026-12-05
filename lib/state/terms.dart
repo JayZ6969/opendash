@@ -82,7 +82,11 @@ class Terms extends Notifier<bool> {
 
   /// Nothing is unlocked by it: the stock dashboard opening takes OpenDash
   /// off the screen, and the prompt is there again when it comes back.
-  void decline() => logEvent('terms', 'declined', {'terms': kTermsVersion});
+  void decline() {
+    logEvent('terms', 'declined', {'terms': kTermsVersion});
+    PrefsService.setBool(PrefsKeys.termsDeclined, true);
+    ref.read(stockChosenProvider.notifier).refresh();
+  }
 
   /// What is kept is the version, where it was accepted and, when the clock
   /// can be trusted, when; the event in the log says the same.
@@ -92,6 +96,8 @@ class Terms extends Notifier<bool> {
     if (TrustedClock.trusted) {
       PrefsService.setInt(PrefsKeys.termsAcceptedAt, TrustedClock.now().millisecondsSinceEpoch);
     }
+    PrefsService.remove(PrefsKeys.termsDeclined);
+    ref.read(stockChosenProvider.notifier).refresh();
     logEvent('terms', 'accepted', {'terms': kTermsVersion, 'via': via});
     _timer?.cancel();
     state = false;
@@ -111,4 +117,18 @@ int? companionTermsVersion(String raw) {
   if (json is! Map || json['v'] != 1) return null;
   final terms = json['terms'];
   return terms is int && terms > 0 ? terms : null;
+}
+
+/// The rider declined the terms, so the stock dashboard is their choice
+/// until they accept: OpenDash Helper then draws no "Dashboard" over it and
+/// does not take "not the home screen" for a fault (`Rules.kt`).
+final stockChosenProvider = NotifierProvider<StockChosen, bool>(StockChosen.new);
+
+class StockChosen extends Notifier<bool> {
+  @override
+  bool build() => _read();
+
+  bool _read() => PrefsService.getBool(PrefsKeys.termsDeclined, false) && !Terms.accepted;
+
+  void refresh() => state = _read();
 }

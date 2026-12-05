@@ -30,6 +30,18 @@ void main() {
     return c;
   }
 
+  test('declining makes the stock dashboard the rider\'s choice until they accept', () {
+    final c = make();
+    expect(c.read(stockChosenProvider), isFalse);
+    c.read(termsPendingProvider.notifier).decline();
+    expect(c.read(stockChosenProvider), isTrue);
+    final again = make();
+    expect(again.read(stockChosenProvider), isTrue, reason: 'kept across a restart');
+    again.read(termsPendingProvider.notifier).accept();
+    expect(again.read(stockChosenProvider), isFalse);
+    expect(PrefsService.getBool(PrefsKeys.termsDeclined, false), isFalse);
+  });
+
   group('the companion\'s file', () {
     test('only its version is read, and only from the shape it writes', () {
       expect(companionTermsVersion('{"v":1,"terms":1,"from":"companion"}'), 1);

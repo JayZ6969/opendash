@@ -265,6 +265,7 @@ abstract final class PrefsKeys {
   /// untrusted).
   static const termsAccepted = 'termsAccepted';
   static const termsAcceptedVia = 'termsAcceptedVia';
+  static const termsDeclined = 'termsDeclined';
   static const termsAcceptedAt = 'termsAcceptedAt';
 }
 
