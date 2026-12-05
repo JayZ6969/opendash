@@ -19,9 +19,9 @@ import '../helpers/stock.dart';
 /// Riding settings against the real bridge notifier, with the method
 /// channel replaced by a list: what reaches HHMIS, in order.
 class _Harness {
-  _Harness({bool connected = true}) {
+  _Harness({bool connected = true, String software = 'gen1-moveos4-4.6.14'}) {
     container = ProviderContainer(overrides: [
-      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), 
+      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(software), 
             events: events.stream,
             invoke: (method, args) async {
               final housekeeping = args is Map &&
@@ -771,6 +771,33 @@ void main() {
         expect(h.calls, [_int('HAZARD_LIGHT_TOGGLE', 1), _int('HAZARD_LIGHT_TOGGLE', 0)]);
         h.dispose();
       });
+    });
+  });
+
+  group('smart park (7.1.30 only, as its dashboard offers it)', () {
+    test('a Gen 3 sends SMART_PARK_TOGGLE and follows the scooter\'s answer and stored value', () {
+      fakeAsync((async) {
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isTrue);
+        h.riding.setFeature(RidingFeature.smartPark, true);
+        async.flushMicrotasks();
+        expect(h.calls, [_int('SMART_PARK_TOGGLE', 1)]);
+        h.hhmis({'BOOL_SMART_PARK_TOGGLE_STATE': true});
+        expect(h.settings.isOn(RidingFeature.smartPark), isTrue);
+        h.hhmis({'BOOL_SMART_PARK_PERSIST_TOGGLE_STATE': false});
+        expect(h.settings.isOn(RidingFeature.smartPark), isFalse);
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isFalse);
+        h.dispose();
+      });
+    });
+
+    test('5.0.x has the command but its dashboard offers no switch; 4.6.14 has neither', () {
+      for (final sw in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen1-moveos4-4.6.14']) {
+        final h = _Harness(software: sw);
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isFalse, reason: sw);
+        h.dispose();
+      }
     });
   });
 }

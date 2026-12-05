@@ -29,6 +29,7 @@ enum RidingFeature {
   vacationMode('Vacation mode', 'Vacation mode', false),
   predictedRange('True Range', 'True Range', true),
   takeMeHome('Take-me-home lights', 'Take-me-home lights', true),
+  smartPark('Smart park', 'Smart park', false),
   autoBrightness('Auto brightness', 'Auto brightness', true);
 
   const RidingFeature(this.label, this.toastName, this._defaultOn);
@@ -59,6 +60,7 @@ enum RidingFeature {
         vacationMode => 'Reduces battery drain during long periods of no use',
         predictedRange => 'Learns your riding style to show a more accurate range estimate',
         takeMeHome => 'Keeps headlight on after parking for the set duration',
+        smartPark => 'Hold the brake and press reverse to creep into a parking spot',
         autoBrightness => 'Sets screen brightness for day and night around sunrise and sunset',
       };
 }

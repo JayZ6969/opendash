@@ -691,6 +691,8 @@ class VehicleData {
     this.regenMode = RegenMode.standard,
     this.brakeWorn = false,
     this.absLamp = false,
+    this.tyrePressureLow,
+    this.tpmsOn,
     this.bbwStrength,
     this.bbwGains = const (low: 5, medium: 10, high: 15),
     this.tamperDetected = false,
@@ -937,6 +939,15 @@ class VehicleData {
   /// Gen 3's ABS lamp (`BOOL_ABS_STATUS`, the VCU's digital output the
   /// stock dashboard draws as `ABS_ICON`).
   final bool absLamp;
+
+  /// MoveOS 5's tyre pressure estimate (`INT_TYRE_PRESSURE_STATUS` 0 low,
+  /// 1 not low; HVSM works it out from the ride, there is no pressure
+  /// figure); null until the scooter has said.
+  final bool? tyrePressureLow;
+
+  /// Whether the rider has the tyre pressure alert on
+  /// (`INT_TPMS_TOGGLE_STATE`, replayed from the profile); null until said.
+  final bool? tpmsOn;
 
   /// Gen 3's brake-by-wire strength, `BBWRange` 0 off, 1 low, 2 medium,
   /// 3 high (`INT_BBW_REGEN`, replayed from the profile at unlock); null
@@ -1823,6 +1834,8 @@ class VehicleData {
     RegenMode? regenMode,
     bool? brakeWorn,
     bool? absLamp,
+    bool? Function()? tyrePressureLow,
+    bool? Function()? tpmsOn,
     int? Function()? bbwStrength,
     ({int low, int medium, int high})? bbwGains,
     bool? tamperDetected,
@@ -2027,6 +2040,8 @@ class VehicleData {
       regenMode: regenMode ?? this.regenMode,
       brakeWorn: brakeWorn ?? this.brakeWorn,
       absLamp: absLamp ?? this.absLamp,
+      tyrePressureLow: tyrePressureLow != null ? tyrePressureLow() : this.tyrePressureLow,
+      tpmsOn: tpmsOn != null ? tpmsOn() : this.tpmsOn,
       bbwStrength: bbwStrength != null ? bbwStrength() : this.bbwStrength,
       bbwGains: bbwGains ?? this.bbwGains,
       tamperDetected: tamperDetected ?? this.tamperDetected,
@@ -2243,7 +2258,7 @@ class VehicleData {
     lockState,
     trunkOpen, trunkStateKnown, time, vehicleState, limpMode, cruiseMode,
     apbActive, faultActive, faultCode, hillHoldActive, regenActive,
-    regenMode, brakeWorn, absLamp, bbwStrength, bbwGains, tamperDetected, fallDetected, takeMeHomeLights,
+    regenMode, brakeWorn, absLamp, tyrePressureLow, tpmsOn, bbwStrength, bbwGains, tamperDetected, fallDetected, takeMeHomeLights,
     takeMeHomeLightsRemaining, autoTurnOff, positionLight,
     accidentDetected,
     thermalWarning,

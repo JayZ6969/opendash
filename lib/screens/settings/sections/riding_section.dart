@@ -27,7 +27,7 @@ class RidingSection extends ConsumerWidget {
     ('Safety', [RidingFeature.fallDetection, RidingFeature.tamper, RidingFeature.motorCutOff, RidingFeature.sideStandCutOff]),
     ('Lights', [RidingFeature.smartHeadlight, RidingFeature.smartDrl, RidingFeature.autoHeadlight, RidingFeature.takeMeHome]),
     // Auto brightness is in Display, next to the brightness levels it sets.
-    ('Convenience', [RidingFeature.proximityUnlock, RidingFeature.autoTurnOff, RidingFeature.vacationMode, RidingFeature.predictedRange]),
+    ('Convenience', [RidingFeature.proximityUnlock, RidingFeature.autoTurnOff, RidingFeature.vacationMode, RidingFeature.predictedRange, RidingFeature.smartPark]),
   ];
 
   @override
@@ -101,6 +101,7 @@ class RidingSection extends ConsumerWidget {
               ),
             ),
           if (header == 'Braking & Stability' && scooter.brakeByWire) const BrakeByWireRow(),
+          if (header == 'Safety' && scooter.tpms) const TyrePressureRow(),
           for (final f in features.where(scooter.feature)) ...[
             ToggleRow(
               key: ValueKey('riding-${f.name}'),
@@ -234,6 +235,56 @@ class _CalibrationState extends ConsumerState<_Calibration> {
             const SizedBox(width: 20),
             TextButtonLink('Cancel', key: const ValueKey('riding-calibration-cancel'), onTap: () => setState(() => _open = false)),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// MoveOS 5's tyre pressure: the scooter's own estimate (low or not, from
+/// how it rides; it has no pressure sensor, so there is no figure) and the
+/// alert switch the stock dashboard keeps in the profile.
+class TyrePressureRow extends ConsumerWidget {
+  const TyrePressureRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (low, on) = ref.watch(vehicleProvider.select((v) => (v.tyrePressureLow, v.tpmsOn)));
+    final (status, color) = switch (low) {
+      true => ('Looks low', DashColors.warning),
+      false => ('Looks fine', DashColors.eco),
+      null => ('No estimate yet', DashColors.ash),
+    };
+    return Column(
+      key: const ValueKey('riding-tyrePressure'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ToggleRow(
+          key: const ValueKey('riding-tyrePressureAlerts'),
+          label: 'Tyre pressure alerts',
+          caption: 'A notice when the scooter thinks a tyre is low',
+          value: on != false,
+          onChanged: ref.read(vehicleProvider.notifier).setTyrePressureAlerts,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 16, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Tyre pressure', style: DashText.caption(20, color: DashColors.bone)),
+                  const SizedBox(width: 16),
+                  Text(status, key: const ValueKey('riding-tyrePressure-status'), style: DashText.value(20, color: color)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Estimated from the ride, with no pressure sensor: check with a gauge when it says low.',
+                style: DashText.caption(18),
+              ),
+            ],
+          ),
         ),
       ],
     );

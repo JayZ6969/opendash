@@ -73,6 +73,11 @@ abstract final class HhmisCmd {
   static const stopCharge = 'VOID_STOP_CHARGE';
   static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
   static const customRideName = 'CUSTOM_RIDE_MODE_NAME';
+
+  /// MoveOS 5's tyre pressure alert switch, and the estimate handed back
+  /// for the profile; both kept by HHMIS in the profile only.
+  static const tpmsToggle = 'TPMS_TOGGLE';
+  static const tpmsValue = 'TPMS_VALUE';
   static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
   static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
@@ -256,6 +261,7 @@ abstract final class HhmisCmd {
     'TAKE_ME_HOME_TOGGLE': 'takeMeHome',
     'SIDE_STAND_TOGGLE': 'sideStandCutOff',
     'PREDICT_RANGE_TOGGLE': 'predictedRange',
+    'SMART_PARK_TOGGLE': 'smartPark',
   };
 
   static const features = {
@@ -274,6 +280,8 @@ abstract final class HhmisCmd {
     // Inverted: 1 is SIDE_STAND_ENABLE, the bypass; see [setFeature].
     RidingFeature.sideStandCutOff: 'SIDE_STAND_TOGGLE',
     RidingFeature.predictedRange: 'PREDICT_RANGE_TOGGLE',
+    // 7.1.30 `toggleScooterFeatureSettings(17)`; see [StockProfile.offersSmartPark].
+    RidingFeature.smartPark: 'SMART_PARK_TOGGLE',
   };
 }
 
@@ -1109,6 +1117,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'BOOL_TAKE_ME_HOME_TOGGLE_STAT': RidingFeature.takeMeHome,
     'BOOL_SIDE_STAND_TOGGLE_STAT': RidingFeature.sideStandCutOff,
     'BOOL_VACATION_MODE_TOGGLE_STAT': RidingFeature.vacationMode,
+    'BOOL_SMART_PARK_TOGGLE_STATE': RidingFeature.smartPark,
   };
 
   @override
@@ -1827,6 +1836,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _lastAbsLamp = absLamp;
       logEvent('hhmis', 'abs_lamp', {'on': absLamp});
     }
+    final tyre = delta['INT_TYRE_PRESSURE_STATUS'];
+    if (tyre == 0 || tyre == 1) _tyreStatus(tyre as int);
+    _tyreNotices();
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
@@ -2020,6 +2032,45 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   int? _lastCruiseStatus;
   bool? _lastAbsLamp;
+
+  int? _lastTyreStatus;
+  bool _tyreToldThisRide = false;
+  bool _tyreParkNotice = false;
+
+  /// Stock hands each estimate back to the vehicle service for the profile
+  /// (`updateTyrePressureStatus` -> TPMS_VALUE), which replays it at the
+  /// next start.
+  void _tyreStatus(int status) {
+    if (status == _lastTyreStatus) return;
+    _lastTyreStatus = status;
+    logEvent('hhmis', 'tyre_pressure', {'low': status == 0});
+    if (capabilities.sends(HhmisCmd.tpmsValue)) _int(HhmisCmd.tpmsValue, status);
+  }
+
+  /// Stock: with the alert on, a 5 s notice once a ride is under way with
+  /// the estimate low, and a longer one at the next PARK.
+  void _tyreNotices() {
+    final v = state;
+    if (v.tpmsOn == false) return;
+    if (v.tyrePressureLow == true && v.vehicleState.motorOn && v.speed > 1 && !_tyreToldThisRide) {
+      _tyreToldThisRide = true;
+      _tyreParkNotice = true;
+      toast('Tyre pressure looks low. Check it when you stop', ToastType.warning);
+    } else if (v.vehicleState == VehicleState.parked && _tyreParkNotice) {
+      _tyreParkNotice = false;
+      _tyreToldThisRide = false;
+      toast('The scooter thinks a tyre is low on air. Check both tyres before the next ride', ToastType.warning);
+    }
+  }
+
+  @override
+  void setTyrePressureAlerts(bool on) {
+    if (!capabilities.tpms) return;
+    if (refuseUnlessStopped(ref, state, 'tpms', 'Stop to change riding settings')) return;
+    logSettingsChange('riding.tyrePressureAlerts', state.tpmsOn, on);
+    _int(HhmisCmd.tpmsToggle, on ? 1 : 0);
+    state = state.copyWith(tpmsOn: () => on);
+  }
 
   /// HHMIS sends 2 (mode unsuitable) or 3 (speed out of range) as the VCU
   /// refuses cruise, and beeps; the reason was only shown from CAN before.

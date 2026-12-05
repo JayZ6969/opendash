@@ -1117,6 +1117,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
     return true;
   }
 
+  /// MoveOS 5's tyre pressure alert switch (`TPMS_TOGGLE`).
+  void setTyrePressureAlerts(bool on) => state = state.copyWith(tpmsOn: () => on);
+
   /// Whether this scooter's software takes a new name for the custom mode.
   bool get renamesCustomRide => true;
 

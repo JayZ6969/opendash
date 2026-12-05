@@ -50,6 +50,11 @@ class StockProfile {
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
 
+  /// Whether this software's dashboard has the smart park switch. 5.0.x's
+  /// service takes SMART_PARK_TOGGLE but its dashboard never sends it;
+  /// 7.1.30's does (`ACTION_SMARTPARK_TOGGLE`).
+  bool get offersSmartPark => false;
+
   /// Vehicle commands (app numbering) this software's dashboard answers
   /// with a screen of its own and no notice.
   Set<int> get screenOnlyCommands => const {};
@@ -317,4 +322,7 @@ class Service7Profile extends MoveOs5Profile {
   /// (`IClientServiceInterfaceBuilder` case 49, `BOOL_APB_TOGGLE_STAT`).
   @override
   bool ignores(String cmd) => false;
+
+  @override
+  bool get offersSmartPark => true;
 }

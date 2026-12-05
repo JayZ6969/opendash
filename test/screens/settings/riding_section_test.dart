@@ -74,6 +74,21 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('tyre pressure: the estimate and its switch on MoveOS 5 only', (tester) async {
+    await openRiding(tester, software: 'gen1-moveos4-4.6.14');
+    expect(k('riding-tyrePressure'), findsNothing);
+    await openRiding(tester, software: 'gen3-moveos5-7.1.30');
+    expect(k('riding-tyrePressure'), findsOneWidget);
+    expect((tester.widget(k('riding-tyrePressure-status')) as Text).data, 'No estimate yet');
+    v().put((d) => d.copyWith(tyrePressureLow: () => true));
+    await settle(tester);
+    expect((tester.widget(k('riding-tyrePressure-status')) as Text).data, 'Looks low');
+    await tester.ensureVisible(k('riding-tyrePressureAlerts'));
+    await tester.tapAt(tester.getRect(k('riding-tyrePressureAlerts')).centerRight - const Offset(30, 0));
+    await settle(tester);
+    expect(container.read(vehicleProvider).tpmsOn, isFalse);
+  });
+
   testWidgets('calibration: what to do first, one Calibrate, then the scooter\'s answer in place', (tester) async {
     await openRiding(tester);
     if (!container.read(ridingSettingsProvider).isOn(RidingFeature.hillHold)) {
