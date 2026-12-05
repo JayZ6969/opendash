@@ -19,6 +19,8 @@ import '../../theme/tokens.dart';
 import '../../screens/settings/settings_look.dart';
 import '../../screens/settings/widgets.dart';
 import 'app_icons.dart';
+import 'outside_apps_section.dart';
+import '../../state/outside_apps.dart';
 import '../../widgets/controls/edge_swipe.dart';
 import '../../services/analytics_logger.dart';
 import '../../services/build_info.dart';
@@ -180,6 +182,12 @@ class _BodyState extends ConsumerState<_Body> {
     final focus = ref.watch(appsFocusProvider);
     final section = ref.watch(appsSectionProvider);
     final fresh = ref.watch(newAppsProvider);
+    final outside = ref.watch(outsideAppsProvider);
+    bool listed(AppSection s) => switch (s) {
+          AppSection.warned => outside.warned.isNotEmpty,
+          AppSection.other => outside.other.isNotEmpty,
+          _ => true,
+        };
     _noteNew(catalog.where((a) => a.section == section && fresh.contains(a.id)).map((a) => a.id));
 
     // A swipe down puts the drawer away, by distance or a flick as the swipe
@@ -210,10 +218,13 @@ class _BodyState extends ConsumerState<_Body> {
               child: Column(
                 children: [
                   for (final s in AppSection.values)
+                    // Its row stays while open, so the page does not vanish under the rider.
+                    if (listed(s) || s == section)
                     SettingsRailItem(
                       key: ValueKey('apps-section-${s.name}'),
                       label: s.label,
                       active: s == section,
+                      glyph: s == AppSection.warned ? (_) => Icon(Icons.warning_rounded, size: 24, color: DashColors.warning) : null,
                       // An update waiting, or an app not yet seen, is shown where its tile is.
                       badge: s != section &&
                           catalog.any((a) => a.section == s && (statuses[a.id] == AppStatus.updateAvailable || fresh.contains(a.id))),
@@ -250,14 +261,18 @@ class _BodyState extends ConsumerState<_Body> {
             left: AppLauncherScreen.contentLeft,
             right: DashSpace.gutter,
             top: DashSpace.overlayTop + 12,
+            bottom: 0,
             child: AnimatedSwitcher(
               duration: DashMotion.fast,
               switchInCurve: Curves.linear,
               switchOutCurve: Curves.linear,
               transitionBuilder: DashMotion.fadeThrough,
               layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
-              child: Column(
+              child: SingleChildScrollView(
                 key: ValueKey(section),
+                physics: const ClampingScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: 120),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -265,6 +280,15 @@ class _BodyState extends ConsumerState<_Body> {
                     key: const ValueKey('apps-explainer'),
                     style: DashText.caption(20, color: theme.bone),
                   ),
+                  if (section == AppSection.warned || section == AppSection.other) ...[
+                    const SizedBox(height: 20),
+                    if (section == AppSection.warned && outside.warned.isNotEmpty)
+                      WarnedAppsList(apps: outside.warned)
+                    else if (section == AppSection.other && outside.other.isNotEmpty)
+                      OtherAppsList(apps: outside.other)
+                    else
+                      Text('Nothing here now.', key: const ValueKey('apps-outside-empty'), style: DashText.caption(20, color: theme.ash)),
+                  ] else ...[
                   const SizedBox(height: 4),
                   // Release downloads over mobile data have resolved and
                   // connected and then never answered; Wi-Fi is what has worked.
@@ -342,7 +366,9 @@ class _BodyState extends ConsumerState<_Body> {
                         ),
                     ],
                   ),
+                  ],
                 ],
+              ),
               ),
             ),
           ),
@@ -449,6 +475,7 @@ class _BodyState extends ConsumerState<_Body> {
                 onSecondary: () => _closeRollback('cancel'),
               ),
             ),
+          const Positioned.fill(child: WarnedOpenScreen()),
           if (_stockDialog)
             Positioned.fill(
               key: const ValueKey('stock-dashboard-dialog'),

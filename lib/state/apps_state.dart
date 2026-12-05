@@ -152,7 +152,7 @@ final appManagerProvider =
 /// An app the island may offer and open over another app: one installed
 /// from Apps without the passcode, whose prompt would be on OpenDash's
 /// screen behind the app. Not Android's own screens or the stock dashboard.
-bool islandSwitchable(CatalogApp app) => app.downloadable && !app.passcode;
+bool islandSwitchable(CatalogApp app) => (app.downloadable || app.outside) && !app.passcode;
 
 /// Withdrawn in the catalogue as it is now, whatever an older copy of the
 /// entry in hand says. OpenDash opens, installs and updates none of these.
@@ -217,19 +217,22 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
             : AppStatus.notInstalled;
         continue;
       }
-      final installed = await tracedPlatformCall(
+      var installed = await tracedPlatformCall(
         'isInstalled',
         () => platform.isInstalled(app.package),
         args: app.package,
         ok: (_) => true,
       );
+      // An outside app is the catalogue's only when its developer signed
+      // the copy there: any APK can take the name.
+      if (installed && app.outside) installed = (await platform.installedInfo(app.package))?.signer == app.signer;
       // One question per catalog entry: the notifier can be gone before
       // the last answer is in.
       if (!ref.mounted) return;
       updated[app.id] = installed
           ? AppStatus.installed
           : AppStatus.notInstalled;
-      if (installed) _remember(app);
+      if (installed && !app.outside) _remember(app);
       // Back on a version, or still on the old one with no way back in
       // hand: nothing is owed for an earlier uninstall.
       if ((installed && !_armed.containsKey(app.id)) || !_owedFor(app.id)) _clearPendingRollback(app.id);
@@ -1505,6 +1508,61 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       return;
     }
     await _openWithWayBack(app, start);
+  }
+
+  /// An app Apps has no tile for (`lib/state/outside_apps.dart`), opened
+  /// as an app for a stop, with the island only as the way back: pulled
+  /// back on the move, never on the island's list or the shortcut key.
+  /// [id] is what the log names it by; its package and name are not
+  /// logged, nor put in a toast that is.
+  Future<void> launchOutside(InstalledApp app, {required String id}) async {
+    final platform = ref.read(platformServiceProvider);
+    final toast = ref.read(toastProvider.notifier);
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_launch', 'Stop to open apps')) return;
+    if (!platform.canDrawOverlays()) {
+      toast.show('Allow OpenDash to display over other apps, so there is a way back');
+      await tracedPlatformCall('openOverlayPermissionSettings', platform.openOverlayPermissionSettings);
+      return;
+    }
+    final entry = CatalogApp(
+      id: id,
+      name: app.label,
+      package: app.package,
+      description: '',
+      releaseUrl: '',
+      license: '',
+      systemApp: true,
+    );
+    final bool started;
+    if (platform is MockPlatformService) {
+      ref.read(mockAppProvider.notifier).show(entry);
+      started = true;
+    } else {
+      started = await tracedPlatformCall('launchApp', () => platform.launchApp(app.package));
+    }
+    if (!ref.mounted) return;
+    if (!started) {
+      toast.show("Couldn't open ${app.label}", type: ToastType.error, logAs: "Couldn't open $id");
+      return;
+    }
+    _outside = entry;
+    logEvent('apps', 'opened', {'id': id, 'auto_return': true});
+    ref.read(appLauncherOpenProvider.notifier).close();
+  }
+
+  /// Android's own "Uninstall?" dialog for [package], at a stop: no silent
+  /// removal. True when it opened.
+  Future<bool> requestRemoval(String package) async {
+    if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_remove', 'Stop to remove apps')) return false;
+    final platform = ref.read(platformServiceProvider);
+    final opened = await tracedPlatformCall('requestUninstall', () => platform.requestUninstall(package));
+    if (!ref.mounted) return false;
+    if (!opened) {
+      ref.read(toastProvider.notifier).show("Couldn't open Android's uninstall", type: ToastType.error);
+      return false;
+    }
+    _outside = _systemFlow('system-uninstall', 'Uninstall');
+    return true;
   }
 
   /// The stock dashboard opens through the recovery shell, not a launch

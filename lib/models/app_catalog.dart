@@ -7,10 +7,17 @@ import 'catalog_format.dart';
 /// Where a tile is on Apps, in words a rider without Android knowledge can
 /// follow: what may stay open on the move, what waits for a stop, and what
 /// is for people who know Android (behind the passcode).
+///
+/// [warned] and [other] hold no catalogue entry: the apps on the scooter
+/// that the catalogue warns about, and those it does not list at all
+/// (`lib/state/outside_apps.dart`). Their rail rows show only when there is
+/// one.
 enum AppSection {
+  warned('Warnings', 'These apps can change how your scooter works, out of OpenDash\'s sight. Remove them unless you rely on them.'),
   ride('For the ride', 'These stay open while you ride, with your speed at the top of the screen.'),
   parked('When parked', 'These open when the scooter is stopped, and close when you ride off.'),
-  advanced('Advanced', 'For people who know Android. Each one asks for your passcode.');
+  advanced('Advanced', 'For people who know Android. Each one asks for your passcode.'),
+  other('Other apps', 'Apps on this scooter that OpenDash does not list. Not checked by OpenDash. They open when stopped.');
 
   const AppSection(this.label, this.explainer);
   final String label;
@@ -75,6 +82,9 @@ class CatalogApp {
   factory CatalogApp.fromJson(Map<String, Object?> j) {
     if (!channelOk(j)) throw FormatException('unknown channel', j['channel']);
     final app = CatalogApp._fromJson(j);
+    // Listed by its developer's key alone: without one, any APK under the
+    // name would be taken for it.
+    if (app.outside && !app.pinned) throw FormatException('an outside app needs its signer', j['id']);
     for (final pattern in [app.asset, ...app.abiAssets.values, app.releaseTitle]) {
       RegExp(pattern);
     }
@@ -86,8 +96,10 @@ class CatalogApp {
         name: j['name']! as String,
         package: j['package']! as String,
         description: j['description']! as String,
-        releaseUrl: j['releaseUrl']! as String,
-        license: j['license']! as String,
+        // Left out for an outside app ([outside]). A build before those
+        // drops such an entry on its own, as it reads both as required.
+        releaseUrl: j['releaseUrl'] as String? ?? '',
+        license: j['license'] as String? ?? '',
         signer: j['signer'] as String? ?? '',
         requiresPhone: j['requiresPhone'] as String?,
         comingSoon: j['comingSoon'] as bool? ?? false,
@@ -222,8 +234,10 @@ class CatalogApp {
   /// way) always is, so a rider who has it can still find it; otherwise
   /// [visibleOn] decides: not when it is [hidden], [revoked], beta for a
   /// rider not on [beta], or needs a newer OpenDash than [build].
+  /// An [outside] app has nothing to offer, so it is on Apps only while it
+  /// is on the head unit.
   bool shownWith(AppStatus? status, {required int build, required bool beta}) =>
-      (status != null && status != AppStatus.notInstalled) || visibleOn(toJson(), beta: beta, build: build);
+      (status != null && status != AppStatus.notInstalled) || (!outside && visibleOn(toJson(), beta: beta, build: build));
 
   /// For a button no wider than the boot button, where the full name was
   /// shrunk to fit: "Android Settings" came out about 11 px high on the
@@ -306,8 +320,16 @@ class CatalogApp {
   /// install.
   String get source => releaseUrl.startsWith('https://codeberg.org/') ? 'Codeberg' : 'GitHub';
 
-  /// Fetched and installed by OpenDash, as opposed to part of the image.
-  bool get downloadable => !systemApp && !comingSoon;
+  /// Fetched and installed by OpenDash, as opposed to part of the image or
+  /// [outside].
+  bool get downloadable => !systemApp && !comingSoon && !outside;
+
+  /// Listed, never installed, by OpenDash: an entry without a [releaseUrl],
+  /// for an app riders get elsewhere (their own build of a navigation app).
+  /// It counts as installed only when [signer] signed the copy on the head
+  /// unit, and then takes its riding rules ([usableWhileRiding]) from here;
+  /// any other copy is one of the other apps on the scooter.
+  bool get outside => !systemApp && releaseUrl.isEmpty;
 
   /// Has a signing certificate to hold a download to.
   bool get pinned => signer.length == 64;

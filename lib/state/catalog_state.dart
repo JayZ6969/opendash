@@ -148,6 +148,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
   /// The theme entries of the catalogue in use.
   List<Map<String, Object?>> get themes => _bootThemes ?? (_held ?? _bundled).themes;
 
+  /// The apps riders are warned about, from the catalogue in use.
+  List<Map<String, Object?>> get flagged => (_held ?? _bundled).flagged;
+
   @override
   List<CatalogApp> build() {
     ref.onDispose(() {

@@ -30,6 +30,36 @@ class ApkInfo {
         );
 }
 
+/// An app on the head unit with a launcher (or home screen) entry, as
+/// Android lists it: what Apps sorts into the catalogue's, the ones it warns
+/// about and the others (`lib/state/outside_apps.dart`).
+class InstalledApp {
+  const InstalledApp({required this.package, required this.label, this.system = false, this.signers = const []});
+
+  final String package;
+  final String label;
+
+  /// Part of the system image, or an update to one.
+  final bool system;
+
+  /// SHA-256 of each signing certificate, lowercase hex; empty when Android
+  /// would not say.
+  final List<String> signers;
+
+  static InstalledApp? fromMap(Object? m) {
+    if (m is! Map) return null;
+    final package = m['package'];
+    if (package is! String || package.isEmpty) return null;
+    final label = m['label'];
+    return InstalledApp(
+      package: package,
+      label: label is String && label.trim().isNotEmpty ? label.trim() : package,
+      system: m['system'] == true,
+      signers: [for (final c in (m['signers'] as List?) ?? const []) if (c is String) c.toLowerCase()],
+    );
+  }
+}
+
 abstract class PlatformService {
   // The reads Android answers at once are plain calls, not Futures: on
   // the scooter they go to Kotlin directly (pigeons/platform_reads.dart).
@@ -81,6 +111,17 @@ abstract class PlatformService {
   /// it opened; whether the rider confirmed is seen only in the package
   /// being gone.
   Future<bool> requestUninstall(String packageName);
+
+  /// Every app with a launcher or home screen entry but OpenDash and its
+  /// helper; null when Android would not say.
+  Future<List<InstalledApp>?> launchableApps();
+
+  /// [package]'s launcher icon as a PNG, null where it has none.
+  Future<Uint8List?> appIcon(String package);
+
+  /// `persist.ola.security.scootermode`: `cust` as delivered, `serv` or `mfg`
+  /// once something switched it; empty when unreadable. Read only.
+  Future<String> scooterMode();
 
   /// Android's Wi-Fi panel (Android 10+): the network list and its password
   /// prompt, without the rest of Android Settings.

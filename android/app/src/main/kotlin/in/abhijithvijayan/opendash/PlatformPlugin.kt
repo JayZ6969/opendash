@@ -2,7 +2,10 @@ package `in`.abhijithvijayan.opendash
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -19,6 +22,7 @@ import java.net.URL
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
+import `in`.abhijithvijayan.opendash.helper.HelperContract
 
 class PlatformPlugin private constructor(
     private val activity: Activity,
@@ -39,6 +43,10 @@ class PlatformPlugin private constructor(
             "ro.build.date.utc", "ro.vendor.build.date.utc", "ro.vendor.build.version.incremental",
             "ro.sf.lcd_density", "gsm.version.baseband",
         )
+        /// Switched to `serv` by some mods (S1 Mods): Diagnostics says so.
+        /// Read, never written.
+        private const val SCOOTER_MODE = "persist.ola.security.scootermode"
+        private const val ICON_PX = 96
         private const val CHANNEL = "in.abhijithvijayan.opendash.platform"
         private const val FETCH_TEXT_CAP = 1L shl 20
 
@@ -120,6 +128,18 @@ class PlatformPlugin private constructor(
             // Android 10's Wi-Fi panel: networks, their password prompt and
             // nothing else of Android Settings (opened on the Gen 1 head unit
             // with `am start -a android.settings.panel.action.WIFI`).
+            // Every app with a launcher or home screen entry, for Apps to
+            // sort (lib/state/outside_apps.dart). Read only: which are
+            // trusted, warned about or listed is decided in Dart.
+            "launchableApps" -> Thread {
+                val apps = launchableApps()
+                activity.runOnUiThread { result.success(apps) }
+            }.start()
+            "appIcon" -> Thread {
+                val png = appIcon(call.arguments as String)
+                activity.runOnUiThread { result.success(png) }
+            }.start()
+            "scooterMode" -> result.success(systemProp(SCOOTER_MODE))
             "openWifiPanel" ->
                 if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -806,6 +826,63 @@ class PlatformPlugin private constructor(
         }.joinToString("\n")
     } catch (_: Exception) {
         ""
+    }
+
+    private fun systemProp(name: String): String = try {
+        val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+        (get.invoke(null, name) as? String).orEmpty().trim()
+    } catch (_: Exception) {
+        ""
+    }
+
+    private fun launchableApps(): List<Map<String, Any?>>? = try {
+        val pm = activity.packageManager
+        val own = setOf(activity.packageName, HelperContract.HELPER)
+        val packages = linkedSetOf<String>()
+        for (category in listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_HOME)) {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+                .mapTo(packages) { it.activityInfo.packageName }
+        }
+        packages.filter { it !in own }.mapNotNull { name ->
+            try {
+                val info = pm.getPackageInfo(name, SIGNER_FLAGS)
+                val app = info.applicationInfo ?: return@mapNotNull null
+                mapOf(
+                    "package" to name,
+                    "label" to app.loadLabel(pm).toString(),
+                    "system" to (app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0),
+                    "signers" to signersOf(info),
+                )
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /// Every certificate the package is signed with, and those it rotated
+    /// from: a mod is matched by any of them.
+    private fun signersOf(info: android.content.pm.PackageInfo): List<String> {
+        val s = if (Build.VERSION.SDK_INT >= 28) info.signingInfo else null
+        @Suppress("DEPRECATION")
+        val certs = (s?.apkContentsSigners.orEmpty().toList() + s?.signingCertificateHistory.orEmpty().toList())
+            .ifEmpty { info.signatures.orEmpty().toList() }
+        return certs.map { c -> MessageDigest.getInstance("SHA-256").digest(c.toByteArray()).joinToString("") { "%02x".format(it) } }.distinct()
+    }
+
+    private fun appIcon(packageName: String): ByteArray? = try {
+        val drawable = activity.packageManager.getApplicationIcon(packageName)
+        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, ICON_PX, ICON_PX)
+        drawable.draw(Canvas(bitmap))
+        java.io.ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            out.toByteArray()
+        }
+    } catch (_: Exception) {
+        null
     }
 
     /// `type name (vendor)` for each sensor the head unit has: the ambient
