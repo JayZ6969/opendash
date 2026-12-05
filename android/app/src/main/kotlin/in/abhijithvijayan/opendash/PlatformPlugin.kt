@@ -153,6 +153,16 @@ class PlatformPlugin private constructor(
             }
             "foregroundPackage" -> result.success(foregroundPackage())
             "hasNotificationAccess" -> result.success(hasNotificationAccess())
+            "keyboardTheme" -> result.success(
+                try {
+                    activity.sendBroadcast(
+                        Intent("com.android.inputmethod.latin.DARKMODE_ENABLED").putExtra("isDarkModeEnabled", call.arguments == true),
+                    )
+                    true
+                } catch (e: Exception) {
+                    false
+                },
+            )
             "bringToFront" -> result.success(
                 try {
                     ReturnOverlay.bringToFront(activity)

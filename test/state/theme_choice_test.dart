@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -118,5 +120,19 @@ void main() {
     expect(c.day, 'light');
     expect(c.night, 'dark');
     expect(ThemeChoice.fromJson({'theme': 'classic'}), isNull);
+  });
+
+  test('Android\'s keyboard is told light or dark, at start and on each switch, as stock', () async {
+    await prefs({});
+    final platform = MockPlatformService();
+    final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    addTearDown(c.dispose);
+    c.listen(keyboardThemeProvider, (_, _) {});
+    expect(platform.keyboardThemes, [false], reason: 'a fresh install starts on Light');
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    await Future<void>.delayed(Duration.zero);
+    c.read(themeProvider.notifier).setTheme(DashTheme.ember, toast: false);
+    await Future<void>.delayed(Duration.zero);
+    expect(platform.keyboardThemes, [false, true], reason: 'once per change of side');
   });
 }

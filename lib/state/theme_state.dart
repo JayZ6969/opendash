@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
+import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
 import '../theme/dash_theme.dart';
@@ -99,6 +100,14 @@ final activePaletteProvider = Provider<DashTheme>((ref) {
     return ((chosen.isLight ? skin.defaultDay : null) ?? skin.defaultNight).palette;
   }
   return chosen;
+});
+
+/// Android's keyboard follows the dash's light or dark look, as under the
+/// stock dashboard. Kept alive from the app's root.
+final keyboardThemeProvider = Provider<void>((ref) {
+  ref.listen(activePaletteProvider.select((p) => !p.isLight), (_, dark) {
+    ref.read(platformServiceProvider).sendKeyboardTheme(dark: dark).catchError((Object _) => false);
+  }, fireImmediately: true);
 });
 
 /// The charging screen uses the night palette even during the day.

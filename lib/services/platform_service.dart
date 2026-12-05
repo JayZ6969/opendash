@@ -157,6 +157,10 @@ abstract class PlatformService {
   Future<HelperInstall> installHelper();
   Future<bool> bringToFront();
 
+  /// Tells Android's keyboard whether the dash is dark, as stock does on
+  /// every theme change (`com.android.inputmethod.latin.DARKMODE_ENABLED`).
+  Future<bool> sendKeyboardTheme({required bool dark});
+
   /// Downloads an APK to the app's cache. For a GitHub releases page,
   /// [version] picks the release; without one it is the newest.
   /// [asset] is a pattern for the one APK to take where a release carries
