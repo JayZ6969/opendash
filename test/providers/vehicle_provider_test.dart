@@ -1446,6 +1446,19 @@ void main() {
       });
     });
 
+    test('"Stop charging" sends stock\'s VOID_STOP_CHARGE, only on a hyper or boost charger', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 40});
+      h.notifier.stopCharging();
+      await pumpEventQueue();
+      expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), isEmpty);
+      h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
+      h.notifier.stopCharging();
+      await pumpEventQueue();
+      expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+      h.dispose();
+    });
+
     test('at the limit on a public charger: told, and the charge is stopped, once', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();

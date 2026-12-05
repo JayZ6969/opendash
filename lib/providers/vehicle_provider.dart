@@ -70,6 +70,7 @@ abstract final class HhmisCmd {
   static const passcodeChange = 'STR_PROFILE_PASSCODE_CHANGE';
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
   static const stopCharge = 'VOID_STOP_CHARGE';
+  static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
   static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
   static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
@@ -2039,6 +2040,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   static const defaultLimitBelow = 70;
 
+  @override
+  void stopCharging() {
+    final sends = state.hyperCharging && capabilities.sends(HhmisCmd.stopCharge);
+    logEvent('hhmis', 'stop_charge', {'sent': sends, 'soc': state.batterySoc});
+    if (!sends) return;
+    _hcLimit = noLimit;
+    _void(HhmisCmd.stopCharge, onSent: 'Stopping the charge');
+  }
+
   /// Stock `onAccessRevokeStatus`: the profile service's time fence for the
   /// rider ended (revoke) or was changed or deleted (restore); the vehicle
   /// decides what a revoked rider may still do.
@@ -2281,6 +2291,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final revoke = delta['_accessRevoke'];
     if (revoke is bool) _driverAccess(revoke);
+    final calibrated = delta['BOOL_USER_CALIBRATION_STATUS'];
+    if (calibrated is bool) _calibrationAnswer(calibrated);
     if (delta['_vdpMissing'] == true) {
       logEvent('hhmis', 'unbind', {
         'reason': 'vdp_missing',
@@ -4243,6 +4255,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void acceptHillHoldTerms() => _void(HhmisCmd.hillHoldConditionAccepted);
+
+  /// When the rider last asked for a calibration: its answer
+  /// (`BOOL_USER_CALIBRATION_STATUS`, which stock only logs) is told only
+  /// within [calibrationAnswerWindow] of that.
+  int? _calibrationAskedMicros;
+  static const calibrationAnswerWindow = Duration(seconds: 30);
+
+  @override
+  void calibrateHillHold() {
+    final sends = capabilities.sends(HhmisCmd.hillHoldCalibration);
+    logEvent('hhmis', 'hill_hold_calibration', {'asked': true, 'sent': sends});
+    if (!sends) return;
+    _calibrationAskedMicros = AnalyticsLogger.instance.monoMicros;
+    _void(HhmisCmd.hillHoldCalibration);
+  }
+
+  void _calibrationAnswer(bool ok) {
+    final asked = _calibrationAskedMicros;
+    final mine = asked != null &&
+        AnalyticsLogger.instance.monoMicros - asked <= calibrationAnswerWindow.inMicroseconds;
+    logEvent('hhmis', 'hill_hold_calibration', {'ok': ok, 'asked_by_rider': mine});
+    if (!mine) return;
+    _calibrationAskedMicros = null;
+    toast(
+      ok ? 'Hill hold calibrated' : 'Calibration failed. Park on level ground and try again',
+      ok ? ToastType.success : ToastType.warning,
+    );
+  }
 
   @override
   void sendAlarmSound(int index) => _int(HhmisCmd.alarmSoundAlert, index);

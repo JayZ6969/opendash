@@ -314,6 +314,34 @@ void main() {
       });
     });
 
+    test('calibration: stock\'s request, stopped only, and the answer it asked for is told', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.calls, [_void('HILL_HOLD_CALIBRATION_REQ')]);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(toastProvider)?.message, 'Hill hold calibrated');
+        expect(AnalyticsLogger.instance.recent('hhmis', 'hill_hold_calibration'), hasLength(2));
+        h.dispose();
+      });
+    });
+
+    test('calibration is not sent while riding, and an answer nobody asked for says nothing', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': false});
+        expect(h.container.read(toastProvider), isNull);
+        h.hhmis({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 30});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains('CALIBRATION')), isEmpty);
+        h.dispose();
+      });
+    });
+
     test('the vehicle remembers the consent: no disclaimer after a restart', () {
       fakeAsync((async) {
         final h = _Harness();

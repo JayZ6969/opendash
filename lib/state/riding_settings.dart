@@ -504,6 +504,11 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     ref.read(toastProvider.notifier).show('Scooter did not confirm ${f.toastName}', type: ToastType.warning);
   }
 
+  void calibrateHillHold() {
+    if (_refused('hill_hold_calibration')) return;
+    ref.read(vehicleProvider.notifier).calibrateHillHold();
+  }
+
   /// Stock ACTION_HILLHOLDDISCLAIMERPOPUP_AGREE: HILL_HOLD_CONDITION_ACCEPTED
   /// first, then the toggle.
   void acknowledgeHillHold() {

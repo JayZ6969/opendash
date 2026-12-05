@@ -1278,6 +1278,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The rest of the riding settings that reach the vehicle; all ClientCmds
   /// on the bridge, nothing to do in the mock.
   void acceptHillHoldTerms() {}
+
+  /// Stock `ACTION_SCOOTER_CALIBRATION` step 4: HILL_HOLD_CALIBRATION_REQ.
+  void calibrateHillHold() {}
+
+  /// Stock `ACTION_STOP_CHARGING_PRESSED` on the hypercharging screen.
+  void stopCharging() {}
   void sendAlarmSound(int index) {}
   void stopAlarmSound() {}
   void sendSafetySensitivity(int level) {}

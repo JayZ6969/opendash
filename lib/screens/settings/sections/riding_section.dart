@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'custom_ride_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,6 +106,8 @@ class RidingSection extends ConsumerWidget {
               value: s.isOn(f),
               onChanged: (on) => n.setFeature(f, on),
             ),
+            if (f == RidingFeature.hillHold && scooter.sends('HILL_HOLD_CALIBRATION_REQ'))
+              sub(f, _CalibrateButton(onConfirmed: n.calibrateHillHold)),
             if (f == RidingFeature.tamper)
               sub(
                 f,
@@ -149,4 +153,51 @@ class RidingSection extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Stock's calibration screens end in one request; a calibration taken on a
+/// slope makes hill hold worse, so the first tap only says what is needed.
+class _CalibrateButton extends StatefulWidget {
+  const _CalibrateButton({required this.onConfirmed});
+  final VoidCallback onConfirmed;
+
+  @override
+  State<_CalibrateButton> createState() => _CalibrateButtonState();
+}
+
+class _CalibrateButtonState extends State<_CalibrateButton> {
+  static const _confirmFor = Duration(seconds: 5);
+  Timer? _armed;
+
+  @override
+  void dispose() {
+    _armed?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (_armed != null) {
+      _armed!.cancel();
+      setState(() => _armed = null);
+      widget.onConfirmed();
+      return;
+    }
+    setState(() => _armed = Timer(_confirmFor, () => mounted ? setState(() => _armed = null) : null));
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_armed != null) ...[
+            Text('Park the scooter on level ground first', style: DashText.caption(20)),
+            const SizedBox(height: 8),
+          ],
+          PrimaryButton(
+            _armed == null ? 'Calibrate hill hold' : 'Tap again to calibrate',
+            key: const ValueKey('riding-hillHoldCalibrate'),
+            onTap: _tap,
+          ),
+        ],
+      );
 }
