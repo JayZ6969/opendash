@@ -685,6 +685,36 @@ void main() {
       });
     });
 
+    for (final reason in DashIsland.removedByKotlin) {
+      test('removed by Kotlin ($reason), the same model goes out again at the next keep-alive', () {
+        island((async, c, b, platform, v) {
+          ride(v);
+          open(async, c, auto);
+          async.elapse(const Duration(seconds: 2));
+          final sent = b.sets.length;
+          final last = b.sets.last;
+          b.emit('hidden', {'reason': reason});
+          expect(c.read(dashIslandProvider), isNull);
+          async.elapse(DashIsland.keepAliveEvery);
+          expect(b.sets.length, sent + 1);
+          expect(b.sets.last['state'], last['state']);
+          expect(c.read(dashIslandProvider), isNotNull);
+          async.elapse(const Duration(seconds: 3));
+          expect(b.sets.length, sent + 1, reason: 'once, not at every keep-alive');
+        });
+      });
+    }
+
+    test('a removal Kotlin reports for a reason of its own (no permission) is not retried', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        final sent = b.sets.length;
+        b.emit('hidden', {'reason': 'no_permission'});
+        async.elapse(const Duration(seconds: 3));
+        expect(b.sets.length, sent);
+      });
+    });
+
     test('a keep-alive goes out every second while it is up', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);
