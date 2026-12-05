@@ -557,6 +557,8 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       PrefsService.setBool(PrefsKeys.flatCheckPassed, true);
     }
     if (!ok) _unconfirmed(f, waiting.$2, false);
+    // Stock saves this one to the rider's profile itself, on the answer.
+    if (ok && f == RidingFeature.autoTurnOff) ref.read(vehicleProvider.notifier).saveAutoTurnOffToProfile(waiting.$2);
   }
 
   /// Like the regen pick: a toggle the scooter did not take goes back to

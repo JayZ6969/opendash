@@ -143,6 +143,11 @@ abstract final class HhmisCmd {
   /// INT_MODE_UPDATE: stock `Constants.Moods` (0 Eclipse, 1 Vintage,
   /// 2 Bolt). HHMIS persists it and switches the engine sound and chime set.
   static const modeUpdate = 'INT_MODE_UPDATE';
+
+  /// INT_THEME_UPDATE: Light 0, Dark 1, Auto 2 (`SettingsInfoManager.
+  /// updateTheme`). HHMIS only saves it in the rider's profile and replays
+  /// it as INT_PROFILE_THEME_UPDATE, which OpenDash does not act on.
+  static const themeUpdate = 'INT_THEME_UPDATE';
   static const projectLoaded = 'PROJECT_LOADED';
   static const rebootOnFaultAck = 'VOID_REBOOT_ON_FAULT_ACK';
 
@@ -213,6 +218,7 @@ abstract final class HhmisCmd {
     blePairStat: 'blePairStat',
     triggerSmartLight: 'triggerSmartLight',
     modeUpdate: 'modeUpdate',
+    themeUpdate: 'themeUpdate',
     esclLock: 'esclLock',
     sideStandStatus: 'sideStandStatus',
     btCallActiveStatus: 'btCallActiveStatus',
@@ -2975,6 +2981,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// at every unlock.
   static const profileCustomRideMode = 'INT_CUSTOM_RIDE_MODE';
   static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
+  static const profileAutoIndicator = 'INT_AUTO_INDICATOR';
 
   /// How long a save waits for `BOOL_CUSTOM_RIDE_MODE_RESPONSE`. The stock
   /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s. 2026-11-28,
@@ -4807,6 +4814,25 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void playChime(int chime) => _int(HhmisCmd.playChime, chime);
+
+  /// Stock sends the rider's pick and says nothing when it does not go:
+  /// the look has changed either way.
+  @override
+  void saveThemeToProfile(int theme) {
+    if (!capabilities.sends(HhmisCmd.themeUpdate)) return;
+    _send('sendIntCmd', {'cmd': HhmisCmd.themeUpdate, 'value': theme});
+  }
+
+  /// HPMS `updateInt(INT_AUTO_INDICATOR)`: the vehicle service does not
+  /// keep this switch, so without it the next profile load replays the
+  /// old one (U10-F1).
+  @override
+  void saveAutoTurnOffToProfile(bool on) {
+    ref.read(btBridgeProvider).invoke('profileUpdateInt', {'cmd': profileAutoIndicator, 'value': on ? 1 : 0}).then(
+      (r) => logEvent('hpms', 'profile_save', {'what': 'autoTurnOff', 'ok': r == true}),
+      onError: (Object e) => logEvent('hpms', 'profile_save', {'what': 'autoTurnOff', 'ok': false, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()}),
+    );
+  }
 
   @override
   void setFeature(RidingFeature feature, bool on) {

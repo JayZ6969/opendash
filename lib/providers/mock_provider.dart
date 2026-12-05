@@ -1285,6 +1285,13 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void acknowledgeHealthPopup() {}
   void setSoundMood(int mood) {}
 
+  /// The rider's Light (0), Dark (1) or Auto (2), for their profile.
+  void saveThemeToProfile(int theme) {}
+
+  /// Indicator auto-off as the rider set it and the vehicle took it, for
+  /// their profile.
+  void saveAutoTurnOffToProfile(bool on) {}
+
   /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
   void playChime(int chime) => logEvent('hhmis', 'chime', {'chime': chime});
 
