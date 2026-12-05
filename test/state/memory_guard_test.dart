@@ -88,6 +88,19 @@ void main() {
     });
   });
 
+  test('never while the stop is not proven; the next proof of a stop lets it go', () {
+    run((async, c, v, p) {
+      v.put((d) => d.copyWith(scooterAsleep: true, hhmisBacked: true, hhmisSilent: true));
+      expect(c.read(vehicleProvider).provenStopped, isFalse);
+      rssMb = 900;
+      async.elapse(const Duration(minutes: 10));
+      expect(p.selfRestarts, isEmpty, reason: 'a frozen 0 is not a stop');
+      v.put((d) => d.copyWith(hhmisSilent: false));
+      async.flushMicrotasks();
+      expect(p.selfRestarts, [900], reason: 'the asleep scooter\'s data proves the stop for a moment');
+    });
+  });
+
   test('screen on: a countdown with the reason and the memory, then the restart', () {
     run((async, c, v, p) {
       rssMb = 820;
