@@ -349,7 +349,47 @@ void main() {
         expect(h.calls, [_int('HAZARD_LIGHT_TOGGLE', 0)]);
         async.elapse(const Duration(milliseconds: 1));
         expect(h.calls, [_int('HAZARD_LIGHT_TOGGLE', 0), _int('VACATION_MODE_TOGGLE', 1)]);
+        expect(h.settings.isOn(RidingFeature.vacationMode), isFalse, reason: 'not before HHMIS answers');
+        h.hhmis({'BOOL_VACATION_MODE_TOGGLE_STAT': true});
         expect(h.settings.isOn(RidingFeature.vacationMode), isTrue);
+        expect(h.container.read(toastProvider)?.message, 'Vacation mode enabled');
+        h.dispose();
+      });
+    });
+
+    test('a refused or unanswered entry leaves the toggle off and says so', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.riding.setFeature(RidingFeature.vacationMode, true);
+        h.riding.confirmVacation();
+        async.elapse(AidlVehicleNotifier.vacationSendDelay);
+        h.hhmis({'BOOL_VACATION_MODE_TOGGLE_STAT': false});
+        expect(h.settings.isOn(RidingFeature.vacationMode), isFalse);
+        expect(h.container.read(toastProvider)?.message, 'Scooter did not confirm Vacation mode');
+        h.riding.setFeature(RidingFeature.vacationMode, true);
+        h.riding.confirmVacation();
+        async.elapse(RidingSettingsNotifier.vacationAckTimeout);
+        expect(h.settings.isOn(RidingFeature.vacationMode), isFalse);
+        expect(AnalyticsLogger.instance.recent('settings', 'vacation_unconfirmed'), hasLength(2));
+        h.dispose();
+      });
+    });
+
+    test('with a charger plugged (BOOL_VACATION_MODE_FLAG false) it is refused, as stock greys the row', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.hhmis({'BOOL_VACATION_MODE_FLAG': false});
+        expect(h.container.read(vehicleProvider).vacationAllowed, isFalse);
+        h.riding.setFeature(RidingFeature.vacationMode, true);
+        async.elapse(const Duration(seconds: 1));
+        expect(h.settings.vacationPrompt, isFalse);
+        expect(h.calls, isEmpty);
+        expect(h.container.read(toastProvider)?.message, RidingSettingsNotifier.vacationChargerMessage);
+        h.hhmis({'BOOL_VACATION_MODE_FLAG': true});
+        h.riding.setFeature(RidingFeature.vacationMode, true);
+        expect(h.settings.vacationPrompt, isTrue);
         h.dispose();
       });
     });
@@ -367,6 +407,7 @@ void main() {
         h.riding.confirmVacation();
         async.elapse(AidlVehicleNotifier.vacationSendDelay);
         expect(h.calls, [_int('VACATION_MODE_TOGGLE', 1)]);
+        h.hhmis({'BOOL_VACATION_MODE_TOGGLE_STAT': true});
 
         h.riding.setFeature(RidingFeature.vacationMode, false);
         async.flushMicrotasks();

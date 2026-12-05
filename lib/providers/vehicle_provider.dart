@@ -1079,6 +1079,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'BOOL_MOTOR_CUTOFF_TOGGLE_STAT': RidingFeature.motorCutOff,
     'BOOL_TAKE_ME_HOME_TOGGLE_STAT': RidingFeature.takeMeHome,
     'BOOL_SIDE_STAND_TOGGLE_STAT': RidingFeature.sideStandCutOff,
+    'BOOL_VACATION_MODE_TOGGLE_STAT': RidingFeature.vacationMode,
   };
 
   @override

@@ -10,6 +10,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/typography.dart';
 import '../../../state/scooter_capabilities.dart';
+import '../../../providers/mock_provider.dart';
 
 class RidingSection extends ConsumerWidget {
   const RidingSection({super.key});
@@ -31,6 +32,7 @@ class RidingSection extends ConsumerWidget {
     final useMiles = ref.watch(useMilesProvider);
     final n = ref.read(ridingSettingsProvider.notifier);
     final scooter = ref.watch(scooterCapabilitiesProvider);
+    final vacationBlocked = ref.watch(vehicleProvider.select((v) => v.vacationAllowed == false));
 
     Widget sub(RidingFeature f, Widget child) => AnimatedSize(
           duration: DashMotion.fast,
@@ -100,7 +102,10 @@ class RidingSection extends ConsumerWidget {
               label: f.label,
               caption: f == RidingFeature.sideStandCutOff && s.standBypassIgnored
                   ? "This scooter ignored the bypass last time: the stand still stopped it. Try again if its software has changed."
-                  : f.caption,
+                  : f == RidingFeature.vacationMode && vacationBlocked
+                      ? RidingSettingsNotifier.vacationChargerMessage
+                      : f.caption,
+              enabled: !(f == RidingFeature.vacationMode && vacationBlocked && !s.isOn(f)),
               value: s.isOn(f),
               onChanged: (on) => n.setFeature(f, on),
             ),

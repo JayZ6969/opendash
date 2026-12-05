@@ -814,6 +814,7 @@ class VehicleData {
     this.featureMirror = const {},
     this.featureAvailable = const {},
     this.hillHoldConsent,
+    this.vacationAllowed,
     this.alarmSoundIndex,
     this.safetySensitivity,
     this.stockAutoDownload,
@@ -1268,6 +1269,10 @@ class VehicleData {
   /// `INT_PERSISTED_USER_HILLHOLD_CONDITIONACCEPTED == 1`; null until HHMIS
   /// replays the profile.
   final bool? hillHoldConsent;
+
+  /// HHMIS's `BOOL_VACATION_MODE_FLAG`, which is "no charger plugged"
+  /// (`checkVacationModeFlag`); stock greys the vacation row on false.
+  final bool? vacationAllowed;
 
   /// `INT_PERSISTED_ALARM_ALERT_SOUND`: 0 or 1, the two stock alarm sounds.
   final int? alarmSoundIndex;
@@ -1891,6 +1896,7 @@ class VehicleData {
     Map<String, bool>? featureMirror,
     Map<String, bool>? featureAvailable,
     bool? Function()? hillHoldConsent,
+    bool? Function()? vacationAllowed,
     int? Function()? alarmSoundIndex,
     int? Function()? safetySensitivity,
     int? Function()? stockAutoDownload,
@@ -2099,6 +2105,7 @@ class VehicleData {
       hillHoldConsent: hillHoldConsent != null
           ? hillHoldConsent()
           : this.hillHoldConsent,
+      vacationAllowed: vacationAllowed != null ? vacationAllowed() : this.vacationAllowed,
       alarmSoundIndex: alarmSoundIndex != null
           ? alarmSoundIndex()
           : this.alarmSoundIndex,
@@ -2237,6 +2244,7 @@ class VehicleData {
     featureMirror,
     featureAvailable,
     hillHoldConsent,
+    vacationAllowed,
     alarmSoundIndex,
     safetySensitivity,
     stockAutoDownload,

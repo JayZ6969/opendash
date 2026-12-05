@@ -286,6 +286,9 @@ VehicleData _applyOne(
       return _mirror(v, raw, 'motorCutOff');
     case 'BOOL_VACATION_PERSIST_TOGGLE_STAT':
       return _mirror(v, raw, 'vacationMode');
+    case 'BOOL_VACATION_MODE_FLAG':
+      final allowed = _bool(raw);
+      return allowed == null ? v : v.copyWith(vacationAllowed: () => allowed);
     case 'BOOL_PREDICT_RANGE_PERSIST_TOGGLE_STAT':
       return _mirror(v, raw, 'predictedRange');
     case 'BOOL_TAKE_ME_HOME_PERSIST_TOGGLE_STAT':
@@ -818,7 +821,6 @@ const ignoredHhmisKeys = {
   'FLOAT_VEHICLE_MOTOR_TORQUE',
   // Ola's tech-pack fences and vacation mode: cloud-side features.
   'BOOL_TECH_PACH_VACATION_MODE',
-  'BOOL_VACATION_MODE_FLAG',
   'INT_TECH_PACH_GEO_FENCE',
   'INT_TECH_PACH_MODE_FENCE',
   'INT_TECH_PACH_TIME_FENCE',
