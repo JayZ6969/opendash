@@ -18,7 +18,7 @@ import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart' show whatsNewReturnProvider, whatsNewTurnProvider;
-import '../../state/widget_panel_state.dart' show clusterPageRequestProvider;
+import '../../state/widget_panel_state.dart' show ClusterPageShown, clusterPageRequestProvider, clusterPageShownProvider, widgetPageProvider;
 import '../../widgets/overlays/whats_new_card.dart' show whatsNewReturnAtProvider;
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
@@ -110,6 +110,8 @@ class CoreKit implements ClusterKit {
         ),
         child: _read('range', rangeViewProvider, builder),
       );
+  @override
+  Widget batteryAside(Widget Function(BuildContext, BatteryAsideView) builder) => _read('batteryAside', batteryAsideViewProvider, builder);
   @override
   Widget clock(Widget Function(BuildContext, String) builder) =>
       ClockGestures(child: _read('clock', vehicleProvider.select((v) => v.time), builder));
@@ -323,6 +325,12 @@ final rangeViewProvider = Provider<RangeView>((ref) {
       peek: true,
     );
   }
+  return _learnedRange(ref);
+});
+
+RangeView _learnedRange(Ref ref) {
+  final r = ref.watch(rangeReadoutProvider);
+  final useMiles = ref.watch(useMilesProvider);
   final km = r.shownKm ?? ref.watch(staleRangeProvider);
   return RangeView(
     value: km == null ? null : toDisplayDistance(km, useMiles),
@@ -331,6 +339,20 @@ final rangeViewProvider = Provider<RangeView>((ref) {
     limp: r.kind == RangeKind.limp,
     seen: r.shownKm == null && km != null,
   );
+}
+
+/// Shown while the active theme's panel ([ThemeTour.panel]) is off the page
+/// it names 'battery': Classic's widget pages by [widgetPageProvider], a
+/// theme's own [ClusterKit.pages] by [clusterPageShownProvider].
+final batteryAsideViewProvider = Provider<BatteryAsideView>((ref) {
+  final panel = ref.watch(activeSkinProvider.select((s) => s.tour?.panel));
+  final battery = panel?.names.indexOf('battery') ?? -1;
+  final page = switch (panel?.id) {
+    null => battery,
+    ClassicParts.widgetPagesId => ref.watch(widgetPageProvider),
+    final id => ref.watch(clusterPageShownProvider.select((m) => m[id]?.$2 ?? 0)),
+  };
+  return BatteryAsideView(shown: battery >= 0 && page != battery, battery: ref.watch(batteryViewProvider), range: _learnedRange(ref));
 });
 
 Level _tempLevel(int t, {required int warn, required int danger}) => t > danger ? Level.critical : (t > warn ? Level.warning : Level.normal);
@@ -536,6 +558,7 @@ class _Pages extends ConsumerStatefulWidget {
 
 class _PagesState extends ConsumerState<_Pages> {
   late final PageController _controller;
+  late final ClusterPageShown _shown;
 
   /// The pages repeat both ways, as Classic's panel: a swipe past the last
   /// page lands on the first and one back from the first on the last.
@@ -562,10 +585,17 @@ class _PagesState extends ConsumerState<_Pages> {
       });
     }
     _controller = PageController(initialPage: _cycle + _page);
+    _shown = ref.read(clusterPageShownProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _shown.show(widget.id, this, _page);
+    });
   }
 
   @override
   void dispose() {
+    // Not while the tree is locked for unmounting.
+    final id = widget.id;
+    scheduleMicrotask(() => _shown.gone(id, this));
     _controller.dispose();
     super.dispose();
   }
@@ -651,6 +681,7 @@ class _PagesState extends ConsumerState<_Pages> {
                     if (p == _page) return;
                     uiSwipe(widget.id, {'from': _page, 'to': p});
                     setState(() => _page = p);
+                    _shown.show(widget.id, this, p);
                   },
                   itemBuilder: (context, i) => RepaintBoundary(child: widget.pages[i % n]),
                 ),

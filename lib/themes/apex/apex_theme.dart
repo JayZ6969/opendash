@@ -400,7 +400,8 @@ class _Badge extends StatelessWidget {
 }
 
 /// The trip or this ride (a tap switches; the mark at a stop resets the
-/// trip), and the odometer.
+/// trip), the odometer, and battery and range while the panel is off its
+/// battery page.
 class _StatsCard extends StatelessWidget {
   const _StatsCard(this.kit);
   final ClusterKit kit;
@@ -435,10 +436,40 @@ class _StatsCard extends StatelessWidget {
                 ],
               ))),
           cell(kit.ride((context, r) => ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p))),
+          kit.batteryAside((context, a) => a.shown ? _BatteryAside(a, p) : const SizedBox.shrink()),
         ],
       ),
     );
   }
+}
+
+class _BatteryAside extends StatelessWidget {
+  const _BatteryAside(this.a, this.p);
+  final BatteryAsideView a;
+  final DashPalette p;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        key: const ValueKey('apex-battery-aside'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('BATTERY · ${a.range.word}', maxLines: 1, style: ApexType.style(20, p.ash, spacing: 2)),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(a.socText, style: ApexType.style(40, a.socColorIn(p))),
+              Text(' · ', style: ApexType.style(40, p.ash)),
+              Text(a.rangeText, style: ApexType.style(40, a.rangeColorIn(p))),
+              const SizedBox(width: 4),
+              Text(a.range.unit, style: ApexType.style(20, p.ash)),
+            ],
+          ),
+        ],
+      );
 }
 
 /// The turn, right under the speed, while navigation runs.

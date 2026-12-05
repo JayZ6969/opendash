@@ -7,6 +7,8 @@ import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/release_notes.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
@@ -72,6 +74,7 @@ const regions = [
   'trip-key',
   'trip-reset',
   'trip-hint',
+  'battery-aside',
   'trip-this-ride',
   'trip-today-km',
   'trip-top',
@@ -281,6 +284,7 @@ const apexRegions = [
   'apex-history-4',
   'trip-key',
   'trip-reset',
+  'apex-battery-aside',
   'nav-close',
   'apex-nav-totals',
   'np-prev',
@@ -611,6 +615,29 @@ void _visitTwo(Dash d) {
   }
 }
 
+/// The theme's panel on its last page, as a rider may leave it.
+Future<void> _offBattery(Dash d) async {
+  await d.settle();
+  final panel = d.container.read(activeSkinProvider).tour?.panel;
+  if (panel == null) return;
+  if (panel.id == ClassicParts.widgetPagesId) {
+    d.container.read(widgetPageProvider.notifier).set(panel.names.length - 1);
+  } else {
+    d.container.read(clusterPageRequestProvider.notifier).show(panel.id, panel.names.length - 1);
+  }
+}
+
+/// The longest trip strip: 100 %, 999 mi, odometer 99,999 mi, this ride
+/// 9999.9 mi.
+Future<void> _longestStrip(Dash d, {required bool ride}) async {
+  d.vehicle.setVehicleState(VehicleState.ready);
+  d.container.read(useMilesProvider.notifier).set(true);
+  d.vehicle.setBattery(100);
+  d.vehicle.state = d.vehicle.state.copyWith(range: 1608, odometer: 160933, tripMeter: 16093.4, rideDistanceKm: 16093.4);
+  if (ride) d.container.read(tripShowsRideProvider.notifier).toggle();
+  await _offBattery(d);
+}
+
 Future<void> _page(Dash d, String dot) async {
   await d.settle();
   await d.tester.tap(find.byKey(ValueKey(dot)));
@@ -693,6 +720,23 @@ final scenes = <String, Scene>{
     d.vehicle.state = d.vehicle.state.copyWith(rideDistanceKm: 999.999);
     d.container.read(tripShowsRideProvider.notifier).toggle();
     d.container.read(tempsAllProvider.notifier).toggle();
+  },
+  'parked, the panel off its battery page, the longest trip, odometer and range': (d) => _longestStrip(d, ride: false),
+  'parked, the panel off its battery page, the longest ride, odometer and range, media playing': (d) async {
+    await _longestStrip(d, ride: true);
+    d.vehicle.setMediaPlaying(true);
+  },
+  'riding, the panel off its battery page, the longest trip, odometer and range, media playing': (d) async {
+    await _longestStrip(d, ride: false);
+    d.vehicle
+      ..setSideStand(false)
+      ..setSpeed(64)
+      ..setMediaPlaying(true);
+  },
+  'parked, the panel off its battery page, nothing known yet': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.state = d.vehicle.state.copyWith(socSeen: false, rangeSeen: false);
+    await _offBattery(d);
   },
   'parked, a long trip beside all four temperatures': (d) async {
     d.vehicle

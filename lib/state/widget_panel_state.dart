@@ -45,3 +45,25 @@ class ClusterPageRequest extends Notifier<(String, int)?> {
   void show(String id, int page) => state = (id, page);
   void taken() => state = null;
 }
+
+/// The page each of a theme's own pages (`ClusterKit.pages`) shows, by id,
+/// with the pages that show it: absent while none are on screen, and then
+/// they start on the first. Classic's widget pages are [widgetPageProvider].
+final clusterPageShownProvider = NotifierProvider<ClusterPageShown, Map<String, (Object, int)>>(ClusterPageShown.new);
+
+class ClusterPageShown extends Notifier<Map<String, (Object, int)>> {
+  @override
+  Map<String, (Object, int)> build() => const {};
+
+  void show(String id, Object owner, int page) {
+    if (!ref.mounted || state[id] == (owner, page)) return;
+    state = {...state, id: (owner, page)};
+  }
+
+  /// Only by the pages that last said: new pages under the same id may have
+  /// come in the same frame.
+  void gone(String id, Object owner) {
+    if (!ref.mounted || state[id]?.$1 != owner) return;
+    state = {...state}..remove(id);
+  }
+}

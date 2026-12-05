@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +10,8 @@ import '../../state/riding_lockout.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/trip_readout.dart';
+import '../../themes/engine/core_kit.dart' show batteryAsideViewProvider;
+import '../../themes/engine/readouts.dart' show BatteryAsideView;
 import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
@@ -31,8 +35,38 @@ class TripStrip extends ConsumerWidget {
     // Not beside the media bar: it needs the room.
     final hint = !riding && !shown.ride && !media && ref.watch(tripHintProvider) && TripHint.neverReset(trip, odo);
     final theme = ref.watch(uiThemeProvider);
+    final aside = ref.watch(batteryAsideViewProvider);
     final useMiles = ref.watch(useMilesProvider);
     final unit = distanceUnit(useMiles);
+
+    final rest = hint
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: GestureDetector(
+              key: const ValueKey('trip-hint'),
+              behavior: HitTestBehavior.opaque,
+              onTap: ref.read(tripHintProvider.notifier).tap,
+              child: SizedBox(
+                height: height,
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    'Trip has never been reset',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DashText.caption(20, color: theme.ash),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : Align(
+            alignment: Alignment.centerRight,
+            child: AnimatedSwitcher(
+              duration: DashMotion.normal,
+              child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
+            ),
+          );
 
     return SizedBox(
       height: height,
@@ -77,36 +111,26 @@ class TripStrip extends ConsumerWidget {
                 child: Icon(Icons.refresh_rounded, size: 22, color: DashColors.ash),
               ),
             ),
-          const SizedBox(width: 24),
           Expanded(
-            child: hint
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: GestureDetector(
-                      key: const ValueKey('trip-hint'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: ref.read(tripHintProvider.notifier).tap,
-                      child: SizedBox(
-                        height: height,
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(
-                            'Trip has never been reset',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: DashText.caption(20, color: theme.ash),
-                          ),
-                        ),
-                      ),
+            child: LayoutBuilder(builder: (context, box) {
+              final gap = !riding && !shown.ride ? 16.0 : 48.0;
+              // Whole in the dash's typeface at the longest figures (about 210
+              // px, conformance); a wider face gives way rather than overflow.
+              final room = math.min(_Aside.maxWidth, box.maxWidth - gap - 24);
+              return Row(
+                children: [
+                  if (aside.shown && room >= DashTouch.min) ...[
+                    SizedBox(width: gap),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: room),
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _Aside(aside: aside, theme: theme)),
                     ),
-                  )
-                : Align(
-                    alignment: Alignment.centerRight,
-                    child: AnimatedSwitcher(
-                      duration: DashMotion.normal,
-                      child: media ? const NowPlayingBar(key: ValueKey('media')) : const SizedBox.shrink(),
-                    ),
-                  ),
+                  ],
+                  const SizedBox(width: 24),
+                  Expanded(child: rest),
+                ],
+              );
+            }),
           ),
           const SizedBox(width: 72),
         ],
@@ -133,6 +157,28 @@ class _Reading extends StatelessWidget {
         Text(value, style: DashText.value(30, color: stale ? theme.ash : theme.bone)),
         const SizedBox(width: 10),
         Text(caption, style: DashText.caption(20, color: theme.ash)),
+      ],
+    );
+  }
+}
+
+/// Battery and range while the panel is off its battery page.
+class _Aside extends StatelessWidget {
+  const _Aside({required this.aside, required this.theme});
+  static const maxWidth = 240.0;
+  final BatteryAsideView aside;
+  final DashTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const ValueKey('battery-aside'),
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(aside.socText, style: DashText.value(30, color: aside.socColorIn(theme))),
+        Text(' · ', style: DashText.value(30, color: theme.ash)),
+        Text('${aside.rangeText} ${aside.range.unit.toLowerCase()}', style: DashText.value(30, color: aside.rangeColorIn(theme))),
       ],
     );
   }

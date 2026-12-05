@@ -160,6 +160,31 @@ class RangeView {
   int get hashCode => Object.hash(value, unit, approx, limp, seen, peek);
 }
 
+/// Battery and range for the trip's row ([ClusterKit.batteryAside]), [shown]
+/// while the theme's panel is off its battery page: a panel left on another
+/// page would otherwise leave the rider with neither on screen. Never the
+/// scooter's own estimate a tap on the range peeks at: here it has no word.
+class BatteryAsideView {
+  const BatteryAsideView({required this.shown, required this.battery, required this.range});
+  final bool shown;
+  final BatteryView battery;
+  final RangeView range;
+
+  /// '82%', or a dash: never a false 0.
+  String get socText => battery.soc == null ? '—' : '${battery.soc}%';
+
+  /// The figure alone ('83'), or a dash; [RangeView.unit] beside it.
+  String get rangeText => range.value == null ? '—' : '${range.value}';
+
+  Color socColorIn(DashPalette p) => battery.soc == null || battery.seen ? p.ash : levelColor(battery.level, p, battery.charging ? p.charging : p.bone);
+  Color rangeColorIn(DashPalette p) => range.value == null ? p.ash : levelColor(range.level, p, range.approx || range.seen ? p.ash : p.bone);
+
+  @override
+  bool operator ==(Object other) => other is BatteryAsideView && other.shown == shown && other.battery == battery && other.range == range;
+  @override
+  int get hashCode => Object.hash(shown, battery, range);
+}
+
 /// The odometer. The trip beside it is [TripView].
 class RideView {
   const RideView({
