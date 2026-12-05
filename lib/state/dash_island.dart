@@ -233,6 +233,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(safetyScreenProvider.select((s) => s.screen != null));
     on(activePaletteProvider);
     on(termsPendingProvider);
+    on(stockChosenProvider);
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
     ref.listen(toastProvider, (_, toast) {
@@ -432,7 +433,7 @@ class DashIsland extends Notifier<IslandModel?> {
         for (final a in appCatalog)
           if (a.usableWhileRiding && a.package.isNotEmpty) a.package,
       ],
-      'stock_chosen': false,
+      'stock_chosen': ref.read(stockChosenProvider),
       'light': theme.isLight,
       'bone': theme.bone.toARGB32(),
       'ash': theme.ash.toARGB32(),
