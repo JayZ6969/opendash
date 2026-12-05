@@ -2755,8 +2755,15 @@ void main() {
           h.notifier.onEvent({'BOOL_PROFILE_PASSCODE_CHANGED_ACK': false});
           async.flushMicrotasks();
           expect(h.container.read(changePasscodeOpenProvider), isTrue);
-          expect(h.container.read(changePasscodeProvider).lastResult, ChangePasscodeResult.failure);
-          async.elapse(ChangePasscodeNotifier.clearDelay);
+          expect(h.container.read(changePasscodeProvider).lastResult, ChangePasscodeResult.notChanged,
+              reason: 'a refusal is not a wrong passcode');
+          async.elapse(ChangePasscodeNotifier.notChangedDelay);
+          expect(h.container.read(changePasscodeProvider).step, PasscodeStep.verify, reason: 'stock starts over');
+          enter('123456');
+          async.flushMicrotasks();
+          h.notifier.onEvent({'_passcode': {'success': true, 'remaining': -1}});
+          async.flushMicrotasks();
+          enter('246810');
           enter('246810');
           async.flushMicrotasks();
           h.notifier.onEvent({'BOOL_PROFILE_PASSCODE_CHANGED_ACK': true});

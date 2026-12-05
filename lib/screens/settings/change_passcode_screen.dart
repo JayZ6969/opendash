@@ -26,12 +26,13 @@ class ChangePasscodeScreen extends ConsumerWidget {
     };
     final dotColor = switch (s.lastResult) {
       ChangePasscodeResult.success => DashColors.eco,
-      ChangePasscodeResult.failure || ChangePasscodeResult.mismatch => DashColors.critical,
+      ChangePasscodeResult.failure || ChangePasscodeResult.mismatch || ChangePasscodeResult.notChanged => DashColors.critical,
       null => DashColors.bone,
     };
     final hint = switch (s.lastResult) {
       ChangePasscodeResult.mismatch => "Passcodes don't match",
       ChangePasscodeResult.failure => 'Wrong passcode',
+      ChangePasscodeResult.notChanged => 'Passcode not changed. Try again later',
       _ => '',
     };
 
