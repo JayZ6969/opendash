@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/crash_recovery.dart';
+import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
@@ -81,6 +83,22 @@ final dashboard = <String, Extreme>{
     d.vehicle.setTurnRight(true);
     d.vehicle.setCruise(CruiseMode.active);
     d.vehicle.setTrunkOpen(true);
+  },
+  'every temperature unknown, all four shown': (d) {
+    riding(d);
+    edit(d, (v) => v.copyWith(motorTempSeen: false, batteryTempSeen: false, pduTempSeen: false, mcuTempSeen: false));
+    d.container.read(tempsAllProvider.notifier).toggle();
+  },
+  'temperatures at their edges in °F, all four shown': (d) {
+    riding(d);
+    d.container.read(useFahrenheitProvider.notifier).set(true);
+    edit(d, (v) => v.copyWith(motorTemp: 199, mcuTemp: -40, mcuTempSeen: true, pduTemp: 0, pduTempSeen: true, batteryTemp: 120));
+    d.container.read(tempsAllProvider.notifier).toggle();
+  },
+  'one part far past its limit, in °F': (d) {
+    riding(d);
+    d.container.read(useFahrenheitProvider.notifier).set(true);
+    edit(d, (v) => v.copyWith(motorTemp: 0, batteryTemp: 120, mcuTemp: -40, mcuTempSeen: true));
   },
   'a call from a long name': (d) {
     d.vehicle.setVehicleState(VehicleState.ready);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
 
@@ -32,6 +33,13 @@ void main() {
       (d) async {
         d.vehicle.setFault(true);
         d.vehicle.setFaultCode('P0A1F');
+      },
+      (d, _) => d.rect('alert-banner'),
+    ),
+    'the heat banner, all four temperatures shown': (
+      (d) async {
+        d.vehicle.setMcuTemp(106);
+        d.container.read(tempsAllProvider.notifier).toggle();
       },
       (d, _) => d.rect('alert-banner'),
     ),
