@@ -1327,6 +1327,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// notifier (HSSS `callAction`).
   Future<bool> Function(String action)? callActionFallback;
 
+  /// A call changed state (ringing, dialling, answered, over). Set by the
+  /// Bluetooth settings notifier, which routes the call's audio.
+  void Function()? callStateHandler;
+
   String _phonebookName = '';
 
   /// The caller's name from the phonebook HSSS pulled, for the call whose

@@ -559,6 +559,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     final vehicle = ref.read(vehicleProvider.notifier);
     vehicle.phoneCallsHandler = _vehicleCalls;
     vehicle.callActionFallback = _hsssCallAction;
+    vehicle.callStateHandler = () => _routeCallAudio('call_state');
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (shown) _afterResume();
     });
@@ -868,6 +869,46 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     logEvent('call', 'allowed', {'on': on, 'consent': state.callsConsent, 'trigger': 'connect'});
   }
 
+  bool _prevCallsAllowed = false;
+
+  /// Stock `TelephonyInfoManager.checkIsCallAllowed`, at every call state
+  /// and every change of the calls setting: HSSS is told whether a call's
+  /// audio may come to the scooter, then the audio is connected (the first
+  /// time it is allowed, or while the link has audio up) or, with calls
+  /// off, disconnected so it stays on the phone. Whether this is what puts
+  /// a call's sound on the scooter's speaker is not yet seen on a ride.
+  Future<void> _routeCallAudio(String trigger) async {
+    final phone = state.connected;
+    if (!_ready || phone == null) return;
+    final proxyMissing = _tryDecode(
+      await _hsss(HsssBluetooth.isBTProfileNullRequest(HsssBluetooth.profileIdHfpClient)),
+      HsssBluetooth.decodeBool,
+    );
+    if (!ref.mounted) return;
+    final allowed = state.callsAllowed;
+    if (proxyMissing != false) {
+      logEvent('call', 'audio_route', {'trigger': trigger, 'allowed': allowed, 'skipped': 'no_hfp_proxy'});
+      return;
+    }
+    await _hsss(HsssBluetooth.setAudioRouteAllowedRequest(phone.address, allowed));
+    int? audio;
+    bool? done;
+    if (allowed) {
+      audio = _tryDecode(await _hsss(HsssBluetooth.getAudioStateRequest(phone.address)), HsssBluetooth.decodeInt);
+      if (!_prevCallsAllowed || audio != 0) done = await _hsssBool(HsssBluetooth.connectAudioRequest(phone.address));
+    } else {
+      done = await _hsssBool(HsssBluetooth.disconnectAudioRequest(phone.address));
+    }
+    _prevCallsAllowed = allowed;
+    logEvent('call', 'audio_route', {
+      'trigger': trigger,
+      'allowed': allowed,
+      'audio_state': audio,
+      'action': done == null ? 'none' : (allowed ? 'connect' : 'disconnect'),
+      'ok': done,
+    });
+  }
+
   /// The profile's values, replayed by HHMIS at unlock. The vehicle wins;
   /// nothing is sent on a mirror.
   void _vehicleCalls(bool? allowed, bool? consent) {
@@ -1021,6 +1062,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     saved = await _native('profileUpdateInt', {'cmd': syncContacts, 'value': on ? 1 : 0}) && saved;
     final phone = state.connected;
     if (phone != null) await _hsss(HsssBluetooth.enablePhoneCallsRequest(on, phone.address));
+    _routeCallAudio('setting');
     return saved;
   }
 

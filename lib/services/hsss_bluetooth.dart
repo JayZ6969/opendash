@@ -57,12 +57,20 @@ abstract final class HsssBluetooth {
   static const getScanMode = 'getScanMode';
   static const enablePhoneCalls = 'enablePhoneCalls';
 
+  /// A call's audio on the scooter: HSSS routes nothing by itself; stock
+  /// HHMIC sets it at every call state (`TelephonyInfoManager.checkIsCallAllowed`).
+  static const setAudioRouteAllowed = 'setAudioRouteAllowed';
+  static const connectAudio = 'connectAudio';
+  static const disconnectAudio = 'disconnectAudio';
+  static const getAudioState = 'getAudioState';
+
   /// Every call this file can build; `HsssCalls.ALLOWED` in Kotlin refuses
   /// any other (a test compares the two lists).
   static const all = {
     enableBT, isBtEnabled, pairingAction, forgetDevice, disconnectDevice, connectDevice, callAction, registerAllBtProfiles,
     setScanMode,
     setAllBtProfilesPriority, getBondedDevices, isBTProfileNull, getConnectionState, getScanMode, enablePhoneCalls,
+    setAudioRouteAllowed, connectAudio, disconnectAudio, getAudioState,
   };
 
   /// The calls that change nothing: the probe on each bind.
@@ -130,6 +138,14 @@ abstract final class HsssBluetooth {
         w.writeBool(on);
         _device(w, address);
       });
+
+  static HsssRequest setAudioRouteAllowedRequest(String address, bool allowed) => _req(setAudioRouteAllowed, (w) {
+        _device(w, address);
+        w.writeBool(allowed);
+      });
+  static HsssRequest connectAudioRequest(String address) => _req(connectAudio, (w) => _device(w, address));
+  static HsssRequest disconnectAudioRequest(String address) => _req(disconnectAudio, (w) => _device(w, address));
+  static HsssRequest getAudioStateRequest(String address) => _req(getAudioState, (w) => _device(w, address));
 
   static HsssRequest callActionRequest(String action, String address) => _req(callAction, (w) {
         w.writeString(action);

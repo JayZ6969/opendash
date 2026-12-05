@@ -148,7 +148,7 @@ void main() {
     test('the Kotlin allow-list is exactly the calls this codec builds, by name', () {
       final block = RegExp(r'object HsssCalls \{.*?val ALLOWED = setOf\(([^)]*)\)', dotAll: true).firstMatch(kotlin)!.group(1)!;
       expect(quoted(block), HsssBluetooth.all);
-      expect(HsssBluetooth.all, hasLength(15));
+      expect(HsssBluetooth.all, hasLength(19));
     });
 
     test('nothing that silences HSSS for its other clients, or always throws', () {

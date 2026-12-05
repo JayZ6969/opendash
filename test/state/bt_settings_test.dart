@@ -680,6 +680,49 @@ void main() {
     });
   });
 
+  group('call audio routing (stock checkIsCallAllowed)', () {
+    List<String> audioCalls() => [
+          for (final t in bridge.hsss)
+            if (const {HsssBluetooth.setAudioRouteAllowed, HsssBluetooth.connectAudio, HsssBluetooth.disconnectAudio, HsssBluetooth.getAudioState}
+                .contains(t.method))
+              t.method == HsssBluetooth.setAudioRouteAllowed ? '${t.method}=${(ParcelReader(t.data)..readInt()..readString()).readBool()}' : t.method,
+        ];
+
+    test('calls on: allowed, then the audio connected the first time and while it is up', () async {
+      await start(connected: pixel);
+      await n().setCallsAllowed(true);
+      await n().acceptConsent();
+      await pumpEventQueue();
+      expect(audioCalls(), ['setAudioRouteAllowed=true', 'getAudioState', 'connectAudio']);
+      bridge.calls.clear();
+      v().callStateHandler!();
+      await pumpEventQueue();
+      expect(audioCalls(), ['setAudioRouteAllowed=true', 'getAudioState', 'connectAudio'], reason: 'the fake answers audio state 1');
+      expect(log('call', 'audio_route').last, containsPair('trigger', 'call_state'));
+      expect(log('call', 'audio_route').last, containsPair('action', 'connect'));
+    });
+
+    test('calls off: the audio stays on the phone', () async {
+      await start(connected: pixel);
+      v().callStateHandler!();
+      await pumpEventQueue();
+      expect(audioCalls(), ['setAudioRouteAllowed=false', 'disconnectAudio']);
+    });
+
+    test('nothing without a connected phone or HSSS\'s hands-free proxy', () async {
+      await start();
+      v().callStateHandler!();
+      await pumpEventQueue();
+      expect(audioCalls(), isEmpty);
+      bridge = FakeBridge()..hfpProxyMissing = true;
+      await start(connected: pixel);
+      v().callStateHandler!();
+      await pumpEventQueue();
+      expect(audioCalls(), isEmpty);
+      expect(log('call', 'audio_route').last, containsPair('skipped', 'no_hfp_proxy'));
+    });
+  });
+
   group('calls on the dashboard', () {
     List<(String, Object?)> profileWrites() => [
           for (final (m, a) in bridge.calls)
@@ -701,9 +744,9 @@ void main() {
       await start(connected: pixel);
       await n().setCallsAllowed(true);
       await n().acceptConsent();
-      expect(bridge.methods, ['profileUpdateInt', 'profileUpdateInt', 'hsss']);
+      expect(bridge.methods.take(3), ['profileUpdateInt', 'profileUpdateInt', 'hsss']);
       expect(profileWrites(), [('INT_SYNC_CONTACTS_PERMISSION', 1), ('INT_SYNC_CONTACTS', 1)]);
-      expect(bridge.writes, [Tx('enablePhoneCalls', HsssBluetooth.enablePhoneCallsRequest(true, pixel).data)]);
+      expect(bridge.writes.first, Tx('enablePhoneCalls', HsssBluetooth.enablePhoneCallsRequest(true, pixel).data));
       expect((bt().callsAllowed, bt().callsConsent), (true, true));
       expect(log('call', 'allowed').last, {'on': true, 'consent': true, 'trigger': 'consent', 'saved': true});
     });
@@ -712,10 +755,11 @@ void main() {
       await start(connected: pixel);
       await n().setCallsAllowed(true);
       await n().acceptConsent();
+      await pumpEventQueue();
       bridge.calls.clear();
       await n().setCallsAllowed(false);
       expect(profileWrites(), [('INT_SYNC_CONTACTS', 0)]);
-      expect(bridge.writes, [Tx('enablePhoneCalls', HsssBluetooth.enablePhoneCallsRequest(false, pixel).data)]);
+      expect(bridge.writes.first, Tx('enablePhoneCalls', HsssBluetooth.enablePhoneCallsRequest(false, pixel).data));
       bridge.calls.clear();
       await n().setCallsAllowed(true);
       expect(bt().consentOpen, isFalse);

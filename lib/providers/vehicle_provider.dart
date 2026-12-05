@@ -4274,6 +4274,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     _report(HhmisCmd.btCallActiveStatus, update.activeStatus);
     _report(HhmisCmd.callStatus, update.callStatus);
+    callStateHandler?.call();
   }
 
   /// Switch-cube press while HHMIS knows a call is up (`setDepadEvent`):
