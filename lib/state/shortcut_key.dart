@@ -71,3 +71,13 @@ final shortcutAppProvider = Provider<CatalogApp?>((ref) {
   if (ref.watch(activeSkinProvider.select((t) => t.id)) == classicTheme.id) return null;
   return ref.watch(appManagerProvider.select(defaultShortcut));
 });
+
+/// The way back to an app is on the shortcut key when that key is the app's
+/// own and the theme draws it: the Apps key and the "Back to" chip then stay
+/// as they are, rather than a second key naming the same app (2026-12-05,
+/// Apex showed Android Auto twice side by side).
+final wayBackOnShortcutProvider = Provider<bool>((ref) {
+  final resume = ref.watch(projectionResumeProvider);
+  final shortcut = ref.watch(shortcutAppProvider);
+  return resume != null && shortcut != null && resume.id == shortcut.id && (ref.watch(activeSkinProvider.select((t) => t.tour?.shortcutKey)) ?? false);
+});
