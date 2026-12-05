@@ -766,6 +766,19 @@ void main() {
       expect(profileWrites(), [('INT_SYNC_CONTACTS', 1)]);
     });
 
+    test('sync contacts again: HSSS pulls the connected phone\'s contacts, only with calls on', () async {
+      await start(connected: pixel);
+      await n().syncContactsAgain();
+      expect(bridge.writes.where((w) => w.method == HsssBluetooth.syncPhonebookAgain), isEmpty, reason: 'calls are off');
+      await n().setCallsAllowed(true);
+      await n().acceptConsent();
+      await pumpEventQueue();
+      bridge.calls.clear();
+      await n().syncContactsAgain();
+      expect(bridge.writes, [Tx(HsssBluetooth.syncPhonebookAgain, HsssBluetooth.syncPhonebookAgainRequest(pixel).data)]);
+      expect(log('bt', 'sync_contacts').single, {'ok': true});
+    });
+
     test('with no phone connected only the profile is written', () async {
       await start();
       await n().setCallsAllowed(true);

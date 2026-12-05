@@ -64,13 +64,17 @@ abstract final class HsssBluetooth {
   static const disconnectAudio = 'disconnectAudio';
   static const getAudioState = 'getAudioState';
 
+  /// Pulls the connected phone's contacts again (stock "Sync contacts
+  /// again", `TelephonyInfoManager` `ACTION_SYNC_CONTACT_AGAIN`).
+  static const syncPhonebookAgain = 'syncPhonebookAgain';
+
   /// Every call this file can build; `HsssCalls.ALLOWED` in Kotlin refuses
   /// any other (a test compares the two lists).
   static const all = {
     enableBT, isBtEnabled, pairingAction, forgetDevice, disconnectDevice, connectDevice, callAction, registerAllBtProfiles,
     setScanMode,
     setAllBtProfilesPriority, getBondedDevices, isBTProfileNull, getConnectionState, getScanMode, enablePhoneCalls,
-    setAudioRouteAllowed, connectAudio, disconnectAudio, getAudioState,
+    setAudioRouteAllowed, connectAudio, disconnectAudio, getAudioState, syncPhonebookAgain,
   };
 
   /// The calls that change nothing: the probe on each bind.
@@ -146,6 +150,7 @@ abstract final class HsssBluetooth {
   static HsssRequest connectAudioRequest(String address) => _req(connectAudio, (w) => _device(w, address));
   static HsssRequest disconnectAudioRequest(String address) => _req(disconnectAudio, (w) => _device(w, address));
   static HsssRequest getAudioStateRequest(String address) => _req(getAudioState, (w) => _device(w, address));
+  static HsssRequest syncPhonebookAgainRequest(String address) => _req(syncPhonebookAgain, (w) => _device(w, address));
 
   static HsssRequest callActionRequest(String action, String address) => _req(callAction, (w) {
         w.writeString(action);

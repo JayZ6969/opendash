@@ -110,6 +110,8 @@ class _Body extends ConsumerWidget {
                               enabled: readOnly == null,
                               onChanged: n.setCallsAllowed,
                             ),
+                            if (readOnly == null && bt.callsAllowed && bt.connected != null)
+                              TextButtonLink('Sync contacts again', key: const ValueKey('bt-sync-contacts'), onTap: n.syncContactsAgain),
                           ],
                         ),
                       ),

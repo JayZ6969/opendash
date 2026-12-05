@@ -279,6 +279,9 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   @protected
   Future<bool> sendCalls(bool on, {required bool consent}) async => true;
 
+  @protected
+  Future<bool> sendSyncContacts(BtPhone phone) async => true;
+
   // Rider commands.
 
   /// The Bluetooth screen opened: while it is up the scooter is visible.
@@ -472,6 +475,16 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
   }
 
   void declineConsent() => state = state.copyWith(consentOpen: false);
+
+  /// Stock's "Sync contacts again": the connected phone's contacts pulled
+  /// again, for the names on incoming calls.
+  Future<void> syncContactsAgain() async {
+    final phone = state.connected;
+    if (phone == null || !state.callsAllowed || _refuse('bt_sync_contacts')) return;
+    final ok = await sendSyncContacts(phone);
+    logEvent('bt', 'sync_contacts', {'ok': ok});
+    _toast(ok ? 'Syncing contacts' : "Couldn't sync contacts", ok ? ToastType.info : ToastType.warning);
+  }
 
   Future<void> _applyCalls(bool on, {required bool consent}) async {
     state = state.copyWith(callsAllowed: on, callsConsent: consent ? true : null);
@@ -1065,6 +1078,9 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     _routeCallAudio('setting');
     return saved;
   }
+
+  @override
+  Future<bool> sendSyncContacts(BtPhone phone) async => await _hsss(HsssBluetooth.syncPhonebookAgainRequest(phone.address)) != null;
 
   @override
   void simulatePairingRequest() {}
