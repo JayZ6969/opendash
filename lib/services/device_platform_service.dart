@@ -184,6 +184,10 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('bringToFront') ?? false;
 
   @override
+  Future<bool> sendKeyboardTheme({required bool dark}) async =>
+      await _invoke<bool>('keyboardTheme', dark) ?? false;
+
+  @override
   Future<String?> downloadFile(
     String url,
     String filename, {

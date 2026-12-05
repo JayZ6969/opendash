@@ -550,6 +550,27 @@ void main() {
       });
     });
 
+    test('a manual high beam that outlived the process is still put out at LOCK', () async {
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+      addTearDown(PrefsService.resetForTest);
+      final first = _Harness();
+      first.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      first.notifier.toggleHighBeam();
+      await Future<void>.delayed(Duration.zero);
+      expect(first.calls, contains(beamOn));
+      first.dispose();
+
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      expect(state(h).highBeam, isTrue, reason: 'the lamp this dashboard lit before it died');
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, contains(beamOff));
+      expect(PrefsService.getBool(PrefsKeys.highBeamOverride, true), isFalse);
+      h.dispose();
+    });
+
     test('a pause that outlived the process: the profile\'s 0 is ignored and the next park resumes', () async {
       SharedPreferences.setMockInitialValues({PrefsKeys.smartHeadlightPaused: true});
       await PrefsService.init();

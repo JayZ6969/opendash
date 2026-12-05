@@ -746,11 +746,14 @@ class VehicleData {
     this.profileUserName = '',
     this.vehicleType,
     this.scooterBtName = 'S1Pro-2408',
+    this.btAdapterName = 'S1Pro-2408_Music',
     this.signalBars = 3,
     this.mobileValidated = false,
+    this.wifiValidated = true,
     this.wifiConnected = true,
     this.wifiName = const WifiName(),
     this.hotspotOn = false,
+    this.btLock,
     this.gpsFix = true,
     this.hasNotification = false,
     this.hhmisConnected = false,
@@ -820,6 +823,7 @@ class VehicleData {
     this.lockFailedAtMicros,
     this.featureMirror = const {},
     this.featureAvailable = const {},
+    this.moreVersions = const {},
     this.hillHoldConsent,
     this.alarmSoundIndex,
     this.safetySensitivity,
@@ -1061,11 +1065,20 @@ class VehicleData {
   final int? vehicleType;
   final String scooterBtName;
 
+  /// The name phones see the head unit's Bluetooth by (stock sets it to
+  /// "`<scooter name>_Music`"). Never the scooter's name.
+  final String btAdapterName;
+
   /// Android's 0-4 level as it came: 0 is "none or unknown", not "weak".
   final int signalBars;
 
   /// A mobile network Android has validated is up (`SystemStatus.kt`).
   final bool mobileValidated;
+
+  /// Android validated the Wi-Fi network (it reaches the internet). True
+  /// until Android says otherwise, so an unknown is not drawn as "no
+  /// internet".
+  final bool wifiValidated;
 
   /// The bars the status bar draws: at least one while a validated mobile
   /// network is up, whatever the level says (audit 2026-11-29: 0 in 14,452
@@ -1081,6 +1094,10 @@ class VehicleData {
 
   /// The scooter's own Wi-Fi hotspot is on or starting (`Hotspot.kt`).
   final bool hotspotOn;
+
+  /// `BOOL_BT_LOCK`: HHMIS's word that the phone link should be closed
+  /// (steering locked, asleep, alarm) or open again. Null until it says.
+  final bool? btLock;
   final bool gpsFix;
   final bool hasNotification;
   final bool hhmisConnected;
@@ -1278,6 +1295,11 @@ class VehicleData {
   /// and `regen`. A missing key means HHMIS has not said yet.
   final Map<String, bool> featureAvailable;
 
+  /// The rest of stock's About page, by row label: the three bootloaders
+  /// HHMIS reports (hardware ids 20-22) and the installed versions of the
+  /// stock services and Android (`SystemStatus.kt` `_stockVersions`).
+  final Map<String, String> moreVersions;
+
   /// What the scooter says it is fitted with. Senders and screens ask
   /// `ScooterCapabilities` (`lib/state/scooter_capabilities.dart`), which
   /// also knows what the scooter's software can be told; this is its
@@ -1440,6 +1462,7 @@ class VehicleData {
     ('Head Unit', huVersion),
     ('Bluetooth', bleVersion),
     ('ABS', absVersion),
+    for (final e in moreVersions.entries) (e.key, e.value),
   ];
 
   bool get hasAlbumArt => albumArt.isNotEmpty;
@@ -1838,11 +1861,14 @@ class VehicleData {
     String? profileUserName,
     int? vehicleType,
     String? scooterBtName,
+    String? btAdapterName,
     int? signalBars,
     bool? mobileValidated,
+    bool? wifiValidated,
     bool? wifiConnected,
     WifiName? wifiName,
     bool? hotspotOn,
+    bool? btLock,
     bool? gpsFix,
     bool? hasNotification,
     bool? hhmisConnected,
@@ -1913,6 +1939,7 @@ class VehicleData {
     int? Function()? lockFailedAtMicros,
     Map<String, bool>? featureMirror,
     Map<String, bool>? featureAvailable,
+    Map<String, String>? moreVersions,
     bool? Function()? hillHoldConsent,
     int? Function()? alarmSoundIndex,
     int? Function()? safetySensitivity,
@@ -2036,11 +2063,14 @@ class VehicleData {
       profileUserName: profileUserName ?? this.profileUserName,
       vehicleType: vehicleType ?? this.vehicleType,
       scooterBtName: scooterBtName ?? this.scooterBtName,
+      btAdapterName: btAdapterName ?? this.btAdapterName,
       signalBars: signalBars ?? this.signalBars,
       mobileValidated: mobileValidated ?? this.mobileValidated,
+      wifiValidated: wifiValidated ?? this.wifiValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
       wifiName: wifiName ?? this.wifiName,
       hotspotOn: hotspotOn ?? this.hotspotOn,
+      btLock: btLock ?? this.btLock,
       gpsFix: gpsFix ?? this.gpsFix,
       hasNotification: hasNotification ?? this.hasNotification,
       hhmisConnected: hhmisConnected ?? this.hhmisConnected,
@@ -2122,6 +2152,7 @@ class VehicleData {
           : this.lockFailedAtMicros,
       featureMirror: featureMirror ?? this.featureMirror,
       featureAvailable: featureAvailable ?? this.featureAvailable,
+      moreVersions: moreVersions ?? this.moreVersions,
       hillHoldConsent: hillHoldConsent != null
           ? hillHoldConsent()
           : this.hillHoldConsent,
@@ -2210,10 +2241,10 @@ class VehicleData {
     mediaPlaying,
     songTitle, songArtist, callActive, callerName, callerNumber,
     albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
-    callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
+    callIncoming, callMuted, callDuration, btDeviceName, scooterBtName, btAdapterName,
     btBondedDevices, profileUserName, vehicleType,
-    signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
-    wifiName, hotspotOn,
+    signalBars, mobileValidated, wifiValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
+    wifiName, hotspotOn, btLock,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,
     rideEfficiency, energyUsed, navTotalDistance, navTotalTime,
@@ -2262,6 +2293,7 @@ class VehicleData {
     batteryMaxTemp, batteryMinTemp, chargeSubstate, fcChargeIdle,
     featureMirror,
     featureAvailable,
+    moreVersions,
     hillHoldConsent,
     alarmSoundIndex,
     safetySensitivity,

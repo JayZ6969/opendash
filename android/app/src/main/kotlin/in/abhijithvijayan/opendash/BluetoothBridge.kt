@@ -154,6 +154,9 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             "profileUpdateInt" -> profile.updateInt(call.argument<String>("cmd")!!, call.argument<Int>("value")!!) { error ->
                 if (error == null) result.success(true) else result.error("hpms_error", error, null)
             }
+            "profileType" -> profile.profileType { type, error ->
+                if (error == null) result.success(type) else result.error("hpms_error", error, null)
+            }
             "removeBond" -> result.success(removeBond(call.arguments as String))
             "refresh" -> {
                 lastState = null

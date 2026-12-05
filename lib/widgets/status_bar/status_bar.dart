@@ -72,6 +72,7 @@ class StatusBar extends ConsumerWidget {
     final time = ref.watch(vehicleProvider.select((v) => v.time));
     final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final (wifiLevel, wifiValidated) = ref.watch(vehicleProvider.select((v) => (v.wifiName.level, v.wifiValidated)));
     final hotspot = ref.watch(vehicleProvider.select((v) => v.hotspotOn));
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
     final btDot = ref.watch(vehicleProvider.select((v) => !v.btConnected
@@ -254,7 +255,7 @@ class StatusBar extends ConsumerWidget {
                           }
                         }
                       : null,
-                  child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi))),
+                  child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi, level: wifi ? wifiLevel : null, noInternet: wifi && !wifiValidated))),
                 ),
                 // Only while the hotspot is on, as on a phone: it is switched
                 // on from the quick shade's card. Tap: switch it off.

@@ -148,7 +148,7 @@ void main() {
     test('the Kotlin allow-list is exactly the calls this codec builds, by name', () {
       final block = RegExp(r'object HsssCalls \{.*?val ALLOWED = setOf\(([^)]*)\)', dotAll: true).firstMatch(kotlin)!.group(1)!;
       expect(quoted(block), HsssBluetooth.all);
-      expect(HsssBluetooth.all, hasLength(15));
+      expect(HsssBluetooth.all, hasLength(21));
     });
 
     test('nothing that silences HSSS for its other clients, or always throws', () {
@@ -180,6 +180,7 @@ void main() {
         'static const scanNone = 20;',
         'static const scanDiscoverable = 23;',
         'static const priorityOn = 100;',
+        'static const priorityReconnect = 1000;',
         'static const profileIdHfpClient = 16;',
       ], reason: 'Bluetooth values, which are arguments; a call is a name');
       final settings = File('lib/state/bt_settings.dart').readAsStringSync();

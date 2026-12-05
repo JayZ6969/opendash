@@ -25,7 +25,7 @@ class ConnectivitySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
     final device = ref.watch(vehicleProvider.select((v) => v.btDeviceName));
-    final scooterName = ref.watch(vehicleProvider.select((v) => v.scooterBtName));
+    final adapterName = ref.watch(vehicleProvider.select((v) => v.btAdapterName));
     final (wifiMac, ip, btMac) = ref.watch(vehicleProvider.select((v) => (v.wifiMac, v.ipAddress, v.btMac)));
     final n = ref.read(vehicleProvider.notifier);
     final live = useAidlVehicle;
@@ -101,7 +101,7 @@ class ConnectivitySection extends ConsumerWidget {
         // The adapter address reads 02:00:00:00:00:00 for a non-system app,
         // so the head unit never fills it.
         if (btMac.isNotEmpty) KeyValueRow('BT MAC', btMac),
-        if (scooterName.isNotEmpty) KeyValueRow('Scooter BT Name', scooterName, key: const ValueKey('bt-scooter-name')),
+        if (adapterName.isNotEmpty) KeyValueRow('Scooter BT Name', adapterName, key: const ValueKey('bt-scooter-name')),
       ],
     );
   }

@@ -972,6 +972,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setThermalWarning(bool on) => state = state.copyWith(thermalWarning: on);
   void setThermalRunaway(bool on) => state = state.copyWith(thermalRunaway: on);
   @visibleForTesting
+  void debugSetMotion({bool? reverse, bool? parkAssist}) =>
+      state = state.copyWith(reverse: reverse, parkAssist: parkAssist);
+  @visibleForTesting
+  void debugSetBtLock(bool lock) => state = state.copyWith(btLock: lock);
+  @visibleForTesting
   void setNotice(VehicleNotice? n) => state = state.copyWith(notice: () => n);
   @visibleForTesting
   void debugSetPendingLock(LockSource source) => state = state.copyWith(
@@ -1275,6 +1280,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setChimeVolume(int level) {}
   void setSoundMood(int mood) {}
 
+  /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
+  void playChime(int chime) => logEvent('hhmis', 'chime', {'chime': chime});
+
   /// A riding feature toggle; the bridge forwards it as a ClientCmd.
   void setFeature(RidingFeature feature, bool on) {}
 
@@ -1326,6 +1334,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// client refused; `accept` or `end`. Set by the Bluetooth settings
   /// notifier (HSSS `callAction`).
   Future<bool> Function(String action)? callActionFallback;
+
+  /// A call changed state (ringing, dialling, answered, over). Set by the
+  /// Bluetooth settings notifier, which routes the call's audio.
+  void Function()? callStateHandler;
 
   String _phonebookName = '';
 

@@ -609,9 +609,8 @@ VehicleData _applyOne(
     case 'INT_THERMAL_RUNAWAY':
       final i = _int(raw);
       return i == null || i == 0 ? v : v.copyWith(thermalRunaway: true);
-    // HHMIS forwards the scooter's advertised BT name;
-    // mapping it keeps the Profile card's name truthful instead of the
-    // mock default.
+    // The scooter's name from the rider's profile; the adapter's own
+    // "<name>_Music" is `_btName`, kept apart.
     case 'STR_PROFILE_SCOOTER_NAME':
       final s = raw is String ? raw : null;
       return s == null || s.isEmpty ? v : v.copyWith(scooterBtName: s);
@@ -697,15 +696,29 @@ VehicleData _applyOne(
     case '_mobile':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(mobileValidated: b);
+    case '_stockVersions':
+      if (raw is! Map) return v;
+      return v.copyWith(moreVersions: {
+        ...v.moreVersions,
+        for (final e in raw.entries)
+          if (e.key is String && e.value is String && (e.value as String).isNotEmpty) e.key as String: e.value as String,
+      });
+    case '_wifiValidated':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(wifiValidated: b);
     case '_ip':
       final s = _string(raw);
       return s == null ? v : v.copyWith(ipAddress: s);
     case '_wifiSsid':
       final w = WifiName.fromRaw(raw);
       return w == null ? v : v.copyWith(wifiName: w);
+    // Stock `BTInfoManager.setBTLock`: the phone link closes on lock and
+    // opens again on unlock (`bt_settings.dart`).
+    case 'BOOL_BT_LOCK':
+      return raw is bool ? v.copyWith(btLock: raw) : v;
     case '_btName':
       final s = _string(raw);
-      return s == null || s.isEmpty ? v : v.copyWith(scooterBtName: s);
+      return s == null || s.isEmpty ? v : v.copyWith(btAdapterName: s);
     case '_btDevice':
       final s = _string(raw);
       return s == null ? v : v.copyWith(btDeviceName: s);
@@ -871,9 +884,6 @@ const ignoredHhmisKeys = {
   // updateRegenToggle` writes RegenEnable = true on both branches, so the
   // value changes nothing; the regen mode is REGEN_SETTINGS_UPDATE.
   'REGEN_SETTINGS_TOGGLE',
-  // Stock drops Bluetooth connections on lock and restores them on unlock.
-  // Not replicated yet; it belongs with the stock-disable work.
-  'BOOL_BT_LOCK',
   // Stock only logs these (`WidgetInfoManager.onTripoMeter`,
   // `SettingsInfoManager.setHillHoldCallibration`) or has no handler.
   'STR_VEHICLE_DISTANCE_COVERED',

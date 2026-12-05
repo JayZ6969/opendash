@@ -31,6 +31,7 @@ void main() {
     await pump(tester, live: true);
     expect(find.byKey(const ValueKey('preset-bolt')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-eclipse')), findsOneWidget);
+    expect(find.text('Media Volume'), findsOneWidget, reason: 'music and calls, as stock\'s Sounds page');
     expect(find.text('Motor Volume'), findsOneWidget);
     expect(find.text('Chime Volume'), findsOneWidget);
     expect(find.byKey(const ValueKey('sound-mood-note')), findsOneWidget);

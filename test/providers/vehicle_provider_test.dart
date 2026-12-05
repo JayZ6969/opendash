@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -26,11 +27,24 @@ import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/state/auto_brightness.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:opendash/services/bt_bridge.dart';
 import '../helpers/stock.dart';
 
+class _Hpms extends BtBridge {
+  _Hpms(this.profileType);
+  final String? profileType;
+
+  @override
+  Stream<dynamic> events() => const Stream.empty();
+
+  @override
+  Future<Object?> invoke(String method, [Object? args]) async => method == 'profileType' ? profileType : true;
+}
+
 class _Harness {
-  _Harness({bool sendOk = true, String software = 'gen1-moveos4-4.6.14'}) {
+  _Harness({bool sendOk = true, String software = 'gen1-moveos4-4.6.14', BtBridge? bridge}) {
     container = ProviderContainer(overrides: [
+      if (bridge != null) btBridgeProvider.overrideWithValue(bridge),
       vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(software), 
             events: events.stream,
             invoke: (method, args) async {
@@ -3203,6 +3217,43 @@ void main() {
           expect(sent(h), hasLength(1), reason: 'once per unlock');
           h.dispose();
         });
+      });
+
+      test('anyone but the owner gets stock\'s Save with the mode off; the owner their mode', () {
+        for (final (type, owner) in [('GUEST', false), ('OWNER', true)]) {
+          fakeAsync((async) {
+            AnalyticsLogger.instance.resetForTest();
+            AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+            final h = _Harness(software: 'gen1-moveos5-5.0.2', bridge: _Hpms(type));
+            h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 3, 'INT_VEHICLE_SPEED': 0, 'INT_PROFILE_VEHICLE_TYPE': 3});
+            h.notifier.allowUnchecked();
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_ESCL_STATUS': 1});
+            async.flushMicrotasks();
+            h.notifier.onEvent({...replay, 'CUSTOM_RIDE_POWER_TORQUE': 80, 'CUSTOM_RIDE_SPEED': 100, 'DEFAULT_RIDE_MODE': 0});
+            for (var i = 0; i < 12; i++) {
+              h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+              async.elapse(const Duration(milliseconds: 500));
+            }
+            final json = jsonDecode(RegExp(r'value: (\{[^}]*\})').firstMatch(sent(h).single)!.group(1)!) as Map;
+            if (owner) {
+              expect(json, containsPair('enableCustomRideMode', '1'));
+              expect(json, containsPair('powerTorque', '80'));
+            } else {
+              expect(json, {
+                'diyRideModeToggle': 'false',
+                'topSpeed': '100',
+                'powerTorque': '100',
+                'throttleSensitivity': '2',
+                'regenIntensity': '3',
+                'enableCustomRideMode': '0',
+                'defaultCustomRideMode': '0',
+              });
+              expect(h.state.customRide.enabled, isFalse);
+            }
+            expect(AnalyticsLogger.instance.recent('custom_ride', 'profile_type').single['data'], {'owner': owner});
+            h.dispose();
+          });
+        }
       });
 
       test('a replay that came before the unlock was reported is not lost: sent from what the scooter said, and logged', () {
