@@ -12,6 +12,8 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/access_state.dart';
+import 'package:opendash/state/app_surface.dart';
+import 'package:opendash/state/apps_sheet_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
@@ -881,24 +883,13 @@ void main() {
       });
     });
 
-    test('All apps brings the dash forward with Apps open', () {
-      island((async, c, b, platform, v) {
-        open(async, c, auto);
-        b.emit('tap', {'id': 'row'});
-        b.emit('tap', {'id': 'allApps'});
-        async.flushMicrotasks();
-        expect(c.read(appLauncherOpenProvider), isTrue);
-        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'panel'});
-      });
-    });
-
     test('a pull down on the open panel goes to All apps', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);
         b.emit('gesture', {'kind': 'pull_down', 'up': 1});
         b.emit('gesture', {'kind': 'pull_down', 'up': 2});
         async.flushMicrotasks();
-        expect(c.read(appLauncherOpenProvider), isTrue);
+        expect(platform.overlayCalls, ['open']);
         expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'pull'});
       });
     });
@@ -960,6 +951,132 @@ void main() {
         expect(b.sets.last['pulls'], isTrue);
         b.emit('gesture', {'kind': 'pull_down', 'up': 1});
         expect(b.sets.last['state'], 'controls');
+      });
+    });
+  });
+
+  group('the Apps sheet over apps', () {
+    final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+
+    test('a second pull down over a ride app opens the sheet; Close shrinks it back to the panel', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open']);
+        expect(c.read(overlaySheetProvider), SheetOrigin.island);
+        expect(b.sets.last['state'], 'sheet');
+        expect(b.sets.last['pulls'], isFalse);
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open', 'close']);
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('More on the nav row opens the sheet and Close returns to the row', () {
+      island((async, c, b, platform, v) {
+        platform.setInstalled(weather.package);
+        helper5(b);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'controls');
+      });
+    });
+
+    test('All apps on the panel opens the sheet over the app', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open']);
+        expect(c.read(appLauncherOpenProvider), isFalse, reason: 'the dash stays behind');
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'panel'});
+      });
+    });
+
+    test('with the sheet up the island model stays (state sheet), never a hide', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(b.hides, isEmpty);
+        expect(b.sets.last['state'], 'sheet');
+        async.elapse(const Duration(seconds: 30));
+        expect(b.hides, isEmpty);
+        expect(b.sets.last['state'], 'sheet', reason: 'no tuck, no panel timeout under the sheet');
+      });
+    });
+
+    test('opening an app from the sheet hands back first', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        platform.setInstalled(weather.package);
+        c.read(appManagerProvider.notifier).refresh();
+        async.flushMicrotasks();
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        c.read(overlaySheetProvider.notifier).launch(weather);
+        async.elapse(const Duration(seconds: 1));
+        expect(platform.callOrder.where((m) => m == 'closeAppsOverlay' || m == 'launchApp' || m == 'openAppsOverlay').toList(),
+            ['openAppsOverlay', 'closeAppsOverlay']);
+        expect(c.read(outsideAppProvider)?.id, weather.id);
+      });
+    });
+
+    test('a system page that hides overlays: the sheet does not open and the dash is not forced', () {
+      island((async, c, b, platform, v) {
+        platform.overlayOpens = false;
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(c.read(appLauncherOpenProvider), isFalse);
+        expect(_logged('apps', 'sheet_refused').single, {'reason': 'overlay_refused'});
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('Kotlin closing the window (a touch outside, overlays hidden, the dash gone) gives the island back', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        surfaceChanged(c, AppSurface.dash, reason: 'hidden');
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(platform.overlayCalls, ['open'], reason: 'not closed a second time');
+        expect(b.sets.last['state'], 'panel');
+        expect(_logged('apps', 'sheet_closed').last, {'reason': 'hidden'});
+      });
+    });
+
+    test('a version 4 helper never gets the sheet: All apps brings the dash forward', () {
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 4, 'installed': 14});
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, isEmpty);
+        expect(c.read(appLauncherOpenProvider), isTrue);
       });
     });
   });

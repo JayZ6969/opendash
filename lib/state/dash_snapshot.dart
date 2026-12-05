@@ -28,7 +28,14 @@ class DashSnapshot extends Notifier<ui.Image?> {
   /// After the next frame, from [dashBoundaryKey] if it is on screen.
   void takeSoon() {
     final ticket = ++_taken;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    final WidgetsBinding binding;
+    try {
+      binding = WidgetsBinding.instance;
+    } catch (_) {
+      // No widgets at all (a provider test): nothing to take.
+      return;
+    }
+    binding.addPostFrameCallback((_) {
       final box = dashBoundaryKey.currentContext?.findRenderObject();
       if (box is RenderRepaintBoundary && ticket == _taken) unawaited(take(box, ticket));
     });

@@ -191,8 +191,12 @@ class MainActivity : FlutterActivity() {
     }
 
     /// Read by `AppsOverlay`: the engine may be lent only while another
-    /// app covers this one.
+    /// app covers this one. [covered] says so at once; [stopped] comes
+    /// 3.5-4 s later on the scooter (Android holds onStop until the new
+    /// app's main thread is idle).
     var stopped = false
+        private set
+    var covered = false
         private set
 
     override fun onStart() {
@@ -235,6 +239,7 @@ class MainActivity : FlutterActivity() {
     /// means; onStop stays the fallback.
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
+        covered = !isTopResumedActivity
         if (retired) return
         DashIsland.covered(!isTopResumedActivity)
     }

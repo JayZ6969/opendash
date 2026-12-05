@@ -20,6 +20,7 @@ import 'helper_status.dart';
 import '../theme/signal_colors.dart';
 import 'access_state.dart';
 import 'alert_state.dart';
+import 'apps_sheet_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
 import 'format_settings.dart';
@@ -206,6 +207,11 @@ class DashIsland extends Notifier<IslandModel?> {
   /// sent the key, and keeps dragging on any travel as it always has.
   bool get _pullsUnderstood => !_helperDraws || _helperVersion >= sheetSince;
 
+  /// All apps opens the Apps sheet over the app, not the dash: only where
+  /// whoever draws the island knows the `sheet` state (an older helper
+  /// would draw its island over the sheet).
+  bool get sheetOverApps => kOverlaySheet && _pullsUnderstood;
+
   /// The rider has opened the panel at least once (kept in prefs): until
   /// then a parked island says it opens.
   bool? _opened;
@@ -250,6 +256,18 @@ class DashIsland extends Notifier<IslandModel?> {
     on(termsPendingProvider);
     on(stockChosenProvider);
     on(recentAppsProvider);
+    ref.listen(overlaySheetProvider, (was, now) {
+      if (now != null) {
+        _panelOpen = false;
+        _panelTimer?.cancel();
+        _resetTuck(false);
+      } else if (was == SheetOrigin.island) {
+        // Close shrinks the sheet back to the panel it came from.
+        _panelOpen = true;
+        _armPanelClose();
+      }
+      _sync(now != null ? 'sheet' : 'sheet_closed');
+    });
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
     ref.listen(toastProvider, (_, toast) {
@@ -594,12 +612,13 @@ class DashIsland extends Notifier<IslandModel?> {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
       final moving = v.speedTrusted && ref.read(ridingLockoutProvider);
-      final tucked = _quietTab(!moving && lockIn == null);
+      final sheetUp = ref.read(overlaySheetProvider) != null;
+      final tucked = _quietTab(!moving && lockIn == null && !sheetUp);
       final showControls = _helperDraws && lockIn == null && !tucked;
       _noteIdleWarning(lockIn, v);
       return IslandModel(++_seq, {
         'app': app.id,
-        'state': tucked ? 'tucked' : showControls ? 'controls' : 'compact',
+        'state': sheetUp ? 'sheet' : tucked ? 'tucked' : showControls ? 'controls' : 'compact',
         'tucked': tucked,
         'pill': true,
         // It may be moved unless the scooter is known to be moving. Over
@@ -615,7 +634,7 @@ class DashIsland extends Notifier<IslandModel?> {
         'ghost': showControls,
         'expandable': _helperDraws && app.id != CatalogApp.stockDashboardId,
         // Here a pull only brings the tucked row back.
-        if (_pullsUnderstood) 'pulls': tucked,
+        if (_pullsUnderstood) 'pulls': tucked && !sheetUp,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
         'ash': theme.ash.toARGB32(),
@@ -676,8 +695,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // Helper never draws its navigation row over OpenDash. A ghost model
     // here would leave both the ride readout and the parked tab invisible.
     final helperRow = _helperDraws && !diagnostics;
+    final sheetUp = ref.read(overlaySheetProvider) != null;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
-        lockIn == null && _volume == null && _toast == null);
+        lockIn == null && _volume == null && _toast == null && !sheetUp);
     final showControls = !tucked && lockIn == null && helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
@@ -690,7 +710,19 @@ class DashIsland extends Notifier<IslandModel?> {
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagnostics,
       'tucked': tucked,
-      'state': tucked ? 'tucked' : attention != null ? 'attention' : _panelOpen ? 'panel' : showControls ? 'controls' : 'compact',
+      // The sheet up over the app: the island draws nothing but its window
+      // stays (it is what tells the scooter the rider is there).
+      'state': sheetUp
+          ? 'sheet'
+          : tucked
+              ? 'tucked'
+              : attention != null
+                  ? 'attention'
+                  : _panelOpen
+                      ? 'panel'
+                      : showControls
+                          ? 'controls'
+                          : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
       // More reveals this same island and its controls; ride apps keep the
       // compact island available and open the panel directly when tapped.
@@ -698,7 +730,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'expandable': helperRow && !app.usableWhileRiding,
       // Never on the move, nor on an island holding an alert, a lock
       // countdown or "Data not live" (it never tucks then either).
-      if (_pullsUnderstood) 'pulls': !moving && live && attention == null && lockIn == null,
+      if (_pullsUnderstood) 'pulls': !moving && live && attention == null && lockIn == null && !sheetUp,
       'moving': moving,
       'light': light,
       'bone': theme.bone.toARGB32(),
@@ -1126,6 +1158,9 @@ class DashIsland extends Notifier<IslandModel?> {
           uiTap('island-expand', {'from': ?kind});
           _setPanelOpen(true, 'tap');
         }
+      case 'more' when !ref.read(ridingLockoutProvider) && sheetOverApps && model.state == 'controls':
+        uiTap('island-all-apps', {'from': 'helper_more'});
+        _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
       case 'more' when !ref.read(ridingLockoutProvider):
         if (!_panelOpen && (model.attention == null || _passive(model))) {
           uiTap('island-expand', {'from': 'helper_more'});
@@ -1219,8 +1254,15 @@ class DashIsland extends Notifier<IslandModel?> {
       case ('pull_down', 'compact'):
         uiTap('island-expand', {'from': 'pull'});
         _setPanelOpen(true, 'pull');
-      case ('pull_down', 'panel' || 'controls'):
+      case ('pull_down', 'panel'):
         _openAllApps('pull');
+      case ('pull_down', 'controls'):
+        if (sheetOverApps) {
+          uiTap('island-all-apps', {'from': 'pull'});
+          _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
+        } else {
+          _openAllApps('pull');
+        }
       case ('pull_up', 'panel'):
         _setPanelOpen(false, 'pull');
       case ('pull_up', 'compact' || 'controls'):
@@ -1234,15 +1276,31 @@ class DashIsland extends Notifier<IslandModel?> {
     logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': state?.state ?? 'hidden'});
   }
 
-  /// All apps: the dash comes forward with the Apps sheet open on it.
+  /// All apps from the panel: the Apps sheet over the app where it can
+  /// be ([sheetOverApps]), else the dash comes forward with the sheet on
+  /// it. Refused (a page that hides app overlays), the panel stays.
   void _openAllApps(String from) {
     if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return;
     uiTap('island-all-apps', {'from': from});
+    if (sheetOverApps) {
+      _openSheet(SheetOrigin.island, refused: () {});
+      return;
+    }
     final model = state;
     _panelOpen = false;
     _panelTimer?.cancel();
     if (model != null) _returnToDashboard(model);
     ref.read(appLauncherOpenProvider.notifier).open();
+  }
+
+  void _openSheet(SheetOrigin from, {required void Function() refused}) {
+    _panelTimer?.cancel();
+    ref.read(overlaySheetProvider.notifier).open(from).then((ok) {
+      if (!ok && ref.mounted) {
+        if (_panelOpen) _armPanelClose();
+        refused();
+      }
+    });
   }
 
   void _resetTuck(bool tucked) {

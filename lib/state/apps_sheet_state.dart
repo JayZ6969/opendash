@@ -11,6 +11,7 @@ import 'access_state.dart';
 import 'app_surface.dart';
 import 'apps_state.dart';
 import 'outside_apps.dart';
+import 'prompt_surface.dart';
 import 'recent_apps.dart';
 import 'riding_lockout.dart';
 
@@ -180,13 +181,24 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
   Future<void> launch(CatalogApp app) async {
     await close('launch');
     if (!ref.mounted) return;
-    await ref.read(appManagerProvider.notifier).launch(app);
+    await _fromTap(() => ref.read(appManagerProvider.notifier).launch(app));
   }
 
   Future<void> launchOutside(InstalledApp app, {required String id}) async {
     await close('launch');
     if (!ref.mounted) return;
-    await ref.read(appManagerProvider.notifier).launchOutside(app, id: id);
+    await _fromTap(() => ref.read(appManagerProvider.notifier).launchOutside(app, id: id));
+  }
+
+  /// A finger on the sheet proves the rider saw it, as one on the island
+  /// does ([islandTapInHand]): the stop checks run before the first await.
+  Future<void> _fromTap(Future<void> Function() run) {
+    islandTapInHand = true;
+    try {
+      return run();
+    } finally {
+      islandTapInHand = false;
+    }
   }
 
   /// Closes, then brings the dashboard forward: never before the engine is

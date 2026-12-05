@@ -295,11 +295,21 @@ Future<void> _startAnalytics() async {
     'sensors': (device['sensors'] ?? '').split('\n').where((p) => p.isNotEmpty).toList(),
   }, const {'stock_packages', 'props', 'sensors'});
   // Kept alive for the whole process; there is no detach-and-rebuild.
+  // The Apps sheet over another app keeps the lent engine resumed
+  // (`AppsOverlay.kt`): that is not OpenDash in front, so none of it may
+  // reach what follows the dashboard's own screen (the island would hide,
+  // the scooter's HHMIS slot would be claimed back).
+  var borrowed = false;
+  bool overlaid() => _currentContainer?.read(appSurfaceProvider) == AppSurface.overlay;
   AppLifecycleListener(
-    onStateChange: (state) => logger.log('app', 'lifecycle', {'state': state.name}),
+    onStateChange: (state) => logger.log('app', 'lifecycle', {'state': state.name, if (overlaid()) 'surface': 'overlay'}),
     // The HHMIS slot watchdog runs only while we are in front; paused, the
     // stock dashboard may own the slot.
     onResume: () {
+      if (overlaid()) {
+        borrowed = true;
+        return;
+      }
       _foreground = true;
       _aidlVehicle()?.onLifecycleResume();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecycleResume();
@@ -309,8 +319,16 @@ Future<void> _startAnalytics() async {
       // Back from the system installer or the "Install unknown apps" screen.
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
-    onInactive: () => _currentContainer?.read(appManagerProvider.notifier).onInactive(),
+    onInactive: () {
+      if (overlaid() || borrowed) return;
+      _currentContainer?.read(appManagerProvider.notifier).onInactive();
+    },
     onPause: () {
+      // The lent engine handed back to a dashboard that is still behind.
+      if (borrowed) {
+        borrowed = false;
+        return;
+      }
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecyclePause();

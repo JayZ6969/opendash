@@ -345,8 +345,10 @@ class IslandWindow(
     }
 
     /// The island draws nothing: over Android's own screens with the
-    /// helper's row as the way back (Dart's `ghost`), or drawn elsewhere.
-    private fun ghost() = bool("ghost") || elsewhere
+    /// helper's row as the way back (Dart's `ghost`), drawn elsewhere, or
+    /// under OpenDash's Apps sheet (state `sheet`), where the window stays
+    /// only to hear touches for the scooter's idle lock.
+    private fun ghost() = bool("ghost") || elsewhere || model["state"] == "sheet"
 
     private fun rowShown() = !elsewhere && attachment?.let { it.visibility == VISIBLE } == true
 

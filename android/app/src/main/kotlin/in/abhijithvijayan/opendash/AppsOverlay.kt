@@ -1,16 +1,14 @@
 package `in`.abhijithvijayan.opendash
 
-import android.content.BroadcastReceiver
+import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.PixelFormat
-import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.android.TransparencyMode
@@ -19,25 +17,55 @@ import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 
-/// SPIKE (spike/overlay-engine): lends the dashboard's one engine to a
-/// full-screen app-overlay window, so a Flutter sheet can be drawn over
-/// another app without bringing MainActivity forward (which pauses that
-/// app). Open only while MainActivity exists and is stopped.
+/// Lends the dashboard's one engine to a full-screen app-overlay window, so
+/// the Apps sheet is drawn over another app without bringing MainActivity
+/// forward (which would pause that app: Android Auto, CarPlay, Maps). Every
+/// rule about when it opens or closes is Dart's (`lib/state/apps_sheet_state.dart`);
+/// this refuses only what cannot work, and closes by itself only when
+/// Android takes the window or the dashboard away.
+///
+/// The engine's lifetime is unchanged (spec §8.2): it is cached only while
+/// MainActivity lives, and the sheet closes when it goes.
 object AppsOverlay {
     const val ENGINE_ID = "opendash_main"
-    private const val TAG = "AppsOverlay"
     private const val CHANNEL = "in.abhijithvijayan.opendash.apps"
-    private const val ACTION_OPEN = "in.abhijithvijayan.opendash.SPIKE_APPS_OPEN"
-    private const val ACTION_CLOSE = "in.abhijithvijayan.opendash.SPIKE_APPS_CLOSE"
+
+    /// A window Android hides at once (a system page that hides app
+    /// overlays) never becomes visible: closed after this long.
+    private const val VISIBLE_WITHIN_MS = 500L
 
     private var channel: MethodChannel? = null
     private var activity: java.lang.ref.WeakReference<MainActivity>? = null
-    private var window: FlutterView? = null
+    private var window: Holder? = null
+    private val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        title = "OpenDash apps"
+    }
     private var openedAt = 0L
-    private var trigger = ""
-    private var receiver: BroadcastReceiver? = null
+    private var releasedAt = 0L
 
     val isOpen get() = window != null
+
+    /// The FlutterView's window: it says when Android stops showing it.
+    @SuppressLint("ViewConstructor")
+    private class Holder(context: Context, val view: FlutterView) : FrameLayout(context) {
+        init {
+            addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            super.onWindowVisibilityChanged(visibility)
+            if (visibility != View.VISIBLE && isAttachedToWindow && window === this) post { close("hidden") }
+        }
+    }
 
     fun attach(activity: MainActivity, engine: FlutterEngine) {
         this.activity = java.lang.ref.WeakReference(activity)
@@ -45,26 +73,15 @@ object AppsOverlay {
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "open" -> result.success(open("dart"))
+                    "open" -> result.success(open())
                     "close" -> result.success(close("dart"))
+                    "focusable" -> {
+                        focusable(call.arguments == true)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
-        }
-        if (receiver == null) {
-            val r = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    when (intent.action) {
-                        ACTION_OPEN -> open("adb")
-                        ACTION_CLOSE -> close("adb")
-                    }
-                }
-            }
-            val filter = IntentFilter().apply { addAction(ACTION_OPEN); addAction(ACTION_CLOSE) }
-            val app = activity.applicationContext
-            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
-            else app.registerReceiver(r, filter)
-            receiver = r
         }
     }
 
@@ -74,86 +91,111 @@ object AppsOverlay {
         channel?.setMethodCallHandler(null)
         channel = null
         if (FlutterEngineCache.getInstance().get(ENGINE_ID) === engine) FlutterEngineCache.getInstance().remove(ENGINE_ID)
-        receiver?.let { r -> try { activity.applicationContext.unregisterReceiver(r) } catch (_: Exception) {} }
-        receiver = null
     }
 
-    fun open(why: String): Boolean {
+    private fun tell(surface: String, reason: String) {
+        try {
+            channel?.invokeMethod("surface", mapOf("surface" to surface, "reason" to reason))
+        } catch (_: Exception) {
+        }
+    }
+
+    fun open(): Boolean {
         val started = SystemClock.uptimeMillis()
         val host = activity?.get()
         val engine = FlutterEngineCache.getInstance().get(ENGINE_ID)
+        // Covered, not stopped: onStop comes seconds after another app is up.
         val refused = when {
             window != null -> "open"
             host == null || host.isFinishing || host.isDestroyed -> "no_activity"
-            !host.stopped -> "activity_visible"
+            !host.covered && !host.stopped -> "activity_visible"
             engine == null -> "no_engine"
             !Settings.canDrawOverlays(host) -> "no_overlay_permission"
             else -> null
         }
         if (refused != null) {
-            Log.i(TAG, "open refused: $refused")
-            Analytics.log("apps", "sheet_refused", mapOf("why" to refused, "trigger" to why))
+            Analytics.log("apps", "sheet_refused", mapOf("why" to refused))
             return false
         }
-        val wm = host!!.applicationContext.getSystemService(WindowManager::class.java)
-        val view = FlutterView(host.applicationContext, TransparencyMode.transparent)
+        val context = host!!.applicationContext
+        val wm = context.getSystemService(WindowManager::class.java)
+        val view = FlutterView(context, TransparencyMode.transparent)
+        val holder = Holder(context, view)
+        // The pull or tap that asked for it, when one did just now.
+        val release = DashIsland.lastReleaseUptime
+        releasedAt = if (release > 0 && started - release in 0..1000) release else 0L
         view.addOnFirstFrameRenderedListener(object : FlutterUiDisplayListener {
             override fun onFlutterUiDisplayed() {
-                if (window !== view || openedAt == 0L) return
-                val ms = SystemClock.uptimeMillis() - openedAt
+                if (window !== holder || openedAt == 0L) return
+                val now = SystemClock.uptimeMillis()
+                val ms = now - openedAt
                 openedAt = 0L
-                Log.i(TAG, "apps.sheet_open ms=$ms surface=overlay trigger=$trigger")
-                Analytics.log("apps", "sheet_open", mapOf("ms" to ms, "surface" to "overlay", "trigger" to trigger))
+                Analytics.log("apps", "sheet_open", buildMap {
+                    put("ms", ms)
+                    put("surface", "overlay")
+                    if (releasedAt > 0) put("release_ms", now - releasedAt)
+                })
             }
 
             override fun onFlutterUiNoLongerDisplayed() {}
         })
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            title = "OpenDash apps"
-        }
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         openedAt = started
-        trigger = why
-        window = view
-        // Dart first: the engine builds a fresh frame once the new surface
+        window = holder
+        // Dart first: the engine draws a fresh frame once the new surface
         // exists, and by then the root should already be the sheet.
-        channel?.invokeMethod("surface", "overlay")
+        tell("overlay", "open")
         engine!!.lifecycleChannel.appIsResumed()
         host.findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)?.detachFromFlutterEngine()
         view.attachToFlutterEngine(engine)
-        wm.addView(view, params)
-        Log.i(TAG, "open trigger=$why")
+        try {
+            wm.addView(holder, params)
+        } catch (e: Exception) {
+            Analytics.log("apps", "sheet_refused", mapOf("why" to "add_failed"))
+            close("add_failed")
+            return false
+        }
+        holder.postDelayed({ if (window === holder && holder.windowVisibility != View.VISIBLE) close("hidden") }, VISIBLE_WITHIN_MS)
         return true
     }
 
+    /// Key input (the search field's keyboard) only while Dart says the
+    /// field has focus: otherwise the app underneath keeps it.
+    fun focusable(on: Boolean) {
+        val holder = window ?: return
+        val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val next = if (on) params.flags and flag.inv() else params.flags or flag
+        if (next == params.flags) return
+        params.flags = next
+        try {
+            holder.context.getSystemService(WindowManager::class.java).updateViewLayout(holder, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    /// The engine goes back to the activity's view before the window goes,
+    /// and the window is removed, never kept hidden.
     fun close(why: String): Boolean {
-        val view = window ?: return false
+        val holder = window ?: return false
         window = null
+        val shownMs = if (openedAt == 0L) null else SystemClock.uptimeMillis() - openedAt
         openedAt = 0L
         val host = activity?.get()
         val engine = FlutterEngineCache.getInstance().get(ENGINE_ID)
-        channel?.invokeMethod("surface", "dash")
-        view.detachFromFlutterEngine()
+        tell("dash", why)
+        holder.view.detachFromFlutterEngine()
         try {
-            host?.applicationContext?.getSystemService(WindowManager::class.java)?.removeViewImmediate(view)
-        } catch (e: Exception) {
-            Log.w(TAG, "remove failed", e)
+            holder.context.getSystemService(WindowManager::class.java).removeViewImmediate(holder)
+        } catch (_: Exception) {
         }
         if (engine != null && host != null && !host.isDestroyed) {
             host.findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)?.attachToFlutterEngine(engine)
-            // Back to what the activity says.
-            if (host.stopped) engine.lifecycleChannel.appIsPaused() else engine.lifecycleChannel.appIsResumed()
+            if (host.stopped || host.covered) engine.lifecycleChannel.appIsPaused() else engine.lifecycleChannel.appIsResumed()
         }
-        Log.i(TAG, "close why=$why")
-        Analytics.log("apps", "sheet_close", mapOf("why" to why))
+        Analytics.log("apps", "sheet_close", buildMap {
+            put("why", why)
+            if (shownMs != null) put("before_first_frame_ms", shownMs)
+        })
         return true
     }
 }
