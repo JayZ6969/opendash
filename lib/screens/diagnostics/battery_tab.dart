@@ -78,6 +78,10 @@ class BatteryTab extends ConsumerWidget {
   /// between cards, and ahead of a section's header (whose own 12 makes 24).
   static const gap = 12.0;
 
+  /// The BMS states amp-hours only. The kWh beside them is an estimate at a
+  /// typical lithium (NMC) cell voltage, shown with "≈"; nothing else uses it.
+  static const _estimateCellV = 3.65;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(batteryDiagnosticsProvider);
@@ -89,12 +93,20 @@ class BatteryTab extends ConsumerWidget {
     // 0x653) read the same 3.53 kWh on every Gen 1 pack in the logs of six
     // scooters, one with a weak cell among them, and its SoH byte read 100
     // on all six: that is what the pack was built to hold, and is named so.
-    final capacityKwh = measuredKwh ?? d.usableKwh;
+    final usableAh = d.usableAh;
+    final series = d.cellsInSeries;
     final (capacityLabel, capacityInfo) = measuredKwh != null
         ? ('Capacity (measured)', 'capacity')
-        : d.usableKwh != null
+        : usableAh != null
             ? ('Usable capacity', 'design-capacity')
             : ('State of health', 'soh');
+    final capacityValue = measuredKwh != null
+        ? '${measuredKwh.toStringAsFixed(2)} kWh'
+        : usableAh != null
+            ? '${usableAh.round()} Ah${series == null ? '' : ' ≈ ${(usableAh * series * _estimateCellV / 1000).toStringAsFixed(1)} kWh'}'
+            : soh == null
+                ? '—'
+                : '${soh.round()}%';
     final layout = d.cellsInSeries != null && d.cellsInParallel != null
         ? '  ·  ${d.cellsInSeries}S${d.cellsInParallel}P'
         : '';
@@ -144,11 +156,7 @@ class BatteryTab extends ConsumerWidget {
                 child: DiagStatTile(
                   key: const ValueKey('diag-capacity'), infoId: capacityInfo,
                   label: capacityLabel + layout,
-                  value: capacityKwh != null
-                      ? '${capacityKwh.toStringAsFixed(2)} kWh'
-                      : soh == null
-                          ? '—'
-                          : '${soh.round()}%',
+                  value: capacityValue,
                   color: DashColors.bone,
                 ),
               ),

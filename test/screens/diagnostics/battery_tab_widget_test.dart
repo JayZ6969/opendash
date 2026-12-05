@@ -37,7 +37,7 @@ void main() {
     await tester.pump();
   }
 
-  BatteryDiagnostics pack({int? rate, int? etaFast, int? etaSlow, int? fast80, int? slow80, int? cycles, double? usableKwh}) => BatteryDiagnostics.compute(
+  BatteryDiagnostics pack({int? rate, int? etaFast, int? etaSlow, int? fast80, int? slow80, int? cycles, double? usableAh}) => BatteryDiagnostics.compute(
         cellVoltages: List.filled(14, 3.9),
         temps: const [],
         chargingRatePercent: rate,
@@ -46,16 +46,16 @@ void main() {
         etaFastTo80Min: fast80,
         etaSlowTo80Min: slow80,
         cycleCount: cycles,
-        usableKwh: usableKwh,
-        cellsInSeries: usableKwh == null ? null : 14,
-        cellsInParallel: usableKwh == null ? null : 16,
+        usableAh: usableAh,
+        cellsInSeries: usableAh == null ? null : 14,
+        cellsInParallel: usableAh == null ? null : 16,
       );
 
   group('capacity tile', () {
     testWidgets('the battery\'s own figure is the design capacity, and says so', (tester) async {
-      await pumpTab(tester, pack(usableKwh: 3.53), measured: false);
+      await pumpTab(tester, pack(usableAh: 69.12), measured: false);
       expect(has(k('diag-capacity'), 'Usable capacity  ·  14S16P'), isTrue);
-      expect(has(k('diag-capacity'), '3.53 kWh'), isTrue);
+      expect(has(k('diag-capacity'), '69 Ah ≈ 3.5 kWh'), isTrue, reason: "the battery's amp-hours, the kWh an estimate");
       expect(find.textContaining('Capacity (BMS)'), findsNothing);
       await tester.tap(k('diag-capacity'));
       await tester.pumpAndSettle();
@@ -63,9 +63,9 @@ void main() {
     });
 
     testWidgets('a measured capacity takes its place', (tester) async {
-      await pumpTab(tester, pack(usableKwh: 3.53));
+      await pumpTab(tester, pack(usableAh: 69.12));
       expect(has(k('diag-capacity'), 'Capacity (measured)  ·  14S16P'), isTrue);
-      expect(has(k('diag-capacity'), '3.53'), isFalse);
+      expect(has(k('diag-capacity'), '69 Ah'), isFalse);
       await tester.tap(k('diag-capacity'));
       await tester.pumpAndSettle();
       expect(find.textContaining('measured over your own charges'), findsOneWidget);

@@ -189,16 +189,14 @@ class BmsState {
   double? usableAhPerCell;
   int? chargeEndCellMv;
 
-  /// Usable pack energy the BMS implies: parallel strings x usable Ah x
-  /// (series x a nominal cell voltage). Null until both frames are in.
-  double? get usableKwh {
-    final p = cellsInParallel, sAh = usableAhPerCell, ser = cellsInSeries;
-    if (p == null || sAh == null || ser == null || p <= 0 || sAh <= 0 || ser <= 0) return null;
-    return p * sAh * (ser * nominalCellV) / 1000;
+  /// Usable pack charge the BMS states: parallel strings x usable Ah of one
+  /// string. Amp-hours are all the BMS gives; energy needs a voltage it does
+  /// not send. Null until both frames are in.
+  double? get usableAh {
+    final p = cellsInParallel, sAh = usableAhPerCell;
+    if (p == null || sAh == null || p <= 0 || sAh <= 0) return null;
+    return p * sAh;
   }
-
-  /// A per-cell nominal for the usable-energy estimate; NMC mid-point.
-  static const nominalCellV = 3.65;
 
   /// 0x356 `Odometer_Value_in_mtrs`, 32 bits LE: metres. Confirmed against
   /// riding a Gen 1 scooter (about 5.8 a second at 21 km/h).
@@ -447,7 +445,7 @@ class BmsState {
         balancingCells: balancingCells,
         cellsInSeries: cellsInSeries,
         cellsInParallel: cellsInParallel,
-        usableKwh: usableKwh,
+        usableAh: usableAh,
         chargeEndCellMv: chargeEndCellMv,
         balancingTemp: balancingTemp,
         cycleCount: cycleCount,
