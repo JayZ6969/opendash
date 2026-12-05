@@ -140,6 +140,8 @@ object DashIsland {
 
         override fun placed(rect: Rect?, holding: Boolean) = HelperBridge.island(rect, holding)
 
+        override fun gesture(kind: String, upUptimeMs: Long) = gestured(kind, upUptimeMs)
+
         /// Android hid the window (its installer, the "Default home app"
         /// page). With the helper drawing the island, nothing was lost.
         override fun lost() {
@@ -147,6 +149,15 @@ object DashIsland {
             Analytics.log("island", "hide", mapOf("reason" to "system"))
             send("hidden", mapOf("reason" to "system"))
         }
+    }
+
+    /// When the last pull was let go (SystemClock.uptimeMillis), from this
+    /// window or the helper's: what an Apps sheet opened by it is timed from.
+    @Volatile var lastReleaseUptime = 0L
+
+    fun gestured(kind: String, upUptimeMs: Long) {
+        lastReleaseUptime = upUptimeMs
+        send("gesture", mapOf("kind" to kind, "up" to upUptimeMs))
     }
 
     fun attach(context: Context, messenger: BinaryMessenger) {

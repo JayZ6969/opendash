@@ -375,6 +375,9 @@ class HelperService : AccessibilityService() {
 
         override fun placed(rect: android.graphics.Rect?, holding: Boolean) {}
 
+        // Reported from contract 5 (Task 3).
+        override fun gesture(kind: String, upUptimeMs: Long) {}
+
         override fun lost() = unhost()
     }
 

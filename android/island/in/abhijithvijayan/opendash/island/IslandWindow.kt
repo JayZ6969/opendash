@@ -18,6 +18,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
@@ -63,6 +64,12 @@ interface IslandHost {
 
     /// Android stopped showing the window.
     fun lost()
+
+    /// A pull ([IslandGesture.PULL_DOWN], [IslandGesture.PULL_UP]) was
+    /// released, or a hold picked the island up ([IslandGesture.HOLD]), at
+    /// [upUptimeMs] (SystemClock.uptimeMillis). Only for a model that
+    /// carries `pulls`; what it does is Dart's.
+    fun gesture(kind: String, upUptimeMs: Long)
 }
 
 /// The dash island: a glass capsule over another app, drawn from the model
@@ -212,6 +219,14 @@ class IslandWindow(
     private var dragging = false
     private var travelled = 0f
     private var settle: ValueAnimator? = null
+    private var downAt = 0L
+    private var holdCheck: Runnable? = null
+    // The drawn island follows a pull ([IslandGesture.stretch]) in place,
+    // without asking Dart; it springs back on release.
+    private var stretching = false
+    private var stretchBase = 0f
+    private var tabPull = 0f
+    private var spring: ValueAnimator? = null
     // Android's 8 dp at Gen 1's own density (236), in design pixels like
     // the rest of the island: scaledTouchSlop follows whatever density
     // the scooter or another app set (one boot came up at 480).
@@ -257,6 +272,8 @@ class IslandWindow(
 
     fun remove() {
         settle?.cancel()
+        spring?.cancel()
+        holdCheck?.let { removeCallbacks(it) }
         if (dragging) host.carried(false)
         host.placed(null, false)
         animator?.cancel()
@@ -409,6 +426,8 @@ class IslandWindow(
     /// relayout and a new buffer each time.
     private fun resize() {
         animator?.cancel()
+        spring?.cancel()
+        stretching = false
         val fromW = w
         val fromH = h
         val toW = targetW
@@ -588,7 +607,7 @@ class IslandWindow(
                 'r' -> hitLeft + IslandTab.HIT_WIDTH - IslandTab.WIDTH
                 else -> hitLeft + (IslandTab.HIT_WIDTH - IslandTab.WIDTH) / 2
             }
-            val top = if (bottom) height.toInt() - IslandTab.HEIGHT else hitTop
+            val top = if (bottom) height.toInt() - IslandTab.HEIGHT else hitTop + tabPull.toInt()
             val tab = if (light) lightTab else darkTab
             tab.setBounds(left, top, left + IslandTab.WIDTH, top + IslandTab.HEIGHT)
             tab.draw(canvas)
@@ -1112,27 +1131,124 @@ class IslandWindow(
                 host.touched()
                 downX = e.rawX
                 downY = e.rawY
+                downAt = e.eventTime
                 startX = params.x
                 startY = params.y
                 dragging = false
                 travelled = 0f
+                if (pullsModel()) armHold()
             }
-            MotionEvent.ACTION_MOVE -> travelled = max(travelled, max(abs(e.rawX - downX), abs(e.rawY - downY)))
+            MotionEvent.ACTION_MOVE -> {
+                travelled = max(travelled, max(abs(e.rawX - downX), abs(e.rawY - downY)))
+                if (travelled > scale.pxf(IslandGesture.SLOP)) cancelHold()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelHold()
         }
         return super.dispatchTouchEvent(e)
     }
 
+    /// The model comes from an OpenDash that decides pulls: a drag starts
+    /// only on a hold. Without the key (an older OpenDash beside this
+    /// helper) any travel picks the island up, as before.
+    private fun pullsModel() = model["pulls"] is Boolean
+
+    private fun movable() = !bool("moving") && !bool("tucked") && !stale
+
+    private fun armHold() {
+        cancelHold()
+        val check = Runnable {
+            holdCheck = null
+            val held = IslandGesture.holdReached(scale.design(travelled), SystemClock.uptimeMillis() - downAt)
+            if (held && !dragging && !stretching && movable()) {
+                startDrag()
+                host.gesture(IslandGesture.HOLD, SystemClock.uptimeMillis())
+            }
+        }
+        holdCheck = check
+        postDelayed(check, IslandGesture.HOLD_MS)
+    }
+
+    private fun cancelHold() {
+        holdCheck?.let { removeCallbacks(it) }
+        holdCheck = null
+    }
+
+    private fun startDrag() {
+        dragging = true
+        settle?.cancel()
+        host.carried(true)
+    }
+
     /// A finger that sets off from the row's buttons carries the object too.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean = e.actionMasked == MotionEvent.ACTION_MOVE && pickUp()
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean =
+        e.actionMasked == MotionEvent.ACTION_MOVE && (pickUp() || follow(e))
 
     private fun pickUp(): Boolean {
-        val movable = !bool("moving") && !bool("tucked") && !stale
-        if (!dragging && movable && travelled > scale.pxf(2 * slop)) {
-            dragging = true
-            settle?.cancel()
-            host.carried(true)
-        }
+        if (pullsModel()) return dragging
+        if (!dragging && movable() && IslandGesture.legacyDrag(scale.design(travelled))) startDrag()
         return dragging
+    }
+
+    /// Draws the island stretched toward the finger while a pull is on;
+    /// true once one is.
+    private fun follow(e: MotionEvent): Boolean {
+        if (model["pulls"] != true || dragging || ghost()) return false
+        val dx = scale.design(e.rawX - downX)
+        val dy = scale.design(e.rawY - downY)
+        val tucked = bool("tucked")
+        if (!stretching) {
+            if (abs(dy) <= IslandGesture.SLOP || abs(dy) <= abs(dx)) return false
+            spring?.cancel()
+            stretching = true
+            cancelHold()
+            stretchBase = destH
+            // One resize at the start, to the most it can stretch to: a
+            // resize per frame is a relayout and a new buffer each time.
+            if (!tucked) relayout(max(w, destW), destH + downStep())
+        }
+        if (tucked) {
+            tabPull = if (snap[0] == 'b') 0f else IslandGesture.stretch(max(0f, dy), ROW - IslandTab.HEIGHT)
+        } else {
+            h = stretchBase + IslandGesture.stretch(dy, if (dy > 0) downStep() else stretchBase - IslandTab.HEIGHT)
+            placeAttachment()
+        }
+        invalidate()
+        return true
+    }
+
+    private fun downStep() = H_EXPANDED - ROW
+
+    private fun springBack() {
+        if (!stretching) return
+        stretching = false
+        val fromH = h
+        val fromTab = tabPull
+        val toH = destH
+        spring?.cancel()
+        spring = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 180
+            interpolator = DecelerateInterpolator(1.8f)
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                h = fromH + (toH - fromH) * t
+                tabPull = fromTab * (1f - t)
+                placeAttachment()
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (spring !== animation) return
+                    spring = null
+                    tabPull = 0f
+                    if (animator?.isRunning != true) {
+                        h = destH
+                        relayout(max(w, destW), max(h, destH))
+                    }
+                    invalidate()
+                }
+            })
+            start()
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1145,6 +1261,8 @@ class IslandWindow(
                     wm.updateViewLayout(this, params)
                 } catch (_: Exception) {
                 }
+            } else {
+                follow(e)
             }
             MotionEvent.ACTION_UP -> if (dragging) {
                 val cx = params.x + params.width / 2
@@ -1152,18 +1270,42 @@ class IslandWindow(
                 snap = (if (cy > screen.y / 2) "b" else "t") + (if (cx < screen.x / 3) "l" else if (cx > screen.x * 2 / 3) "r" else "c")
                 host.snapped(model, snap)
                 glideToSnap()
+            } else if (pullsModel()) {
+                released(e)
             } else if (travelled <= scale.pxf((if (bool("moving")) 3 else 2) * slop)) {
-                // A finger that travelled is never a tap: on the scooter,
-                // drags that did not start opened the panel and the boot.
-                // On the move the hand shakes, so a little more is a tap.
-                val x = scale.design(e.x)
-                val y = scale.design(e.y)
-                // Buttons are added after the row they sit in.
-                if (!ghost()) hits.lastOrNull { it.first.contains(x, y) }?.let { host.tap(it.second) }
+                tapAt(e)
             }
-            MotionEvent.ACTION_CANCEL -> if (dragging) glideToSnap()
+            MotionEvent.ACTION_CANCEL -> if (dragging) glideToSnap() else springBack()
         }
         return true
+    }
+
+    private fun released(e: MotionEvent) {
+        val kind = IslandGesture.classify(
+            scale.design(e.rawX - downX),
+            scale.design(e.rawY - downY),
+            scale.design(travelled),
+            e.eventTime - downAt,
+            pulls = model["pulls"] == true,
+            moving = bool("moving"),
+        )
+        springBack()
+        when (kind) {
+            IslandGesture.Kind.PULL_DOWN -> host.gesture(IslandGesture.PULL_DOWN, e.eventTime)
+            IslandGesture.Kind.PULL_UP -> host.gesture(IslandGesture.PULL_UP, e.eventTime)
+            IslandGesture.Kind.TAP -> tapAt(e)
+            else -> {}
+        }
+    }
+
+    /// A finger that travelled is never a tap: on the scooter, drags that
+    /// did not start opened the panel and the boot. On the move the hand
+    /// shakes, so a little more is a tap.
+    private fun tapAt(e: MotionEvent) {
+        val x = scale.design(e.x)
+        val y = scale.design(e.y)
+        // Buttons are added after the row they sit in.
+        if (!ghost()) hits.lastOrNull { it.first.contains(x, y) }?.let { host.tap(it.second) }
     }
 
     /// From where the finger left it to its snap point, decelerating, in
