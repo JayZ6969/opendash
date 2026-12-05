@@ -1682,6 +1682,17 @@ void main() {
     h.dispose();
   });
 
+  // HHMIS answers every unlock with (true, 0): it zeroes its limit first.
+  test('a passcode success never reports attempts, so (true, 0) starts no lockout', () async {
+    final h = _Harness();
+    h.notifier.onEvent({'_passcode': {'success': true, 'remaining': 0}});
+    expect(h.container.read(passcodeReportProvider), isNull);
+    expect(h.notifier.passcodeAttemptsRemaining, VehicleNotifier.maxPasscodeAttempts);
+    h.notifier.onEvent({'_passcode': {'success': false, 'remaining': 2}});
+    expect(h.container.read(passcodeReportProvider)?.remaining, 2, reason: 'failures still count');
+    h.dispose();
+  });
+
   test('a verify-only passcode check reports -1 attempts, which means untouched', () async {
     final h = _Harness();
     h.notifier.onEvent({'_passcode': {'success': false, 'remaining': 3}});

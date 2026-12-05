@@ -1607,7 +1607,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
           'round_trip_ms': roundTripMs,
         });
       }
-      if (remaining is int) {
+      // HHMIS answers every unlock with (true, 0), its limit zeroed first:
+      // only a failure carries a count.
+      if (!ok && remaining is int) {
         _setAttempts(remaining);
         _reportAttempts(remaining);
       }
