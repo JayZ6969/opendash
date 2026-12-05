@@ -412,6 +412,18 @@ void main() {
       expect(find.byKey(const ValueKey('signal-none')), findsOneWidget);
     });
 
+    testWidgets('Wi-Fi: its level, and "no internet" on a network Android has not validated', (tester) async {
+      await pump(tester, const StatusBar(), live: true, stack: true);
+      WifiIcon icon() => tester.widget<WifiIcon>(find.descendant(of: find.byType(StatusBar), matching: find.byType(WifiIcon)));
+      expect((icon().on, icon().level, icon().noInternet), (false, null, false));
+      await send(tester, {'_wifi': true, '_wifiSsid': {'ssid': '', 'level': 2, 'reason': 'location_off'}, '_wifiValidated': true});
+      expect((icon().on, icon().level, icon().noInternet), (true, 2, false));
+      await send(tester, {'_wifiValidated': false});
+      expect(icon().noInternet, isTrue);
+      await send(tester, {'_wifi': false});
+      expect((icon().on, icon().level, icon().noInternet), (false, null, false));
+    });
+
     test('the shown bars and the raw level', () {
       expect(const VehicleData(signalBars: 0, mobileValidated: true).shownSignalBars, 1);
       expect(const VehicleData(signalBars: 0, mobileValidated: false).shownSignalBars, 0);

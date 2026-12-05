@@ -742,6 +742,7 @@ class VehicleData {
     this.btAdapterName = 'S1Pro-2408_Music',
     this.signalBars = 3,
     this.mobileValidated = false,
+    this.wifiValidated = true,
     this.wifiConnected = true,
     this.wifiName = const WifiName(),
     this.hotspotOn = false,
@@ -1052,6 +1053,11 @@ class VehicleData {
 
   /// A mobile network Android has validated is up (`SystemStatus.kt`).
   final bool mobileValidated;
+
+  /// Android validated the Wi-Fi network (it reaches the internet). True
+  /// until Android says otherwise, so an unknown is not drawn as "no
+  /// internet".
+  final bool wifiValidated;
 
   /// The bars the status bar draws: at least one while a validated mobile
   /// network is up, whatever the level says (audit 2026-11-29: 0 in 14,452
@@ -1828,6 +1834,7 @@ class VehicleData {
     String? btAdapterName,
     int? signalBars,
     bool? mobileValidated,
+    bool? wifiValidated,
     bool? wifiConnected,
     WifiName? wifiName,
     bool? hotspotOn,
@@ -2025,6 +2032,7 @@ class VehicleData {
       btAdapterName: btAdapterName ?? this.btAdapterName,
       signalBars: signalBars ?? this.signalBars,
       mobileValidated: mobileValidated ?? this.mobileValidated,
+      wifiValidated: wifiValidated ?? this.wifiValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
       wifiName: wifiName ?? this.wifiName,
       hotspotOn: hotspotOn ?? this.hotspotOn,
@@ -2200,7 +2208,7 @@ class VehicleData {
     albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
     callIncoming, callMuted, callDuration, btDeviceName, scooterBtName, btAdapterName,
     btBondedDevices, profileUserName, vehicleType,
-    signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
+    signalBars, mobileValidated, wifiValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
     wifiName, hotspotOn, btLock,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,

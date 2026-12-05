@@ -492,6 +492,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     '_hotspot': 'hotspot_change',
     '_signal': 'signal_change',
     '_mobile': 'mobile_change',
+    '_wifiValidated': 'wifi_validated_change',
     // Capture raw indicator transitions so a ride with working
     // switches can settle whether BOOL_*_INDICATOR_STATUS follows the
     // handlebar steady-on (= animate locally) or the blink itself (=

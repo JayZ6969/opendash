@@ -88,6 +88,10 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
     private val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
     private val wifiNetworks = HashSet<Network>()
     private val wifiAddresses = HashMap<Network, String>()
+
+    /// Whether Android has validated each Wi-Fi network: stock's "connected,
+    /// no internet" (a captive network) is one that is up and not validated.
+    private val wifiValidated = HashMap<Network, Boolean>()
     private val reported = HashMap<String, Any?>()
 
     var wifi = false
@@ -113,7 +117,14 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
         }
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            main.post { refreshWifiName() }
+            val validated = synchronized(wifiNetworks) {
+                wifiValidated[network] = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                wifiValidated.values.any { it }
+            }
+            main.post {
+                report("_wifiValidated", validated)
+                refreshWifiName()
+            }
         }
 
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
@@ -129,9 +140,12 @@ class SystemStatus(private val context: Context, private val onChange: (String, 
             val (any, ip) = synchronized(wifiNetworks) {
                 wifiNetworks.remove(network)
                 wifiAddresses.remove(network)
+                wifiValidated.remove(network)
                 wifiNetworks.isNotEmpty() to (wifiAddresses.values.firstOrNull { it.isNotEmpty() } ?: "")
             }
+            val validated = synchronized(wifiNetworks) { wifiValidated.values.any { it } }
             main.post {
+                report("_wifiValidated", validated)
                 setWifi(any)
                 report("_ip", ip)
                 refreshWifiName()

@@ -681,6 +681,9 @@ VehicleData _applyOne(
     case '_mobile':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(mobileValidated: b);
+    case '_wifiValidated':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(wifiValidated: b);
     case '_ip':
       final s = _string(raw);
       return s == null ? v : v.copyWith(ipAddress: s);
