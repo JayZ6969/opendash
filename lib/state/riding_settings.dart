@@ -353,7 +353,13 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
         }
       }
     });
-    final settings = RidingSettings.fromPrefs();
+    var settings = RidingSettings.fromPrefs();
+    // Switches the vehicle replayed before this was built (a rider who
+    // unlocked is told apart after the replay): vehicle wins here too.
+    for (final f in RidingFeature.values) {
+      final on = ref.read(vehicleProvider).featureMirror[f.name];
+      if (on != null && on != settings.isOn(f)) settings = settings.copyWith(features: {...settings.features, f: on});
+    }
     final vehicle = ref.read(vehicleProvider.notifier);
     vehicle.syncFeatures(settings);
     vehicle.companionRequestHandler = _companionRequest;
