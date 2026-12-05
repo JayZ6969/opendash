@@ -42,7 +42,7 @@ class ThemeFailure extends Notifier<String?> {
 
   /// Where a theme's own code lives, as it appears in a stack trace.
   @visibleForTesting
-  static String Function(DashSkin) sourceOf = (t) => '/themes/${t.id}/';
+  static String Function(DashSkin) sourceOf = themeSource;
 
   void fail(DashSkin theme, Object error) {
     if (theme.id == classicTheme.id || state == theme.id) return;
@@ -51,6 +51,8 @@ class ThemeFailure extends Notifier<String?> {
     ref.read(toastProvider.notifier).show('${theme.name} failed; showing Classic', type: ToastType.warning);
   }
 }
+
+String themeSource(DashSkin t) => '/themes/${themeFolder(t)}/';
 
 /// True when [stack] runs through the active theme's own code: that error is
 /// the theme's, and Classic takes over instead of the error screen.

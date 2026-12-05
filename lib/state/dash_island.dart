@@ -151,11 +151,17 @@ class DashIsland extends Notifier<IslandModel?> {
   static const confirmWithin = Duration(seconds: 1);
   static const keepAliveEvery = Duration(seconds: 1);
 
+  /// Why Kotlin removes the window without being told: Dart was silent for
+  /// 10 s (`DashIsland.kt`), or the display supply was cut
+  /// (`VehicleChannel.publish`).
+  static const removedByKotlin = {'dart_silent', 'display_off'};
+
   /// Apps on the open panel's bottom row, beside the way back and Back: at
   /// three each button is still about 112 px wide on the 680 px panel.
   static const appsShown = 3;
 
   late IslandBridge _bridge;
+  bool _restore = false;
   int _seq = 0;
   int _shownSeq = -1;
   int _criticalSeq = -1;
@@ -246,7 +252,13 @@ class DashIsland extends Notifier<IslandModel?> {
       _sync('volume');
     });
     _keepAlive = Timer.periodic(keepAliveEvery, (t) {
-      if (state == null) return;
+      // Once: anything that sent a model meanwhile already put it back.
+      final restore = _restore;
+      _restore = false;
+      if (state == null) {
+        if (restore) _sync('restore');
+        return;
+      }
       _bridge.ping();
       if (t.tick.isEven) _readFront();
     });
@@ -625,7 +637,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // data is live. Only the speed waits for its own check (a speed the
     // motor's rpm does not back is '––', and is not "Data not live").
     final live = dataLive(v);
-    final canOpenBoot = live && !moving && v.provenStopped && v.trunkStateKnown && !v.trunkOpen;
+    // As the dashboard's key: a boot that reads open or unknown may be a
+    // stale latch (2026-12-01), so only one known to be open hides it.
+    final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
     final speedShown = v.speedTrusted;
     final parked = v.vehicleState == VehicleState.parked;
 
@@ -973,6 +987,14 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'hidden' || 'stale':
         if (method == 'stale' && args['on'] != true) return;
         ref.read(promptSurfaceVisibleProvider.notifier).islandShown(false);
+        // Kotlin took the window down on its own while Dart still wanted it:
+        // the model only goes out when it changes, so Dart forgets it and the
+        // next keep-alive puts it back if it is still wanted.
+        if (method == 'hidden' && removedByKotlin.contains(args['reason']) && state != null) {
+          logEvent('island', 'state', {'from': state!.state, 'to': 'hidden', 'cause': args['reason']});
+          state = null;
+          _restore = true;
+        }
       case 'covered':
         _covered = args['on'] == true;
         _applyCover();
