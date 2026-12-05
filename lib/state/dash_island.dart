@@ -21,7 +21,10 @@ import 'access_state.dart';
 import 'alert_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
+import 'format_settings.dart';
+import 'last_known.dart';
 import 'prompt_surface.dart';
+import 'range_readout.dart';
 import 'terms.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
@@ -217,6 +220,8 @@ class DashIsland extends Notifier<IslandModel?> {
     on(ownScreenVisibleProvider);
     on(diagnosticsOpenProvider);
     on(vehicleProvider.select(_shown));
+    on(rangeReadoutProvider);
+    on(useMilesProvider);
     ref.listen(ridingLockoutProvider, (_, moving) {
       _panelOpen = false;
       _panelTimer?.cancel();
@@ -641,6 +646,10 @@ class DashIsland extends Notifier<IslandModel?> {
     // stale latch (2026-12-01), so only one known to be open hides it.
     final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
     final speedShown = v.speedTrusted;
+    final useMiles = ref.read(useMilesProvider);
+    // The dashboard's figure (True Range once learned), not the VCU's.
+    final rangeKm = ref.read(rangeReadoutProvider).shownKm ?? ref.read(staleRangeProvider);
+    final rangeNote = rangeKm == null ? '' : '${toDisplayDistance(rangeKm, useMiles)} ${distanceUnit(useMiles)}';
     final parked = v.vehicleState == VehicleState.parked;
 
     final lockIn = _lockIn(v, app);
@@ -686,9 +695,9 @@ class DashIsland extends Notifier<IslandModel?> {
           : parked
           ? 'P'
           : speedShown
-          ? '${v.speed}'
+          ? '${toDisplayDistance(v.speed, useMiles)}'
           : '––',
-      'unit': !live || parked ? '' : v.isCharging ? '%' : speedShown ? 'km/h' : '',
+      'unit': !live || parked ? '' : v.isCharging ? '%' : speedShown ? speedUnit(useMiles) : '',
       // The drive mode, in words: the bar's colour alone did not say it.
       // Above the unit, where the row has room.
       'mode': !live || parked || v.isCharging ? '' : v.reverse ? 'REVERSE' : v.driveMode.label,
@@ -708,7 +717,7 @@ class DashIsland extends Notifier<IslandModel?> {
                   : v.isCharging
                       ? 'Charging'
                       : parked || _panelOpen
-                          ? '${v.range} km'
+                          ? rangeNote
                           : '',
       'noteStrong': !live || held != null || (_panelOpen && toast != null),
       'noteColor': (!live || held?['priority'] == 'warning'
