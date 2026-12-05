@@ -30,6 +30,35 @@ class ApkInfo {
         );
 }
 
+/// An app brought to the front, and when (Android's wall clock, ms): only
+/// compared with other such times, never shown or used to decide by time.
+class RecentApp {
+  const RecentApp(this.package, this.at);
+  final String package;
+  final int at;
+}
+
+/// What `recentApps` read: the apps brought to the front since boot, the
+/// default keyboard and the home app.
+class RecentRead {
+  const RecentRead({required this.apps, this.ime, this.launcher});
+  final List<RecentApp> apps;
+  final String? ime;
+  final String? launcher;
+
+  static RecentRead? fromMap(Object? m) {
+    if (m is! Map) return null;
+    return RecentRead(
+      apps: [
+        for (final a in (m['apps'] as List?) ?? const [])
+          if (a is Map && a['package'] is String && a['at'] is int) RecentApp(a['package'] as String, a['at'] as int),
+      ],
+      ime: m['ime'] as String?,
+      launcher: m['launcher'] as String?,
+    );
+  }
+}
+
 /// An app on the head unit with a launcher (or home screen) entry, as
 /// Android lists it: what Apps sorts into the catalogue's, the ones it warns
 /// about and the others (`lib/state/outside_apps.dart`).
@@ -118,6 +147,14 @@ abstract class PlatformService {
 
   /// [package]'s launcher icon as a PNG, null where it has none.
   Future<Uint8List?> appIcon(String package);
+
+  /// Apps brought to the front since boot (usage events, read off the main
+  /// thread); null without usage access.
+  Future<RecentRead?> recentApps();
+
+  /// Android's polite close for a background app
+  /// (`ActivityManager.killBackgroundProcesses`); never a force stop.
+  Future<bool> closeApp(String package);
 
   /// `persist.ola.security.scootermode`: `cust` as delivered, `serv` or `mfg`
   /// once something switched it; empty when unreadable. Read only.

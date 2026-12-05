@@ -141,6 +141,12 @@ class DevicePlatformService implements PlatformService {
   Future<Uint8List?> appIcon(String package) => _invoke<Uint8List>('appIcon', package);
 
   @override
+  Future<RecentRead?> recentApps() async => RecentRead.fromMap(await _invoke<Map<Object?, Object?>>('recentApps'));
+
+  @override
+  Future<bool> closeApp(String package) async => await _invoke<bool>('closeApp', package) ?? false;
+
+  @override
   Future<String> scooterMode() async => await _invoke<String>('scooterMode') ?? '';
 
   @override

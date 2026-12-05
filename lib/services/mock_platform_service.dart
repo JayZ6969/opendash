@@ -196,6 +196,19 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  RecentRead? recent;
+  final closed = <String>[];
+
+  @override
+  Future<RecentRead?> recentApps() async => recent;
+
+  @override
+  Future<bool> closeApp(String package) async {
+    callOrder.add('closeApp');
+    closed.add(package);
+    return true;
+  }
+
   /// What Android would say is in front; null plays "no usage access".
   String? frontPackage;
 

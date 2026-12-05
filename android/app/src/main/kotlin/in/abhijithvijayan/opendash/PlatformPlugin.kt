@@ -135,6 +135,11 @@ class PlatformPlugin private constructor(
                 val apps = launchableApps()
                 activity.runOnUiThread { result.success(apps) }
             }.start()
+            "recentApps" -> Thread {
+                val read = RecentApps.read(activity)
+                activity.runOnUiThread { result.success(read) }
+            }.start()
+            "closeApp" -> result.success(RecentApps.close(activity, call.arguments as String))
             "appIcon" -> Thread {
                 val png = appIcon(call.arguments as String)
                 activity.runOnUiThread { result.success(png) }
