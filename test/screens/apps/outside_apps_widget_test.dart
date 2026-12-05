@@ -68,6 +68,7 @@ void main() {
     expect(tester.widget<Text>(k('flagged-count')).data, 'One app OpenDash warns about is on this scooter');
     expect(k('flagged-app-com.mod.hmi'), findsOneWidget);
     expect(find.text('Switches the scooter to service mode.'), findsOneWidget);
+    expect(find.textContaining('S1 Mods'), findsNothing, reason: 'the flagged list names no mod to riders');
 
     await tester.tap(k('flagged-remove-com.mod.hmi'));
     await tester.pump(const Duration(seconds: 2));
@@ -109,6 +110,7 @@ void main() {
     await settle(tester);
     expect(k('flagged-open-screen'), findsOneWidget);
     expect(find.text('Mod Home can harm your scooter'), findsOneWidget);
+    expect(find.textContaining('S1 Mods'), findsNothing);
     expect(find.textContaining('Open anyway in'), findsOneWidget);
     await tester.tap(k('flagged-open-anyway'));
     await settle(tester);
