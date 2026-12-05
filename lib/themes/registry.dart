@@ -4,6 +4,7 @@ import 'cockpit/cockpit_theme.dart';
 import 'engine/theme_api.dart';
 import 'motion/blades.dart';
 import 'motion/ember.dart';
+import 'motion/motion_theme.dart';
 import 'motion/pulse.dart';
 import 'motion/ribbon.dart';
 import 'motion/terrain.dart';
@@ -21,6 +22,10 @@ final List<DashSkin> themeRegistry = _checked(const [
   TerrainTheme(),
   CockpitTheme(),
 ]);
+
+/// The folder under `lib/themes` that holds a theme's own code: the Motion
+/// themes share one.
+String themeFolder(DashSkin t) => t is MotionTheme ? 'motion' : t.id;
 
 DashSkin get classicTheme => themeRegistry.first;
 
