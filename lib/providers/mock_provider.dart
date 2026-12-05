@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 import '../services/scooter_survey.dart';
 import '../state/firmware_state.dart';
+import '../state/hill_hold_calibration.dart';
 import '../state/format_settings.dart';
 import '../state/riding_settings.dart';
 import '../state/toast_state.dart';
@@ -1311,7 +1312,13 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void acceptHillHoldTerms() {}
 
   /// Stock `ACTION_SCOOTER_CALIBRATION` step 4: HILL_HOLD_CALIBRATION_REQ.
-  void calibrateHillHold() {}
+  /// True when it went; the mock answers after a moment.
+  bool calibrateHillHold() {
+    Timer(const Duration(seconds: 2), () {
+      if (ref.mounted) ref.read(calibrationProvider.notifier).answered(true);
+    });
+    return true;
+  }
 
   /// Stock `ACTION_STOP_CHARGING_PRESSED` on the hypercharging screen.
   void stopCharging() {}

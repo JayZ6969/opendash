@@ -9,6 +9,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/hill_hold_calibration.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/scooter_capabilities.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -338,6 +339,43 @@ void main() {
         h.riding.calibrateHillHold();
         async.flushMicrotasks();
         expect(h.calls.where((c) => c.contains('CALIBRATION')), isEmpty);
+        h.dispose();
+      });
+    });
+
+    test('calibration: the screen follows it from the request to the answer', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(calibrationProvider, (_, _) {});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.idle);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.container.read(calibrationProvider), CalibrationPhase.waiting);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': false});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.failed);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.done);
+        h.dispose();
+      });
+    });
+
+    test('calibration: no answer in 30 s says so; a state change on the way stops it, as stock closes its screens', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(calibrationProvider, (_, _) {});
+        h.hhmis({'INT_VEHICLE_STATE': 3});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 31));
+        expect(h.container.read(calibrationProvider), CalibrationPhase.noAnswer);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        h.hhmis({'INT_VEHICLE_STATE': 4});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.stopped);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.stopped, reason: 'an answer after it was stopped is not the rider\'s');
         h.dispose();
       });
     });

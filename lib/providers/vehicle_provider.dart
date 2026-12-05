@@ -12,6 +12,7 @@ import '../models/version_text.dart';
 import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
+import '../state/hill_hold_calibration.dart';
 import '../state/passcode_state.dart';
 import '../state/presence_hold.dart';
 import '../state/prompt_surface.dart';
@@ -4542,28 +4543,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
   @override
   void acceptHillHoldTerms() => _void(HhmisCmd.hillHoldConditionAccepted);
 
-  /// When the rider last asked for a calibration: its answer
-  /// (`BOOL_USER_CALIBRATION_STATUS`, which stock only logs) is told only
-  /// within [calibrationAnswerWindow] of that.
-  int? _calibrationAskedMicros;
-  static const calibrationAnswerWindow = Duration(seconds: 30);
-
   @override
-  void calibrateHillHold() {
+  bool calibrateHillHold() {
     final sends = capabilities.sends(HhmisCmd.hillHoldCalibration);
     logEvent('hhmis', 'hill_hold_calibration', {'asked': true, 'sent': sends});
-    if (!sends) return;
-    _calibrationAskedMicros = AnalyticsLogger.instance.monoMicros;
+    if (!sends) return false;
     _void(HhmisCmd.hillHoldCalibration);
+    return true;
   }
 
   void _calibrationAnswer(bool ok) {
-    final asked = _calibrationAskedMicros;
-    final mine = asked != null &&
-        AnalyticsLogger.instance.monoMicros - asked <= calibrationAnswerWindow.inMicroseconds;
+    final mine = ref.read(calibrationProvider.notifier).answered(ok);
     logEvent('hhmis', 'hill_hold_calibration', {'ok': ok, 'asked_by_rider': mine});
     if (!mine) return;
-    _calibrationAskedMicros = null;
     toast(
       ok ? 'Hill hold calibrated' : 'Calibration failed. Park on level ground and try again',
       ok ? ToastType.success : ToastType.warning,
