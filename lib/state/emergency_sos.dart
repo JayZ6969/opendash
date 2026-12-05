@@ -36,9 +36,10 @@ class EmergencySosNotifier extends Notifier<EmergencySos> {
   /// Stock `SOSTimer(10000, 1000)`.
   static const countdownSeconds = 10;
 
-  /// Stock `NotificationText.EMERGENCY_CONTACT_SOS_ALERT` / `_SAFE_ALERT`.
-  static const sosAlerted = 'Your emergency contact has been alerted with your live location.';
-  static const safeAlerted = "Emergency contacts notified that you're safe";
+  /// Where stock shows `NotificationText.EMERGENCY_CONTACT_SOS_ALERT` /
+  /// `_SAFE_ALERT`, in our words.
+  static const sosAlerted = 'Your emergency contact has your live location';
+  static const safeAlerted = "Told your emergency contacts you're safe";
   static const sosFailed = "Couldn't alert your emergency contacts. Call $emergencyNumber in an emergency";
 
   Timer? _tick;

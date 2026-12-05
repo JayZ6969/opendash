@@ -669,7 +669,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         state.batterySoc >= state.chargeLimit;
     if (reached && !_limitToasted) {
       _limitToasted = true;
-      _toast('Charge limit reached (${state.chargeLimit}%)', ToastType.info);
+      _toast('Stopped at your charge limit (${state.chargeLimit}%)', ToastType.info);
     }
     if (!reached) _limitToasted = false;
   }

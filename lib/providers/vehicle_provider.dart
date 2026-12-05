@@ -1857,7 +1857,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     2: 'Start the motor to use reverse',
     3: 'Start the motor to change mode',
     5: 'Stop the scooter to switch off',
-    6: 'Unplug the charger to ride',
+    6: 'Unplug the charger first',
   };
 
   /// `INT_VEHICLE_COMMAND` one-shots that are a toast. Derate, fault and
@@ -1869,7 +1869,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     42: 'Charger connected but not charging',
     61: 'Put the side stand down to lock',
     112: 'Charging stopped: battery too hot',
-    137: 'Release the emergency button to start charging',
+    137: 'Emergency button pressed. Release it to charge',
     170: 'Release the throttle to ride',
   };
 
@@ -2104,7 +2104,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// countdown, anything else hides the countdown.
   VehicleData _hillHold(VehicleData v, int status) {
     if (status == 4) return _withNotice(v, hillHoldNoticeId, hillHoldReleasing);
-    if (status == 2) toast('Hill hold activated', ToastType.success);
+    if (status == 2) toast('Hill hold on', ToastType.success);
     if (v.notice?.command != hillHoldNoticeId) return v;
     _noticeTimer?.cancel();
     return v.copyWith(notice: () => null);
@@ -2188,7 +2188,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     if (!atFull) _hcLimit = noLimit;
-    toast('Charge limit reached', ToastType.info);
+    toast('Stopped at your charge limit', ToastType.info);
     _void(HhmisCmd.stopCharge);
     _duesPending();
   }

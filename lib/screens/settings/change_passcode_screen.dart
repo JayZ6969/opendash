@@ -22,7 +22,7 @@ class ChangePasscodeScreen extends ConsumerWidget {
     final header = switch (s.step) {
       PasscodeStep.verify => 'Enter current passcode',
       PasscodeStep.create => 'Enter new passcode',
-      PasscodeStep.confirm => 'Confirm new passcode',
+      PasscodeStep.confirm => 'Enter the new passcode again',
     };
     final dotColor = switch (s.lastResult) {
       ChangePasscodeResult.success => DashColors.eco,
@@ -32,7 +32,7 @@ class ChangePasscodeScreen extends ConsumerWidget {
     final hint = switch (s.lastResult) {
       ChangePasscodeResult.mismatch => "Passcodes don't match",
       ChangePasscodeResult.failure => 'Wrong passcode',
-      ChangePasscodeResult.notChanged => 'Passcode not changed. Try again later',
+      ChangePasscodeResult.notChanged => "Couldn't change the passcode. Try later",
       _ => '',
     };
 

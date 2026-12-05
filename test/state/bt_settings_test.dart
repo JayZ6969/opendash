@@ -676,7 +676,7 @@ void main() {
       expect(actions(), isEmpty);
     });
 
-    test('HSSS\'s pair-fail shows stock\'s "Device pairing failed" until dismissed', () async {
+    test('HSSS\'s pair-fail shows the pairing-failed card until dismissed', () async {
       await start();
       request();
       await n().acceptPairing();
