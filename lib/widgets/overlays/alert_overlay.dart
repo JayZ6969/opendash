@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/settings_state.dart';
+
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
@@ -104,6 +106,8 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
         ref.read(vehicleProvider.notifier).retryUnlock();
       case AlertAction.ackLowBattery:
         ref.read(vehicleProvider.notifier).ackLowBattery();
+      case AlertAction.openBrakeByWire:
+        ref.read(brakeByWireFocusProvider.notifier).open();
     }
   }
 

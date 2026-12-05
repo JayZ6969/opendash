@@ -253,6 +253,18 @@ VehicleData _applyOne(
                   : null,
               cruiseSetSpeed: 0,
             );
+    case 'INT_BBW_REGEN':
+      final i = _int(raw);
+      return i == null || i < 0 || i > 3 ? v : v.copyWith(bbwStrength: () => i);
+    case 'INT_BBW_LOW_REGEN':
+      final i = _int(raw);
+      return i == null ? v : v.copyWith(bbwGains: (low: i, medium: v.bbwGains.medium, high: v.bbwGains.high));
+    case 'INT_BBW_MEDIUM_REGEN':
+      final i = _int(raw);
+      return i == null ? v : v.copyWith(bbwGains: (low: v.bbwGains.low, medium: i, high: v.bbwGains.high));
+    case 'INT_BBW_HIGH_REGEN':
+      final i = _int(raw);
+      return i == null ? v : v.copyWith(bbwGains: (low: v.bbwGains.low, medium: v.bbwGains.medium, high: i));
     case 'BOOL_ABS_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(absLamp: b);
@@ -784,6 +796,7 @@ VehicleData _applyOne(
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
     case 'INT_CALL_VOLUME':
+    case 'BOOL_BBW_RESPONSE':
     case 'STR_APP_NOTIFICATION_MESSAGE':
     case 'INT_VEHICLE_COMMAND':
     case 'INT_PROFILE_REMAINING_ATTEMPTS':

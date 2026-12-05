@@ -256,12 +256,11 @@ const vehicleCommands = <int, VehicleCommand>{
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
   189: VehicleCommand(CommandEffect.info, 'Time to charge', 'Confirm to ride on',
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
-  // Gen 3 brake by wire (7.1.30). Stock's park popup also has a button to
-  // its brake-by-wire setting, which OpenDash does not have: that setting
-  // is a write to the motor controller.
+  // Gen 3 brake by wire (7.1.30). The park popup's button opens the
+  // brake-by-wire setting, as stock's does.
   190: VehicleCommand(CommandEffect.info, 'Brake issue', 'Turning off brake by wire', priority: AlertPriority.warning),
   191: VehicleCommand(CommandEffect.info, 'Brake system issue', 'Turn off brake by wire',
-      priority: AlertPriority.critical),
+      priority: AlertPriority.critical, action: AlertAction.openBrakeByWire),
   // ENABLE_RIDE_TO_REVERSE: stock's two texts ("… to enable Smart Park" /
   // "… Reverse") differ only in what the press would have started.
   187: VehicleCommand(CommandEffect.info, 'Hold the brake and press Reverse', '', held: false),

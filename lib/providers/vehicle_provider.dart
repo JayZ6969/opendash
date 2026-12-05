@@ -1738,6 +1738,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _triggerSmartLight('unlock');
     }
     _customRideAfterUnlock(delta, unlocked);
+    final bbwAnswer = delta['BOOL_BBW_RESPONSE'];
+    if (bbwAnswer is bool && _bbwAnswer?.isCompleted == false) _bbwAnswer!.complete(bbwAnswer);
     final customRideAnswer = delta['BOOL_CUSTOM_RIDE_MODE_RESPONSE'];
     if (customRideAnswer is bool && _customRideAnswer?.isCompleted == false) _customRideAnswer!.complete(customRideAnswer);
     _syncSmartHeadlight();
@@ -2793,6 +2795,46 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final ok = await answer.future.then<bool?>((v) => v).timeout(customRideAnswerWithin, onTimeout: () => null);
     _customRideAnswer = null;
     logEvent('custom_ride', 'save', {'answer': ok});
+    return ok;
+  }
+
+  /// How long a brake-by-wire pick waits for `BOOL_BBW_RESPONSE` (HVSM's
+  /// DID answer). The stock dashboard waits for ever; a custom-mode save,
+  /// the same kind of write, once took 8.9 s.
+  static const brakeByWireAnswerWithin = Duration(seconds: 30);
+
+  Completer<bool>? _bbwAnswer;
+
+  /// Stock 7.1.30 `ACTION_BBWSTRENGTH_SELECTED`: `REGEN_BBW_UPDATE` with
+  /// the strength, then the scooter's answer. Offered in PARK only, as
+  /// stock, and nothing below the dashboard checks the value.
+  @override
+  Future<bool?> setBrakeByWire(int strength) async {
+    final levels = profile.brakeByWireLevels;
+    final cmd = profile.brakeByWireCommand;
+    if (cmd == null ||
+        !capabilities.brakeByWire ||
+        strength < 0 ||
+        strength >= levels ||
+        state.locked ||
+        lockHeld ||
+        _lastRaw['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark ||
+        _bbwAnswer != null) {
+      logEvent('brake_by_wire', 'refused', {'strength': strength, 'levels': levels});
+      return false;
+    }
+    if (refuseUnlessStopped(ref, state, 'brake_by_wire', 'Stop to change riding settings')) return false;
+    final answer = _bbwAnswer = Completer<bool>();
+    final r = await _send('sendIntCmd', {'cmd': cmd, 'value': strength});
+    if (!r.ok) {
+      _bbwAnswer = null;
+      _toastFailure(r);
+      return false;
+    }
+    final ok = await answer.future.then<bool?>((v) => v).timeout(brakeByWireAnswerWithin, onTimeout: () => null);
+    _bbwAnswer = null;
+    logEvent('brake_by_wire', 'set', {'strength': strength, 'answer': ok});
+    if (ok == true && ref.mounted) state = state.copyWith(bbwStrength: () => strength);
     return ok;
   }
 

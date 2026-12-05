@@ -4,10 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/scooter_capabilities.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/services/analytics_logger.dart';
+
+import '../../helpers/stock.dart';
 
 /// The mock with a way to feed it what HHMIS would report.
 class _Vehicle extends VehicleNotifier {
@@ -21,6 +27,16 @@ class _Vehicle extends VehicleNotifier {
 
   @override
   void enterVacationMode() => vacationEntered++;
+
+  final bbw = <int>[];
+  bool? bbwAnswer = true;
+
+  @override
+  Future<bool?> setBrakeByWire(int strength) async {
+    bbw.add(strength);
+    if (bbwAnswer == true) state = state.copyWith(bbwStrength: () => strength);
+    return bbwAnswer;
+  }
 }
 
 void main() {
@@ -33,9 +49,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {String? software}) async {
     await tester.pumpWidget(ProviderScope(
-      overrides: [vehicleProvider.overrideWith(_Vehicle.new)],
+      overrides: [
+        vehicleProvider.overrideWith(_Vehicle.new),
+        if (software != null) scooterCapabilitiesProvider.overrideWithValue(ScooterCapabilities(software: stockIdentity(software))),
+      ],
       child: const OpenDashApp(),
     ));
     await tester.pump();
@@ -47,8 +66,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> openRiding(WidgetTester tester) async {
-    await pumpApp(tester);
+  Future<void> openRiding(WidgetTester tester, {String? software}) async {
+    await pumpApp(tester, software: software);
     container.read(settingsScreenOpenProvider.notifier).open();
     container.read(settingsSectionProvider.notifier).set(SettingsSection.riding);
     await settle(tester);
@@ -166,5 +185,59 @@ void main() {
     await settle(tester);
     expect(container.read(ridingSettingsProvider).speedLimit, 59,
         reason: 'one touch beside the + button took the limit from 58 to 105');
+  });
+
+  // 7.1.30 Settings → Riding: "Brake by Wire Strength", Off / Low / Medium /
+  // High with the range each gains, shown in PARK only and not while a regen
+  // pick is waiting; the result popup's words.
+  testWidgets('Gen 3: brake by wire strength, in PARK, with stock\'s answers', (tester) async {
+    AnalyticsLogger.instance.resetForTest();
+    await openRiding(tester, software: 'gen3-moveos5-7.1.30');
+    v().put((d) => d.copyWith(vehicleState: VehicleState.parked, bbwStrength: () => 2));
+    await settle(tester);
+    expect(k('riding-brakeByWire'), findsOneWidget);
+    expect(find.text('Brake by wire strength', skipOffstage: false), findsOneWidget);
+    expect(find.text('Balanced regen braking with up to 10% gain in range', skipOffstage: false), findsOneWidget);
+    final shown = <String>[];
+    container.listen(toastProvider, (_, t) {
+      if (t != null) shown.add(t.message);
+    });
+    await tester.ensureVisible(find.descendant(of: k('riding-brakeByWire'), matching: find.text('Off')));
+    await settle(tester);
+    await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('Off')));
+    await settle(tester);
+    expect(v().bbw, [0]);
+    expect(shown.last, 'Setting applied');
+    expect(find.text('No regen braking. No gain in range', skipOffstage: false), findsOneWidget);
+    expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']), contains('riding-brakeByWire'));
+    v().bbwAnswer = false;
+    await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('High')));
+    await settle(tester);
+    expect(shown.last, 'Unable to apply High profile, try again');
+    v().put((d) => d.copyWith(vehicleState: VehicleState.ready));
+    await settle(tester);
+    expect(k('riding-brakeByWire'), findsNothing, reason: 'stock shows it in PARK only');
+  });
+
+  testWidgets('no brake by wire row where the software has no command for it', (tester) async {
+    await openRiding(tester, software: 'gen1-moveos5-5.0.2');
+    v().put((d) => d.copyWith(vehicleState: VehicleState.parked));
+    await settle(tester);
+    expect(k('riding-brakeByWire'), findsNothing);
+  });
+
+  // 7.1.30 `BBWStrengthPopup`: "Open Settings" (`ACTION_BRAKEBYWIRE_OPEN_SETTINGS`).
+  testWidgets('the brake system notice opens Settings at brake by wire', (tester) async {
+    await pumpApp(tester, software: 'gen3-moveos5-7.1.30');
+    v().put((d) => d.copyWith(vehicleState: VehicleState.parked, bbwStrength: () => 2));
+    expect(vehicleCommands[191]!.action, AlertAction.openBrakeByWire);
+    v().setNotice(vehicleCommands[191]!.notice(191));
+    await settle(tester);
+    expect(find.text('Open settings'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('alert-action')));
+    await settle(tester);
+    expect(container.read(settingsScreenOpenProvider), isTrue);
+    expect(container.read(settingsSectionProvider), SettingsSection.riding);
+    expect(k('riding-brakeByWire'), findsOneWidget);
   });
 }
