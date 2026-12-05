@@ -972,6 +972,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setThermalWarning(bool on) => state = state.copyWith(thermalWarning: on);
   void setThermalRunaway(bool on) => state = state.copyWith(thermalRunaway: on);
   @visibleForTesting
+  void debugSetMotion({bool? reverse, bool? parkAssist}) =>
+      state = state.copyWith(reverse: reverse, parkAssist: parkAssist);
+  @visibleForTesting
   void setNotice(VehicleNotice? n) => state = state.copyWith(notice: () => n);
   @visibleForTesting
   void debugSetPendingLock(LockSource source) => state = state.copyWith(

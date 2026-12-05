@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 
+import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
@@ -18,6 +19,7 @@ import 'active_theme.dart';
 import 'toast_state.dart';
 import 'safety_screen.dart';
 import 'sun_times.dart';
+import 'riding_lockout.dart';
 import '../services/trusted_clock.dart';
 
 /// Accent presets that read well on every built-in background.
@@ -350,6 +352,7 @@ final appearanceProvider = Provider<Appearance>((ref) {
 
 final autoThemeProvider = NotifierProvider<AutoThemeScheduler, bool>(AutoThemeScheduler.new);
 
+
 /// Switches to the rider's day style during the auto dark mode's light
 /// hours (or when the ambient sensor reads bright) and to their night style
 /// otherwise ([dayNightStylesProvider]).
@@ -386,6 +389,8 @@ class AutoThemeScheduler extends Notifier<bool> {
     ref.listen(sunTimesProvider, (_, _) => _evaluate());
     ref.listen(vehicleProvider.select((v) => v.time), (_, _) => _evaluate());
     ref.listen(vehicleProvider.select((v) => v.ambientReading), (_, _) => _evaluate());
+    ref.listen(vehicleProvider.select(_motorOn), (_, _) => _release());
+    ref.listen(ridingLockoutProvider, (_, _) => _release());
     // Once at start: otherwise a boot at night shows Light until the
     // minute turns over.
     Future.microtask(() {
@@ -416,7 +421,16 @@ class AutoThemeScheduler extends Notifier<bool> {
   }
 
   void _evaluate({bool force = false}) {
-    if (force) _decided = null;
+    if (force) {
+      _decided = null;
+      final was = _byRider;
+      _byRider = true;
+      try {
+        return _evaluate();
+      } finally {
+        _byRider = was;
+      }
+    }
     final mode = ref.read(autoDarkModeProvider);
     if (mode.mode == AutoThemeMode.off) return;
     // The sensor mode goes by the light reading only on a scooter whose
@@ -453,7 +467,14 @@ class AutoThemeScheduler extends Notifier<bool> {
     _evaluate(force: true);
     // Nothing to decide by (a clock that cannot be right): the last
     // decision stands, and its style goes back on.
-    if (_decided == null && before != null && ref.read(autoDarkModeProvider).enabled) _apply(before);
+    if (_decided == null && before != null && ref.read(autoDarkModeProvider).enabled) {
+      _byRider = true;
+      try {
+        _apply(before);
+      } finally {
+        _byRider = false;
+      }
+    }
   }
 
   /// Runs [f] with no "Style:" toast from a switch it causes.
@@ -515,7 +536,28 @@ class AutoThemeScheduler extends Notifier<bool> {
     });
   }
 
+  /// A switch the rider asked for (a change to the auto setting, the end of
+  /// a preview) is not held for the ride.
+  bool _byRider = false;
+  bool _held = false;
+
+  static bool _motorOn(VehicleData v) => v.vehicleState.motorOn || v.reverse || v.parkAssist;
+  bool get _rideHold => _motorOn(ref.read(vehicleProvider)) || ref.read(ridingLockoutProvider);
+
+  void _release() {
+    if (!_held || _rideHold) return;
+    _held = false;
+    _evaluate();
+  }
+
   void _apply(bool light) {
+    // Stock never changes the theme with the motor on, in reverse or in
+    // park assist; the next stop brings the switch.
+    if (!_byRider && _decided != light && _rideHold) {
+      if (!_held) logEvent('theme', 'auto_switch_held', {'to': light ? 'light' : 'dark'});
+      _held = true;
+      return;
+    }
     state = light;
     if (_decided == light) return;
     _decided = light;
