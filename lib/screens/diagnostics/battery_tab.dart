@@ -93,7 +93,7 @@ class BatteryTab extends ConsumerWidget {
     final (capacityLabel, capacityInfo) = measuredKwh != null
         ? ('Capacity (measured)', 'capacity')
         : d.usableKwh != null
-            ? ('Design capacity', 'design-capacity')
+            ? ('Usable capacity', 'design-capacity')
             : ('State of health', 'soh');
     final layout = d.cellsInSeries != null && d.cellsInParallel != null
         ? '  ·  ${d.cellsInSeries}S${d.cellsInParallel}P'

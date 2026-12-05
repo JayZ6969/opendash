@@ -54,7 +54,7 @@ void main() {
   group('capacity tile', () {
     testWidgets('the battery\'s own figure is the design capacity, and says so', (tester) async {
       await pumpTab(tester, pack(usableKwh: 3.53), measured: false);
-      expect(has(k('diag-capacity'), 'Design capacity  ·  14S16P'), isTrue);
+      expect(has(k('diag-capacity'), 'Usable capacity  ·  14S16P'), isTrue);
       expect(has(k('diag-capacity'), '3.53 kWh'), isTrue);
       expect(find.textContaining('Capacity (BMS)'), findsNothing);
       await tester.tap(k('diag-capacity'));
