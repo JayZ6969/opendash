@@ -1058,7 +1058,11 @@ class _ShortcutKey extends ConsumerWidget {
           return;
         }
         final apps = ref.read(appManagerProvider.notifier);
-        installed ? apps.launch(app) : apps.offerInstall(app, from: 'shortcut_key');
+        if (installed && ref.read(wayBackOnShortcutProvider)) {
+          apps.resumeProjection();
+        } else {
+          installed ? apps.launch(app) : apps.offerInstall(app, from: 'shortcut_key');
+        }
       },
       child: classic
           ? _ClassicShortcutFace(app: app, installed: installed, enabled: enabled, size: size)
@@ -1182,7 +1186,7 @@ class _AppsKey extends ConsumerWidget {
     final p = ref.watch(uiThemeProvider);
     final resume = ref.watch(projectionResumeProvider);
     final riding = ref.watch(ridingLockoutProvider);
-    final back = resume != null && (resume.usableWhileRiding || !riding);
+    final back = resume != null && !ref.watch(wayBackOnShortcutProvider) && (resume.usableWhileRiding || !riding);
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
     // Apps waits for a stop, as the launcher itself does; the way back to an
     // app for the ride does not.
@@ -1320,6 +1324,7 @@ class _ClassicParts implements ClassicParts {
           // What's new's way back takes this slot while it is up (Classic's
           // `noticeAt`); the app stays in Apps.
           final hidden = resume == null ||
+              ref.watch(wayBackOnShortcutProvider) ||
               (!resume.usableWhileRiding && ref.watch(ridingLockoutProvider)) ||
               (ref.watch(whatsNewReturnProvider) != null && ref.watch(whatsNewTurnProvider) && ref.watch(whatsNewReturnAtProvider) != null);
           return hidden ? const SizedBox.shrink() : RepaintBoundary(child: ResumeProjectionChip(name: resume.chipName));

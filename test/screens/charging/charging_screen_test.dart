@@ -97,6 +97,14 @@ void main() {
     expect(find.textContaining('32→98%'), findsOneWidget);
     expect(find.textContaining('1.84 kWh'), findsOneWidget);
     expect(find.textContaining('48 min'), findsOneWidget);
+    // At the 20 px floor every row stays on one line and clear of the ring
+    // (2026-12-05: "82→82 %" and "48 min" wrapped at 18 px widths).
+    final ring = tester.getRect(k('classic-charge-center-group'));
+    for (var i = 0; i < 3; i++) {
+      final row = tester.getRect(k('charge-history-row-$i'));
+      expect(row.height, lessThan(34), reason: 'row $i wrapped');
+      expect(row.left, greaterThan(ring.right), reason: 'row $i under the ring');
+    }
     await tester.tap(k('charge-history-toggle'));
     await settle(tester);
     expect(k('charge-history-row-0'), findsNothing);

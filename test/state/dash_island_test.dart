@@ -15,6 +15,8 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dash_island.dart';
+import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/prompt_surface.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -578,7 +580,16 @@ void main() {
         v.setVehicleState(VehicleState.parked);
         open(async, c, auto);
         expect(b.sets.last['speed'], 'P');
-        expect(b.sets.last['note'], '${c.read(vehicleProvider).range} km');
+        expect(b.sets.last['note'], '${c.read(rangeReadoutProvider).shownKm} km');
+      });
+    });
+
+    test('the range is the dashboard figure, in the unit the rider chose', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        c.read(useMilesProvider.notifier).set(true);
+        open(async, c, auto);
+        expect(b.sets.last['note'], '${toDisplayDistance(c.read(rangeReadoutProvider).shownKm!, true)} mi');
       });
     });
 

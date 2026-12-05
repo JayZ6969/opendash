@@ -217,6 +217,18 @@ void main() {
         await settle(tester);
         expect(c.read(mockAppProvider)?.id, 'carplay');
       });
+
+      testWidgets('the way back to the shortcut app is the shortcut key, not a second key', (tester) async {
+        final c = await boot(tester, theme, installed: ['carplay'], choose: 'carplay');
+        c.read(projectionResumeProvider.notifier).offer(app('carplay'));
+        await settle(tester);
+        expect(label(name(app('carplay'))), findsOneWidget, reason: 'one key names the app');
+        expect(k('resume-projection'), findsNothing);
+        if (apex) expect(find.descendant(of: k('apps-key'), matching: find.text('APPS')), findsOneWidget);
+        await tester.tap(k('shortcut-key'));
+        await settle(tester);
+        expect(c.read(mockAppProvider)?.id, 'carplay');
+      });
     });
   }
 
