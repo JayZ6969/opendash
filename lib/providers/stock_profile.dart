@@ -50,10 +50,18 @@ class StockProfile {
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
 
-  /// Whether this software's dashboard has the smart park switch. 5.0.x's
-  /// service takes SMART_PARK_TOGGLE but its dashboard never sends it;
-  /// 7.1.30's does (`ACTION_SMARTPARK_TOGGLE`).
-  bool get offersSmartPark => false;
+  /// MoveOS 5's commands with no 4.6.14 counterpart, by stock name; null
+  /// where the software has none. The custom mode's name
+  /// (`setCustomRideModeName`), and the tyre pressure alert switch and the
+  /// estimate handed back for the profile (`setTPMSToggleState` /
+  /// `setTPMSValue`).
+  String? get customRideNameCommand => null;
+  String? get tpmsToggleCommand => null;
+  String? get tpmsValueCommand => null;
+
+  /// The smart park switch. 5.0.x's service takes SMART_PARK_TOGGLE but its
+  /// dashboard never sends it; 7.1.30's does (`ACTION_SMARTPARK_TOGGLE`).
+  String? get smartParkCommand => null;
 
   /// Vehicle commands (app numbering) this software's dashboard answers
   /// with a screen of its own and no notice.
@@ -248,6 +256,15 @@ class MoveOs5Profile extends StockProfile {
   /// boost toggle (`IClientServiceInterfaceBuilder` case 47 is gone).
   @override
   bool ignores(String cmd) => cmd == 'ADAPTIVE_POWERBOOST_TOGGLE';
+
+  @override
+  String? get customRideNameCommand => 'CUSTOM_RIDE_MODE_NAME';
+
+  @override
+  String? get tpmsToggleCommand => 'TPMS_TOGGLE';
+
+  @override
+  String? get tpmsValueCommand => 'TPMS_VALUE';
 }
 
 /// Service 7.x, MoveOS 5 as an S1 Pro Gen 3 runs it (7.1.30, read
@@ -324,5 +341,5 @@ class Service7Profile extends MoveOs5Profile {
   bool ignores(String cmd) => false;
 
   @override
-  bool get offersSmartPark => true;
+  String? get smartParkCommand => 'SMART_PARK_TOGGLE';
 }

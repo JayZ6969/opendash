@@ -51,7 +51,10 @@ class ScooterCapabilities {
   /// A riding feature can be switched on: fitted, and its command exists.
   /// One with no command of its own (kept in the app) only has to be fitted.
   bool feature(RidingFeature f) {
-    if (f == RidingFeature.smartPark && software != null && !StockProfile.of(software).offersSmartPark) return false;
+    if (f == RidingFeature.smartPark) {
+      final cmd = StockProfile.of(software).smartParkCommand;
+      return fitted(f.name) && (software == null || (cmd != null && sends(cmd)));
+    }
     final cmd = HhmisCmd.features[f];
     return fitted(f.name) && (cmd == null || sends(cmd));
   }
@@ -80,7 +83,10 @@ class ScooterCapabilities {
   /// The drive modes offered, top to bottom: HYPER only where this
   /// software's dashboard shows it for this model ([StockProfile.showsHyper]).
   /// MoveOS 5's tyre pressure estimate and its alert switch.
-  bool get tpms => sends(HhmisCmd.tpmsToggle);
+  bool get tpms {
+    final cmd = StockProfile.of(software).tpmsToggleCommand;
+    return software == null || (cmd != null && sends(cmd));
+  }
 
   bool get hyper => StockProfile.of(software).showsHyper(vehicleType);
 

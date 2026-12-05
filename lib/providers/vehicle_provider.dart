@@ -72,12 +72,7 @@ abstract final class HhmisCmd {
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
   static const stopCharge = 'VOID_STOP_CHARGE';
   static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
-  static const customRideName = 'CUSTOM_RIDE_MODE_NAME';
 
-  /// MoveOS 5's tyre pressure alert switch, and the estimate handed back
-  /// for the profile; both kept by HHMIS in the profile only.
-  static const tpmsToggle = 'TPMS_TOGGLE';
-  static const tpmsValue = 'TPMS_VALUE';
   static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
   static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
@@ -261,7 +256,6 @@ abstract final class HhmisCmd {
     'TAKE_ME_HOME_TOGGLE': 'takeMeHome',
     'SIDE_STAND_TOGGLE': 'sideStandCutOff',
     'PREDICT_RANGE_TOGGLE': 'predictedRange',
-    'SMART_PARK_TOGGLE': 'smartPark',
   };
 
   static const features = {
@@ -280,8 +274,6 @@ abstract final class HhmisCmd {
     // Inverted: 1 is SIDE_STAND_ENABLE, the bypass; see [setFeature].
     RidingFeature.sideStandCutOff: 'SIDE_STAND_TOGGLE',
     RidingFeature.predictedRange: 'PREDICT_RANGE_TOGGLE',
-    // 7.1.30 `toggleScooterFeatureSettings(17)`; see [StockProfile.offersSmartPark].
-    RidingFeature.smartPark: 'SMART_PARK_TOGGLE',
   };
 }
 
@@ -2044,7 +2036,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (status == _lastTyreStatus) return;
     _lastTyreStatus = status;
     logEvent('hhmis', 'tyre_pressure', {'low': status == 0});
-    if (capabilities.sends(HhmisCmd.tpmsValue)) _int(HhmisCmd.tpmsValue, status);
+    final cmd = profile.tpmsValueCommand;
+    if (cmd != null && capabilities.sends(cmd)) _int(cmd, status);
   }
 
   /// Stock: with the alert on, a 5 s notice once a ride is under way with
@@ -2068,7 +2061,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (!capabilities.tpms) return;
     if (refuseUnlessStopped(ref, state, 'tpms', 'Stop to change riding settings')) return;
     logSettingsChange('riding.tyrePressureAlerts', state.tpmsOn, on);
-    _int(HhmisCmd.tpmsToggle, on ? 1 : 0);
+    _int(profile.tpmsToggleCommand!, on ? 1 : 0);
     state = state.copyWith(tpmsOn: () => on);
   }
 
@@ -3036,7 +3029,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const profileCustomRideName = 'STR_CUSTOM_RIDE_MODE_NAME';
 
   @override
-  bool get renamesCustomRide => profile.customRideCommand != null && capabilities.sends(HhmisCmd.customRideName);
+  bool get renamesCustomRide {
+    final cmd = profile.customRideNameCommand;
+    return cmd != null && capabilities.sends(cmd);
+  }
 
   /// Stock sends the name to the vehicle service and the profile once the
   /// editor's save is answered (`setCustomRideModeNotification`); here a
@@ -3046,7 +3042,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final clean = name.trim().toUpperCase();
     if (CustomRideMode.nameProblem(clean) != null || !renamesCustomRide || state.locked || lockHeld) return false;
     if (refuseUnlessStopped(ref, state, 'custom_ride', 'Stop to change your ride mode')) return false;
-    final r = await _send('sendStringCmd', {'cmd': HhmisCmd.customRideName, 'value': clean});
+    final r = await _send('sendStringCmd', {'cmd': profile.customRideNameCommand, 'value': clean});
     if (!r.ok) {
       _toastFailure(r);
       return false;
@@ -4909,7 +4905,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         }
       }
     }
-    final cmd = HhmisCmd.features[feature];
+    final cmd = HhmisCmd.features[feature] ?? (feature == RidingFeature.smartPark ? profile.smartParkCommand : null);
     if (cmd == null) return;
     // Never switch on something the scooter says it lacks,
     // or that its software has no command for.
