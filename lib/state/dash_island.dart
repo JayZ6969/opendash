@@ -252,11 +252,11 @@ class DashIsland extends Notifier<IslandModel?> {
       _sync('volume');
     });
     _keepAlive = Timer.periodic(keepAliveEvery, (t) {
+      // Once: anything that sent a model meanwhile already put it back.
+      final restore = _restore;
+      _restore = false;
       if (state == null) {
-        if (_restore) {
-          _restore = false;
-          _sync('restore');
-        }
+        if (restore) _sync('restore');
         return;
       }
       _bridge.ping();
