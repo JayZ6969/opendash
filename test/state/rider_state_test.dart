@@ -94,7 +94,7 @@ void main() {
       final s = _Scooter(async);
       expect(s.container.read(use24HourProvider), isTrue);
       s.unlock();
-      expect(s.hpms.calls, contains('riderIdentity'));
+      expect(s.hpms.calls, ['riderIdentity', 'riderIdentity']);
       expect(s.screen, ScreenState.locked, reason: 'held until the rider is known');
       s.answer('aa01', 'OWNER');
       expect(s.screen, ScreenState.parked);
@@ -127,6 +127,17 @@ void main() {
       s.unlock();
       s.answer('bb02', 'SECONDARY');
       expect(s.container.read(use24HourProvider), isFalse, reason: 'the rider\'s own');
+    });
+  });
+
+  test('at each bind HPMS is asked once, locked or not, without holding anything', () {
+    fakeAsync((async) {
+      final s = _Scooter(async);
+      expect(s.hpms.calls, ['riderIdentity']);
+      expect(s.container.read(riderProvider), isFalse);
+      s.answer('bb02', 'SECONDARY');
+      expect(PrefsService.rider, 'bb02', reason: 'HPMS\'s current rider is the last one to unlock');
+      expect(s.screen, ScreenState.locked);
     });
   });
 

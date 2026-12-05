@@ -48,10 +48,13 @@ class RiderNotifier extends Notifier<bool> {
         _check(hold: true, why: 'unlock');
       }
     });
-    // Running already unlocked (a restart), and a profile that loads after
-    // the unlock: asked again, without holding a dash already on screen.
+    // At each bind, locked or not: HPMS's current rider is the last one
+    // (or the one riding after a restart), and the first read of HPMS's
+    // numbers is disk work best not left to the first unlock's hold. A
+    // profile that loads after the unlock is asked about again. Neither
+    // holds a dash already on screen.
     ref.listen(vehicleProvider.select((v) => v.hhmisConnected), (was, connected) {
-      if (connected && was != true && !ref.read(vehicleProvider).locked) _check(hold: false, why: 'bind');
+      if (connected && was != true) _check(hold: false, why: 'bind');
     });
     ref.listen(vehicleProvider.select((v) => v.profileUserName), (_, _) {
       if (!ref.read(vehicleProvider).locked && _hold == null) _check(hold: false, why: 'profile');
