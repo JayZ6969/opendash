@@ -285,6 +285,7 @@ const apexRegions = [
   'trip-key',
   'trip-reset',
   'apex-battery-aside',
+  'apex-range-aside',
   'nav-close',
   'apex-nav-totals',
   'np-prev',

@@ -414,7 +414,9 @@ class _StatsCard extends StatelessWidget {
       key: const ValueKey('apex-stats'),
       palette: p,
       height: ApexLayout.cardHeight,
-      child: Row(
+      // Battery and range, while shown, are two more cells of the same width:
+      // four figures evenly spaced, not two squeezed into one.
+      child: kit.batteryAside((context, a) => Row(
         children: [
           cell(kit.trip((context, t, tap, reset) => Row(
                 mainAxisSize: MainAxisSize.min,
@@ -436,40 +438,14 @@ class _StatsCard extends StatelessWidget {
                 ],
               ))),
           cell(kit.ride((context, r) => ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p))),
-          kit.batteryAside((context, a) => a.shown ? _BatteryAside(a, p) : const SizedBox.shrink()),
+          if (a.shown) ...[
+            cell(ApexReadout(key: const ValueKey('apex-battery-aside'), label: 'BATTERY', value: a.socText, color: a.socColorIn(p), palette: p)),
+            cell(ApexReadout(key: const ValueKey('apex-range-aside'), label: '${a.range.word} ${a.range.unit}', value: a.rangeText, color: a.rangeColorIn(p), palette: p)),
+          ],
         ],
-      ),
+      )),
     );
   }
-}
-
-class _BatteryAside extends StatelessWidget {
-  const _BatteryAside(this.a, this.p);
-  final BatteryAsideView a;
-  final DashPalette p;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        key: const ValueKey('apex-battery-aside'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('BATTERY · ${a.range.word}', maxLines: 1, style: ApexType.style(20, p.ash, spacing: 2)),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(a.socText, style: ApexType.style(40, a.socColorIn(p))),
-              Text(' · ', style: ApexType.style(40, p.ash)),
-              Text(a.rangeText, style: ApexType.style(40, a.rangeColorIn(p))),
-              const SizedBox(width: 4),
-              Text(a.range.unit, style: ApexType.style(20, p.ash)),
-            ],
-          ),
-        ],
-      );
 }
 
 /// The turn, right under the speed, while navigation runs.

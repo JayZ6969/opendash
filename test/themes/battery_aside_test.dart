@@ -25,6 +25,11 @@ import '../conformance/support.dart';
 
 const asideKey = {'classic': 'battery-aside', 'apex': 'apex-battery-aside'};
 
+/// Battery then range as shown: one readout on Classic, two cells on Apex.
+(String, String) asideText(WidgetTester tester, String theme) => theme == 'classic'
+    ? (shownUnder(tester, 'battery-aside'), shownUnder(tester, 'battery-aside'))
+    : (shownUnder(tester, 'apex-battery-aside'), shownUnder(tester, 'apex-range-aside'));
+
 String shownUnder(WidgetTester tester, String key) => [
       for (final e in find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(RichText)).evaluate())
         (e.widget as RichText).text.toPlainText(),
@@ -156,6 +161,35 @@ void main() {
     });
   });
 
+  // 2026-12-05: at the strip's right end, under the panel it stands in for,
+  // with "range" beside the figure; whole, never shrunk, with media playing.
+  for (final profile in profiles) {
+    testWidgets('classic: at the right end, captioned, drawn full size beside media at ${profile.name}', (tester) async {
+      final d = await Dash.boot(tester, profile, theme: themeById('classic'));
+      d.vehicle
+        ..setVehicleState(VehicleState.ready)
+        ..setBattery(100)
+        ..setMediaPlaying(true);
+      await d.settle();
+      await toPage(d, 'classic', 2);
+      final aside = d.rect('battery-aside')!;
+      final odo = d.rect('odometer')!;
+      expect(aside.left, greaterThan(odo.right), reason: 'after the odometer and trip');
+      expect(shownUnder(tester, 'battery-aside'), isNot(contains('range')), reason: 'beside the media bar it gives up its caption');
+      d.vehicle.setMediaPlaying(false);
+      await d.settle();
+      expect(shownUnder(tester, 'battery-aside'), contains('range'));
+      d.vehicle.setMediaPlaying(true);
+      await d.settle();
+      double scale(String key) {
+        final box = tester.renderObject<RenderBox>(find.byKey(ValueKey(key)));
+        return (box.localToGlobal(Offset(0, box.size.height)).dy - box.localToGlobal(Offset.zero).dy) / box.size.height;
+      }
+      expect(scale('battery-aside'), closeTo(scale('odometer'), 0.001), reason: 'not shrunk to fit');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final theme in ['classic', 'apex']) {
     group('$theme on the dash', () {
       for (final profile in profiles) {
@@ -172,8 +206,11 @@ void main() {
           expect(d.rect(key), isNotNull);
           final range = d.container.read(rangeViewProvider).value;
           final unit = theme == 'classic' ? 'km' : 'KM';
-          expect(shownUnder(tester, key), contains('82% · $range'));
-          expect(shownUnder(tester, key), contains(unit));
+          final (soc, rng) = asideText(tester, theme);
+          if (theme == 'classic') expect(soc, contains('82% · $range'));
+          expect(soc, contains('82%'));
+          expect(rng, contains('$range'));
+          expect(rng, contains(unit));
 
           await toPage(d, theme, 1);
           expect(d.rect(key), isNotNull);
@@ -202,7 +239,7 @@ void main() {
         final key = asideKey[theme]!;
         final p = d.container.read(uiThemeProvider);
         expect(colourOf(tester, key, '9%'), p.critical);
-        expect(shownUnder(tester, key), contains(theme == 'classic' ? ' mi' : 'MI'));
+        expect(asideText(tester, theme).$2, contains(theme == 'classic' ? ' mi' : 'MI'));
 
         for (final (soc, colour) in [(10, p.warning), (20, p.warning), (21, p.bone)]) {
           d.vehicle.setBattery(soc);
@@ -212,7 +249,10 @@ void main() {
 
         d.vehicle.state = d.vehicle.state.copyWith(socSeen: false, rangeSeen: false);
         await d.settle();
-        expect(shownUnder(tester, key), contains('— · —'));
+        final (soc, rng) = asideText(tester, theme);
+        if (theme == 'classic') expect(soc, contains('— · —'));
+        expect(soc, contains('—'));
+        expect(rng, contains('—'));
       });
 
       testWidgets('the trip still switches and resets beside it', (tester) async {
