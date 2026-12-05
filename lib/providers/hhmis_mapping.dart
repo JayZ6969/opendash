@@ -253,6 +253,9 @@ VehicleData _applyOne(
                   : null,
               cruiseSetSpeed: 0,
             );
+    case 'BOOL_ABS_STATUS':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(absLamp: b);
     case 'BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(apbActive: b);

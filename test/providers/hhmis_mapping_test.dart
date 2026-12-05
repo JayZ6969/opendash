@@ -645,6 +645,8 @@ void main() {
     );
 
     test('cruise, alerts and system flags', () {
+      expect(apply({'BOOL_ABS_STATUS': true}).absLamp, isTrue);
+      expect(apply({'BOOL_ABS_STATUS': false}, const VehicleData(absLamp: true)).absLamp, isFalse);
       expect(
         apply({'INT_VEHICLE_CRUISE_MODE_STATUS': 1}).cruiseMode,
         CruiseMode.active,

@@ -1772,6 +1772,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (vehicleCommand is int) _vehicleCommand(vehicleCommand);
     final cruise = delta['INT_VEHICLE_CRUISE_MODE_STATUS'];
     if (cruise is int) _cruiseStatus(cruise);
+    final absLamp = delta['BOOL_ABS_STATUS'];
+    if (absLamp is bool && absLamp != _lastAbsLamp) {
+      _lastAbsLamp = absLamp;
+      logEvent('hhmis', 'abs_lamp', {'on': absLamp});
+    }
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
@@ -1929,6 +1934,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   int? _lastCruiseStatus;
+  bool? _lastAbsLamp;
 
   /// HHMIS sends 2 (mode unsuitable) or 3 (speed out of range) as the VCU
   /// refuses cruise, and beeps; the reason was only shown from CAN before.

@@ -1209,6 +1209,22 @@ void main() {
       });
     });
 
+    // Whether 7.1.30's ABS lamp means a fault or ABS at work is not settled:
+    // a Gen 3 log should say.
+    test('the ABS lamp is logged when it changes', () {
+      AnalyticsLogger.instance.resetForTest();
+      final h = _Harness(software: 'gen3-moveos5-7.1.30');
+      h.notifier.onEvent({'_connected': true, 'BOOL_ABS_STATUS': true});
+      h.notifier.onEvent({'BOOL_ABS_STATUS': true});
+      h.notifier.onEvent({'BOOL_ABS_STATUS': false});
+      expect(h.state.absLamp, isFalse);
+      expect(AnalyticsLogger.instance.recent('hhmis', 'abs_lamp').map((e) => e['data']), [
+        {'on': true},
+        {'on': false},
+      ]);
+      h.dispose();
+    });
+
     // HHMIS `cruiseControlAvailability`: 2 / 3 come with the refusal beep.
     test('a cruise refusal from the service says why, without the CAN link', () {
       AnalyticsLogger.instance.resetForTest();

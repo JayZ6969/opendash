@@ -666,6 +666,7 @@ class VehicleData {
     this.regenActive = false,
     this.regenMode = RegenMode.standard,
     this.brakeWorn = false,
+    this.absLamp = false,
     this.tamperDetected = false,
     this.fallDetected = false,
     this.takeMeHomeLights = false,
@@ -899,6 +900,10 @@ class VehicleData {
   final bool regenActive;
   final RegenMode regenMode;
   final bool brakeWorn;
+
+  /// Gen 3's ABS lamp (`BOOL_ABS_STATUS`, the VCU's digital output the
+  /// stock dashboard draws as `ABS_ICON`).
+  final bool absLamp;
   final bool tamperDetected;
   final bool fallDetected;
   final bool takeMeHomeLights;
@@ -1743,6 +1748,7 @@ class VehicleData {
     bool? regenActive,
     RegenMode? regenMode,
     bool? brakeWorn,
+    bool? absLamp,
     bool? tamperDetected,
     bool? fallDetected,
     bool? takeMeHomeLights,
@@ -1937,6 +1943,7 @@ class VehicleData {
       regenActive: regenActive ?? this.regenActive,
       regenMode: regenMode ?? this.regenMode,
       brakeWorn: brakeWorn ?? this.brakeWorn,
+      absLamp: absLamp ?? this.absLamp,
       tamperDetected: tamperDetected ?? this.tamperDetected,
       fallDetected: fallDetected ?? this.fallDetected,
       takeMeHomeLights: takeMeHomeLights ?? this.takeMeHomeLights,
@@ -2144,7 +2151,7 @@ class VehicleData {
     lockState,
     trunkOpen, trunkStateKnown, time, vehicleState, limpMode, cruiseMode,
     apbActive, faultActive, faultCode, hillHoldActive, regenActive,
-    regenMode, brakeWorn, tamperDetected, fallDetected, takeMeHomeLights,
+    regenMode, brakeWorn, absLamp, tamperDetected, fallDetected, takeMeHomeLights,
     takeMeHomeLightsRemaining, autoTurnOff, positionLight,
     accidentDetected,
     thermalWarning,

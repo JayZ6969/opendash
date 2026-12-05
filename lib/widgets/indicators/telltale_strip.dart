@@ -97,6 +97,7 @@ List<Telltale> telltalesFor(VehicleData v, [DashTheme t = DashTheme.dark, bool u
         Telltale('regenOff', TelltaleGlyph.regenOff, t.ash, description: 'Regen off — battery full or too cold'),
       if (v.brakeWorn)
         Telltale('brakeWorn', TelltaleGlyph.brakeWorn, t.warning, description: 'Brake pads worn — service recommended'),
+      if (v.absLamp) Telltale('abs', TelltaleGlyph.abs, t.warning, description: 'ABS warning lamp'),
       if (v.tamperDetected) Telltale('tamper', TelltaleGlyph.tamper, t.critical, description: 'Tow/tamper detected'),
       if (v.fallDetected) Telltale('fall', TelltaleGlyph.fall, t.critical, description: 'Fall detected'),
       if (v.takeMeHomeLights)
@@ -134,9 +135,9 @@ class TelltaleStrip extends ConsumerWidget {
             v.speed,
           )),
     );
-    final (regenLimit, regenAvail, regenKnown, vehicleState, cruiseSet) = ref.watch(
-      vehicleProvider.select(
-          (v) => (v.regenPowerLimitW, v.regenAvailability, v.regenAvailabilityKnown, v.vehicleState, v.cruiseSetSpeed)),
+    final (regenLimit, regenAvail, regenKnown, vehicleState, cruiseSet, abs) = ref.watch(
+      vehicleProvider.select((v) =>
+          (v.regenPowerLimitW, v.regenAvailability, v.regenAvailabilityKnown, v.vehicleState, v.cruiseSetSpeed, v.absLamp)),
     );
     final theme = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingSettingsProvider.select((r) => (r.speedLimitEnabled, r.speedLimit, r.isOn(RidingFeature.sideStandCutOff))));
@@ -156,6 +157,7 @@ class TelltaleStrip extends ConsumerWidget {
       regenNotification: regen,
       regenMode: regenMode,
       brakeWorn: brake,
+      absLamp: abs,
       tamperDetected: tamper,
       fallDetected: fall,
       takeMeHomeLights: tmh,
