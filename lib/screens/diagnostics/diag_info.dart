@@ -23,7 +23,7 @@ const diagInfo = <String, DiagInfo>{
     'Usable pack energy, measured over your own charges: the energy that went in, over the charge it added. The figure here that follows the pack as it ages.',
   ),
   'design-capacity': DiagInfo(
-    'The energy the battery lets you use, as it states it: less than the size the scooter is sold with, because the battery keeps a reserve at the top and bottom to protect the cells. It does not change as the pack ages. A capacity measured over your own charges takes its place after two charges of 20% or more.',
+    'The charge the battery lets you use, in amp-hours, as the battery states it. The kWh beside it is OpenDash\'s estimate at a typical cell voltage. Both are less than the size the scooter is sold with, because the battery keeps a reserve at the top and bottom to protect the cells. It does not change as the pack ages. A capacity measured over your own charges takes its place after two charges of 20% or more.',
   ),
   'soh': DiagInfo(
     'The battery’s own health figure. It read 100% on every scooter checked, a pack with a weak cell among them, so it says little.',

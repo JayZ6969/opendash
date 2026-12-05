@@ -264,7 +264,7 @@ void main() {
     expect(bms.cellsInParallel, 16);
     expect(bms.usableAhPerCell, closeTo(4.32, 1e-9));
     expect(bms.chargeEndCellMv, 4130);
-    expect(bms.usableKwh, closeTo(16 * 4.32 * 14 * 3.65 / 1000, 1e-6));
+    expect(bms.usableAh, closeTo(16 * 4.32, 1e-9));
   });
 
   test('rider inputs decode from 0x113 (throttle/MCU V), 0x15B (brakes), 0x6AC/0x6AD (switches)', () {
