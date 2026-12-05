@@ -109,9 +109,11 @@ abstract class PlatformService {
   /// Android's Back, for the app in front. False when the service is off.
   Future<bool> islandBack();
 
-  /// Asks Android to install the bundled helper. Resolves when installation
-  /// finishes, including a cancellation at the confirmation screen.
-  Future<bool> installHelper();
+  /// Asks Android to install the bundled helper. Resolves with Android's
+  /// answer, or [HelperInstall.waiting] when its confirmation was left
+  /// without one. Asked again while that session stands, it brings the same
+  /// confirmation back.
+  Future<HelperInstall> installHelper();
   Future<bool> bringToFront();
 
   /// Downloads an APK to the app's cache. For a GitHub releases page,
@@ -332,4 +334,25 @@ enum HotspotSwitch {
     'no_access' => noAccess,
     _ => failed,
   };
+}
+
+/// What came of handing the bundled helper to Android (`HelperInstallFlow`
+/// in HelperBridge.kt names the same answers).
+enum HelperInstall {
+  installed,
+
+  /// The rider said no at Android's confirmation.
+  cancelled,
+
+  /// Android would not install it.
+  refused,
+
+  /// The confirmation was closed or hidden without an answer.
+  waiting,
+
+  /// Nothing could be handed to Android.
+  failed;
+
+  static HelperInstall of(Object? answer) =>
+      answer is String ? HelperInstall.values.firstWhere((h) => h.name == answer, orElse: () => failed) : failed;
 }

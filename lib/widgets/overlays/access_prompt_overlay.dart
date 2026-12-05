@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../screens/settings/widgets.dart';
 import '../../services/analytics_logger.dart';
+import '../../services/platform_service.dart';
 import '../../state/access_state.dart';
 import '../../state/helper_status.dart';
 import '../../state/prompt_turn.dart';
@@ -51,7 +52,11 @@ class _AccessPromptOverlayState extends ConsumerState<AccessPromptOverlay> {
     final openAccessibility = helperOnly && !needsInstall && view.failed.contains(Access.helper);
     final helperCaption = needsInstall
         ? (view.failed.contains(Access.helper)
-            ? 'Installation did not finish. You can try again or set up the helper later in Updates.'
+            ? switch (view.helperInstall) {
+                HelperInstall.waiting => "Android's install screen was closed. Tap Install helper to open it again.",
+                HelperInstall.refused => 'Android did not install it. You can try again or set up the helper later in Updates.',
+                _ => 'Installation did not finish. You can try again or set up the helper later in Updates.',
+              }
             : 'Android will ask you to install OpenDash Helper. It adds Dashboard and Back over other apps.')
         : openAccessibility ? 'In Android Accessibility, select OpenDash Helper and turn on its service to use Dashboard and Back over other apps.'
         : 'Enable OpenDash Helper to use Dashboard and Back over other apps.';

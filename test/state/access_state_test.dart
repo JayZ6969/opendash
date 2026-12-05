@@ -7,6 +7,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/access_state.dart';
@@ -570,7 +571,7 @@ void main() {
           (c, platform, n) {
             platform.onInstallHelper = () async {
               report(c, installed: 2, bundled: 2, on: false);
-              return true;
+              return HelperInstall.installed;
             };
             n.setUpHelper();
             async.flushMicrotasks();
@@ -591,6 +592,89 @@ void main() {
           expect(c.read(outsideAppProvider), isNull);
         });
       });
+    });
+
+    // The scooter, 2026-12-05: Android's confirmation hid behind the
+    // dashboard and never answered. The prompt stayed "Setting up…" and some
+    // 40 taps on Allow and on Settings → Updates did nothing.
+    test('an install Android never answers ends, and the next tap asks again', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(before: (p) => p.neverAnswer = true, async, (c, platform, n) {
+          expect(view(c).request!.title, 'Add Dashboard and Back over every app');
+          n.allow();
+          async.flushMicrotasks();
+          expect(view(c).busy, isTrue);
+          expect(platform.helperInstalls, 1);
+
+          n.allow();
+          n.openPage(Access.helper);
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1, reason: 'a second tap while it is handed over is not sent');
+
+          async.elapse(AccessNotifier.helperInstallWaits);
+          expect(view(c).busy, isFalse);
+          expect(view(c).failed, {Access.helper});
+          expect(view(c).helperInstall, HelperInstall.waiting);
+          expect(AnalyticsLogger.instance.recent('access', 'helper_install').last['data'], containsPair('result', 'waiting'));
+
+          platform.neverAnswer = false;
+          n.allow();
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 2);
+          expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], ['helper']);
+        });
+      });
+    });
+
+    test('Settings → Updates: a confirmation left without an answer is told, and Install brings it back', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          n.done();
+          async.flushMicrotasks();
+          platform.onInstallHelper = () async => HelperInstall.waiting;
+          n.setUpHelper(retry: 'Update');
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 1);
+          expect(c.read(toastProvider)!.message, "Android's install screen was closed. Tap Update to open it again.");
+          expect(AnalyticsLogger.instance.recent('access', 'grant'), isEmpty);
+
+          platform.onInstallHelper = null;
+          n.setUpHelper(retry: 'Update');
+          async.flushMicrotasks();
+          expect(platform.helperInstalls, 2);
+          expect([for (final e in AnalyticsLogger.instance.recent('access', 'grant')) (e['data']! as Map)['access']], ['helper']);
+        });
+      });
+    });
+
+    test('Settings → Updates: a cancel at Android\'s screen is the rider\'s answer, said nothing about', () async {
+      await prefs({});
+      fakeAsync((async) {
+        start(async, (c, platform, n) {
+          n.done();
+          async.flushMicrotasks();
+          final before = c.read(toastProvider);
+          platform.onInstallHelper = () async => HelperInstall.cancelled;
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(c.read(toastProvider), before);
+          platform.onInstallHelper = () async => HelperInstall.refused;
+          n.setUpHelper();
+          async.flushMicrotasks();
+          expect(c.read(toastProvider)!.message, 'Android did not install OpenDash Helper. Tap Install to try again.');
+        });
+      });
+    });
+
+    test('Kotlin\'s answers reach Dart by name', () {
+      for (final h in HelperInstall.values) {
+        expect(HelperInstall.of(h.name), h);
+      }
+      expect(HelperInstall.of(null), HelperInstall.failed);
+      expect(HelperInstall.of(true), HelperInstall.failed);
     });
   });
 }

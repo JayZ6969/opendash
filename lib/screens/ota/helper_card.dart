@@ -80,7 +80,7 @@ class HelperCard extends ConsumerWidget {
               key: const ValueKey('helper-action'),
               onTap: () {
                 uiTap('helper-action', {'row': row.name});
-                ref.read(accessProvider.notifier).setUpHelper();
+                ref.read(accessProvider.notifier).setUpHelper(retry: row.action!);
               },
             ),
           ],

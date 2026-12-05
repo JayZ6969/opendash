@@ -180,12 +180,17 @@ class MockPlatformService implements PlatformService {
   }
 
   int helperInstalls = 0;
-  Future<bool> Function()? onInstallHelper;
+  /// Android's answer; [neverAnswer] plays the confirmation hidden behind
+  /// the dashboard (seen on a scooter 2026-12-05), whose call only Dart's
+  /// own limit ends.
+  Future<HelperInstall> Function()? onInstallHelper;
+  bool neverAnswer = false;
 
   @override
-  Future<bool> installHelper() async {
+  Future<HelperInstall> installHelper() async {
     helperInstalls++;
-    return onInstallHelper != null ? await onInstallHelper!() : true;
+    if (neverAnswer) return Completer<HelperInstall>().future;
+    return onInstallHelper != null ? await onInstallHelper!() : HelperInstall.installed;
   }
 
   @override

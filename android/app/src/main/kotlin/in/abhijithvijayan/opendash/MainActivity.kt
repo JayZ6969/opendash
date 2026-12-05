@@ -23,6 +23,10 @@ class MainActivity : FlutterActivity() {
         /// and a lock countdown by a dashboard that had lost the vehicle.
         private var current: java.lang.ref.WeakReference<MainActivity>? = null
 
+        /// The dashboard to open another app's screen from, in its own
+        /// task (`InstallConfirm`); null when none is alive.
+        fun live(): MainActivity? = current?.get()?.takeIf { !it.retired && !it.isFinishing && !it.isDestroyed }
+
         private const val REQUEST_BLUETOOTH = 0xB7
         private const val REQUEST_WIFI_NAME = 0x5D
     }
@@ -188,6 +192,7 @@ class MainActivity : FlutterActivity() {
         if (retired) return
         DashIsland.foreground(true)
         HelperBridge.ensure()
+        HelperBridge.front(true)
         UiWatchdog.resumed(this)
         // The phone is paired from the stock dashboard, with this activity
         // stopped behind it.
@@ -200,6 +205,7 @@ class MainActivity : FlutterActivity() {
         super.onPause()
         if (retired) return
         DashIsland.foreground(false)
+        HelperBridge.front(false)
         UiWatchdog.paused()
     }
 

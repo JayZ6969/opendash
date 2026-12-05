@@ -165,7 +165,7 @@ class DevicePlatformService implements PlatformService {
   Future<bool> islandBack() async => await _invoke<bool>('islandBack') ?? false;
 
   @override
-  Future<bool> installHelper() async => await _invoke<bool>('installHelper') ?? false;
+  Future<HelperInstall> installHelper() async => HelperInstall.of(await _invoke<Object>('installHelper'));
 
   @override
   Future<bool> bringToFront() async =>
