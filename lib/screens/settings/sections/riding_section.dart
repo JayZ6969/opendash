@@ -239,7 +239,7 @@ class BrakeByWireRow extends ConsumerWidget {
         children: [
           Text('Brake by wire strength', style: DashText.caption(20, color: DashColors.bone)),
           const SizedBox(height: 4),
-          Text('Adjust braking based on your preference for regeneration.', style: DashText.caption(20)),
+          Text('How much regen joins in when you brake.', style: DashText.caption(20)),
           const SizedBox(height: 8),
           ChipRow<int>(
             options: const [0, 1, 2, 3],

@@ -7,7 +7,7 @@ void main() {
     expect(w.onUpdate(pressed: false, engaged: false, availability: 4, nowMs: 0), isNull);
     expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 0), isNull);
     expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 1499), isNull);
-    expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 1500), 'Cruise unavailable');
+    expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 1500), "Cruise can't turn on");
   });
 
   test('message is reason-aware per availability ordinal', () {
@@ -19,8 +19,8 @@ void main() {
 
     expect(fire(2), 'Cruise not available in this mode');
     expect(fire(3), 'Cruise: speed out of range');
-    expect(fire(4), 'Cruise unavailable');
-    expect(fire(null), 'Cruise unavailable');
+    expect(fire(4), "Cruise can't turn on");
+    expect(fire(null), "Cruise can't turn on");
   });
 
   test('cruise engaging within the window cancels the toast', () {
@@ -42,7 +42,7 @@ void main() {
     final w = CruiseWatch();
     // first press -> toast
     w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 0);
-    expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 1500), 'Cruise unavailable');
+    expect(w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 1500), "Cruise can't turn on");
     // release, press again well within the 5s cooldown
     w.onUpdate(pressed: false, engaged: false, availability: 4, nowMs: 2000);
     w.onUpdate(pressed: true, engaged: false, availability: 4, nowMs: 2100);

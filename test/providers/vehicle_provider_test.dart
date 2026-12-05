@@ -1049,17 +1049,17 @@ void main() {
       const held = {
         108: 'Charging not started',
         109: 'Charging not started',
-        125: 'Riding access revoked',
+        125: 'Riding access withdrawn',
         134: 'Hill hold',
-        138: 'Access revoked',
-        139: 'Scooter issue',
-        140: 'Scooter issue',
+        138: 'Access withdrawn',
+        139: 'Scooter fault',
+        140: 'Scooter fault',
         180: 'Not delivered yet',
-        181: 'Scooter ready',
+        181: 'Ready for delivery',
         182: 'Service mode',
         183: 'Service mode',
-        184: 'Part mismatch',
-        185: "Can't ride",
+        184: "Parts don't match",
+        185: 'Drive blocked',
       };
       for (final MapEntry(key: ordinal, value: title) in held.entries) {
         h.notifier.onEvent({'INT_VEHICLE_COMMAND': ordinal});
@@ -1080,7 +1080,7 @@ void main() {
       // 3 s popups in stock: toasts.
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 146});
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 147});
-      expect(shown, ['Not allowed to switch to Sport or Hyper', 'Not allowed to switch to Hyper']);
+      expect(shown, ['Sport and Hyper blocked by the owner', 'Hyper blocked by the owner']);
       expect(h.state.notice, isNull);
       // 160 is 59's popup.
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 160});
@@ -1176,7 +1176,7 @@ void main() {
           if (t != null) shown.add(t.message);
         });
         h.notifier.onEvent({'INT_VEHICLE_COMMAND': 187});
-        expect(shown, ['Hold the brake and press Reverse']);
+        expect(shown, ['Press Reverse with the brake held']);
         expect(h.state.notice, isNull);
         for (final ordinal in [176, 177, 178]) {
           h.notifier.onEvent({'INT_VEHICLE_COMMAND': ordinal});
@@ -1195,10 +1195,10 @@ void main() {
         expect([app[190], app[191], app[192]], ['BBW_BRAKE_FAILURE_DRIVE', 'BBW_BRAKE_FAILURE_PARK', 'BBW_BREAKSENSOR_FAULT']);
         final h = _Harness(software: 'gen3-moveos5-7.1.30');
         h.notifier.onEvent({'INT_VEHICLE_COMMAND': 190});
-        expect(h.state.notice?.body, 'Turning off brake by wire');
+        expect(h.state.notice?.body, 'Disabling brake by wire');
         expect(h.state.notice?.priority, AlertPriority.warning);
         h.notifier.onEvent({'INT_VEHICLE_COMMAND': 191});
-        expect(h.state.notice?.body, 'Turn off brake by wire');
+        expect(h.state.notice?.body, 'Switch brake by wire off');
         expect(h.state.notice?.priority, AlertPriority.critical);
         expect(h.state.faultActive, isFalse, reason: 'closed by 0, latches nothing');
         expect(knownUnmappedCommands, contains(192), reason: 'no case in the 7.1.30 dashboard');
@@ -1216,7 +1216,7 @@ void main() {
             if (t != null) shown.add(t.message);
           });
           h.notifier.onEvent({'INT_VEHICLE_COMMAND': 152});
-          expect(shown, line ? ['Fall detected. Changed to Park'] : isEmpty, reason: software);
+          expect(shown, line ? ['Fall detected. Now in Park'] : isEmpty, reason: software);
           final logged = AnalyticsLogger.instance.recent('hhmis', 'vehicle_command').map((e) => e['data']! as Map);
           expect(logged.last['known'], isTrue, reason: software);
           h.dispose();
@@ -1315,7 +1315,7 @@ void main() {
     test('GENERAL_LOW_BATTERY (34) is a held warning that latches nothing', () {
       final h = _Harness();
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 34});
-      expect(h.state.notice?.title, 'Low battery');
+      expect(h.state.notice?.title, 'Battery low');
       expect(h.state.notice?.priority, AlertPriority.warning);
       expect(h.state.deratingActive, isFalse);
       h.dispose();
@@ -1489,14 +1489,14 @@ void main() {
       h.notifier.onEvent({'INT_VEHICLE_COMMAND': 47});
       expect(h.state.notice, isNull);
       expect(h.state.deratingActive, isTrue);
-      expect(shown, ["Reduced performance. Can't switch modes"]);
+      expect(shown, ['Power reduced. Mode locked for now']);
       h.dispose();
     });
   });
 
   // Stock `VehicleInfoManager.onHillHoldActive`.
   group('hill hold popups (INT_HILL_HOLD_STATUS)', () {
-    test('2 toasts "Hill hold activated"; 4 counts down 3 s to the release', () {
+    test('2 toasts "Hill hold on"; 4 counts down 3 s to the release', () {
       fakeAsync((async) {
         AnalyticsLogger.instance.resetForTest();
         final h = _Harness();
@@ -1507,7 +1507,7 @@ void main() {
         h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
         h.notifier.onEvent({'INT_HILL_HOLD_STATUS': 2});
         expect(h.state.hillHoldActive, isTrue);
-        expect(shown, ['Hill hold activated']);
+        expect(shown, ['Hill hold on']);
         h.notifier.onEvent({'INT_HILL_HOLD_STATUS': 2});
         expect(shown, hasLength(1), reason: 'only a change shows it');
         h.notifier.onEvent({'INT_HILL_HOLD_STATUS': 4});
@@ -1707,7 +1707,7 @@ void main() {
         h.notifier.onEvent({'INT_BATTERY_SOC': 70});
         async.flushMicrotasks();
         expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
-        expect(h.container.read(toastProvider)?.message, 'Charge limit reached');
+        expect(h.container.read(toastProvider)?.message, 'Stopped at your charge limit');
         h.notifier.onEvent({'INT_BATTERY_SOC': 71});
         h.notifier.onEvent({'INT_BATTERY_SOC': 70});
         async.flushMicrotasks();
@@ -1729,7 +1729,7 @@ void main() {
         expect(h.state.notice, isNull);
         h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 1});
         expect(h.state.notice?.command, handlebarNoticeId);
-        expect(h.state.notice?.title, 'Handlebar unlocked');
+        expect(h.state.notice?.title, 'Steering unlocked');
         expect(h.state.notice?.action, isNull, reason: 'stock confirms, it does not ask for a retry');
         expect(h.state.notice?.priority, AlertPriority.info);
         expect(h.state.unlockFailedWarning, isFalse);
