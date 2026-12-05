@@ -625,7 +625,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // data is live. Only the speed waits for its own check (a speed the
     // motor's rpm does not back is '––', and is not "Data not live").
     final live = dataLive(v);
-    final canOpenBoot = live && !moving && v.provenStopped && v.trunkStateKnown && !v.trunkOpen;
+    // As the dashboard's key: a boot that reads open or unknown may be a
+    // stale latch (2026-12-01), so only one known to be open hides it.
+    final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
     final speedShown = v.speedTrusted;
     final parked = v.vehicleState == VehicleState.parked;
 

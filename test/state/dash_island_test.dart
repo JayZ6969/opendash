@@ -712,6 +712,20 @@ void main() {
       });
     });
 
+    test('a boot whose state is not known is still offered at a stop, as on the dashboard', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        v.state = v.state.copyWith(trunkOpen: true, trunkStateKnown: false);
+        open(async, c, auto);
+        expect(b.sets.last['trunk'], isTrue);
+        expect(b.sets.last['trunkOpen'], isFalse);
+        b.emit('tap', {'id': 'row'});
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'highBeam', 'trunk']);
+        b.emit('tap', {'id': 'trunk'});
+        expect(_logged('ui', 'tap').where((e) => e['target'] == 'island-trunk'), hasLength(1));
+      });
+    });
+
     test('Open boot disappears once open and a delayed second tap does nothing', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);
