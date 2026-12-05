@@ -44,6 +44,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind
 import '../../widgets/overlays/nav_bar.dart' show TurnIcon, turnKindFor;
 import '../../models/app_catalog.dart';
 import '../../state/range_readout.dart';
+import '../../state/temp_readout.dart';
 import '../../state/battery_health_state.dart' show trueRangeProvider;
 import '../../state/settings_state.dart';
 import '../../state/toast_state.dart';
@@ -174,6 +175,22 @@ class CoreKit implements ClusterKit {
   @override
   Widget motor(Widget Function(BuildContext, MotorView) builder) => _read('motor', motorViewProvider, builder);
   @override
+  Widget temps(Widget Function(BuildContext, TempsView, Widget Function(Widget)) place) {
+    placed.add('temps');
+    return Consumer(
+      builder: (context, ref, _) => place(
+        context,
+        ref.watch(tempsViewProvider),
+        (child) => GestureDetector(
+          key: const ValueKey('temps-key'),
+          behavior: HitTestBehavior.opaque,
+          onTap: ref.read(tempsAllProvider.notifier).toggle,
+          child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: child),
+        ),
+      ),
+    );
+  }
+  @override
   Widget today(Widget Function(BuildContext, TodayView) builder) => _read('today', todayViewProvider, builder);
   @override
   Widget charging(Widget Function(BuildContext, ChargingView) builder) => _read('charging', chargingViewProvider, builder);
@@ -300,16 +317,11 @@ Level _tempLevel(int t, {required int warn, required int danger}) => t > danger 
 
 final rideViewProvider = Provider<RideView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
-  final useF = ref.watch(useFahrenheitProvider);
   final staleOdo = ref.watch(staleOdometerProvider);
   final v = ref.watch(vehicleProvider.select((v) => (
         trip: v.tripMeter,
         odo: !v.hhmisBacked || v.odometer > 0 ? v.odometer : null,
-        motor: v.motorTempKnown ? v.motorTemp : null,
-        pack: v.batteryTempKnown ? v.batteryTemp : null,
-        limits: v.thermalLimits,
       )));
-  const adv = VehicleData.thermalAdvance;
   return RideView(
     trip: toDisplayDistanceD(v.trip, useMiles).toStringAsFixed(1),
     odo: switch (v.odo ?? staleOdo) {
@@ -318,11 +330,6 @@ final rideViewProvider = Provider<RideView>((ref) {
     },
     odoSeen: v.odo == null && staleOdo != null,
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
-    motor: v.motor == null ? null : '${toDisplayTemp(v.motor!, useF)}',
-    motorLevel: v.motor == null ? Level.normal : _tempLevel(v.motor!, warn: v.limits.motorWarn - adv, danger: v.limits.motorError),
-    pack: v.pack == null ? null : '${toDisplayTemp(v.pack!, useF)}',
-    packLevel: v.pack == null ? Level.normal : _tempLevel(v.pack!, warn: v.limits.cellWarn - adv, danger: v.limits.cellError),
-    tempUnit: useF ? '°F' : '°C',
   );
 });
 
@@ -349,22 +356,39 @@ final mediaViewProvider = Provider<MediaView>((ref) {
   );
 });
 
-TempView _temp(int t, bool known, bool useF, {required int warn, required int danger}) =>
-    known ? TempView('${toDisplayTemp(t, useF)}', _tempLevel(t, warn: warn - VehicleData.thermalAdvance, danger: danger)) : const TempView(null, Level.normal);
-
 MotorView motorViewFor(VehicleData v, {required bool useF}) {
-  final l = v.thermalLimits;
+  final r = tempReadings(v);
   return MotorView(
     torque: '${v.torque.round()}',
     torqueFraction: (v.torque / torqueMaxFor(v.peaks.torque)).clamp(0.0, 1.0).toDouble(),
     rpm: rpmText(v.rpm * VehicleData.rpmUnit),
-    motor: _temp(v.motorTemp, v.motorTempKnown, useF, warn: l.motorWarn, danger: l.motorError),
-    controller: _temp(v.mcuTemp, v.mcuTempKnown, useF, warn: l.mcuWarn, danger: l.mcuError),
-    bms: _temp(v.pduTemp, v.pduTempKnown, useF, warn: l.pduWarn, danger: l.pduError),
-    pack: _temp(v.batteryTemp, v.batteryTempKnown, useF, warn: l.cellWarn, danger: l.cellError),
+    motor: _reading(r.motor, useF),
+    controller: _reading(r.controller, useF),
+    bms: _reading(r.bms, useF),
+    pack: _reading(r.pack, useF),
     tempUnit: useF ? '°F' : '°C',
   );
 }
+
+TempView _reading(TempReading r, bool useF) => r.c == null
+    ? const TempView(null, Level.normal)
+    : TempView('${toDisplayTemp(r.c!, useF)}', _tempLevel(r.c!, warn: r.warn - VehicleData.thermalAdvance, danger: r.error));
+
+final tempsViewProvider = Provider<TempsView>((ref) {
+  final useF = ref.watch(useFahrenheitProvider);
+  final r = ref.watch(vehicleProvider.select(tempReadings));
+  final focus = ref.watch(heatFocusProvider);
+  return TempsView(
+    part: focus ?? TempPart.motor,
+    heat: focus != null,
+    all: ref.watch(tempsAllProvider),
+    motor: _reading(r.motor, useF),
+    controller: _reading(r.controller, useF),
+    bms: _reading(r.bms, useF),
+    pack: _reading(r.pack, useF),
+    unit: useF ? '°F' : '°C',
+  );
+});
 
 final motorViewProvider = Provider<MotorView>((ref) {
   final useF = ref.watch(useFahrenheitProvider);
@@ -419,7 +443,6 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
     return t == '—' ? null : t;
   }
 
-  final l = v.thermalLimits;
   ModeRange range(String label, DriveMode? mode, int km) => ModeRange(
         label: label,
         mode: mode,
@@ -440,7 +463,7 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
     rateKw: charging && e.chargingPowerKw > 0 ? e.chargingPowerKw.toStringAsFixed(2) : null,
     addedKwh: e.currentKwh.toStringAsFixed(2),
     started: v.chargeStartTime.isEmpty ? null : v.chargeStartTime,
-    pack: _temp(v.batteryTemp, v.batteryTempKnown, useF, warn: l.cellWarn, danger: l.cellError),
+    pack: _reading(tempReadings(v).pack, useF),
     tempUnit: useF ? '°F' : '°C',
     // Stock arms the limit on a hyper or boost charger only.
     limit: v.hyperCharging ? v.chargeLimit : null,
