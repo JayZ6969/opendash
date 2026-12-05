@@ -168,9 +168,11 @@ class MainActivity : FlutterActivity() {
         TouchWatch.attach(flutterEngine.dartExecutor.binaryMessenger)
         CompanionQuery.attach(flutterEngine.dartExecutor.binaryMessenger)
         TouchWatch.start(applicationContext)
+        AppsOverlay.attach(this, flutterEngine)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        AppsOverlay.detach(this, flutterEngine)
         PlatformPlugin.unregister(flutterEngine)
         CompanionQuery.detach(flutterEngine.dartExecutor.binaryMessenger)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -186,6 +188,24 @@ class MainActivity : FlutterActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!retired) TouchWatch.focus(hasFocus)
+    }
+
+    /// Read by `AppsOverlay`: the engine may be lent only while another
+    /// app covers this one.
+    var stopped = false
+        private set
+
+    override fun onStart() {
+        // The engine goes back to this activity's view before its own
+        // start runs.
+        if (!retired) AppsOverlay.close("activity_start")
+        super.onStart()
+        stopped = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopped = true
     }
 
     override fun onResume() {
@@ -263,6 +283,7 @@ class MainActivity : FlutterActivity() {
         } else {
             Analytics.log("app", "activity_destroy", mapOf("finishing" to finishing, "retired" to true))
         }
+        if (!retired) AppsOverlay.close("activity_destroy")
         releaseBridges()
         super.onDestroy()
     }

@@ -56,6 +56,8 @@ import 'providers/vehicle_provider.dart';
 import 'dev/island_preview.dart';
 import 'state/bus_log_state.dart';
 import 'state/dash_island.dart';
+import 'state/app_surface.dart';
+import 'screens/apps/apps_sheet_spike.dart';
 import 'state/usage_ping.dart';
 import 'state/alert_state.dart';
 import 'state/access_state.dart';
@@ -346,6 +348,7 @@ void _start() {
   ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
+  installAppSurface(container);
   container.read(accessProvider);
   // Before a way out to the stock dashboard is drawn: removed or turned
   // off, it is not offered.
@@ -389,11 +392,12 @@ void _start() {
   });
 }
 
-class OpenDashApp extends StatelessWidget {
+class OpenDashApp extends ConsumerWidget {
   const OpenDashApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overlay = ref.watch(appSurfaceProvider) == AppSurface.overlay;
     return MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,
@@ -408,6 +412,15 @@ class OpenDashApp extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const DesignCanvas(),
+      // SPIKE: over another app only the sheet is drawn; the dash is kept,
+      // not painted and its tickers held, so the hand-back costs no rebuild.
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child!)),
+          if (overlay) const Material(type: MaterialType.transparency, child: AppsSheetSpike()),
+        ],
+      ),
     );
   }
 }
