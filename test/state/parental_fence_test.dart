@@ -15,9 +15,19 @@ class _Hpms extends BtBridge {
   bool time = true;
   bool geo = true;
   final calls = <String>[];
+  var subscribed = 0;
+  final pushes = StreamController<dynamic>.broadcast();
+
+  void push(String kind, bool on, {bool fresh = false}) => pushes.add({
+        'fence': {'kind': kind, 'on': on, 'fresh': fresh},
+      });
+
+  @override
+  Stream<dynamic> events() => pushes.stream;
 
   @override
   Future<Object?> invoke(String method, [Object? args]) async {
+    if (method == 'hpmsSubscribeFences') subscribed++;
     if (method != 'hpmsFence') return null;
     final m = args! as Map;
     calls.add(m['alert'] == null ? '${m['method']}' : '${m['method']} ${m['alert']} ${m['state']}');
@@ -52,6 +62,7 @@ void main() {
       body(async, v, hpms, c);
       c.dispose();
       events.close();
+      hpms.pushes.close();
       async.flushTimers();
     });
   }
@@ -87,6 +98,75 @@ void main() {
       async.flushMicrotasks();
       expect(hpms.calls, ['isInsideTimeFence', 'isInsideGeoFence']);
       expect(c.read(toastProvider)?.message, ParentalFenceNotifier.geoBreached);
+    });
+  });
+
+  group('stock\'s re-check every 5 s while riding, only with a fence on', () {
+    test('subscribes once to HPMS\'s fence pushes', () {
+      rig((async, v, hpms, c) {
+        expect(hpms.subscribed, 1);
+      });
+    });
+
+    test('a fence on: leaving it mid-ride tells the owner once, with no popup', () {
+      rig((async, v, hpms, c) {
+        hpms.push('time', true);
+        async.flushMicrotasks();
+        v.onEvent({'INT_VEHICLE_STATE': 4});
+        async.flushMicrotasks();
+        hpms.calls.clear();
+        async.elapse(const Duration(seconds: 5));
+        expect(hpms.calls, ['isInsideTimeFence'], reason: 'only the fence that is on');
+        hpms.time = false;
+        async.elapse(const Duration(seconds: 5));
+        expect(hpms.calls.last, 'sendClientAlertToCCM TIME_FENCE_ALERT 4');
+        expect(c.read(toastProvider), isNull);
+        hpms.calls.clear();
+        async.elapse(const Duration(seconds: 20));
+        expect(hpms.calls, isEmpty, reason: 'stock cancels its timer after the alert');
+        expect(AnalyticsLogger.instance.recent('safety', 'fence_state').single['data'], {'kind': 'time', 'on': true});
+      });
+    });
+
+    test('no fence on: nothing is asked while riding', () {
+      rig((async, v, hpms, c) {
+        v.onEvent({'INT_VEHICLE_STATE': 4});
+        async.flushMicrotasks();
+        hpms.calls.clear();
+        async.elapse(const Duration(seconds: 30));
+        expect(hpms.calls, isEmpty);
+      });
+    });
+
+    test('a fresh push while riding starts it; parking stops it', () {
+      rig((async, v, hpms, c) {
+        v.onEvent({'INT_VEHICLE_STATE': 4});
+        async.flushMicrotasks();
+        hpms.calls.clear();
+        hpms.push('geo', true, fresh: true);
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 5));
+        expect(hpms.calls, ['isInsideGeoFence']);
+        v.onEvent({'INT_VEHICLE_STATE': 3});
+        async.flushMicrotasks();
+        hpms.calls.clear();
+        async.elapse(const Duration(seconds: 20));
+        expect(hpms.calls, isEmpty);
+      });
+    });
+
+    test('a fence switched off mid-ride stops its re-check', () {
+      rig((async, v, hpms, c) {
+        hpms.push('time', true);
+        async.flushMicrotasks();
+        v.onEvent({'INT_VEHICLE_STATE': 4});
+        async.flushMicrotasks();
+        hpms.push('time', false);
+        async.flushMicrotasks();
+        hpms.calls.clear();
+        async.elapse(const Duration(seconds: 20));
+        expect(hpms.calls, isEmpty);
+      });
     });
   });
 }

@@ -112,6 +112,7 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
         } catch (_: IllegalArgumentException) {
         }
         hsss.stop()
+        profile.dispose()
         worker.shutdown()
         events = null
     }
@@ -158,6 +159,12 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             }
             "profileUpdateString" -> profile.updateString(call.argument<String>("cmd")!!, call.argument<String>("value")!!) { error ->
                 if (error == null) result.success(true) else result.error("hpms_error", error, null)
+            }
+            "hpmsSubscribeFences" -> {
+                profile.subscribeFences { kind, on, fresh ->
+                    events?.success(mapOf("fence" to mapOf("kind" to kind, "on" to on, "fresh" to fresh)))
+                }
+                result.success(true)
             }
             "hpmsFence" -> profile.fence(call.argument<String>("method")!!, call.argument<String>("alert"), call.argument<Int>("state") ?: 0) { value, error ->
                 if (error == null) result.success(value) else result.error("hpms_error", error, null)

@@ -37,6 +37,7 @@ class ProfileManagerClient(private val context: Context) {
         val COMPONENT = ComponentName(HpmsCalls.PACKAGE, "${HpmsCalls.PACKAGE}.services.ProfileManagerService")
         private const val DESCRIPTOR = "com.olaelectric.pmservice.IProfileManagerService"
         private const val RESPONSE_DESCRIPTOR = "com.olaelectric.pmservice.IGenericNetworkCallResponse"
+        private const val CALLBACKS_DESCRIPTOR = "com.olaelectric.pmservice.IProfileManagerCallbacks"
         private const val TIMEOUT_MS = 5000L
 
         /// HPMS answers the payment question after a call to Ola's servers.
@@ -216,6 +217,96 @@ class ProfileManagerClient(private val context: Context) {
                 data.recycle()
             }
             finish(null)
+        }
+    }
+
+    private var fenceConnection: ServiceConnection? = null
+
+    /// Main thread. Subscribes to HPMS's fence pushes, as the stock
+    /// dashboard does, and stays bound so a restarted HPMS is subscribed
+    /// again. [onFence] gets the fence ("time" / "geo"), whether it is on,
+    /// and HPMS's own "fresh" flag, on the main thread. Once per process.
+    fun subscribeFences(onFence: (String, Boolean, Boolean) -> Unit) {
+        if (fenceConnection != null) return
+        val pushes = FencePushes(onFence)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                Thread {
+                    val result = try {
+                        val (subscribe, time, geo) = HpmsCalls.fenceSubscription(calls())
+                        pushes.codes = time to geo
+                        transact(service, subscribe) {
+                            writeString(context.packageName)
+                            writeStrongBinder(pushes)
+                        }
+                        null
+                    } catch (e: Exception) {
+                        e.javaClass.simpleName
+                    }
+                    Analytics.log("safety", "fence_subscribe", mapOf("ok" to (result == null), "error" to result))
+                }.start()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                Analytics.log("safety", "fence_subscribe", mapOf("ok" to false, "error" to "disconnected"))
+            }
+        }
+        fenceConnection = connection
+        val ok = try {
+            context.bindService(Intent().setComponent(COMPONENT), connection, Context.BIND_AUTO_CREATE)
+        } catch (e: SecurityException) {
+            false
+        }
+        if (!ok) {
+            fenceConnection = null
+            Analytics.log("safety", "fence_subscribe", mapOf("ok" to false, "error" to "bind refused"))
+        }
+    }
+
+    /// The bridge is going: drop the held binding. HPMS keeps the last
+    /// subscription under this package until a new one replaces it, or
+    /// drops it once this process is gone.
+    fun dispose() {
+        val c = fenceConnection ?: return
+        fenceConnection = null
+        try {
+            context.unbindService(c)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    /// `IProfileManagerCallbacks`. HPMS calls every subscriber in turn and
+    /// skips only a dead one, so this never throws back and always answers;
+    /// every push but the two fence ones is answered unread (they carry
+    /// contacts, places and passcode events).
+    private inner class FencePushes(private val onFence: (String, Boolean, Boolean) -> Unit) : Binder() {
+        @Volatile
+        var codes: Pair<Int, Int>? = null
+
+        init {
+            attachInterface(null, CALLBACKS_DESCRIPTOR)
+        }
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code == INTERFACE_TRANSACTION) return super.onTransact(code, data, reply, flags)
+            try {
+                val (time, geo) = codes ?: (-1 to -1)
+                if (code == time || code == geo) {
+                    data.enforceInterface(CALLBACKS_DESCRIPTOR)
+                    val fields = object : HpmsCalls.Fields {
+                        override fun int() = data.readInt()
+                        override fun string(): String? = data.readString()
+                        override fun double() = data.readDouble()
+                    }
+                    val present = data.readInt() != 0
+                    val on = if (code == time) HpmsCalls.timeFenceOn(present, fields) else HpmsCalls.geoFenceOn(present, fields)
+                    val fresh = data.readInt() != 0
+                    if (on != null) main.post { onFence(if (code == time) "time" else "geo", on, fresh) }
+                }
+            } catch (_: Throwable) {
+            }
+            reply?.writeNoException()
+            return true
         }
     }
 

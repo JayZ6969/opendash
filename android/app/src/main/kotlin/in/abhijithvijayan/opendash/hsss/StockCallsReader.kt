@@ -26,6 +26,7 @@ object StockCallsReader {
     fun hpms(context: Context) = read(context, "hpms", HpmsCalls.PACKAGE) { loader ->
         val cmds = loader.loadClass("${HpmsCalls.CLASSES}.${HpmsCalls.CMD}").enumConstants!!.map { (it as Enum<*>).name }
         val callback = runCatching { codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.CALLBACK}\$Stub") }.getOrNull()
+        val pushes = runCatching { codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.CALLBACKS}\$Stub") }.getOrNull()
         val alerts = runCatching {
             loader.loadClass("${HpmsCalls.CLASSES}.${HpmsCalls.ALERT}").enumConstants!!.withIndex().associate { (it.value as Enum<*>).name to it.index }
         }.getOrNull()
@@ -36,6 +37,7 @@ object StockCallsReader {
         ) + listOfNotNull(
             callback?.takeIf { it.isNotEmpty() }?.let { HpmsCalls.CALLBACK to it },
             alerts?.takeIf { it.isNotEmpty() }?.let { HpmsCalls.ALERT to it },
+            pushes?.takeIf { it.isNotEmpty() }?.let { HpmsCalls.CALLBACKS to it },
         )
     }
 

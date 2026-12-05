@@ -217,6 +217,23 @@ object HpmsCalls {
     const val ALERT = "ClientAlertType"
     val ALERTS = setOf("TIME_FENCE_ALERT", "GEO_FENCE_ALERT")
 
+    /// The pushes stock `ProfileManagerServiceSingle` subscribes to
+    /// (`subscribeProfileMangerCallbacks`, keyed by package, so the stock
+    /// dashboard's own subscription stays). Only the two fence pushes are
+    /// read, and of them only whether a fence is on; every other push is
+    /// answered unread. Numbers only from the service on the scooter.
+    const val SUBSCRIBE = "subscribeProfileMangerCallbacks"
+    const val CALLBACKS = "IProfileManagerCallbacks"
+    const val TIME_FENCE_DATA = "sendTimeFenceData"
+    const val GEO_FENCE_DATA = "sendGeoFenceData"
+
+    /// [SUBSCRIBE]'s code and the two push codes (time, geo).
+    fun fenceSubscription(calls: StockCalls): Triple<Int, Int, Int> = Triple(
+        calls.need(SERVICE, SUBSCRIBE),
+        calls.need(CALLBACKS, TIME_FENCE_DATA),
+        calls.need(CALLBACKS, GEO_FENCE_DATA),
+    )
+
     fun resolve(read: Map<String, Map<String, Int>>?) = StockCalls.of(BUILTIN, read)
 
     /// The transaction code of a fence call and, for an alert, the ordinal
@@ -261,6 +278,36 @@ object HpmsCalls {
     fun dueStatus(calls: StockCalls, status: Int): Int {
         require(status in DUE_STATUSES) { "due status $status is not allowed" }
         return calls.need(SERVICE, DUE_STATUS)
+    }
+
+    /// Field by field as HPMS writes them (`TimeFenceData` / `GeoFenceData`,
+    /// the same in 4.6.13, 5.0.0 and 7.1.30).
+    interface Fields {
+        fun int(): Int
+        fun string(): String?
+        fun double(): Double
+    }
+
+    /// Whether a pushed time fence is on: null for a push stock ignores
+    /// (no data, or an empty window), so the last one stands. The window
+    /// itself is read past, never kept.
+    fun timeFenceOn(present: Boolean, f: Fields): Boolean? {
+        if (!present) return null
+        val start = f.string()
+        val end = f.string()
+        val days = f.string()
+        val on = f.int() != 0
+        return if (start.isNullOrEmpty() || end.isNullOrEmpty() || days.isNullOrEmpty()) null else on
+    }
+
+    /// The same for a geo fence: a zero position or radius is ignored.
+    fun geoFenceOn(present: Boolean, f: Fields): Boolean? {
+        if (!present) return null
+        val lat = f.double()
+        val lng = f.double()
+        val radius = f.int()
+        val on = f.int() != 0
+        return if (lat == 0.0 || lng == 0.0 || radius == 0) null else on
     }
 
     /// [SEND_ALERT]'s transaction code and the ordinal of [LIMIT_ALERT];

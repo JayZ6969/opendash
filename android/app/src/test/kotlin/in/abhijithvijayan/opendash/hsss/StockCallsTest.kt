@@ -67,6 +67,36 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the fence pushes are subscribed to only with numbers read from the scooter`() {
+        assertThrows(NoSuchMethodException::class.java) { HpmsCalls.fenceSubscription(HpmsCalls.resolve(null)) }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("subscribeProfileMangerCallbacks" to 12),
+                HpmsCalls.CALLBACKS to mapOf("sendGeoFenceData" to 10, "sendTimeFenceData" to 11),
+            ),
+        )
+        assertEquals(Triple(12, 11, 10), HpmsCalls.fenceSubscription(read))
+    }
+
+    private class Fake(vararg values: Any?) : HpmsCalls.Fields {
+        private val queue = ArrayDeque(values.toList())
+        override fun int() = queue.removeFirst() as Int
+        override fun string() = queue.removeFirst() as String?
+        override fun double() = queue.removeFirst() as Double
+    }
+
+    @Test
+    fun `a pushed fence says only whether it is on, and an empty one leaves the last standing`() {
+        assertEquals(true, HpmsCalls.timeFenceOn(true, Fake("06:00:00", "20:00:00", "1,2,3", 1)))
+        assertEquals(false, HpmsCalls.timeFenceOn(true, Fake("06:00:00", "20:00:00", "1,2,3", 0)))
+        assertEquals(null, HpmsCalls.timeFenceOn(true, Fake("", "20:00:00", "1,2,3", 1)))
+        assertEquals(null, HpmsCalls.timeFenceOn(false, Fake()))
+        assertEquals(true, HpmsCalls.geoFenceOn(true, Fake(12.9, 77.6, 500, 1)))
+        assertEquals(null, HpmsCalls.geoFenceOn(true, Fake(0.0, 77.6, 500, 1)))
+        assertEquals(false, HpmsCalls.geoFenceOn(true, Fake(12.9, 77.6, 500, 0)))
+    }
+
+    @Test
     fun `the custom mode's name goes only with numbers read from the scooter, and only a name stock would take`() {
         assertThrows(NoSuchMethodException::class.java) { HpmsCalls.updateString(HpmsCalls.resolve(null), "STR_CUSTOM_RIDE_MODE_NAME", "TOUR") }
         val read = HpmsCalls.resolve(
