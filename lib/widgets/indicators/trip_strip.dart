@@ -114,20 +114,21 @@ class TripStrip extends ConsumerWidget {
           Expanded(
             child: LayoutBuilder(builder: (context, box) {
               final gap = !riding && !shown.ride ? 16.0 : 48.0;
-              // Whole in the dash's typeface at the longest figures (about 210
+              // Whole in the dash's typeface at the longest figures (about 270
               // px, conformance); a wider face gives way rather than overflow.
               final room = math.min(_Aside.maxWidth, box.maxWidth - gap - 24);
+              // At the right end, under the panel it stands in for.
               return Row(
                 children: [
+                  const SizedBox(width: 24),
+                  Expanded(child: rest),
                   if (aside.shown && room >= DashTouch.min) ...[
                     SizedBox(width: gap),
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: room),
-                      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _Aside(aside: aside, theme: theme)),
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: _Aside(aside: aside, theme: theme, captioned: !media)),
                     ),
                   ],
-                  const SizedBox(width: 24),
-                  Expanded(child: rest),
                 ],
               );
             }),
@@ -164,10 +165,13 @@ class _Reading extends StatelessWidget {
 
 /// Battery and range while the panel is off its battery page.
 class _Aside extends StatelessWidget {
-  const _Aside({required this.aside, required this.theme});
-  static const maxWidth = 240.0;
+  const _Aside({required this.aside, required this.theme, this.captioned = true});
+  static const maxWidth = 300.0;
   final BatteryAsideView aside;
   final DashTheme theme;
+
+  /// "range" after the figure; left out beside the media bar, which needs the room.
+  final bool captioned;
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +183,10 @@ class _Aside extends StatelessWidget {
         Text(aside.socText, style: DashText.value(30, color: aside.socColorIn(theme))),
         Text(' · ', style: DashText.value(30, color: theme.ash)),
         Text('${aside.rangeText} ${aside.range.unit.toLowerCase()}', style: DashText.value(30, color: aside.rangeColorIn(theme))),
+        if (captioned) ...[
+          const SizedBox(width: 10),
+          Text('range', style: DashText.caption(20, color: theme.ash)),
+        ],
       ],
     );
   }
