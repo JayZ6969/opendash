@@ -210,8 +210,8 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
 
 /// What other apps may have changed on the head unit, read only: the
 /// apps OpenDash warns about, the scooter's service mode, and OpenDash
-/// Helper switched off while one of those apps is there (S1 Mods replaces
-/// Android's list of accessibility services).
+/// Helper switched off while one of those apps is there (a flagged mod
+/// replaces Android's list of accessibility services).
 class _OtherAppsLines extends ConsumerWidget {
   const _OtherAppsLines();
 
@@ -248,7 +248,7 @@ class _OtherAppsLines extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(left: 18, bottom: 8),
             child: Text(
-              'The head unit is set up for a workshop, as some mods (S1 Mods among them) leave it. '
+              'The head unit is set up for a workshop, as some mods leave it. '
               'Its service ports are then open to anyone on its Wi-Fi or hotspot. '
               'OpenDash only reads this setting and does not change it.',
               key: const ValueKey('diag-scooter-mode-help'),

@@ -86,8 +86,6 @@ class WarnedAppsList extends ConsumerWidget {
                     children: [
                       Text(w.app.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.value(24, color: theme.bone)),
                       const SizedBox(height: 4),
-                      Text('Part of ${w.name}', style: DashText.caption(20, color: theme.ash)),
-                      const SizedBox(height: 8),
                       Text(w.reason, key: ValueKey('flagged-reason-${w.app.package}'), style: DashText.caption(20, color: theme.bone)),
                       const SizedBox(height: 16),
                       Row(
@@ -190,7 +188,7 @@ class WarnedOpenScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               Text('${w.app.label} can harm your scooter', style: DashText.title(32, color: DashColors.warning)),
               const SizedBox(height: 16),
-              Text('Part of ${w.name}. ${w.reason}', style: DashText.caption(22, color: theme.bone)),
+              Text(w.reason, style: DashText.caption(22, color: theme.bone)),
               const SizedBox(height: 12),
               Text(
                 'OpenDash cannot see or stop what it does. It opens only while you are stopped, '
