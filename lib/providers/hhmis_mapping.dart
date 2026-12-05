@@ -375,6 +375,11 @@ VehicleData _applyOne(
     case 'INT_VEHICLE_INCLINATION_DEGREE':
       final i = _int(raw);
       return i == null ? v : v.copyWith(inclinationDegrees: () => i);
+    case 'FLOAT_VEHICLE_GYRO_X':
+      final g = _double(raw);
+      if (g == null) return v;
+      final steady = g.abs() <= 5;
+      return v.gyroSteady == steady ? v : v.copyWith(gyroSteady: () => steady);
     case 'FLOAT_VEHICLE_TORQUE':
       final t = _double(raw);
       return t == null ? v : v.copyWith(torque: t);
@@ -822,7 +827,6 @@ const ignoredHhmisKeys = {
   'FLOAT_VEHICLE_ACCEL_X',
   'FLOAT_VEHICLE_ACCEL_Y',
   'FLOAT_VEHICLE_ACCEL_Z',
-  'FLOAT_VEHICLE_GYRO_X',
   'FLOAT_VEHICLE_GYRO_Y',
   'FLOAT_VEHICLE_GYRO_Z',
   'FLOAT_VEHICLE_MOTOR_TORQUE',

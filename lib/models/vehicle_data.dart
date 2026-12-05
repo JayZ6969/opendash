@@ -820,6 +820,7 @@ class VehicleData {
     this.safetySensitivity,
     this.stockAutoDownload,
     this.inclinationDegrees,
+    this.gyroSteady,
     this.touchDisabled = false,
     this.scooterAsleep = false,
   });
@@ -1293,6 +1294,10 @@ class VehicleData {
 
   /// `INT_VEHICLE_INCLINATION_DEGREE`, whole degrees.
   final int? inclinationDegrees;
+
+  /// `FLOAT_VEHICLE_GYRO_X` within stock's ±5 (`setVehicleGyro`), kept as
+  /// a yes/no so the stream of readings does not rebuild anything.
+  final bool? gyroSteady;
 
   /// True when the VCU has cut (or is cutting) the head-unit's power supply
   /// (`BOOL_HEAD_UNIT_POWER_FLAG = false`). Stock HHMIC's `setTouchDisabled`
@@ -1908,6 +1913,7 @@ class VehicleData {
     int? Function()? safetySensitivity,
     int? Function()? stockAutoDownload,
     int? Function()? inclinationDegrees,
+    bool? Function()? gyroSteady,
     bool? touchDisabled,
     bool? scooterAsleep,
   }) {
@@ -2126,6 +2132,7 @@ class VehicleData {
       inclinationDegrees: inclinationDegrees != null
           ? inclinationDegrees()
           : this.inclinationDegrees,
+      gyroSteady: gyroSteady != null ? gyroSteady() : this.gyroSteady,
       touchDisabled: touchDisabled ?? this.touchDisabled,
       scooterAsleep: scooterAsleep ?? this.scooterAsleep,
     );
@@ -2258,6 +2265,7 @@ class VehicleData {
     safetySensitivity,
     stockAutoDownload,
     inclinationDegrees,
+    gyroSteady,
     hyperMinutesTo80, regenNotification, touchDisabled, scooterAsleep,
     vehicleBrightness, customRide, customRideActive,
   ];

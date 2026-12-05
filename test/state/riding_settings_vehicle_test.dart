@@ -326,6 +326,42 @@ void main() {
     });
   });
 
+  // Stock `checkValidVehicleStateForAutoFallTamper`.
+  group('flat-ground check for fall, tamper and auto turn-off', () {
+    test('refused off the level until one has been switched on once', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.riding.setFeature(RidingFeature.fallDetection, false);
+        h.riding.setFeature(RidingFeature.tamper, false);
+        h.hhmis({'BOOL_ACCIDENT_DETECTION_TOGGLE_STAT': true, 'BOOL_TOW_THEFT_TOGGLE_STAT': true});
+        async.flushMicrotasks();
+        h.calls.clear();
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 4, 'FLOAT_VEHICLE_GYRO_X': 0.5});
+        h.riding.setFeature(RidingFeature.fallDetection, true);
+        async.flushMicrotasks();
+        expect(h.calls, isEmpty);
+        expect(h.settings.isOn(RidingFeature.fallDetection), isFalse);
+        expect(h.container.read(toastProvider)?.message, "Can't enable Fall Detection. Try again on flat surface");
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 1, 'FLOAT_VEHICLE_GYRO_X': 7.0});
+        h.riding.setFeature(RidingFeature.tamper, true);
+        async.flushMicrotasks();
+        expect(h.calls, isEmpty, reason: 'gyro outside ±5');
+        h.hhmis({'FLOAT_VEHICLE_GYRO_X': -2.0});
+        h.riding.setFeature(RidingFeature.tamper, true);
+        async.flushMicrotasks();
+        expect(h.calls, [_int('TOW_THEFT_TOGGLE', 1)]);
+        h.hhmis({'BOOL_TOW_THEFT_TOGGLE_STAT': true});
+        h.calls.clear();
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 9});
+        h.riding.setFeature(RidingFeature.fallDetection, true);
+        async.flushMicrotasks();
+        expect(h.calls, [_int('ACCIDENT_DETECTION_TOGGLE', 1)], reason: 'once switched on, never checked again');
+        h.dispose();
+      });
+    });
+  });
+
   group('vacation mode (stock ACTION_LOCKSCOOTER sequence)', () {
     test('the toggle only asks; confirm sends hazards off, waits 200 ms, then 55 = 1', () {
       fakeAsync((async) {

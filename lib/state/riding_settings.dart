@@ -282,6 +282,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   Timer? _regenTimer;
   Timer? _vacationTimer;
+  bool _flatPassed = PrefsService.getBool(PrefsKeys.flatCheckPassed, false);
   Timer? _alarmPreviewTimer;
   final Map<RidingFeature, (Timer, bool)> _awaitingAck = {};
 
@@ -402,6 +403,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       );
       return;
     }
+    if (on && !state.isOn(f) && _offLevel(f)) return;
     // Stock's vacation toggle only opens a confirmation; see
     // [VehicleNotifier.enterVacationMode] for what follows it.
     if (f == RidingFeature.vacationMode && on && !state.isOn(f)) {
@@ -494,6 +496,28 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     return true;
   }
 
+  /// Stock `checkValidVehicleStateForAutoFallTamper` and its disclaimer
+  /// texts: until one of these has been switched on once, the scooter has
+  /// to stand level (incline within ±2°, gyro within ±5). A reading never
+  /// heard does not refuse.
+  static const flatChecked = {
+    RidingFeature.fallDetection: 'Fall Detection',
+    RidingFeature.tamper: 'Tamper Detection',
+    RidingFeature.autoTurnOff: 'Auto Indicator OFF',
+  };
+
+  bool _offLevel(RidingFeature f) {
+    final name = flatChecked[f];
+    if (name == null || _flatPassed) return false;
+    final v = ref.read(vehicleProvider);
+    final incline = v.inclinationDegrees;
+    final level = (incline == null || incline.abs() <= 2) && v.gyroSteady != false;
+    if (level) return false;
+    logEvent('settings', 'flat_check_refused', {'feature': f.name, 'incline': incline, 'gyro_steady': v.gyroSteady});
+    ref.read(toastProvider.notifier).show("Can't enable $name. Try again on flat surface", type: ToastType.warning);
+    return true;
+  }
+
   void _featureAck(RidingFeature f, bool ok) {
     if (f == RidingFeature.vacationMode && _vacationTimer != null) {
       _vacationTimer!.cancel();
@@ -504,6 +528,10 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     final waiting = _awaitingAck.remove(f);
     if (waiting == null) return;
     waiting.$1.cancel();
+    if (ok && waiting.$2 && flatChecked.containsKey(f) && !_flatPassed) {
+      _flatPassed = true;
+      PrefsService.setBool(PrefsKeys.flatCheckPassed, true);
+    }
     if (!ok) _unconfirmed(f, waiting.$2, false);
   }
 
