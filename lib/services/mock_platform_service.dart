@@ -681,6 +681,16 @@ class MockPlatformService implements PlatformService {
   String? termsPending;
   int termsPendingCleared = 0;
 
+  /// The start intent's `opendash.handoff`, taken once.
+  String? handoff;
+
+  @override
+  Future<String?> companionHandoffTake() async {
+    final h = handoff;
+    handoff = null;
+    return h;
+  }
+
   @override
   Future<String?> companionTermsPending() async => termsPending;
 

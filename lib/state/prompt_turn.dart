@@ -5,6 +5,7 @@ import '../providers/mock_provider.dart';
 import 'access_state.dart';
 import 'crash_recovery.dart';
 import 'firmware_state.dart';
+import 'phone_update_offer.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'storage_wear_state.dart';
@@ -42,6 +43,10 @@ enum DashPrompt {
   /// news about the app.
   storageWarning,
 
+  /// An update the rider sent from the phone has arrived: an answer to
+  /// what they just did, before the app's own news.
+  phoneUpdate,
+
   /// An update's notes (or the way back to them after a Show me).
   whatsNew,
 
@@ -77,6 +82,7 @@ final promptWantsProvider = Provider.family<bool, DashPrompt>((ref, p) => switch
       DashPrompt.themeWithdrawn => ref.watch(themeWithdrawnCardProvider) != null,
       DashPrompt.themeGuide => ref.watch(themeGuideProvider) != null,
       DashPrompt.storageWarning => ref.watch(storageWarningProvider) != null && ref.watch(homeCalmProvider),
+      DashPrompt.phoneUpdate => ref.watch(phoneUpdateCardProvider) != null,
       DashPrompt.whatsNew => ref.watch(whatsNewCardProvider) != null || ref.watch(whatsNewReturnProvider) != null,
       DashPrompt.themeOffer => ref.watch(themeOfferWantedProvider) != null,
       DashPrompt.themeMoved => ref.watch(themeMovedWantedProvider) != null,

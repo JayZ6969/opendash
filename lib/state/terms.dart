@@ -7,6 +7,7 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
+import 'companion_setup.dart';
 
 /// Raised whenever [termsText] changes, so every rider accepts the new text.
 /// The companion app carries the same number and text (its
@@ -69,6 +70,7 @@ class Terms extends Notifier<bool> {
       final version = companionTermsVersion(raw);
       logEvent('terms', 'handoff', {'terms': version, 'taken': version != null && version >= kTermsVersion});
       if (version != null && version >= kTermsVersion && !accepted) _record('companion');
+      ref.read(companionSetupProvider.notifier).took('terms');
     } catch (_) {
       // Left for the next look, or the next start.
     } finally {

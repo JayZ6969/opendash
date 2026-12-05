@@ -149,6 +149,7 @@ class MainActivity : FlutterActivity() {
             "recreated" to (savedInstanceState != null),
             "intent_flags" to "0x%08x".format(intent?.flags ?: 0),
         ))
+        if (savedInstanceState == null) CompanionQuery.handoffFrom(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -225,6 +226,9 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Analytics.log("app", "new_intent", mapOf("intent_flags" to "0x%08x".format(intent.flags)))
+        // The phone's start can find the dashboard Android already brought
+        // back as the home app after the phone's force-stop.
+        CompanionQuery.handoffFrom(intent)
     }
 
     // On the scooter every LOCK->PASSCODE transition tore the activity down
