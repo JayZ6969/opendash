@@ -132,6 +132,10 @@ abstract final class CockpitLayout {
   static const touch = 80.0;
   static const side = 32.0;
   static const keyWidth = 184.0;
+
+  /// The shortcut key alone, on the right where the scale leaves room:
+  /// "GET BROWSER" with its glyph whole (211 px in Chakra Petch at 22).
+  static const shortcutWidth = 216.0;
   /// Under the reach of core's alert banner (y 72 to 160).
   static const keyTop = 168.0;
   static const keyGap = 12.0;
@@ -281,12 +285,12 @@ class _CockpitCluster extends StatelessWidget {
         Positioned(
           right: CockpitLayout.side,
           top: CockpitLayout.keyTop,
-          width: CockpitLayout.keyWidth,
+          width: CockpitLayout.shortcutWidth,
           child: CockpitPressGlow(
             glowColor: glow,
             builder: (context, pressed) => kit.shortcutKey(
               (context, key) => key ?? const SizedBox.shrink(),
-              size: const Size(CockpitLayout.keyWidth, CockpitLayout.touch),
+              size: const Size(CockpitLayout.shortcutWidth, CockpitLayout.touch),
               style: keyStyle(pressed),
             ),
           ),

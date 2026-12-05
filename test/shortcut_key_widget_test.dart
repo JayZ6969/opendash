@@ -247,6 +247,27 @@ void main() {
     });
   }
 
+  // 2026-12-05: Pulse cut "GET CARPLAY" to "GET CARP…". Every choice, got
+  // or not, reads whole on every theme that draws the key.
+  for (final theme in themeRegistry) {
+    testWidgets('${theme.id}: every key label is whole, the shortcut installed or not', (tester) async {
+      final c = await boot(tester, theme, choose: 'maps');
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      await settle(tester);
+      for (final a in c.read(shortcutChoicesProvider)) {
+        c.read(shortcutChoiceProvider.notifier).choose(a.id);
+        await settle(tester);
+        if (k('shortcut-key').evaluate().isEmpty) continue;
+        for (final id in ['shortcut-key', 'apps-key', 'settings-key', 'dash-trunk']) {
+          if (k(id).evaluate().isEmpty) continue;
+          for (final para in tester.renderObjectList<RenderParagraph>(find.descendant(of: k(id), matching: find.byType(RichText)))) {
+            expect(para.didExceedMaxLines, isFalse, reason: '${a.id} $id: "${para.text.toPlainText()}"');
+          }
+        }
+      }
+    });
+  }
+
   group('Settings → Display', () {
     testWidgets('Shortcut key: every choice with whether it is installed, and None; a tap chooses', (tester) async {
       final c = await boot(tester, const ClassicTheme(), installed: ['maps']);

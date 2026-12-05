@@ -503,7 +503,8 @@ class _BottomRow extends StatelessWidget {
     return SizedBox(
       width: MotionLayout.width,
       child: kit.shortcutKey(
-        size: const Size(200, MotionLayout.rowHeight),
+        // "GET CARPLAY", "GET BROWSER" whole in Motion's face; the media card gives the room.
+        size: const Size(240, MotionLayout.rowHeight),
         style: key,
         (context, shortcut) => Row(
           children: [
@@ -512,9 +513,9 @@ class _BottomRow extends StatelessWidget {
             const SizedBox(width: 10),
             kit.appsKey(size: const Size(140, MotionLayout.rowHeight), style: key),
             const SizedBox(width: 10),
-            kit.settingsKey(size: const Size(196, MotionLayout.rowHeight), style: key),
+            kit.settingsKey(size: const Size(176, MotionLayout.rowHeight), style: key),
             const SizedBox(width: 10),
-            kit.trunkKey(size: const Size(132, MotionLayout.rowHeight), style: key),
+            kit.trunkKey(size: const Size(112, MotionLayout.rowHeight), style: key),
           ],
         ),
       ),
