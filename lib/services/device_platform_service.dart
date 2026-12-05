@@ -132,6 +132,18 @@ class DevicePlatformService implements PlatformService {
       await _invoke<bool>('requestUninstall', packageName) ?? false;
 
   @override
+  Future<List<InstalledApp>?> launchableApps() async {
+    final list = await _invoke<List<Object?>>('launchableApps');
+    return list == null ? null : [for (final m in list) ?InstalledApp.fromMap(m)];
+  }
+
+  @override
+  Future<Uint8List?> appIcon(String package) => _invoke<Uint8List>('appIcon', package);
+
+  @override
+  Future<String> scooterMode() async => await _invoke<String>('scooterMode') ?? '';
+
+  @override
   Future<bool> openWifiPanel() async =>
       await _invoke<bool>('openWifiPanel') ?? false;
 

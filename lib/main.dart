@@ -6,6 +6,7 @@ import 'widgets/overlays/phone_update_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
+import 'state/outside_apps.dart';
 import 'state/touch_test.dart';
 import 'state/companion_query.dart';
 import 'dart:io';
@@ -702,6 +703,9 @@ class _Root extends ConsumerWidget {
     ref.listen(otaProvider, (_, _) {});
     // The list of apps: the kept copy at start, then the published one.
     ref.listen(catalogProvider, (_, _) {});
+    // Apps the list warns about are noted (by id) from start, and Apps
+    // opens on them the first time.
+    ref.listen(outsideAppsProvider, (_, _) {});
     // The theme picked in the companion app at install, kept once.
     ref.listen(themeHandoffProvider, (_, _) {});
     // What the phone said it hands over just after starting OpenDash.

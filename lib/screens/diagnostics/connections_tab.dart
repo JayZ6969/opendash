@@ -12,6 +12,9 @@ import '../../models/connection_health.dart';
 import '../../providers/battery_diagnostics_provider.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
+import '../../state/access_state.dart';
+import '../../state/helper_status.dart';
+import '../../state/outside_apps.dart';
 import '../../state/riding_lockout.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -127,6 +130,8 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
               ),
           ],
           const SizedBox(height: BatteryTab.gap),
+          const _OtherAppsLines(),
+          const SizedBox(height: BatteryTab.gap),
           const SectionHeader('App'),
           DiagLine('Build', BuildInfo.label, ok: null),
           DiagLine('Up for', _duration(AnalyticsLogger.instance.monoMicros), ok: null),
@@ -200,6 +205,76 @@ class _ConnectionsTabState extends ConsumerState<ConnectionsTab> {
     } catch (_) {
       return '—';
     }
+  }
+}
+
+/// What other apps may have changed on the head unit, read only: the
+/// apps OpenDash warns about, the scooter's service mode, and OpenDash
+/// Helper switched off while one of those apps is there (S1 Mods replaces
+/// Android's list of accessibility services).
+class _OtherAppsLines extends ConsumerWidget {
+  const _OtherAppsLines();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final warned = ref.watch(outsideAppsProvider).warned;
+    final mode = ref.watch(scooterModeProvider).value;
+    final helper = ref.watch(helperStatusProvider);
+    final riding = ref.watch(ridingLockoutProvider);
+    final helperOff = warned.isNotEmpty && helper.installed > 0 && !helper.a11y;
+    final opened = mode != null && scooterModeOpened(mode);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader('Other apps'),
+        DiagLine(
+          'Apps OpenDash warns about',
+          warned.isEmpty ? 'None' : '${warned.length} · remove them in Apps → Warnings',
+          key: const ValueKey('diag-flagged'),
+          ok: warned.isEmpty,
+        ),
+        DiagLine(
+          'Service mode',
+          switch (mode) {
+            null || '' => '—',
+            'serv' => 'Service mode is on',
+            'mfg' => 'Factory mode is on',
+            _ => 'Off',
+          },
+          key: const ValueKey('diag-scooter-mode'),
+          ok: mode == null || mode.isEmpty ? null : !opened,
+        ),
+        if (opened)
+          Padding(
+            padding: const EdgeInsets.only(left: 18, bottom: 8),
+            child: Text(
+              'The head unit is set up for a workshop, as some mods (S1 Mods among them) leave it. '
+              'Its service ports are then open to anyone on its Wi-Fi or hotspot. '
+              'OpenDash only reads this setting and does not change it.',
+              key: const ValueKey('diag-scooter-mode-help'),
+              style: DashText.caption(20),
+            ),
+          ),
+        if (helperOff) ...[
+          const DiagLine('OpenDash Helper', 'Another app switched OpenDash Helper off', key: ValueKey('diag-helper-off'), ok: false),
+          Padding(
+            padding: const EdgeInsets.only(left: 18, top: 4, bottom: 8),
+            child: Opacity(
+              opacity: riding ? 0.4 : 1,
+              child: PrimaryButton(
+                'Turn on',
+                key: const ValueKey('diag-helper-on'),
+                onTap: () {
+                  if (riding) return;
+                  uiTap('diag-helper-on');
+                  ref.read(accessProvider.notifier).setUpHelper(retry: 'Turn on');
+                },
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }
 

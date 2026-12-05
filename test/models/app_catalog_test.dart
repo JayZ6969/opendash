@@ -292,8 +292,9 @@ void main() {
     });
 
     test('omitted fields take the constructor defaults', () {
-      final a = CatalogApp.fromJson({'id': 'x', 'name': 'X', 'package': 'x', 'description': '', 'releaseUrl': '', 'license': ''});
-      const b = CatalogApp(id: 'x', name: 'X', package: 'x', description: '', releaseUrl: '', license: '');
+      const url = 'https://github.com/x/x/releases';
+      final a = CatalogApp.fromJson({'id': 'x', 'name': 'X', 'package': 'x', 'description': '', 'releaseUrl': url, 'license': ''});
+      const b = CatalogApp(id: 'x', name: 'X', package: 'x', description: '', releaseUrl: url, license: '');
       expect(a.toJson(), b.toJson());
       expect(a.releasesToSearch, 15);
       expect(a.requiresPhone, isNull);

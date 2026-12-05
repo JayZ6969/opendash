@@ -165,6 +165,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- And every home screen app: a mod's home app may have no launcher
+             icon, and Apps warns about it (launchableApps). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- Apps' list as the build carries it, named as well. -->
         <package android:name="com.andrerinas.headunitrevived" />
         <package android:name="com.shihab.diplay" />

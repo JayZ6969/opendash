@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../constants.dart';
 import '../models/app_catalog.dart';
@@ -140,6 +141,38 @@ class MockPlatformService implements PlatformService {
     }
     return true;
   }
+
+  /// What [launchableApps] lists besides the catalogue's installed apps;
+  /// a package removed by [requestUninstall] goes from here too.
+  final launchable = <InstalledApp>[];
+
+  void addLaunchable(InstalledApp app) {
+    launchable.add(app);
+    _installed.add(app.package);
+  }
+
+  /// Null: Android would not say.
+  bool launchableFails = false;
+
+  @override
+  Future<List<InstalledApp>?> launchableApps() async {
+    if (launchableFails) return null;
+    launchable.removeWhere((a) => !_installed.contains(a.package));
+    final listed = {for (final a in launchable) a.package};
+    return [
+      ...launchable,
+      for (final p in _installed)
+        if (!listed.contains(p)) InstalledApp(package: p, label: p, signers: [?installedInfos[p]?.signer]),
+    ];
+  }
+
+  @override
+  Future<Uint8List?> appIcon(String package) async => null;
+
+  String scooterModeValue = 'cust';
+
+  @override
+  Future<String> scooterMode() async => scooterModeValue;
 
   @override
   Future<bool> openNotificationAccessSettings() async {

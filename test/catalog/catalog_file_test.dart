@@ -53,11 +53,55 @@ void main() {
       expect(app.signer, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${app.id}: lower-case hex, as Android reports it');
       // The empty-input digest was the mock's placeholder; never a pin.
       expect(app.signer, isNot('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), reason: app.id);
+      expect(app.description, isNotEmpty, reason: '${app.id}: shown on its tile');
+      // An outside app is listed, not installed: nothing to fetch.
+      if (app.outside) continue;
       // The two release hosts Kotlin knows the API of (`releasesApi`).
       expect(app.releaseUrl, matches(RegExp(r'^https://(github\.com|codeberg\.org)/[^/]+/[^/]+/releases$')), reason: app.id);
       expect(app.license, isNotEmpty, reason: app.id);
-      expect(app.description, isNotEmpty, reason: '${app.id}: shown on its tile');
     }
+  });
+
+  test('outside apps keep their rules', () {
+    expect(outsideProblems(doc!), isEmpty);
+  });
+
+  group('the outside app rules catch', () {
+    final app = <String, Object?>{
+      'id': 'own-maps',
+      'name': 'Maps',
+      'package': 'org.example.maps',
+      'description': 'd',
+      'signer': 'ab' * 32,
+      'usableWhileRiding': true,
+    };
+    List<String> check(Map<String, Object?> e) => outsideProblems(CatalogDoc(schema: 1, issued: 1, apps: [e]));
+
+    test('nothing in a good entry, or in one OpenDash installs', () {
+      expect(check(app), isEmpty);
+      expect(check({...app, 'releaseUrl': 'https://github.com/a/b/releases', 'license': 'MIT'}), isEmpty);
+    });
+
+    test('an entry without its developer\'s key, which this build drops', () {
+      expect(check({...app}..remove('signer')), isNotEmpty);
+      expect(() => CatalogApp.fromJson({...app}..remove('signer')), throwsFormatException);
+    });
+
+    test('a field only an install reads', () {
+      for (final field in ['asset', 'abiAssets', 'releaseTitle', 'previews', 'skipVersions', 'maxVersion', 'license', 'comingSoon']) {
+        expect(check({...app, field: field == 'abiAssets' ? {'arm64-v8a': 'x'} : 'x'}), isNotEmpty, reason: field);
+      }
+    });
+
+    test('a build before outside apps drops the entry, not the list', () {
+      // What 0.6.0 reads: releaseUrl and license required.
+      expect(() => (app['releaseUrl'] as String?)!, throwsA(isA<TypeError>()));
+      final read = CatalogApp.fromJson(app);
+      expect(read.outside, isTrue);
+      expect(read.downloadable, isFalse);
+      expect(read.shownWith(AppStatus.notInstalled, build: 1 << 30, beta: true), isFalse, reason: 'nothing to offer');
+      expect(read.shownWith(AppStatus.installed, build: 1 << 30, beta: true), isTrue);
+    });
   });
 
   test('asset patterns name an APK', () {
@@ -260,6 +304,26 @@ List<String> channelProblems(CatalogDoc doc, Set<String> registered) {
   }
   for (final id in registered.difference(ids)) {
     problems.add('theme $id: in themeRegistry, missing from themes');
+  }
+  return problems;
+}
+
+/// What breaks the outside app rules in [doc]; empty when nothing does. An
+/// entry without a `releaseUrl` is one OpenDash lists and never installs
+/// (`CatalogApp.outside`): it needs its developer's key, which is all that
+/// tells the copy it means from any other under the name, and carries
+/// nothing that only an install reads.
+List<String> outsideProblems(CatalogDoc doc) {
+  const installOnly = ['asset', 'abiAssets', 'releaseTitle', 'previews', 'skipVersions', 'maxVersion', 'license', 'comingSoon'];
+  final problems = <String>[];
+  for (final e in doc.apps) {
+    if (e.containsKey('releaseUrl')) continue;
+    final id = 'app ${e['id']}';
+    final signer = e['signer'];
+    if (signer is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(signer)) problems.add('$id: an outside app needs its signer');
+    for (final field in installOnly) {
+      if (e.containsKey(field)) problems.add('$id: $field means nothing without a releaseUrl');
+    }
   }
   return problems;
 }
