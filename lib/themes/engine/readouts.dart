@@ -166,11 +166,6 @@ class RideView {
     required this.odo,
     this.odoSeen = false,
     required this.distanceUnit,
-    required this.motor,
-    required this.motorLevel,
-    required this.pack,
-    required this.packLevel,
-    required this.tempUnit,
   });
   final String trip;
 
@@ -179,11 +174,6 @@ class RideView {
   final String? odo;
   final bool odoSeen;
   final String distanceUnit;
-  final String? motor;
-  final Level motorLevel;
-  final String? pack;
-  final Level packLevel;
-  final String tempUnit;
 
   @override
   bool operator ==(Object other) =>
@@ -191,14 +181,9 @@ class RideView {
       other.trip == trip &&
       other.odo == odo &&
       other.odoSeen == odoSeen &&
-      other.distanceUnit == distanceUnit &&
-      other.motor == motor &&
-      other.motorLevel == motorLevel &&
-      other.pack == pack &&
-      other.packLevel == packLevel &&
-      other.tempUnit == tempUnit;
+      other.distanceUnit == distanceUnit;
   @override
-  int get hashCode => Object.hash(trip, odo, odoSeen, distanceUnit, motor, motorLevel, pack, packLevel, tempUnit);
+  int get hashCode => Object.hash(trip, odo, odoSeen, distanceUnit);
 }
 
 class NavView {
@@ -258,10 +243,79 @@ class TempView {
   final String? text;
   final Level level;
 
+  /// Its level's colour, [normal] while cool, ash while unknown.
+  Color colorIn(DashPalette p, Color normal) => text == null ? p.ash : levelColor(level, p, normal);
+
   @override
   bool operator ==(Object other) => other is TempView && other.text == text && other.level == level;
   @override
   int get hashCode => Object.hash(text, level);
+}
+
+/// The four parts whose heat makes the scooter cut power, by the words the
+/// heat banner and Classic's page use.
+enum TempPart {
+  motor('MOTOR'),
+  controller('MCU'),
+  bms('BMS'),
+  pack('BATTERY');
+
+  const TempPart(this.label);
+  final String label;
+}
+
+/// The temperatures, as core decides them. A single figure shows [part]: the
+/// motor, or while one part is warm or hot ([heat]) the one nearest or
+/// furthest past its limit. [all] is the rider's choice to see all four
+/// instead, a tap on the figure ([ClusterKit.temps]), kept until the next.
+class TempsView {
+  const TempsView({
+    required this.part,
+    required this.heat,
+    required this.all,
+    required this.motor,
+    required this.controller,
+    required this.bms,
+    required this.pack,
+    required this.unit,
+  });
+  final TempPart part;
+  final bool heat;
+  final bool all;
+  final TempView motor;
+  final TempView controller;
+  final TempView bms;
+  final TempView pack;
+
+  /// °C or °F.
+  final String unit;
+
+  TempView of(TempPart p) => switch (p) {
+        TempPart.motor => motor,
+        TempPart.controller => controller,
+        TempPart.bms => bms,
+        TempPart.pack => pack,
+      };
+
+  /// [part]'s reading.
+  TempView get single => of(part);
+
+  /// "52 °C", or a dash while unknown.
+  String textOf(TempPart p) => of(p).text == null ? '—' : '${of(p).text} $unit';
+
+  @override
+  bool operator ==(Object other) =>
+      other is TempsView &&
+      other.part == part &&
+      other.heat == heat &&
+      other.all == all &&
+      other.motor == motor &&
+      other.controller == controller &&
+      other.bms == bms &&
+      other.pack == pack &&
+      other.unit == unit;
+  @override
+  int get hashCode => Object.hash(part, heat, all, motor, controller, bms, pack, unit);
 }
 
 /// The motor, for a performance page. Power is [PowerView].

@@ -12,6 +12,7 @@ import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/screens/locked/keypad.dart';
@@ -458,6 +459,7 @@ final motionRegions = [
   'motion-soc',
   'motion-range',
   'trip-reset',
+  'temps-key',
   'nav-close',
   'motion-nav-totals',
   'np-prev',
@@ -477,6 +479,7 @@ final motionTaps = {
   'status-settings': (DashTouch.control, DashTouch.control),
   'mode-badge': (DashTouch.min, DashTouch.min),
   'trip-reset': (DashTouch.min, DashTouch.control),
+  'temps-key': (DashTouch.min, DashTouch.min),
   'nav-close': (DashTouch.min, DashTouch.min),
   'np-prev': (DashTouch.min, DashTouch.min),
   'np-play': (DashTouch.min, DashTouch.min),
@@ -525,6 +528,7 @@ const cockpitRegions = [
   'cockpit-range-caption',
   'trip-reset',
   'cockpit-odo',
+  'temps-key',
   'cockpit-nav-distance',
   'cockpit-nav-totals',
   'cockpit-nav-instruction',
@@ -551,6 +555,7 @@ final cockpitTaps = {
   'status-settings': (DashTouch.control, DashTouch.control),
   'mode-badge': (DashTouch.min, DashTouch.min),
   'trip-reset': (DashTouch.min, DashTouch.control),
+  'temps-key': (DashTouch.min, DashTouch.min),
   'nav-close': (DashTouch.min, DashTouch.min),
   'np-prev': (DashTouch.min, DashTouch.min),
   'np-play': (DashTouch.min, DashTouch.min),
@@ -727,6 +732,26 @@ final scenes = <String, Scene>{
       ..setMcuTemp(112)
       ..setMotorTemp(131)
       ..setPduTemp(96);
+  },
+  'riding warm, the temperature on the part nearest its limit': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(64)
+      ..setMotorTemp(140)
+      ..setMcuTemp(80)
+      ..setPduTemp(90);
+  },
+  'riding hot, all four temperatures': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(64)
+      ..setMotorTemp(170)
+      ..setMcuTemp(106)
+      ..setPduTemp(101)
+      ..setBatteryTemp(63);
+    d.container.read(tempsAllProvider.notifier).toggle();
   },
   'Apex today page, every row and My Mode': (d) async {
     d.vehicle

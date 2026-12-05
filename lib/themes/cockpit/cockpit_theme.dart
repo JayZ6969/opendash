@@ -135,6 +135,9 @@ abstract final class CockpitLayout {
   /// Under the reach of core's alert banner (y 72 to 160).
   static const keyTop = 168.0;
   static const keyGap = 12.0;
+
+  /// The temperature card, in the trunk key's row on the right.
+  static const tempTop = keyTop + touch + keyGap;
   static const centerLeft = 445.0;
   static const centerWidth = 390.0;
   static const emblemTop = 92.0;
@@ -287,6 +290,15 @@ class _CockpitCluster extends StatelessWidget {
               style: keyStyle(pressed),
             ),
           ),
+        ),
+
+        // The temperature, only while a part is warm or hot: under the
+        // shortcut key, as the trunk key is under Apps. A tap shows all four.
+        Positioned(
+          right: CockpitLayout.side,
+          top: CockpitLayout.tempTop,
+          width: CockpitLayout.keyWidth,
+          child: kit.temps((context, t, tap) => t.heat ? tap(_CockpitTemps(t, p)) : const SizedBox.shrink()),
         ),
 
         // The speed (or P), centered when nav & media are inactive, raised when either is active.
@@ -492,6 +504,48 @@ class _HeroWord extends StatelessWidget {
 }
 
 /// A caption over a value, as the trip and the odometer.
+/// The part core picked, or all four, each in its level's colour, on a
+/// card like the keys'.
+class _CockpitTemps extends StatelessWidget {
+  const _CockpitTemps(this.t, this.p);
+  final TempsView t;
+  final DashPalette p;
+
+  Widget _part(TempPart part, String key) {
+    final v = t.of(part);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(part.label, maxLines: 1, style: CockpitType.style(20, v.colorIn(p, p.ash), spacing: 2, height: 1)),
+        const SizedBox(height: 4),
+        Text(t.textOf(part).toUpperCase(), key: ValueKey(key), maxLines: 1, style: CockpitType.style(30, v.colorIn(p, p.bone), height: 1)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        key: const ValueKey('cockpit-temps'),
+        decoration: BoxDecoration(color: p.inkLift, border: Border.all(color: p.slate), borderRadius: BorderRadius.circular(14)),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: t.all ? 12 : 0),
+          child: t.all
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, part) in TempPart.values.indexed) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _part(part, 'cockpit-temp-${part.name}'),
+                    ],
+                  ],
+                )
+              : SizedBox(height: CockpitLayout.touch, child: Align(alignment: Alignment.centerLeft, child: _part(t.part, 'cockpit-temp'))),
+        ),
+      );
+}
+
 class _Meter extends StatelessWidget {
   const _Meter({super.key, required this.caption, required this.value, required this.unit, required this.p, this.trailing, this.dim = false, this.end = false});
   final String caption;

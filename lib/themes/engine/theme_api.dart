@@ -611,6 +611,13 @@ abstract class ClusterKit {
   Widget nav(Widget Function(BuildContext, NavView) builder);
   Widget media(Widget Function(BuildContext, MediaView) builder);
   Widget motor(Widget Function(BuildContext, MotorView) builder);
+
+  /// The temperatures ([TempsView]). [place] lays them out and wraps what
+  /// takes the tap in [tap]: a tap there turns one figure into all four and
+  /// back, parked or riding, kept across restarts. Core owns the tap and
+  /// holds the area to at least `DashTouch.min` wide and `DashTouch.control`
+  /// tall; wrap only what is drawn, so nothing invisible takes a tap.
+  Widget temps(Widget Function(BuildContext context, TempsView t, Widget Function(Widget child) tap) place);
   Widget today(Widget Function(BuildContext, TodayView) builder);
   Widget charging(Widget Function(BuildContext, ChargingView) builder);
 

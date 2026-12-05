@@ -96,6 +96,10 @@ abstract final class PrefsKeys {
   static const shortcutKey = 'shortcutKey';
   static const useMiles = 'useMiles';
   static const useFahrenheit = 'useFahrenheit';
+
+  /// The dash's temperature figure shows all four parts, not one: the
+  /// rider's tap on it, kept until they tap again (`lib/state/temp_readout.dart`).
+  static const tempsAll = 'temps.all';
   static const lockDate = 'lockDate';
   static const autoDark = 'autoDark';
   static const sound = 'sound';
