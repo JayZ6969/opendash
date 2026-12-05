@@ -25,7 +25,14 @@ import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import '../../state/strip_edge.dart';
+import '../../widgets/controls/edge_swipe.dart';
+import '../../widgets/status_bar/status_bar.dart';
+import '../../widgets/overlays/alert_overlay.dart';
+import '../../widgets/overlays/call_overlay.dart';
+import '../settings/settings_look.dart';
 import '../settings/widgets.dart';
+import 'apps_sheet_backdrop.dart';
 import 'app_card.dart';
 import 'app_icons.dart';
 import 'outside_apps_section.dart';
@@ -65,6 +72,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   (CatalogApp, String)? _rollbackApp;
   int? _rollbackSize;
   final _marked = <String>{};
+  String? _scrolledTo;
 
   bool get _overApp => widget.surface == AppSurface.overlay;
 
@@ -196,6 +204,14 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Asked for one app's card (the dashboard's "Get Maps"): the Store.
+    ref.listen(appsFocusProvider, (_, focus) {
+      if (focus != null) setState(() => _group = AppsGroup.store);
+    });
+    // Opened the first time with apps OpenDash warns about: those first.
+    ref.listen(appsSectionProvider, (_, section) {
+      if (section == AppSection.warned) setState(() => _group = AppsGroup.notTrusted);
+    });
     final theme = ref.watch(uiThemeProvider);
     final statuses = ref.watch(appManagerProvider);
     final beta = ref.watch(betaChannelProvider);
@@ -216,10 +232,12 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     final group = !hasFlagged && _group == AppsGroup.notTrusted ? AppsGroup.all : _group;
     final query = _search.text;
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Padding(
-        padding: const EdgeInsets.all(AppsSheet.margin),
+    // The margin outside the Material, which takes every touch on it: a
+    // tap beside the sheet goes to the backdrop under it, which closes it.
+    return Padding(
+      padding: const EdgeInsets.all(AppsSheet.margin),
+      child: Material(
+        type: MaterialType.transparency,
         child: DecoratedBox(
           key: const ValueKey('apps-sheet'),
           decoration: BoxDecoration(
@@ -287,6 +305,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           ],
           Expanded(
             child: Container(
+              key: const ValueKey('apps-sheet-search'),
               height: DashTouch.control,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
@@ -300,7 +319,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
-                      key: const ValueKey('apps-sheet-search'),
+                      key: const ValueKey('apps-sheet-search-field'),
                       controller: _search,
                       focusNode: _searchFocus,
                       onChanged: (_) => setState(() {
@@ -513,7 +532,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     );
   }
 
-  Widget _store(DashTheme theme, Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
+  Widget _store(DashTheme _, Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     final focus = ref.watch(appsFocusProvider);
     final fresh = ref.watch(newAppsProvider);
@@ -521,10 +540,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     final shown = catalog
         .where((a) =>
             a.id != CatalogApp.stockDashboardId &&
-            (a.downloadable || a.outside || a.comingSoon) &&
             (a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta) || manager.rollbackPending(a.id)))
         .toList();
     _noteNew(shown.where((a) => fresh.contains(a.id)).map((a) => a.id));
+    final theme = ref.watch(uiThemeProvider);
     const gap = 20.0;
     return LayoutBuilder(
       builder: (context, box) {
@@ -565,12 +584,31 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [for (final app in shown) _card(app, statuses, width, focus == app.id)],
-              ),
+              for (final section in AppSection.values)
+                if (shown.where((a) => a.section == section) case final cards when cards.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(section.label, key: ValueKey('apps-store-section-${section.name}'), style: DashText.title(24, color: theme.bone)),
+                  const SizedBox(height: 4),
+                  Text(section.explainer, style: DashText.caption(20, color: theme.ash)),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final app in cards)
+                        if (focus == app.id && _scrolledTo != focus)
+                          Builder(builder: (context) {
+                            _scrolledTo = focus;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.3);
+                            });
+                            return _card(app, statuses, width, true);
+                          })
+                        else
+                          _card(app, statuses, width, focus == app.id),
+                    ],
+                  ),
+                ],
             ],
           ),
         );
@@ -926,4 +964,84 @@ class _Arrow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The sheet over the dash while [appLauncherOpenProvider] says so: on
+/// the dash's blurred still, under the alert banner and the call bar.
+/// A tap beside it, or a swipe down on it, closes it.
+class DashAppsSheet extends ConsumerWidget {
+  const DashAppsSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(appLauncherOpenProvider);
+    final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
+    final bottom = ref.watch(stripAtBottomProvider);
+    void close() => ref.read(appLauncherOpenProvider.notifier).close();
+    return AnimatedSwitcher(
+      duration: DashMotion.fast,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
+      ),
+      child: !open
+          ? const SizedBox.shrink()
+          : Stack(
+              key: const ValueKey('dash-apps-sheet'),
+              fit: StackFit.expand,
+              children: [
+                AppsSheetBackdrop(surface: AppSurface.dash, onTap: close),
+                // Clear of the status strip, which stays over every page.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: shift + (bottom ? 0 : StatusBar.height - AppsSheet.margin),
+                  bottom: bottom ? StatusBar.height - AppsSheet.margin : 0,
+                  child: EdgeSwipe(
+                    target: 'apps-swipe-down',
+                    down: true,
+                    claim: true,
+                    onSwipe: () {
+                      uiSwipe('apps-swipe-down');
+                      close();
+                    },
+                    child: const AppsSheet(surface: AppSurface.dash),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// The root over another app: the one engine draws only this, on
+/// transparent, laid out on the 1280x768 canvas like the dash. A tap on
+/// the tint beside the sheet closes it.
+class OverlayAppsSheet extends ConsumerWidget {
+  const OverlayAppsSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: FittedBox(
+            child: SizedBox(
+              width: 1280,
+              height: 768,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppsSheetBackdrop(
+                    surface: AppSurface.overlay,
+                    onTap: () => ref.read(appsSheetActionsProvider).close(AppSurface.overlay, 'outside'),
+                  ),
+                  const SettingsLookScope(child: AppsSheet(surface: AppSurface.overlay)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }

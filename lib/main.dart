@@ -25,7 +25,7 @@ import 'screens/boot/boot_screen.dart';
 import 'screens/diagnostics/diagnostics_screen.dart';
 import 'screens/charging/charging_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
-import 'screens/apps/app_launcher_screen.dart';
+import 'screens/apps/apps_sheet.dart';
 import 'screens/apps/app_placeholder_screen.dart';
 import 'screens/locked/locked_screen.dart';
 import 'screens/ota/ota_screen.dart';
@@ -57,7 +57,7 @@ import 'dev/island_preview.dart';
 import 'state/bus_log_state.dart';
 import 'state/dash_island.dart';
 import 'state/app_surface.dart';
-import 'screens/apps/apps_sheet_spike.dart';
+import 'state/dash_snapshot.dart';
 import 'state/usage_ping.dart';
 import 'state/alert_state.dart';
 import 'state/access_state.dart';
@@ -412,13 +412,13 @@ class OpenDashApp extends ConsumerWidget {
         useMaterial3: true,
       ),
       home: const DesignCanvas(),
-      // SPIKE: over another app only the sheet is drawn; the dash is kept,
+      // Over another app only the Apps sheet is drawn; the dash is kept,
       // not painted and its tickers held, so the hand-back costs no rebuild.
       builder: (context, child) => Stack(
         fit: StackFit.expand,
         children: [
           Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child!)),
-          if (overlay) const Material(type: MaterialType.transparency, child: AppsSheetSpike()),
+          if (overlay) const OverlayAppsSheet(),
         ],
       ),
     );
@@ -803,7 +803,9 @@ class _Root extends ConsumerWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          AnimatedSwitcher(
+          RepaintBoundary(
+            key: dashBoundaryKey,
+            child: AnimatedSwitcher(
             duration: DashMotion.normal,
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeIn,
@@ -825,6 +827,7 @@ class _Root extends ConsumerWidget {
                 const DashboardScreen(key: ValueKey('dashboard')),
             },
           ),
+          ),
           if (screen == ScreenState.charging)
             const RepaintBoundary(child: ControlPanel(charging: true)),
           if (screen == ScreenState.parked ||
@@ -842,7 +845,7 @@ class _Root extends ConsumerWidget {
             const SettingsLookScope(child: LicensesScreen()),
             const SettingsLookScope(child: TouchTestScreen()),
             const SettingsLookScope(child: OtaScreen()),
-            const SettingsLookScope(child: AppLauncherScreen()),
+            const SettingsLookScope(child: DashAppsSheet()),
             const SettingsLookScope(child: DiagnosticsScreen()),
             const SettingsLookScope(child: BtDevicesScreen()),
             if (showStatusBar) const _Chrome(),

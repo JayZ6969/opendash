@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/screens/diagnostics/battery_tab.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
+import 'package:opendash/state/apps_sheet_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/error_state.dart';
 import 'package:flutter/services.dart';
@@ -27,16 +28,19 @@ final screens = <String, Future<void> Function(Dash d)>{
       await d.settle();
       d.container.read(settingsSectionProvider.notifier).set(section);
     },
-  for (final section in AppSection.values)
-    'Apps, ${section.label}': (d) async {
+  for (final group in AppsGroup.values)
+    'Apps, ${group.label}': (d) async {
       d.container.read(appLauncherOpenProvider.notifier).open();
       await d.settle();
-      d.container.read(appsSectionProvider.notifier).set(section);
+      final chip = find.byKey(ValueKey('apps-group-${group.name}'));
+      if (chip.evaluate().isNotEmpty) await d.tester.tap(chip);
     },
   'Apps, the install dialog': (d) async {
     d.container.read(appLauncherOpenProvider.notifier).open();
     await d.settle();
-    d.container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await d.tester.tap(find.byKey(const ValueKey('apps-group-store')));
+    await d.settle();
+    await d.tester.ensureVisible(find.byKey(const ValueKey('app-brave')));
     await d.settle();
     await d.tester.tap(find.byKey(const ValueKey('app-brave')));
   },

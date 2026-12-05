@@ -50,7 +50,7 @@ void main() {
     expect(container.read(appLauncherOpenProvider), isTrue);
     expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], containsPair('target', 'apps-swipe-up'));
 
-    await tester.fling(k('app-android-auto'), const Offset(0, 300), 1000);
+    await tester.fling(k('apps-group-all'), const Offset(0, 300), 1000);
     await settle(tester);
     expect(container.read(appLauncherOpenProvider), isFalse);
     expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], containsPair('target', 'apps-swipe-down'));

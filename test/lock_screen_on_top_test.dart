@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/providers/mock_provider.dart';
-import 'package:opendash/screens/apps/app_launcher_screen.dart';
+import 'package:opendash/screens/apps/apps_sheet.dart';
 import 'package:opendash/screens/apps/app_placeholder_screen.dart';
 import 'package:opendash/screens/bluetooth/bt_devices_screen.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
@@ -72,7 +72,7 @@ void main() {
     await pumpUnlocked(tester);
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
-    container.read(appsSectionProvider.notifier).set(AppSection.advanced);
+    await tester.tap(k('apps-group-store'));
     await settle(tester);
     await tester.ensureVisible(k('app-${shield.id}'));
     await tester.tap(k('app-${shield.id}'));
@@ -85,7 +85,7 @@ void main() {
     expect(find.byType(LockedScreen), findsOneWidget);
     expect(k('passcode-gate'), findsNothing);
     expect(find.byType(PasscodeGateOverlay), findsNothing);
-    expect(k('apps-body'), findsNothing);
+    expect(k('apps-sheet'), findsNothing);
     expect(find.byType(Keypad), findsOneWidget, reason: 'the lock screen\'s own, and only that');
 
     await tester.tap(lockKey(1));
@@ -114,7 +114,7 @@ void main() {
             w is SettingsLookScope ? w.child.runtimeType : w.runtimeType,
         };
     const optional = <Type>{
-      SettingsScreen, OtaScreen, AppLauncherScreen, DiagnosticsScreen, BtDevicesScreen, AppPlaceholderScreen,
+      SettingsScreen, OtaScreen, DashAppsSheet, DiagnosticsScreen, BtDevicesScreen, AppPlaceholderScreen,
       VolumeOverlay, TripResetDialog, SohDialog, WifiDetailsDialog, FirmwareChangeDialog, BtPairingOverlay,
       ServiceModeScreen, AccessPromptOverlay, PasscodeGateOverlay, RestartConfirmOverlay, TermsPrompt,
     };

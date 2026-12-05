@@ -7,9 +7,10 @@ import '../services/platform_service.dart';
 
 /// Packages Close never reaches: OpenDash and its helper, Ola's services,
 /// OTA Shield, Android's own UI.
+const _own = 'in.abhijithvijayan.opendash';
 const _neverCloseExact = {
-  'in.abhijithvijayan.opendash',
-  'in.abhijithvijayan.opendash.helper',
+  _own,
+  '$_own.helper',
   'com.android.hmiserverapp',
   'com.hxmst.otablocker',
   'com.android.systemui',
