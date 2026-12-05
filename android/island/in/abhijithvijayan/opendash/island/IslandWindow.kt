@@ -365,7 +365,7 @@ class IslandWindow(
 
     private fun navCount(): Int {
         val apps = (model["apps"] as? List<*>)?.size ?: 0
-        return apps + (if (bool("navBack")) 1 else 0) + (if (model["wayBack"] != false) 1 else 0)
+        return apps + (if (bool("navBack")) 1 else 0) + (if (model["wayBack"] != false) 1 else 0) + (if (bool("allApps")) 1 else 0)
     }
 
     private fun measureTarget() {
@@ -1007,6 +1007,32 @@ class IslandWindow(
             canvas.drawText(name, tmp.centerX() - text.measureText(name) / 2, tmp.centerY() + 8f, text)
             hits.add(RectF(tmp) to "app:${app["id"]}")
             x += unit + gap
+        }
+        // Every app: Dart opens the Apps sheet.
+        if (bool("allApps")) {
+            tmp.set(x, top, x + unit, top + 72f)
+            fill.color = alpha(bone, 0.09f)
+            canvas.drawRoundRect(tmp, 20f, 20f, fill)
+            stroke.strokeWidth = 1f
+            stroke.color = hair
+            canvas.drawRoundRect(tmp, 20f, 20f, stroke)
+            text.color = bone
+            val glyph = 18f
+            val word = TextUtils.ellipsize("All apps", text, unit - glyph - 24f, TextUtils.TruncateAt.END).toString()
+            val left = tmp.centerX() - (glyph + 8f + text.measureText(word)) / 2
+            grid(canvas, left, tmp.centerY() - glyph / 2, glyph, bone)
+            canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)
+            hits.add(RectF(tmp) to "allApps")
+        }
+    }
+
+    /// Four squares: every app.
+    private fun grid(canvas: Canvas, x: Float, y: Float, size: Float, color: Int) {
+        fill.color = color
+        val cell = size * 0.42f
+        for (i in 0..1) for (j in 0..1) {
+            icon.set(x + i * (size - cell), y + j * (size - cell), x + i * (size - cell) + cell, y + j * (size - cell) + cell)
+            canvas.drawRoundRect(icon, 2f, 2f, fill)
         }
     }
 

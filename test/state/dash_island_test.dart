@@ -10,6 +10,7 @@ import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
@@ -852,6 +853,66 @@ void main() {
         expect(b.sets.last['pulls'], isFalse);
         b.emit('gesture', {'kind': 'pull_down', 'up': 1});
         expect(_logged('island', 'gesture').last['why'], 'not_live');
+      });
+    });
+
+    test('the open panel offers All apps and the three most recent apps', () {
+      island((async, c, b, platform, v) {
+        final brave = appCatalog.firstWhere((a) => a.id == 'brave');
+        final newpipe = appCatalog.firstWhere((a) => a.id == 'newpipe');
+        for (final a in [weather, brave, newpipe]) {
+          platform.setInstalled(a.package);
+        }
+        platform.recent = RecentRead(apps: [
+          RecentApp(weather.package, 30),
+          RecentApp(brave.package, 20),
+          const RecentApp('org.videolan.vlc', 15),
+          RecentApp(newpipe.package, 10),
+        ]);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 3));
+        b.emit('tap', {'id': 'row'});
+        async.flushMicrotasks();
+        expect(b.sets.last['allApps'], isTrue);
+        final ids = [for (final a in b.sets.last['apps']! as List) (a as Map)['id']];
+        expect(ids, ['weather', 'brave', 'newpipe']);
+        expect(ids.length, lessThanOrEqualTo(DashIsland.appsShown));
+      });
+    });
+
+    test('All apps brings the dash forward with Apps open', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(c.read(appLauncherOpenProvider), isTrue);
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'panel'});
+      });
+    });
+
+    test('a pull down on the open panel goes to All apps', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(c.read(appLauncherOpenProvider), isTrue);
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'pull'});
+      });
+    });
+
+    test('no All apps on the move', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.last['allApps'], isFalse);
+        b.emit('tap', {'id': 'allApps'});
+        expect(c.read(appLauncherOpenProvider), isFalse);
       });
     });
 

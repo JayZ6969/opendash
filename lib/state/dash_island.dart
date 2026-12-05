@@ -13,6 +13,7 @@ import '../providers/vehicle_commands.dart' show hillHoldNoticeId;
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
+import '../services/platform_service.dart' show RecentApp;
 import '../services/prefs_service.dart';
 import '../theme/colors.dart';
 import 'helper_status.dart';
@@ -25,6 +26,7 @@ import 'format_settings.dart';
 import 'last_known.dart';
 import 'prompt_surface.dart';
 import 'range_readout.dart';
+import 'recent_apps.dart';
 import 'terms.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
@@ -247,6 +249,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(activePaletteProvider);
     on(termsPendingProvider);
     on(stockChosenProvider);
+    on(recentAppsProvider);
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
     ref.listen(toastProvider, (_, toast) {
@@ -791,6 +794,8 @@ class DashIsland extends Notifier<IslandModel?> {
       'apps': [
         if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
+      // The way to every app, from the open panel; stopped only.
+      'allApps': !diagnostics && !moving,
     };
     return IslandModel(++_seq, content);
   }
@@ -841,6 +846,8 @@ class DashIsland extends Notifier<IslandModel?> {
     // A withdrawn app is not offered: OpenDash no longer opens it.
     final list = <CatalogApp>[if ((_front == null ? app.projection : _elsewhere(app)) && !revokedNow(app.id)) app];
     final candidates = [
+      // Newest first, from what Android says was in front (usage access).
+      for (final r in ref.read(recentAppsProvider) ?? const <RecentApp>[]) ...appCatalog.where((a) => a.package == r.package),
       for (final id in ref.read(appManagerProvider.notifier).recent) ...appCatalog.where((a) => a.id == id),
       ...appCatalog.where((a) => a.projection),
     ];
@@ -1133,6 +1140,8 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'trunk' when model.content['trunk'] == true:
         uiTap('island-trunk');
         vehicle.openTrunk();
+      case 'allApps' when model.content['allApps'] == true:
+        _openAllApps('panel');
       case 'back':
         uiTap('island-back');
         _returnToDashboard(model);
@@ -1225,8 +1234,16 @@ class DashIsland extends Notifier<IslandModel?> {
     logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': state?.state ?? 'hidden'});
   }
 
-  /// Until the Apps sheet opens over apps: nothing.
-  void _openAllApps(String from) {}
+  /// All apps: the dash comes forward with the Apps sheet open on it.
+  void _openAllApps(String from) {
+    if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return;
+    uiTap('island-all-apps', {'from': from});
+    final model = state;
+    _panelOpen = false;
+    _panelTimer?.cancel();
+    if (model != null) _returnToDashboard(model);
+    ref.read(appLauncherOpenProvider.notifier).open();
+  }
 
   void _resetTuck(bool tucked) {
     _tuckTimer?.cancel();
@@ -1258,6 +1275,7 @@ class DashIsland extends Notifier<IslandModel?> {
     _panelTimer?.cancel();
     if (on) _armPanelClose();
     _sync(cause);
+    if (on) unawaited(ref.read(recentAppsProvider.notifier).refresh());
   }
 
   void _armPanelClose() {
