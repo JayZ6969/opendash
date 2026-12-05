@@ -71,6 +71,7 @@ abstract final class HhmisCmd {
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
   static const stopCharge = 'VOID_STOP_CHARGE';
   static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
+  static const customRideName = 'CUSTOM_RIDE_MODE_NAME';
   static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
   static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
@@ -2976,6 +2977,41 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// at every unlock.
   static const profileCustomRideMode = 'INT_CUSTOM_RIDE_MODE';
   static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
+
+  /// Where the stock dashboard keeps the custom mode's name; the vehicle
+  /// service holds it only in memory (`VehicleManager.sendCustomRideName`)
+  /// and reads it back from the profile.
+  static const profileCustomRideName = 'STR_CUSTOM_RIDE_MODE_NAME';
+
+  @override
+  bool get renamesCustomRide => profile.customRideCommand != null && capabilities.sends(HhmisCmd.customRideName);
+
+  /// Stock sends the name to the vehicle service and the profile once the
+  /// editor's save is answered (`setCustomRideModeNotification`); here a
+  /// rename goes on its own, with no write to the motor controller.
+  @override
+  Future<bool> renameCustomRide(String name) async {
+    final clean = name.trim().toUpperCase();
+    if (CustomRideMode.nameProblem(clean) != null || !renamesCustomRide || state.locked || lockHeld) return false;
+    if (refuseUnlessStopped(ref, state, 'custom_ride', 'Stop to change your ride mode')) return false;
+    final r = await _send('sendStringCmd', {'cmd': HhmisCmd.customRideName, 'value': clean});
+    if (!r.ok) {
+      _toastFailure(r);
+      return false;
+    }
+    var saved = false;
+    try {
+      saved = await ref.read(btBridgeProvider).invoke('profileUpdateString', {'cmd': profileCustomRideName, 'value': clean}) == true;
+    } catch (e) {
+      logEvent('custom_ride', 'profile_error', {'cmd': profileCustomRideName, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()});
+    }
+    // The rider's own text stays out of the log.
+    logEvent('custom_ride', 'rename', {'length': clean.length, 'saved': saved});
+    if (!ref.mounted) return true;
+    state = state.copyWith(customRide: state.customRide.copyWith(name: clean));
+    if (!saved) toast('Renamed for now. The scooter did not keep it: the old name comes back at the next start', ToastType.warning);
+    return true;
+  }
 
   /// How long a save waits for `BOOL_CUSTOM_RIDE_MODE_RESPONSE`. The stock
   /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s. 2026-11-28,

@@ -1107,6 +1107,18 @@ class VehicleNotifier extends Notifier<VehicleData> {
     return true;
   }
 
+  /// Renames the custom mode (MoveOS 5). False for a name the scooter's own
+  /// dashboard would not take, or when it could not go.
+  Future<bool> renameCustomRide(String name) async {
+    final clean = name.trim().toUpperCase();
+    if (CustomRideMode.nameProblem(clean) != null) return false;
+    state = state.copyWith(customRide: state.customRide.copyWith(name: clean));
+    return true;
+  }
+
+  /// Whether this scooter's software takes a new name for the custom mode.
+  bool get renamesCustomRide => true;
+
   /// Saves the mode's values. True when the scooter confirmed them, false
   /// when it refused, null when it gave no answer.
   Future<bool?> saveCustomRide({

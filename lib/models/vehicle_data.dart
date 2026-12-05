@@ -174,6 +174,26 @@ class CustomRideMode {
   /// Whether the scooter has said anything about it.
   bool get known => name != null || topSpeedKmh != null || enabled != null;
 
+  /// Stock's name editor stops taking keys at 8 (`VALID_MAX_CUSTOM_NAME_LENGTH`
+  /// 7, checked before each append), shows it in capitals, and puts the old
+  /// name back for a blank one, one with no letter, or a stock mode's name.
+  static const maxNameLength = 8;
+  static const _takenNames = {'normal', 'eco', 'sport', 'hyper', 'coast', 'eco max'};
+  static final _nameChars = RegExp(r'^[A-Za-z0-9 ]*$');
+
+  /// Why [name] cannot be the mode's name, or null when it can. Letters,
+  /// digits and spaces only: OpenDash's own keys, and nothing the mode word
+  /// on the dial could not draw.
+  static String? nameProblem(String name) {
+    final n = name.trim();
+    if (n.isEmpty) return 'Give it a name';
+    if (n.length > maxNameLength) return 'At most $maxNameLength characters';
+    if (!_nameChars.hasMatch(n)) return 'Letters, digits and spaces only';
+    if (!n.contains(RegExp('[A-Za-z]'))) return 'Use at least one letter';
+    if (_takenNames.contains(n.toLowerCase())) return 'That name belongs to a riding mode';
+    return null;
+  }
+
   /// The name to show; stock's own default when the rider gave none.
   String get label =>
       (name == null || name!.trim().isEmpty) ? 'MYMODE' : name!.trim();

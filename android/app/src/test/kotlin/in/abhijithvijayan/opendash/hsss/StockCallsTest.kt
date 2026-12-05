@@ -67,6 +67,22 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the custom mode's name goes only with numbers read from the scooter, and only a name stock would take`() {
+        assertThrows(NoSuchMethodException::class.java) { HpmsCalls.updateString(HpmsCalls.resolve(null), "STR_CUSTOM_RIDE_MODE_NAME", "TOUR") }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("updateInt" to 8, "updateString" to 9),
+                HpmsCalls.CMD to mapOf("STR_CUSTOM_RIDE_MODE_NAME" to 70, "STR_PROFILE_PASSCODE" to 4),
+            ),
+        )
+        assertEquals(9 to 70, HpmsCalls.updateString(read, "STR_CUSTOM_RIDE_MODE_NAME", "MY MODE"))
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.updateString(read, "STR_PROFILE_PASSCODE", "1234") }
+        for (bad in listOf("", "TOOLONGNAME", "tour", "A-B", "1234")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { HpmsCalls.updateString(read, "STR_CUSTOM_RIDE_MODE_NAME", bad) }
+        }
+    }
+
+    @Test
     fun `the Emergency SOS calls go only with numbers read from the scooter, and nothing else goes that way`() {
         for (method in HpmsCalls.SOS) {
             assertThrows(method, NoSuchMethodException::class.java) { HpmsCalls.sos(HpmsCalls.resolve(null), method) }

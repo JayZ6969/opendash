@@ -132,6 +132,14 @@ object HpmsCalls {
     const val SERVICE = "IProfileManagerService"
     const val CMD = "ProfileManagerCmd"
     const val UPDATE_INT = "updateInt"
+    const val UPDATE_STRING = "updateString"
+
+    /// The one text value OpenDash writes: the custom mode's name, as the
+    /// stock dashboard leaves it (capitals, 1-8 characters, a letter in it;
+    /// OpenDash's keys give letters, digits and spaces). MoveOS 5 only, so
+    /// it goes only with numbers read from the scooter.
+    const val CUSTOM_RIDE_NAME = "STR_CUSTOM_RIDE_MODE_NAME"
+    private val CUSTOM_RIDE_NAME_FORM = Regex("^(?=.*[A-Z])[A-Z0-9 ]{1,8}$")
     const val RESPONSE = "IGenericNetworkCallResponse"
     const val PAYMENT_STATUS = "getHyperChargePaymentStatus"
     const val DUE_STATUS = "sendHyperChargerDueStatus"
@@ -234,6 +242,15 @@ object HpmsCalls {
     fun updateInt(calls: StockCalls, cmd: String): Pair<Int, Int> {
         require(cmd in ALLOWED) { "$cmd is not allowed" }
         return calls.need(SERVICE, UPDATE_INT) to calls.need(CMD, cmd)
+    }
+
+    /// `updateString`'s transaction code and the ordinal of [cmd]. Throws for
+    /// anything but [CUSTOM_RIDE_NAME] with a name in stock's form, and for
+    /// a name this scooter's service does not have.
+    fun updateString(calls: StockCalls, cmd: String, value: String): Pair<Int, Int> {
+        require(cmd == CUSTOM_RIDE_NAME) { "$cmd is not allowed" }
+        require(CUSTOM_RIDE_NAME_FORM.matches(value)) { "not a name stock would take" }
+        return calls.need(SERVICE, UPDATE_STRING) to calls.need(CMD, cmd)
     }
 
     fun paymentStatus(calls: StockCalls): Int = calls.need(SERVICE, PAYMENT_STATUS)

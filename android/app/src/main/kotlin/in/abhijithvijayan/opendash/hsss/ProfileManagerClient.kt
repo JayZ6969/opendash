@@ -66,6 +66,20 @@ class ProfileManagerClient(private val context: Context) {
         }
     }
 
+    /// Main thread: the custom mode's name ([HpmsCalls.updateString] says
+    /// which value and what form). [done] gets null on success.
+    fun updateString(cmd: String, value: String, done: (String?) -> Unit) {
+        call(TIMEOUT_MS, done) { service, finish ->
+            val (code, ordinal) = HpmsCalls.updateString(calls(), cmd, value)
+            transact(service, code) {
+                writeInt(1)
+                writeInt(ordinal)
+                writeString(value)
+            }
+            finish(null)
+        }
+    }
+
     /// Main thread. [status] is one of [HpmsCalls.DUE_STATUSES].
     fun sendDueStatus(status: Int, done: (String?) -> Unit) {
         if (status !in HpmsCalls.DUE_STATUSES) {
