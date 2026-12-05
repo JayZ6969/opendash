@@ -261,24 +261,27 @@ class DashIsland extends Notifier<IslandModel?> {
         _panelOpen = false;
         _panelTimer?.cancel();
         _resetTuck(false);
-      } else if (was == SheetOrigin.island) {
+      } else if (was == SheetOrigin.island && !_sheetClosedFor) {
         // Close shrinks the sheet back to the panel it came from.
         _panelOpen = true;
         _armPanelClose();
       }
+      _sheetClosedFor = false;
       _sync(now != null ? 'sheet' : 'sheet_closed');
+      final held = _heldToast;
+      _heldToast = null;
+      if (now == null && held != null && state != null) _showToast(held);
     });
     // Not appManagerProvider: it asks this notifier to host critical alerts,
     // and what is installed is read when the model is built.
     ref.listen(toastProvider, (_, toast) {
       if (toast == null || state == null) return;
-      _toast = toast;
-      _toastTimer?.cancel();
-      _toastTimer = Timer(toast.duration, () {
-        _toast = null;
-        _sync('timeout');
-      });
-      _sync('toast');
+      // Under the Apps sheet a notice waits for the island to come back.
+      if (ref.read(overlaySheetProvider) != null) {
+        _heldToast = toast;
+        return;
+      }
+      _showToast(toast);
     });
     // The handlebar volume buttons: the dashboard's own popup is behind the app.
     ref.listen(vehicleProvider.select((v) => v.volume), (_, volume) {
@@ -324,6 +327,39 @@ class DashIsland extends Notifier<IslandModel?> {
         (v.hillHoldActive, v.cruiseMode, v.sideStand),
         v.notice?.action == AlertAction.ackLowBattery || v.notice?.command == hillHoldNoticeId ? v.notice : null,
       );
+
+  ToastData? _heldToast;
+
+  /// The sheet is being closed for a safety reason: it does not shrink back
+  /// to the panel, the island holds what closed it.
+  bool _sheetClosedFor = false;
+
+  /// Something holds the island (an alert that is critical or waits for an
+  /// answer, a lock countdown, "Data not live"): the Apps sheet does not
+  /// open over it.
+  bool _held = false;
+
+  void _showToast(ToastData toast) {
+    _toast = toast;
+    _toastTimer?.cancel();
+    _toastTimer = Timer(toast.duration, () {
+      _toast = null;
+      _sync('timeout');
+    });
+    _sync('toast');
+  }
+
+  /// Safety wins over the Apps sheet (spec §8.1): it closes at once, the
+  /// engine handed back first, and this pass already builds the island
+  /// holding what closed it.
+  bool _closeSheetFor(String? reason) {
+    if (reason == null || ref.read(overlaySheetProvider) == null) return false;
+    _sheetClosedFor = true;
+    scheduleMicrotask(() {
+      if (ref.mounted) ref.read(overlaySheetProvider.notifier).close(reason);
+    });
+    return true;
+  }
 
   /// The package Android says is in front while the island is up: null
   /// until it has answered or without usage access, which the rider grants
@@ -572,6 +608,15 @@ class DashIsland extends Notifier<IslandModel?> {
       _panelTimer?.cancel();
     }
     final v = ref.read(vehicleProvider);
+    final closing = _closeSheetFor(v.locked
+        ? 'locked'
+        : ref.read(safetyScreenProvider).screen != null
+            ? 'safety_screen'
+            : ref.read(ridingLockoutProvider)
+                ? 'riding'
+                : !dataLive(v)
+                    ? 'not_live'
+                    : null);
     final others = [
       for (final a in ref.read(visibleAlertsProvider))
         if (a.priority != AlertPriority.critical) a,
@@ -612,7 +657,8 @@ class DashIsland extends Notifier<IslandModel?> {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
       final moving = v.speedTrusted && ref.read(ridingLockoutProvider);
-      final sheetUp = ref.read(overlaySheetProvider) != null;
+      final sheetUp = !closing && !_closeSheetFor(lockIn != null ? 'lock_countdown' : null) && ref.read(overlaySheetProvider) != null;
+      _held = lockIn != null;
       final tucked = _quietTab(!moving && lockIn == null && !sheetUp);
       final showControls = _helperDraws && lockIn == null && !tucked;
       _noteIdleWarning(lockIn, v);
@@ -695,7 +741,15 @@ class DashIsland extends Notifier<IslandModel?> {
     // Helper never draws its navigation row over OpenDash. A ghost model
     // here would leave both the ride readout and the parked tab invisible.
     final helperRow = _helperDraws && !diagnostics;
-    final sheetUp = ref.read(overlaySheetProvider) != null;
+    final holding = attention != null && (attention['priority'] == 'critical' || _answered.contains(attention['kind']));
+    final sheetUp = !closing &&
+        !_closeSheetFor(holding
+            ? (attention['priority'] == 'critical' ? 'critical' : 'answer')
+            : lockIn != null
+                ? 'lock_countdown'
+                : null) &&
+        ref.read(overlaySheetProvider) != null;
+    _held = holding || lockIn != null || !live;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
         lockIn == null && _volume == null && _toast == null && !sheetUp);
     final showControls = !tucked && lockIn == null && helperRow &&
@@ -827,7 +881,7 @@ class DashIsland extends Notifier<IslandModel?> {
         if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
       // The way to every app, from the open panel; stopped only.
-      'allApps': !diagnostics && !moving,
+      'allApps': !diagnostics && !moving && !_held,
     };
     return IslandModel(++_seq, content);
   }
@@ -1280,7 +1334,7 @@ class DashIsland extends Notifier<IslandModel?> {
   /// be ([sheetOverApps]), else the dash comes forward with the sheet on
   /// it. Refused (a page that hides app overlays), the panel stays.
   void _openAllApps(String from) {
-    if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return;
+    if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked || _held) return;
     uiTap('island-all-apps', {'from': from});
     if (sheetOverApps) {
       _openSheet(SheetOrigin.island, refused: () {});
@@ -1294,6 +1348,7 @@ class DashIsland extends Notifier<IslandModel?> {
   }
 
   void _openSheet(SheetOrigin from, {required void Function() refused}) {
+    if (_held) return;
     _panelTimer?.cancel();
     ref.read(overlaySheetProvider.notifier).open(from).then((ok) {
       if (!ok && ref.mounted) {

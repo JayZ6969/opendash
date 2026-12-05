@@ -1068,6 +1068,106 @@ void main() {
       });
     });
 
+    void sheetUp(FakeAsync async, ProviderContainer c, _Bridge b) {
+      open(async, c, auto);
+      b.emit('tap', {'id': 'row'});
+      b.emit('tap', {'id': 'allApps'});
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetProvider), isNotNull);
+    }
+
+    test('riding starts with the overlay sheet up: hand-back first, then the moving island', () {
+      island((async, c, b, platform, v) {
+        sheetUp(async, c, b);
+        ride(v);
+        async.flushMicrotasks();
+        expect(platform.overlayCalls.last, 'close');
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['moving'], isTrue);
+        expect(_logged('apps', 'sheet_closed').single, {'reason': 'riding'});
+      });
+    });
+
+    for (final (name, raise, reason) in <(String, void Function(_Vehicle v), String)>[
+      ('a critical alert', (v) {
+        v.setVehicleState(VehicleState.ready);
+        v.setSideStand(true);
+      }, 'critical'),
+      ('the MoveOS 5 Got it', (v) => v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+          action: AlertAction.ackLowBattery)), 'answer'),
+      ('the scooter locking', (v) => v.setLocked(true), 'locked'),
+      ('Data not live', (v) => v.debugUntrusted(), 'not_live'),
+    ]) {
+      test('$name closes the sheet and the island holds it', () {
+        island((async, c, b, platform, v) {
+          sheetUp(async, c, b);
+          raise(v);
+          async.elapse(const Duration(milliseconds: 50));
+          expect(c.read(overlaySheetProvider), isNull);
+          expect(platform.overlayCalls.last, 'close');
+          expect(_logged('apps', 'sheet_closed').last, {'reason': reason});
+          if (reason == 'critical' || reason == 'answer') expect(b.sets.last['state'], 'attention');
+        });
+      });
+    }
+
+    test('an idle-lock countdown closes the sheet', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        sheetUp(async, c, b);
+        async.elapse(AidlVehicleNotifier.idleLockAfter);
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(_logged('apps', 'sheet_closed').last, {'reason': 'lock_countdown'});
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking'));
+      });
+    });
+
+    test('touches on the sheet are signs of the rider: no countdown while browsing', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        sheetUp(async, c, b);
+        for (var i = 0; i < 6; i++) {
+          async.elapse(const Duration(seconds: 20));
+          b.emit('outside', {});
+        }
+        expect(c.read(overlaySheetProvider), isNotNull);
+      });
+    });
+
+    test('a toast with the sheet up waits and shows on the island after Close', () {
+      island((async, c, b, platform, v) {
+        sheetUp(async, c, b);
+        c.read(toastProvider.notifier).show('Saved');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['note'], 'Saved', reason: 'back on the open panel, as its note');
+      });
+    });
+
+    test('the sheet cannot open while an alert holds the island', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, isEmpty);
+      });
+    });
+
     test('a version 4 helper never gets the sheet: All apps brings the dash forward', () {
       island((async, c, b, platform, v) {
         b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 4, 'installed': 14});
