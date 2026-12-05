@@ -51,4 +51,14 @@ abstract class VehicleLinkApi {
   /// Tells the service its saved battery-health popup has been shown.
   @asyncCallback
   bool acknowledgePopup();
+
+  /// The profile service's answer on paying at this charger (it asks Ola),
+  /// or null when there was none.
+  @asyncCallback
+  String? hyperChargePaymentStatus();
+
+  /// The due status the profile service passes to the vehicle: 2 paid or
+  /// 0 nothing to say; never 1, which also stops the charge.
+  @asyncCallback
+  bool sendHyperChargerDueStatus(int status);
 }

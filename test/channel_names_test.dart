@@ -51,13 +51,13 @@ void main() {
 
     final definition = File('pigeons/vehicle_link.dart').readAsStringSync();
     final defined = {
-      for (final m in RegExp(r'^  bool (\w+)\(', multiLine: true).allMatches(definition)) m.group(1)!,
+      for (final m in RegExp(r'^  (?:bool|String\?) (\w+)\(', multiLine: true).allMatches(definition)) m.group(1)!,
     };
     expect(defined, hasLength(AidlVehicleNotifier.linkMethods.length));
     final dart = File('lib/providers/vehicle_link.g.dart').readAsStringSync();
     final kotlin = File('android/app/src/main/kotlin/in/abhijithvijayan/opendash/VehicleLink.g.kt').readAsStringSync();
     for (final name in defined) {
-      expect(dart, contains('Future<bool> $name('), reason: 'Dart $name');
+      expect(dart, matches(RegExp('Future<(bool|String\\?)> $name\\(')), reason: 'Dart $name');
       expect(kotlin, contains('fun $name('), reason: 'Kotlin $name');
     }
   });

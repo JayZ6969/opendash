@@ -130,4 +130,16 @@ class StockCallsTest {
         val profile = HpmsCalls.resolve(mapOf(HpmsCalls.SERVICE to mapOf("updateInt" to 8), HpmsCalls.CMD to mapOf("INT_PASSCODE" to 3)))
         assertThrows(IllegalArgumentException::class.java) { HpmsCalls.updateInt(profile, "INT_PASSCODE") }
     }
+
+    @Test
+    fun `the hypercharger calls are the stock ones, and only paid or nothing is told`() {
+        val hpms = HpmsCalls.resolve(null)
+        assertEquals(39, HpmsCalls.paymentStatus(hpms))
+        assertEquals(1 to 2, HpmsCalls.responseCodes(hpms))
+        assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_PAID))
+        assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_SNA))
+        // DUES_PENDING also stops the charge: OpenDash never says it.
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 1) }
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 3) }
+    }
 }

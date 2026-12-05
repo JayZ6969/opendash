@@ -528,6 +528,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'btSnapshot' => _link.btSnapshot(args as String? ?? ''),
       'reattachCallback' => _link.reattachCallback(),
       'acknowledgePopup' => _link.acknowledgePopup(),
+      'hyperChargePaymentStatus' => _link.hyperChargePaymentStatus(),
+      'sendHyperChargerDueStatus' => _link.sendHyperChargerDueStatus(args! as int),
       _ => throw MissingPluginException('no vehicle link method $method'),
     };
   }
@@ -551,6 +553,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'btSnapshot',
     'reattachCallback',
     'acknowledgePopup',
+    'hyperChargePaymentStatus',
+    'sendHyperChargerDueStatus',
   };
 
   final Stream<dynamic> _events;
@@ -1120,6 +1124,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _part(1);
     // From here on everything reads what 4.6.14 sends.
     final p = profile;
+    final charger = delta['INT_BOOST_HYPER_CHARGE_STATUS'];
+    if (charger is int) _chargerPayment(charger, p);
     final before = p is MoveOs5Profile ? Map<Object?, Object?>.of(delta) : null;
     p.normalise(delta);
     if (before != null) _logRewrites(p, before, delta);
@@ -2017,6 +2023,78 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   static const chargeLimitDelay = Duration(milliseconds: 150);
+
+  /// What the profile service may answer about paying at this charger, and
+  /// whether the stock dashboard then tells the vehicle the dues are paid
+  /// (`startHcCharging` / always allow). The others block the session on
+  /// stock, which also sends DUES_PENDING; OpenDash never does: that stops
+  /// the charge.
+  static const chargerPaymentAnswers = {
+    'always_allow': true,
+    'always_allow_PrivateBC': true,
+    'true2_showFTUX': true,
+    'true2_hideFTUX': true,
+    'offline_true': true,
+    'offline_false': false,
+  };
+
+  /// `ChargingDueStatus.DUES_PAID` / `SNA`, as HPMS passes them to the
+  /// vehicle (CAN 0x439).
+  static const duesPaid = 2, duesNothing = 0;
+
+  int _chargerPrev = -1;
+  int _chargerZeros = 0;
+  int _chargerSession = 0;
+  int? _duesSent;
+
+  /// Stock `setHyperChargeStatus` / `setChargingStatus`: a new paid-charger
+  /// state asks the profile service, which asks Ola; an allowed session is
+  /// told DUES_PAID. Leaving it clears the status (SNA). Zeros count only
+  /// from the fourth in a row, as on stock, so a blip does not ask again.
+  /// Unproven: whether a charger or the VCU waits for it is not in any
+  /// head-unit code (`hpms.*` in the log says what happened).
+  void _chargerPayment(int status, StockProfile p) {
+    if (status != _chargerPrev) {
+      if (p.paidChargerStates.contains(status)) {
+        _askChargerPayment(status);
+      } else {
+        _chargerSession++;
+        if (_duesSent == duesPaid) _sendDues(duesNothing);
+      }
+    }
+    if (status == 0 && _chargerZeros < 3) {
+      _chargerZeros++;
+    } else {
+      _chargerZeros = 0;
+      _chargerPrev = status;
+    }
+  }
+
+  Future<void> _askChargerPayment(int status) async {
+    final session = ++_chargerSession;
+    logEvent('hpms', 'payment_ask', {'charger': status});
+    Object? answer;
+    try {
+      answer = await _rawInvoke('hyperChargePaymentStatus', null);
+    } catch (_) {}
+    final allowed = chargerPaymentAnswers[answer];
+    final current = session == _chargerSession;
+    logEvent('hpms', 'payment_answer', {
+      'answer': answer == null || allowed != null ? answer : 'other',
+      'paid': allowed == true,
+      'current': current,
+    });
+    if (allowed == true && current) _sendDues(duesPaid);
+  }
+
+  Future<void> _sendDues(int status) async {
+    _duesSent = status;
+    Object? ok;
+    try {
+      ok = await _rawInvoke('sendHyperChargerDueStatus', status);
+    } catch (_) {}
+    logEvent('hpms', 'due_status', {'status': status, 'ok': ok == true});
+  }
 
   void _notificationPopup(Map<Object?, Object?> popup) {
     final id = popup['id'];

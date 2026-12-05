@@ -28,6 +28,7 @@ object StockCallsReader {
         mapOf(
             HpmsCalls.SERVICE to codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.SERVICE}\$Stub"),
             HpmsCalls.CMD to cmds.withIndex().associate { it.value to it.index },
+            HpmsCalls.RESPONSE to codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.RESPONSE}\$Stub"),
         )
     }
 

@@ -39,6 +39,9 @@ class _Harness {
                 projectLoaded++;
               } else if (args is Map && method == 'sendBoolCmd' && args['cmd'] == HhmisCmd.touchStatus) {
                 touches.add(args['value'] as bool);
+              } else if (method == 'hyperChargePaymentStatus' || method == 'sendHyperChargerDueStatus') {
+                // hypercharger_dues_test.dart
+                return null;
               } else {
                 calls.add('$method $args');
               }

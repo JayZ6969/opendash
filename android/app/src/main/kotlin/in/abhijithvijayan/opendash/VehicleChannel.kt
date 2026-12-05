@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import `in`.abhijithvijayan.opendash.hhmis.StockContract
 import `in`.abhijithvijayan.opendash.hhmis.HhmisService
+import `in`.abhijithvijayan.opendash.hsss.ProfileManagerClient
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import java.util.concurrent.Executors
@@ -58,6 +59,9 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
     /// frames. One thread, so they reach HHMIS in the order Dart sent them.
     /// Not the passcode's: that one can wait ~3 s.
     private val replyExecutor = Executors.newSingleThreadExecutor()
+
+    /// The hypercharger's payment pair, on the profile service.
+    private val profile = ProfileManagerClient(context.applicationContext)
 
     private fun offMain(callback: (Result<Boolean>) -> Unit, call: () -> Boolean) {
         try {
@@ -210,6 +214,18 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
     }
 
     override fun reattachCallback(callback: (Result<Boolean>) -> Unit) = offMain(callback) { service.reattachCallback() }
+
+    override fun hyperChargePaymentStatus(callback: (Result<String?>) -> Unit) =
+        profile.paymentStatus { answer, error ->
+            if (error != null) Analytics.log("hpms", "kotlin_payment_failed", mapOf("error" to error))
+            callback(Result.success(answer))
+        }
+
+    override fun sendHyperChargerDueStatus(status: Long, callback: (Result<Boolean>) -> Unit) =
+        profile.sendDueStatus(status.toInt()) { error ->
+            if (error != null) Analytics.log("hpms", "kotlin_due_status_failed", mapOf("status" to status, "error" to error))
+            callback(Result.success(error == null))
+        }
 
     override fun acknowledgePopup(callback: (Result<Boolean>) -> Unit) =
         offMain(callback) { sent("acknowledgePopup", service.command { onPopUpCommandAcknowledged() }) }

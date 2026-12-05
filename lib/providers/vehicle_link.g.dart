@@ -348,4 +348,44 @@ class VehicleLinkApi {
     ;
     return pigeonVar_replyValue! as bool;
   }
+
+  /// The profile service's answer on paying at this charger (it asks Ola),
+  /// or null when there was none.
+  Future<String?> hyperChargePaymentStatus() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.VehicleLinkApi.hyperChargePaymentStatus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as String?;
+  }
+
+  /// The due status the profile service passes to the vehicle: 2 paid or
+  /// 0 nothing to say; never 1, which also stops the charge.
+  Future<bool> sendHyperChargerDueStatus(int status) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.VehicleLinkApi.sendHyperChargerDueStatus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[status]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
 }

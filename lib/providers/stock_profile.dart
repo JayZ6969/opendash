@@ -27,6 +27,12 @@ class StockProfile {
   /// For the log.
   String get name => 'moveOs4';
 
+  /// The `INT_BOOST_HYPER_CHARGE_STATUS` values, as this software sends
+  /// them, at which its dashboard asks the profile service whether the
+  /// session may be paid for: boost and hyper (4.6.14
+  /// `BatteryInfoManager.setHyperChargeStatus`).
+  Set<int> get paidChargerStates => const {1, 2};
+
   /// Rewrites one batch of events from the stock service, in place, into
   /// what 4.6.14 sends.
   void normalise(Map<Object?, Object?> delta) {}
@@ -117,6 +123,11 @@ class MoveOs5Profile extends StockProfile {
 
   @override
   String get name => 'moveOs5';
+
+  /// The ordinary charger too (5.0.2 `ChargingPaymentInfoManager.
+  /// setChargingStatus`, 7.1.30 `BatteryInfoManager`).
+  @override
+  Set<int> get paidChargerStates => const {1, 2, slowChargerOn};
 
   @override
   void normalise(Map<Object?, Object?> delta) {
