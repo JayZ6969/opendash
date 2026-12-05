@@ -83,9 +83,7 @@ void main() {
 
   testWidgets('"Check now" finds the release: notes, a dot on the Updates row, and the bell until it is installed or skipped', (tester) async {
     await pumpApp(tester);
-    await tester.tap(k('status-bell'));
-    await settle(tester);
-    expect(container.read(otaScreenOpenProvider), isFalse, reason: 'nothing to show');
+    expect(k('status-bell'), findsNothing, reason: 'nothing to show: no bell');
     ota().check();
     await settle(tester);
     expect(container.read(bellProvider), isTrue);

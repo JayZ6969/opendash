@@ -103,7 +103,6 @@ void main() {
         'status-wifi',
         'status-hotspot',
         'status-bt',
-        'status-bell',
       ]) {
         expectAtLeast(tester.getSize(k(id)), DashTouch.control, id);
       }

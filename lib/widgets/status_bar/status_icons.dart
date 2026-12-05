@@ -179,35 +179,6 @@ class _BtPainter extends CustomPainter {
   bool shouldRepaint(_BtPainter old) => old.on != on || old.dot != dot || old.color != color;
 }
 
-class GpsIcon extends StatelessWidget {
-  const GpsIcon({super.key, required this.on});
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(22, 22), painter: _GpsPainter(on));
-}
-
-class _GpsPainter extends CustomPainter {
-  _GpsPainter(this.on);
-  final bool on;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final path = Path()
-      ..moveTo(w * 0.5, 0)
-      ..lineTo(w, h)
-      ..lineTo(w * 0.5, h * 0.72)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(path, Paint()..color = _tone(on));
-  }
-
-  @override
-  bool shouldRepaint(_GpsPainter old) => old.on != on;
-}
-
 class BellIcon extends StatelessWidget {
   const BellIcon({super.key, required this.badge});
   final bool badge;

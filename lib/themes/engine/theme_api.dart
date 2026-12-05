@@ -207,6 +207,7 @@ class HostChoices {
     this.badge,
     this.noticeAt,
     this.messageAt,
+    this.settingsKey = false,
   });
 
   final StripEdge statusStrip;
@@ -236,6 +237,11 @@ class HostChoices {
   /// dashboard; null keeps the toast lane above the bottom edge. Elsewhere
   /// (Settings, Apps, the lock screen) core places it.
   final MessagePlace? messageAt;
+
+  /// The theme places core's Settings key on the dash; the status strip
+  /// then leaves its own gear out, as it leaves Apps out for
+  /// [AppsEntry.clusterKey]: one way in, not a small copy beside a big one.
+  final bool settingsKey;
 
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
