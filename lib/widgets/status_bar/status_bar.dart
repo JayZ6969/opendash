@@ -47,7 +47,11 @@ class StatusBar extends ConsumerWidget {
 
   // Apps and Settings sit with the connectivity icons, clear of the clock:
   // the left of the strip is the scooter's own tell-tales, which come and go.
-  static const _systemCell = 72.0;
+  // Every icon of the right group has a cell this wide, tapped or not, so
+  // they are evenly spaced (2026-12-05: mixed 72, 64 and bare icons read as
+  // uneven). Seven fit beside a centred clock: the hotspot, while on, takes
+  // the GPS's place.
+  static const _systemCell = DashTouch.control;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,10 +233,7 @@ class StatusBar extends ConsumerWidget {
                     child: GearIcon(color: DashColors.ash, size: 24),
                   ),
                 ],
-                // No spacers either side of the bars: the cells' own padding
-                // spaces them, and with the hotspot on the strip needs the
-                // room to keep the clock centred at 1280 wide.
-                SignalIcon(bars: bars, none: bars == 0),
+                SizedBox(width: _systemCell, height: height, child: Center(child: SignalIcon(bars: bars, none: bars == 0))),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.
                 // Long-press: Settings → Connectivity.
                 GestureDetector(
@@ -290,8 +291,7 @@ class StatusBar extends ConsumerWidget {
                 // On the scooter only while MoveOS 5's location updates
                 // arrive (4.6.14 sends none): no icon rather than a
                 // constant "no fix".
-                if (!useAidlVehicle || gps) GpsIcon(on: gps),
-                SizedBox(width: useAidlVehicle && !gps ? 3 : 4),
+                if ((!useAidlVehicle || gps) && !hotspot) SizedBox(width: _systemCell, height: height, child: Center(child: GpsIcon(on: gps))),
                 GestureDetector(
                   key: const ValueKey('status-bell'),
                   behavior: HitTestBehavior.opaque,
@@ -334,8 +334,8 @@ class _StripLayout extends MultiChildLayoutDelegate {
   static const gap = 16.0;
 
   /// Between the clock and the right group. Smaller than [gap]: Apps sits
-  /// 24 px inside its cell and the clock's text 8 px inside its own, so they
-  /// are still 36 px apart, and with the hotspot on that is what keeps the
+  /// 20 px inside its cell and the clock's text 8 px inside its own, so they
+  /// are still 32 px apart, and with the hotspot on that is what keeps the
   /// clock in the middle (test/conformance/strip_clock_test.dart).
   static const rightGap = 4.0;
 
