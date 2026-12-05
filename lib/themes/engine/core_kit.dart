@@ -409,7 +409,7 @@ final todayViewProvider = Provider<TodayView>((ref) {
 
 /// The same decisions as core's charging screen (`ChargingScreen`).
 ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
-    {required bool useMiles, required bool useF, required bool use24, required DateTime now}) {
+    {required bool useMiles, required bool useF, required bool use24, required DateTime now, ModeRangeScale? scale}) {
   final cs = v.chargingState;
   final stalled = cs == ChargingState.initializing || cs == ChargingState.notCharging || v.fcChargeIdle;
   final complete = v.chargingComplete;
@@ -420,6 +420,12 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
   }
 
   final l = v.thermalLimits;
+  ModeRange range(String label, DriveMode? mode, int km) => ModeRange(
+        label: label,
+        mode: mode,
+        value: '${scale?.shown(km, useMiles) ?? toDisplayDistance(km, useMiles)}',
+        approx: scale?.approx ?? false,
+      );
   return ChargingView(
     soc: v.socKnown ? v.batterySoc : null,
     status: chargeLabel(v),
@@ -441,9 +447,9 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
     ranges: [
       for (final (mode, km) in [(DriveMode.eco, v.rangeEco), (DriveMode.normal, v.rangeNormal), (DriveMode.sport, v.rangeSport), (DriveMode.hyper, v.rangeHyper)])
         // A mode this scooter does not have comes with no range.
-        if (km > 0 || mode == DriveMode.eco) ModeRange(label: mode.label.toUpperCase(), mode: mode, value: '${toDisplayDistance(km, useMiles)}'),
+        if (km > 0 || mode == DriveMode.eco) range(mode.label.toUpperCase(), mode, km),
       if ((v.customRide.enabled == true || v.customRideActive) && (v.customRide.rangeKm ?? 0) > 0)
-        ModeRange(label: v.customRide.label.toUpperCase(), mode: null, value: '${toDisplayDistance(v.customRide.rangeKm!, useMiles)}'),
+        range(v.customRide.label.toUpperCase(), null, v.customRide.rangeKm!),
     ],
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
   );
@@ -454,8 +460,14 @@ final chargingViewProvider = Provider<ChargingView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final useF = ref.watch(useFahrenheitProvider);
   final use24 = ref.watch(use24HourProvider);
+  final scale = modeRangeScale(
+    ref.watch(rangeReadoutProvider),
+    stockKm: ref.watch(trueRangeProvider.select((t) => t.stockRangeKm)),
+    peeking: ref.watch(rangePeekProvider),
+  );
   // The vehicle clock ticks every minute, so the times move on.
-  return ref.watch(vehicleProvider.select((v) => chargingViewFor(v, e, useMiles: useMiles, useF: useF, use24: use24, now: TrustedClock.wall())));
+  return ref.watch(vehicleProvider
+      .select((v) => chargingViewFor(v, e, useMiles: useMiles, useF: useF, use24: use24, now: TrustedClock.wall(), scale: scale)));
 });
 
 /// As core's charging screen lists them: the last five.

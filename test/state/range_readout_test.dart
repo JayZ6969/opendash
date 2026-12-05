@@ -62,6 +62,44 @@ void main() {
     });
   });
 
+  // True Range learns one km per % for all modes, so the charging screen's
+  // per-mode figures take the same correction as the range above them.
+  group('modeRangeScale', () {
+    RangeReadout r({bool known = true, bool limp = false, bool on = true, TrueRange? tr}) =>
+        rangeReadout(known: known, limp: limp, trueRangeOn: on, trueRange: tr ?? _tr());
+
+    test('the learned range scales each mode by learned over stock', () {
+      final s = modeRangeScale(r(), stockKm: 100, peeking: false)!;
+      expect(s.factor, 0.8);
+      expect(s.approx, isFalse);
+      expect(s.shown(150, false), 120);
+      expect(s.shown(133, false), 106);
+    });
+
+    test('rough: to the nearest 5 and marked', () {
+      final s = modeRangeScale(r(tr: _tr(conf: 40)), stockKm: 100, peeking: false)!;
+      expect(s.approx, isTrue);
+      expect(s.shown(133, false), 105);
+      expect(s.shown(150, false), 120);
+    });
+
+    test('miles: scaled in km, converted, rounded in miles', () {
+      final s = modeRangeScale(r(), stockKm: 100, peeking: false)!;
+      expect(s.shown(150, true), 75);
+      final rough = modeRangeScale(r(tr: _tr(conf: 40)), stockKm: 100, peeking: false)!;
+      expect(rough.shown(133, true), 65);
+    });
+
+    test('the VCU figures stand: off, too young, limp, unknown, no stock figure, peeking', () {
+      expect(modeRangeScale(r(on: false), stockKm: 100, peeking: false), isNull);
+      expect(modeRangeScale(r(tr: _tr(conf: 29)), stockKm: 100, peeking: false), isNull);
+      expect(modeRangeScale(r(limp: true), stockKm: 100, peeking: false), isNull);
+      expect(modeRangeScale(r(known: false), stockKm: 100, peeking: false), isNull);
+      expect(modeRangeScale(r(tr: _tr(stock: 0, learned: 40)), stockKm: 0, peeking: false), isNull);
+      expect(modeRangeScale(r(), stockKm: 100, peeking: true), isNull);
+    });
+  });
+
   group('VehicleData known getters', () {
     test('defaults (the mock) are known once connected', () {
       const v = VehicleData(hhmisConnected: true);

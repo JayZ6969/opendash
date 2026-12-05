@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/battery_health.dart';
+import 'package:opendash/state/battery_health_state.dart';
+import 'package:opendash/state/range_readout.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/providers/battery_diagnostics_provider.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/charge_energy_state.dart';
@@ -114,6 +118,51 @@ void main() {
     await settle(tester);
     expect(container.read(shownThemeProvider).isLight, isTrue);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  group('True Range on the charging screen', () {
+    const learned = TrueRange(stockRangeKm: 100, trueRangeKm: 80, confidencePercent: 80, kmPerPercent: 1, ridesUsed: 8);
+
+    Future<void> pumpLearned(WidgetTester tester) async {
+      await tester.pumpWidget(ProviderScope(overrides: [trueRangeProvider.overrideWithValue(learned)], child: const OpenDashApp()));
+      await tester.pump();
+      container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 500));
+      v().setLocked(false);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 500));
+      v().setCharging(true);
+      await settle(tester);
+    }
+
+    testWidgets('the modes take the learned range\'s correction, and a tap on the range shows the scooter\'s own', (tester) async {
+      await pumpLearned(tester);
+      expect(container.read(rangeReadoutProvider).kind, RangeKind.trueRange);
+      final eco = container.read(vehicleProvider).rangeEco;
+      final ecoText = find.descendant(of: k('range-eco'), matching: find.byType(Text)).at(1);
+      expect((tester.widget(ecoText) as Text).data, '${(eco * 0.8).round()}');
+      expect(find.descendant(of: k('charge-range'), matching: find.text('80'), matchRoot: true), findsOneWidget);
+      expect(k('charge-range-caption'), findsOneWidget);
+
+      final hit = tester.getRect(k('charge-range-peek'));
+      final scale = tester.getRect(find.byWidgetPredicate((w) => w is SizedBox && w.width == 1280 && w.height == 768).first).height / 768;
+      expect(hit.width / scale, greaterThanOrEqualTo(DashTouch.min - 1));
+      expect(hit.height / scale, greaterThanOrEqualTo(DashTouch.min - 1));
+
+      await tester.tap(k('charge-range-peek'));
+      await settle(tester);
+      expect(container.read(rangePeekProvider), isTrue);
+      expect(find.descendant(of: k('charge-range'), matching: find.text('100'), matchRoot: true), findsOneWidget);
+      expect(k('charge-range-by-scooter'), findsOneWidget);
+      expect((tester.widget(ecoText) as Text).data, '$eco', reason: 'the scooter\'s own figures while peeking');
+
+      await tester.pump(RangePeek.showFor);
+      await settle(tester);
+      expect(container.read(rangePeekProvider), isFalse);
+      expect((tester.widget(ecoText) as Text).data, '${(eco * 0.8).round()}');
+      expect(k('charge-range-caption'), findsOneWidget);
+    });
   });
 
   testWidgets('the boot opens from the charging screen', (tester) async {

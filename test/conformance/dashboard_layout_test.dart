@@ -337,6 +337,7 @@ const chargingRegions = [
 
 const chargingTaps = {
   'charge-limit-edit': (DashTouch.min, DashTouch.min),
+  'charge-range-peek': (DashTouch.min, DashTouch.min),
   'charge-history-toggle': (DashTouch.min, DashTouch.control),
 };
 
