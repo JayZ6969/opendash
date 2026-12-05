@@ -78,7 +78,7 @@ class IslandLayout {
   IslandLayout(this.model) {
     final att = model['att'] as Map?;
     if (model['tucked'] == true) {
-      size = const Size(144, 56);
+      size = const Size(144, 80);
       hits.add((Offset.zero & size, 'untuck'));
       return;
     }

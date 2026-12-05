@@ -74,8 +74,10 @@ interface IslandHost {
 /// one, and the row sits over the island instead when it snaps to the
 /// bottom.
 ///
-/// Main thread only. The panel is 1280x768, so design pixels are physical
-/// pixels: nothing here is in dp.
+/// Main thread only. Everything here is in design pixels on the 1280x768
+/// canvas, drawn through a canvas scaled by [IslandScale] and turned into
+/// the panel's pixels only where Android is told a size or a place (the
+/// window, the row hung under it, touches, [IslandHost.placed]): never dp.
 @SuppressLint("ViewConstructor")
 class IslandWindow(
     context: Context,
@@ -157,7 +159,8 @@ class IslandWindow(
         private set
     private var seq = -1
     private var reportedSeq = -1
-    private val screen = Point().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it) }
+    private val screen = Point()
+    private var scale = readScreen()
     private val params = WindowManager.LayoutParams(
         0, 0,
         type,
@@ -209,14 +212,27 @@ class IslandWindow(
     private var dragging = false
     private var travelled = 0f
     private var settle: ValueAnimator? = null
-    // Android's 8 dp at the head unit's own density (236), in pixels like
+    // Android's 8 dp at Gen 1's own density (236), in design pixels like
     // the rest of the island: scaledTouchSlop follows whatever density
     // the scooter or another app set (one boot came up at 480).
-    private val slop = 12
+    private val slop = 12f
 
     init {
         setWillNotDraw(false)
         clipChildren = false
+    }
+
+    /// `currentWindowMetrics` is Android 11; Gen 1 is Android 10.
+    private fun readScreen(): IslandScale {
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(screen)
+        return IslandScale.of(screen.x, screen.y)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        scale = readScreen()
+        if (isAttachedToWindow && !dragging) relayout(max(w, destW), max(h, destH))
+        invalidate()
     }
 
     private fun noise(): Bitmap {
@@ -317,7 +333,7 @@ class IslandWindow(
 
     private fun rowShown() = !elsewhere && attachment?.let { it.visibility == VISIBLE } == true
 
-    private fun attachmentWidth() = max(if (ghost()) 0f else destW, attachmentMin).toInt()
+    private fun attachmentWidth() = scale.px(max(if (ghost()) 0f else destW, attachmentMin))
 
     /// Sizes and place again after something other than the model changed.
     private fun refit() {
@@ -442,18 +458,16 @@ class IslandWindow(
     /// The window around an island [width] x [height] and anything under it.
     private fun place(width: Float, height: Float) {
         val (aw, ah) = attachmentSize()
-        val objectW = max(width, aw.toFloat())
-        val objectH = if (ah == 0) height else height + (if (height > 0f) GAP else 0f) + ah
-        val ww = max(1, (objectW + 2 * M).toInt())
-        val wh = max(1, (objectH + 2 * M).toInt())
+        val (ww, wh) = scale.window(width, height, aw, ah, M, GAP)
         params.width = ww
         params.height = wh
+        val inset = scale.px(EDGE - M)
         params.x = when (snap[1]) {
-            'l' -> EDGE - M.toInt()
-            'r' -> screen.x - EDGE - ww + M.toInt()
+            'l' -> inset
+            'r' -> screen.x - ww - inset
             else -> (screen.x - ww) / 2
         }
-        params.y = if (snap[0] == 'b') screen.y - EDGE - wh + M.toInt() else EDGE - M.toInt()
+        params.y = if (snap[0] == 'b') screen.y - wh - inset else inset
         report()
     }
 
@@ -475,11 +489,12 @@ class IslandWindow(
             host.placed(null, false)
             return
         }
-        val vw = destW.toInt()
-        val vh = destH.toInt()
+        val vw = scale.px(destW)
+        val vh = scale.px(destH)
+        val edge = scale.px(EDGE.toFloat())
         val x = when (snap[1]) {
-            'l' -> EDGE
-            'r' -> screen.x - EDGE - vw
+            'l' -> edge
+            'r' -> screen.x - edge - vw
             else -> (screen.x - vw) / 2
         }
         // The window is laid out below the status bar, not from the top
@@ -491,7 +506,7 @@ class IslandWindow(
         } else {
             0
         }
-        val y = (if (snap[0] == 'b') screen.y - EDGE - vh else EDGE) + shift
+        val y = (if (snap[0] == 'b') screen.y - edge - vh else edge) + shift
         host.placed(Rect(x, y, x + vw, y + vh), holding(model))
     }
 
@@ -508,13 +523,14 @@ class IslandWindow(
         val a = attachment ?: return
         val aw = a.measuredWidth.toFloat()
         val ah = a.measuredHeight.toFloat()
+        val m = scale.pxf(M)
         a.translationX = when (snap[1]) {
-            'l' -> M
-            'r' -> width - M - aw
+            'l' -> m
+            'r' -> width - m - aw
             else -> (width - aw) / 2f
         }
-        val gap = if (h > 0f) GAP else 0f
-        a.translationY = if (snap[0] == 'b') height - M - h - gap - ah else M + h + gap
+        val above = scale.pxf(h + if (h > 0f) GAP else 0f)
+        a.translationY = if (snap[0] == 'b') height - m - above - ah else m + above
     }
 
     private fun relayout(width: Float, height: Float) {
@@ -537,7 +553,12 @@ class IslandWindow(
     private fun alpha(color: Int, a: Float): Int = Color.argb((Color.alpha(color) * a).toInt(), Color.red(color), Color.green(color), Color.blue(color))
 
     override fun onDraw(canvas: Canvas) {
-        if (!ghost() && h > 0f) drawIsland(canvas)
+        if (!ghost() && h > 0f) {
+            canvas.save()
+            canvas.scale(scale.f, scale.f)
+            drawIsland(canvas, scale.design(width.toFloat()), scale.design(height.toFloat()))
+            canvas.restore()
+        }
         if (seq != reportedSeq) {
             reportedSeq = seq
             val drawn = seq
@@ -546,7 +567,8 @@ class IslandWindow(
         }
     }
 
-    private fun drawIsland(canvas: Canvas) {
+    /// [width] x [height]: the window, in design pixels.
+    private fun drawIsland(canvas: Canvas, width: Float, height: Float) {
         val started = System.nanoTime()
         val light = bool("light")
         val bone = int("bone")
@@ -556,17 +578,17 @@ class IslandWindow(
         if (bool("tucked")) {
             val hitLeft = when (snap[1]) {
                 'l' -> 0
-                'r' -> width - IslandTab.HIT_WIDTH
-                else -> (width - IslandTab.HIT_WIDTH) / 2
+                'r' -> width.toInt() - IslandTab.HIT_WIDTH
+                else -> (width.toInt() - IslandTab.HIT_WIDTH) / 2
             }
             val bottom = snap[0] == 'b'
-            val hitTop = if (bottom) height - IslandTab.HIT_HEIGHT else 0
+            val hitTop = if (bottom) height.toInt() - IslandTab.HIT_HEIGHT else 0
             val left = when (snap[1]) {
                 'l' -> hitLeft
                 'r' -> hitLeft + IslandTab.HIT_WIDTH - IslandTab.WIDTH
                 else -> hitLeft + (IslandTab.HIT_WIDTH - IslandTab.WIDTH) / 2
             }
-            val top = if (bottom) height - IslandTab.HEIGHT else hitTop
+            val top = if (bottom) height.toInt() - IslandTab.HEIGHT else hitTop
             val tab = if (light) lightTab else darkTab
             tab.setBounds(left, top, left + IslandTab.WIDTH, top + IslandTab.HEIGHT)
             tab.draw(canvas)
@@ -1105,7 +1127,7 @@ class IslandWindow(
 
     private fun pickUp(): Boolean {
         val movable = !bool("moving") && !bool("tucked") && !stale
-        if (!dragging && movable && travelled > 2 * slop) {
+        if (!dragging && movable && travelled > scale.pxf(2 * slop)) {
             dragging = true
             settle?.cancel()
             host.carried(true)
@@ -1130,12 +1152,12 @@ class IslandWindow(
                 snap = (if (cy > screen.y / 2) "b" else "t") + (if (cx < screen.x / 3) "l" else if (cx > screen.x * 2 / 3) "r" else "c")
                 host.snapped(model, snap)
                 glideToSnap()
-            } else if (travelled <= (if (bool("moving")) 3 else 2) * slop) {
+            } else if (travelled <= scale.pxf((if (bool("moving")) 3 else 2) * slop)) {
                 // A finger that travelled is never a tap: on the scooter,
                 // drags that did not start opened the panel and the boot.
                 // On the move the hand shakes, so a little more is a tap.
-                val x = e.x
-                val y = e.y
+                val x = scale.design(e.x)
+                val y = scale.design(e.y)
                 // Buttons are added after the row they sit in.
                 if (!ghost()) hits.lastOrNull { it.first.contains(x, y) }?.let { host.tap(it.second) }
             }
