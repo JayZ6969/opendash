@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/app_catalog.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
+import '../../services/app_icon_cache.dart';
 import '../../services/build_info.dart';
 import '../../services/diagnostics_methods.dart';
 import '../../services/platform_service.dart';
@@ -75,6 +76,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   String? _scrolledTo;
 
   bool get _overApp => widget.surface == AppSurface.overlay;
+  late final AppIconCache _icons = ref.read(appIconCacheProvider);
 
   AppsGroup _startGroup() {
     if (ref.read(appsFocusProvider) != null) return AppsGroup.store;
@@ -82,9 +84,23 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     return AppsGroup.all;
   }
 
+  late final int _shownMicros = AnalyticsLogger.instance.monoMicros;
+
   @override
   void initState() {
     super.initState();
+    // Over the dash, timed from the swipe or tap that asked for it to the
+    // sheet's first frame (the overlay's is timed in Kotlin, from its window).
+    final asked = ref.read(appLauncherOpenProvider.notifier).openedMicros;
+    if (!_overApp && asked != null) {
+      ref.read(appLauncherOpenProvider.notifier).openedMicros = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        logEvent('apps', 'sheet_open', {'ms': (AnalyticsLogger.instance.monoMicros - asked) ~/ 1000, 'surface': 'dash'});
+      });
+    }
+    // Read now: the provider is not to be read from dispose.
+    _shownMicros;
+    _icons;
     _searchFocus.addListener(() => ref.read(appsSearchFocusProvider.notifier).set(_searchFocus.hasFocus));
     Future.microtask(() {
       if (!mounted) return;
@@ -97,6 +113,11 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   @override
   void dispose() {
+    logEvent('apps', 'sheet_close', {
+      'ms_open': (AnalyticsLogger.instance.monoMicros - _shownMicros) ~/ 1000,
+      'icons': _icons.count,
+      'surface': widget.surface.name,
+    });
     _search.dispose();
     _searchFocus.dispose();
     _pages.dispose();

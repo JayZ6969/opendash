@@ -14,6 +14,7 @@ import 'package:opendash/widgets/overlays/alert_overlay.dart';
 import 'package:opendash/screens/safety/safety_overlay.dart';
 import 'package:opendash/state/dash_snapshot.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/recovery_service.dart';
@@ -393,6 +394,31 @@ void main() {
     expect(sheet, greaterThanOrEqualTo(0));
     expect(at((w) => w is SafetyOverlay), greaterThan(sheet));
     expect(at((w) => w is AlertOverlay), greaterThan(sheet));
+  });
+
+  testWidgets('opening over the dash logs its open time', (tester) async {
+    await openApps(tester);
+    container.read(appLauncherOpenProvider.notifier).close();
+    await settle(tester);
+    AnalyticsLogger.instance.resetForTest();
+    container.read(appLauncherOpenProvider.notifier).open();
+    await tester.pump();
+    final e = [for (final e in AnalyticsLogger.instance.recent('apps', 'sheet_open')) e['data']! as Map].single;
+    expect(e['surface'], 'dash');
+    expect(e['ms'], isA<int>());
+  });
+
+  testWidgets('closed: no timers, no tickers, no icon loads', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-sheet-close'));
+    await settle(tester);
+    final icons = platform.iconCalls.length;
+    final closes = [for (final e in AnalyticsLogger.instance.recent('apps', 'sheet_close')) e['data']! as Map];
+    expect(closes.last['surface'], 'dash');
+    await tester.pump(const Duration(seconds: 10));
+    expect(platform.iconCalls.length, icons);
+    expect(k('apps-sheet'), findsNothing);
+    expect(container.read(dashSnapshotProvider), isNull);
   });
 
   test('the old Apps page is gone', () => expect(File('lib/screens/apps/app_launcher_screen.dart').existsSync(), isFalse));

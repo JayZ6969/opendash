@@ -363,6 +363,11 @@ void _start() {
   FrameStats(
     moving: () => container.read(vehicleProvider).speed > 0,
     lockout: () => container.read(ridingLockoutProvider),
+    surface: () => container.read(appSurfaceProvider) == AppSurface.overlay
+        ? 'overlay'
+        : container.read(appLauncherOpenProvider)
+            ? 'apps_sheet'
+            : 'dash',
   ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);

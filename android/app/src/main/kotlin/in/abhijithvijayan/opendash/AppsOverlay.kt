@@ -192,7 +192,7 @@ object AppsOverlay {
             host.findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)?.attachToFlutterEngine(engine)
             if (host.stopped || host.covered) engine.lifecycleChannel.appIsPaused() else engine.lifecycleChannel.appIsResumed()
         }
-        Analytics.log("apps", "sheet_close", buildMap {
+        Analytics.log("apps", "overlay_close", buildMap {
             put("why", why)
             if (shownMs != null) put("before_first_frame_ms", shownMs)
         })
