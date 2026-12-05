@@ -116,6 +116,9 @@ abstract final class HhmisCmd {
 
   /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS.
   static const chimeNegative = 1;
+
+  /// INT_PLAY_CHIME 2 = OLA_NOTIFICATION_SUCCESS.
+  static const chimeSuccess = 2;
   static const hazardOn = 1;
   static const esclStatusLocked = 3;
   static const esclStatusLockFailed = 4;
@@ -123,6 +126,8 @@ abstract final class HhmisCmd {
   static const vehicleStateLock = 0;
   static const vehicleStatePasscode = 2;
   static const vehicleStatePark = 3;
+  static const vehicleStateMotorOn = 4;
+  static const vehicleStateParkAssist = 7;
   static const touchStatus = 'BOOL_TOUCH_STATUS';
 
   /// BOOL_TRIGGER_SMART_LIGHT_ACTION, true at night. HHMIS persists
@@ -1777,6 +1782,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       logEvent('call', 'volume', {'level': callVolume});
       onCallVolume?.call(callVolume);
     }
+    final appNotification = delta['STR_APP_NOTIFICATION_MESSAGE'];
+    if (appNotification is String) _appNotification(appNotification);
     final absLamp = delta['BOOL_ABS_STATUS'];
     if (absLamp is bool && absLamp != _lastAbsLamp) {
       _lastAbsLamp = absLamp;
@@ -1937,6 +1944,41 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (toastText != null) toast(toastText, ToastType.warning);
     hint?.call();
   }
+
+  /// MoveOS 5 phone-app notifications, as stock
+  /// `NotificationInfoManager.handleAppNotification` shows them: only in
+  /// PARK, MOTOR_ON and PARK_ASSIST (riding too), 5 s, with the success
+  /// chime. Who sent what is never logged.
+  void _appNotification(String raw) {
+    Map<String, Object?>? m;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, Object?>) m = decoded;
+    } on FormatException {
+      m = null;
+    }
+    final app = m?['applicationId'], sender = m?['senderName'], text = m?['senderMessage'];
+    final shown = m != null &&
+        const {HhmisCmd.vehicleStatePark, HhmisCmd.vehicleStateMotorOn, HhmisCmd.vehicleStateParkAssist}
+            .contains(_lastRaw['INT_VEHICLE_STATE']) &&
+        (sender is String && sender.isNotEmpty || text is String && text.isNotEmpty);
+    logEvent('hhmis', 'app_notification', {'app': app is int ? app : null, 'type': m?['messageType'], 'shown': shown});
+    if (!shown) return;
+    final from = [
+      if (app is int && app > 0 && app < _notificationApps.length) _notificationApps[app],
+      if (sender is String && sender.isNotEmpty) sender,
+    ].join(' · ');
+    final body = text is String ? text : '';
+    final message = from.isEmpty ? body : (body.isEmpty ? from : '$from: $body');
+    ref.read(toastProvider.notifier).show(message, duration: const Duration(seconds: 5), logAs: 'app notification');
+    _send('sendIntCmd', {'cmd': HhmisCmd.playChime, 'value': HhmisCmd.chimeSuccess});
+  }
+
+  /// Stock `AppNotificationType`, by `applicationId`.
+  static const _notificationApps = [
+    '', 'WhatsApp', 'Facebook', 'Instagram', 'Telegram', 'Gmail', 'Snapchat', 'Twitter', 'Google Calendar',
+    'LinkedIn', 'Google Chat', 'Slack', 'WeChat',
+  ];
 
   int? _lastCruiseStatus;
   bool? _lastAbsLamp;

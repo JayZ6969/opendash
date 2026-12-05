@@ -1209,6 +1209,48 @@ void main() {
       });
     });
 
+    // MoveOS 5 `NotificationInfoManager.onNotificationMessageReceived`:
+    // PARK, MOTOR_ON and PARK_ASSIST only, 5 s, chime 2.
+    group('phone-app notifications', () {
+      const message = '{"applicationId":1,"messageType":0,"senderName":"Asha","senderMessage":"On my way"}';
+
+      test('shown for 5 s with the success chime, the text never logged', () => fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+        h.calls.clear();
+        h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': message});
+        async.flushMicrotasks();
+        final t = h.container.read(toastProvider)!;
+        expect(t.message, 'WhatsApp · Asha: On my way');
+        expect(t.duration, const Duration(seconds: 5));
+        expect(h.calls, contains('sendIntCmd {cmd: ${HhmisCmd.playChime}, value: ${HhmisCmd.chimeSuccess}}'));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'app_notification').single['data'], {'app': 1, 'type': 0, 'shown': true});
+        final logged = [for (final cat in ['ui', 'hhmis', 'survey']) ...AnalyticsLogger.instance.recent(cat)].map((e) => '${e['data']}').join();
+        expect(logged, isNot(contains('Asha')));
+        expect(logged, isNot(contains('On my way')));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'unknown_key_seen'), isEmpty);
+        h.dispose();
+      }));
+
+      test('not while locked, charging or reversing, and nothing from a message it cannot read', () => fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness(software: 'gen1-moveos5-5.0.2');
+        for (final state in [0, 5, 6]) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': state});
+          h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': message});
+        }
+        h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
+        h.notifier.onEvent({'STR_APP_NOTIFICATION_MESSAGE': 'not json'});
+        async.flushMicrotasks();
+        expect(h.container.read(toastProvider), isNull);
+        expect(h.calls.where((c) => c.contains(HhmisCmd.playChime)), isEmpty);
+        expect(AnalyticsLogger.instance.recent('hhmis', 'app_notification').map((e) => (e['data']! as Map)['shown']),
+            [false, false, false, false]);
+        h.dispose();
+      }));
+    });
+
     // Whether 7.1.30's ABS lamp means a fault or ABS at work is not settled:
     // a Gen 3 log should say.
     test('the ABS lamp is logged when it changes', () {
