@@ -783,6 +783,7 @@ VehicleData _applyOne(
     // Acted on in AidlVehicleNotifier.onEvent, not folded into state.
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
+    case 'INT_CALL_VOLUME':
     case 'INT_VEHICLE_COMMAND':
     case 'INT_PROFILE_REMAINING_ATTEMPTS':
     case 'BOOL_PROFILE_PASSCODE_CHANGED_ACK':

@@ -16,6 +16,7 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -353,6 +354,29 @@ void main() {
         h.dispose();
       });
     });
+
+    // HHMIS sends INT_CALL_VOLUME as the handlebar moves the call stream in
+    // an answered call; stock shows its call-volume popup for 3 s.
+    test('the handlebar call volume shows in the call bar for 3 s, in an answered call only', () => fakeAsync((async) {
+      final h = _Harness();
+      final seen = <int?>[];
+      h.container.listen(callVolumeFlashProvider, (_, l) => seen.add(l), fireImmediately: true);
+      h.notifier.onEvent({'INT_CALL_VOLUME': 3});
+      expect(seen, [null], reason: 'no call up');
+      h.notifier.onEvent(_call(HfpCall.incoming));
+      h.notifier.onEvent(_call(HfpCall.active));
+      h.notifier.onEvent({'INT_CALL_VOLUME': 4});
+      expect(seen.last, 4);
+      async.elapse(const Duration(seconds: 2));
+      h.notifier.onEvent({'INT_CALL_VOLUME': 5});
+      expect(seen.last, 5);
+      async.elapse(const Duration(milliseconds: 2900));
+      expect(seen.last, 5, reason: 'each press restarts the 3 s');
+      async.elapse(const Duration(milliseconds: 200));
+      expect(seen.last, isNull);
+      expect(_logged('call', 'volume').map((d) => d['level']), [4, 5]);
+      h.dispose();
+    }));
 
     test('BOOL_BT_CALL_HANDLE_REQUEST: the switch cube answers, declines and hangs up', () {
       fakeAsync((async) {

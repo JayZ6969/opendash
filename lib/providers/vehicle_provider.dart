@@ -1772,6 +1772,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (vehicleCommand is int) _vehicleCommand(vehicleCommand);
     final cruise = delta['INT_VEHICLE_CRUISE_MODE_STATUS'];
     if (cruise is int) _cruiseStatus(cruise);
+    final callVolume = delta['INT_CALL_VOLUME'];
+    if (callVolume is int && _callPhase == CallPhase.active) {
+      logEvent('call', 'volume', {'level': callVolume});
+      onCallVolume?.call(callVolume);
+    }
     final absLamp = delta['BOOL_ABS_STATUS'];
     if (absLamp is bool && absLamp != _lastAbsLamp) {
       _lastAbsLamp = absLamp;

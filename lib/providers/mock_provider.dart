@@ -1356,6 +1356,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// (the handlebar buttons, the phone). Set by the volume popup.
   void Function()? onExternalVolume;
 
+  /// The call stream's level in an answered call, moved on the handlebar
+  /// (`INT_CALL_VOLUME`). Set by the call bar's volume readout.
+  void Function(int level)? onCallVolume;
+
   void announceVolume() => _toast('Volume: ${state.volume}%', ToastType.info);
 
   void toggleMusicOnSpeaker() {
