@@ -174,6 +174,12 @@ class MockPlatformService implements PlatformService {
   @override
   Future<String> scooterMode() async => scooterModeValue;
 
+  ({String? path, String? text, bool denied, bool missing}) techPackConfig =
+      (path: null, text: null, denied: false, missing: true);
+
+  @override
+  Future<({String? path, String? text, bool denied, bool missing})> readTechPackConfig() async => techPackConfig;
+
   @override
   Future<bool> openNotificationAccessSettings() async {
     systemPages.add('notification_access');

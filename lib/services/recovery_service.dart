@@ -156,6 +156,26 @@ class RecoveryService {
     return _run(const ['reboot'], name: 'reboot_scooter');
   }
 
+  /// Read-only: `tech_pack_config.json` when this app may not read it
+  /// itself. Only the two paths the stock dashboard reads; null when the
+  /// diagnostics service did not answer.
+  static const techPackPaths = {'/data/ola/config/tech_pack_config.json', '/vendor/etc/config/tech_pack_config.json'};
+
+  Future<String?> readTechPackConfig(String path) async {
+    if (!techPackPaths.contains(path) || executeAbsent) return null;
+    RecoveryClient? client;
+    try {
+      client = _clientFactory(host, port);
+      final r = await _execute(client, 'cat $path', const Duration(seconds: 10));
+      return r.ok && r.message.trim().startsWith('{') ? r.message : null;
+    } catch (e) {
+      logEvent('tech_pack', 'diagnostics_error', {'error': e.runtimeType.toString()});
+      return null;
+    } finally {
+      await client?.shutdown();
+    }
+  }
+
   /// Read-only: every process's memory, for Diagnostics → Memory. It
   /// walks every process, so a few seconds; only on the rider's tap.
   static const meminfoCommand = 'dumpsys meminfo';

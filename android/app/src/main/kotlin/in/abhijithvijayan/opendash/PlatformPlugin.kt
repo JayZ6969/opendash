@@ -140,6 +140,10 @@ class PlatformPlugin private constructor(
                 activity.runOnUiThread { result.success(png) }
             }.start()
             "scooterMode" -> result.success(systemProp(SCOOTER_MODE))
+            "readTechPackConfig" -> Thread {
+                val answer = TechPackFile.readDevice()
+                activity.runOnUiThread { result.success(answer) }
+            }.start()
             "openWifiPanel" ->
                 if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))

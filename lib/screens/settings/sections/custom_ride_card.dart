@@ -5,6 +5,7 @@ import '../../../providers/mock_provider.dart';
 import '../../../providers/stock_profile.dart';
 import '../../../services/analytics_logger.dart';
 import '../../../state/format_settings.dart';
+import '../../../state/scooter_capabilities.dart';
 import '../../../state/toast_state.dart';
 import '../../../models/vehicle_data.dart';
 import '../../../theme/colors.dart';
@@ -71,7 +72,8 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
     // The limits follow the scooter's model, which arrives after the mode.
     ref.watch(vehicleProvider.select((v) => v.vehicleType));
     final useMiles = ref.watch(useMilesProvider);
-    if (!c.known) return const SizedBox.shrink();
+    // 5.0.x hides the custom mode when the tech pack has DIY_MODE off.
+    if (!c.known || !ref.watch(scooterCapabilitiesProvider.select((s) => s.diyMode))) return const SizedBox.shrink();
     final n = ref.read(vehicleProvider.notifier);
     final limits = n.customRideLimits;
     String speed(int kmh) => '${toDisplayDistance(kmh, useMiles)} ${speedUnit(useMiles)}';

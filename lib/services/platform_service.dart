@@ -123,6 +123,11 @@ abstract class PlatformService {
   /// once something switched it; empty when unreadable. Read only.
   Future<String> scooterMode();
 
+  /// `tech_pack_config.json` where the stock dashboard finds it: the path
+  /// used, its text when this app may read it, `denied` when it exists and
+  /// may not, `missing` when neither path exists.
+  Future<({String? path, String? text, bool denied, bool missing})> readTechPackConfig();
+
   /// Android's Wi-Fi panel (Android 10+): the network list and its password
   /// prompt, without the rest of Android Settings.
   Future<bool> openWifiPanel();

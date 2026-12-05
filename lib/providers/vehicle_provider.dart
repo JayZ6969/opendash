@@ -1828,6 +1828,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _lastAbsLamp = absLamp;
       logEvent('hhmis', 'abs_lamp', {'on': absLamp});
     }
+    _techPackRegen();
     final tyre = delta['INT_TYRE_PRESSURE_STATUS'];
     if (tyre == 0 || tyre == 1) _tyreStatus(tyre as int);
     _tyreNotices();
@@ -2024,6 +2025,26 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   int? _lastCruiseStatus;
   bool? _lastAbsLamp;
+
+  bool _techPackRegenReset = false;
+
+  /// 4.6.14 and 7.1.30 (`TechPackInfoManager.setTechPackRegenFeature` /
+  /// `setUnlockRegen`): when the scooter withdraws the regen levels
+  /// (INT_TECH_PACH_REGEN not 1) with one set, back to Default, once per
+  /// lapse and unlock. Stock also does it at each unlock before the signal
+  /// has come; here only once the scooter has said, and only proven
+  /// stopped.
+  void _techPackRegen() {
+    final v = state;
+    if (v.featureAvailable['regen'] != false || v.locked) {
+      _techPackRegenReset = false;
+      return;
+    }
+    if (!profile.obeysTechPackRegen || _techPackRegenReset || v.regenMode == RegenMode.standard || !v.provenStopped) return;
+    _techPackRegenReset = true;
+    logEvent('tech_pack', 'regen_reset', {'from': v.regenMode.name});
+    _int(HhmisCmd.regenSettingsUpdate, RegenMode.standard.index);
+  }
 
   int? _lastTyreStatus;
   bool _tyreToldThisRide = false;

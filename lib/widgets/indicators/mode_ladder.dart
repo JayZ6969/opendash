@@ -66,6 +66,9 @@ class ModeLadder extends ConsumerWidget {
         ),
       ),
     );
+    // 5.0.x hides the custom mode with DIY_MODE off in the tech pack; the
+    // mode the scooter is in still shows.
+    final diy = ref.watch(scooterCapabilitiesProvider.select((c) => c.diyMode));
     // Each row in its own mode's colour, not the live accent: cruise turns
     // the dial green, and Normal lit in green would read as Eco.
     final theme = ref.watch(uiThemeProvider);
@@ -76,7 +79,7 @@ class ModeLadder extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (customLabel != null)
+        if (customLabel != null && (diy || customActive))
           _row(
             ref,
             key: 'custom',

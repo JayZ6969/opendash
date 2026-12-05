@@ -5,6 +5,7 @@ import '../providers/mock_provider.dart';
 import '../providers/stock_profile.dart';
 import '../providers/vehicle_provider.dart';
 import 'diagnostics_absent.dart';
+import 'tech_pack.dart';
 import 'riding_settings.dart';
 
 /// What the scooter in front of the app has: the one place a screen or a
@@ -20,7 +21,13 @@ import 'riding_settings.dart';
 /// first moments of a start and never in the mock, and the scooter sends
 /// each availability flag only when it changes.
 class ScooterCapabilities {
-  const ScooterCapabilities({this.software, this.available = const {}, this.vehicleType, this.diagnosticsAbsent = const {}});
+  const ScooterCapabilities({
+    this.software,
+    this.available = const {},
+    this.vehicleType,
+    this.diagnosticsAbsent = const {},
+    this.techPack = TechPack.unread,
+  });
 
   final StockIdentity? software;
 
@@ -30,6 +37,15 @@ class ScooterCapabilities {
 
   /// `diagnostics_server` methods this software answered UNIMPLEMENTED.
   final Set<String> diagnosticsAbsent;
+
+  /// `tech_pack_config.json` as this software's dashboard acts on it
+  /// (`techPackProvider`); unread allows everything.
+  final TechPack techPack;
+
+  /// 5.0.x hides the custom ride mode when the tech pack has DIY_MODE off
+  /// (`SettingsInfoManager.sendCustomRideBasedOnProfile`, after the data
+  /// has gone to the vehicle service, which it still does).
+  bool get diyMode => techPack.allows('DIY_MODE');
 
   /// Whether the scooter's `diagnostics_server` has [method]
   /// ([DiagMethod]); unknown counts as yes, as for [sends].
@@ -131,5 +147,6 @@ final scooterCapabilitiesProvider = Provider<ScooterCapabilities>((ref) {
     available: available,
     vehicleType: type,
     diagnosticsAbsent: ref.watch(diagnosticsAbsentProvider),
+    techPack: ref.watch(techPackProvider),
   );
 });

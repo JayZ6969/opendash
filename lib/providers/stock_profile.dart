@@ -56,6 +56,19 @@ class StockProfile {
   /// estimate handed back for the profile (`setTPMSToggleState` /
   /// `setTPMSValue`).
   String? get customRideNameCommand => null;
+
+  /// The list this software's dashboard reads from `tech_pack_config.json`
+  /// (`TechPackConfigManager`): 4.6.14 and 7.1.30 read `featureList` and
+  /// only draw badges from it; 5.0.x reads `featureListV2` and hides the
+  /// custom ride mode when DIY_MODE is disabled.
+  static const techPackListV1 = 'featureList';
+  static const techPackListV2 = 'featureListV2';
+  String get techPackFeatureList => techPackListV1;
+
+  /// Whether this software's dashboard puts regen back to Default when the
+  /// scooter withdraws the levels (INT_TECH_PACH_REGEN not 1): 4.6.14 and
+  /// 7.1.30 do; 5.0.x holds them available whatever it says.
+  bool get obeysTechPackRegen => true;
   String? get tpmsToggleCommand => null;
   String? get tpmsValueCommand => null;
 
@@ -224,6 +237,7 @@ class MoveOs5Profile extends StockProfile {
     }
   }
 
+  @override
   bool get obeysTechPackRegen => false;
 
   /// `handleAccidentScreen` only; 4.6.14 also shows a 3 s line for 152.
@@ -259,6 +273,9 @@ class MoveOs5Profile extends StockProfile {
 
   @override
   String? get customRideNameCommand => 'CUSTOM_RIDE_MODE_NAME';
+
+  @override
+  String get techPackFeatureList => StockProfile.techPackListV2;
 
   @override
   String? get tpmsToggleCommand => 'TPMS_TOGGLE';
@@ -342,4 +359,8 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   String? get smartParkCommand => 'SMART_PARK_TOGGLE';
+
+  // 7.1.30's tech-pack classes are 4.6.14's.
+  @override
+  String get techPackFeatureList => StockProfile.techPackListV1;
 }
