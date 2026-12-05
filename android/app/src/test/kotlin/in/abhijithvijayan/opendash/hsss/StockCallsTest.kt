@@ -33,7 +33,7 @@ class StockCallsTest {
             "setScanMode" to 0x1c, "setAllBtProfilesPriority" to 0x1f, "getBondedDevices" to 0x25, "isBTProfileNull" to 0x33,
             "getConnectionState" to 0x35, "getScanMode" to 0x37, "enablePhoneCalls" to 0x38,
             "setAudioRouteAllowed" to 0x2d, "connectAudio" to 0x2e, "disconnectAudio" to 0x2f, "getAudioState" to 0x30,
-            "syncPhonebookAgain" to 0x3a,
+            "syncPhonebookAgain" to 0x3a, "setDiscoverableName" to 0x2a,
         )
         assertEquals(data.keys, HsssCalls.ALLOWED)
         assertEquals(data, HsssCalls.ALLOWED.associateWith { HsssCalls.dataCall(builtin, it) })

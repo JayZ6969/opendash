@@ -680,6 +680,17 @@ void main() {
     });
   });
 
+  test('the adapter is named "<scooter name>_Music" on bind and on a rename, once', () async {
+    await start();
+    expect(log('bt', 'adapter_name'), [{'ok': true}], reason: 'the mock scooter is S1Pro-2408; the adapter says bluebird');
+    bridge.emit(adapter());
+    await pumpEventQueue();
+    expect(bridge.writes.where((w) => w.method == HsssBluetooth.setDiscoverableName), isEmpty, reason: 'asked once');
+    v().state = v().state.copyWith(scooterBtName: 'bluebird');
+    await pumpEventQueue();
+    expect(bridge.writes, [Tx(HsssBluetooth.setDiscoverableName, HsssBluetooth.setDiscoverableNameRequest('bluebird_Music').data)]);
+  });
+
   group('call audio routing (stock checkIsCallAllowed)', () {
     List<String> audioCalls() => [
           for (final t in bridge.hsss)

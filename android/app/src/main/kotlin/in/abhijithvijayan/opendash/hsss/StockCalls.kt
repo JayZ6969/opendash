@@ -59,6 +59,7 @@ object HsssCalls {
         "registerAllBtProfiles", "setScanMode", "setAllBtProfilesPriority", "getBondedDevices", "isBTProfileNull",
         "getConnectionState", "getScanMode", "enablePhoneCalls",
         "setAudioRouteAllowed", "connectAudio", "disconnectAudio", "getAudioState", "syncPhonebookAgain",
+        "setDiscoverableName",
     )
 
     /// `IPairingStatusUpdate` methods as the events Dart hears.
@@ -97,6 +98,7 @@ object HsssCalls {
             "disconnectAudio" to 0x2f,
             "getAudioState" to 0x30,
             "syncPhonebookAgain" to 0x3a,
+            "setDiscoverableName" to 0x2a,
         ),
         PAIRING to mapOf("disablePairingPopUp" to 1, "showPairFailPopUp" to 2, "updateBTPairingPin" to 3, "enablePairingPopUp" to 4),
         CALL to mapOf(ON_CALL_STATE_CHANGED to 1, ON_CALL_AUTO_REJECTED to 2),

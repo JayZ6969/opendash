@@ -577,6 +577,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
       if (shown) _afterResume();
     });
     ref.listen(vehicleProvider.select((v) => v.btLock), (_, lock) => _applyLock(lock));
+    ref.listen(vehicleProvider.select((v) => v.scooterBtName), (_, _) => _nameAdapter());
     final calls = PrefsService.getInt(PrefsKeys.phoneCalls, -1);
     _callsKnown = calls >= 0;
     return BtSettings(
@@ -626,6 +627,21 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   /// adapter's state, without which "on" is not known.
   bool _restorePending = false;
   bool _adapterSeen = false;
+
+  String? _namedAs;
+
+  /// Stock's `updateDiscoverableName`: phones see "`<scooter name>_Music`".
+  /// The name never reaches the log.
+  Future<void> _nameAdapter() async {
+    final scooter = ref.read(vehicleProvider).scooterBtName;
+    if (!_ready || !_adapterSeen || scooter.isEmpty) return;
+    final want = '${scooter}_Music';
+    if (state.name == want || _namedAs == want) return;
+    _namedAs = want;
+    final ok = await _hsssBool(HsssBluetooth.setDiscoverableNameRequest(want));
+    logEvent('bt', 'adapter_name', {'ok': ok});
+    if (ok) _native('refresh');
+  }
 
   /// Stock re-applies the rider's switch at every start; a Bluetooth lock
   /// already in force keeps the link closed.
@@ -859,6 +875,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   bool _wantVisible = false;
 
   void _afterAdapterChange() {
+    _nameAdapter();
     if (_restorePending && _adapterSeen && _ready) {
       _restorePending = false;
       _restore();
