@@ -30,6 +30,13 @@ class ApkInfo {
         );
 }
 
+/// An app came ('added'), changed ('replaced') or went ('removed').
+class PackageChange {
+  const PackageChange(this.package, this.action);
+  final String package;
+  final String action;
+}
+
 /// An app brought to the front, and when (Android's wall clock, ms): only
 /// compared with other such times, never shown or used to decide by time.
 class RecentApp {
@@ -63,13 +70,17 @@ class RecentRead {
 /// Android lists it: what Apps sorts into the catalogue's, the ones it warns
 /// about and the others (`lib/state/outside_apps.dart`).
 class InstalledApp {
-  const InstalledApp({required this.package, required this.label, this.system = false, this.signers = const []});
+  const InstalledApp({required this.package, required this.label, this.system = false, this.signers = const [], this.audio = false});
 
   final String package;
   final String label;
 
   /// Part of the system image, or an update to one.
   final bool system;
+
+  /// Android files it under audio (`ApplicationInfo.CATEGORY_AUDIO`): a
+  /// music player, for the Apps sheet's Music group.
+  final bool audio;
 
   /// SHA-256 of each signing certificate, lowercase hex; empty when Android
   /// would not say.
@@ -84,6 +95,7 @@ class InstalledApp {
       package: package,
       label: label is String && label.trim().isNotEmpty ? label.trim() : package,
       system: m['system'] == true,
+      audio: m['audio'] == true,
       signers: [for (final c in (m['signers'] as List?) ?? const []) if (c is String) c.toLowerCase()],
     );
   }
@@ -145,8 +157,12 @@ abstract class PlatformService {
   /// helper; null when Android would not say.
   Future<List<InstalledApp>?> launchableApps();
 
-  /// [package]'s launcher icon as a PNG, null where it has none.
-  Future<Uint8List?> appIcon(String package);
+  /// [package]'s launcher icon as a PNG at the Apps sheet's icon size on
+  /// this panel, drawn off the main thread; null where it has none.
+  Future<Uint8List?> appIconSized(String package);
+
+  /// Apps installed, replaced or removed while OpenDash runs.
+  Stream<PackageChange> get packageChanges;
 
   /// Apps brought to the front since boot (usage events, read off the main
   /// thread); null without usage access.

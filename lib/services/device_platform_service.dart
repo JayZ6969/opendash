@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'analytics_logger.dart';
@@ -138,7 +140,26 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
-  Future<Uint8List?> appIcon(String package) => _invoke<Uint8List>('appIcon', package);
+  Future<Uint8List?> appIconSized(String package) => _invoke<Uint8List>('appIconSized', package);
+
+  static const _packages = MethodChannel('in.abhijithvijayan.opendash.packages');
+  static StreamController<PackageChange>? _changes;
+
+  @override
+  Stream<PackageChange> get packageChanges {
+    final existing = _changes;
+    if (existing != null) return existing.stream;
+    final changes = StreamController<PackageChange>.broadcast();
+    _changes = changes;
+    _packages.setMethodCallHandler((call) async {
+      final args = call.arguments;
+      if (call.method == 'packageChanged' && args is Map && args['package'] is String && args['action'] is String) {
+        changes.add(PackageChange(args['package'] as String, args['action'] as String));
+      }
+      return null;
+    });
+    return changes.stream;
+  }
 
   @override
   Future<RecentRead?> recentApps() async => RecentRead.fromMap(await _invoke<Map<Object?, Object?>>('recentApps'));

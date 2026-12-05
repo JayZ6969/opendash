@@ -173,8 +173,24 @@ class MockPlatformService implements PlatformService {
     ];
   }
 
+  final iconCalls = <String>[];
+  Duration iconDelay = Duration.zero;
+
+  /// A 1x1 PNG.
+  static final iconPng = Uint8List.fromList(base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
   @override
-  Future<Uint8List?> appIcon(String package) async => null;
+  Future<Uint8List?> appIconSized(String package) async {
+    iconCalls.add(package);
+    if (iconDelay > Duration.zero) await Future<void>.delayed(iconDelay);
+    return iconPng;
+  }
+
+  final _packageChanges = StreamController<PackageChange>.broadcast();
+  @override
+  Stream<PackageChange> get packageChanges => _packageChanges.stream;
+  void emitPackage(String package, String action) => _packageChanges.add(PackageChange(package, action));
 
   String scooterModeValue = 'cust';
 
