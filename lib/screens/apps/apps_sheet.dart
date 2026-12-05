@@ -821,7 +821,7 @@ class _Tile extends ConsumerWidget {
             height: AppsSheet.icon,
             decoration: BoxDecoration(
               color: theme.ink,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(DashRadius.button),
               border: Border.all(color: theme.slate, width: 1.5),
             ),
             child: Center(child: AppIcon(app: entry, color: theme.bone, size: 52)),
@@ -948,7 +948,7 @@ class _Chip extends ConsumerWidget {
                 constraints: const BoxConstraints(minWidth: 30),
                 height: 30,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(color: DashColors.warning, borderRadius: BorderRadius.circular(15)),
+                decoration: BoxDecoration(color: DashColors.warning, borderRadius: BorderRadius.circular(DashRadius.button)),
                 alignment: Alignment.center,
                 child: Text('$n', style: DashText.value(20, color: const Color(0xFF14161A))),
               ),
