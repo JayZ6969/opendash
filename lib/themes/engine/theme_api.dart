@@ -664,6 +664,13 @@ abstract class ClusterKit {
   /// the other.
   Widget trip(Widget Function(BuildContext context, TripView t, Widget Function(Widget child) tap, Widget Function(Widget mark)? reset) place);
 
+  /// Battery and range for the trip's row ([BatteryAsideView]). Core
+  /// decides when: [BatteryAsideView.shown] only while the panel the theme
+  /// names in [ThemeTour.panel] is off its 'battery' page, so the two never
+  /// show at once and a theme without one never shows it. The theme draws
+  /// it only while shown and closes up the room otherwise. A readout: no tap.
+  Widget batteryAside(Widget Function(BuildContext, BatteryAsideView) builder);
+
   /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
   /// the way back to a projection app when one can be resumed.
   Widget appsKey({Size size, ControlStyle? style});

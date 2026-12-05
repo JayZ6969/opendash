@@ -7,6 +7,7 @@ import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/state/trip_readout.dart';
 import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
@@ -24,6 +25,17 @@ final long = List.filled(12, 'Thiruvananthapuram').join(' ');
 void riding(Dash d) {
   d.vehicle.setVehicleState(VehicleState.ready);
   d.vehicle.setSideStand(false);
+}
+
+/// The theme's panel on its last page, as a rider may leave it.
+void offBattery(Dash d) {
+  final panel = d.container.read(activeSkinProvider).tour?.panel;
+  if (panel == null) return;
+  if (panel.id == ClassicParts.widgetPagesId) {
+    d.container.read(widgetPageProvider.notifier).set(panel.names.length - 1);
+  } else {
+    d.container.read(clusterPageRequestProvider.notifier).show(panel.id, panel.names.length - 1);
+  }
 }
 
 void edit(Dash d, VehicleData Function(VehicleData) f) => d.vehicle.state = f(d.vehicle.state);
@@ -51,6 +63,18 @@ final dashboard = <String, Extreme>{
     edit(d, (v) => v.copyWith(range: 999));
     d.vehicle.setOdometer(999999);
     d.vehicle.setTrip(99999.9);
+  },
+  'the panel off its battery page, a full battery, the longest range, this ride and odometer, in miles': (d) {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.container.read(useMilesProvider.notifier).set(true);
+    d.vehicle.setBattery(100);
+    edit(d, (v) => v.copyWith(range: 1608, odometer: 999999, tripMeter: 99999.9, rideDistanceKm: 16093.4));
+    d.container.read(tripShowsRideProvider.notifier).toggle();
+    offBattery(d);
+  },
+  'the panel off its battery page, nothing known yet': (d) {
+    edit(d, (v) => v.copyWith(socSeen: false, rangeSeen: false, odometer: 0, tripMeter: 0));
+    offBattery(d);
   },
   'nothing known yet': (d) {
     edit(d, (v) => v.copyWith(socSeen: false, rangeSeen: false, odometer: 0, tripMeter: 0));
