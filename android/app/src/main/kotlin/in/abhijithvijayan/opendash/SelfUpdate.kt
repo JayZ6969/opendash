@@ -161,6 +161,7 @@ object SelfUpdate {
         null
     } catch (e: Exception) {
         UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, e.javaClass.simpleName)
+        HelperBridge.updateOver("failed")
         e.javaClass.simpleName
     }
 
@@ -265,10 +266,11 @@ class InstallResultReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
             try {
-                context.startActivity(confirm!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                Analytics.log("selfupdate", "confirm_shown", mapOf<String, Any?>())
+                val opened = InstallConfirm.open(context, confirm!!)
+                Analytics.log("selfupdate", "confirm_shown", mapOf("in" to opened))
             } catch (e: Exception) {
                 UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, "confirm: ${e.javaClass.simpleName}")
+                HelperBridge.updateOver("confirm_failed")
             }
             return
         }
@@ -284,6 +286,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                     SelfUpdate.installOne(context.packageManager.packageInstaller, context, alone)
                 } catch (e: Exception) {
                     UpdateRecord.result(context, PackageInstaller.STATUS_FAILURE, e.javaClass.simpleName)
+                    HelperBridge.updateOver("refused")
                 } finally {
                     pending.finish()
                 }
@@ -291,6 +294,8 @@ class InstallResultReceiver : BroadcastReceiver() {
             return
         }
         UpdateRecord.result(context, status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty())
+        // A success is not heard here: the install ends this process.
+        if (status != PackageInstaller.STATUS_SUCCESS) HelperBridge.updateOver(if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "cancelled" else "refused")
     }
 }
 

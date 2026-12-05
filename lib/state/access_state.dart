@@ -71,7 +71,11 @@ class AccessRequest {
 }
 
 class AccessView {
-  const AccessView({this.granted = const {}, this.request, this.busy = false, this.failed = const {}});
+  const AccessView({this.granted = const {}, this.request, this.busy = false, this.failed = const {}, this.helperInstall});
+
+  /// What came of the last install of the helper in the prompt that is up,
+  /// for its caption.
+  final HelperInstall? helperInstall;
 
   /// Asked for in this prompt and still off: the command service did not
   /// grant them, and each gets the link to Android's own page.
@@ -87,12 +91,19 @@ class AccessView {
   /// Known to be off.
   List<Access> get missing => [for (final a in Access.values) if (granted[a] == false) a];
 
-  AccessView copyWith({Map<Access, bool>? granted, AccessRequest? Function()? request, bool? busy, Set<Access>? failed}) =>
+  AccessView copyWith({
+    Map<Access, bool>? granted,
+    AccessRequest? Function()? request,
+    bool? busy,
+    Set<Access>? failed,
+    HelperInstall? Function()? helperInstall,
+  }) =>
       AccessView(
         granted: granted ?? this.granted,
         request: request != null ? request() : this.request,
         busy: busy ?? this.busy,
         failed: failed ?? this.failed,
+        helperInstall: helperInstall != null ? helperInstall() : request != null ? null : this.helperInstall,
       );
 }
 
@@ -434,14 +445,15 @@ class AccessNotifier extends Notifier<AccessView> {
   /// rider to confirm) and switches its service on, as Continue does in its
   /// prompt; when the command service does not switch it on, Android's own
   /// page opens. False when it cannot be done now (locked or moving).
-  Future<bool> setUpHelper() async {
+  /// [retry] is the card's button, named when Android's screen was closed.
+  Future<bool> setUpHelper({String retry = 'Install'}) async {
     final status = ref.read(helperStatusProvider);
     if (_helperBusy || !status.carried || ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return false;
     _helperBusy = true;
     try {
       _clearHelperDeclined();
       logEvent('access', 'helper_settings', {'installed': status.installed, 'bundled': status.bundled, 'a11y': status.a11y});
-      final sent = await _switchOn(Access.helper);
+      final sent = await _switchOn(Access.helper, toast: retry);
       if (!ref.mounted) return false;
       await refresh();
       if (!ref.mounted) return false;
@@ -459,13 +471,15 @@ class AccessNotifier extends Notifier<AccessView> {
   /// One access through the command service. The helper is an app of its
   /// own: installed first when it is missing or older (Android asks the
   /// rider to confirm). Its accessibility service can be enabled once the
-  /// package exists.
-  Future<bool> _switchOn(Access a) async {
+  /// package exists. [toast]: what did not finish is told in a toast that
+  /// names that button, not in the prompt's caption.
+  Future<bool> _switchOn(Access a, {String? toast}) async {
     final p = _platform;
     if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
-      final installed = await p.installHelper();
-      logEvent('access', 'helper_install', {'installed': installed});
-      if (!installed || !ref.mounted || ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) return false;
+      final result = await _installHelper(toast: toast);
+      if (result != HelperInstall.installed || !ref.mounted || ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked) {
+        return false;
+      }
     }
     final ok = p is MockPlatformService
         ? p.grant(a.name)
@@ -475,6 +489,45 @@ class AccessNotifier extends Notifier<AccessView> {
     logEvent('access', 'grant', {'access': a.name, 'sent': ok});
     return ok;
   }
+
+  /// Longer than Kotlin's own limit (`HelperInstallFlow.TIMEOUT_MS`, 5 min):
+  /// only a call Kotlin never answers ends here.
+  static Duration helperInstallWaits = const Duration(minutes: 6);
+
+  bool _installing = false;
+
+  /// Android's confirmation for the bundled helper. A second request while
+  /// one is handed over is not sent (null): the first ends with Android's
+  /// answer, or as [HelperInstall.waiting] once the dashboard is back without
+  /// one, and the next tap then brings the same confirmation back.
+  Future<HelperInstall?> _installHelper({String? toast}) async {
+    if (_installing) {
+      logEvent('access', 'helper_install', {'result': 'ignored'});
+      return null;
+    }
+    _installing = true;
+    final HelperInstall result;
+    try {
+      result = await _platform.installHelper().timeout(helperInstallWaits, onTimeout: () => HelperInstall.waiting);
+    } finally {
+      _installing = false;
+    }
+    logEvent('access', 'helper_install', {'installed': result == HelperInstall.installed, 'result': result.name});
+    if (!ref.mounted) return result;
+    if (state.request != null) state = state.copyWith(helperInstall: () => result);
+    final say = toast == null ? null : helperInstallToast(result, toast);
+    if (say != null) ref.read(toastProvider.notifier).show(say, type: result == HelperInstall.waiting ? ToastType.info : ToastType.warning);
+    return result;
+  }
+
+  /// What the rider is told when the helper's install did not finish;
+  /// null when there is nothing to say (installed, or they said no).
+  static String? helperInstallToast(HelperInstall result, String retry) => switch (result) {
+        HelperInstall.waiting => "Android's install screen was closed. Tap $retry to open it again.",
+        HelperInstall.refused => 'Android did not install OpenDash Helper. Tap $retry to try again.',
+        HelperInstall.failed => "OpenDash Helper's install could not start. Tap $retry to try again.",
+        HelperInstall.installed || HelperInstall.cancelled => null,
+      };
 
   /// "Continue": each access of the request that is off, and that the rider
   /// left switched on, is switched on through the command service, then
@@ -510,10 +563,13 @@ class AccessNotifier extends Notifier<AccessView> {
   Future<void> openPage(Access a) async {
     final p = _platform;
     if (a == Access.helper && ref.read(helperStatusProvider).needsInstall) {
+      if (state.busy) return;
       logEvent('access', 'page', {'access': a.name, 'install': true});
-      final installed = await p.installHelper();
-      logEvent('access', 'helper_install', {'installed': installed});
+      final shown = state.request;
+      if (shown != null) state = state.copyWith(busy: true);
+      await _installHelper(toast: shown == null ? 'Install' : null);
       if (!ref.mounted) return;
+      if (shown != null && identical(shown, state.request)) state = state.copyWith(busy: false);
       await refresh();
       if (ref.mounted) _finishIfDone();
       return;
