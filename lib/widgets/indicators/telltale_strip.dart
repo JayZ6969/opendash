@@ -89,7 +89,7 @@ List<Telltale> telltalesFor(VehicleData v, [DashTheme t = DashTheme.dark, bool u
       if (v.cruiseMode == CruiseMode.standby)
         Telltale('cruise', TelltaleGlyph.cruise, t.ash, description: 'Cruise control — standby'),
       if (v.cruiseMode == CruiseMode.active)
-        Telltale('cruise', TelltaleGlyph.cruise, t.eco, description: 'Cruise control — active at ${toDisplayDistance(v.speed, useMiles)} ${speedUnit(useMiles)}'),
+        Telltale('cruise', TelltaleGlyph.cruise, t.eco, description: 'Cruise control — active at ${toDisplayDistance(v.cruiseSetSpeed, useMiles)} ${speedUnit(useMiles)}'),
       if (v.hillHoldActive) Telltale('hillHold', TelltaleGlyph.hillHold, t.normal, description: 'Hill hold assist — active'),
       if (v.apbActive) Telltale('apb', TelltaleGlyph.apb, t.normal, description: 'Adaptive Power Boost — active'),
       ?_regenTelltale(v, t),
@@ -134,8 +134,9 @@ class TelltaleStrip extends ConsumerWidget {
             v.speed,
           )),
     );
-    final (regenLimit, regenAvail, regenKnown, vehicleState) = ref.watch(
-      vehicleProvider.select((v) => (v.regenPowerLimitW, v.regenAvailability, v.regenAvailabilityKnown, v.vehicleState)),
+    final (regenLimit, regenAvail, regenKnown, vehicleState, cruiseSet) = ref.watch(
+      vehicleProvider.select(
+          (v) => (v.regenPowerLimitW, v.regenAvailability, v.regenAvailabilityKnown, v.vehicleState, v.cruiseSetSpeed)),
     );
     final theme = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingSettingsProvider.select((r) => (r.speedLimitEnabled, r.speedLimit, r.isOn(RidingFeature.sideStandCutOff))));
@@ -149,6 +150,7 @@ class TelltaleStrip extends ConsumerWidget {
     final bypassTelltale = standBypassTelltale(settings, theme);
     final items = telltalesFor(VehicleData(
       cruiseMode: cruise,
+      cruiseSetSpeed: cruiseSet,
       hillHoldActive: hill,
       apbActive: apb,
       regenNotification: regen,
