@@ -93,18 +93,34 @@ class LockingNotifier extends Notifier<bool> {
       if (stopped || !state) return;
       cancel();
       final v = ref.read(vehicleProvider);
+      final mayStillLock = _abandon(v.speed > 0 ? 'moving' : 'untrusted');
       if (v.speed > 0) {
-        ref.read(toastProvider.notifier).show('Locking cancelled — scooter is moving', type: ToastType.warning);
+        ref.read(toastProvider.notifier).show(mayStillLock ? mayStillLockMessage : 'Locking cancelled — scooter is moving', type: ToastType.warning);
       } else {
         untrustedCancel(ref, v, 'lock');
+        _warnMayStillLock(mayStillLock);
       }
     });
     onOwnScreenLost(ref, () {
       if (!state) return;
       cancel();
+      final mayStillLock = _abandon('own_screen');
       untrustedCancel(ref, ref.read(vehicleProvider), 'lock', ownScreen: true);
+      _warnMayStillLock(mayStillLock);
     });
     return false;
+  }
+
+  static const mayStillLockMessage = 'Locking cancelled — the scooter may still lock';
+
+  /// Spinner gone, so the lock goes too: otherwise its CTA_LOCK fallback
+  /// could still follow a stop a moment later.
+  bool _abandon(String reason) => ref.read(vehicleProvider.notifier).abandonLock(reason);
+
+  void _warnMayStillLock(bool mayStillLock) {
+    if (mayStillLock && ref.read(promptSurfaceVisibleProvider)) {
+      ref.read(toastProvider.notifier).show(mayStillLockMessage, type: ToastType.warning);
+    }
   }
 
   void start() {
