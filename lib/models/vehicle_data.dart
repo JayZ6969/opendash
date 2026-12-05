@@ -424,7 +424,11 @@ enum AlertAction {
 
   /// Stock's "Got it" on its MoveOS 5 low-battery derations: the vehicle
   /// waits for it, so the button is the only way to close the banner.
-  ackLowBattery('Got it');
+  ackLowBattery('Got it'),
+
+  /// Gen 3's "System issue. Turn off brake by wire": stock's popup button to
+  /// its brake-by-wire setting.
+  openBrakeByWire('Open settings');
 
   const AlertAction(this.label);
   final String label;

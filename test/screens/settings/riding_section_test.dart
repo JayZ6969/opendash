@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -223,5 +224,20 @@ void main() {
     v().put((d) => d.copyWith(vehicleState: VehicleState.parked));
     await settle(tester);
     expect(k('riding-brakeByWire'), findsNothing);
+  });
+
+  // 7.1.30 `BBWStrengthPopup`: "Open Settings" (`ACTION_BRAKEBYWIRE_OPEN_SETTINGS`).
+  testWidgets('the brake system notice opens Settings at brake by wire', (tester) async {
+    await pumpApp(tester, software: 'gen3-moveos5-7.1.30');
+    v().put((d) => d.copyWith(vehicleState: VehicleState.parked, bbwStrength: () => 2));
+    expect(vehicleCommands[191]!.action, AlertAction.openBrakeByWire);
+    v().setNotice(vehicleCommands[191]!.notice(191));
+    await settle(tester);
+    expect(find.text('Open settings'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('alert-action')));
+    await settle(tester);
+    expect(container.read(settingsScreenOpenProvider), isTrue);
+    expect(container.read(settingsSectionProvider), SettingsSection.riding);
+    expect(k('riding-brakeByWire'), findsOneWidget);
   });
 }
