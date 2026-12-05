@@ -105,6 +105,12 @@ class _LiveProfile extends StatelessWidget {
           if (p.vehicleModel.isNotEmpty) KeyValueRow('Model', p.vehicleModel),
           const SizedBox(height: 8),
           Text('Names are set in the Ola app.', style: DashText.caption(18, color: DashColors.ash)),
+          const SizedBox(height: 8),
+          Text(
+            'Each rider who unlocks with their own passcode keeps their own look, units, sound and riding settings here.',
+            key: const ValueKey('profile-per-rider'),
+            style: DashText.caption(20, color: DashColors.ash),
+          ),
         ],
       );
 }
