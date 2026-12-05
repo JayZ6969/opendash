@@ -36,6 +36,14 @@ class SoundSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Engine sound'),
+        ToggleRow(
+          key: const ValueKey('engine-sound-switch'),
+          label: 'Engine Sound',
+          value: s.engineSoundOn,
+          onChanged: n.setEngineSound,
+          caption: 'The motor hum while riding; off silences it, on brings back your last motor volume',
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             for (final p in SoundPreset.values) ...[
