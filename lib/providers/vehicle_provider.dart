@@ -123,6 +123,7 @@ abstract final class HhmisCmd {
   static const vehicleStateLock = 0;
   static const vehicleStatePasscode = 2;
   static const vehicleStatePark = 3;
+  static const vehicleStateMotorOn = 4;
   static const touchStatus = 'BOOL_TOUCH_STATUS';
 
   /// BOOL_TRIGGER_SMART_LIGHT_ACTION, true at night. HHMIS persists

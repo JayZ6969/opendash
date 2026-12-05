@@ -74,6 +74,44 @@ class ProfileManagerClient(private val context: Context) {
         }) { service -> sosCall(service, method, notify) { ok -> main.post { answer(ok) } } }
     }
 
+    /// One of [HpmsCalls.FENCE], main thread: the answer of an
+    /// `isInside*` (true when HPMS has no such fence on), null for an
+    /// alert; or what went wrong. [state] is the vehicle state the alert
+    /// carries, as stock sends it.
+    fun fence(method: String, alert: String?, state: Int, done: (Any?, String?) -> Unit) {
+        if (method !in HpmsCalls.FENCE) {
+            done(null, "not allowed")
+            return
+        }
+        withService(done) { service ->
+            val (code, ordinal) = HpmsCalls.fence(calls(), method, alert)
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeInterfaceToken(DESCRIPTOR)
+                if (ordinal != null) {
+                    data.writeInt(1)
+                    data.writeInt(ordinal)
+                    data.writeInt(state)
+                }
+                service.transact(code, data, reply, 0)
+                reply.readException()
+                if (ordinal == null) reply.readInt() != 0 else null
+            } finally {
+                reply.recycle()
+                data.recycle()
+            }
+        }
+    }
+
+    private var readCalls: StockCalls? = null
+
+    /// Read once per process for the calls made at every stop; a failed
+    /// read is tried again next time.
+    private fun calls(): StockCalls = readCalls ?: HpmsCalls.resolve(StockCallsReader.hpms(context)).also {
+        if (it.source == StockCalls.READ) readCalls = it
+    }
+
     private fun sosCall(service: IBinder, method: String, notify: Boolean, onAnswer: (Boolean) -> Unit): Any? {
         val calls = HpmsCalls.resolve(StockCallsReader.hpms(context))
         val code = HpmsCalls.sos(calls, method)
