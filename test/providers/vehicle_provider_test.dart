@@ -1420,7 +1420,7 @@ void main() {
       });
     });
 
-    test('a limit the pack is already past is sent as 100; stop-charge (25) is never sent', () {
+    test('a limit the pack is already past falls back to stock\'s default: 100 from 70 %', () {
       fakeAsync((async) {
         final h = _Harness();
         h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 85});
@@ -1429,9 +1429,43 @@ void main() {
         expect(h.state.isBoostCharger, isTrue);
         async.elapse(const Duration(seconds: 1));
         expect(h.calls, ['sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 0}', 'sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 100}']);
-        h.notifier.onEvent({'INT_BATTERY_SOC': 100});
+        h.dispose();
+      });
+    });
+
+    test('a rider who never set one gets stock\'s 70 below 70 %, and only for this session', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 40});
+        h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
         async.elapse(const Duration(seconds: 1));
-        expect(h.calls.where((c) => c.contains('cmd: 25')), isEmpty);
+        expect(h.calls.last, 'sendIntCmd {cmd: INT_HC_SOC_LIMIT_SET, value: 70}');
+        expect(h.state.chargeLimit, 70);
+        expect(PrefsService.getInt(PrefsKeys.chargeLimit, -1), -1, reason: 'the default is not the rider\'s choice');
+        h.dispose();
+      });
+    });
+
+    test('at the limit on a public charger: told, and the charge is stopped, once', () {
+      fakeAsync((async) {
+        AnalyticsLogger.instance.resetForTest();
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 6, 'INT_BATTERY_SOC': 68});
+        h.notifier.setChargeLimit(70);
+        h.notifier.onEvent({'INT_BOOST_HYPER_CHARGE_STATUS': 2});
+        async.elapse(const Duration(seconds: 1));
+        h.notifier.onEvent({'INT_BATTERY_SOC': 69});
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), isEmpty);
+        h.notifier.onEvent({'INT_BATTERY_SOC': 70});
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+        expect(h.container.read(toastProvider)?.message, 'Charge limit reached');
+        h.notifier.onEvent({'INT_BATTERY_SOC': 71});
+        h.notifier.onEvent({'INT_BATTERY_SOC': 70});
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains(HhmisCmd.stopCharge)), hasLength(1));
+        expect(AnalyticsLogger.instance.recent('hhmis', 'charge_limit_reached'), hasLength(1));
         h.dispose();
       });
     });

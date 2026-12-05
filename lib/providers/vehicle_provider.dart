@@ -69,6 +69,7 @@ abstract final class HhmisCmd {
   static const chargeLimit = 'INT_HC_SOC_LIMIT_SET';
   static const passcodeChange = 'STR_PROFILE_PASSCODE_CHANGE';
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
+  static const stopCharge = 'VOID_STOP_CHARGE';
 
   /// `VOID_RESET_TRIPO_METER_B` (ordinal 28). It zeroes
   /// `STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS` (raw-value capture),
@@ -1568,7 +1569,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Stock re-arms the limit each time a hyper or
     // boost charger starts.
     if (next.hyperCharging && !state.hyperCharging) {
-      _sendChargeLimitAtHyperStart(next);
+      next = _sendChargeLimitAtHyperStart(next);
+    } else if (!next.hyperCharging) {
+      _hcLimit = noLimit;
+    } else if (next.batterySoc != state.batterySoc) {
+      _chargeLimitReached(next);
     }
     // Mirror HHMIS's brightness echo into the slider. Direct ref.read on
     // the brightness notifier here (not ref.listen in the brightness
@@ -2006,13 +2011,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
   }
 
   /// Stock `BatteryInfoManager.setHyperChargeStatus`: 0, then 150 ms later
-  /// the limit, or 100 once the pack is already past it. Stock's 70 %
-  /// default for a rider who never set one is not copied; ours stays "none".
-  void _sendChargeLimitAtHyperStart(VehicleData v) {
-    final limit = v.chargeLimit > v.batterySoc ? v.chargeLimit : 100;
+  /// the limit. A rider who never set one, or whose limit the pack is
+  /// already past, gets stock's default for the session: 70 below 70 %,
+  /// else 100.
+  VehicleData _sendChargeLimitAtHyperStart(VehicleData v) {
+    final rider = _riderLimit;
+    final limit = rider == -1 || rider <= v.batterySoc
+        ? (v.batterySoc < defaultLimitBelow ? defaultLimitBelow : 100)
+        : rider;
+    _riderLimit = limit;
+    _hcLimit = limit;
     logEvent('hhmis', 'charge_limit_armed', {
       'limit': limit,
       'soc': v.batterySoc,
+      'rider': rider,
     });
     _int(HhmisCmd.chargeLimit, 0);
     _chargeLimitTimer?.cancel();
@@ -2020,6 +2032,33 @@ class AidlVehicleNotifier extends VehicleNotifier {
       chargeLimitDelay,
       () => _int(HhmisCmd.chargeLimit, limit),
     );
+    return v.copyWith(chargeLimit: limit);
+  }
+
+  static const defaultLimitBelow = 70;
+
+  /// The rider's own limit (-1: never set); stock's default takes its place
+  /// for the rest of the boot once used, as `userSetSocLimit` does.
+  late int _riderLimit = PrefsService.getInt(PrefsKeys.chargeLimit, -1);
+
+  /// Stock `hcSocLimitSet`: where this session stops; [noLimit] once
+  /// reached, or with no hyper or boost charger.
+  static const noLimit = 101;
+  int _hcLimit = noLimit;
+
+  /// Stock `onBatterySocChanged`: at the limit on a charger that is not the
+  /// rider's own (`always_allow_PrivateBC`), "limit reached" and stop
+  /// charge; on their own charger the limit becomes 100.
+  void _chargeLimitReached(VehicleData v) {
+    if (!v.hyperCharging || v.batterySoc != _hcLimit) return;
+    logEvent('hhmis', 'charge_limit_reached', {'limit': _hcLimit, 'private': _privateCharger});
+    if (_privateCharger) {
+      _hcLimit = 100;
+      return;
+    }
+    _hcLimit = noLimit;
+    toast('Charge limit reached', ToastType.info);
+    _void(HhmisCmd.stopCharge);
   }
 
   static const chargeLimitDelay = Duration(milliseconds: 150);
@@ -2046,6 +2085,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int _chargerZeros = 0;
   int _chargerSession = 0;
   int? _duesSent;
+  bool _privateCharger = false;
 
   /// Stock `setHyperChargeStatus` / `setChargingStatus`: a new paid-charger
   /// state asks the profile service, which asks Ola; an allowed session is
@@ -2059,6 +2099,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         _askChargerPayment(status);
       } else {
         _chargerSession++;
+        _privateCharger = false;
         if (_duesSent == duesPaid) _sendDues(duesNothing);
       }
     }
@@ -2079,6 +2120,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     } catch (_) {}
     final allowed = chargerPaymentAnswers[answer];
     final current = session == _chargerSession;
+    if (current) _privateCharger = answer == 'always_allow_PrivateBC';
     logEvent('hpms', 'payment_answer', {
       'answer': answer == null || allowed != null ? answer : 'other',
       'paid': allowed == true,
@@ -4405,14 +4447,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// The limit is stock's hypercharge
   /// limit. It is kept across restarts and sent only while a hyper or boost
   /// charger is connected; [_sendChargeLimitAtHyperStart] sends it when one
-  /// starts. VOID_STOP_CHARGE (25) at the limit is not sent: whether the
-  /// VCU stops by itself is unanswered.
+  /// starts, and [_chargeLimitReached] stops the charge there, as stock.
   @override
   void setChargeLimit(int percent) {
     final limit = percent.clamp(50, 100);
+    _riderLimit = limit;
     state = state.copyWith(chargeLimit: limit);
     PrefsService.setInt(PrefsKeys.chargeLimit, limit);
-    if (state.hyperCharging) _int(HhmisCmd.chargeLimit, limit);
+    if (state.hyperCharging) {
+      _hcLimit = limit;
+      _int(HhmisCmd.chargeLimit, limit);
+    }
   }
 
   @override
