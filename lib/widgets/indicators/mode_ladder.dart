@@ -15,11 +15,12 @@ import '../../services/analytics_logger.dart';
 import '../status_bar/status_bar.dart';
 import 'telltale_strip.dart';
 
-/// Drive modes stacked like a gear indicator, HYPER at the top. Tapping a row
-/// requests that mode while stopped; on the move the ladder is read-only
-/// so a bumped row cannot change throttle response mid-corner, and only
-/// the current mode stays at full strength. A mode the
-/// VCU reports as unavailable is dimmed further and refuses the tap.
+/// Drive modes stacked like a gear indicator, HYPER at the top. On a scooter
+/// it only shows the mode: no stock service has a command to choose one (the
+/// handlebar MODE button does), so a tap says so. The mock's notifier can
+/// select one while stopped. On the move the ladder is read-only and only the
+/// current mode stays at full strength. A mode the VCU reports as unavailable
+/// is dimmed further and says so when tapped.
 class ModeLadder extends ConsumerWidget {
   const ModeLadder({super.key, this.rowHeight = maxRowHeight});
 
@@ -108,8 +109,13 @@ class ModeLadder extends ConsumerWidget {
             idle: idle,
             height: height,
             onTap: () {
-              uiTap('mode-ladder', {'mode': mode.name, 'allowed': true});
-              ref.read(vehicleProvider.notifier).selectDriveMode(mode);
+              final vehicle = ref.read(vehicleProvider.notifier);
+              uiTap('mode-ladder', {'mode': mode.name, 'allowed': vehicle.selectsDriveMode});
+              if (!vehicle.selectsDriveMode) {
+                ref.read(toastProvider.notifier).show('Mode is on the handlebar switch');
+                return;
+              }
+              vehicle.selectDriveMode(mode);
             },
           ),
       ],

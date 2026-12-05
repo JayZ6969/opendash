@@ -1329,6 +1329,7 @@ class _ClassicParts implements ClassicParts {
             cruiseSet: ref.watch(
               vehicleProvider.select((v) => v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null),
             ),
+            scaleMax: ref.watch(heroViewProvider.select((h) => h.dialMax)),
           ),
         ),
       );

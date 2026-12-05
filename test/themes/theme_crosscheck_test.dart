@@ -146,6 +146,18 @@ void main() {
       expect(c.read(toastProvider), isNull);
     });
 
+    testWidgets('Classic: a ladder row says where the mode is and changes nothing', (tester) async {
+      final c = await boot(tester, classic, overrides: [vehicleProvider.overrideWith(_Handlebar.new)]);
+      final n = c.read(vehicleProvider.notifier)
+        ..setVehicleState(VehicleState.ready)
+        ..setDriveMode(DriveMode.normal);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mode-row-sport')));
+      await tester.pump();
+      expect(n.state.driveMode, DriveMode.normal);
+      expect(c.read(toastProvider)?.message, 'Mode is on the handlebar switch');
+    });
+
     testWidgets('the mock keeps its picker', (tester) async {
       final c = await boot(tester, apex);
       c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
