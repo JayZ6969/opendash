@@ -146,6 +146,12 @@ class MoveOs5Profile extends StockProfile {
       delta['STR_VEHICLE_DRIVE_MODE'] = customRideModeName;
     }
 
+    // 5.0.2 and 5.0.4 `TechPackInfoManager` hold regen available (1)
+    // whatever the service reports; 4.6.14 and 7.1.30 obey it.
+    if (!obeysTechPackRegen && delta.containsKey('INT_TECH_PACH_REGEN')) {
+      delta['INT_TECH_PACH_REGEN'] = 1;
+    }
+
     // The service sets the power-boost light only from the VCU's drive
     // mode and leaves it at a stop; the 5.0.2 dashboard clears it at speed
     // 0 and on PARK.
@@ -153,6 +159,8 @@ class MoveOs5Profile extends StockProfile {
       delta['BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS'] = false;
     }
   }
+
+  bool get obeysTechPackRegen => false;
 
   @override
   String? get customRideCommand => 'CUSTOM_RIDE_DATA';
@@ -190,6 +198,9 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   String get name => 'service7';
+
+  @override
+  bool get obeysTechPackRegen => true;
 
   @override
   void normalise(Map<Object?, Object?> delta) {
