@@ -26,6 +26,7 @@ abstract class MotionTheme extends DashSkin {
     quickControls: QuickControlsPull.topPull,
     shade: ShadeStyle(),
     appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
+        settingsKey: true,
     nav: NavPlacement.cluster,
     // A toast or the touch notice between the speed and the figures: the
     // toast lane at the bottom lies on the keys.

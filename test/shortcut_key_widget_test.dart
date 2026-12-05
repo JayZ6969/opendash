@@ -20,6 +20,7 @@ import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show shortcutGate;
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
 
 import 'conformance/support.dart';
 
@@ -229,6 +230,20 @@ void main() {
         await settle(tester);
         expect(c.read(mockAppProvider)?.id, 'carplay');
       });
+    });
+  }
+
+  // 2026-12-05: Apex drew APPS and SETTINGS on the dash and again, smaller,
+  // in the strip. One way in each.
+  for (final theme in themeRegistry) {
+    testWidgets('${theme.id}: the strip leaves out the Apps and Settings the theme draws itself', (tester) async {
+      final c = await boot(tester, theme);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      await settle(tester);
+      expect(k('status-apps'), theme.host.appsEntry.contains(AppsEntry.clusterKey) ? findsNothing : findsOneWidget);
+      expect(k('status-settings'), theme.host.settingsKey ? findsNothing : findsOneWidget);
+      if (theme.host.appsEntry.contains(AppsEntry.clusterKey)) expect(k('apps-key'), findsOneWidget);
+      if (theme.host.settingsKey) expect(k('settings-key'), findsOneWidget);
     });
   }
 

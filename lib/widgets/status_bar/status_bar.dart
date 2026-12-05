@@ -18,7 +18,7 @@ import '../../state/hotspot_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
-import '../../themes/engine/theme_api.dart' show TelltaleAnchor;
+import '../../themes/engine/theme_api.dart' show AppsEntry, TelltaleAnchor;
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
@@ -49,13 +49,14 @@ class StatusBar extends ConsumerWidget {
   // the left of the strip is the scooter's own tell-tales, which come and go.
   // Every icon of the right group has a cell this wide, tapped or not, so
   // they are evenly spaced (2026-12-05: mixed 72, 64 and bare icons read as
-  // uneven). Seven fit beside a centred clock: the hotspot, while on, takes
-  // the GPS's place.
+  // uneven).
   static const _systemCell = DashTouch.control;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final anchor = ref.watch(activeSkinProvider.select((t) => t.host.telltales));
+    final appsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
+    final settingsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.settingsKey));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
     final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
@@ -96,7 +97,6 @@ class StatusBar extends ConsumerWidget {
             ? theme.warning
             : null));
     final serviceDue = ref.watch(vehicleProvider.select((v) => v.serviceIndicator && VehicleData.serviceIndicatorVerified));
-    final gps = ref.watch(vehicleProvider.select((v) => v.gpsFix));
     final cellWarning = ref.watch(cellWarningProvider);
     final trueRangeOn = ref.watch(
       ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange)),
@@ -213,7 +213,7 @@ class StatusBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: height),
-                if (interactive) ...[
+                if (interactive && !appsOnDash)
                   _Cell(
                     id: 'status-apps',
                     width: _systemCell,
@@ -223,6 +223,7 @@ class StatusBar extends ConsumerWidget {
                     },
                     child: AppsIcon(size: 24),
                   ),
+                if (interactive && !settingsOnDash)
                   _Cell(
                     id: 'status-settings',
                     width: _systemCell,
@@ -232,7 +233,6 @@ class StatusBar extends ConsumerWidget {
                     },
                     child: GearIcon(color: DashColors.ash, size: 24),
                   ),
-                ],
                 SizedBox(width: _systemCell, height: height, child: Center(child: SignalIcon(bars: bars, none: bars == 0))),
                 // Tap: Android's Wi-Fi panel, to pick a network as on stock.
                 // Long-press: Settings → Connectivity.
@@ -291,11 +291,11 @@ class StatusBar extends ConsumerWidget {
                 // On the scooter only while MoveOS 5's location updates
                 // arrive (4.6.14 sends none): no icon rather than a
                 // constant "no fix".
-                if ((!useAidlVehicle || gps) && !hotspot) SizedBox(width: _systemCell, height: height, child: Center(child: GpsIcon(on: gps))),
-                GestureDetector(
+                // Only with something to open: without a badge it led nowhere.
+                if (badge) GestureDetector(
                   key: const ValueKey('status-bell'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: badge && interactive ? ref.read(otaScreenOpenProvider.notifier).open : null,
+                  onTap: interactive ? ref.read(otaScreenOpenProvider.notifier).open : null,
                   child: SizedBox(
                     width: DashTouch.control,
                     height: height,

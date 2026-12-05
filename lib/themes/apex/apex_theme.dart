@@ -94,6 +94,7 @@ class ApexTheme extends DashSkin {
   HostChoices get host => const HostChoices(
         quickControls: QuickControlsPull.topPull,
         appsEntry: {AppsEntry.swipeUp, AppsEntry.clusterKey},
+        settingsKey: true,
         telltales: TelltaleAnchor.statusLeft,
         nav: NavPlacement.cluster,
         lock: LockStyle(
