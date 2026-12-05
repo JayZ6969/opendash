@@ -667,6 +667,8 @@ class VehicleData {
     this.regenMode = RegenMode.standard,
     this.brakeWorn = false,
     this.absLamp = false,
+    this.bbwStrength,
+    this.bbwGains = const (low: 5, medium: 10, high: 15),
     this.tamperDetected = false,
     this.fallDetected = false,
     this.takeMeHomeLights = false,
@@ -904,6 +906,15 @@ class VehicleData {
   /// Gen 3's ABS lamp (`BOOL_ABS_STATUS`, the VCU's digital output the
   /// stock dashboard draws as `ABS_ICON`).
   final bool absLamp;
+
+  /// Gen 3's brake-by-wire strength, `BBWRange` 0 off, 1 low, 2 medium,
+  /// 3 high (`INT_BBW_REGEN`, replayed from the profile at unlock); null
+  /// until the scooter has said.
+  final int? bbwStrength;
+
+  /// The range each strength gains, in percent (`INT_BBW_LOW/MEDIUM/
+  /// HIGH_REGEN`); stock's 5, 10 and 15 until the scooter says.
+  final ({int low, int medium, int high}) bbwGains;
   final bool tamperDetected;
   final bool fallDetected;
   final bool takeMeHomeLights;
@@ -1749,6 +1760,8 @@ class VehicleData {
     RegenMode? regenMode,
     bool? brakeWorn,
     bool? absLamp,
+    int? Function()? bbwStrength,
+    ({int low, int medium, int high})? bbwGains,
     bool? tamperDetected,
     bool? fallDetected,
     bool? takeMeHomeLights,
@@ -1944,6 +1957,8 @@ class VehicleData {
       regenMode: regenMode ?? this.regenMode,
       brakeWorn: brakeWorn ?? this.brakeWorn,
       absLamp: absLamp ?? this.absLamp,
+      bbwStrength: bbwStrength != null ? bbwStrength() : this.bbwStrength,
+      bbwGains: bbwGains ?? this.bbwGains,
       tamperDetected: tamperDetected ?? this.tamperDetected,
       fallDetected: fallDetected ?? this.fallDetected,
       takeMeHomeLights: takeMeHomeLights ?? this.takeMeHomeLights,
@@ -2151,7 +2166,7 @@ class VehicleData {
     lockState,
     trunkOpen, trunkStateKnown, time, vehicleState, limpMode, cruiseMode,
     apbActive, faultActive, faultCode, hillHoldActive, regenActive,
-    regenMode, brakeWorn, absLamp, tamperDetected, fallDetected, takeMeHomeLights,
+    regenMode, brakeWorn, absLamp, bbwStrength, bbwGains, tamperDetected, fallDetected, takeMeHomeLights,
     takeMeHomeLightsRemaining, autoTurnOff, positionLight,
     accidentDetected,
     thermalWarning,

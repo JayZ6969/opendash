@@ -1115,6 +1115,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
     return true;
   }
 
+  /// Gen 3's brake-by-wire strength (0 off to 3 high). True when the
+  /// scooter took it, false when it refused or it may not go, null when it
+  /// gave no answer.
+  Future<bool?> setBrakeByWire(int strength) async {
+    state = state.copyWith(bbwStrength: () => strength);
+    return true;
+  }
+
   void setTrunkOpen(bool open) => state = state.copyWith(trunkOpen: open);
 
   /// The bridge answers asynchronously through `onPassCodeVerify`; the mock

@@ -51,6 +51,14 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+  /// The command that sets Gen 3's brake-by-wire strength; none before
+  /// service 7.
+  String? get brakeByWireCommand => null;
+
+  /// How many brake-by-wire strengths this software's dashboard offers
+  /// (`REGEN_BBW_UPDATE` 0 to one less); 0 where it has none.
+  int get brakeByWireLevels => 0;
+
   /// What Settings calls the version Android reports for the scooter's
   /// software (`_moveOs`).
   String get osVersionLabel => 'MoveOS';
@@ -198,6 +206,14 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   String get name => 'service7';
+
+  /// `BBWRange` OFF, LOW, MEDIUM, HIGH: what HVSM `setBrakeByWireData`
+  /// writes to the motor controller, which checks nothing itself.
+  @override
+  int get brakeByWireLevels => 4;
+
+  @override
+  String? get brakeByWireCommand => 'REGEN_BBW_UPDATE';
 
   @override
   void normalise(Map<Object?, Object?> delta) {
