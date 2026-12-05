@@ -401,6 +401,11 @@ class CanLink {
   static const appCommandId = 0x6A1;
   static const appLock = [2, 0, 0, 0, 0, 0, 0, 0];
 
+  /// A lock that reaches the bus worker later than this after the tap is
+  /// dropped; with [canWriteTimeout] the frame is on the bus, or never
+  /// will be, before the dashboard's wait for it ends.
+  static const lockQueueWithin = Duration(seconds: 1);
+
   @visibleForTesting
   Future<void> lockLikeApp(int token, int deadlineMicros) async {
     final session = _session;

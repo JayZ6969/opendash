@@ -937,6 +937,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
     _toast('Scooter locked', ToastType.success);
   }
 
+  /// The mock locks only when its animation ends, so a lock called off
+  /// before then has sent nothing.
+  bool abandonLock(String reason) => false;
+
   void setFault(bool on) => state = state.copyWith(faultActive: on);
   void setFaultCode(String code) =>
       state = state.copyWith(faultCode: code.trim().toUpperCase());

@@ -2398,7 +2398,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     // Nothing is sent to a locked or sleeping scooter: one night every
     // hourly wake sent the pair, 14 times overnight. The unlock sends it.
-    if (state.locked || !_resumed) return;
+    if (state.locked || lockHeld || !_resumed) return;
     final sun = ref.read(sunTimesProvider);
     // With no believable clock (TrustedClock): a light reading, if this
     // scooter's sensor has proven itself (`VehicleData.ambientReading`;
@@ -2727,7 +2727,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// one, and the scooter is unlocked and provably standing.
   String? _customRideCmd() {
     final cmd = profile.customRideCommand;
-    if (cmd == null || !capabilities.sends(cmd) || state.locked) return null;
+    if (cmd == null || !capabilities.sends(cmd) || state.locked || lockHeld) return null;
     if (refuseUnlessStopped(ref, state, 'custom_ride', 'Stop to change your ride mode')) return null;
     return cmd;
   }
@@ -3641,7 +3641,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
           _lockCanCheck?.cancel();
           _lockCanCheck = Timer(canLockEchoWait, () {
             _lockCanCheck = null;
-            if (state.pendingLock != attempt || !state.provenStopped) return;
+            if (state.pendingLock != attempt || state.lockFailedAtMicros != null || !state.provenStopped) return;
             logEvent('safety', 'lock_can_unconfirmed', {'via': can.via});
             _send('sendIntCmd', {'cmd': cmd, 'value': value});
           });
@@ -3668,6 +3668,32 @@ class AidlVehicleNotifier extends VehicleNotifier {
     unawaited(send());
   }
 
+  /// The rider's lock was called off (moving, or the screen lost): no
+  /// CTA_LOCK follows and the attempt ends. True when something may
+  /// already have reached the scooter (the bus frame, or CTA_LOCK), so the
+  /// scooter may still lock.
+  @override
+  bool abandonLock(String reason) {
+    final attempt = state.pendingLock;
+    if (attempt == null) return false;
+    final mayStillLock = state.lockFailedAtMicros == null;
+    _lockTimer?.cancel();
+    _lockCanCheck?.cancel();
+    _lockCanCheck = null;
+    _lockFailedTimer?.cancel();
+    state = state.copyWith(
+      pendingLock: () => null,
+      lockFailedAtMicros: () => null,
+    );
+    logEvent('safety', 'lock_abandoned', {
+      'source': attempt.source.name,
+      'reason': reason,
+      'after_ms': (AnalyticsLogger.instance.monoMicros - attempt.sentAtMicros) ~/ 1000,
+      'may_still_lock': mayStillLock,
+    });
+    return mayStillLock;
+  }
+
   /// No echo in time, or ESCL said "lock failed" (4). A timeout is only a
   /// guess at the ESCL's speed, so a "locked" within [lockFailedHold] still
   /// confirms it.
@@ -3678,6 +3704,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     _lockTimer?.cancel();
+    // ESCL has answered: CTA_LOCK after it would be a lock nobody asked for.
+    _lockCanCheck?.cancel();
     final now = AnalyticsLogger.instance.monoMicros;
     final waited = (now - attempt.sentAtMicros) ~/ 1000;
     if (timedOut) {
@@ -3712,6 +3740,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (attempt == null) return next;
     _lockTimer?.cancel();
     _lockFailedTimer?.cancel();
+    _lockCanCheck?.cancel();
     logEvent('safety', 'lock_confirmed', {
       'source': attempt.source.name,
       'took_ms':
@@ -3830,7 +3859,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // Don't send unlockSeat while locked. What the VCU
     // does with the command in LOCK is still unknown; the error
     // overlay and safe-mode screen also hide the button in this state.
-    if (state.locked) {
+    if (state.locked || lockHeld) {
+      if (lockHeld) logEvent('safety', 'held_lock_refused', {'flow': 'trunk'});
       toast('Unlock the scooter to open the boot', ToastType.warning);
       return;
     }
@@ -4498,6 +4528,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     });
     _lockWhileMovingTimer = Timer.periodic(lockWhileMovingCheck, (_) => _checkLockHold());
   }
+
+  /// A LOCK is being held back until the scooter is seen stopped: the
+  /// dashboard shows it unlocked, but it may really be locked, so nothing
+  /// that is only for an unlocked scooter is sent meanwhile.
+  bool get lockHeld => _lockWhileMovingTimer != null;
 
   void _checkLockHold() {
     final since = _lockWhileMovingSinceMicros;

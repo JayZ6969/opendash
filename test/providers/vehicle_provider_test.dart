@@ -10,7 +10,10 @@ import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/ambient_health.dart';
 import 'package:opendash/services/analytics_logger.dart';
-import 'package:opendash/services/can_link.dart' show CanLockResult;
+import 'package:opendash/providers/battery_diagnostics_provider.dart';
+import 'package:opendash/services/can_link.dart' show CanLink, CanLockResult;
+import 'package:opendash/services/can_session.dart' show canWriteTimeout;
+import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/state/passcode_state.dart';
@@ -2137,6 +2140,19 @@ void main() {
           });
         });
 
+        test('the boot is refused while a LOCK is held, though the scooter reads stopped', () {
+          onFakeClock((async, h) {
+            riding(h);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+            h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+            expect(h.state.locked, isFalse);
+            expect(h.state.provenStopped, isTrue);
+            h.notifier.openTrunk();
+            expect(h.calls.where((c) => c.contains(HhmisCmd.unlockSeat)), isEmpty);
+            expect(events('safety', 'held_lock_refused'), hasLength(1));
+          });
+        });
+
         test('a LOCK that comes with the stop is applied at once', () {
           onFakeClock((async, h) {
             riding(h);
@@ -2439,6 +2455,64 @@ void main() {
           expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty);
           expect(h.state.pendingLock, isNull);
         });
+      });
+
+      test('ESCL refusing the bus lock is not followed by CTA_LOCK', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_ESCL_STATUS': 1});
+          h.notifier.canLock = () async => const CanLockResult(0, 'app');
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          async.elapse(const Duration(milliseconds: 1500));
+          h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 4});
+          expect(h.state.lockFailedAtMicros, isNotNull);
+          async.elapse(AidlVehicleNotifier.canLockEchoWait);
+          expect(h.calls.where((c) => c == 'sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: 0}'), isEmpty);
+          expect(events('safety', 'lock_can_unconfirmed'), isEmpty);
+        });
+      });
+
+      test('a lock cancelled by moving sends no CTA_LOCK when the scooter stops again', () {
+        debugUseAidlVehicle = true;
+        addTearDown(() => debugUseAidlVehicle = null);
+        onFakeClock((async, h) {
+          h.container.listen(lockingProvider, (_, _) {});
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+          h.notifier.canLock = () async => const CanLockResult(0, 'app');
+          h.container.read(lockingProvider.notifier).start();
+          async.flushMicrotasks();
+          expect(h.state.pendingLock, isNotNull);
+          async.elapse(const Duration(seconds: 1));
+          h.notifier.onEvent({'INT_VEHICLE_SPEED': 4});
+          expect(h.container.read(lockingProvider), isFalse);
+          expect(h.state.pendingLock, isNull);
+          expect(h.container.read(toastProvider)?.message, LockingNotifier.mayStillLockMessage);
+          expect(data(events('safety', 'lock_abandoned').single), containsPair('may_still_lock', true));
+          async.elapse(const Duration(seconds: 1));
+          h.notifier.onEvent({'INT_VEHICLE_SPEED': 0});
+          expect(h.state.provenStopped, isTrue);
+          async.elapse(AidlVehicleNotifier.lockEchoTimeout);
+          expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty);
+          expect(events('safety', 'lock_can_unconfirmed'), isEmpty);
+          expect(events('safety', 'lock_timeout'), isEmpty);
+        });
+      });
+
+      test('an absent bus write goes straight to CTA_LOCK', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true});
+          h.notifier.canLock = () async => const CanLockResult(-1, null, 'absent');
+          h.notifier.lockScooter();
+          async.flushMicrotasks();
+          expect(h.calls, contains('sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: 0}'));
+          expect(data(events('safety', 'lock_can').single), {'via': null, 'why': 'absent'});
+          async.elapse(AidlVehicleNotifier.canLockEchoWait);
+          expect(events('safety', 'lock_can_unconfirmed'), isEmpty);
+        });
+      });
+
+      test('a bus write ends before the dashboard stops waiting for it', () {
+        expect(CanLink.lockQueueWithin + canWriteTimeout, lessThan(BatteryDiagnosticsNotifier.lockWait));
       });
 
       test('lockScooter is pending until ESCL says locked', () {
@@ -3090,6 +3164,8 @@ void main() {
         onClock((async, h) {
           h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
           AnalyticsLogger.instance.resetForTest();
+          // The reset drops the fake clock; on the real one the PARK looks as old as the run.
+          AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
           sensor(h, 3);
           expect(AnalyticsLogger.instance.recent('can', 'lock_asserted'), isEmpty);
         });

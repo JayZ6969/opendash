@@ -191,6 +191,25 @@ void main() {
     });
   });
 
+  test('WriteCanFrame absent on an earlier start: nothing reaches the server', () {
+    fakeAsync((async) {
+      final frames = StreamController<List<int>>();
+      final session = _Session(frames.stream);
+      final c = harness(() async => session);
+      c.read(diagnosticsAbsentProvider.notifier).markAbsent(DiagMethod.write);
+      c.read(batteryDiagnosticsProvider);
+      async.flushMicrotasks();
+      CanLockResult? r;
+      c.read(batteryDiagnosticsProvider.notifier).lockOverCan().then((v) => r = v);
+      async.flushMicrotasks();
+      expect(r?.via, isNull);
+      expect(r?.reason, 'absent');
+      expect(session.writes, isEmpty);
+      c.dispose();
+      frames.close();
+    });
+  });
+
   test('a dead server leaves the page empty and retries with backoff', () {
     fakeAsync((async) {
       var attempts = 0;
