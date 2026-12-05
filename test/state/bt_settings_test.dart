@@ -13,6 +13,8 @@ import 'package:opendash/services/hsss_bluetooth.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/parcel_codec.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/services/recovery_service.dart';
 import 'package:opendash/state/bt_settings.dart';
 import 'package:opendash/state/media_state.dart';
@@ -455,6 +457,65 @@ void main() {
       await pumpEventQueue();
       expect(bridge.methods, isEmpty);
       expect(log('bt', 'access'), isEmpty);
+    });
+  });
+
+  group('the rider\'s switch and the Bluetooth lock', () {
+    Future<void> prefs(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues(values);
+      await PrefsService.init();
+      addTearDown(PrefsService.resetForTest);
+    }
+
+    List<String> scanModes() => [
+          for (final w in bridge.writes)
+            if (w.method == HsssBluetooth.setScanMode) '${ParcelReader(w.data).readInt()}',
+        ];
+
+    test('a rider\'s "off" is put back when HSSS binds discoverable', () async {
+      await prefs({PrefsKeys.btOn: false});
+      await start();
+      expect(scanModes(), isEmpty, reason: 'start() clears the calls made at bind');
+      expect(log('bt', 'restore').single, containsPair('on', false));
+    });
+
+    test('switching off is remembered', () async {
+      await prefs({});
+      await start();
+      await n().setOn(false);
+      expect(PrefsService.getBool(PrefsKeys.btOn, true), isFalse);
+    });
+
+    test('locked closes the link, unlocked opens it and reconnects the last phone', () async {
+      await prefs({});
+      await start(connected: pixel);
+      v().debugSetBtLock(true);
+      await pumpEventQueue();
+      expect(bridge.writes.map((w) => w.method), containsAllInOrder([HsssBluetooth.disconnectDevice, HsssBluetooth.setScanMode]));
+      expect(scanModes(), ['${HsssBluetooth.scanNone}']);
+      expect(PrefsService.getBool(PrefsKeys.btOn, true), isTrue, reason: 'the rider\'s switch is not touched');
+
+      bridge.emit(adapter(scan: HsssBluetooth.scanNone));
+      await pumpEventQueue();
+      bridge.calls.clear();
+      v().debugSetBtLock(false);
+      await pumpEventQueue();
+      expect(scanModes(), ['${HsssBluetooth.scanDiscoverable}']);
+      final connect = bridge.writes.where((w) => w.method == HsssBluetooth.connectDevice).single;
+      final reader = ParcelReader(connect.data)..readInt();
+      expect(reader.readString(), pixel);
+      expect(log('bt', 'reconnect'), hasLength(1));
+      expect(log('bt', 'reconnect').single, isEmpty, reason: 'no address in the log');
+    });
+
+    test('with the rider\'s switch off the lock changes nothing', () async {
+      await prefs({PrefsKeys.btOn: false});
+      await start();
+      bridge.calls.clear();
+      v().debugSetBtLock(true);
+      v().debugSetBtLock(false);
+      await pumpEventQueue();
+      expect(bridge.writes, isEmpty);
     });
   });
 

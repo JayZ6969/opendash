@@ -745,6 +745,7 @@ class VehicleData {
     this.wifiConnected = true,
     this.wifiName = const WifiName(),
     this.hotspotOn = false,
+    this.btLock,
     this.gpsFix = true,
     this.hasNotification = false,
     this.hhmisConnected = false,
@@ -1066,6 +1067,10 @@ class VehicleData {
 
   /// The scooter's own Wi-Fi hotspot is on or starting (`Hotspot.kt`).
   final bool hotspotOn;
+
+  /// `BOOL_BT_LOCK`: HHMIS's word that the phone link should be closed
+  /// (steering locked, asleep, alarm) or open again. Null until it says.
+  final bool? btLock;
   final bool gpsFix;
   final bool hasNotification;
   final bool hhmisConnected;
@@ -1826,6 +1831,7 @@ class VehicleData {
     bool? wifiConnected,
     WifiName? wifiName,
     bool? hotspotOn,
+    bool? btLock,
     bool? gpsFix,
     bool? hasNotification,
     bool? hhmisConnected,
@@ -2022,6 +2028,7 @@ class VehicleData {
       wifiConnected: wifiConnected ?? this.wifiConnected,
       wifiName: wifiName ?? this.wifiName,
       hotspotOn: hotspotOn ?? this.hotspotOn,
+      btLock: btLock ?? this.btLock,
       gpsFix: gpsFix ?? this.gpsFix,
       hasNotification: hasNotification ?? this.hasNotification,
       hhmisConnected: hhmisConnected ?? this.hhmisConnected,
@@ -2194,7 +2201,7 @@ class VehicleData {
     callIncoming, callMuted, callDuration, btDeviceName, scooterBtName, btAdapterName,
     btBondedDevices, profileUserName, vehicleType,
     signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
-    wifiName, hotspotOn,
+    wifiName, hotspotOn, btLock,
     navActive, nextTurnDirection, distanceToTurn,
     btPairingCode, hyperMinutesToFull, boostMinutesTo80,
     rideEfficiency, energyUsed, navTotalDistance, navTotalTime,

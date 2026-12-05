@@ -76,6 +76,9 @@ abstract final class HsssBluetooth {
   /// `BluetoothProfile` priority stock sets on a phone it connects.
   static const priorityOn = 100;
 
+  /// Stock's `initiateReconnection` raises the last phone to this.
+  static const priorityReconnect = 1000;
+
   /// A profile name `getConnectionState` accepts; an unknown string throws
   /// inside HSSS.
   static const profileHfpClient = 'HEADSET_CLIENT';

@@ -687,6 +687,10 @@ VehicleData _applyOne(
     case '_wifiSsid':
       final w = WifiName.fromRaw(raw);
       return w == null ? v : v.copyWith(wifiName: w);
+    // Stock `BTInfoManager.setBTLock`: the phone link closes on lock and
+    // opens again on unlock (`bt_settings.dart`).
+    case 'BOOL_BT_LOCK':
+      return raw is bool ? v.copyWith(btLock: raw) : v;
     case '_btName':
       final s = _string(raw);
       return s == null || s.isEmpty ? v : v.copyWith(btAdapterName: s);
@@ -852,9 +856,6 @@ const ignoredHhmisKeys = {
   // updateRegenToggle` writes RegenEnable = true on both branches, so the
   // value changes nothing; the regen mode is REGEN_SETTINGS_UPDATE.
   'REGEN_SETTINGS_TOGGLE',
-  // Stock drops Bluetooth connections on lock and restores them on unlock.
-  // Not replicated yet; it belongs with the stock-disable work.
-  'BOOL_BT_LOCK',
   // Stock only logs these (`WidgetInfoManager.onTripoMeter`,
   // `SettingsInfoManager.setHillHoldCallibration`) or has no handler.
   'STR_VEHICLE_DISTANCE_COVERED',

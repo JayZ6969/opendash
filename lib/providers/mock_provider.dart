@@ -975,6 +975,8 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void debugSetMotion({bool? reverse, bool? parkAssist}) =>
       state = state.copyWith(reverse: reverse, parkAssist: parkAssist);
   @visibleForTesting
+  void debugSetBtLock(bool lock) => state = state.copyWith(btLock: lock);
+  @visibleForTesting
   void setNotice(VehicleNotice? n) => state = state.copyWith(notice: () => n);
   @visibleForTesting
   void debugSetPendingLock(LockSource source) => state = state.copyWith(

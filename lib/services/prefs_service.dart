@@ -207,6 +207,14 @@ abstract final class PrefsKeys {
   /// or the vehicle profile has said. And whether the consent was given.
   static const phoneCalls = 'phoneCalls';
 
+  /// The rider's Bluetooth switch (stock `bt_toggle_status`), put back
+  /// whenever HSSS binds; absent means on.
+  static const btOn = 'btOn';
+
+  /// The phone last connected, reconnected at unlock as stock does. Never
+  /// logged.
+  static const btLastPhone = 'btLastPhone';
+
   /// Scooter firmware control (`lib/state/firmware_state.dart`). `fwMode`:
   /// `off` / `ask`. `fwStockAutoDownloadFirst`: the stock auto-download
   /// value first seen, never overwritten; the undo puts it back.

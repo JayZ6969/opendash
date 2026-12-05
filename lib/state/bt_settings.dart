@@ -291,6 +291,7 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
     if (_refuse('bt_toggle')) return;
     final ok = await sendPower(on);
     logEvent('bt', 'toggle', {'on': on, 'ok': ok});
+    if (ok) PrefsService.setBool(PrefsKeys.btOn, on);
     if (!on) ref.read(vehicleProvider.notifier).btSnapshot('off');
     if (!ok) _toast("Couldn't switch Bluetooth ${on ? 'on' : 'off'}", ToastType.warning);
   }
@@ -561,6 +562,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (shown) _afterResume();
     });
+    ref.listen(vehicleProvider.select((v) => v.btLock), (_, lock) => _applyLock(lock));
     final calls = PrefsService.getInt(PrefsKeys.phoneCalls, -1);
     _callsKnown = calls >= 0;
     return BtSettings(
@@ -597,8 +599,62 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     final ok = await _register();
     _ready = ok;
     state = state.copyWith(readOnly: _readOnly);
+    _restorePending = ok;
     if (ok) _afterAdapterChange();
     if (ok) _ensureProfiles('bound');
+  }
+
+  bool get _riderOn => PrefsService.getBool(PrefsKeys.btOn, true);
+  bool? _lockApplied;
+  bool _reconnectPending = false;
+
+  /// Bound, and the rider's switch not yet put back: waits for the
+  /// adapter's state, without which "on" is not known.
+  bool _restorePending = false;
+  bool _adapterSeen = false;
+
+  /// Stock re-applies the rider's switch at every start; a Bluetooth lock
+  /// already in force keeps the link closed.
+  void _restore() {
+    final lock = ref.read(vehicleProvider).btLock;
+    _lockApplied = lock;
+    final want = _riderOn && lock != true;
+    if (want == state.on) return;
+    logEvent('bt', 'restore', {'on': want, 'rider_on': _riderOn, 'bt_lock': lock});
+    sendPower(want);
+    if (want && lock == false) _reconnectLast();
+  }
+
+  /// Stock `BTInfoManager.setBTLock`: locked (steering lock, asleep,
+  /// alarm) closes the phone link as Bluetooth off does; unlocked opens it
+  /// again and reconnects the last phone. Only while the rider's switch is
+  /// on, which it never changes.
+  Future<void> _applyLock(bool? lock) async {
+    if (lock == null || !_ready || lock == _lockApplied) return;
+    _lockApplied = lock;
+    if (!_riderOn) return;
+    logEvent('bt', 'bt_lock', {'on': lock});
+    await sendPower(!lock);
+    if (!lock && ref.mounted) _reconnectLast();
+  }
+
+  /// Stock's `initiateReconnection`, as MoveOS 5 keeps it: the last phone,
+  /// raised to the top priority where this software sets them, connected
+  /// once the adapter is up.
+  Future<void> _reconnectLast() async {
+    if (!_adapterOn) {
+      _reconnectPending = true;
+      return;
+    }
+    _reconnectPending = false;
+    final address = PrefsService.getString(PrefsKeys.btLastPhone, '');
+    final phone = state.phone(address);
+    if (phone == null || state.connected != null) return;
+    logEvent('bt', 'reconnect', {});
+    if (ref.read(scooterCapabilitiesProvider).setsBluetoothPriorities) {
+      await _hsss(HsssBluetooth.setAllBtProfilesPriorityRequest(HsssBluetooth.priorityReconnect, address));
+    }
+    await _hsss(HsssBluetooth.connectDeviceRequest(address));
   }
 
   /// How long HSSS's proxies take to arrive after it asks for them.
@@ -724,6 +780,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
       logEvent('bt', 'access', {'granted': granted});
     }
     _adapterOn = a['enabled'] == true;
+    _adapterSeen = true;
     final scan = a['scanMode'] is int ? a['scanMode'] as int : HsssBluetooth.scanNone;
     final raw = a['devices'];
     state = state.copyWith(
@@ -788,6 +845,11 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   bool _wantVisible = false;
 
   void _afterAdapterChange() {
+    if (_restorePending && _adapterSeen && _ready) {
+      _restorePending = false;
+      _restore();
+    }
+    if (_reconnectPending && _adapterOn && _ready) _reconnectLast();
     if (!_wantVisible || !_adapterOn || !_ready) return;
     _wantVisible = false;
     if (!state.visible) sendVisible();
@@ -799,6 +861,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
   /// HHMIC stopped nobody else does. Nothing is sent until the setting is
   /// known.
   void _onPhoneConnected(String address) {
+    if (PrefsService.getString(PrefsKeys.btLastPhone, '') != address) PrefsService.setString(PrefsKeys.btLastPhone, address);
     if (!_ready || !_callsKnown) return;
     final on = state.callsAllowed;
     _hsss(HsssBluetooth.enablePhoneCallsRequest(on, address));
