@@ -390,7 +390,7 @@ void main() {
         async.flushMicrotasks();
         expect(h.calls, isEmpty);
         expect(h.settings.isOn(RidingFeature.fallDetection), isFalse);
-        expect(h.container.read(toastProvider)?.message, "Can't enable Fall Detection. Try again on flat surface");
+        expect(h.container.read(toastProvider)?.message, 'Park on level ground to turn on fall detection');
         h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 1, 'FLOAT_VEHICLE_GYRO_X': 7.0});
         h.riding.setFeature(RidingFeature.tamper, true);
         async.flushMicrotasks();

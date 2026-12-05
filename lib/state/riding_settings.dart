@@ -519,9 +519,9 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   /// to stand level (incline within ±2°, gyro within ±5). A reading never
   /// heard does not refuse.
   static const flatChecked = {
-    RidingFeature.fallDetection: 'Fall Detection',
-    RidingFeature.tamper: 'Tamper Detection',
-    RidingFeature.autoTurnOff: 'Auto Indicator OFF',
+    RidingFeature.fallDetection: 'fall detection',
+    RidingFeature.tamper: 'tamper detection',
+    RidingFeature.autoTurnOff: 'auto turn-off',
   };
 
   bool _offLevel(RidingFeature f) {
@@ -532,7 +532,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     final level = (incline == null || incline.abs() <= 2) && v.gyroSteady != false;
     if (level) return false;
     logEvent('settings', 'flat_check_refused', {'feature': f.name, 'incline': incline, 'gyro_steady': v.gyroSteady});
-    ref.read(toastProvider.notifier).show("Can't enable $name. Try again on flat surface", type: ToastType.warning);
+    ref.read(toastProvider.notifier).show('Park on level ground to turn on $name', type: ToastType.warning);
     return true;
   }
 
