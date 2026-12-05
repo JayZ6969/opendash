@@ -27,6 +27,7 @@ class SoundSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(soundSettingsProvider);
+    final media = ref.watch(vehicleProvider.select((v) => v.volume));
     final n = ref.read(soundSettingsProvider.notifier);
     final params = s.presetParams;
     final live = this.live ?? useAidlVehicle;
@@ -90,6 +91,13 @@ class SoundSection extends ConsumerWidget {
         const SectionHeader('Volume'),
         if (!live)
           SliderRow(label: 'Sound Volume', value: s.soundVolume.toDouble(), onChanged: (x) => n.setSoundVolume(x.round())),
+        // Stock's Sounds page has it; the same level as the volume popup.
+        SliderRow(
+          key: const ValueKey('media-volume'),
+          label: 'Media Volume',
+          value: media.toDouble(),
+          onChanged: (x) => ref.read(vehicleProvider.notifier).setVolume(x.round(), announce: false),
+        ),
         SliderRow(label: 'Motor Volume', value: s.motorVolume.toDouble(), onChanged: (x) => n.setMotorVolume(x.round())),
         SliderRow(
           label: 'Chime Volume',
