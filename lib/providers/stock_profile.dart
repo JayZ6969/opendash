@@ -207,7 +207,10 @@ class Service7Profile extends MoveOs5Profile {
     super.normalise(delta);
     // 4.6.14 and 5.0.2 `SettingsServerConnection.setChimeVolume` /
     // `setMotorVolume` halve the 0-14 they are sent and echo 0-7; 7.1.30
-    // keeps it whole (chime 14 becomes 15) and echoes that.
+    // keeps it whole (chime 14 becomes 15) and echoes that. What goes out
+    // stays 0-14: the 7.1.30 dashboard sends its slider's 0-14 as 5.0.2's
+    // does (`SettingsInfoManager` cases 2, 10, 16), and the service's
+    // 14 -> 15 is there for it.
     for (final key in const ['_chimeVolume', '_motorVolume']) {
       final level = delta[key];
       if (level is int) delta[key] = (level / 2).round().clamp(0, 7);
