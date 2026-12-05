@@ -7,6 +7,7 @@ import '../../state/last_known.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
+import '../../state/trip_readout.dart';
 import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
@@ -24,10 +25,11 @@ class TripStrip extends ConsumerWidget {
     final odo = ref.watch(vehicleProvider.select((v) => v.odometer));
     final staleOdo = ref.watch(staleOdometerProvider);
     final trip = ref.watch(vehicleProvider.select((v) => v.tripMeter));
+    final shown = ref.watch(tripViewProvider);
     final media = ref.watch(vehicleProvider.select((v) => v.mediaVisible));
     final riding = ref.watch(ridingLockoutProvider);
     // Not beside the media bar: it needs the room.
-    final hint = !riding && !media && ref.watch(tripHintProvider) && TripHint.neverReset(trip, odo);
+    final hint = !riding && !shown.ride && !media && ref.watch(tripHintProvider) && TripHint.neverReset(trip, odo);
     final theme = ref.watch(uiThemeProvider);
     final useMiles = ref.watch(useMilesProvider);
     final unit = distanceUnit(useMiles);
@@ -46,8 +48,25 @@ class TripStrip extends ConsumerWidget {
             stale: staleOdo != null,
           ),
           const SizedBox(width: 56),
-          _Reading(value: '${toDisplayDistanceD(trip, useMiles).toStringAsFixed(1)} $unit', caption: 'trip', theme: theme),
-          if (!riding)
+          // A tap switches between the trip and this ride; only the mark resets.
+          GestureDetector(
+            key: const ValueKey('trip-key'),
+            behavior: HitTestBehavior.opaque,
+            onTap: ref.read(tripShowsRideProvider.notifier).toggle,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: height),
+              child: Center(
+                widthFactor: 1,
+                child: _Reading(
+                  value: '${shown.text} $unit',
+                  caption: shown.ride ? 'this ride' : 'trip',
+                  theme: theme,
+                  stale: shown.value == null,
+                ),
+              ),
+            ),
+          ),
+          if (!riding && !shown.ride)
             GestureDetector(
               key: const ValueKey('trip-reset'),
               behavior: HitTestBehavior.opaque,

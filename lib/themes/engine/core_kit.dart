@@ -44,6 +44,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind
 import '../../widgets/overlays/nav_bar.dart' show TurnIcon, turnKindFor;
 import '../../models/app_catalog.dart';
 import '../../state/range_readout.dart';
+import '../../state/trip_readout.dart';
 import '../../state/temp_readout.dart';
 import '../../state/battery_health_state.dart' show trueRangeProvider;
 import '../../state/settings_state.dart';
@@ -138,7 +139,26 @@ class CoreKit implements ClusterKit {
       _ModePicker(size: size, shape: shape, style: style ?? const ControlStyle());
 
   @override
-  Widget tripReset(Widget Function(BuildContext, bool) draw) => _TripReset(draw: draw);
+  Widget trip(Widget Function(BuildContext, TripView, Widget Function(Widget), Widget Function(Widget)?) place) {
+    placed.add('trip');
+    return Consumer(
+      builder: (context, ref, _) {
+        final t = ref.watch(tripViewProvider);
+        final offered = !t.ride && !ref.watch(ridingLockoutProvider);
+        return place(
+          context,
+          t,
+          (child) => GestureDetector(
+            key: const ValueKey('trip-key'),
+            behavior: HitTestBehavior.opaque,
+            onTap: ref.read(tripShowsRideProvider.notifier).toggle,
+            child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: child),
+          ),
+          offered ? (mark) => _TripReset(mark: mark) : null,
+        );
+      },
+    );
+  }
 
   @override
   Widget shortcutKey(Widget Function(BuildContext, Widget?) place, {Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
@@ -319,11 +339,9 @@ final rideViewProvider = Provider<RideView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final staleOdo = ref.watch(staleOdometerProvider);
   final v = ref.watch(vehicleProvider.select((v) => (
-        trip: v.tripMeter,
         odo: !v.hhmisBacked || v.odometer > 0 ? v.odometer : null,
       )));
   return RideView(
-    trip: toDisplayDistanceD(v.trip, useMiles).toStringAsFixed(1),
     odo: switch (v.odo ?? staleOdo) {
       null => null,
       final km => groupThousands(toDisplayDistance(km, useMiles)),
@@ -866,23 +884,24 @@ class _RowPainter extends CustomPainter {
 
 /// Resets the trip only at a stop, through core's confirmation.
 class _TripReset extends ConsumerWidget {
-  const _TripReset({required this.draw});
-  final Widget Function(BuildContext, bool) draw;
+  const _TripReset({required this.mark});
+  final Widget mark;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final riding = ref.watch(ridingLockoutProvider);
-    return GestureDetector(
-      key: const ValueKey('trip-reset'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        uiTap('trip-reset', {'allowed': !riding});
-        if (riding) return;
-        ref.read(tripResetProvider.notifier).open();
-      },
-      child: ConstrainedBox(constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control), child: draw(context, !riding)),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
+        key: const ValueKey('trip-reset'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final riding = ref.read(ridingLockoutProvider);
+          uiTap('trip-reset', {'allowed': !riding});
+          if (riding) return;
+          ref.read(tripResetProvider.notifier).open();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: DashTouch.control),
+          child: Center(child: mark),
+        ),
+      );
 }
 
 enum _KeyKind { settings, trunk }

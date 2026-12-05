@@ -1004,6 +1004,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       lockState: 4,
       socSeen: false,
       rangeSeen: false,
+      rideDistanceSeen: false,
       speedSeen: false,
       rpmSeen: false,
       motorTempSeen: false,

@@ -399,7 +399,8 @@ class _Badge extends StatelessWidget {
       );
 }
 
-/// Trip (a tap at a stop resets it), odometer, motor and pack temperatures.
+/// The trip or this ride (a tap switches; the mark at a stop resets the
+/// trip), and the odometer.
 class _StatsCard extends StatelessWidget {
   const _StatsCard(this.kit);
   final ClusterKit kit;
@@ -407,33 +408,36 @@ class _StatsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
-    return kit.ride((context, r) {
-      Widget cell(Widget child) => Expanded(child: Align(alignment: Alignment.centerLeft, child: child));
-      return ApexCell(
-        key: const ValueKey('apex-stats'),
-        palette: p,
-        height: ApexLayout.cardHeight,
-        child: Row(
-          children: [
-            cell(kit.tripReset((context, atStop) => Align(
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(child: ApexReadout(label: 'TRIP ${r.distanceUnit}', value: r.trip, palette: p)),
-                      // A reset is offered at a stop only, as on Classic's strip.
-                      if (atStop) ...[
-                        const SizedBox(width: 8),
-                        Icon(Icons.refresh_rounded, key: const ValueKey('apex-trip-reset-mark'), size: 28, color: ApexTheme.brandIn(p)),
-                      ],
-                    ],
+    Widget cell(Widget child) => Expanded(child: Align(alignment: Alignment.centerLeft, child: child));
+    return ApexCell(
+      key: const ValueKey('apex-stats'),
+      palette: p,
+      height: ApexLayout.cardHeight,
+      child: Row(
+        children: [
+          cell(kit.trip((context, t, tap, reset) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: tap(Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      child: ApexReadout(
+                        label: '${t.ride ? 'THIS RIDE' : 'TRIP'} ${t.distanceUnit}',
+                        value: t.text,
+                        color: t.value == null ? p.ash : null,
+                        valueKey: const ValueKey('apex-trip'),
+                        palette: p,
+                      ),
+                    )),
                   ),
-                ))),
-            cell(ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p)),
-          ],
-        ),
-      );
-    });
+                  if (reset != null) reset(Icon(Icons.refresh_rounded, key: const ValueKey('apex-trip-reset-mark'), size: 28, color: ApexTheme.brandIn(p))),
+                ],
+              ))),
+          cell(kit.ride((context, r) => ApexReadout(label: 'ODO ${r.distanceUnit}', value: r.odo ?? '—', color: r.odo == null || r.odoSeen ? p.ash : null, palette: p))),
+        ],
+      ),
+    );
   }
 }
 

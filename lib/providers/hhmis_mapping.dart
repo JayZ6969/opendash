@@ -179,7 +179,7 @@ VehicleData _applyOne(
       final m = _num(raw);
       return m == null
           ? v
-          : v.copyWith(rideDistanceKm: m.clamp(0, 999999) / 1000.0);
+          : v.copyWith(rideDistanceKm: m.clamp(0, 999999) / 1000.0, rideDistanceSeen: true);
     case 'BOOL_LEFT_INDICATOR_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(turnLeft: b);

@@ -100,6 +100,10 @@ abstract final class PrefsKeys {
   /// The dash's temperature figure shows all four parts, not one: the
   /// rider's tap on it, kept until they tap again (`lib/state/temp_readout.dart`).
   static const tempsAll = 'temps.all';
+
+  /// The dash's trip figure shows this ride, not the trip meter: the rider's
+  /// tap on it, kept until they tap again (`lib/state/trip_readout.dart`).
+  static const tripShowsRide = 'trip.ride';
   static const lockDate = 'lockDate';
   static const autoDark = 'autoDark';
   static const sound = 'sound';

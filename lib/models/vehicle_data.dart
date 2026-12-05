@@ -641,6 +641,7 @@ class VehicleData {
     this.odometerM = 0,
     this.tripMeter = 0,
     this.rideDistanceKm = 0,
+    this.rideDistanceSeen = true,
     this.turnLeft = false,
     this.turnRight = false,
     this.hazard = false,
@@ -855,6 +856,10 @@ class VehicleData {
   /// keeps it. The scooter sets it back to 0 by itself, mostly while locked
   /// (see `hhmis_mapping.dart`); OpenDash has no command that does.
   final double rideDistanceKm;
+
+  /// False on the scooter until HHMIS has sent [rideDistanceKm] once, as
+  /// [socSeen]: before then its 0 is a placeholder, not a ride.
+  final bool rideDistanceSeen;
   final bool turnLeft;
   final bool turnRight;
 
@@ -1380,6 +1385,7 @@ class VehicleData {
   bool get movingOrUnknown => !provenStopped;
   bool get socKnown => hhmisKnown && socSeen;
   bool get rangeKnown => hhmisKnown && rangeSeen;
+  bool get rideDistanceKnown => hhmisKnown && rideDistanceSeen;
   bool get motorTempKnown => hhmisKnown && motorTempSeen && !_motorTempAsleep;
   bool get batteryTempKnown => hhmisKnown && batteryTempSeen;
 
@@ -1712,6 +1718,7 @@ class VehicleData {
     int? odometerM,
     double? tripMeter,
     double? rideDistanceKm,
+    bool? rideDistanceSeen,
     bool? turnLeft,
     bool? turnRight,
     bool? hazard,
@@ -1905,6 +1912,7 @@ class VehicleData {
       odometerM: odometerM ?? this.odometerM,
       tripMeter: tripMeter ?? this.tripMeter,
       rideDistanceKm: rideDistanceKm ?? this.rideDistanceKm,
+      rideDistanceSeen: rideDistanceSeen ?? this.rideDistanceSeen,
       turnLeft: turnLeft ?? this.turnLeft,
       turnRight: turnRight ?? this.turnRight,
       hazard: hazard ?? this.hazard,
@@ -2122,6 +2130,7 @@ class VehicleData {
     odometerM,
     tripMeter,
     rideDistanceKm,
+    rideDistanceSeen,
     turnLeft,
     turnRight,
     hazard,

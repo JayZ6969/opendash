@@ -346,20 +346,27 @@ class _CockpitCluster extends StatelessWidget {
               )),
         ),
 
-        // The trip (a tap at a stop resets it) and the odometer.
+        // The trip or this ride (a tap switches; the mark at a stop resets
+        // the trip) and the odometer.
         Positioned(
           left: CockpitLayout.side,
           top: CockpitLayout.meterTop,
-          child: kit.ride((context, r) => kit.tripReset((context, atStop) => SizedBox(
-                width: CockpitLayout.meterWidth,
-                child: _Meter(
-                  caption: 'TRIP',
-                  value: r.trip,
-                  unit: r.distanceUnit,
-                  p: p,
-                  trailing: atStop ? Icon(Icons.refresh_rounded, key: const ValueKey('cockpit-trip-reset'), size: 28, color: glow) : null,
-                ),
-              ))),
+          width: CockpitLayout.meterWidth,
+          child: kit.trip((context, t, tap, reset) => Row(
+                children: [
+                  Flexible(
+                    child: tap(_Meter(
+                      key: const ValueKey('cockpit-trip'),
+                      caption: t.ride ? 'THIS RIDE' : 'TRIP',
+                      value: t.text,
+                      unit: t.distanceUnit,
+                      p: p,
+                      dim: t.value == null,
+                    )),
+                  ),
+                  if (reset != null) reset(Icon(Icons.refresh_rounded, key: const ValueKey('cockpit-trip-reset'), size: 28, color: glow)),
+                ],
+              )),
         ),
         Positioned(
           right: CockpitLayout.side,
@@ -547,12 +554,11 @@ class _CockpitTemps extends StatelessWidget {
 }
 
 class _Meter extends StatelessWidget {
-  const _Meter({super.key, required this.caption, required this.value, required this.unit, required this.p, this.trailing, this.dim = false, this.end = false});
+  const _Meter({super.key, required this.caption, required this.value, required this.unit, required this.p, this.dim = false, this.end = false});
   final String caption;
   final String value;
   final String unit;
   final DashPalette p;
-  final Widget? trailing;
   final bool dim;
   final bool end;
 
@@ -563,16 +569,11 @@ class _Meter extends StatelessWidget {
         children: [
           Text(caption, style: CockpitType.style(20, p.ash, spacing: 2)),
           const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text('$value ${unit.toUpperCase()}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: CockpitType.style(30, dim ? p.ash : p.bone)),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-            ],
+          // A long distance shrinks a little rather than lose a digit.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: end ? Alignment.centerRight : Alignment.centerLeft,
+            child: Text('$value ${unit.toUpperCase()}', maxLines: 1, style: CockpitType.style(30, dim ? p.ash : p.bone)),
           ),
         ],
       );
