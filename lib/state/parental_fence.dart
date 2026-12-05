@@ -21,10 +21,10 @@ import 'toast_state.dart';
 final parentalFenceProvider = NotifierProvider<ParentalFenceNotifier, void>(ParentalFenceNotifier.new);
 
 class ParentalFenceNotifier extends Notifier<void> {
-  /// Stock `NotificationText`, each a red 3 s popup.
-  static const timeBreached = 'Your time-bound access has ended';
-  static const geoBreached = 'You are restricted to ride in this location';
-  static const bothBreached = 'You have breached both the location and time restriction.';
+  /// Where stock shows a red 3 s popup (`NotificationText`), in our words.
+  static const timeBreached = 'Your riding time is over';
+  static const geoBreached = "You can't ride in this area";
+  static const bothBreached = 'Outside the allowed area and time';
 
   bool _moved = false;
 

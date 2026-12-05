@@ -24,9 +24,9 @@ class AccidentScreen extends ConsumerWidget {
     final n = ref.read(safetyScreenProvider.notifier);
     return SafetyScaffold(
       kicker: 'ACCIDENT DETECTED',
-      title: 'Are you safe?',
-      lines: const ['Looks like you had an accident.', 'Let us know if you are safe or need any help.'],
-      note: sosIn != null ? 'Sending SOS alert in $sosIn s' : 'Call $emergencyNumber if you need emergency services',
+      title: 'Are you OK?',
+      lines: const ['The scooter sensed a possible crash.', "Tell us if you're fine or need help."],
+      note: sosIn != null ? 'SOS goes out in $sosIn s' : 'Call $emergencyNumber if you need emergency services',
       noteKey: sosIn != null ? const ValueKey('safety-sos-countdown') : null,
       noteColor: sosIn != null ? DashColors.critical : null,
       actions: [
@@ -40,7 +40,7 @@ class AccidentScreen extends ConsumerWidget {
           },
         ),
         SafetyButton(
-          'Get help',
+          'I need help',
           key: const ValueKey('safety-accident-help'),
           filled: true,
           enabled: !busy,
