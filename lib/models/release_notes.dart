@@ -88,13 +88,20 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.6.0-beta.4': ReleaseNotes('0.6.0-beta.4', [
-    ReleaseNote('phone-setup', 'Setting up from the companion app no longer flashes the terms or a theme change.', kind: NoteKind.improved),
-    ReleaseNote('phone-update', 'An update sent from the companion app waits on a card until you install it at a stop.', kind: NoteKind.added),
-    ReleaseNote('helper-install-stuck', "Installing OpenDash Helper can't get stuck. Tap Install to bring Android's screen back.", kind: NoteKind.fixed),
-    ReleaseNote('lock-resend', 'A lock that failed or was cancelled is no longer sent again a few seconds later.', kind: NoteKind.fixed),
-    ReleaseNote('charging-modes', "Charging shows each mode on True Range. Tap the range for the scooter's own figure.", kind: NoteKind.improved),
-    ReleaseNote('island-fit', 'The island fits 800x480 screens and shows True Range in your units.', kind: NoteKind.fixed),
-    ReleaseNote('tidy-keys', 'One key per app, evenly spaced status icons, and charge history on one line.', kind: NoteKind.fixed),
+    ReleaseNote('trip-this-ride', 'Tap the trip on the dash to switch to this ride and back. Reset the trip with its ↻ key.',
+        kind: NoteKind.added),
+    ReleaseNote('temps-follow', 'Tap the temperature to see all four. On its own it shows whichever part is heating up.',
+        kind: NoteKind.improved),
+    ReleaseNote('battery-aside', 'Swipe the right panel to another page: battery and range now stay beside the trip.',
+        kind: NoteKind.added, showMe: ShowMe.tripPage),
+    ReleaseNote('charging-modes', "Charging: tap the range for the scooter's own figures. Each mode now follows True Range.",
+        kind: NoteKind.improved),
+    ReleaseNote('phone-update', 'An update sent from the companion app waits on a card. Tap Install now at a stop.',
+        kind: NoteKind.added),
+    ReleaseNote('warned-apps', 'If an unsafe mod is on the scooter, Apps warns you and offers Remove.',
+        kind: NoteKind.added, showMe: ShowMe.apps),
+    ReleaseNote('fixes', 'A stuck helper install, a lock sent after a cancel, and the island on small screens.',
+        kind: NoteKind.fixed),
   ]),
   '0.6.0-beta.3': ReleaseNotes('0.6.0-beta.3', [
     ReleaseNote('island-position', 'Drag the island once to choose its position in Diagnostics and across apps.', kind: NoteKind.improved),

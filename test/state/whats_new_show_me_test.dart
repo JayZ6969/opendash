@@ -76,8 +76,11 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // 0.6.0-beta.2: these lines lead to no single destination.
       'diagnostics-island' || 'diagnostics-tuck' || 'diagnostics-latch' || 'diagnostics-untuck' => null,
       'island-position' || 'island-idle-tab' || 'island-ride-panel' || 'island-dashboard' || 'island-hill-hold' => null,
-      // 0.6.0-beta.4: these lines lead to no single destination.
-      'phone-setup' || 'phone-update' || 'helper-install-stuck' || 'lock-resend' || 'charging-modes' || 'island-fit' || 'tidy-keys' => null,
+      // 0.6.0-beta.4
+      'trip-this-ride' || 'temps-follow' || 'charging-modes' || 'phone-update' => null,
+      // The trip page is off the battery page: the readout is in the strip.
+      'battery-aside' => theme == 'apex' ? ['apex-battery-aside'] : theme == 'classic' ? ['battery-aside'] : null,
+      'warned-apps' => ['apps-body'],
       'lock-stable' => ['quick-shade'],
       'appearance' => ['appearance'],
       'storage' => ['diag-storage'],
