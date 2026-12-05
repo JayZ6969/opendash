@@ -588,7 +588,7 @@ class _ChargeHistory extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Charge history', style: DashText.caption(18)),
+                Text('Charge history', style: DashText.caption(20)),
                 const SizedBox(width: 6),
                 Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: DashColors.ash),
               ],
@@ -604,7 +604,7 @@ class _ChargeHistory extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (rows.isEmpty) Text('No sessions yet', style: DashText.caption(18, color: DashColors.ash)),
+                    if (rows.isEmpty) Text('No sessions yet', style: DashText.caption(20, color: DashColors.ash)),
                     for (var i = 0; i < rows.length; i++)
                       Padding(
                         key: ValueKey('charge-history-row-$i'),
@@ -612,10 +612,11 @@ class _ChargeHistory extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox(width: 64, child: Text(chargeHistoryDate(rows[i].timestamp), style: DashText.caption(18, color: DashColors.ash))),
-                            SizedBox(width: 78, child: Text('${rows[i].startSoc}→${rows[i].endSoc}%', style: DashText.caption(18, color: DashColors.bone))),
-                            SizedBox(width: 86, child: Text('${rows[i].energyKwh.toStringAsFixed(2)} kWh', style: DashText.caption(18, color: DashColors.bone))),
-                            SizedBox(width: 58, child: Text('${rows[i].durationMinutes} min', style: DashText.caption(18, color: DashColors.bone), textAlign: TextAlign.right)),
+                            // Sized for the 20 px floor: at 18 the columns wrapped "82→82 %" and "48 min".
+                            SizedBox(width: 72, child: Text(chargeHistoryDate(rows[i].timestamp), maxLines: 1, softWrap: false, style: DashText.caption(20, color: DashColors.ash))),
+                            SizedBox(width: 98, child: Text('${rows[i].startSoc}→${rows[i].endSoc}%', maxLines: 1, softWrap: false, style: DashText.caption(20, color: DashColors.bone))),
+                            SizedBox(width: 92, child: Text('${rows[i].energyKwh.toStringAsFixed(2)} kWh', maxLines: 1, softWrap: false, style: DashText.caption(20, color: DashColors.bone))),
+                            SizedBox(width: 72, child: Text('${rows[i].durationMinutes} min', maxLines: 1, softWrap: false, style: DashText.caption(20, color: DashColors.bone), textAlign: TextAlign.right)),
                           ],
                         ),
                       ),
