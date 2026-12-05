@@ -885,6 +885,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int? _firstPasscodeAtMicros;
   int _reattachAttempts = 0;
   int? _nextReattachAfter;
+  bool _reattachHeldLogged = false;
   int? _reattachSentMicros;
   int _attempts = VehicleNotifier.maxPasscodeAttempts;
   int _seq = 0;
@@ -3083,6 +3084,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _resetReattach() {
     _reattachAttempts = 0;
     _nextReattachAfter = null;
+    _reattachHeldLogged = false;
   }
 
   /// While paused the stock dashboard may legitimately hold HHMIS's single
@@ -3090,12 +3092,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _checkStaleness({
     bool resumeTriggered = false,
     Duration threshold = stalenessThreshold,
+    bool passcodeUnanswered = false,
   }) {
     final connectedAt = _connectedAtMicros;
     if (!_resumed || connectedAt == null) return;
     final now = AnalyticsLogger.instance.monoMicros;
     final gap = now - (_lastHhmisMicros ?? connectedAt);
     if (gap < threshold.inMicroseconds) return;
+    // addCallback in PASSCODE leaves HHMIS's state blocker set, holding back
+    // LOCK and CHARGING until PARK. Only a PIN waiting on an answer is worth
+    // that: the unlock it brings clears the blocker.
+    if (!passcodeUnanswered && _lastRaw['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStatePasscode) {
+      if (!_reattachHeldLogged) {
+        _reattachHeldLogged = true;
+        logEvent('hhmis', 'reattach_held', {'gap_s': gap ~/ 1000000, 'reason': 'passcode'});
+      }
+      return;
+    }
     if (_reattachAttempts >= reattachBackoffs.length) return;
     if (now < (_nextReattachAfter ?? 0)) return;
     logEvent('hhmis', 'reattach_scheduled', {
@@ -4668,7 +4681,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     logEvent('safety', 'passcode_no_answer', {});
     toast("Scooter didn't answer, try again", ToastType.warning);
     _finishPasscode(false, VehicleNotifier.passcodeNoAnswer);
-    _checkStaleness(threshold: passcodeStaleness);
+    _checkStaleness(threshold: passcodeStaleness, passcodeUnanswered: true);
   }
 
   void _finishPasscode(bool ok, int remaining) {

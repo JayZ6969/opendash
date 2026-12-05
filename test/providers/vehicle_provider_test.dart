@@ -2259,6 +2259,20 @@ void main() {
         });
       });
 
+      // HHMIS answers addCallback with LOCK and leaves its passcode blocker
+      // set, holding back LOCK and CHARGING until PARK (U05-F2).
+      test('silence on the passcode screen does not reattach; an unanswered PIN still does', () {
+        onFakeClock((async, h) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 2});
+          async.elapse(const Duration(seconds: 40));
+          expect(reattaches(h), 0);
+          expect(events('hhmis', 'reattach_held'), isNotEmpty);
+          h.notifier.verifyPasscode('123456');
+          async.elapse(AidlVehicleNotifier.passcodeTimeout + const Duration(milliseconds: 1));
+          expect(reattaches(h), 1, reason: 'the rider waits on an answer, and the unlock that follows clears the blocker');
+        });
+      });
+
       test('resume with fresh data does not reattach', () {
         onFakeClock((async, h) {
           h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_SPEED': 0});
