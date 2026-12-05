@@ -691,6 +691,7 @@ class _Root extends ConsumerWidget {
     // arrive whether or not the Bluetooth screen has ever been opened.
     ref.listen(btSettingsProvider, (_, _) {});
     ref.watch(autoThemeProvider);
+    ref.watch(keyboardThemeProvider);
     ref.watch(autoBrightnessProvider);
     ref.watch(greetingProvider);
     ref.listen(faultHistoryProvider, (_, _) {});

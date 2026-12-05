@@ -32,6 +32,8 @@ class StockCallsTest {
             "disconnectDevice" to 0x16, "connectDevice" to 0x17, "callAction" to 0x18, "registerAllBtProfiles" to 0x19,
             "setScanMode" to 0x1c, "setAllBtProfilesPriority" to 0x1f, "getBondedDevices" to 0x25, "isBTProfileNull" to 0x33,
             "getConnectionState" to 0x35, "getScanMode" to 0x37, "enablePhoneCalls" to 0x38,
+            "setAudioRouteAllowed" to 0x2d, "connectAudio" to 0x2e, "disconnectAudio" to 0x2f, "getAudioState" to 0x30,
+            "syncPhonebookAgain" to 0x3a, "setDiscoverableName" to 0x2a,
         )
         assertEquals(data.keys, HsssCalls.ALLOWED)
         assertEquals(data, HsssCalls.ALLOWED.associateWith { HsssCalls.dataCall(builtin, it) })
@@ -162,5 +164,17 @@ class StockCallsTest {
 
         val profile = HpmsCalls.resolve(mapOf(HpmsCalls.SERVICE to mapOf("updateInt" to 8), HpmsCalls.CMD to mapOf("INT_PASSCODE" to 3)))
         assertThrows(IllegalArgumentException::class.java) { HpmsCalls.updateInt(profile, "INT_PASSCODE") }
+    }
+
+    @Test
+    fun `the hypercharger calls are the stock ones, and only paid or nothing is told`() {
+        val hpms = HpmsCalls.resolve(null)
+        assertEquals(39, HpmsCalls.paymentStatus(hpms))
+        assertEquals(1 to 2, HpmsCalls.responseCodes(hpms))
+        assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_PAID))
+        assertEquals(42, HpmsCalls.dueStatus(hpms, HpmsCalls.DUES_SNA))
+        // DUES_PENDING also stops the charge: OpenDash never says it.
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 1) }
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.dueStatus(hpms, 3) }
     }
 }

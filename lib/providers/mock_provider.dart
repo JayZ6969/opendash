@@ -205,6 +205,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         lockState: 4,
         odometer: 12408,
         tripMeter: 128.4,
+        inclinationDegrees: 0,
         time: _now(),
         lowBeam: false,
         rejectCallAllowed: false,
@@ -972,6 +973,11 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setThermalWarning(bool on) => state = state.copyWith(thermalWarning: on);
   void setThermalRunaway(bool on) => state = state.copyWith(thermalRunaway: on);
   @visibleForTesting
+  void debugSetMotion({bool? reverse, bool? parkAssist}) =>
+      state = state.copyWith(reverse: reverse, parkAssist: parkAssist);
+  @visibleForTesting
+  void debugSetBtLock(bool lock) => state = state.copyWith(btLock: lock);
+  @visibleForTesting
   void setNotice(VehicleNotice? n) => state = state.copyWith(notice: () => n);
   @visibleForTesting
   void debugSetPendingLock(LockSource source) => state = state.copyWith(
@@ -1112,6 +1118,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
     state = state.copyWith(
       customRide: state.customRide.copyWith(topSpeedKmh: topSpeedKmh, powerPercent: powerPercent, throttle: throttle, regen: regen),
     );
+    return true;
+  }
+
+  /// Gen 3's brake-by-wire strength (0 off to 3 high). True when the
+  /// scooter took it, false when it refused or it may not go, null when it
+  /// gave no answer.
+  Future<bool?> setBrakeByWire(int strength) async {
+    state = state.copyWith(bbwStrength: () => strength);
     return true;
   }
 
@@ -1265,7 +1279,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// them.
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
+
+  /// The battery-health card is on screen: stock acknowledges HHMIS's saved
+  /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
+  void acknowledgeHealthPopup() {}
   void setSoundMood(int mood) {}
+
+  /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
+  void playChime(int chime) => logEvent('hhmis', 'chime', {'chime': chime});
 
   /// A riding feature toggle; the bridge forwards it as a ClientCmd.
   void setFeature(RidingFeature feature, bool on) {}
@@ -1273,6 +1294,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// The rest of the riding settings that reach the vehicle; all ClientCmds
   /// on the bridge, nothing to do in the mock.
   void acceptHillHoldTerms() {}
+
+  /// Stock `ACTION_SCOOTER_CALIBRATION` step 4: HILL_HOLD_CALIBRATION_REQ.
+  void calibrateHillHold() {}
+
+  /// Stock `ACTION_STOP_CHARGING_PRESSED` on the hypercharging screen.
+  void stopCharging() {}
   void sendAlarmSound(int index) {}
   void stopAlarmSound() {}
   void sendSafetySensitivity(int level) {}
@@ -1319,6 +1346,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// notifier (HSSS `callAction`).
   Future<bool> Function(String action)? callActionFallback;
 
+  /// A call changed state (ringing, dialling, answered, over). Set by the
+  /// Bluetooth settings notifier, which routes the call's audio.
+  void Function()? callStateHandler;
+
   String _phonebookName = '';
 
   /// The caller's name from the phonebook HSSS pulled, for the call whose
@@ -1355,6 +1386,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// Called when the head unit reports a volume nobody here asked for
   /// (the handlebar buttons, the phone). Set by the volume popup.
   void Function()? onExternalVolume;
+
+  /// The call stream's level in an answered call, moved on the handlebar
+  /// (`INT_CALL_VOLUME`). Set by the call bar's volume readout.
+  void Function(int level)? onCallVolume;
 
   void announceVolume() => _toast('Volume: ${state.volume}%', ToastType.info);
 

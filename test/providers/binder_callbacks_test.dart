@@ -10,6 +10,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/sound_settings.dart';
 import 'package:opendash/state/sun_times.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -550,6 +551,27 @@ void main() {
       });
     });
 
+    test('a manual high beam that outlived the process is still put out at LOCK', () async {
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+      addTearDown(PrefsService.resetForTest);
+      final first = _Harness();
+      first.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      first.notifier.toggleHighBeam();
+      await Future<void>.delayed(Duration.zero);
+      expect(first.calls, contains(beamOn));
+      first.dispose();
+
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      expect(state(h).highBeam, isTrue, reason: 'the lamp this dashboard lit before it died');
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, contains(beamOff));
+      expect(PrefsService.getBool(PrefsKeys.highBeamOverride, true), isFalse);
+      h.dispose();
+    });
+
     test('a pause that outlived the process: the profile\'s 0 is ignored and the next park resumes', () async {
       SharedPreferences.setMockInitialValues({PrefsKeys.smartHeadlightPaused: true});
       await PrefsService.init();
@@ -659,12 +681,37 @@ void main() {
       h.dispose();
     });
 
+    test('opening the battery health card acknowledges it, as stock does on showing its own', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_unlocked': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+      h.container.read(sohPopupOpenProvider.notifier).open();
+      await pumpEventQueue();
+      expect(h.container.read(sohPopupOpenProvider), isTrue);
+      expect(h.calls, contains('acknowledgePopup null'));
+      expect(_events('hhmis', 'popup_ack'), hasLength(1));
+      h.dispose();
+    });
+
     test('null fields do not break the log line', () {
       final h = _Harness();
       h.notifier.onEvent({
         '_popupCommand': {'id': null, 'header': null, 'content': null, 'icon': null},
       });
       expect(_data(_events('hhmis', 'popup_command').single)['content_len'], isNull);
+      h.dispose();
+    });
+  });
+
+  group('driver access (the profile service\'s time fence)', () {
+    test('the fence ending revokes access, a changed or deleted one restores it, as stock', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
+      h.calls.clear();
+      h.notifier.onEvent({'_accessRevoke': true});
+      h.notifier.onEvent({'_accessRevoke': false});
+      await pumpEventQueue();
+      expect(h.calls, ['sendVoidCmd DRIVER_ACCESS_REVOKED_ENABLE=null', 'sendVoidCmd DRIVER_ACCESS_REVOKED_DISABLE=null']);
+      expect(_events('hhmis', 'driver_access'), hasLength(2));
       h.dispose();
     });
   });

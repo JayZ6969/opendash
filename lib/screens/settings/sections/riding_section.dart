@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'custom_ride_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +11,9 @@ import '../widgets.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/typography.dart';
+import '../../../state/brake_by_wire.dart';
 import '../../../state/scooter_capabilities.dart';
+import '../../../state/settings_state.dart';
 import '../../../providers/mock_provider.dart';
 
 class RidingSection extends ConsumerWidget {
@@ -78,7 +82,7 @@ class RidingSection extends ConsumerWidget {
           SectionHeader(header, key: ValueKey('riding-group-${features.first.name}')),
           // REGEN_SETTINGS_UPDATE carries a mode, not a level; Off is a mode
           // of its own, so there is no separate regen on/off toggle.
-          if (header == 'Braking & Stability' && scooter.regenModes)
+          if (header == 'Braking & Stability' && scooter.regenModes && ref.watch(brakeByWireProvider) == null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
@@ -96,6 +100,7 @@ class RidingSection extends ConsumerWidget {
                 ],
               ),
             ),
+          if (header == 'Braking & Stability' && scooter.brakeByWire) const BrakeByWireRow(),
           for (final f in features.where(scooter.feature)) ...[
             ToggleRow(
               key: ValueKey('riding-${f.name}'),
@@ -109,6 +114,8 @@ class RidingSection extends ConsumerWidget {
               value: s.isOn(f),
               onChanged: (on) => n.setFeature(f, on),
             ),
+            if (f == RidingFeature.hillHold && scooter.sends('HILL_HOLD_CALIBRATION_REQ'))
+              sub(f, _CalibrateButton(onConfirmed: n.calibrateHillHold)),
             if (f == RidingFeature.tamper)
               sub(
                 f,
@@ -152,6 +159,100 @@ class RidingSection extends ConsumerWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Stock's calibration screens end in one request; a calibration taken on a
+/// slope makes hill hold worse, so the first tap only says what is needed.
+class _CalibrateButton extends StatefulWidget {
+  const _CalibrateButton({required this.onConfirmed});
+  final VoidCallback onConfirmed;
+
+  @override
+  State<_CalibrateButton> createState() => _CalibrateButtonState();
+}
+
+class _CalibrateButtonState extends State<_CalibrateButton> {
+  static const _confirmFor = Duration(seconds: 5);
+  Timer? _armed;
+
+  @override
+  void dispose() {
+    _armed?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (_armed != null) {
+      _armed!.cancel();
+      setState(() => _armed = null);
+      widget.onConfirmed();
+      return;
+    }
+    setState(() => _armed = Timer(_confirmFor, () => mounted ? setState(() => _armed = null) : null));
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_armed != null) ...[
+            Text('Park the scooter on level ground first', style: DashText.caption(20)),
+            const SizedBox(height: 8),
+          ],
+          PrimaryButton(
+            _armed == null ? 'Calibrate hill hold' : 'Tap again to calibrate',
+            key: const ValueKey('riding-hillHoldCalibrate'),
+            onTap: _tap,
+          ),
+        ],
+      );
+}
+
+/// 7.1.30's brake-by-wire strength: in PARK only, and not while a regen
+/// pick is waiting, as stock shows it. The scooter's own strength is what
+/// is selected; a pick shows until it answers.
+class BrakeByWireRow extends ConsumerWidget {
+  const BrakeByWireRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (parked, strength, gains) =
+        ref.watch(vehicleProvider.select((v) => (v.vehicleState == VehicleState.parked, v.bbwStrength, v.bbwGains)));
+    final pending = ref.watch(brakeByWireProvider);
+    final regenPending = ref.watch(ridingSettingsProvider.select((s) => s.regenPending != null));
+    if (!parked || regenPending) return const SizedBox.shrink();
+    if (ref.watch(brakeByWireFocusProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        Scrollable.ensureVisible(context, alignment: 0.05);
+        ref.read(brakeByWireFocusProvider.notifier).done();
+      });
+    }
+    final shown = pending ?? strength;
+    return Padding(
+      key: const ValueKey('riding-brakeByWire'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Brake by wire strength', style: DashText.caption(20, color: DashColors.bone)),
+          const SizedBox(height: 4),
+          Text('Adjust braking based on your preference for regeneration.', style: DashText.caption(20)),
+          const SizedBox(height: 8),
+          ChipRow<int>(
+            options: const [0, 1, 2, 3],
+            value: shown ?? -1,
+            label: (i) => brakeByWireLabels[i],
+            onSelected: ref.read(brakeByWireProvider.notifier).select,
+          ),
+          if (shown != null) ...[
+            const SizedBox(height: 8),
+            Text(brakeByWireDescription(shown, gains), style: DashText.caption(20)),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -162,6 +162,9 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             "hpmsSos" -> profile.sos(call.argument<String>("method")!!, call.argument<Boolean>("notify") ?: false) { value, error ->
                 if (error == null) result.success(value) else result.error("hpms_error", error, null)
             }
+            "profileType" -> profile.profileType { type, error ->
+                if (error == null) result.success(type) else result.error("hpms_error", error, null)
+            }
             "removeBond" -> result.success(removeBond(call.arguments as String))
             "refresh" -> {
                 lastState = null

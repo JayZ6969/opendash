@@ -156,6 +156,33 @@ void main() {
       AutoThemeScheduler.clock = DateTime.now;
     });
 
+    test('waits with the motor on, in reverse or in park assist, and switches at the stop', () {
+      final v = c.read(vehicleProvider.notifier);
+      for (final hold in <void Function(bool)>[
+        (on) => v.setVehicleState(on ? VehicleState.ready : VehicleState.parked),
+        (on) => v.debugSetMotion(reverse: on),
+        (on) => v.debugSetMotion(parkAssist: on),
+      ]) {
+        AutoThemeScheduler.clock = () => DateTime(2026, 1, 1, 22, 0);
+        s().evaluate(at(22));
+        expect(c.read(themeProvider), DashTheme.ember);
+        hold(true);
+        AutoThemeScheduler.clock = () => DateTime(2026, 1, 2, 7, 0);
+        s().evaluate(at(7));
+        expect(c.read(themeProvider), DashTheme.ember, reason: 'no switch under the rider');
+        hold(false);
+        expect(c.read(themeProvider), DashTheme.light, reason: 'the stop brings the switch');
+      }
+    });
+
+    test('a change to the auto setting applies at once, even riding', () {
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+      AutoThemeScheduler.clock = () => DateTime(2026, 1, 1, 12, 0);
+      c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.off);
+      c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.timeBased);
+      expect(c.read(themeProvider), DashTheme.light);
+    });
+
     test('holds through the minutes that follow, until the schedule next switches', () {
       c.read(themeProvider.notifier).setTheme(DashTheme.light);
       for (final t in [at(22, 1), at(22, 2), at(23, 30), at(3)]) {

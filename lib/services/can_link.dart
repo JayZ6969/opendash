@@ -405,7 +405,7 @@ class CanLink {
   /// which the VCU acts on at any time. The stock head unit can write 0x6A1
   /// (`MasterCommander.sendCloudCommandsToScooter`) but never sends this
   /// value, and its own CTA_LOCK on 0x6BC is only a reply to the VCU's
-  /// popup; S1Mods locks this way. 0x6BC Lock_with_Steering, which no stock
+  /// popup. 0x6BC Lock_with_Steering, which no stock
   /// app sends, is not tried. The only frame OpenDash writes; the caller has
   /// proven the scooter stopped.
   static const appCommandId = 0x6A1;

@@ -16,6 +16,7 @@ import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/scooter_capabilities.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart' show whatsNewReturnProvider, whatsNewTurnProvider;
 import '../../state/widget_panel_state.dart' show ClusterPageShown, clusterPageRequestProvider, clusterPageShownProvider, widgetPageProvider;
@@ -813,7 +814,6 @@ class _ModePicker extends ConsumerWidget {
   final RowShape shape;
   final ControlStyle style;
 
-  static const rows = [DriveMode.hyper, DriveMode.sport, DriveMode.normal, DriveMode.eco];
   static const gap = 8.0;
 
   @override
@@ -821,6 +821,7 @@ class _ModePicker extends ConsumerWidget {
     if (!ref.watch(modePickerOpenProvider)) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     final v = ref.watch(vehicleProvider.select((v) => (mode: v.driveMode, available: v.modesAvailable, custom: v.customRideActive)));
+    final rows = ModeLadder.rowsFor(hyper: ref.watch(scooterCapabilitiesProvider.select((c) => c.hyper)), active: v.mode);
     final rowHeight = math.max(DashTouch.min, (size.height - gap * (rows.length - 1)) / rows.length);
     return SizedBox(
       key: const ValueKey('mode-picker'),
@@ -1359,8 +1360,12 @@ class _ClassicParts implements ClassicParts {
           final hasCustomMode = ref.watch(
             vehicleProvider.select((v) => v.customRide.enabled == true || v.customRideActive),
           );
+          final rows = ModeLadder.rowsFor(
+            hyper: ref.watch(scooterCapabilitiesProvider.select((c) => c.hyper)),
+            active: ref.watch(vehicleProvider.select((v) => v.driveMode)),
+          );
           final rowHeight = ModeLadder.rowHeightFor(
-            ModeLadder.rows.length + (hasCustomMode ? 1 : 0),
+            rows.length + (hasCustomMode ? 1 : 0),
             ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider),
           );
           // Not in reverse: the scooter is in none of these modes then,

@@ -15,6 +15,7 @@ class ThemeChoice {
     required this.day,
     required this.night,
     this.accents = const {},
+    this.keptAccents = const {},
     this.others = const {},
   });
 
@@ -35,16 +36,31 @@ class ThemeChoice {
   /// Custom mode accents over [palette], by `DashTheme.accentModes` name.
   final Map<String, int> accents;
 
+  /// The accents of this theme's other palettes, by palette id, put back
+  /// when that palette is on screen again (an automatic Light/Dark switch).
+  final Map<String, Map<String, int>> keptAccents;
+
   DashSkin get skin => themeById(theme);
 
-  ThemeChoice copyWith({String? palette, String? day, String? night, Map<String, int>? accents}) => ThemeChoice(
+  ThemeChoice copyWith({String? palette, String? day, String? night, Map<String, int>? accents, Map<String, Map<String, int>>? keptAccents}) => ThemeChoice(
         theme: theme,
         palette: palette ?? this.palette,
         day: day ?? this.day,
         night: night ?? this.night,
         accents: accents ?? this.accents,
+        keptAccents: keptAccents ?? this.keptAccents,
         others: others,
       );
+
+  /// [id] on screen with its own accents, if it had any; the accents of the
+  /// palette leaving the screen are kept for its return. Picking the palette
+  /// already on screen clears its accents, as it always has.
+  ThemeChoice showPalette(String? id) {
+    if (id == null || id == palette) return copyWith(palette: id, accents: const {});
+    final kept = {...keptAccents, if (accents.isNotEmpty) palette: accents}..remove(id);
+    if (accents.isEmpty) kept.remove(palette);
+    return copyWith(palette: id, accents: keptAccents[id] ?? const {}, keptAccents: kept);
+  }
 
   /// The choice with [themeId] on screen: its palettes as last kept, or its
   /// defaults. This theme's own choice is kept under [others].
@@ -54,7 +70,8 @@ class ThemeChoice {
     final kept = {...others, theme: mine}..remove(themeId);
     final back = others[themeId];
     final target = (back == null ? null : fromJson({...back, 'v': version, 'theme': themeId})) ?? ThemeChoice.defaultsFor(themeById(themeId));
-    return ThemeChoice(theme: target.theme, palette: target.palette, day: target.day, night: target.night, accents: target.accents, others: kept);
+    return ThemeChoice(
+        theme: target.theme, palette: target.palette, day: target.day, night: target.night, accents: target.accents, keptAccents: target.keptAccents, others: kept);
   }
 
   Map<String, Object?> toJson() => {
@@ -63,7 +80,7 @@ class ThemeChoice {
         'palette': palette,
         'day': day,
         'night': night,
-        'overrides': {'accents': accents},
+        'overrides': {'accents': accents, if (keptAccents.isNotEmpty) 'kept': keptAccents},
         if (others.isNotEmpty) 'others': others,
       };
 
@@ -86,6 +103,12 @@ class ThemeChoice {
     final palette = json['palette'] is String && skin.palette(json['palette'] as String) != null ? json['palette'] as String : base.palette;
     final overrides = json['overrides'];
     final rawAccents = overrides is Map ? overrides['accents'] : null;
+    final rawKept = overrides is Map ? overrides['kept'] : null;
+    Map<String, int> accentsOf(Object? raw) => {
+          if (raw is Map)
+            for (final e in raw.entries)
+              if (e.key is String && DashTheme.accentModes.contains(e.key) && e.value is int) e.key as String: e.value as int,
+        };
     final others = json['others'];
     return ThemeChoice(
       others: {
@@ -97,10 +120,11 @@ class ThemeChoice {
       palette: palette,
       day: known(json['day'], light: true) ?? base.day,
       night: known(json['night'], light: false) ?? base.night,
-      accents: {
-        if (rawAccents is Map)
-          for (final e in rawAccents.entries)
-            if (e.key is String && DashTheme.accentModes.contains(e.key) && e.value is int) e.key as String: e.value as int,
+      accents: accentsOf(rawAccents),
+      keptAccents: {
+        if (rawKept is Map)
+          for (final e in rawKept.entries)
+            if (e.key is String && skin.palette(e.key as String) != null && accentsOf(e.value).isNotEmpty) e.key as String: accentsOf(e.value),
       },
     );
   }

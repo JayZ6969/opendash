@@ -96,6 +96,13 @@ void main() {
     await tester.pump(const Duration(seconds: 65));
     await tester.pump();
     expect(find.descendant(of: k('active-call'), matching: find.text('01:05')), findsOneWidget);
+    expect(k('call-volume'), findsNothing);
+    container.read(callVolumeFlashProvider.notifier).show(4);
+    await tester.pump();
+    expect(find.descendant(of: k('call-volume'), matching: find.text('4')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(k('call-volume'), findsNothing);
     await tester.tap(k('call-mute'));
     await tester.pump();
     expect(container.read(vehicleProvider).callMuted, isTrue);

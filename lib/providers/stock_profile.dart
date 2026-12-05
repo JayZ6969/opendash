@@ -27,6 +27,12 @@ class StockProfile {
   /// For the log.
   String get name => 'moveOs4';
 
+  /// The `INT_BOOST_HYPER_CHARGE_STATUS` values, as this software sends
+  /// them, at which its dashboard asks the profile service whether the
+  /// session may be paid for: boost and hyper (4.6.14
+  /// `BatteryInfoManager.setHyperChargeStatus`).
+  Set<int> get paidChargerStates => const {1, 2};
+
   /// Rewrites one batch of events from the stock service, in place, into
   /// what 4.6.14 sends.
   void normalise(Map<Object?, Object?> delta) {}
@@ -34,6 +40,10 @@ class StockProfile {
   /// A command this software still lists but does nothing with: a control
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
+
+  /// Vehicle commands (app numbering) this software's dashboard answers
+  /// with a screen of its own and no notice.
+  Set<int> get screenOnlyCommands => const {};
 
   /// The command that carries the rider's custom ride mode, which the
   /// stock dashboard resends at every owner unlock; none before MoveOS 5.
@@ -47,10 +57,23 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+
   /// Whether this software's dashboard runs the rider's Emergency SOS
   /// after an accident (HPMS `getEmergencySOSSetting`, a 10 s countdown,
   /// `sendSOSToContacts`). 4.6.14 has none.
   bool get emergencySos => false;
+
+  /// Whether this software's dashboard shows HYPER for scooter model
+  /// [vehicleType]. 4.6.14 and 5.0.x leave it to their Kanzi scene.
+  bool showsHyper(int? vehicleType) => true;
+
+  /// The command that sets Gen 3's brake-by-wire strength; none before
+  /// service 7.
+  String? get brakeByWireCommand => null;
+
+  /// How many brake-by-wire strengths this software's dashboard offers
+  /// (`REGEN_BBW_UPDATE` 0 to one less); 0 where it has none.
+  int get brakeByWireLevels => 0;
 
   /// What Settings calls the version Android reports for the scooter's
   /// software (`_moveOs`).
@@ -123,6 +146,11 @@ class MoveOs5Profile extends StockProfile {
   @override
   String get name => 'moveOs5';
 
+  /// The ordinary charger too (5.0.2 `ChargingPaymentInfoManager.
+  /// setChargingStatus`, 7.1.30 `BatteryInfoManager`).
+  @override
+  Set<int> get paidChargerStates => const {1, 2, slowChargerOn};
+
   @override
   bool get emergencySos => true;
 
@@ -154,6 +182,12 @@ class MoveOs5Profile extends StockProfile {
       delta['STR_VEHICLE_DRIVE_MODE'] = customRideModeName;
     }
 
+    // 5.0.2 and 5.0.4 `TechPackInfoManager` hold regen available (1)
+    // whatever the service reports; 4.6.14 and 7.1.30 obey it.
+    if (!obeysTechPackRegen && delta.containsKey('INT_TECH_PACH_REGEN')) {
+      delta['INT_TECH_PACH_REGEN'] = 1;
+    }
+
     // The service sets the power-boost light only from the VCU's drive
     // mode and leaves it at a stop; the 5.0.2 dashboard clears it at speed
     // 0 and on PARK.
@@ -161,6 +195,12 @@ class MoveOs5Profile extends StockProfile {
       delta['BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS'] = false;
     }
   }
+
+  bool get obeysTechPackRegen => false;
+
+  /// `handleAccidentScreen` only; 4.6.14 also shows a 3 s line for 152.
+  @override
+  Set<int> get screenOnlyCommands => accidentCommands;
 
   @override
   String? get customRideCommand => 'CUSTOM_RIDE_DATA';
@@ -199,12 +239,26 @@ class Service7Profile extends MoveOs5Profile {
   @override
   String get name => 'service7';
 
+  /// `BBWRange` OFF, LOW, MEDIUM, HIGH: what HVSM `setBrakeByWireData`
+  /// writes to the motor controller, which checks nothing itself.
+  @override
+  int get brakeByWireLevels => 4;
+
+  @override
+  String? get brakeByWireCommand => 'REGEN_BBW_UPDATE';
+
+  @override
+  bool get obeysTechPackRegen => true;
+
   @override
   void normalise(Map<Object?, Object?> delta) {
     super.normalise(delta);
     // 4.6.14 and 5.0.2 `SettingsServerConnection.setChimeVolume` /
     // `setMotorVolume` halve the 0-14 they are sent and echo 0-7; 7.1.30
-    // keeps it whole (chime 14 becomes 15) and echoes that.
+    // keeps it whole (chime 14 becomes 15) and echoes that. What goes out
+    // stays 0-14: the 7.1.30 dashboard sends its slider's 0-14 as 5.0.2's
+    // does (`SettingsInfoManager` cases 2, 10, 16), and the service's
+    // 14 -> 15 is there for it.
     for (final key in const ['_chimeVolume', '_motorVolume']) {
       final level = delta[key];
       if (level is int) delta[key] = (level / 2).round().clamp(0, 7);
@@ -230,6 +284,11 @@ class Service7Profile extends MoveOs5Profile {
   /// rider's choice; 5.0.2 writes a literal 0.
   @override
   bool get customRideSendsDefault => true;
+
+  /// 7.1.30 `VehicleInfoManager.onVehicleTypeRecieved` shows HYPER only
+  /// for these models, once the model is known.
+  @override
+  bool showsHyper(int? vehicleType) => vehicleType == null || const {3, 6, 25, 26}.contains(vehicleType);
 
   /// A Gen 3 sold as MoveOS 5 reports 7.1.16 or 7.1.7 there (logs read
   /// 2026-11-29): its own build number, not a MoveOS version.

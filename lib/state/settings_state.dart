@@ -114,6 +114,25 @@ void openThemeList(Ref ref) {
   ref.read(themeListFocusProvider.notifier).request();
 }
 
+/// Asks Settings → Riding's brake-by-wire row to scroll into view the next
+/// time it is built, as the theme list does.
+final brakeByWireFocusProvider = NotifierProvider<BrakeByWireFocus, bool>(BrakeByWireFocus.new);
+
+class BrakeByWireFocus extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void done() => state = false;
+
+  /// Settings → Riding, at brake by wire: where stock's "Turn off brake by
+  /// wire" popup sends the rider. Refused riding or locked, as Settings.
+  void open() {
+    ref.read(settingsScreenOpenProvider.notifier).open();
+    if (!ref.read(settingsScreenOpenProvider)) return;
+    ref.read(settingsSectionProvider.notifier).set(SettingsSection.riding);
+    state = true;
+  }
+}
+
 final settingsSectionProvider =
     NotifierProvider<SettingsSectionNotifier, SettingsSection>(SettingsSectionNotifier.new);
 
@@ -219,6 +238,7 @@ class SohPopupOpen extends Notifier<bool> {
   void open() {
     if (ridingOrLocked(ref)) return;
     state = true;
+    ref.read(vehicleProvider.notifier).acknowledgeHealthPopup();
   }
 
   void close() => state = false;

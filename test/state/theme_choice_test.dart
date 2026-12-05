@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -92,6 +94,25 @@ void main() {
     expect((stored()['overrides'] as Map)['accents'], isEmpty);
   });
 
+  test('an automatic switch keeps each style\'s accents for when it comes back', () async {
+    await prefs({});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(themeProvider.notifier).setAccent('ECO', const Color(0xFF00FF00));
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    c.read(themeProvider.notifier).setAccent('SPORT', const Color(0xFF0000FF));
+    c.read(themeProvider.notifier).setTheme(DashTheme.light, toast: false);
+    expect(c.read(themeProvider).eco, const Color(0xFF00FF00));
+    expect(c.read(themeProvider).sport, DashTheme.light.sport);
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    expect(c.read(themeProvider).sport, const Color(0xFF0000FF));
+    expect(c.read(themeProvider).eco, DashTheme.dark.eco);
+
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    expect(again.read(themeProvider).sport, const Color(0xFF0000FF));
+  });
+
   test('a stored choice naming an unknown theme or palette reads as defaults', () {
     final c = ThemeChoice.fromJson({'v': 1, 'theme': 'nope', 'palette': 'x', 'day': 'dark', 'night': 'light'})!;
     expect(c.theme, 'classic');
@@ -99,5 +120,19 @@ void main() {
     expect(c.day, 'light');
     expect(c.night, 'dark');
     expect(ThemeChoice.fromJson({'theme': 'classic'}), isNull);
+  });
+
+  test('Android\'s keyboard is told light or dark, at start and on each switch, as stock', () async {
+    await prefs({});
+    final platform = MockPlatformService();
+    final c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    addTearDown(c.dispose);
+    c.listen(keyboardThemeProvider, (_, _) {});
+    expect(platform.keyboardThemes, [false], reason: 'a fresh install starts on Light');
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    await Future<void>.delayed(Duration.zero);
+    c.read(themeProvider.notifier).setTheme(DashTheme.ember, toast: false);
+    await Future<void>.delayed(Duration.zero);
+    expect(platform.keyboardThemes, [false, true], reason: 'once per change of side');
   });
 }

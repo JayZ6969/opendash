@@ -33,7 +33,7 @@ class _Harness {
     ]);
     riding;
     // The rider's settings changes need a scooter that is known to be stopped.
-    if (connected) hhmis({'_connected': true});
+    if (connected) hhmis({'_connected': true, 'INT_VEHICLE_INCLINATION_DEGREE': 0});
   }
 
   final events = StreamController<dynamic>();
@@ -290,6 +290,54 @@ void main() {
         async.flushMicrotasks();
         expect(h.calls, [_void('HILL_HOLD_CONDITION_ACCEPTED'), _int('HILL_HOLD_TOGGLE', 1)]);
         expect(h.settings.isOn(RidingFeature.hillHold), isTrue);
+        h.dispose();
+      });
+    });
+
+    test('the first switch-on needs level ground, as stock; after that, any slope', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 5, 'INT_PERSISTED_USER_HILLHOLD_CONDITIONACCEPTED': 1});
+        h.riding.setFeature(RidingFeature.hillHold, true);
+        async.flushMicrotasks();
+        expect(h.calls, isEmpty);
+        expect(h.container.read(toastProvider)?.message, 'Park on level ground to turn on hill hold');
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': -2});
+        h.riding.setFeature(RidingFeature.hillHold, true);
+        h.riding.setFeature(RidingFeature.hillHold, false);
+        h.hhmis({'INT_VEHICLE_INCLINATION_DEGREE': 9});
+        h.riding.setFeature(RidingFeature.hillHold, true);
+        async.flushMicrotasks();
+        expect(h.calls, [_int('HILL_HOLD_TOGGLE', 1), _int('HILL_HOLD_TOGGLE', 0), _int('HILL_HOLD_TOGGLE', 1)]);
+        h.dispose();
+      });
+    });
+
+    test('calibration: stock\'s request, stopped only, and the answer it asked for is told', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.calls, [_void('HILL_HOLD_CALIBRATION_REQ')]);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(toastProvider)?.message, 'Hill hold calibrated');
+        expect(AnalyticsLogger.instance.recent('hhmis', 'hill_hold_calibration'), hasLength(2));
+        h.dispose();
+      });
+    });
+
+    test('calibration is not sent while riding, and an answer nobody asked for says nothing', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(toastProvider, (_, _) {});
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': false});
+        expect(h.container.read(toastProvider), isNull);
+        h.hhmis({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 30});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.calls.where((c) => c.contains('CALIBRATION')), isEmpty);
         h.dispose();
       });
     });

@@ -192,5 +192,11 @@
         <package android:name="com.olaelectric.vehicleparser" />
         <package android:name="com.olaelectric.connectivityservice" />
         <package android:name="com.olaelectric.profilemanagerservice" />
+        <!-- The rest of stock's About page (SystemStatus.STOCK_VERSIONS). -->
+        <package android:name="com.olaelectric.vehiclestatemanager" />
+        <package android:name="com.olaelectric.vehiclerangeservice" />
+        <package android:name="com.olaelectric.cloudconnectivitymanager" />
+        <package android:name="com.olaelectric.dataaggregator" />
+        <package android:name="com.olaelectric.olaevnavigation" />
     </queries>
 </manifest>

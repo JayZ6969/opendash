@@ -54,8 +54,12 @@ class _SignalPainter extends CustomPainter {
 }
 
 class WifiIcon extends StatelessWidget {
-  const WifiIcon({super.key, required this.on, this.level});
+  const WifiIcon({super.key, required this.on, this.level, this.noInternet = false});
   final bool on;
+
+  /// Connected, but Android found no internet through it (stock's
+  /// "connected, no internet"): a mark beside the fan.
+  final bool noInternet;
 
   /// The signal, 0-4: the wedge and the two bands light from the foot up.
   /// Null draws all three.
@@ -63,13 +67,14 @@ class WifiIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(26, 20), painter: _WifiPainter(on, level));
+      CustomPaint(size: const Size(26, 20), painter: _WifiPainter(on, level, noInternet));
 }
 
 class _WifiPainter extends CustomPainter {
-  _WifiPainter(this.on, this.level);
+  _WifiPainter(this.on, this.level, this.noInternet);
   final bool on;
   final int? level;
+  final bool noInternet;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -88,10 +93,15 @@ class _WifiPainter extends CustomPainter {
         ..strokeWidth = 3.6;
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), start, sweep, false, band);
     }
+    if (noInternet) {
+      final mark = Paint()..color = color;
+      canvas.drawRect(Rect.fromLTWH(size.width - 3.4, size.height - 10, 2.4, 6), mark);
+      canvas.drawRect(Rect.fromLTWH(size.width - 3.4, size.height - 2.8, 2.4, 2.4), mark);
+    }
   }
 
   @override
-  bool shouldRepaint(_WifiPainter old) => old.on != on || old.level != level;
+  bool shouldRepaint(_WifiPainter old) => old.on != on || old.level != level || old.noInternet != noInternet;
 }
 
 /// The scooter's own hotspot: a dot with a pair of waves either side, as
