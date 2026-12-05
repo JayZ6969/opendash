@@ -1770,6 +1770,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final vehicleCommand = delta['INT_VEHICLE_COMMAND'];
     if (vehicleCommand is int) _vehicleCommand(vehicleCommand);
+    final cruise = delta['INT_VEHICLE_CRUISE_MODE_STATUS'];
+    if (cruise is int) _cruiseStatus(cruise);
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
@@ -1924,6 +1926,21 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (toastText != null) toast(toastText, ToastType.warning);
     hint?.call();
+  }
+
+  int? _lastCruiseStatus;
+
+  /// HHMIS sends 2 (mode unsuitable) or 3 (speed out of range) as the VCU
+  /// refuses cruise, and beeps; the reason was only shown from CAN before.
+  /// Cruise can be asked for only with the motor on, so a value replayed at
+  /// bind while parked is no refusal.
+  void _cruiseStatus(int status) {
+    final changed = status != _lastCruiseStatus;
+    _lastCruiseStatus = status;
+    if (!changed || (status != 2 && status != 3) || !state.vehicleState.motorOn) return;
+    logEvent('hhmis', 'cruise_refused', {'status': status});
+    final message = _cruiseWatch.onRefused(status, nowMs: AnalyticsLogger.instance.monoMicros ~/ 1000);
+    if (message != null) toast(message, ToastType.info);
   }
 
   /// [v] with [c] as the one vehicle notice. A timed one closes by itself,

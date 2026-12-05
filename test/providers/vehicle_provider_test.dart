@@ -1209,6 +1209,35 @@ void main() {
       });
     });
 
+    // HHMIS `cruiseControlAvailability`: 2 / 3 come with the refusal beep.
+    test('a cruise refusal from the service says why, without the CAN link', () {
+      AnalyticsLogger.instance.resetForTest();
+      final h = _Harness();
+      final shown = <String>[];
+      h.container.listen(toastProvider, (_, t) {
+        if (t != null) shown.add(t.message);
+      });
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_CRUISE_MODE_STATUS': 0});
+      h.notifier.onEvent({'INT_VEHICLE_CRUISE_MODE_STATUS': 2});
+      expect(shown, ['Cruise not available in this mode']);
+      expect(h.state.cruiseMode, CruiseMode.off);
+      h.notifier.onEvent({'INT_VEHICLE_CRUISE_MODE_STATUS': 2});
+      expect(shown, hasLength(1), reason: 'a repeat is no new refusal');
+      expect(AnalyticsLogger.instance.recent('hhmis', 'cruise_refused').single['data'], {'status': 2});
+      h.dispose();
+    });
+
+    test('a cruise status replayed while parked is no refusal', () {
+      final h = _Harness();
+      final shown = <String>[];
+      h.container.listen(toastProvider, (_, t) {
+        if (t != null) shown.add(t.message);
+      });
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_CRUISE_MODE_STATUS': 3});
+      expect(shown, isEmpty);
+      h.dispose();
+    });
+
     // The VCU's own low-battery message.
     test('GENERAL_LOW_BATTERY (34) is a held warning that latches nothing', () {
       final h = _Harness();

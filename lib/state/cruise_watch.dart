@@ -39,6 +39,16 @@ class CruiseWatch {
     return null;
   }
 
+  /// The stock service's own refusal (`INT_VEHICLE_CRUISE_MODE_STATUS` 2 or
+  /// 3): its reason, within the same cooldown, and the press it answers is
+  /// settled.
+  String? onRefused(int availability, {required int nowMs}) {
+    _pendingSinceMs = null;
+    if (nowMs - _lastToastMs < cooldownMs) return null;
+    _lastToastMs = nowMs;
+    return _message(availability);
+  }
+
   String _message(int? availability) => switch (availability) {
         2 => 'Cruise not available in this mode',
         3 => 'Cruise: speed out of range',
