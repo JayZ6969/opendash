@@ -256,6 +256,7 @@ class PlatformPlugin private constructor(
                 val ok = CompanionInbox.termsPendingClear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
+            "companionHandoffTake" -> result.success(CompanionQuery.takeHandoff())
             "updateRecord" -> result.success(updateRecord())
             "uiAlive" -> {
                 UiWatchdog.alive(activity, call.arguments as? String ?: "")

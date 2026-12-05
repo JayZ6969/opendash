@@ -379,7 +379,7 @@ class _Ready extends ConsumerWidget {
       children: [
         _ReleaseHeader(release),
         const SizedBox(height: 8),
-        Text('Downloaded and checked. Ready to install.', key: const ValueKey('ota-ready'), style: DashText.caption(18, color: DashColors.bone)),
+        Text(ref.watch(otaProvider.select((o) => o.fromPhone)) ? 'Sent from your phone and checked. Ready to install.' : 'Downloaded and checked. Ready to install.', key: const ValueKey('ota-ready'), style: DashText.caption(18, color: DashColors.bone)),
         const SizedBox(height: 4),
         Text(
           'OpenDash closes for a few seconds while Android installs it, then comes back by itself. Your settings are kept.',

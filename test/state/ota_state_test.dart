@@ -983,17 +983,15 @@ void main() {
     });
 
     test(
-      'a good update from the phone is ready to install, with one toast',
+      'a good update from the phone is ready to install, marked as sent from it, with no toast: its card says it',
       () {
         run(before: (p) => stage(p), (async, c, p, o, v) {
           expect(s(c).status, OtaStatus.ready);
           expect(s(c).release!.build, 130);
           expect(s(c).release!.notes, 'Sent from the phone.');
           expect(s(c).bell, isTrue);
-          expect(
-            toast(c),
-            'OpenDash 0.3.0 is ready to install. Sent from your phone',
-          );
+          expect(s(c).fromPhone, isTrue);
+          expect(toast(c), isNull);
           expect(p.incomingCleared, 0, reason: 'kept until it is installed');
           async.elapse(OtaNotifier.incomingEvery * 3);
           expect(
@@ -1009,14 +1007,22 @@ void main() {
       },
     );
 
-    test('survives a restart, toasts once', () {
+    test('survives a restart, still from the phone', () {
       run(before: (p) => stage(p), (async, c, p, o, v) {
         expect(s(c).status, OtaStatus.ready);
         async.elapse(const Duration(seconds: 10));
       });
       run(before: (p) => stage(p), (async, c, p, o, v) {
         expect(s(c).status, OtaStatus.ready);
-        expect(toast(c), isNull);
+        expect(s(c).fromPhone, isTrue);
+      });
+    });
+
+    test('one this dashboard downloads itself is not from the phone', () {
+      run((async, c, p, o, v) {
+        toReady(async, o);
+        expect(s(c).status, OtaStatus.ready);
+        expect(s(c).fromPhone, isFalse);
       });
     });
 

@@ -16,6 +16,7 @@ import '../services/trusted_clock.dart';
 import 'access_state.dart';
 import 'active_theme.dart';
 import 'apps_state.dart';
+import 'companion_setup.dart';
 import 'firmware_state.dart';
 import 'helper_status.dart';
 import 'passcode_gate.dart';
@@ -164,6 +165,7 @@ class OtaData {
     this.pendingBuild = 0,
     this.unreachable = false,
     this.beta = false,
+    this.fromPhone = false,
   });
 
   final OtaStatus status;
@@ -197,6 +199,10 @@ class OtaData {
   /// The beta channel: pre-releases are offered too. Off by default.
   final bool beta;
 
+  /// The release is one the companion phone app sent (`incoming/`), not
+  /// one this dashboard found and downloaded.
+  final bool fromPhone;
+
   String get versionName => release?.version ?? '';
 
   /// The bell and the Updates dot remain until this release is installed or
@@ -222,6 +228,7 @@ class OtaData {
     int? pendingBuild,
     bool? unreachable,
     bool? beta,
+    bool? fromPhone,
   }) => OtaData(
     status: status ?? this.status,
     release: release != null ? release() : this.release,
@@ -235,6 +242,7 @@ class OtaData {
     pendingBuild: pendingBuild ?? this.pendingBuild,
     unreachable: unreachable ?? this.unreachable,
     beta: beta ?? this.beta,
+    fromPhone: fromPhone ?? this.fromPhone,
   );
 }
 
@@ -461,6 +469,7 @@ class OtaNotifier extends Notifier<OtaData> {
       release: () => null,
       progress: 0,
       error: '',
+      fromPhone: false,
     );
   }
 
@@ -634,6 +643,7 @@ class OtaNotifier extends Notifier<OtaData> {
             release: () => release,
             progress: 0,
             error: '',
+            fromPhone: false,
           );
         }
       } else if (state.status == OtaStatus.available) {
@@ -758,6 +768,7 @@ class OtaNotifier extends Notifier<OtaData> {
       if (raw == null || !ref.mounted) return;
       await _platform.companionChannelPendingClear();
       if (!ref.mounted) return;
+      ref.read(companionSetupProvider.notifier).took('channel');
       Object? json;
       try {
         json = jsonDecode(raw);
@@ -893,6 +904,7 @@ class OtaNotifier extends Notifier<OtaData> {
       progress: 100,
       error: '',
       skippedBuild: unskip ? 0 : null,
+      fromPhone: true,
     );
     if (unskip) _publish();
     // An earlier build from the phone that this one replaces.
@@ -901,21 +913,11 @@ class OtaNotifier extends Notifier<OtaData> {
         replaced.contains('opendash-incoming')) {
       await _platform.deleteFile(replaced);
     }
-    final toast =
-        PrefsService.getInt(PrefsKeys.updateIncomingToasted, 0) !=
-            release.build &&
-        !ref.read(ridingLockoutProvider);
+    // Announced by its card (`phone_update_offer.dart`) at a stop in Park.
     logEvent('selfupdate', 'incoming', {
       'result': 'ready',
       'build': release.build,
-      'toast': toast,
     });
-    if (toast) {
-      PrefsService.setInt(PrefsKeys.updateIncomingToasted, release.build);
-      _toast(
-        'OpenDash ${release.version} is ready to install. Sent from your phone',
-      );
-    }
   }
 
   // ---- download and verify ----------------------------------------------
@@ -1038,7 +1040,7 @@ class OtaNotifier extends Notifier<OtaData> {
     );
     if (error == null) {
       _path = path;
-      state = state.copyWith(status: OtaStatus.ready, progress: 100);
+      state = state.copyWith(status: OtaStatus.ready, progress: 100, fromPhone: false);
       return;
     }
     await _platform.deleteFile(path);

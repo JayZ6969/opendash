@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
+import 'companion_setup.dart';
+import 'ota_state.dart';
 import 'scooter_restart.dart';
 
 /// OpenDash's answer when the companion phone app asks, before restarting the
@@ -26,16 +29,30 @@ Map<String, Object?> companionRestartCheck(VehicleData v) {
 }
 
 /// Answers the companion's questions, which reach OpenDash as an adb
-/// broadcast (`CompanionQuery.kt`). Read once at start-up so the handler is
-/// in place; nothing is stored.
+/// broadcast (`CompanionQuery.kt`): may the scooter restart, look in the
+/// inbox now (a send just finished), the phone is about to install over
+/// OpenDash; and the start intent's handoff list. Read once at start-up so
+/// the handler is in place; nothing is stored.
 final companionQueryProvider = Provider<void>((ref) {
   const channel = MethodChannel('in.abhijithvijayan.opendash.companion_query');
   try {
     channel.setMethodCallHandler((call) async {
-      if (call.method != 'restartCheck') throw MissingPluginException();
-      final answer = companionRestartCheck(ref.read(vehicleProvider));
-      logEvent('recovery', 'companion_restart_check', {'live': answer['live'], 'ok': answer['ok']});
-      return jsonEncode(answer);
+      switch (call.method) {
+        case 'restartCheck':
+          final answer = companionRestartCheck(ref.read(vehicleProvider));
+          logEvent('recovery', 'companion_restart_check', {'live': answer['live'], 'ok': answer['ok']});
+          return jsonEncode(answer);
+        case 'lookInbox':
+          logEvent('selfupdate', 'look_asked', {});
+          unawaited(ref.read(otaProvider.notifier).checkIncoming());
+          return jsonEncode({'v': 1, 'ok': true});
+        case 'updating':
+          return jsonEncode({'v': 1, 'shown': ref.read(companionUpdatingProvider.notifier).show()});
+        case 'handoff':
+          await ref.read(companionSetupProvider.notifier).take();
+          return null;
+      }
+      throw MissingPluginException();
     });
   } catch (_) {}
   ref.onDispose(() {

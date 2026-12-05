@@ -154,10 +154,6 @@ abstract final class PrefsKeys {
   /// restart.
   static const appRollback = 'appRollback';
 
-  /// The build sent from the companion phone app that has been toasted, so a
-  /// restart doesn't toast it again.
-  static const updateIncomingToasted = 'updateIncomingToasted';
-
   /// Wall-clock ms-since-epoch when the passcode lockout ends. Restored
   /// across Doze/LMK restarts so the countdown survives a sleep cycle.
   static const passcodeLockoutEnd = 'passcodeLockoutEnd';

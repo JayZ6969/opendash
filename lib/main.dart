@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/storage_warning_card.dart';
+import 'widgets/overlays/phone_update_card.dart';
+import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
 import 'state/touch_test.dart';
@@ -68,6 +70,8 @@ import 'state/overlay_state.dart';
 import 'state/theme_state.dart';
 import 'state/active_theme.dart';
 import 'state/theme_handoff.dart';
+import 'state/companion_setup.dart';
+import 'state/phone_update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
@@ -700,6 +704,9 @@ class _Root extends ConsumerWidget {
     ref.listen(catalogProvider, (_, _) {});
     // The theme picked in the companion app at install, kept once.
     ref.listen(themeHandoffProvider, (_, _) {});
+    // What the phone said it hands over just after starting OpenDash.
+    ref.listen(companionSetupProvider, (_, _) {});
+    ref.listen(phoneUpdateOfferProvider, (_, _) {});
     // A widget subscription keeps the alert list recomputing as the vehicle
     // changes. Without it the provider rebuilds lazily inside the next
     // build, and the cycle notifier's listener would then set state
@@ -829,6 +836,7 @@ class _Root extends ConsumerWidget {
             const ThemeGuideCard(),
             const WhatsNewOverlay(),
             const StorageWarningCard(),
+            const PhoneUpdateCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),
@@ -846,6 +854,9 @@ class _Root extends ConsumerWidget {
           // Unlocked only: the lock screen asks for the passcode first.
           if (optional) const TermsPrompt(),
           if (optional) const BtPairingOverlay(),
+          // Over the terms and every screen, under every warning below.
+          const CompanionSetupCover(),
+          const CompanionUpdatingCover(),
           // Stack order from here up, lowest first. test/overlay_order_test.dart
           // pins it.
           //   1. Service mode: an opaque technician screen; it covers the

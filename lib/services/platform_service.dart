@@ -267,6 +267,10 @@ abstract class PlatformService {
   Future<String?> companionTermsPending();
 
   Future<void> companionTermsPendingClear();
+
+  /// Which inbox files the phone said, on the start intent, it writes just
+  /// after this start (`terms,channel,theme`); once, null when it said none.
+  Future<String?> companionHandoffTake();
 }
 
 /// Runs a platform call and logs `platform.call` with its outcome. The

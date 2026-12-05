@@ -14,6 +14,7 @@ import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/state/theme_handoff.dart';
@@ -21,6 +22,15 @@ import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../support/accepted_terms.dart';
+
+/// The catalogue's theme entries, changed as a fetched copy would change them.
+final _themes = NotifierProvider<_Themes, List<Map<String, Object?>>>(_Themes.new);
+
+class _Themes extends Notifier<List<Map<String, Object?>>> {
+  @override
+  List<Map<String, Object?>> build() => const [];
+  void set(List<Map<String, Object?>> t) => state = t;
+}
 
 String handoff(String theme, {int v = 1}) => jsonEncode({'v': v, 'theme': theme, 'from': 'companion'});
 
@@ -33,7 +43,7 @@ List<Map<String, Object?>> logged() => [
 void main() {
   late MockPlatformService platform;
 
-  Future<ProviderContainer> boot(WidgetTester tester, {List<Map<String, Object?>>? themes}) async {
+  Future<ProviderContainer> boot(WidgetTester tester, {List<Map<String, Object?>>? themes, bool liveCatalogue = false}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -41,6 +51,7 @@ void main() {
       overrides: [
         platformServiceProvider.overrideWithValue(platform),
         if (themes != null) catalogThemesProvider.overrideWithValue(themes),
+        if (liveCatalogue) catalogThemesProvider.overrideWith((ref) => ref.watch(_themes)),
       ],
       child: const OpenDashApp(),
     ));
@@ -158,6 +169,76 @@ void main() {
     await tester.pump(ThemeHandoff.lookEvery * 2);
     expect(c.read(storedThemeIdProvider), 'classic');
     expect(platform.themePending, isNotNull);
+  });
+
+  group('never on the move (audit 2026-12-05, themes C3)', () {
+    Future<void> ride(WidgetTester tester, ProviderContainer c) async {
+      c.read(vehicleProvider.notifier)
+        ..setSideStand(false)
+        ..setSpeed(20);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('one read while riding waits for the stop, then is kept', (tester) async {
+      final c = await boot(tester);
+      await ride(tester, c);
+      expect(c.read(ridingLockoutProvider), isTrue);
+      platform.themePending = handoff('apex');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(platform.themePending, isNull, reason: 'read and removed at once');
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(logged(), isEmpty);
+      expect(AnalyticsLogger.instance.recent('theme', 'handoff_held').single['data'], {'theme': 'apex'});
+      await tester.pump(const Duration(seconds: 20));
+      expect(c.read(storedThemeIdProvider), 'classic', reason: 'still riding');
+
+      c.read(vehicleProvider.notifier).setSpeed(0);
+      await tester.pump(const Duration(seconds: 3));
+      expect(c.read(ridingLockoutProvider), isFalse);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      expect(logged().single, {'theme': 'apex', 'applied': true, 'reason': 'kept'});
+    });
+
+    testWidgets('one read while locked waits for the unlock', (tester) async {
+      final c = await boot(tester);
+      c.read(vehicleProvider.notifier).setLocked(true);
+      await tester.pump(const Duration(seconds: 1));
+      platform.themePending = handoff('apex');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(platform.themePending, isNull);
+      expect(c.read(storedThemeIdProvider), 'classic');
+      c.read(vehicleProvider.notifier).setLocked(false);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(storedThemeIdProvider), 'apex');
+    });
+
+    testWidgets('once a theme is read, the inbox is not looked at for another', (tester) async {
+      final c = await boot(tester);
+      platform.themePending = handoff('apex');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      final reads = platform.themePendingCleared;
+      platform.themePending = handoff('classic');
+      await tester.pump(ThemeHandoff.lookEvery * 3);
+      expect(platform.themePendingCleared, reads);
+      expect(platform.themePending, isNotNull);
+      expect(c.read(storedThemeIdProvider), 'apex');
+    });
+
+    testWidgets('Classic put in by a withdrawal is not the rider\'s pick: a later handoff is still kept', (tester) async {
+      ThemeChoice.defaultsFor(themeById('apex')).save();
+      final c = await boot(tester, liveCatalogue: true);
+      expect(c.read(storedThemeIdProvider), 'apex');
+      c.read(_themes.notifier).set(const [
+        {'id': 'apex', 'name': 'Apex', 'withdrawn': true},
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(storedThemeIdProvider), 'classic');
+      platform.themePending = handoff('pulse');
+      await tester.pump(ThemeHandoff.lookEvery);
+      expect(c.read(storedThemeIdProvider), 'pulse');
+      expect(logged().single, {'theme': 'pulse', 'applied': true, 'reason': 'kept'});
+    });
   });
 
   group('the catalogue decides what the phone may hand over', () {

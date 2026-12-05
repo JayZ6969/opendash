@@ -379,6 +379,10 @@ class DevicePlatformService implements PlatformService {
       _invoke<bool>('companionTermsPendingClear');
 
   @override
+  Future<String?> companionHandoffTake() =>
+      _invoke<String>('companionHandoffTake');
+
+  @override
   Future<String?> companionChannelPending() =>
       _invoke<String>('companionChannelPending');
 
