@@ -228,11 +228,16 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
       case SheetHandOver.access:
         unawaited(ref.read(accessProvider.notifier).review());
       case SheetHandOver.warnedOpen:
-        final w = ref.read(outsideAppsProvider).warned.where((w) => w.id == id || w.app.package == id).firstOrNull;
+        final w = ref.read(outsideAppsProvider).warned.where((w) => w.app.package == id || w.id == id).firstOrNull;
         if (w != null) ref.read(warnedOpenProvider.notifier).ask(w);
       case SheetHandOver.remove:
         final app = appCatalog.where((a) => a.id == id).firstOrNull;
-        if (app != null) ref.read(appManagerProvider.notifier).openAppInfo(app);
+        final warned = ref.read(outsideAppsProvider).warned.where((w) => w.app.package == id).firstOrNull;
+        if (app != null) {
+          ref.read(appManagerProvider.notifier).openAppInfo(app);
+        } else if (warned != null) {
+          unawaited(ref.read(outsideAppsProvider.notifier).remove(warned));
+        }
       case SheetHandOver.download || SheetHandOver.install || SheetHandOver.update || SheetHandOver.rollback || null:
         // The card is focused on the dash; its button is the rider's.
         break;
@@ -285,7 +290,7 @@ class AppsSheetActions {
 
   void warnedOpen(AppSurface surface, WarnedApp app) {
     if (surface == AppSurface.overlay) {
-      unawaited(_overlay.toDash(then: SheetHandOver.warnedOpen, id: app.id));
+      unawaited(_overlay.toDash(then: SheetHandOver.warnedOpen, id: app.app.package));
     } else {
       ref.read(warnedOpenProvider.notifier).ask(app);
     }

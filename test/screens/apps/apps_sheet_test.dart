@@ -13,7 +13,9 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/app_surface.dart';
+import 'package:opendash/state/apps_sheet_state.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/outside_apps.dart';
 
@@ -193,5 +195,59 @@ void main() {
     expect(c.read(appLauncherOpenProvider), isFalse);
     await t.pump(const Duration(seconds: 1));
     expect(c.read(outsideAppProvider)?.package, 'org.app1');
+  });
+
+  testWidgets('over an app, Install on a Store card hands over instead of installing in the overlay', (t) async {
+    final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+    await t.tap(k('apps-group-store'));
+    await t.pump();
+    await t.tap(find.descendant(of: k('app-maps'), matching: find.text('Install')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(platform.downloads, 0);
+    expect(platform.overlayCalls.last, 'close');
+    expect(platform.callOrder.where((m) => m == 'closeAppsOverlay' || m == 'bringToFront').toList(), ['closeAppsOverlay', 'bringToFront']);
+    expect(c.read(appsFocusProvider), 'maps');
+  });
+
+  testWidgets('over an app, the not-trusted Open anyway runs on the dash', (t) async {
+    final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    c.read(appSurfaceProvider.notifier).set(AppSurface.overlay);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+    await t.tap(k('apps-group-notTrusted'));
+    await t.pump();
+    await t.tap(k('flagged-open-com.mod.hmi'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(platform.overlayCalls.last, 'close');
+    expect(platform.callOrder, contains('bringToFront'));
+    expect(c.read(passcodeGateProvider).open, isTrue, reason: 'asked on the dash');
+  });
+
+  testWidgets('over an app, opening an app hands back and opens it', (t) async {
+    final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+    await t.tap(k('apps-group-tools'));
+    await t.pump();
+    await t.tap(k('apps-tile-org.app1'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(platform.overlayCalls, ['open', 'close']);
+    expect(c.read(outsideAppProvider)?.package, 'org.app1');
+  });
+
+  testWidgets('the search field makes the overlay window take keys only while it has focus', (t) async {
+    final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(appSurfaceProvider.notifier).set(AppSurface.overlay);
+    await t.tap(k('apps-sheet-search'));
+    await t.pump();
+    expect(platform.overlayFocusable, [true]);
+    await t.tap(k('apps-group-all'));
+    await t.pump();
+    expect(platform.overlayFocusable, [true, false]);
   });
 }

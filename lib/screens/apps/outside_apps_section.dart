@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/analytics_logger.dart';
 import '../../services/app_icon_cache.dart';
+import '../../state/app_surface.dart';
+import '../../state/apps_sheet_state.dart';
 import '../../services/platform_service.dart';
 import '../../state/apps_state.dart';
 import '../../state/outside_apps.dart';
@@ -132,14 +134,16 @@ class WarnedAppsList extends ConsumerWidget {
                             'Remove',
                             key: ValueKey('flagged-remove-${w.app.package}'),
                             color: DashColors.warning,
-                            onTap: () => ref.read(outsideAppsProvider.notifier).remove(w),
+                            onTap: () => ref.read(appSurfaceProvider) == AppSurface.overlay
+                                ? ref.read(appsSheetActionsProvider).toDash(then: SheetHandOver.remove, id: w.app.package)
+                                : ref.read(outsideAppsProvider.notifier).remove(w),
                           ),
                           const SizedBox(width: 16),
                           TextButtonLink(
                             'Open anyway',
                             key: ValueKey('flagged-open-${w.app.package}'),
                             color: theme.ash,
-                            onTap: () => ref.read(warnedOpenProvider.notifier).ask(w),
+                            onTap: () => ref.read(appsSheetActionsProvider).warnedOpen(ref.read(appSurfaceProvider), w),
                           ),
                         ],
                       ),
