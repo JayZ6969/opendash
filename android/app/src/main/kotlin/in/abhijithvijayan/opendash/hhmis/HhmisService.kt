@@ -38,6 +38,7 @@ class HhmisService(
         private const val TAG = "HhmisService"
         val COMPONENT = ComponentName("com.android.hmiserverapp", "com.android.hmiserverapp.VehicleParserService")
         private val BACKOFF_SECONDS = longArrayOf(1, 2, 4, 8, 16, 30)
+        private const val VDP_REBIND_MS = 500L
         val EVENT_KEYS = setOf(
             "INT_VEHICLE_COMMAND", "INT_BT_MUSIC_COMMAND", "INT_VEHICLE_ESCL_STATUS",
             "INT_VEHICLE_STATE",
@@ -348,7 +349,27 @@ class HhmisService(
     override fun onRangeByMode(normal: Int, hyper: Int, sport: Int, eco: Int) =
         emit("_rangeByMode", listOf(eco, normal, sport, hyper))
 
-    override fun onVdpCallbackMissing() = emit("_vdpMissing", true)
+    override fun onVdpCallbackMissing() {
+        emit("_vdpMissing", true)
+        main.post { restartForParser() }
+    }
+
+    /// HHMIS's killSelf: it has lost the vehicle parser and asks its client
+    /// to unbind. As its only client our unbind destroys it (System.exit in
+    /// onDestroy), and the bind 500 ms later starts it with fresh parser
+    /// registrations, as the stock dashboard does. No removeCallback.
+    private fun restartForParser() {
+        if (!started || lost) return
+        lost = true
+        val upFor = if (connectedAt == 0L) -1 else (System.currentTimeMillis() - connectedAt) / 1000
+        connectedAt = 0L
+        Analytics.log("hhmis", "kotlin_vdp_rebind", mapOf("up_for_s" to upFor, "delay_ms" to VDP_REBIND_MS))
+        dropBinder()
+        unbind()
+        setConnected(false)
+        main.removeCallbacks(rebind)
+        main.postDelayed(rebind, VDP_REBIND_MS)
+    }
 
     // One key per id: HHMIS sends ids in pairs 1-3 ms apart, which a single
     // `_hwInfo` key would coalesce down to the last one (and the VIN, sent
