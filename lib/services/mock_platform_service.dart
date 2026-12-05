@@ -212,6 +212,28 @@ class MockPlatformService implements PlatformService {
     return true;
   }
 
+  /// Whether the overlay window would open (false: a system page that
+  /// hides app overlays).
+  bool overlayOpens = true;
+  final overlayFocusable = <bool>[];
+
+  @override
+  Future<bool> openAppsOverlay() async {
+    callOrder.add('openAppsOverlay');
+    if (!overlayOpens) return false;
+    overlayCalls.add('open');
+    return true;
+  }
+
+  @override
+  Future<void> closeAppsOverlay() async {
+    callOrder.add('closeAppsOverlay');
+    overlayCalls.add('close');
+  }
+
+  @override
+  Future<void> appsOverlayFocusable(bool on) async => overlayFocusable.add(on);
+
   RecentRead? recent;
   final closed = <String>[];
 

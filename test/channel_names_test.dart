@@ -35,6 +35,7 @@ void main() {
       '$appId.island',
       '$appId.touch',
       '$appId.apps',
+      '$appId.packages',
     });
   });
 

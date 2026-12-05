@@ -168,6 +168,18 @@ abstract class PlatformService {
   /// thread); null without usage access.
   Future<RecentRead?> recentApps();
 
+  /// Lends the engine to an overlay window over the app in front, for the
+  /// Apps sheet (`AppsOverlay.kt`); false where it cannot (no dashboard
+  /// behind, overlays hidden).
+  Future<bool> openAppsOverlay();
+
+  /// Hands the engine back to the dashboard and takes the window down.
+  Future<void> closeAppsOverlay();
+
+  /// Whether the overlay window takes key input (the search field's
+  /// keyboard).
+  Future<void> appsOverlayFocusable(bool on);
+
   /// Android's polite close for a background app
   /// (`ActivityManager.killBackgroundProcesses`); never a force stop.
   Future<bool> closeApp(String package);

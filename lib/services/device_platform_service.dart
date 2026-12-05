@@ -7,6 +7,7 @@ import 'platform_reads.g.dart';
 import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'platform_service.dart';
+import '../state/app_surface.dart' as app_surface;
 
 class DevicePlatformService implements PlatformService {
   static const _channel = MethodChannel('in.abhijithvijayan.opendash.platform');
@@ -163,6 +164,15 @@ class DevicePlatformService implements PlatformService {
 
   @override
   Future<RecentRead?> recentApps() async => RecentRead.fromMap(await _invoke<Map<Object?, Object?>>('recentApps'));
+
+  @override
+  Future<bool> openAppsOverlay() => app_surface.openAppsOverlay();
+
+  @override
+  Future<void> closeAppsOverlay() async => app_surface.closeAppsOverlay();
+
+  @override
+  Future<void> appsOverlayFocusable(bool on) => app_surface.appsOverlayFocusable(on);
 
   @override
   Future<bool> closeApp(String package) async => await _invoke<bool>('closeApp', package) ?? false;

@@ -1,0 +1,310 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/app_catalog.dart';
+import '../providers/mock_provider.dart';
+import '../services/analytics_logger.dart';
+import '../services/platform_provider.dart';
+import '../services/platform_service.dart';
+import 'access_state.dart';
+import 'app_surface.dart';
+import 'apps_state.dart';
+import 'outside_apps.dart';
+import 'recent_apps.dart';
+import 'riding_lockout.dart';
+
+/// The Apps sheet opens over other apps in OpenDash's overlay window
+/// (`AppsOverlay.kt`). False ships it over the dash only (spec §8.2).
+const bool kOverlaySheet = true;
+
+enum AppsGroup {
+  all('All'),
+  ride('Ride'),
+  music('Music'),
+  tools('Tools'),
+  notTrusted('Not trusted'),
+  store('Store');
+
+  const AppsGroup(this.label);
+  final String label;
+}
+
+/// Which of the sheet's groups an app is in, besides All: Ride for an app
+/// the catalogue lets run on the move, Music for what Android files under
+/// audio, Tools for the rest. Not trusted is a list of its own
+/// ([SheetApp.warned]), shown as well as the app's usual group.
+AppsGroup groupOf(InstalledApp app, CatalogApp? entry) {
+  if (entry?.usableWhileRiding ?? false) return AppsGroup.ride;
+  if (app.audio) return AppsGroup.music;
+  return AppsGroup.tools;
+}
+
+/// One tile of the sheet's grid: a catalogue app on the head unit, any
+/// other launchable app, or one the catalogue warns about.
+class SheetApp {
+  const SheetApp({required this.id, required this.label, required this.group, this.package, this.entry, this.installed, this.warned});
+
+  /// The catalogue id, else the package.
+  final String id;
+  final String label;
+  final AppsGroup group;
+  final String? package;
+  final CatalogApp? entry;
+  final InstalledApp? installed;
+  final WarnedApp? warned;
+
+  bool get flagged => warned != null || (entry?.revoked ?? false);
+}
+
+/// Every tile, by label: [present] catalogue entries (and the stock
+/// dashboard when [stock]), [outside]'s other and warned apps. [launchable]
+/// says which are audio apps.
+List<SheetApp> sheetApps({
+  required Iterable<CatalogApp> catalog,
+  required bool Function(CatalogApp app) present,
+  required OutsideApps outside,
+  required Iterable<InstalledApp> launchable,
+  required bool stock,
+}) {
+  final byPackage = {for (final a in launchable) a.package: a};
+  final list = <SheetApp>[
+    for (final a in catalog)
+      if (a.id == CatalogApp.stockDashboardId ? stock : present(a))
+        SheetApp(
+          id: a.id,
+          label: a.name,
+          package: a.package.isEmpty ? null : a.package,
+          entry: a,
+          installed: byPackage[a.package],
+          group: groupOf(byPackage[a.package] ?? InstalledApp(package: a.package, label: a.name), a),
+        ),
+    for (final o in outside.other) SheetApp(id: o.package, label: o.label, package: o.package, installed: o, group: groupOf(o, null)),
+    for (final w in outside.warned)
+      SheetApp(id: w.app.package, label: w.app.label, package: w.app.package, installed: w.app, warned: w, group: groupOf(w.app, null)),
+  ];
+  list.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+  return list;
+}
+
+/// What the sheet's tiles show for [group] and [query]: a query searches
+/// every group by label.
+List<SheetApp> shownIn(List<SheetApp> apps, AppsGroup group, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isNotEmpty) return [for (final a in apps) if (a.label.toLowerCase().contains(q)) a];
+  return switch (group) {
+    AppsGroup.all || AppsGroup.store => apps,
+    AppsGroup.notTrusted => [for (final a in apps) if (a.flagged) a],
+    _ => [for (final a in apps) if (a.group == group) a],
+  };
+}
+
+/// The search field has focus: the overlay window takes key input then
+/// (the keyboard), and only then.
+final appsSearchFocusProvider = NotifierProvider<AppsSearchFocus, bool>(AppsSearchFocus.new);
+
+class AppsSearchFocus extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool on) {
+    if (on == state) return;
+    state = on;
+    if (ref.read(appSurfaceProvider) == AppSurface.overlay) unawaited(ref.read(platformServiceProvider).appsOverlayFocusable(on));
+  }
+}
+
+/// Where the sheet over another app was opened from: Close shrinks it back
+/// there.
+enum SheetOrigin { dash, island, nav }
+
+/// What over another app needs the whole dashboard (spec §8.3).
+enum SheetHandOver { access, warnedOpen, download, install, update, rollback, remove }
+
+final overlaySheetProvider = NotifierProvider<OverlaySheet, SheetOrigin?>(OverlaySheet.new);
+
+/// The Apps sheet over another app, in OpenDash's overlay window with the
+/// engine lent to it (`AppsOverlay.kt`): null while it is not up. Every
+/// way out hands the engine back first, then does what it was for.
+class OverlaySheet extends Notifier<SheetOrigin?> {
+  @override
+  SheetOrigin? build() => null;
+
+  String? _refusal(SheetOrigin from) {
+    if (!kOverlaySheet) return 'off';
+    if (ref.read(ridingLockoutProvider)) return 'riding';
+    if (ref.read(vehicleProvider).locked) return 'locked';
+    return null;
+  }
+
+  Future<bool> open(SheetOrigin from) async {
+    if (state != null) return true;
+    final refused = _refusal(from);
+    if (refused != null) {
+      logEvent('apps', 'sheet_refused', {'reason': refused});
+      return false;
+    }
+    unawaited(ref.read(recentAppsProvider.notifier).refresh());
+    var ok = false;
+    try {
+      ok = await ref.read(platformServiceProvider).openAppsOverlay();
+    } catch (_) {}
+    if (!ref.mounted) return false;
+    if (!ok) {
+      logEvent('apps', 'sheet_refused', {'reason': 'overlay_refused'});
+      return false;
+    }
+    state = from;
+    return true;
+  }
+
+  /// Hands the engine back and takes the window down. A second call, or
+  /// one after Kotlin closed it itself, does nothing.
+  Future<void> close(String reason) async {
+    if (state == null) return;
+    state = null;
+    logEvent('apps', 'sheet_closed', {'reason': reason});
+    try {
+      await ref.read(platformServiceProvider).closeAppsOverlay();
+    } catch (_) {}
+  }
+
+  /// Kotlin closed the window itself: a touch outside the sheet, Android
+  /// hiding app overlays, the dashboard coming forward or going.
+  void closedByKotlin(String reason) {
+    if (state == null) return;
+    state = null;
+    logEvent('apps', 'sheet_closed', {'reason': reason});
+  }
+
+  Future<void> launch(CatalogApp app) async {
+    await close('launch');
+    if (!ref.mounted) return;
+    await ref.read(appManagerProvider.notifier).launch(app);
+  }
+
+  Future<void> launchOutside(InstalledApp app, {required String id}) async {
+    await close('launch');
+    if (!ref.mounted) return;
+    await ref.read(appManagerProvider.notifier).launchOutside(app, id: id);
+  }
+
+  /// Closes, then brings the dashboard forward: never before the engine is
+  /// back on its own view, or the dash comes up black.
+  Future<void> dashboard() async {
+    await close('dashboard');
+    if (!ref.mounted) return;
+    await ref.read(platformServiceProvider).bringToFront();
+  }
+
+  Future<void> back() async {
+    await close('back');
+    if (!ref.mounted) return;
+    await ref.read(platformServiceProvider).islandBack();
+  }
+
+  /// What needs the whole dashboard: closes, brings the dash forward with
+  /// the sheet open there (on [focus]'s card), and runs [then] on it.
+  Future<void> toDash({String? focus, SheetHandOver? then, String? id}) async {
+    logEvent('apps', 'sheet_handover', {'then': then?.name});
+    await close('to_dash');
+    if (!ref.mounted) return;
+    await ref.read(platformServiceProvider).bringToFront();
+    if (!ref.mounted) return;
+    ref.read(appLauncherOpenProvider.notifier).open(focus: focus);
+    switch (then) {
+      case SheetHandOver.access:
+        unawaited(ref.read(accessProvider.notifier).review());
+      case SheetHandOver.warnedOpen:
+        final w = ref.read(outsideAppsProvider).warned.where((w) => w.id == id || w.app.package == id).firstOrNull;
+        if (w != null) ref.read(warnedOpenProvider.notifier).ask(w);
+      case SheetHandOver.remove:
+        final app = appCatalog.where((a) => a.id == id).firstOrNull;
+        if (app != null) ref.read(appManagerProvider.notifier).openAppInfo(app);
+      case SheetHandOver.download || SheetHandOver.install || SheetHandOver.update || SheetHandOver.rollback || null:
+        // The card is focused on the dash; its button is the rider's.
+        break;
+    }
+  }
+}
+
+final appsSheetActionsProvider = Provider<AppsSheetActions>(AppsSheetActions.new);
+
+/// What the sheet's buttons do, over the dash or over another app.
+class AppsSheetActions {
+  AppsSheetActions(this.ref);
+  final Ref ref;
+
+  OverlaySheet get _overlay => ref.read(overlaySheetProvider.notifier);
+
+  void close(AppSurface surface, String reason) {
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.close(reason));
+    } else {
+      ref.read(appLauncherOpenProvider.notifier).close();
+    }
+  }
+
+  /// Closes the sheet first, then opens [app] as Apps always has: what it
+  /// will want is asked for before it opens.
+  void launch(AppSurface surface, CatalogApp app) {
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.launch(app));
+      return;
+    }
+    ref.read(appLauncherOpenProvider.notifier).close();
+    ref.read(accessProvider.notifier).ask(
+      title: 'Before ${app.name} opens',
+      accesses: [Access.overlay, if (app.projection) Access.music, Access.front],
+      required: {Access.overlay},
+      scope: app.id,
+      then: () => ref.read(appManagerProvider.notifier).launch(app),
+    );
+  }
+
+  void launchOutside(AppSurface surface, InstalledApp app, {required String id}) {
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.launchOutside(app, id: id));
+      return;
+    }
+    ref.read(appLauncherOpenProvider.notifier).close();
+    unawaited(ref.read(appManagerProvider.notifier).launchOutside(app, id: id));
+  }
+
+  void warnedOpen(AppSurface surface, WarnedApp app) {
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.toDash(then: SheetHandOver.warnedOpen, id: app.id));
+    } else {
+      ref.read(warnedOpenProvider.notifier).ask(app);
+    }
+  }
+
+  void reviewAccess(AppSurface surface) {
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.toDash(then: SheetHandOver.access));
+    } else {
+      unawaited(ref.read(accessProvider.notifier).review());
+    }
+  }
+
+  void openStock(AppSurface surface) {
+    final stock = appCatalog.firstWhere((a) => a.id == CatalogApp.stockDashboardId);
+    if (surface == AppSurface.overlay) {
+      unawaited(_overlay.close('stock').then((_) => ref.read(appManagerProvider.notifier).openStock(stock)));
+    } else {
+      ref.read(appManagerProvider.notifier).openStock(stock);
+    }
+  }
+
+  void dashboard(AppSurface surface) {
+    uiTap('apps-sheet-dashboard');
+    if (surface == AppSurface.overlay) unawaited(_overlay.dashboard());
+  }
+
+  void back(AppSurface surface) {
+    uiTap('apps-sheet-back');
+    if (surface == AppSurface.overlay) unawaited(_overlay.back());
+  }
+
+  void toDash({String? focus, SheetHandOver? then, String? id}) => unawaited(_overlay.toDash(focus: focus, then: then, id: id));
+}
