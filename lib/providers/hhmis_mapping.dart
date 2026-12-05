@@ -681,6 +681,13 @@ VehicleData _applyOne(
     case '_mobile':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(mobileValidated: b);
+    case '_stockVersions':
+      if (raw is! Map) return v;
+      return v.copyWith(moreVersions: {
+        ...v.moreVersions,
+        for (final e in raw.entries)
+          if (e.key is String && e.value is String && (e.value as String).isNotEmpty) e.key as String: e.value as String,
+      });
     case '_wifiValidated':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(wifiValidated: b);

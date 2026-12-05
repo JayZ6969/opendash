@@ -3324,9 +3324,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
   final _versions = VersionTally();
 
   /// HHMIS TX 2 `onUpdateHardwareInfo(int id, String value)`. Ids from the
-  /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN.
-  /// 0x14-0x16 are bootloaders the UI doesn't surface.
+  /// decompiled stock stub: 0 BCM, 1 BMS, 2 BLE, 3 HU, 4 HBC, 5 MCU, 6 VIN;
+  /// 20-22 the BCM, BMS and head unit bootloaders (stock
+  /// `VersionInfoManager`).
+  static const _bootloaders = {20: 'BCM Bootloader', 21: 'BMS Bootloader', 22: 'Head Unit Bootloader'};
+
   VehicleData _applyHardwareInfo(VehicleData v, int id, String value) {
+    final boot = _bootloaders[id];
+    if (boot != null) return value.isEmpty ? v : v.copyWith(moreVersions: {...v.moreVersions, boot: value});
     if (id != 4 && id != 6) value = _versions.add('$id', value);
     switch (id) {
       case 0:

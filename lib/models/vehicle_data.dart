@@ -816,6 +816,7 @@ class VehicleData {
     this.lockFailedAtMicros,
     this.featureMirror = const {},
     this.featureAvailable = const {},
+    this.moreVersions = const {},
     this.hillHoldConsent,
     this.alarmSoundIndex,
     this.safetySensitivity,
@@ -1274,6 +1275,11 @@ class VehicleData {
   /// and `regen`. A missing key means HHMIS has not said yet.
   final Map<String, bool> featureAvailable;
 
+  /// The rest of stock's About page, by row label: the three bootloaders
+  /// HHMIS reports (hardware ids 20-22) and the installed versions of the
+  /// stock services and Android (`SystemStatus.kt` `_stockVersions`).
+  final Map<String, String> moreVersions;
+
   /// What the scooter says it is fitted with. Senders and screens ask
   /// `ScooterCapabilities` (`lib/state/scooter_capabilities.dart`), which
   /// also knows what the scooter's software can be told; this is its
@@ -1436,6 +1442,7 @@ class VehicleData {
     ('Head Unit', huVersion),
     ('Bluetooth', bleVersion),
     ('ABS', absVersion),
+    for (final e in moreVersions.entries) (e.key, e.value),
   ];
 
   bool get hasAlbumArt => albumArt.isNotEmpty;
@@ -1909,6 +1916,7 @@ class VehicleData {
     int? Function()? lockFailedAtMicros,
     Map<String, bool>? featureMirror,
     Map<String, bool>? featureAvailable,
+    Map<String, String>? moreVersions,
     bool? Function()? hillHoldConsent,
     int? Function()? alarmSoundIndex,
     int? Function()? safetySensitivity,
@@ -2118,6 +2126,7 @@ class VehicleData {
           : this.lockFailedAtMicros,
       featureMirror: featureMirror ?? this.featureMirror,
       featureAvailable: featureAvailable ?? this.featureAvailable,
+      moreVersions: moreVersions ?? this.moreVersions,
       hillHoldConsent: hillHoldConsent != null
           ? hillHoldConsent()
           : this.hillHoldConsent,
@@ -2258,6 +2267,7 @@ class VehicleData {
     batteryMaxTemp, batteryMinTemp, chargeSubstate, fcChargeIdle,
     featureMirror,
     featureAvailable,
+    moreVersions,
     hillHoldConsent,
     alarmSoundIndex,
     safetySensitivity,
