@@ -34,6 +34,7 @@ void main() {
       '$appId.bt/commands',
       '$appId.island',
       '$appId.touch',
+      '$appId.apps',
     });
   });
 
