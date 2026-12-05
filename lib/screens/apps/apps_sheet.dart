@@ -283,7 +283,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                     const SizedBox(height: 16),
                     Expanded(
                       child: query.trim().isEmpty && group == AppsGroup.store
-                          ? _store(theme, statuses, catalog, beta)
+                          ? _store(statuses, catalog, beta)
                           : query.trim().isEmpty && group == AppsGroup.notTrusted && outside.warned.isNotEmpty
                               ? SingleChildScrollView(child: WarnedAppsList(apps: outside.warned))
                               : _grid(theme, shownIn(apps, group, query)),
@@ -553,7 +553,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     );
   }
 
-  Widget _store(DashTheme _, Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
+  Widget _store(Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     final focus = ref.watch(appsFocusProvider);
     final fresh = ref.watch(newAppsProvider);
