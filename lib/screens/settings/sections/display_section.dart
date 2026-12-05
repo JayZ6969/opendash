@@ -8,6 +8,8 @@ import '../../../state/theme_offer.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../state/format_settings.dart';
+import '../../../state/island_guide.dart';
+import '../../../state/toast_state.dart';
 import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
@@ -225,6 +227,32 @@ class DisplaySection extends ConsumerWidget {
         const SizedBox(height: 24),
         const SectionHeader('Shortcut key'),
         const _ShortcutChoice(),
+        const SizedBox(height: 24),
+        const SectionHeader('Island'),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Island guide', style: DashText.value(22)),
+                  const SizedBox(height: 4),
+                  Text('Shows again how to tap, pull, tuck and move the island over an app.',
+                      style: DashText.caption(18, color: DashColors.ash)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 20),
+            PrimaryButton(
+              'Replay',
+              key: const ValueKey('settings-island-guide'),
+              onTap: () {
+                ref.read(islandGuideProvider.notifier).replay();
+                ref.read(toastProvider.notifier).show('The guide shows next time the island is over an app');
+              },
+            ),
+          ],
+        ),
         const SizedBox(height: 24),
         const SectionHeader('Custom accents'),
         Padding(

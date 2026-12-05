@@ -24,6 +24,7 @@ import 'apps_sheet_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
 import 'format_settings.dart';
+import 'island_guide.dart';
 import 'last_known.dart';
 import 'prompt_surface.dart';
 import 'range_readout.dart';
@@ -256,6 +257,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(termsPendingProvider);
     on(stockChosenProvider);
     on(recentAppsProvider);
+    on(islandGuideProvider);
     ref.listen(overlaySheetProvider, (was, now) {
       if (now != null) {
         _panelOpen = false;
@@ -880,6 +882,10 @@ class DashIsland extends Notifier<IslandModel?> {
       'apps': [
         if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
       ],
+      // A step of the guide, drawn by the helper round its island and row:
+      // only a helper that knows it, over an app, stopped, nothing holding
+      // the island.
+      'guide': _guide(diagnostics || moving || tucked || sheetUp || _held || attention != null),
       // The way to every app, from the open panel; stopped only.
       'allApps': !diagnostics && !moving && !_held,
     };
@@ -1123,6 +1129,7 @@ class DashIsland extends Notifier<IslandModel?> {
         _applyCover();
       case 'dashboard':
         // Helper has already brought our activity forward.
+        if (model?.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('dashboard');
         _closeDiagnostics();
       case 'present':
         // Kotlin's background sender told the vehicle "in use"
@@ -1146,7 +1153,17 @@ class DashIsland extends Notifier<IslandModel?> {
         _present();
         _resetTuck(_tucked);
         if (model == null || ref.read(vehicleProvider).locked) return;
-        _gesture(args['kind'] as String? ?? '', model);
+        final kind = args['kind'] as String? ?? '';
+        final before = model.content['guide'] != null;
+        _gesture(kind, model);
+        if (before) ref.read(islandGuideProvider.notifier).heard(kind);
+      case 'guide':
+        if (model?.content['guide'] == null) return;
+        if (args['choice'] == 'skip') {
+          ref.read(islandGuideProvider.notifier).skip();
+        } else if (args['choice'] == 'next') {
+          ref.read(islandGuideProvider.notifier).next();
+        }
       case 'tap':
         _present();
         if (model != null && !ref.read(vehicleProvider).locked) {
@@ -1204,6 +1221,7 @@ class DashIsland extends Notifier<IslandModel?> {
         uiTap('island-back', {'from': 'not_live'});
         _returnToDashboard(model);
       case 'row':
+        if (model.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('tap');
         if (_panelOpen) {
           _setPanelOpen(false, 'tap');
         } else if (model.attention == null || _passive(model)) {
@@ -1345,6 +1363,19 @@ class DashIsland extends Notifier<IslandModel?> {
     _panelTimer?.cancel();
     if (model != null) _returnToDashboard(model);
     ref.read(appLauncherOpenProvider.notifier).open();
+  }
+
+  Map<String, Object?>? _guide(bool not) {
+    final step = ref.read(islandGuideProvider);
+    if (not || step == null || !_helperDraws || _helperVersion < sheetSince) return null;
+    return {
+      'step': step.name,
+      'index': step.index + 1,
+      'of': GuideStep.values.length,
+      'text': step.text,
+      'next': 'Next',
+      'skip': 'Skip',
+    };
   }
 
   void _openSheet(SheetOrigin from, {required void Function() refused}) {

@@ -209,6 +209,11 @@ class RulesTest {
     @Test fun `the island and row come back when the sheet goes`() =
         assertTrue(Rules.decide(handed().copy(islandSheet = false)).shown is Shown.Row)
 
+    @Test fun `coach marks follow the row, never a tucked or stale one`() {
+        assertFalse((Rules.decide(handed().copy(guide = true, islandTucked = true)).shown as Shown.Row).guide)
+        assertFalse((Rules.decide(handed().copy(guide = true, silentMs = 60_000)).shown as Shown.Row).guide)
+    }
+
     @Test fun `no guide while moving or locked`() {
         assertFalse((Rules.decide(handed().copy(guide = true, moving = true)).shown as Shown.Row).guide)
         assertEquals(Shown.Nothing, Rules.decide(handed().copy(guide = true, locked = true)).shown)

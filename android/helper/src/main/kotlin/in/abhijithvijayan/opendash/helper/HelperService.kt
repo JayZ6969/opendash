@@ -283,7 +283,7 @@ class HelperService : AccessibilityService() {
     private fun show(shown: Shown) {
         val s = Hub.state
         val tabGravity = if (shown is Shown.Row && shown.tucked) tabGravity() else null
-        val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE), tabGravity)
+        val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE), tabGravity, Hub.island?.get("guide"))
         if (shown is Shown.Row && shown.island && showIsland(shown, content)) return
         dropIsland()
         val current = win
@@ -427,7 +427,25 @@ class HelperService : AccessibilityService() {
 
     /// The row under the island, or nothing while the island is held (an
     /// alert, the open panel): the row adds nothing then.
-    private fun attachment(shown: Shown.Row): View? = if (shown.buttons.isEmpty()) null else rowView(shown)
+    private fun attachment(shown: Shown.Row): View? {
+        val row = if (shown.buttons.isEmpty()) null else rowView(shown)
+        val guide = Hub.island?.get("guide") as? Map<*, *>
+        if (!shown.guide || guide == null) return row
+        val l = look()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (row != null) addView(row)
+            addView(
+                GuideMarks.view(context, l, guide) { choice ->
+                    touched()
+                    Hub.islandEvent(HelperContract.EV_GUIDE) { putString(HelperContract.K_CHOICE, choice) }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    if (row != null) topMargin = l.px(IslandWindow.GAP)
+                },
+            )
+        }
+    }
 
     private fun dropIsland() {
         val w = island ?: return

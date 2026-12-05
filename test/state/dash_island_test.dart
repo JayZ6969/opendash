@@ -19,6 +19,7 @@ import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dash_island.dart';
 import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/island_guide.dart';
 import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/prompt_surface.dart';
@@ -1177,6 +1178,77 @@ void main() {
         async.flushMicrotasks();
         expect(platform.overlayCalls, isEmpty);
         expect(c.read(appLauncherOpenProvider), isTrue);
+      });
+    });
+  });
+
+  group('the island guide', () {
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+    Map<Object?, Object?>? guide(_Bridge b) => b.sets.last['guide'] as Map<Object?, Object?>?;
+
+    test('shown the first time the island is over an app while stopped and unlocked', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        expect(guide(b)!['step'], 'tap');
+        expect(guide(b)!['index'], 1);
+        expect(guide(b)!['of'], 5);
+        expect(guide(b)!['text'], GuideStep.tap.text);
+      });
+    });
+
+    test('each step waits for its gesture or Next', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(guide(b)!['step'], 'pullDown');
+        b.emit('guide', {'choice': 'next'});
+        expect(guide(b)!['step'], 'pullUp');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(c.read(islandGuideProvider), GuideStep.hold);
+      });
+    });
+
+    test('Skip ends it for good', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('guide', {'choice': 'skip'});
+        expect(b.sets.last['guide'], isNull);
+        expect(c.read(islandGuideProvider), isNull);
+        expect(_logged('island', 'guide').last, {'step': 'tap', 'how': 'skip'});
+      });
+    });
+
+    test('never while moving, and not without a helper that draws it', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        expect(b.sets.last['guide'], isNull);
+      });
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 4, 'installed': 14});
+        open(async, c, auto);
+        expect(b.sets.last['guide'], isNull);
+      });
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last['guide'], isNull, reason: 'OpenDash\'s own island draws no guide');
+      });
+    });
+
+    test('not over an alert that holds the island', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        expect(b.sets.last['guide'], isNull);
       });
     });
   });
