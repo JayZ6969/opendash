@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
+import '../../state/media_state.dart';
 import '../../state/overlay_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -133,6 +134,7 @@ class ActiveCallBar extends ConsumerWidget {
     final caller = ref.watch(vehicleProvider.select((v) => v.callerLabel));
     final duration = ref.watch(vehicleProvider.select((v) => v.callDuration));
     final muted = ref.watch(vehicleProvider.select((v) => v.callMuted));
+    final callVolume = ref.watch(callVolumeFlashProvider);
     final n = ref.read(vehicleProvider.notifier);
     final toolbar = ref.watch(overlayToolbarVisibleProvider);
     final bannerShift = ref.watch(alertBannerShiftProvider);
@@ -161,6 +163,17 @@ class ActiveCallBar extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Text(formatCallDuration(duration), style: DashText.caption(18)),
                     const Spacer(),
+                    if (callVolume != null) ...[
+                      Row(
+                        key: const ValueKey('call-volume'),
+                        children: [
+                          Icon(Icons.volume_up_rounded, size: 24, color: DashColors.ash),
+                          const SizedBox(width: 8),
+                          Text('$callVolume', style: DashText.value(22)),
+                        ],
+                      ),
+                      const SizedBox(width: 24),
+                    ],
                     if (n.callMuteSupported) ...[
                       MediaButton(
                         key: const ValueKey('call-mute'),

@@ -253,6 +253,9 @@ VehicleData _applyOne(
                   : null,
               cruiseSetSpeed: 0,
             );
+    case 'BOOL_ABS_STATUS':
+      final b = _bool(raw);
+      return b == null ? v : v.copyWith(absLamp: b);
     case 'BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(apbActive: b);
@@ -780,6 +783,8 @@ VehicleData _applyOne(
     // Acted on in AidlVehicleNotifier.onEvent, not folded into state.
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
+    case 'INT_CALL_VOLUME':
+    case 'STR_APP_NOTIFICATION_MESSAGE':
     case 'INT_VEHICLE_COMMAND':
     case 'INT_PROFILE_REMAINING_ATTEMPTS':
     case 'BOOL_PROFILE_PASSCODE_CHANGED_ACK':

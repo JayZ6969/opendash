@@ -11,6 +11,7 @@ enum TelltaleGlyph {
   apb,
   regen,
   brakeWorn,
+  abs,
   tamper,
   fall,
   takeMeHome,
@@ -159,6 +160,14 @@ class _GlyphPainter extends CustomPainter {
             c.drawLine(Offset(x0, y), Offset(x0 + dir * w * 0.12, y), _stroke..strokeWidth = 2.2);
           }
         }
+      case TelltaleGlyph.abs:
+        // ISO 7000-2540: "ABS" in a circle between two arcs.
+        c.drawCircle(mid, w * 0.3, _stroke);
+        for (final dir in [-1.0, 1.0]) {
+          final r = Rect.fromCircle(center: mid, radius: w * 0.44);
+          c.drawArc(r, dir < 0 ? math.pi * 0.75 : -math.pi * 0.25, math.pi * 0.5, false, _stroke..strokeWidth = 2);
+        }
+        _text(c, 'ABS', mid, h * 0.24, weight: 800);
       case TelltaleGlyph.tamper:
         final p = Path()
           ..moveTo(w * 0.5, 1.5)

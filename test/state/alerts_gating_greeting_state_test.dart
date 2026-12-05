@@ -391,7 +391,8 @@ void main() {
     test('every symbol has a description, and the bypass glyph follows the setting', () {
       final all = telltalesFor(const VehicleData(
         cruiseMode: CruiseMode.active,
-        speed: 42,
+        speed: 47,
+        cruiseSetSpeed: 42,
         hillHoldActive: true,
         apbActive: true,
         regenActive: true, regenNotification: true,
@@ -405,7 +406,7 @@ void main() {
         positionLight: true,
       ));
       expect(all.map((t) => t.description), everyElement(isNotEmpty));
-      expect(all.firstWhere((t) => t.id == 'cruise').description, 'Cruise control — active at 42 km/h');
+      expect(all.firstWhere((t) => t.id == 'cruise').description, 'Cruise control — active at 42 km/h', reason: 'the set speed, as the state word');
       expect(all.firstWhere((t) => t.id == 'regen').description, 'Regenerative braking — City (strong)');
       expect(all.firstWhere((t) => t.id == 'takeMeHome').description, 'Take-me-home lights — 30s');
       expect(speedLimitTelltale(const VehicleData(speed: 10), RidingSettings(speedLimitEnabled: true, speedLimit: 60))!.description,
