@@ -71,6 +71,11 @@ class ScooterCapabilities {
   /// The rider answers a low-battery deration with "Got it" (MoveOS 5).
   bool get lowBatteryAck => HhmisCmd.derationAcks.values.any(sends);
 
+  /// The rider's Emergency SOS runs after an accident (MoveOS 5); unknown
+  /// software has none, so nothing is sent to the emergency contacts on a
+  /// guess.
+  bool get emergencySos => software != null && StockProfile.of(software).emergencySos;
+
   /// The software has the low-speed "park assist" vehicle state (MoveOS 5).
   bool get parkAssist => software?.states.contains('PARK_ASSIST') ?? false;
 

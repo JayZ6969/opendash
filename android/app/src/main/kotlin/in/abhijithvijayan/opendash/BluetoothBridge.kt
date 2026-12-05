@@ -24,7 +24,8 @@ import java.util.concurrent.Executors
 /// the plain BLUETOOTH permission can read), the HSSS client for what needs
 /// system rights, and the HPMS write behind "calls on the dashboard".
 /// Dart names each HSSS call (`hsss`: `{method, data}`) and each profile
-/// value (`profileUpdateInt`: `{cmd, value}`) by its stock name; the
+/// value (`profileUpdateInt`: `{cmd, value}`) or makes an Emergency SOS
+/// call (`hpmsSos`: `{method, notify}`) by its stock name; the
 /// numbers are found here, for the services installed on this scooter.
 ///
 /// Events on [EVENTS], main thread, one key each:
@@ -153,6 +154,9 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             }
             "profileUpdateInt" -> profile.updateInt(call.argument<String>("cmd")!!, call.argument<Int>("value")!!) { error ->
                 if (error == null) result.success(true) else result.error("hpms_error", error, null)
+            }
+            "hpmsSos" -> profile.sos(call.argument<String>("method")!!, call.argument<Boolean>("notify") ?: false) { value, error ->
+                if (error == null) result.success(value) else result.error("hpms_error", error, null)
             }
             "removeBond" -> result.success(removeBond(call.arguments as String))
             "refresh" -> {

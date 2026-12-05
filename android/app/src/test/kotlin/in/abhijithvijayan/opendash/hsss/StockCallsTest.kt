@@ -65,6 +65,24 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the Emergency SOS calls go only with numbers read from the scooter, and nothing else goes that way`() {
+        for (method in HpmsCalls.SOS) {
+            assertThrows(method, NoSuchMethodException::class.java) { HpmsCalls.sos(HpmsCalls.resolve(null), method) }
+        }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("updateInt" to 8, "getEmergencySOSSetting" to 51, "sendSOSToContacts" to 52, "sendMarkAsSafeToContacts" to 53, "sendLivelocationToContacts" to 54),
+                HpmsCalls.CMD to mapOf("INT_SYNC_CONTACTS" to 38),
+            ),
+        )
+        assertEquals(51, HpmsCalls.sos(read, HpmsCalls.GET_SOS_SETTING))
+        assertEquals(52, HpmsCalls.sos(read, HpmsCalls.SEND_SOS))
+        assertEquals(53, HpmsCalls.sos(read, HpmsCalls.SEND_SAFE))
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.sos(read, "sendLivelocationToContacts") }
+        assertThrows(IllegalArgumentException::class.java) { HpmsCalls.sos(read, "updateInt") }
+    }
+
+    @Test
     fun `a service read with the built-in numbers reports no difference`() {
         val same = HsssCalls.resolve(HsssCalls.BUILTIN)
         assertEquals(StockCalls.READ, same.source)

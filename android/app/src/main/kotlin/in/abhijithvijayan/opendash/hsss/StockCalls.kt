@@ -142,7 +142,29 @@ object HpmsCalls {
         CMD to mapOf("INT_SYNC_CONTACTS" to 38, "INT_SYNC_CONTACTS_PERMISSION" to 39),
     )
 
+    /// The MoveOS 5 Emergency SOS calls the stock dashboard makes after an
+    /// accident (`VehicleInfoManager.handleAccidentScreen`, `onSOSTimerFinised`,
+    /// ACTION_IMSAFE_CONFIRMED / ACTION_SAFE_CLICKED). Not in [BUILTIN]:
+    /// 4.6.x has none, so they go only with numbers read from the scooter.
+    const val GET_SOS_SETTING = "getEmergencySOSSetting"
+    const val SEND_SOS = "sendSOSToContacts"
+    const val SEND_SAFE = "sendMarkAsSafeToContacts"
+    val SOS = setOf(GET_SOS_SETTING, SEND_SOS, SEND_SAFE)
+
+    /// HPMS's answer to [SEND_SOS] and [SEND_SAFE]; read when the class is
+    /// there, never needed to send.
+    const val CALLBACK = "ILocationApiCallback"
+    const val ON_SUCCESS = "onSuccess"
+    const val ON_FAILURE = "onFailure"
+
     fun resolve(read: Map<String, Map<String, Int>>?) = StockCalls.of(BUILTIN, read)
+
+    /// The transaction code of an Emergency SOS call. Throws for any other
+    /// name, and for one this scooter's service does not have.
+    fun sos(calls: StockCalls, method: String): Int {
+        require(method in SOS) { "$method is not allowed" }
+        return calls.need(SERVICE, method)
+    }
 
     /// `updateInt`'s transaction code and the ordinal of [cmd]. Throws for
     /// a value outside [ALLOWED], and for a name this scooter's service

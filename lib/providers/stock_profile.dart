@@ -1,5 +1,5 @@
 import '../models/scooter_model.dart';
-import 'hhmis_mapping.dart' show customRideModeName;
+import 'hhmis_mapping.dart' show accidentEmergencyWindowCommand, customRideModeName;
 
 /// How one generation of the stock software says things, where it differs
 /// from the one OpenDash was built on.
@@ -47,6 +47,11 @@ class StockProfile {
   /// Whether this software's dashboard tells the vehicle the rider's
   /// "start in this mode" choice. 5.0.2 writes a fixed 0 in its place.
   bool get customRideSendsDefault => false;
+  /// Whether this software's dashboard runs the rider's Emergency SOS
+  /// after an accident (HPMS `getEmergencySOSSetting`, a 10 s countdown,
+  /// `sendSOSToContacts`). 4.6.14 has none.
+  bool get emergencySos => false;
+
   /// What Settings calls the version Android reports for the scooter's
   /// software (`_moveOs`).
   String get osVersionLabel => 'MoveOS';
@@ -106,7 +111,7 @@ class MoveOs5Profile extends StockProfile {
 
   /// `Accident_Detected` and `ACCIDENT_EMERGENCY_WINDOW`, in the app's
   /// numbering of vehicle commands (`StockFixtures.APP_VEHICLE_COMMANDS`).
-  static const accidentCommands = {152, 186};
+  static const accidentCommands = {152, accidentEmergencyWindowCommand};
 
   /// The drive-mode words 5.0.2 `VehicleManager.setDriveMode` sends for a
   /// stock mode or state.
@@ -117,6 +122,9 @@ class MoveOs5Profile extends StockProfile {
 
   @override
   String get name => 'moveOs5';
+
+  @override
+  bool get emergencySos => true;
 
   @override
   void normalise(Map<Object?, Object?> delta) {

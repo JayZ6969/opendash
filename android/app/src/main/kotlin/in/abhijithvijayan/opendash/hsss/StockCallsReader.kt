@@ -25,10 +25,11 @@ object StockCallsReader {
 
     fun hpms(context: Context) = read(context, "hpms", HpmsCalls.PACKAGE) { loader ->
         val cmds = loader.loadClass("${HpmsCalls.CLASSES}.${HpmsCalls.CMD}").enumConstants!!.map { (it as Enum<*>).name }
+        val callback = runCatching { codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.CALLBACK}\$Stub") }.getOrNull()
         mapOf(
             HpmsCalls.SERVICE to codes(loader, "${HpmsCalls.CLASSES}.${HpmsCalls.SERVICE}\$Stub"),
             HpmsCalls.CMD to cmds.withIndex().associate { it.value to it.index },
-        )
+        ) + listOfNotNull(callback?.takeIf { it.isNotEmpty() }?.let { HpmsCalls.CALLBACK to it })
     }
 
     private fun codes(loader: ClassLoader, cls: String): Map<String, Int> = loader.loadClass(cls).declaredFields

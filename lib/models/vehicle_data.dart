@@ -815,6 +815,7 @@ class VehicleData {
     this.featureAvailable = const {},
     this.hillHoldConsent,
     this.vacationAllowed,
+    this.accidentEmergencyWindow = false,
     this.alarmSoundIndex,
     this.safetySensitivity,
     this.stockAutoDownload,
@@ -1273,6 +1274,11 @@ class VehicleData {
   /// HHMIS's `BOOL_VACATION_MODE_FLAG`, which is "no charger plugged"
   /// (`checkVacationModeFlag`); stock greys the vacation row on false.
   final bool? vacationAllowed;
+
+  /// The last vehicle command was `ACCIDENT_EMERGENCY_WINDOW` (MoveOS 5),
+  /// which stock answers with the accident screen's second page and no
+  /// SOS countdown.
+  final bool accidentEmergencyWindow;
 
   /// `INT_PERSISTED_ALARM_ALERT_SOUND`: 0 or 1, the two stock alarm sounds.
   final int? alarmSoundIndex;
@@ -1897,6 +1903,7 @@ class VehicleData {
     Map<String, bool>? featureAvailable,
     bool? Function()? hillHoldConsent,
     bool? Function()? vacationAllowed,
+    bool? accidentEmergencyWindow,
     int? Function()? alarmSoundIndex,
     int? Function()? safetySensitivity,
     int? Function()? stockAutoDownload,
@@ -2106,6 +2113,7 @@ class VehicleData {
           ? hillHoldConsent()
           : this.hillHoldConsent,
       vacationAllowed: vacationAllowed != null ? vacationAllowed() : this.vacationAllowed,
+      accidentEmergencyWindow: accidentEmergencyWindow ?? this.accidentEmergencyWindow,
       alarmSoundIndex: alarmSoundIndex != null
           ? alarmSoundIndex()
           : this.alarmSoundIndex,
@@ -2245,6 +2253,7 @@ class VehicleData {
     featureAvailable,
     hillHoldConsent,
     vacationAllowed,
+    accidentEmergencyWindow,
     alarmSoundIndex,
     safetySensitivity,
     stockAutoDownload,

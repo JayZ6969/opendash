@@ -1,6 +1,10 @@
 import '../models/vehicle_data.dart';
 import '../models/wifi_name.dart';
 
+/// `ACCIDENT_EMERGENCY_WINDOW` in the app's numbering of vehicle commands
+/// (`StockFixtures.APP_VEHICLE_COMMANDS`); MoveOS 5 only.
+const accidentEmergencyWindowCommand = 186;
+
 /// Folds one batch of HHMIS updates into [current]. Keys are `ServerCmd`
 /// names (or `_`-prefixed bridge keys, see `HhmisService.kt`), values are
 /// whatever the callback carried. Anything unknown or mistyped is skipped:
@@ -780,10 +784,13 @@ VehicleData _applyOne(
         rangeSport: r[2],
         rangeHyper: r[3],
       );
+    // Otherwise acted on in AidlVehicleNotifier.onEvent.
+    case 'INT_VEHICLE_COMMAND':
+      final window = raw == accidentEmergencyWindowCommand;
+      return v.accidentEmergencyWindow == window ? v : v.copyWith(accidentEmergencyWindow: window);
     // Acted on in AidlVehicleNotifier.onEvent, not folded into state.
     case 'INT_BT_MUSIC_COMMAND':
     case 'BOOL_BT_CALL_HANDLE_REQUEST':
-    case 'INT_VEHICLE_COMMAND':
     case 'INT_PROFILE_REMAINING_ATTEMPTS':
     case 'BOOL_PROFILE_PASSCODE_CHANGED_ACK':
     case 'INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST':
