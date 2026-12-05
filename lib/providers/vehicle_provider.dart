@@ -1833,7 +1833,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       logEvent('hhmis', 'stand_inferred', {'command': value});
       state = state.copyWith(sideStand: true);
     }
-    final command = vehicleCommands[value];
+    final screenOnly = profile.screenOnlyCommands.contains(value);
+    final command = screenOnly ? null : vehicleCommands[value];
     final toastText = vehicleCommandToasts[value];
     final hint = switch (value) {
       59 || 160 => showStandHint,
@@ -1850,7 +1851,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
           command != null ||
           toastText != null ||
           hint != null ||
-          knownUnmapped,
+          knownUnmapped ||
+          screenOnly,
       if (command != null) 'effect': command.effect.name,
       if (knownUnmapped) 'unmapped': true,
     });

@@ -102,6 +102,13 @@ const _fullPerformance = VehicleCommand(CommandEffect.rerate, 'Full performance 
 const _chargingSlowly = VehicleCommand(CommandEffect.info, 'Charging slowly', 'Contact service');
 const _unableToCharge = VehicleCommand(CommandEffect.info, 'Unable to charge', 'Contact service');
 const _cruiseUnavailable = VehicleCommand(CommandEffect.info, 'Reduced performance', 'Cruise unavailable', held: false);
+// MoveOS 5 `TP_*_NA` and the `UPGRADE_FOR_*` popups: the scooter refused
+// because the rider's plan (MoveOS+) does not include it. The reason
+// only, without stock's upgrade screen.
+const _needsPlus = 'Needs MoveOS+';
+const _fastChargingNotIncluded =
+    VehicleCommand(CommandEffect.info, 'Fast charging not included', _needsPlus, seconds: 5, countsDown: false);
+const _pmEdrive = 'PM e-drive incomplete';
 
 /// Ordinals HHMIS forwards (the *_INPGRS states, the final SOC derates,
 /// TYPE1/2/3 faults and 121-124 never reach the client).
@@ -206,6 +213,10 @@ const vehicleCommands = <int, VehicleCommand>{
   // Parental control. 146 is the S1 Pro wording; the S1 Air variants
   // (5, 8) say "sports mode" only.
   146: VehicleCommand(CommandEffect.info, 'Not allowed to switch to Sport or Hyper', '', held: false),
+  // 4.6.14's 3 s red line; MoveOS 5 shows only the accident screen
+  // (`StockProfile.screenOnlyCommands`).
+  152: VehicleCommand(CommandEffect.info, 'Fall detected', 'Changed to Park',
+      held: false, priority: AlertPriority.critical),
   147: VehicleCommand(CommandEffect.info, 'Not allowed to switch to Hyper', '', held: false),
   154: VehicleCommand(CommandEffect.info, 'Low battery', 'Cruise off in', seconds: 5),
   155: VehicleCommand(CommandEffect.info, 'Low battery', 'Cruise unavailable'),
@@ -222,6 +233,10 @@ const vehicleCommands = <int, VehicleCommand>{
   171: _cantSwitchBrief,
   172: _cruiseUnavailable,
   173: _toEco,
+  // `showTechPackHCpopup` / `showTechPackHillHoldpopup`, 5 s.
+  176: _fastChargingNotIncluded,
+  177: _fastChargingNotIncluded,
+  178: VehicleCommand(CommandEffect.info, 'Hill hold not included', _needsPlus, seconds: 5, countsDown: false),
   // Delivery, service-mode and part-mismatch states; red in stock where
   // the scooter also refuses to drive.
   180: VehicleCommand(CommandEffect.info, 'Not delivered yet', 'Delivery range used up', priority: AlertPriority.critical),
@@ -241,6 +256,30 @@ const vehicleCommands = <int, VehicleCommand>{
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
   189: VehicleCommand(CommandEffect.info, 'Time to charge', 'Confirm to ride on',
       priority: AlertPriority.warning, action: AlertAction.ackLowBattery),
+  // ENABLE_RIDE_TO_REVERSE: stock's two texts ("… to enable Smart Park" /
+  // "… Reverse") differ only in what the press would have started.
+  187: VehicleCommand(CommandEffect.info, 'Hold the brake and press Reverse', '', held: false),
+  // PM_SCHEME_NOTIF_1..5, red and held in stock.
+  194: VehicleCommand(CommandEffect.info, _pmEdrive, 'Complete it at an Ola store', priority: AlertPriority.critical),
+  195: VehicleCommand(CommandEffect.info, _pmEdrive, 'Visit an Ola store soon', priority: AlertPriority.critical),
+  196: VehicleCommand(CommandEffect.info, _pmEdrive, 'Capped at 19 km/h until completed',
+      priority: AlertPriority.critical),
+  197: VehicleCommand(CommandEffect.info, _pmEdrive, 'Last chance: visit an Ola store', priority: AlertPriority.critical),
+  198: VehicleCommand(CommandEffect.info, _pmEdrive, 'Drive disabled. Visit an Ola store',
+      priority: AlertPriority.critical),
+  201: VehicleCommand(CommandEffect.info, "Can't change mode", 'Start the motor first'),
+  202: VehicleCommand(CommandEffect.info, "Can't switch off", 'Stop, then hold the power button'),
+  203: VehicleCommand(CommandEffect.info, 'Hyper not included', _needsPlus),
+  204: VehicleCommand(CommandEffect.info, 'Sport not included', _needsPlus),
+  205: VehicleCommand(CommandEffect.info, 'Eco not included', _needsPlus),
+  206: VehicleCommand(CommandEffect.info, 'Reverse not included', _needsPlus),
+  207: VehicleCommand(CommandEffect.info, 'Cruise not included', _needsPlus),
+  211: VehicleCommand(CommandEffect.info, 'Service mode', 'Range used up. 0 km left'),
+  212: VehicleCommand(CommandEffect.info, 'Pre-delivery', 'Range used up. 0 km left'),
+  213: VehicleCommand(CommandEffect.info, 'Pre-delivery', 'Eco only'),
+  214: VehicleCommand(CommandEffect.info, 'Pre-delivery', 'Eco and Normal only'),
+  215: VehicleCommand(CommandEffect.info, 'Service mode', 'Eco only'),
+  216: VehicleCommand(CommandEffect.info, 'Service mode', 'Eco and Normal only'),
 };
 
 /// Ordinals HHMIS forwards that have no popup of their own here, logged as
@@ -258,4 +297,7 @@ const knownUnmappedCommands = <int>{
   // PRNTCNTRL_ACS_RESET: not in stock's `handleDerateEvents` switch; shows
   // nothing. Once per unlock, just before a 0.
   148,
+  // TP_CHARGING_NA: forwarded by 5.0.2 and 5.0.4, no case in their
+  // dashboards.
+  208,
 };
