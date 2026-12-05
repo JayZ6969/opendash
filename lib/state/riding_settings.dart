@@ -355,8 +355,10 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     });
     var settings = RidingSettings.fromPrefs();
     // Switches the vehicle replayed before this was built (a rider who
-    // unlocked is told apart after the replay): vehicle wins here too.
+    // unlocked is told apart after the replay): vehicle wins here too. The
+    // stand sensor keeps its own path through the listener below.
     for (final f in RidingFeature.values) {
+      if (f == RidingFeature.sideStandCutOff) continue;
       final on = ref.read(vehicleProvider).featureMirror[f.name];
       if (on != null && on != settings.isOn(f)) settings = settings.copyWith(features: {...settings.features, f: on});
     }
