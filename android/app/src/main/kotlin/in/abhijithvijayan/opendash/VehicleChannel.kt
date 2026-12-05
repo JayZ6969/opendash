@@ -32,7 +32,7 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
         const val EVENTS = "in.abhijithvijayan.opendash.vehicle/events"
         const val HHMIS_ERROR = "hhmis_error"
         private val ONE_SHOT_KEYS = setOf(
-            "_passcode", "_unlocked", "_vdpMissing", "_notificationPopup", "_popupCommand",
+            "_passcode", "_unlocked", "_vdpMissing", "_notificationPopup", "_popupCommand", "_accessRevoke",
             // A firmware notice is news once; HOTA sends it again by itself.
             "_fw",
             "INT_BT_MUSIC_COMMAND", "INT_VEHICLE_COMMAND", "BOOL_PROFILE_PASSCODE_CHANGED_ACK",

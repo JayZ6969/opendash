@@ -70,6 +70,8 @@ abstract final class HhmisCmd {
   static const passcodeChange = 'STR_PROFILE_PASSCODE_CHANGE';
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
   static const stopCharge = 'VOID_STOP_CHARGE';
+  static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
+  static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
   /// `VOID_RESET_TRIPO_METER_B` (ordinal 28). It zeroes
   /// `STR_VEHICLE_DISTANCE_COVERED_BY_ALL_USERS` (raw-value capture),
@@ -2037,6 +2039,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   static const defaultLimitBelow = 70;
 
+  /// Stock `onAccessRevokeStatus`: the profile service's time fence for the
+  /// rider ended (revoke) or was changed or deleted (restore); the vehicle
+  /// decides what a revoked rider may still do.
+  void _driverAccess(bool revoke) {
+    final cmd = revoke ? HhmisCmd.driverAccessRevoked : HhmisCmd.driverAccessRestored;
+    final sends = capabilities.sends(cmd);
+    logEvent('hhmis', 'driver_access', {'revoke': revoke, 'sent': sends});
+    if (sends) _void(cmd);
+  }
+
   /// The rider's own limit (-1: never set); stock's default takes its place
   /// for the rest of the boot once used, as `userSetSocLimit` does.
   late int _riderLimit = PrefsService.getInt(PrefsKeys.chargeLimit, -1);
@@ -2267,6 +2279,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _inbound.reset();
       _inboundFromBatch = _batchCounter;
     }
+    final revoke = delta['_accessRevoke'];
+    if (revoke is bool) _driverAccess(revoke);
     if (delta['_vdpMissing'] == true) {
       logEvent('hhmis', 'unbind', {
         'reason': 'vdp_missing',

@@ -681,6 +681,20 @@ void main() {
     });
   });
 
+  group('driver access (the profile service\'s time fence)', () {
+    test('the fence ending revokes access, a changed or deleted one restores it, as stock', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
+      h.calls.clear();
+      h.notifier.onEvent({'_accessRevoke': true});
+      h.notifier.onEvent({'_accessRevoke': false});
+      await pumpEventQueue();
+      expect(h.calls, ['sendVoidCmd DRIVER_ACCESS_REVOKED_ENABLE=null', 'sendVoidCmd DRIVER_ACCESS_REVOKED_DISABLE=null']);
+      expect(_events('hhmis', 'driver_access'), hasLength(2));
+      h.dispose();
+    });
+  });
+
   group('BOOL_TOUCH_STATUS', () {
     test('a touch above 1 km/h does not count, as on stock', () {
       _onFakeClock((async, h) {
