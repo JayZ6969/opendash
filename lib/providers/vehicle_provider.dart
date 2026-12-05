@@ -533,6 +533,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'mediaKey' => _link.mediaKey(args! as String),
       'btSnapshot' => _link.btSnapshot(args as String? ?? ''),
       'reattachCallback' => _link.reattachCallback(),
+      'acknowledgePopup' => _link.acknowledgePopup(),
       _ => throw MissingPluginException('no vehicle link method $method'),
     };
   }
@@ -555,6 +556,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'mediaKey',
     'btSnapshot',
     'reattachCallback',
+    'acknowledgePopup',
   };
 
   final Stream<dynamic> _events;
@@ -2363,9 +2365,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
           );
     }
     // The cloud battery-health popup. Stock HHMIC's handler for this
-    // callback is empty and sends no acknowledgement (it acknowledges only
-    // its own, file-driven SOH popup once that is on screen), so neither do
-    // we: nothing is shown, and HHMIS keeps its copy.
+    // callback is empty; it acknowledges once its own battery-health popup
+    // is on screen, as [acknowledgeHealthPopup] does for ours.
     final popup = delta['_popupCommand'];
     if (popup is Map) {
       final content = popup['content'];
@@ -4376,6 +4377,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
+
+  @override
+  void acknowledgeHealthPopup() {
+    _send('acknowledgePopup', null).then((r) => logEvent('hhmis', 'popup_ack', {'ok': r.ok}));
+  }
 
   @override
   void setSoundMood(int mood) => _int(HhmisCmd.modeUpdate, mood);

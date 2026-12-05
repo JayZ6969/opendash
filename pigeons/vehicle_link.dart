@@ -47,4 +47,8 @@ abstract class VehicleLinkApi {
   bool btSnapshot(String trigger);
   @asyncCallback
   bool reattachCallback();
+
+  /// Tells the service its saved battery-health popup has been shown.
+  @asyncCallback
+  bool acknowledgePopup();
 }

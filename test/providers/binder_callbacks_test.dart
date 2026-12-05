@@ -10,6 +10,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/presence_hold.dart';
 import 'package:opendash/state/riding_settings.dart';
+import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/sound_settings.dart';
 import 'package:opendash/state/sun_times.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -656,6 +657,17 @@ void main() {
       expect(_events('hhmis', 'popup_command_dropped'), isEmpty);
       expect(h.container.read(vehicleProvider), before);
       expect(h.calls, isEmpty);
+      h.dispose();
+    });
+
+    test('opening the battery health card acknowledges it, as stock does on showing its own', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_unlocked': true, 'INT_VEHICLE_STATE': 3, 'INT_VEHICLE_SPEED': 0});
+      h.container.read(sohPopupOpenProvider.notifier).open();
+      await pumpEventQueue();
+      expect(h.container.read(sohPopupOpenProvider), isTrue);
+      expect(h.calls, contains('acknowledgePopup null'));
+      expect(_events('hhmis', 'popup_ack'), hasLength(1));
       h.dispose();
     });
 

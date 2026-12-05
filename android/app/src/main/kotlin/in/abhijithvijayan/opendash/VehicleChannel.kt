@@ -211,6 +211,9 @@ class VehicleChannel(context: Context, messenger: BinaryMessenger) : VehicleLink
 
     override fun reattachCallback(callback: (Result<Boolean>) -> Unit) = offMain(callback) { service.reattachCallback() }
 
+    override fun acknowledgePopup(callback: (Result<Boolean>) -> Unit) =
+        offMain(callback) { sent("acknowledgePopup", service.command { onPopUpCommandAcknowledged() }) }
+
     /// The challenge is a synchronous binder call that waits for HPMS's
     /// SCrypt check and, on a match, HVDP's unlock frame until the VCU acks:
     /// up to ~3 s with no ack. Off the main thread so the UI keeps drawing;

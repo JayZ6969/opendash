@@ -77,6 +77,8 @@ interface VehicleLinkApi {
   fun mediaKey(key: String): Boolean
   fun btSnapshot(trigger: String): Boolean
   fun reattachCallback(callback: (Result<Boolean>) -> Unit)
+  /** Tells the service its saved battery-health popup has been shown. */
+  fun acknowledgePopup(callback: (Result<Boolean>) -> Unit)
 
   companion object {
     /** The codec used by VehicleLinkApi. */
@@ -332,6 +334,24 @@ interface VehicleLinkApi {
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.reattachCallback{ result: Result<Boolean> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(VehicleLinkPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(VehicleLinkPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.opendash.VehicleLinkApi.acknowledgePopup$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.acknowledgePopup{ result: Result<Boolean> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(VehicleLinkPigeonUtils.wrapError(error))

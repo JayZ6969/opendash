@@ -1265,6 +1265,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// them.
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
+
+  /// The battery-health card is on screen: stock acknowledges HHMIS's saved
+  /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
+  void acknowledgeHealthPopup() {}
   void setSoundMood(int mood) {}
 
   /// A riding feature toggle; the bridge forwards it as a ClientCmd.
