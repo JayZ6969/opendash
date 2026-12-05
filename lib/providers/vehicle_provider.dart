@@ -540,6 +540,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'reattachCallback' => _link.reattachCallback(),
       'acknowledgePopup' => _link.acknowledgePopup(),
       'hyperChargePaymentStatus' => _link.hyperChargePaymentStatus(),
+      'sendHyperChargeLimitTrigger' => _link.sendHyperChargeLimitTrigger(args! as int),
       'sendHyperChargerDueStatus' => _link.sendHyperChargerDueStatus(args! as int),
       _ => throw MissingPluginException('no vehicle link method $method'),
     };
@@ -566,6 +567,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'acknowledgePopup',
     'hyperChargePaymentStatus',
     'sendHyperChargerDueStatus',
+    'sendHyperChargeLimitTrigger',
   };
 
   final Stream<dynamic> _events;
@@ -941,6 +943,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _noticeTimer?.cancel();
       _noticeMinTimer?.cancel();
       _chargeLimitTimer?.cancel();
+      _duesPendingTimer?.cancel();
       _touchTimer?.cancel();
       _smartLightTimer?.cancel();
       _staleTimer?.cancel();
@@ -1390,7 +1393,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (state.hhmisConnected && !next.hhmisConnected) {
       next = next.copyWith(speedSeen: false, rpmSeen: false);
     }
-    if (delta['_unlocked'] == true) next = next.copyWith(lockState: 0);
+    if (delta['_unlocked'] == true) {
+      next = next.copyWith(lockState: 0);
+      _blockedAnswerAtUnlock();
+    }
     // Handle a BLE pairing prompt.
     // STR_PROXIMITY_BLE_PASSCODE arriving outside PARK or CHARGING at
     // standstill: refuse at once. Inside a valid state: arm a 30 s
@@ -2162,25 +2168,48 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// Stock `onBatterySocChanged`: at the limit on a charger that is not the
   /// rider's own (`always_allow_PrivateBC`), "limit reached" and stop
   /// charge; on their own charger the limit becomes 100.
+  ///
+  /// 5.0.x acts only at a full pack with the limit at 100, once per
+  /// payment answer, and not while the payment question is out.
   void _chargeLimitReached(VehicleData v) {
-    if (!v.hyperCharging || v.batterySoc != _hcLimit) return;
-    logEvent('hhmis', 'charge_limit_reached', {'limit': _hcLimit, 'private': _privateCharger});
-    if (_privateCharger) {
-      _hcLimit = 100;
+    if (!v.hyperCharging) return;
+    final atFull = profile.limitActsOnlyAtFull;
+    if (atFull) {
+      if (v.batterySoc != 100 || _hcLimit != 100 || _fullLimitDone || _paymentAsking) return;
+      _fullLimitDone = true;
+    } else if (v.batterySoc != _hcLimit) {
       return;
     }
-    _hcLimit = noLimit;
+    final limit = _hcLimit;
+    logEvent('hhmis', 'charge_limit_reached', {'limit': limit, 'private': _privateCharger});
+    _limitTrigger(limit);
+    if (_privateCharger) {
+      if (!atFull) _hcLimit = 100;
+      return;
+    }
+    if (!atFull) _hcLimit = noLimit;
     toast('Charge limit reached', ToastType.info);
     _void(HhmisCmd.stopCharge);
+    _duesPending();
+  }
+
+  bool _fullLimitDone = false;
+  bool _paymentAsking = false;
+
+  Future<void> _limitTrigger(int limit) async {
+    Object? ok;
+    try {
+      ok = await _rawInvoke('sendHyperChargeLimitTrigger', limit);
+    } catch (_) {}
+    logEvent('hpms', 'limit_trigger', {'limit': limit, 'ok': ok == true});
   }
 
   static const chargeLimitDelay = Duration(milliseconds: 150);
 
   /// What the profile service may answer about paying at this charger, and
   /// whether the stock dashboard then tells the vehicle the dues are paid
-  /// (`startHcCharging` / always allow). The others block the session on
-  /// stock, which also sends DUES_PENDING; OpenDash never does: that stops
-  /// the charge.
+  /// (`startHcCharging` / always allow). Any other answer blocks the
+  /// session: DUES_PENDING, which also stops the charge.
   static const chargerPaymentAnswers = {
     'always_allow': true,
     'always_allow_PrivateBC': true,
@@ -2190,30 +2219,55 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'offline_false': false,
   };
 
-  /// `ChargingDueStatus.DUES_PAID` / `SNA`, as HPMS passes them to the
-  /// vehicle (CAN 0x439).
-  static const duesPaid = 2, duesNothing = 0;
+  /// `ChargingDueStatus` DUES_PAID / DUES_PENDING / SNA, as HPMS passes
+  /// them to the vehicle (CAN 0x439).
+  static const duesPaid = 2, duesPending = 1, duesNothing = 0;
+
+  /// Stock `sendDuesPending` / `handleAllowNowFalseState`: SNA follows a
+  /// DUES_PENDING after this long.
+  static const duesPendingFor = Duration(milliseconds: 1100);
+  Timer? _duesPendingTimer;
+
+  /// A blocked answer that came while locked: stock tells the vehicle at
+  /// the next unlock, if the charger is still in (`setScreenState`).
+  bool _blockedAtUnlock = false;
+
+  void _duesPending() {
+    _sendDues(duesPending);
+    _duesPendingTimer?.cancel();
+    _duesPendingTimer = Timer(duesPendingFor, () => _sendDues(duesNothing));
+  }
+
+  void _blockedAnswerAtUnlock() {
+    if (!_blockedAtUnlock) return;
+    _blockedAtUnlock = false;
+    final charging = state.hyperCharging || state.isCharging;
+    logEvent('hpms', 'blocked_at_unlock', {'charging': charging});
+    if (charging) _duesPending();
+  }
 
   int _chargerPrev = -1;
   int _chargerZeros = 0;
   int _chargerSession = 0;
-  int? _duesSent;
   bool _privateCharger = false;
 
   /// Stock `setHyperChargeStatus` / `setChargingStatus`: a new paid-charger
   /// state asks the profile service, which asks Ola; an allowed session is
-  /// told DUES_PAID. Leaving it clears the status (SNA). Zeros count only
-  /// from the fourth in a row, as on stock, so a blip does not ask again.
+  /// told DUES_PAID, a blocked one DUES_PENDING. Any other state clears it
+  /// (SNA), at boot too: on 4.6.14 at the fourth report in a row, on
+  /// MoveOS 5 at each until the state settles there. Zeros count only from
+  /// the fourth in a row, as on stock, so a blip does not ask again.
   /// Unproven: whether a charger or the VCU waits for it is not in any
   /// head-unit code (`hpms.*` in the log says what happened).
   void _chargerPayment(int status, StockProfile p) {
     if (status != _chargerPrev) {
       if (p.paidChargerStates.contains(status)) {
         _askChargerPayment(status);
-      } else {
+      } else if (!p.duesClearWaitsForZeros || _chargerZeros >= 3) {
         _chargerSession++;
         _privateCharger = false;
-        if (_duesSent == duesPaid) _sendDues(duesNothing);
+        _blockedAtUnlock = false;
+        _sendDues(duesNothing);
       }
     }
     if (status == 0 && _chargerZeros < 3) {
@@ -2228,22 +2282,33 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final session = ++_chargerSession;
     logEvent('hpms', 'payment_ask', {'charger': status});
     Object? answer;
+    _paymentAsking = true;
     try {
       answer = await _rawInvoke('hyperChargePaymentStatus', null);
     } catch (_) {}
+    _paymentAsking = false;
     final allowed = chargerPaymentAnswers[answer];
     final current = session == _chargerSession;
-    if (current) _privateCharger = answer == 'always_allow_PrivateBC';
+    if (current) {
+      _privateCharger = answer == 'always_allow_PrivateBC';
+      _fullLimitDone = false;
+    }
     logEvent('hpms', 'payment_answer', {
       'answer': answer == null || allowed != null ? answer : 'other',
       'paid': allowed == true,
       'current': current,
     });
-    if (allowed == true && current) _sendDues(duesPaid);
+    if (!current || answer is! String) return;
+    if (allowed == true) {
+      _sendDues(duesPaid);
+    } else if (state.locked) {
+      _blockedAtUnlock = true;
+    } else {
+      _duesPending();
+    }
   }
 
   Future<void> _sendDues(int status) async {
-    _duesSent = status;
     Object? ok;
     try {
       ok = await _rawInvoke('sendHyperChargerDueStatus', status);

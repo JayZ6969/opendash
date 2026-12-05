@@ -138,9 +138,16 @@ object HpmsCalls {
 
     /// `ChargingDueStatus` (SNA 0, DUES_PENDING 1, DUES_PAID 2,
     /// CONNECTION_FAILED 3): HPMS passes it to the vehicle as CAN 0x439.
-    /// OpenDash says only these two; DUES_PENDING also stops the charge.
+    /// OpenDash sends the three the stock dashboard sends; DUES_PENDING
+    /// also stops the charge.
     const val DUES_SNA = 0
+    const val DUES_PENDING = 1
     const val DUES_PAID = 2
+    val DUE_STATUSES = setOf(DUES_SNA, DUES_PENDING, DUES_PAID)
+
+    /// `sendHCSocLimitTrigger` on the stock dashboard: the charge limit was
+    /// reached, told to Ola as this alert with the limit.
+    const val LIMIT_ALERT = "HYPER_CHARGING_ALERT"
 
     const val GET_PROFILE_DATA = "getProfileData"
 
@@ -235,7 +242,11 @@ object HpmsCalls {
     fun responseCodes(calls: StockCalls): Pair<Int, Int> = calls.need(RESPONSE, "onSuccess") to calls.need(RESPONSE, "onFailure")
 
     fun dueStatus(calls: StockCalls, status: Int): Int {
-        require(status == DUES_SNA || status == DUES_PAID) { "due status $status is not allowed" }
+        require(status in DUE_STATUSES) { "due status $status is not allowed" }
         return calls.need(SERVICE, DUE_STATUS)
     }
+
+    /// [SEND_ALERT]'s transaction code and the ordinal of [LIMIT_ALERT];
+    /// only from the service installed on the scooter.
+    fun limitAlert(calls: StockCalls): Pair<Int, Int> = calls.need(SERVICE, SEND_ALERT) to calls.need(ALERT, LIMIT_ALERT)
 }

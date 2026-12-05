@@ -85,10 +85,15 @@ interface VehicleLinkApi {
    */
   fun hyperChargePaymentStatus(callback: (Result<String?>) -> Unit)
   /**
-   * The due status the profile service passes to the vehicle: 2 paid or
-   * 0 nothing to say; never 1, which also stops the charge.
+   * The due status the profile service passes to the vehicle: 2 paid,
+   * 1 pending (which also stops the charge) or 0 nothing to say.
    */
   fun sendHyperChargerDueStatus(status: Long, callback: (Result<Boolean>) -> Unit)
+  /**
+   * The charge limit [soc] was reached, told to Ola through the profile
+   * service, as the stock dashboard's `sendHCSocLimitTrigger`.
+   */
+  fun sendHyperChargeLimitTrigger(soc: Long, callback: (Result<Boolean>) -> Unit)
 
   companion object {
     /** The codec used by VehicleLinkApi. */
@@ -400,6 +405,26 @@ interface VehicleLinkApi {
             val args = message as List<Any?>
             val statusArg = args[0] as Long
             api.sendHyperChargerDueStatus(statusArg) { result: Result<Boolean> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(VehicleLinkPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(VehicleLinkPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.opendash.VehicleLinkApi.sendHyperChargeLimitTrigger$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val socArg = args[0] as Long
+            api.sendHyperChargeLimitTrigger(socArg) { result: Result<Boolean> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(VehicleLinkPigeonUtils.wrapError(error))

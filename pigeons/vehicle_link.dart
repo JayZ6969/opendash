@@ -57,8 +57,13 @@ abstract class VehicleLinkApi {
   @asyncCallback
   String? hyperChargePaymentStatus();
 
-  /// The due status the profile service passes to the vehicle: 2 paid or
-  /// 0 nothing to say; never 1, which also stops the charge.
+  /// The due status the profile service passes to the vehicle: 2 paid,
+  /// 1 pending (which also stops the charge) or 0 nothing to say.
   @asyncCallback
   bool sendHyperChargerDueStatus(int status);
+
+  /// The charge limit [soc] was reached, told to Ola through the profile
+  /// service, as the stock dashboard's `sendHCSocLimitTrigger`.
+  @asyncCallback
+  bool sendHyperChargeLimitTrigger(int soc);
 }

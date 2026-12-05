@@ -33,6 +33,15 @@ class StockProfile {
   /// `BatteryInfoManager.setHyperChargeStatus`).
   Set<int> get paidChargerStates => const {1, 2};
 
+  /// Whether leaving a paid-charger state clears the due status only at the
+  /// fourth report in a row (4.6.14 `fl >= 3`) rather than at each one.
+  bool get duesClearWaitsForZeros => true;
+
+  /// Whether the dashboard acts on the hypercharge limit only at a full
+  /// pack with the limit at 100 (5.0.x `triggerSetLimit`), rather than at
+  /// whatever limit is set (4.6.14 and 7.1.30 `onBatterySocChanged`).
+  bool get limitActsOnlyAtFull => false;
+
   /// Rewrites one batch of events from the stock service, in place, into
   /// what 4.6.14 sends.
   void normalise(Map<Object?, Object?> delta) {}
@@ -152,6 +161,12 @@ class MoveOs5Profile extends StockProfile {
   Set<int> get paidChargerStates => const {1, 2, slowChargerOn};
 
   @override
+  bool get duesClearWaitsForZeros => false;
+
+  @override
+  bool get limitActsOnlyAtFull => true;
+
+  @override
   bool get emergencySos => true;
 
   @override
@@ -249,6 +264,9 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   bool get obeysTechPackRegen => true;
+
+  @override
+  bool get limitActsOnlyAtFull => false;
 
   @override
   void normalise(Map<Object?, Object?> delta) {
