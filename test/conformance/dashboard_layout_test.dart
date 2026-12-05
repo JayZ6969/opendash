@@ -13,6 +13,7 @@ import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/state/temp_readout.dart';
+import 'package:opendash/state/trip_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/screens/locked/keypad.dart';
@@ -68,6 +69,7 @@ const regions = [
   'battery-ring',
   'nav-close',
   'nav-totals',
+  'trip-key',
   'trip-reset',
   'trip-hint',
   'trip-this-ride',
@@ -162,6 +164,7 @@ const taps = {
   'status-hotspot': (DashTouch.control, DashTouch.control),
   'status-bt': (DashTouch.control, DashTouch.control),
   'status-bell': (DashTouch.control, DashTouch.control),
+  'trip-key': (DashTouch.min, DashTouch.control),
   'trip-reset': (DashTouch.min, DashTouch.control),
   'trip-hint': (DashTouch.min, DashTouch.control),
   'nav-close': (DashTouch.min, DashTouch.control),
@@ -276,6 +279,7 @@ const apexRegions = [
   'apex-history-2',
   'apex-history-3',
   'apex-history-4',
+  'trip-key',
   'trip-reset',
   'nav-close',
   'apex-nav-totals',
@@ -294,6 +298,7 @@ const apexTaps = {
   'status-apps': (DashTouch.control, DashTouch.control),
   'status-settings': (DashTouch.control, DashTouch.control),
   'mode-badge': (DashTouch.min, DashTouch.min),
+  'trip-key': (DashTouch.min, DashTouch.control),
   'trip-reset': (DashTouch.min, DashTouch.control),
   'nav-close': (DashTouch.min, DashTouch.min),
   'np-prev': (DashTouch.min, DashTouch.min),
@@ -458,6 +463,7 @@ final motionRegions = [
   'motion-unit',
   'motion-soc',
   'motion-range',
+  'trip-key',
   'trip-reset',
   'temps-key',
   'nav-close',
@@ -478,6 +484,7 @@ final motionTaps = {
   'status-apps': (DashTouch.control, DashTouch.control),
   'status-settings': (DashTouch.control, DashTouch.control),
   'mode-badge': (DashTouch.min, DashTouch.min),
+  'trip-key': (DashTouch.min, DashTouch.control),
   'trip-reset': (DashTouch.min, DashTouch.control),
   'temps-key': (DashTouch.min, DashTouch.min),
   'nav-close': (DashTouch.min, DashTouch.min),
@@ -526,6 +533,7 @@ const cockpitRegions = [
   'cockpit-battery-bar',
   'cockpit-range',
   'cockpit-range-caption',
+  'trip-key',
   'trip-reset',
   'cockpit-odo',
   'temps-key',
@@ -554,6 +562,7 @@ final cockpitTaps = {
   'status-apps': (DashTouch.control, DashTouch.control),
   'status-settings': (DashTouch.control, DashTouch.control),
   'mode-badge': (DashTouch.min, DashTouch.min),
+  'trip-key': (DashTouch.min, DashTouch.control),
   'trip-reset': (DashTouch.min, DashTouch.control),
   'temps-key': (DashTouch.min, DashTouch.min),
   'nav-close': (DashTouch.min, DashTouch.min),
@@ -666,6 +675,34 @@ final scenes = <String, Scene>{
     d.vehicle.setMediaPlaying(false);
     d.vehicle.setOdometer(188234);
     d.vehicle.setTrip(188230.2);
+  },
+  'parked, this ride showing, a trip meter never reset': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setMediaPlaying(false);
+    d.vehicle.setOdometer(188234);
+    d.vehicle.setTrip(188230.2);
+    d.vehicle.state = d.vehicle.state.copyWith(rideDistanceKm: 999.999);
+    d.container.read(tripShowsRideProvider.notifier).toggle();
+  },
+  'riding, this ride showing, all four temperatures': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(64)
+      ..setTrip(99999.9);
+    d.vehicle.state = d.vehicle.state.copyWith(rideDistanceKm: 999.999);
+    d.container.read(tripShowsRideProvider.notifier).toggle();
+    d.container.read(tempsAllProvider.notifier).toggle();
+  },
+  'parked, a long trip beside all four temperatures': (d) async {
+    d.vehicle
+      ..setVehicleState(VehicleState.ready)
+      ..setTrip(99999.9)
+      ..setMotorTemp(170)
+      ..setMcuTemp(106)
+      ..setPduTemp(101)
+      ..setBatteryTemp(63);
+    d.container.read(tempsAllProvider.notifier).toggle();
   },
   'mode picker open': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);

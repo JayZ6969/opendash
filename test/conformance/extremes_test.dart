@@ -5,6 +5,7 @@ import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/temp_readout.dart';
+import 'package:opendash/state/trip_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
@@ -53,6 +54,20 @@ final dashboard = <String, Extreme>{
   },
   'nothing known yet': (d) {
     edit(d, (v) => v.copyWith(socSeen: false, rangeSeen: false, odometer: 0, tripMeter: 0));
+  },
+  'this ride unknown, on the move': (d) {
+    riding(d);
+    d.vehicle.setSpeed(40);
+    edit(d, (v) => v.copyWith(rideDistanceSeen: false));
+    d.container.read(tripShowsRideProvider.notifier).toggle();
+  },
+  'this ride and the trip at their longest, in miles, all four temperatures': (d) {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.container.read(useMilesProvider.notifier).set(true);
+    d.vehicle.setTrip(99999.9);
+    edit(d, (v) => v.copyWith(rideDistanceKm: 999.999));
+    d.container.read(tempsAllProvider.notifier).toggle();
+    d.container.read(tripShowsRideProvider.notifier).toggle();
   },
   'stale data on the move': (d) {
     riding(d);

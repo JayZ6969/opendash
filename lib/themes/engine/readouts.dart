@@ -160,14 +160,13 @@ class RangeView {
   int get hashCode => Object.hash(value, unit, approx, limp, seen, peek);
 }
 
+/// The odometer. The trip beside it is [TripView].
 class RideView {
   const RideView({
-    required this.trip,
     required this.odo,
     this.odoSeen = false,
     required this.distanceUnit,
   });
-  final String trip;
 
   /// Null before the first reading (a dash, never a false 0), unless an
   /// earlier session saw one: then that, with [odoSeen] set, dimmed.
@@ -178,12 +177,31 @@ class RideView {
   @override
   bool operator ==(Object other) =>
       other is RideView &&
-      other.trip == trip &&
       other.odo == odo &&
       other.odoSeen == odoSeen &&
       other.distanceUnit == distanceUnit;
   @override
-  int get hashCode => Object.hash(trip, odo, odoSeen, distanceUnit);
+  int get hashCode => Object.hash(odo, odoSeen, distanceUnit);
+}
+
+/// The trip figure: the trip meter, or with [ride] the distance since this
+/// ride began, the rider's choice by a tap on it ([ClusterKit.trip]). The
+/// theme labels it by [ride] ("TRIP" or "THIS RIDE") so the two are never
+/// mistaken.
+class TripView {
+  const TripView({required this.ride, required this.value, required this.distanceUnit});
+  final bool ride;
+
+  /// Null while this ride's distance has not come: a dash, never a false 0.
+  final String? value;
+  final String distanceUnit;
+
+  String get text => value ?? '—';
+
+  @override
+  bool operator ==(Object other) => other is TripView && other.ride == ride && other.value == value && other.distanceUnit == distanceUnit;
+  @override
+  int get hashCode => Object.hash(ride, value, distanceUnit);
 }
 
 class NavView {

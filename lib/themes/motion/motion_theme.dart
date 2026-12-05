@@ -363,8 +363,10 @@ class _Figure extends StatelessWidget {
   );
 }
 
-/// Trip (a tap at a stop resets it), odometer, power and the temperature:
-/// core's one figure, or all four in a wider cell when the rider taps it.
+/// The trip or this ride (a tap switches; the mark at a stop resets the
+/// trip), odometer, power and the temperature: core's one figure, or all
+/// four in a wider cell when the rider taps it. The trip's cell is a little
+/// wider than the rest, for the reset mark beside it.
 class _Figures extends StatelessWidget {
   const _Figures(this.kit);
   final ClusterKit kit;
@@ -372,7 +374,7 @@ class _Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
-    Widget cell(Widget child) => Expanded(child: Center(child: child));
+    Widget cell(Widget child, {int flex = 4}) => Expanded(flex: flex, child: Center(child: child));
     Widget temp(TempsView t, TempPart part, String key) {
       final v = t.of(part);
       return _Figure(
@@ -386,51 +388,58 @@ class _Figures extends StatelessWidget {
     }
 
     return kit.temps(
-      (context, t, tap) => kit.ride(
-        (context, r) => Row(
-          key: const ValueKey('motion-figures'),
-          children: [
-            cell(
-              kit.tripReset(
-                (context, atStop) => Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(child: _Figure('TRIP', '${r.trip} ${r.distanceUnit}', p)),
-                      if (atStop) ...[
-                        const SizedBox(width: 8),
-                        Icon(Icons.refresh_rounded, key: const ValueKey('motion-trip-reset-mark'), size: 26, color: p.ash),
-                      ],
-                    ],
+      (context, t, tap) => Row(
+        key: const ValueKey('motion-figures'),
+        children: [
+          cell(
+            flex: 5,
+            kit.trip(
+              (context, trip, tripTap, reset) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: tripTap(
+                      Center(
+                        widthFactor: 1,
+                        child: _Figure(
+                          trip.ride ? 'THIS RIDE' : 'TRIP',
+                          '${trip.text} ${trip.distanceUnit}',
+                          p,
+                          color: trip.value == null ? p.ash : null,
+                          valueKey: const ValueKey('motion-trip'),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (reset != null) reset(Icon(Icons.refresh_rounded, key: const ValueKey('motion-trip-reset-mark'), size: 26, color: p.ash)),
+                ],
               ),
             ),
-            cell(_Figure('ODO', r.odo == null ? '—' : '${r.odo} ${r.distanceUnit}', p, color: r.odo == null || r.odoSeen ? p.ash : null)),
-            cell(
-              kit.power(
-                (context, pw) => _Figure(pw.regen ? 'REGEN' : 'POWER', '${pw.kw.abs().toStringAsFixed(1)} kW', p, color: pw.regen ? p.charging : null),
-              ),
+          ),
+          cell(kit.ride((context, r) => _Figure('ODO', r.odo == null ? '—' : '${r.odo} ${r.distanceUnit}', p, color: r.odo == null || r.odoSeen ? p.ash : null))),
+          cell(
+            kit.power(
+              (context, pw) => _Figure(pw.regen ? 'REGEN' : 'POWER', '${pw.kw.abs().toStringAsFixed(1)} kW', p, color: pw.regen ? p.charging : null),
             ),
-            Expanded(
-              flex: t.all ? TempPart.values.length : 1,
-              child: tap(
-                t.all
-                    ? DecoratedBox(
-                        key: const ValueKey('motion-temps'),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: p.slate),
-                        ),
-                        child: Row(
-                          children: [for (final part in TempPart.values) cell(temp(t, part, 'motion-temp-${part.name}'))],
-                        ),
-                      )
-                    : Center(child: temp(t, t.part, 'motion-temp')),
-              ),
+          ),
+          Expanded(
+            flex: t.all ? 4 * TempPart.values.length : 4,
+            child: tap(
+              t.all
+                  ? DecoratedBox(
+                      key: const ValueKey('motion-temps'),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: p.slate),
+                      ),
+                      child: Row(
+                        children: [for (final part in TempPart.values) cell(temp(t, part, 'motion-temp-${part.name}'))],
+                      ),
+                    )
+                  : Center(child: temp(t, t.part, 'motion-temp')),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
