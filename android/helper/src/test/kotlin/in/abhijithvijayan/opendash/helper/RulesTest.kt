@@ -203,6 +203,18 @@ class RulesTest {
 
     private fun handed(front: String? = carplay) = alive(front).copy(islandModel = true)
 
+    @Test fun `with the sheet up the helper shows neither island nor row`() =
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(islandSheet = true)).shown)
+
+    @Test fun `the island and row come back when the sheet goes`() =
+        assertTrue(Rules.decide(handed().copy(islandSheet = false)).shown is Shown.Row)
+
+    @Test fun `no guide while moving or locked`() {
+        assertFalse((Rules.decide(handed().copy(guide = true, moving = true)).shown as Shown.Row).guide)
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(guide = true, locked = true)).shown)
+        assertTrue((Rules.decide(handed().copy(guide = true)).shown as Shown.Row).guide)
+    }
+
     @Test
     fun aHandedOverIslandIsDrawnWithItsRowAsOneObject() {
         val r = row(handed())

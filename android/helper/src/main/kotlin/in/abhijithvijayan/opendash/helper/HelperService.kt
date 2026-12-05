@@ -252,6 +252,8 @@ class HelperService : AccessibilityService() {
             islandExpandable = model?.get("expandable") == true,
             islandOffersDashboard = model?.get("wayBack") == true || (model?.get("apps") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("id") == "dashboard" },
             silentMs = now - Hub.lastHeard,
+            islandSheet = model?.get("state") == "sheet",
+            guide = model?.get("guide") != null,
         )
     }
 
@@ -375,8 +377,12 @@ class HelperService : AccessibilityService() {
 
         override fun placed(rect: android.graphics.Rect?, holding: Boolean) {}
 
-        // Reported from contract 5 (Task 3).
-        override fun gesture(kind: String, upUptimeMs: Long) {}
+        override fun gesture(kind: String, upUptimeMs: Long) {
+            Hub.islandEvent(HelperContract.EV_PULL) {
+                putString(HelperContract.K_KIND, kind)
+                putLong(HelperContract.K_UP, upUptimeMs)
+            }
+        }
 
         override fun lost() = unhost()
     }

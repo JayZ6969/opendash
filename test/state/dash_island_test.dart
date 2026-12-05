@@ -142,8 +142,33 @@ void main() {
   }
 
   group('with OpenDash Helper', () {
-    void helper(_Bridge b, {bool connected = true, bool a11y = true}) =>
-        b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': 3, 'installed': 9});
+    void helper(_Bridge b, {bool connected = true, bool a11y = true, int version = 3}) =>
+        b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': version, 'installed': 9});
+
+    test('a version 4 helper never gets the sheet: More opens the panel, no overlay', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        helper(b, version: 4);
+        open(async, c, weather);
+        b.emit('tap', {'id': 'more'});
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.map((s) => s['state']), isNot(contains('sheet')));
+        expect(platform.overlayCalls, isEmpty);
+        expect(b.sets.last.containsKey('pulls'), isFalse);
+      });
+    });
+
+    test('a version 5 helper, or OpenDash\'s own window, is sent pulls', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last.containsKey('pulls'), isTrue);
+        helper(b, version: 5);
+        expect(b.sets.last.containsKey('pulls'), isTrue);
+        helper(b, version: 4);
+        expect(b.sets.last.containsKey('pulls'), isFalse);
+      });
+    });
 
     test('the helper hears locked, moving, in front and the projection apps, whether or not the island is up', () {
       island((async, c, b, platform, v) {

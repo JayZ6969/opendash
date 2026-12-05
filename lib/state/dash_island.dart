@@ -163,6 +163,13 @@ class DashIsland extends Notifier<IslandModel?> {
   /// three each button is still about 112 px wide on the 680 px panel.
   static const appsShown = 3;
 
+  /// The helper contract version (`HelperContract.SHEET_SINCE`) from which
+  /// the helper knows the `sheet` state, reports pulls and draws the guide.
+  static const sheetSince = 5;
+
+  /// What the island module (`IslandGesture.kt`) reports as `gesture`.
+  static const gestureKinds = ['pull_down', 'pull_up', 'hold'];
+
   late IslandBridge _bridge;
   bool _restore = false;
   int _seq = 0;
@@ -189,7 +196,13 @@ class DashIsland extends Notifier<IslandModel?> {
   /// over non-ride apps. More opens the full panel. Without it, the compact
   /// island and its Dashboard button are the way back.
   bool _helperDraws = false;
+  int _helperVersion = 0;
   String? _helperSent;
+
+  /// Whoever draws the island understands pulls: OpenDash's own window, or
+  /// a helper of contract [sheetSince] or later. An older helper is never
+  /// sent the key, and keeps dragging on any travel as it always has.
+  bool get _pullsUnderstood => !_helperDraws || _helperVersion >= sheetSince;
 
   /// The rider has opened the panel at least once (kept in prefs): until
   /// then a parked island says it opens.
@@ -598,6 +611,7 @@ class DashIsland extends Notifier<IslandModel?> {
         // until a lock countdown has something to say.
         'ghost': showControls,
         'expandable': _helperDraws && app.id != CatalogApp.stockDashboardId,
+        if (_pullsUnderstood) 'pulls': false,
         'light': theme.isLight,
         'bone': theme.bone.toARGB32(),
         'ash': theme.ash.toARGB32(),
@@ -678,6 +692,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // compact island available and open the panel directly when tapped.
       'ghost': showControls,
       'expandable': helperRow && !app.usableWhileRiding,
+      if (_pullsUnderstood) 'pulls': false,
       'moving': moving,
       'light': light,
       'bone': theme.bone.toARGB32(),
@@ -977,6 +992,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // OpenDash Helper linked, went, or its service was switched.
       case 'helper':
         final draws = args['drawsIsland'] == true;
+        final version = args['version'] is int ? args['version'] as int : 0;
         logEvent('helper', 'state', {
           'connected': args['connected'] == true,
           'a11y': args['a11y'] == true,
@@ -985,8 +1001,9 @@ class DashIsland extends Notifier<IslandModel?> {
         });
         _helperSent = null;
         ref.read(helperStatusProvider.notifier).report(args);
-        if (draws != _helperDraws) {
+        if (draws != _helperDraws || version != _helperVersion) {
           _helperDraws = draws;
+          _helperVersion = version;
           _carried = false;
           if (_panelOpen) _armPanelClose();
           _sync('helper');

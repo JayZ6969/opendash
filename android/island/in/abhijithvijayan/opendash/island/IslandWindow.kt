@@ -1192,7 +1192,10 @@ class IslandWindow(
     /// Draws the island stretched toward the finger while a pull is on;
     /// true once one is.
     private fun follow(e: MotionEvent): Boolean {
-        if (model["pulls"] != true || dragging || ghost()) return false
+        // Over Android's own screens the row alone is the object: it takes
+        // the pull, with no island to stretch.
+        val drawn = !ghost()
+        if (model["pulls"] != true || dragging || (!drawn && !rowShown())) return false
         val dx = scale.design(e.rawX - downX)
         val dy = scale.design(e.rawY - downY)
         val tucked = bool("tucked")
@@ -1204,8 +1207,9 @@ class IslandWindow(
             stretchBase = destH
             // One resize at the start, to the most it can stretch to: a
             // resize per frame is a relayout and a new buffer each time.
-            if (!tucked) relayout(max(w, destW), destH + downStep())
+            if (drawn && !tucked) relayout(max(w, destW), destH + downStep())
         }
+        if (!drawn) return true
         if (tucked) {
             tabPull = if (snap[0] == 'b') 0f else IslandGesture.stretch(max(0f, dy), ROW - IslandTab.HEIGHT)
         } else {

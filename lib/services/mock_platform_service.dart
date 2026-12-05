@@ -10,6 +10,12 @@ import 'platform_service.dart';
 class MockPlatformService implements PlatformService {
   final Set<String> _installed = {};
   final launched = <String>[];
+
+  /// The Apps sheet's overlay window opened ('open') and closed ('close').
+  final overlayCalls = <String>[];
+
+  /// The calls whose order matters, by name, as they came.
+  final callOrder = <String>[];
   int homeSettingsOpened = 0;
 
   Set<String> get installedPackages => _installed;
@@ -37,6 +43,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> launchApp(String packageName) async {
+    callOrder.add('launchApp');
     launched.add(packageName);
     return _installed.contains(packageName);
   }
@@ -228,6 +235,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> islandBack() async {
+    callOrder.add('islandBack');
     if (!islandBackOn) return false;
     backs++;
     return true;
@@ -261,6 +269,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> bringToFront() async {
+    callOrder.add('bringToFront');
     broughtToFront++;
     return true;
   }
