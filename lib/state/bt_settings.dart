@@ -175,10 +175,10 @@ class BtSettingsNotifier extends Notifier<BtSettings> {
     ref.onDispose(() => _pairTimer?.cancel());
     watchSafety();
     watchDisconnect();
-    ref.listen(vehicleProvider.select((v) => (v.btConnected, v.btDeviceName, v.scooterBtName)), (_, _) {
-      state = state.copyWith(name: ref.read(vehicleProvider).scooterBtName, phones: _mockList());
+    ref.listen(vehicleProvider.select((v) => (v.btConnected, v.btDeviceName, v.btAdapterName)), (_, _) {
+      state = state.copyWith(name: ref.read(vehicleProvider).btAdapterName, phones: _mockList());
     });
-    return BtSettings(on: true, visible: true, name: ref.read(vehicleProvider).scooterBtName, phones: _mockList());
+    return BtSettings(on: true, visible: true, name: ref.read(vehicleProvider).btAdapterName, phones: _mockList());
   }
 
   List<BtPhone> _mockList() {

@@ -1016,6 +1016,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       hotspotOn: false,
       gpsFix: false,
       scooterBtName: '',
+      btAdapterName: '',
       moveOsVersion: '',
       vswVersion: '',
       vdpVersion: '',

@@ -739,6 +739,7 @@ class VehicleData {
     this.profileUserName = '',
     this.vehicleType,
     this.scooterBtName = 'S1Pro-2408',
+    this.btAdapterName = 'S1Pro-2408_Music',
     this.signalBars = 3,
     this.mobileValidated = false,
     this.wifiConnected = true,
@@ -1040,6 +1041,10 @@ class VehicleData {
   /// S1 Pro Gen 1). Null until HHMIS replays the profile.
   final int? vehicleType;
   final String scooterBtName;
+
+  /// The name phones see the head unit's Bluetooth by (stock sets it to
+  /// "`<scooter name>_Music`"). Never the scooter's name.
+  final String btAdapterName;
 
   /// Android's 0-4 level as it came: 0 is "none or unknown", not "weak".
   final int signalBars;
@@ -1815,6 +1820,7 @@ class VehicleData {
     String? profileUserName,
     int? vehicleType,
     String? scooterBtName,
+    String? btAdapterName,
     int? signalBars,
     bool? mobileValidated,
     bool? wifiConnected,
@@ -2010,6 +2016,7 @@ class VehicleData {
       profileUserName: profileUserName ?? this.profileUserName,
       vehicleType: vehicleType ?? this.vehicleType,
       scooterBtName: scooterBtName ?? this.scooterBtName,
+      btAdapterName: btAdapterName ?? this.btAdapterName,
       signalBars: signalBars ?? this.signalBars,
       mobileValidated: mobileValidated ?? this.mobileValidated,
       wifiConnected: wifiConnected ?? this.wifiConnected,
@@ -2184,7 +2191,7 @@ class VehicleData {
     mediaPlaying,
     songTitle, songArtist, callActive, callerName, callerNumber,
     albumArt, mediaPosition, mediaDuration, volume, musicOnSpeaker,
-    callIncoming, callMuted, callDuration, btDeviceName, scooterBtName,
+    callIncoming, callMuted, callDuration, btDeviceName, scooterBtName, btAdapterName,
     btBondedDevices, profileUserName, vehicleType,
     signalBars, mobileValidated, wifiConnected, gpsFix, hasNotification, hhmisConnected,
     wifiName, hotspotOn,

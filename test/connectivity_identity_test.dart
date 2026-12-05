@@ -112,8 +112,11 @@ void main() {
       expect(apply({'_mobile': false}, const VehicleData(mobileValidated: true)).mobileValidated, isFalse);
       expect(apply({'_ip': '192.168.4.20'}).ipAddress, '192.168.4.20');
       expect(apply({'_ip': ''}, const VehicleData(ipAddress: '10.0.0.2')).ipAddress, '');
-      expect(apply({'_btName': 'bluebird'}).scooterBtName, 'bluebird');
-      expect(apply({'_btName': ''}, const VehicleData(scooterBtName: 'kept')).scooterBtName, 'kept');
+      expect(apply({'_btName': 'bluebird_Music'}).btAdapterName, 'bluebird_Music');
+      expect(apply({'_btName': ''}, const VehicleData(btAdapterName: 'kept')).btAdapterName, 'kept');
+      expect(apply({'_btName': 'bluebird_Music'}, const VehicleData(scooterBtName: 'bluebird')).scooterBtName, 'bluebird',
+          reason: 'the adapter name is never the scooter name');
+      expect(apply({'STR_PROFILE_SCOOTER_NAME': 'bluebird'}, const VehicleData(btAdapterName: 'bluebird_Music')).btAdapterName, 'bluebird_Music');
       expect(apply({'_btDevice': 'Pixel 8'}).btDeviceName, 'Pixel 8');
       expect(apply({'_btBonded': ['Pixel 8', 7, 'iPhone']}).btBondedDevices, ['Pixel 8', 'iPhone']);
       final v = apply({'_moveOs': '4.6.14', '_vsw': '4.6.0.1', '_vdp': '2.3.1'});

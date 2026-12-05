@@ -594,9 +594,8 @@ VehicleData _applyOne(
     case 'INT_THERMAL_RUNAWAY':
       final i = _int(raw);
       return i == null || i == 0 ? v : v.copyWith(thermalRunaway: true);
-    // HHMIS forwards the scooter's advertised BT name;
-    // mapping it keeps the Profile card's name truthful instead of the
-    // mock default.
+    // The scooter's name from the rider's profile; the adapter's own
+    // "<name>_Music" is `_btName`, kept apart.
     case 'STR_PROFILE_SCOOTER_NAME':
       final s = raw is String ? raw : null;
       return s == null || s.isEmpty ? v : v.copyWith(scooterBtName: s);
@@ -690,7 +689,7 @@ VehicleData _applyOne(
       return w == null ? v : v.copyWith(wifiName: w);
     case '_btName':
       final s = _string(raw);
-      return s == null || s.isEmpty ? v : v.copyWith(scooterBtName: s);
+      return s == null || s.isEmpty ? v : v.copyWith(btAdapterName: s);
     case '_btDevice':
       final s = _string(raw);
       return s == null ? v : v.copyWith(btDeviceName: s);
