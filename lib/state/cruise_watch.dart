@@ -52,6 +52,6 @@ class CruiseWatch {
   String _message(int? availability) => switch (availability) {
         2 => 'Cruise not available in this mode',
         3 => 'Cruise: speed out of range',
-        _ => 'Cruise unavailable',
+        _ => "Cruise can't turn on",
       };
 }

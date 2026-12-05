@@ -173,7 +173,7 @@ void main() {
         v.setAlbumArt('');
         expect(c.read(vehicleProvider).hasAlbumArt, isFalse);
         expect(c.read(vehicleProvider).customerSupportNumber, '080-33113311');
-        expect(c.read(vehicleProvider).rejectCallText, "Hey, I'm riding. I'll call you back later");
+        expect(c.read(vehicleProvider).rejectCallText, "Riding now, I'll call you back");
       });
     });
   });

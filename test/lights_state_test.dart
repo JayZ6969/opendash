@@ -40,7 +40,7 @@ void main() {
   group('defaults', () {
     test('reject with message is off until enabled, with the longer text', () {
       expect(const VehicleData().rejectCallAllowed, isFalse);
-      expect(const VehicleData().rejectCallText, "Hey, I'm riding. I'll call you back later");
+      expect(const VehicleData().rejectCallText, "Riding now, I'll call you back");
       withApp((async, c, v) {
         expect(c.read(vehicleProvider).rejectCallAllowed, isFalse);
         v.simulateIncomingCall();
