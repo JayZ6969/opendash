@@ -205,6 +205,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         lockState: 4,
         odometer: 12408,
         tripMeter: 128.4,
+        inclinationDegrees: 0,
         time: _now(),
         lowBeam: false,
         rejectCallAllowed: false,

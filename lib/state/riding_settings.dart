@@ -382,6 +382,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void setFeature(RidingFeature f, bool on) {
     if (_refused('riding_feature')) return;
+    if (f == RidingFeature.hillHold && on && !_levelForHillHold()) return;
     if (f == RidingFeature.hillHold && on && !state.hillHoldAcknowledged) {
       state = state.copyWith(hillHoldPrompt: true);
       return;
@@ -446,8 +447,25 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   void forceFeature(RidingFeature f, bool on) => _apply(f, on);
 
   /// False when the scooter lacks the feature and nothing was switched on.
+  /// Stock `checkValidVehicleInclination`: until hill hold has been on
+  /// once, the scooter must stand level (within 2 degrees) to switch it on.
+  bool _levelForHillHold() {
+    if (_hillHoldOnOnce || state.isOn(RidingFeature.hillHold)) return true;
+    final tilt = ref.read(vehicleProvider).inclinationDegrees;
+    if (tilt != null && tilt.abs() <= 2) return true;
+    logEvent('settings', 'hill_hold_not_level', {'tilt': tilt});
+    ref.read(toastProvider.notifier).show('Park on level ground to turn on hill hold', type: ToastType.warning);
+    return false;
+  }
+
+  late bool _hillHoldOnOnce = PrefsService.getBool(PrefsKeys.hillHoldOnOnce, false);
+
   bool _apply(RidingFeature f, bool on, {bool send = true, bool toast = true}) {
     if (on && !_available(f.name)) return false;
+    if (f == RidingFeature.hillHold && on && !_hillHoldOnOnce) {
+      _hillHoldOnOnce = true;
+      PrefsService.setBool(PrefsKeys.hillHoldOnOnce, true);
+    }
     logSettingsChange('riding.${f.name}', state.isOn(f), on);
     state = state.copyWith(features: {...state.features, f: on});
     PrefsService.setBool(PrefsKeys.ridingFeature(f.name), on);

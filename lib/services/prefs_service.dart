@@ -112,6 +112,10 @@ abstract final class PrefsKeys {
   static const chargeLimit = 'chargeLimit';
   static const riding = 'riding';
 
+  /// Hill hold has been switched on once: stock asks for level ground only
+  /// before that (`saveSharedPrefHillHoldClick`).
+  static const hillHoldOnOnce = 'hillHoldOnOnce';
+
   /// Set only by the rider's own side-stand bypass (passcode and warning).
   /// A stored "sensor off" without it is not honoured.
   static const standBypassConfirmed = 'standBypassConfirmed';
