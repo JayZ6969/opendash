@@ -195,6 +195,10 @@ abstract final class PrefsKeys {
   /// not resumed yet (the vehicle was told "off"; the setting stays on).
   static const smartHeadlightPaused = 'smartHeadlightPaused';
 
+  /// OpenDash lit the high beam itself (`PARTY_MODE_HIGH_BEAM_ON`) and has
+  /// not put it out yet.
+  static const highBeamOverride = 'highBeamOverride';
+
   /// The vehicle's stored "smart headlight off" was written by a pause of
   /// ours and has not yet been seen replaced by "on".
   static const smartHeadlightOffIsOurs = 'smartHeadlightOffIsOurs';

@@ -894,6 +894,15 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int? _connectedAtMicros;
   bool _everConnected = false;
   bool _highBeamOverride = false;
+
+  /// Kept across a restart: HHMIS never echoes the lamp these commands
+  /// light, so a dashboard that died with it on must still put it out at
+  /// LOCK.
+  void _setHighBeamOverride(bool on) {
+    if (_highBeamOverride == on) return;
+    _highBeamOverride = on;
+    PrefsService.setBool(PrefsKeys.highBeamOverride, on);
+  }
   int _volumeSteps = defaultVolumeSteps;
   int? _volumeIndex;
   int? _volumeSentIndex;
@@ -981,6 +990,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       false,
     );
     if (_smartHeadlightPaused || _smartOffIsOurs) _smartHeadlightOn = true;
+    _highBeamOverride = PrefsService.getBool(PrefsKeys.highBeamOverride, false);
+    if (_highBeamOverride) logEvent('hhmis', 'high_beam_override', {'on': true, 'source': 'restored'});
     final knownFeatures = _savedFeatureAvailability();
     if (knownFeatures.isNotEmpty) {
       logEvent('hhmis', 'feature_available_seed', {'features': knownFeatures});
@@ -1681,7 +1692,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (rawBeam is bool) _rawBeamOn = rawBeam;
     if (_highBeamOverride) {
       if (rawBeamFell) {
-        _highBeamOverride = false;
+        _setHighBeamOverride(false);
         _highBeamCheck?.cancel();
         logEvent('hhmis', 'high_beam_override', {
           'on': false,
@@ -1689,7 +1700,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         });
         next = next.copyWith(highBeam: false);
       } else if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
-        _highBeamOverride = false;
+        _setHighBeamOverride(false);
         logEvent('hhmis', 'high_beam_override', {
           'on': false,
           'source': 'lock',
@@ -2483,7 +2494,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (!_smartHeadlightPaused) return;
     _setSmartHeadlightPaused(false, source);
     if (_highBeamOverride) {
-      _highBeamOverride = false;
+      _setHighBeamOverride(false);
       logEvent('hhmis', 'high_beam_override', {
         'on': false,
         'source': 'smart_resume',
@@ -4036,7 +4047,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     final on = !state.highBeam;
-    _highBeamOverride = on;
+    _setHighBeamOverride(on);
     logEvent('hhmis', 'high_beam_override', {'on': on, 'source': 'tap'});
     state = state.copyWith(
       highBeam: on || _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
