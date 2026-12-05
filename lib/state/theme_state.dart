@@ -51,13 +51,18 @@ class ThemeNotifier extends Notifier<DashTheme> {
   /// The palette of a theme just kept, already stored by the caller.
   void show(DashTheme palette) => state = palette;
 
-  /// Switching palettes drops any custom accents. [toast] is off where
-  /// something else on screen already says what changed.
+  /// Switching palettes puts on the new one's own custom accents and keeps
+  /// the old one's for its return. [toast] is off where something else on
+  /// screen already says what changed.
   void setTheme(DashTheme theme, {bool toast = true}) {
     logSettingsChange('theme', state.name, theme.name);
-    state = theme;
-    final choice = ThemeChoice.load();
-    choice.copyWith(palette: choice.idOf(theme), accents: const {}).save();
+    final stored = ThemeChoice.load();
+    final choice = stored.showPalette(stored.idOf(theme))..save();
+    var shown = theme;
+    for (final e in choice.accents.entries) {
+      shown = shown.withAccent(e.key, Color(e.value));
+    }
+    state = shown;
     if (toast) ref.read(toastProvider.notifier).show('Style: ${theme.name}');
   }
 

@@ -92,6 +92,25 @@ void main() {
     expect((stored()['overrides'] as Map)['accents'], isEmpty);
   });
 
+  test('an automatic switch keeps each style\'s accents for when it comes back', () async {
+    await prefs({});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(themeProvider.notifier).setAccent('ECO', const Color(0xFF00FF00));
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    c.read(themeProvider.notifier).setAccent('SPORT', const Color(0xFF0000FF));
+    c.read(themeProvider.notifier).setTheme(DashTheme.light, toast: false);
+    expect(c.read(themeProvider).eco, const Color(0xFF00FF00));
+    expect(c.read(themeProvider).sport, DashTheme.light.sport);
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    expect(c.read(themeProvider).sport, const Color(0xFF0000FF));
+    expect(c.read(themeProvider).eco, DashTheme.dark.eco);
+
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    expect(again.read(themeProvider).sport, const Color(0xFF0000FF));
+  });
+
   test('a stored choice naming an unknown theme or palette reads as defaults', () {
     final c = ThemeChoice.fromJson({'v': 1, 'theme': 'nope', 'palette': 'x', 'day': 'dark', 'night': 'light'})!;
     expect(c.theme, 'classic');
