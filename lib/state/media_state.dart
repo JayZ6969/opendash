@@ -80,6 +80,36 @@ class BtScreenOpen extends Notifier<bool> {
   void close() => state = false;
 }
 
+final callVolumeFlashProvider = NotifierProvider<CallVolumeFlash, int?>(CallVolumeFlash.new);
+
+/// Stock's call-volume popup (`CURRENT_CALL_VOLUME_LEVEL`): the call
+/// stream's level for 3 s after each handlebar press in an answered call.
+class CallVolumeFlash extends Notifier<int?> {
+  static const shown = Duration(seconds: 3);
+  Timer? _timer;
+
+  @override
+  int? build() {
+    ref.onDispose(() => _timer?.cancel());
+    ref.read(vehicleProvider.notifier).onCallVolume = show;
+    ref.listen(vehicleProvider.select((v) => v.callActive), (_, active) {
+      if (!active) _hide();
+    });
+    return null;
+  }
+
+  void show(int level) {
+    _timer?.cancel();
+    _timer = Timer(shown, _hide);
+    state = level;
+  }
+
+  void _hide() {
+    _timer?.cancel();
+    state = null;
+  }
+}
+
 final volumeOverlayProvider = NotifierProvider<VolumeOverlayState, bool>(VolumeOverlayState.new);
 
 /// Volume popup. Auto-hides after [idle] without interaction. It shows the

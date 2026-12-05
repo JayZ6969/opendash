@@ -60,6 +60,14 @@ class ScooterCapabilities {
   /// Regen modes other than the default.
   bool get regenModes => fitted('regen') && sends(HhmisCmd.regenSettingsUpdate);
 
+  /// Gen 3's brake-by-wire strength, a write to the motor controller:
+  /// only on software known to have the command and whose profile knows
+  /// its values, never while the software is unknown.
+  bool get brakeByWire {
+    final cmd = StockProfile.of(software).brakeByWireCommand;
+    return software != null && cmd != null && StockProfile.of(software).brakeByWireLevels > 0 && sends(cmd);
+  }
+
   /// The rider's own ride mode (DIY, My Mode): software whose profile has
   /// its command (MoveOS 5 and later) and lists it.
   bool get customRide {

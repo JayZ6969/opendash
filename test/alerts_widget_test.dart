@@ -10,6 +10,7 @@ import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/widgets/indicators/telltale_icons.dart';
 import 'package:opendash/widgets/indicators/telltale_strip.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
 
@@ -216,6 +217,9 @@ void main() {
       expect(active.color, DashColors.eco);
       expect(telltalesFor(const VehicleData(brakeWorn: true)).single.color, DashColors.warning);
       expect(telltalesFor(const VehicleData(fallDetected: true)).single.color, DashColors.critical);
+      // 7.1.30 `ABS_ICON` from BOOL_ABS_STATUS: the VCU's ABS lamp output.
+      final abs = telltalesFor(const VehicleData(absLamp: true)).single;
+      expect((abs.id, abs.glyph, abs.color), ('abs', TelltaleGlyph.abs, DashColors.warning));
       for (final m in RegenMode.values) {
         expect(
           telltalesFor(VehicleData(regenActive: true, regenNotification: true, regenMode: m, regenAvailability: 1, regenAvailabilityKnown: true))

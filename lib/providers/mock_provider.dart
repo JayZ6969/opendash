@@ -1120,6 +1120,14 @@ class VehicleNotifier extends Notifier<VehicleData> {
     return true;
   }
 
+  /// Gen 3's brake-by-wire strength (0 off to 3 high). True when the
+  /// scooter took it, false when it refused or it may not go, null when it
+  /// gave no answer.
+  Future<bool?> setBrakeByWire(int strength) async {
+    state = state.copyWith(bbwStrength: () => strength);
+    return true;
+  }
+
   void setTrunkOpen(bool open) => state = state.copyWith(trunkOpen: open);
 
   /// The bridge answers asynchronously through `onPassCodeVerify`; the mock
@@ -1367,6 +1375,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// Called when the head unit reports a volume nobody here asked for
   /// (the handlebar buttons, the phone). Set by the volume popup.
   void Function()? onExternalVolume;
+
+  /// The call stream's level in an answered call, moved on the handlebar
+  /// (`INT_CALL_VOLUME`). Set by the call bar's volume readout.
+  void Function(int level)? onCallVolume;
 
   void announceVolume() => _toast('Volume: ${state.volume}%', ToastType.info);
 

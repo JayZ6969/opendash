@@ -54,4 +54,15 @@ void main() {
     expect(w.onUpdate(pressed: false, engaged: false, availability: 4, nowMs: 5000), isNull);
     expect(w.onUpdate(pressed: false, engaged: false, availability: 4, nowMs: 9000), isNull);
   });
+
+  // HHMIS INT_VEHICLE_CRUISE_MODE_STATUS 2 / 3, which stock answers with
+  // its refusal beep.
+  test('the service\'s refusal says why, and the press it answers does not toast again', () {
+    final w = CruiseWatch();
+    w.onUpdate(pressed: true, engaged: false, availability: null, nowMs: 0);
+    expect(w.onRefused(2, nowMs: 200), 'Cruise not available in this mode');
+    expect(w.onUpdate(pressed: true, engaged: false, availability: null, nowMs: 1500), isNull);
+    expect(w.onRefused(3, nowMs: 1000), isNull, reason: 'cooldown');
+    expect(w.onRefused(3, nowMs: 6000), 'Cruise: speed out of range');
+  });
 }

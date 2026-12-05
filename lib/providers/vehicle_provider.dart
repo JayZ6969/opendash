@@ -117,6 +117,9 @@ abstract final class HhmisCmd {
   /// INT_PLAY_CHIME 1 = OLA_NOTIFICATION_NEGATIVE in HHMIS, 3 = NEUTRAL.
   static const chimeNegative = 1;
   static const chimeNeutral = 3;
+
+  /// INT_PLAY_CHIME 2 = OLA_NOTIFICATION_SUCCESS.
+  static const chimeSuccess = 2;
   static const hazardOn = 1;
   static const esclStatusLocked = 3;
   static const esclStatusLockFailed = 4;
@@ -124,6 +127,8 @@ abstract final class HhmisCmd {
   static const vehicleStateLock = 0;
   static const vehicleStatePasscode = 2;
   static const vehicleStatePark = 3;
+  static const vehicleStateMotorOn = 4;
+  static const vehicleStateParkAssist = 7;
   static const touchStatus = 'BOOL_TOUCH_STATUS';
 
   /// BOOL_TRIGGER_SMART_LIGHT_ACTION, true at night. HHMIS persists
@@ -1747,6 +1752,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _triggerSmartLight('unlock');
     }
     _customRideAfterUnlock(delta, unlocked);
+    final bbwAnswer = delta['BOOL_BBW_RESPONSE'];
+    if (bbwAnswer is bool && _bbwAnswer?.isCompleted == false) _bbwAnswer!.complete(bbwAnswer);
     final customRideAnswer = delta['BOOL_CUSTOM_RIDE_MODE_RESPONSE'];
     if (customRideAnswer is bool && _customRideAnswer?.isCompleted == false) _customRideAnswer!.complete(customRideAnswer);
     _syncSmartHeadlight();
@@ -1784,6 +1791,20 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     final vehicleCommand = delta['INT_VEHICLE_COMMAND'];
     if (vehicleCommand is int) _vehicleCommand(vehicleCommand);
+    final cruise = delta['INT_VEHICLE_CRUISE_MODE_STATUS'];
+    if (cruise is int) _cruiseStatus(cruise);
+    final callVolume = delta['INT_CALL_VOLUME'];
+    if (callVolume is int && _callPhase == CallPhase.active) {
+      logEvent('call', 'volume', {'level': callVolume});
+      onCallVolume?.call(callVolume);
+    }
+    final appNotification = delta['STR_APP_NOTIFICATION_MESSAGE'];
+    if (appNotification is String) _appNotification(appNotification);
+    final absLamp = delta['BOOL_ABS_STATUS'];
+    if (absLamp is bool && absLamp != _lastAbsLamp) {
+      _lastAbsLamp = absLamp;
+      logEvent('hhmis', 'abs_lamp', {'on': absLamp});
+    }
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
@@ -1847,7 +1868,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       logEvent('hhmis', 'stand_inferred', {'command': value});
       state = state.copyWith(sideStand: true);
     }
-    final command = vehicleCommands[value];
+    final screenOnly = profile.screenOnlyCommands.contains(value);
+    final command = screenOnly ? null : vehicleCommands[value];
     final toastText = vehicleCommandToasts[value];
     final hint = switch (value) {
       59 || 160 => showStandHint,
@@ -1864,7 +1886,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
           command != null ||
           toastText != null ||
           hint != null ||
-          knownUnmapped,
+          knownUnmapped ||
+          screenOnly,
       if (command != null) 'effect': command.effect.name,
       if (knownUnmapped) 'unmapped': true,
     });
@@ -1936,6 +1959,57 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (toastText != null) toast(toastText, ToastType.warning);
     hint?.call();
+  }
+
+  /// MoveOS 5 phone-app notifications, as stock
+  /// `NotificationInfoManager.handleAppNotification` shows them: only in
+  /// PARK, MOTOR_ON and PARK_ASSIST (riding too), 5 s, with the success
+  /// chime. Who sent what is never logged.
+  void _appNotification(String raw) {
+    Map<String, Object?>? m;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, Object?>) m = decoded;
+    } on FormatException {
+      m = null;
+    }
+    final app = m?['applicationId'], sender = m?['senderName'], text = m?['senderMessage'];
+    final shown = m != null &&
+        const {HhmisCmd.vehicleStatePark, HhmisCmd.vehicleStateMotorOn, HhmisCmd.vehicleStateParkAssist}
+            .contains(_lastRaw['INT_VEHICLE_STATE']) &&
+        (sender is String && sender.isNotEmpty || text is String && text.isNotEmpty);
+    logEvent('hhmis', 'app_notification', {'app': app is int ? app : null, 'type': m?['messageType'], 'shown': shown});
+    if (!shown) return;
+    final from = [
+      if (app is int && app > 0 && app < _notificationApps.length) _notificationApps[app],
+      if (sender is String && sender.isNotEmpty) sender,
+    ].join(' · ');
+    final body = text is String ? text : '';
+    final message = from.isEmpty ? body : (body.isEmpty ? from : '$from: $body');
+    ref.read(toastProvider.notifier).show(message, duration: const Duration(seconds: 5), logAs: 'app notification');
+    _send('sendIntCmd', {'cmd': HhmisCmd.playChime, 'value': HhmisCmd.chimeSuccess});
+  }
+
+  /// Stock `AppNotificationType`, by `applicationId`.
+  static const _notificationApps = [
+    '', 'WhatsApp', 'Facebook', 'Instagram', 'Telegram', 'Gmail', 'Snapchat', 'Twitter', 'Google Calendar',
+    'LinkedIn', 'Google Chat', 'Slack', 'WeChat',
+  ];
+
+  int? _lastCruiseStatus;
+  bool? _lastAbsLamp;
+
+  /// HHMIS sends 2 (mode unsuitable) or 3 (speed out of range) as the VCU
+  /// refuses cruise, and beeps; the reason was only shown from CAN before.
+  /// Cruise can be asked for only with the motor on, so a value replayed at
+  /// bind while parked is no refusal.
+  void _cruiseStatus(int status) {
+    final changed = status != _lastCruiseStatus;
+    _lastCruiseStatus = status;
+    if (!changed || (status != 2 && status != 3) || !state.vehicleState.motorOn) return;
+    logEvent('hhmis', 'cruise_refused', {'status': status});
+    final message = _cruiseWatch.onRefused(status, nowMs: AnalyticsLogger.instance.monoMicros ~/ 1000);
+    if (message != null) toast(message, ToastType.info);
   }
 
   /// [v] with [c] as the one vehicle notice. A timed one closes by itself,
@@ -2771,6 +2845,46 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final ok = await answer.future.then<bool?>((v) => v).timeout(customRideAnswerWithin, onTimeout: () => null);
     _customRideAnswer = null;
     logEvent('custom_ride', 'save', {'answer': ok});
+    return ok;
+  }
+
+  /// How long a brake-by-wire pick waits for `BOOL_BBW_RESPONSE` (HVSM's
+  /// DID answer). The stock dashboard waits for ever; a custom-mode save,
+  /// the same kind of write, once took 8.9 s.
+  static const brakeByWireAnswerWithin = Duration(seconds: 30);
+
+  Completer<bool>? _bbwAnswer;
+
+  /// Stock 7.1.30 `ACTION_BBWSTRENGTH_SELECTED`: `REGEN_BBW_UPDATE` with
+  /// the strength, then the scooter's answer. Offered in PARK only, as
+  /// stock, and nothing below the dashboard checks the value.
+  @override
+  Future<bool?> setBrakeByWire(int strength) async {
+    final levels = profile.brakeByWireLevels;
+    final cmd = profile.brakeByWireCommand;
+    if (cmd == null ||
+        !capabilities.brakeByWire ||
+        strength < 0 ||
+        strength >= levels ||
+        state.locked ||
+        lockHeld ||
+        _lastRaw['INT_VEHICLE_STATE'] != HhmisCmd.vehicleStatePark ||
+        _bbwAnswer != null) {
+      logEvent('brake_by_wire', 'refused', {'strength': strength, 'levels': levels});
+      return false;
+    }
+    if (refuseUnlessStopped(ref, state, 'brake_by_wire', 'Stop to change riding settings')) return false;
+    final answer = _bbwAnswer = Completer<bool>();
+    final r = await _send('sendIntCmd', {'cmd': cmd, 'value': strength});
+    if (!r.ok) {
+      _bbwAnswer = null;
+      _toastFailure(r);
+      return false;
+    }
+    final ok = await answer.future.then<bool?>((v) => v).timeout(brakeByWireAnswerWithin, onTimeout: () => null);
+    _bbwAnswer = null;
+    logEvent('brake_by_wire', 'set', {'strength': strength, 'answer': ok});
+    if (ok == true && ref.mounted) state = state.copyWith(bbwStrength: () => strength);
     return ok;
   }
 
