@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,44 @@ void main() {
     // riders hold (2026-12-01: the new beta themes, read as stable).
     final r = Process.runSync('dart', ['run', 'tool/catalog_embed.dart', '--check']);
     expect(r.exitCode, 0, reason: '${r.stderr}');
+  });
+
+  test('every flagged entry is shown in full, matches by something, and never matches an app OpenDash offers', () {
+    final raw = (jsonDecode(json) as Map)['flagged'] as List? ?? const [];
+    expect(doc!.flagged.length, raw.length, reason: 'an entry without id, name or reason is dropped');
+    for (final f in doc.flagged) {
+      final keys = f['signers'], names = f['packages'], prefixes = f['packagePrefixes'];
+      expect([keys, names, prefixes].any((l) => l is List && l.isNotEmpty), isTrue, reason: id(f));
+      if (keys is List) {
+        for (final k in keys) {
+          expect(k, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${id(f)}: a certificate SHA-256, lowercase hex');
+        }
+      }
+    }
+    for (final e in entries) {
+      final signer = e['signer'] is String ? [e['signer'] as String] : null;
+      expect(flaggedFor(doc.flagged, '${e['package']}', signer), isNull, reason: id(e));
+    }
+  });
+
+  group('flaggedFor', () {
+    final flagged = <Map<String, Object?>>[
+      {'id': 'x', 'name': 'X', 'reason': 'r', 'signers': ['ab' * 32], 'packagePrefixes': ['com.x.'], 'packages': ['org.y']},
+    ];
+    test('by certificate, whatever the package', () => expect(flaggedFor(flagged, 'any.name', ['AB' * 32])?['id'], 'x'));
+    test('by package prefix or name', () {
+      expect(flaggedFor(flagged, 'com.x.home', null)?['id'], 'x');
+      expect(flaggedFor(flagged, 'org.y', null)?['id'], 'x');
+    });
+    test('nothing else', () {
+      expect(flaggedFor(flagged, 'com.xy', ['cd' * 32]), isNull);
+      expect(flaggedFor(const [], 'com.x.home', null), isNull);
+    });
+    test('an entry without a name or reason is dropped when read', () {
+      final d = parseCatalog('{"schema":1,"issued":1,"apps":[],"flagged":[{"id":"a"},{"id":"b","name":"B","reason":"r"},3]}');
+      expect(d!.flagged.map((f) => f['id']), ['b']);
+      expect(parseCatalog('{"schema":1,"issued":1,"apps":[],"flagged":"no"}')!.flagged, isEmpty);
+    });
   });
 
   test('channels and themes keep their rules', () {
