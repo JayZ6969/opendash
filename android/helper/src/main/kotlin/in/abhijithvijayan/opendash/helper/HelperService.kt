@@ -29,6 +29,7 @@ import `in`.abhijithvijayan.opendash.helper.Rules.Button
 import `in`.abhijithvijayan.opendash.helper.Rules.Cause
 import `in`.abhijithvijayan.opendash.helper.Rules.Shown
 import `in`.abhijithvijayan.opendash.island.IslandHost
+import `in`.abhijithvijayan.opendash.island.IslandScale
 import `in`.abhijithvijayan.opendash.island.IslandTab
 import `in`.abhijithvijayan.opendash.island.IslandWindow
 
@@ -473,7 +474,7 @@ class HelperService : AccessibilityService() {
 
     private fun look(): Look {
         val (w, h) = screenSize()
-        return Look(this, maxOf(w, h) / 1280f, Hub.state)
+        return Look(this, IslandScale.of(w, h).f, Hub.state)
     }
 
     // --- Windows -----------------------------------------------------------
@@ -500,10 +501,10 @@ class HelperService : AccessibilityService() {
         }
         val row = shown as Shown.Row
         if (row.tucked) {
-            return params(IslandTab.HIT_WIDTH, IslandTab.HIT_HEIGHT).apply {
+            return params(l.px(IslandTab.HIT_WIDTH.toFloat()), l.px(IslandTab.HIT_HEIGHT.toFloat())).apply {
                 gravity = tabGravity()
-                x = if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) 0 else IslandTab.EDGE
-                y = IslandTab.EDGE
+                x = if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) 0 else l.px(IslandTab.EDGE.toFloat())
+                y = l.px(IslandTab.EDGE.toFloat())
             }
         }
         val s = Hub.state
@@ -664,10 +665,11 @@ class HelperService : AccessibilityService() {
     }
 
     private fun tabView(gravity: Int): View {
-        val tab = IslandTab.drawable(look().light)
+        val l = look()
+        val tab = IslandTab.drawable(l.light, l.f)
         return FrameLayout(this).apply {
             addView(View(context).apply { background = tab },
-                FrameLayout.LayoutParams(IslandTab.WIDTH, IslandTab.HEIGHT, gravity))
+                FrameLayout.LayoutParams(l.px(IslandTab.WIDTH.toFloat()), l.px(IslandTab.HEIGHT.toFloat()), gravity))
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {

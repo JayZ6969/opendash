@@ -51,8 +51,8 @@ internal fun helperIslandModel(
 /// asked: it goes away when the display supply is cut ([hide] from
 /// [VehicleChannel]), and it stops showing numbers when Dart stops talking.
 ///
-/// Main thread only. The panel is 1280x768, so design pixels are physical
-/// pixels: nothing here is in dp.
+/// Main thread only. [IslandWindow] draws in design pixels scaled to the
+/// panel (1280x768 or 800x480); nothing here is in dp.
 object DashIsland {
     private const val CHANNEL = "in.abhijithvijayan.opendash.island"
     private const val PREFS = "dash_island"
