@@ -132,6 +132,20 @@ object HpmsCalls {
     const val SERVICE = "IProfileManagerService"
     const val CMD = "ProfileManagerCmd"
     const val UPDATE_INT = "updateInt"
+    const val GET_PROFILE_DATA = "getProfileData"
+
+    /// `UserProfileData`'s fields ahead of `profileType`, in parcel order
+    /// (HPMS 5.0.0 and 7.1.9 alike): 7 strings, 26 ints, 8 strings, 7 ints.
+    private val BEFORE_PROFILE_TYPE = listOf(7 to true, 26 to false, 8 to true, 7 to false)
+
+    /// The profile type from a `getProfileData` reply past its exception
+    /// header; null for no profile. The fields before it are skipped
+    /// unread.
+    fun profileTypeOf(reply: android.os.Parcel): String? {
+        if (reply.readInt() == 0) return null
+        for ((count, strings) in BEFORE_PROFILE_TYPE) repeat(count) { if (strings) reply.readString() else reply.readInt() }
+        return reply.readString()
+    }
 
     /// The only profile values OpenDash writes.
     val ALLOWED = setOf(

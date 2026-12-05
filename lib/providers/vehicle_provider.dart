@@ -2609,9 +2609,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (live) _scheduleCustomRide();
   }
 
-  void _sendCustomRide() {
+  Future<void> _sendCustomRide() async {
     final cmd = profile.customRideCommand;
     if (cmd == null) return;
+    final owner = await _riderIsOwner();
+    if (!ref.mounted) return;
+    if (owner == false) return _sendGuestCustomRide(cmd);
     final json = customRideJson(state.customRide, sendsDefault: customRideSendsDefault);
     final listed = capabilities.sends(cmd);
     if (json == null || state.locked || lockHeld || !state.provenStopped || !listed) {
@@ -2619,6 +2622,39 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     _cmd('sendStringCmd', {'cmd': cmd, 'value': json});
+  }
+
+  /// Whether the rider who unlocked is the owner, from HPMS's profile type
+  /// as stock reads it at every unlock; null when it cannot be read, which
+  /// keeps the owner's resend.
+  Future<bool?> _riderIsOwner() async {
+    try {
+      final type = await ref.read(btBridgeProvider).invoke('profileType');
+      final owner = type is String ? type == 'OWNER' : null;
+      logEvent('custom_ride', 'profile_type', {'owner': owner});
+      return owner;
+    } catch (e) {
+      logEvent('custom_ride', 'profile_type', {'owner': null, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()});
+      return null;
+    }
+  }
+
+  /// Stock `sendCustomRideBasedOnProfile(false)`: anyone but the owner gets
+  /// a Save with the mode off, full power, throttle 2 and regen 3 at the
+  /// profile's top speed, so a guest never rides the owner's My Mode. Held
+  /// to the same limits as every save.
+  void _sendGuestCustomRide(String cmd) {
+    final speed = state.customRide.topSpeedKmh;
+    final limits = customRideLimits;
+    final allowed = speed != null && limits != null && limits.allows(power: 100, topSpeed: speed);
+    if (!allowed || state.locked || lockHeld || !state.provenStopped || !capabilities.sends(cmd)) {
+      logEvent('custom_ride', 'guest_skipped', {'allowed': allowed, 'locked': state.locked, 'held': lockHeld});
+      return;
+    }
+    final off = CustomRideMode(enabled: false, isDefault: false, topSpeedKmh: speed, powerPercent: 100, throttle: 2, regen: 3);
+    _cmd('sendStringCmd', {'cmd': cmd, 'value': customRideJson(off, save: true)!});
+    logEvent('custom_ride', 'guest_off', {});
+    state = state.copyWith(customRide: state.customRide.copyWith(enabled: false));
   }
 
   /// `HMIServerConnectionSingle.onCustomRideModeUpdate` for the owner: every

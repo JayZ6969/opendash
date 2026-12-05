@@ -39,9 +39,19 @@ class ProfileManagerClient(private val context: Context) {
             done("not allowed")
             return
         }
+        withService({ write(it, cmd, value) }) { _, error -> done(error) }
+    }
+
+    /// Main thread. The unlocking rider's profile type (stock compares it
+    /// with "OWNER" at every unlock, `ProfileManagerServiceSingle.
+    /// onScooterUnlocked`), from `getProfileData`. Only that one string
+    /// leaves this class; nothing else of the profile is read on.
+    fun profileType(done: (String?, String?) -> Unit) = withService(::readProfileType, done)
+
+    private fun <T> withService(work: (IBinder) -> T, done: (T?, String?) -> Unit) {
         var finished = false
         lateinit var connection: ServiceConnection
-        fun finish(error: String?) {
+        fun finish(value: T?, error: String?) {
             if (finished) return
             finished = true
             main.removeCallbacksAndMessages(connection)
@@ -49,24 +59,23 @@ class ProfileManagerClient(private val context: Context) {
                 context.unbindService(connection)
             } catch (_: IllegalArgumentException) {
             }
-            done(error)
+            done(value, error)
         }
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) {
                 Thread {
-                    val error = try {
-                        write(service, cmd, value)
-                        null
+                    val (value, error) = try {
+                        work(service) to null
                     } catch (e: Exception) {
-                        e.toString()
+                        null to e.toString()
                     }
-                    main.post { finish(error) }
+                    main.post { finish(value, error) }
                 }.start()
             }
 
-            override fun onServiceDisconnected(name: ComponentName) = finish("disconnected")
+            override fun onServiceDisconnected(name: ComponentName) = finish(null, "disconnected")
 
-            override fun onNullBinding(name: ComponentName) = finish("null binding")
+            override fun onNullBinding(name: ComponentName) = finish(null, "null binding")
         }
         val ok = try {
             context.bindService(Intent().setComponent(COMPONENT), connection, Context.BIND_AUTO_CREATE)
@@ -74,10 +83,25 @@ class ProfileManagerClient(private val context: Context) {
             false
         }
         if (!ok) {
-            finish("bind refused")
+            finish(null, "bind refused")
             return
         }
-        main.postAtTime({ finish("timeout") }, connection, android.os.SystemClock.uptimeMillis() + TIMEOUT_MS)
+        main.postAtTime({ finish(null, "timeout") }, connection, android.os.SystemClock.uptimeMillis() + TIMEOUT_MS)
+    }
+
+    private fun readProfileType(service: IBinder): String? {
+        val code = HpmsCalls.resolve(StockCallsReader.hpms(context)).need(HpmsCalls.SERVICE, HpmsCalls.GET_PROFILE_DATA)
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(DESCRIPTOR)
+            service.transact(code, data, reply, 0)
+            reply.readException()
+            return HpmsCalls.profileTypeOf(reply)
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
     }
 
     /// The enum parcels as a presence int and its ordinal, then the value.
