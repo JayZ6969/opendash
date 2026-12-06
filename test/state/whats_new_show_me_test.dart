@@ -92,9 +92,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'diy-rename' => ['custom-ride-card'],
       'apps-sheet' => ['apps-sheet'],
       // 0.6.0-beta.6
-      'settings-regrouped' || 'tips' || 'riding-text' || 'safety-confirm' || 'apps-keyboard' => null,
+      'settings-regrouped' || 'island-hold' || 'true-range-basis' || 'chime-level' || 'hazard-confirm' || 'shortcut-lock' => null,
       'dash-tour' => ['theme-guide-title'],
-      'simpler-shade' => ['quick-shade'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 

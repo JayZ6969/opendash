@@ -15,6 +15,7 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/media_state.dart';
+import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/state/trip_readout.dart';
@@ -684,6 +685,12 @@ const themeOnly = {
 
 final scenes = <String, Scene>{
   'ready, stopped': (d) async {
+    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setSpeed(0);
+  },
+
+  'the shortcut key on Lock, at a stop': (d) async {
+    d.container.read(shortcutChoiceProvider.notifier).choose(shortcutLock);
     d.vehicle.setVehicleState(VehicleState.ready);
     d.vehicle.setSpeed(0);
   },

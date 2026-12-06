@@ -11,6 +11,7 @@ import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialM
 import '../../screens/apps/app_icons.dart';
 import '../../state/active_theme.dart';
 import '../../state/apps_state.dart';
+import '../../state/control_panel.dart' show ShortcutLock, lockingProvider, shortcutLockProvider;
 import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
@@ -170,6 +171,7 @@ class CoreKit implements ClusterKit {
     placed.add('shortcut');
     return Consumer(
       builder: (context, ref, _) {
+        if (ref.watch(shortcutIsLockProvider)) return place(context, _LockShortcutKey(size: _floor(size), style: style ?? const ControlStyle()));
         final app = ref.watch(shortcutAppProvider);
         return place(context, app == null ? null : _ShortcutKey(app: app, size: _floor(size), style: style ?? const ControlStyle()));
       },
@@ -1140,7 +1142,13 @@ class _ShortcutKey extends ConsumerWidget {
         }
       },
       child: classic
-          ? _ClassicShortcutFace(app: app, installed: installed, enabled: enabled, size: size)
+          ? _ClassicShortcutFace(
+              enabled: enabled,
+              size: size,
+              glyph: (color) => installed ? AppIcon(app: app, color: color, size: 32) : Icon(Icons.download_rounded, size: 26, color: color),
+              over: installed ? null : 'Get',
+              name: app.chipName,
+            )
           : _KeyFace(
               enabled: enabled,
               size: size,
@@ -1153,14 +1161,15 @@ class _ShortcutKey extends ConsumerWidget {
 }
 
 /// Classic's shortcut, the trunk's twin beside it: the app's mark over its
-/// name in the trunk's type, or "Get" over the name while it is not
-/// installed.
+/// name in the trunk's type, "Get" over the name while it is not installed,
+/// or the lock.
 class _ClassicShortcutFace extends ConsumerWidget {
-  const _ClassicShortcutFace({required this.app, required this.installed, required this.enabled, required this.size});
-  final CatalogApp app;
-  final bool installed;
+  const _ClassicShortcutFace({required this.enabled, required this.size, required this.glyph, this.over, required this.name});
   final bool enabled;
   final Size size;
+  final Widget Function(Color) glyph;
+  final String? over;
+  final String name;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1179,15 +1188,82 @@ class _ClassicShortcutFace extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            installed ? AppIcon(app: app, color: theme.bone, size: 32) : Icon(Icons.download_rounded, size: 26, color: theme.bone),
-            SizedBox(height: installed ? 10 : 2),
-            if (!installed) Text('Get', maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.ash)),
-            Text(app.chipName, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.bone)),
+            glyph(theme.bone),
+            SizedBox(height: over == null ? 10 : 2),
+            if (over case final o?) Text(o, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.ash)),
+            Text(name, maxLines: 1, style: DashText.value(DashType.ridingLabel, color: theme.bone)),
           ],
         ),
       ),
     );
   }
+}
+
+/// The shortcut key on Lock. A tap arms it ([ShortcutLock]): an accent
+/// outline, "Again?", and an edge that runs down the window; a second tap
+/// locks. Out of sight on the move, as the shade's LOCK is; standing back
+/// while a lock is under way.
+class _LockShortcutKey extends ConsumerWidget {
+  const _LockShortcutKey({required this.size, this.style, this.classic = false});
+  final Size size;
+  final ControlStyle? style;
+  final bool classic;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(ridingLockoutProvider)) return SizedBox.fromSize(size: size);
+    final armed = ref.watch(shortcutLockProvider);
+    final locking = ref.watch(lockingProvider);
+    final locked = ref.watch(vehicleProvider.select((v) => v.locked));
+    final enabled = !locking && !locked;
+    final label = locking ? 'Locking' : armed ? 'Again?' : 'Lock';
+    Widget glyph(Color color) => Icon(
+          locking ? Icons.sync_rounded : armed ? Icons.lock_rounded : Icons.lock_outline_rounded,
+          size: classic ? 32 : 28,
+          color: color,
+        );
+    final radius = classic ? DashRadius.button : style!.radius;
+    return GestureDetector(
+      key: const ValueKey('shortcut-key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: ref.read(shortcutLockProvider.notifier).tap,
+      child: Stack(
+        children: [
+          classic
+              ? _ClassicShortcutFace(enabled: enabled, size: size, glyph: glyph, name: label)
+              : _KeyFace(enabled: enabled, size: size, style: style!, glyph: glyph, label: label),
+          if (armed) Positioned.fill(child: IgnorePointer(child: _ArmedEdge(radius: radius, color: ref.watch(accentProvider)))),
+        ],
+      ),
+    );
+  }
+}
+
+/// The armed outline, and along the foot the time left to confirm.
+class _ArmedEdge extends StatelessWidget {
+  const _ArmedEdge({required this.radius, required this.color});
+  final double radius;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        key: const ValueKey('shortcut-lock-armed'),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: color, width: 3),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: ShortcutLock.window,
+            builder: (context, t, _) => Align(
+              alignment: Alignment.bottomLeft,
+              child: FractionallySizedBox(widthFactor: t, child: Container(height: 6, color: color)),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Transport extends ConsumerWidget {
@@ -1414,7 +1490,7 @@ class _ClassicParts implements ClassicParts {
   @override
   Widget leftKeys({double gap = 12}) => Consumer(
         builder: (context, ref, _) {
-          final shortcut = ref.watch(shortcutAppProvider) != null;
+          final shortcut = ref.watch(shortcutAppProvider) != null || ref.watch(shortcutIsLockProvider);
           return Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1429,6 +1505,7 @@ class _ClassicParts implements ClassicParts {
   @override
   Widget shortcutKey() => Consumer(
         builder: (context, ref, _) {
+          if (ref.watch(shortcutIsLockProvider)) return const RepaintBoundary(child: _LockShortcutKey(size: classicShortcutSize, classic: true));
           final app = ref.watch(shortcutAppProvider);
           return app == null
               ? const SizedBox.shrink()

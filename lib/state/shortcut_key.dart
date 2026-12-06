@@ -12,6 +12,9 @@ import 'ota_state.dart';
 
 const shortcutNone = 'none';
 
+/// Not an app: the key locks the scooter on a second tap ([ShortcutLock]).
+const shortcutLock = 'lock';
+
 /// The apps the dashboard's shortcut key may open: what is opened with one
 /// tap and nothing more (no passcode, nothing built in), and what Apps would
 /// show this rider ([CatalogApp.shownWith]), the apps for the ride first.
@@ -32,13 +35,13 @@ final shortcutChoicesProvider = Provider<List<CatalogApp>>(
 
 final shortcutChoiceProvider = NotifierProvider<ShortcutChoice, String?>(ShortcutChoice.new);
 
-/// What the rider chose in Settings → Display: an app id, [shortcutNone],
-/// or null while never chosen.
+/// What the rider chose in Settings → Display: an app id, [shortcutLock],
+/// [shortcutNone], or null while never chosen.
 class ShortcutChoice extends Notifier<String?> {
   @override
   String? build() {
     final stored = PrefsService.getString(PrefsKeys.shortcutKey, '');
-    return stored == shortcutNone || ref.watch(shortcutChoicesProvider).any((a) => a.id == stored) ? stored : null;
+    return stored == shortcutNone || stored == shortcutLock || ref.watch(shortcutChoicesProvider).any((a) => a.id == stored) ? stored : null;
   }
 
   void choose(String id) {
@@ -61,16 +64,18 @@ CatalogApp defaultShortcut(Map<String, AppStatus> status) {
   return maps;
 }
 
-/// The app on the shortcut key; null when the rider chose none. Never
+/// The app on the shortcut key; null when the rider chose none or Lock. Never
 /// chosen, Classic shows none (its dash stays as riders know it; the key is
 /// one choice away in Settings → Display) and other themes the default.
 final shortcutAppProvider = Provider<CatalogApp?>((ref) {
   final chosen = ref.watch(shortcutChoiceProvider);
-  if (chosen == shortcutNone) return null;
+  if (chosen == shortcutNone || chosen == shortcutLock) return null;
   if (chosen != null) return ref.watch(shortcutChoicesProvider).where((a) => a.id == chosen).firstOrNull;
   if (ref.watch(activeSkinProvider.select((t) => t.id)) == classicTheme.id) return null;
   return ref.watch(appManagerProvider.select(defaultShortcut));
 });
+
+final shortcutIsLockProvider = Provider<bool>((ref) => ref.watch(shortcutChoiceProvider) == shortcutLock);
 
 /// The way back to an app is on the shortcut key when that key is the app's
 /// own and the theme draws it: the Apps key and the "Back to" chip then stay
