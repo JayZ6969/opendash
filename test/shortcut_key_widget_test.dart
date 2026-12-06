@@ -277,6 +277,8 @@ void main() {
       group('${theme.id} on ${palette.id}: the shortcut key on Lock', () {
         Future<ProviderContainer> start(WidgetTester tester) async {
           final c = await boot(tester, theme, choose: shortcutLock);
+          c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+          await settle(tester);
           c.read(themeProvider.notifier).setTheme(palette.palette);
           await settle(tester);
           return c;

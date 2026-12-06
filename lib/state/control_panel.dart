@@ -103,6 +103,10 @@ class ShortcutLock extends Notifier<bool> {
         uiTap(target, {'result': 'refused'});
         return;
       }
+      if (refuseUnlessParked(ref, ref.read(vehicleProvider), 'shortcut_lock')) {
+        uiTap(target, {'result': 'refused'});
+        return;
+      }
       state = true;
       _timer?.cancel();
       _timer = Timer(window, () {
@@ -180,6 +184,7 @@ class LockingNotifier extends Notifier<bool> {
   void start() {
     if (state) return;
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'lock', 'Stop to lock the scooter')) return;
+    if (refuseUnlessParked(ref, ref.read(vehicleProvider), 'lock')) return;
     state = true;
     _timer?.cancel();
     _liveAttemptSeen = false;

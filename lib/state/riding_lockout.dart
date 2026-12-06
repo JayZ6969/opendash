@@ -120,6 +120,20 @@ class LockHeld extends Notifier<bool> {
 ///
 /// While a LOCK is held back ([lockHeldProvider]) the scooter may really be
 /// locked though it reads unlocked and stopped: refused too.
+/// A lock goes only in Park (or while charging, which is parked): stopped is
+/// not enough. On 2026-12-06 the shade's LOCK, confirmed in READY at 0 km/h,
+/// sent the app's lock frame and then CTA_LOCK with the motor live.
+bool lockStateAllowed(VehicleData v) => v.vehicleState == VehicleState.parked || v.vehicleState == VehicleState.charging;
+
+bool refuseUnlessParked(Ref ref, VehicleData v, String flow) {
+  if (lockStateAllowed(v)) return false;
+  logEvent('safety', 'not_parked_refused', {'flow': flow, 'state': v.vehicleState.name});
+  if (ref.read(promptSurfaceVisibleProvider) || islandTapInHand) {
+    ref.read(toastProvider.notifier).show('Switch to Park to lock the scooter', type: ToastType.warning);
+  }
+  return true;
+}
+
 bool refuseUnlessStopped(Ref ref, VehicleData v, String flow, String movingMessage) {
   final seen = ref.read(promptSurfaceVisibleProvider) || islandTapInHand;
   if (ref.read(lockHeldProvider)) {
