@@ -130,9 +130,6 @@ class ApexTheme extends DashSkin {
         // Left of the hero, which reads one glyph (0 or P) at a stop: the
         // centre had under a pixel between the band and the numeral.
         noticeAt: Offset(ApexLayout.left, ApexLayout.heroTop + 40),
-        // Under PWR in the left column, over the hero's empty top: the
-        // toast lane at the bottom lay on the media and app keys.
-        messageAt: MessagePlace(top: ApexLayout.bandTop + 88, centerX: ApexLayout.left + ApexLayout.leftWidth / 2),
       );
 
   @override

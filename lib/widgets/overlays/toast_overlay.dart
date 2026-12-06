@@ -3,60 +3,95 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
 import '../../state/active_theme.dart';
+import '../../state/crash_recovery.dart';
+import '../../state/error_state.dart';
+import '../../state/firmware_state.dart';
+import '../../state/memory_guard.dart';
 import '../../state/overlay_state.dart';
+import '../../state/safety_screen.dart';
 import '../../state/screen_state.dart';
+import '../../state/theme_state.dart';
 import '../../state/toast_state.dart';
-import '../../themes/engine/theme_api.dart' show NavPlacement;
-import '../status_bar/overlay_toolbar.dart';
+import '../../state/touch_watch.dart';
+import '../../themes/engine/theme_api.dart' show ChromeStyle, TelltaleAnchor;
 import 'alert_overlay.dart';
 import '../status_bar/status_bar.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 
-/// Where a message pill goes, its top and the x it is centred on: on the
-/// lock screen in the left half under the charge, clear of the PIN dots
-/// and the keypad; in Settings and the other menus right under the
-/// toolbar, never over what it talks about; on the plain dashboard where
-/// the theme says (`HostChoices.messageAt`), which a theme drawing nav in
-/// its cluster keeps clear of its nav card (on the move the bar's lane lay
-/// on the turn instruction); else the toast lane above the bottom edge,
-/// higher while the nav bar shows.
-final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
+/// Where a message (a toast, the touch notice, the memory notice) shows.
+/// On the dashboard and the charging screen it takes the clock's place in
+/// the status strip, in Settings and the other menus the toolbar's title:
+/// it never covers what a theme or a page draws, and a theme has nothing
+/// to decide for it. Where neither is up (the lock screen, a full-screen
+/// cover such as the error screen) it is a pill of its own.
+enum MessageSpot { strip, toolbar, lock, lane }
+
+final messageSpotProvider = Provider<MessageSpot>((ref) {
   final screen = ref.watch(screenStateProvider);
-  if (screen == ScreenState.locked) return (top: ToastOverlay.lockTop, centerX: ToastOverlay.lockCenterX);
-  if (ref.watch(overlayToolbarVisibleProvider)) {
-    return (top: OverlayToolbar.height + ref.watch(alertBannerShiftProvider) + ToastOverlay.underToolbar, centerX: 640.0);
-  }
-  final host = ref.watch(activeSkinProvider.select((t) => t.host));
-  final themed = host.messageAt;
-  final dashboard = const {ScreenState.parked, ScreenState.ready, ScreenState.riding}.contains(screen) && ref.watch(overlayTitleProvider) == null;
-  final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
-  final navBar = navActive && host.nav == NavPlacement.bar;
-  if (themed != null && dashboard && !navBar) {
-    // Never on the alert banner: a place near the top drops under it.
-    final banner = ref.watch(alertBannerShiftProvider);
-    final under = StatusBar.height + banner + ToastOverlay.underToolbar;
-    return (top: banner > 0 && themed.top < under ? under : themed.top, centerX: themed.centerX);
-  }
-  return (top: navBar ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
+  final covered = ref.watch(crashRecoveryProvider.select((c) => c.safeMode)) ||
+      (ref.watch(appErrorProvider) != null && !ref.watch(errorMinimizedProvider)) ||
+      ref.watch(firmwareProvider.select((f) => f.installing)) ||
+      ref.watch(safetyScreenProvider.select((s) => s.screen != null)) ||
+      ref.watch(serviceModeOpenProvider);
+  if (covered) return MessageSpot.lane;
+  if (screen == ScreenState.locked) return MessageSpot.lock;
+  if (!const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(screen)) return MessageSpot.lane;
+  if (ref.watch(overlayToolbarVisibleProvider)) return MessageSpot.toolbar;
+  // Tell-tales in the clock's place keep it: the message goes under the strip.
+  if (ref.watch(activeSkinProvider.select((t) => t.host.telltales)) == TelltaleAnchor.inStatus) return MessageSpot.lane;
+  return MessageSpot.strip;
 });
 
-/// Pill just above the trip strip, in a lane no dashboard element uses.
-/// Moves up when the nav bar is showing. Never blocks touch.
+/// The one message shown: while touches are not getting through, that
+/// (a tap could not land anyway, and toasts come from taps); then a
+/// restart for memory about to happen; then the toast.
+final shownMessageProvider = Provider<ToastData?>((ref) {
+  ref.listen(touchHintProvider, (_, h) {
+    if (h != null) ref.read(touchWatchProvider.notifier).noteHinted(h.where);
+  });
+  final loss = ref.watch(touchWatchProvider);
+  if (loss != null) {
+    final hint = ref.watch(touchHintProvider);
+    return ToastData(id: ToastOverlay.touchLostId, message: hint?.message ?? ToastOverlay.touchLostMessage(loss), type: ToastType.warning, duration: Duration.zero);
+  }
+  // The guard runs on the head unit only (`main.dart`).
+  final notice = useAidlVehicle ? ref.watch(memoryGuardProvider) : null;
+  if (notice != null) return ToastData(id: ToastOverlay.memoryId, message: notice.message, type: ToastType.warning, duration: Duration.zero);
+  return ref.watch(toastProvider);
+});
+
+/// The message as a pill, where no strip or toolbar is up to carry it
+/// ([MessageSpot.lock], [MessageSpot.lane]). Never blocks touch.
 class ToastOverlay extends ConsumerWidget {
   const ToastOverlay({super.key});
 
+  /// Above the bottom edge, over the error screen and the others with no strip.
   static const top = 636.0;
-  static const topWithNav = 572.0;
 
-  /// Below the menu toolbar (and a banner under it).
+  /// Below the menu toolbar or the strip (and a banner under it).
   static const underToolbar = 12.0;
 
   /// The lock screen's left half (0-768) and the top there: under the
   /// charge, above Emergency, clear of the keypad from x 772.
   static const lockCenterX = 384.0;
   static const lockTop = 536.0;
+
+  static const touchLostId = -1;
+  static const memoryId = -2;
+
+  static String touchLostMessage(TouchLoss loss) => switch (loss) {
+        TouchLoss.screenGone => 'The touchscreen stopped working',
+        TouchLoss.notReachingDashboard || TouchLoss.notReachingApp => "Touches aren't reaching the dashboard",
+      };
+
+  /// The key a test finds a message by: the notices keep their own.
+  static Key keyFor(ToastData m) => ValueKey(switch (m.id) {
+        touchLostId => 'touch-lost',
+        memoryId => 'memory-restart',
+        _ => 'toast',
+      });
 
   static IconData iconFor(ToastType type) => switch (type) {
         ToastType.info => Icons.info_outline_rounded,
@@ -67,19 +102,27 @@ class ToastOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final toast = ref.watch(toastProvider);
-    final place = ref.watch(messagePlaceProvider);
+    final spot = ref.watch(messageSpotProvider);
+    final pill = spot == MessageSpot.lock || spot == MessageSpot.lane;
+    final toast = pill ? ref.watch(shownMessageProvider) : null;
+    final lock = spot == MessageSpot.lock;
+    final under = ref.watch(activeSkinProvider.select((t) => t.host.telltales)) == TelltaleAnchor.inStatus &&
+        const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(ref.watch(screenStateProvider));
+    final top = lock
+        ? lockTop
+        : under
+            ? StatusBar.height + ref.watch(alertBannerShiftProvider) + underToolbar
+            : ToastOverlay.top;
     return Positioned(
-      left: place.centerX - 640,
+      left: (lock ? lockCenterX : 640) - 640,
       width: 1280,
       top: 0,
       bottom: 0,
       child: IgnorePointer(
         child: Align(
           alignment: Alignment.topCenter,
-          child: AnimatedPadding(
-            duration: DashMotion.fast,
-            padding: EdgeInsets.only(top: place.top),
+          child: Padding(
+            padding: EdgeInsets.only(top: top),
             child: AnimatedSwitcher(
               duration: DashMotion.fast,
               reverseDuration: DashMotion.fast,
@@ -94,12 +137,117 @@ class ToastOverlay extends ConsumerWidget {
               ),
               child: toast == null
                   ? const SizedBox.shrink()
-                  : KeyedSubtree(key: ValueKey(toast.id), child: ToastPill(key: const ValueKey('toast'), toast: toast)),
+                  : KeyedSubtree(key: ValueKey(toast.id), child: ToastPill(key: keyFor(toast), toast: toast)),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// A message in a strip's middle (the status strip's clock, the menu
+/// toolbar's title), in the room the strip gives it: at [size] on one line,
+/// smaller down to [floor] when that does not fit, then on two lines at
+/// [floor], and cut with an ellipsis only past that. An icon and the
+/// palette's colour say a warning or an error.
+class StripMessage extends ConsumerWidget {
+  const StripMessage({super.key, required this.message, required this.size, required this.floor, required this.height});
+
+  final ToastData message;
+  final double size;
+  final double floor;
+  final double height;
+
+  /// Clear of the strip's groups on either side.
+  static const padding = 24.0;
+
+  /// One line takes at most this share of the room; a longer message goes
+  /// on two lines rather than run from group to group.
+  static const lineShare = 0.7;
+  static const iconGap = 8.0;
+
+  /// Two lines keep clear of the pull handle at the strip's top edge.
+  static const twoLineTop = 14.0;
+
+  /// In the theme's chrome family (`HostChoices.chrome`), in the message's
+  /// own case, as the pill.
+  static TextStyle textStyle(double size, Color color, ChromeStyle chrome) => chrome.text(DashText.value(size, color: color), bold: false);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    final chrome = ref.watch(activeSkinProvider.select((t) => t.host.chrome));
+    final mark = switch (message.type) {
+      ToastType.warning => theme.warning,
+      ToastType.error => theme.critical,
+      _ => null,
+    };
+    return LayoutBuilder(builder: (context, c) {
+      final icon = mark == null ? 0.0 : floor + iconGap;
+      final room = c.maxWidth - 2 * padding - icon;
+      // Measured as the Text below lays out: the inherited style and scale.
+      final inherited = DefaultTextStyle.of(context).style;
+      final scaler = MediaQuery.textScalerOf(context);
+      TextPainter painter(double at, {int? lines}) => TextPainter(
+            text: TextSpan(text: message.message, style: inherited.merge(textStyle(at, theme.bone, chrome))),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: lines,
+            textWidthBasis: TextWidthBasis.longestLine,
+          );
+      final natural = (painter(size)..layout()).width;
+      // A hair under the exact fit, so rounding never cuts the last letter.
+      final line = room * lineShare;
+      final fit = natural <= line ? size : size * line / natural * 0.98;
+      var twoLines = fit < floor;
+      var wide = twoLines ? room : (painter(fit)..layout()).width;
+      if (wide > line) twoLines = true;
+      final shown = twoLines ? floor : fit;
+      // Two lines take the width of the longer one, not all the room.
+      // The two lines kept about even: the narrowest width that still
+      // holds it in two, not a full line and one word.
+      if (twoLines) {
+        final whole = (painter(floor)..layout()).width;
+        var w = whole / 2 * 1.05;
+        while (w < room) {
+          final p = painter(floor, lines: 2)..layout(maxWidth: w);
+          if (!p.didExceedMaxLines) break;
+          w *= 1.05;
+        }
+        wide = (painter(floor, lines: 2)..layout(maxWidth: w < room ? w : (room < 0 ? 0 : room))).width;
+      }
+      final text = Text(
+        message.message,
+        key: const ValueKey('toast-text'),
+        maxLines: twoLines ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        softWrap: twoLines,
+        textAlign: TextAlign.center,
+        textWidthBasis: TextWidthBasis.longestLine,
+        style: textStyle(shown, theme.bone, chrome).copyWith(height: twoLines ? 1.05 : null),
+      );
+      return IgnorePointer(
+        child: SizedBox(
+        key: ToastOverlay.keyFor(message),
+        height: height,
+        width: (wide + 2 * padding + icon + 1).ceilToDouble().clamp(0, c.maxWidth),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(padding, twoLines && height >= StatusBar.height ? twoLineTop : 0, padding, 0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (mark != null) ...[
+                Icon(ToastOverlay.iconFor(message.type), size: floor, color: mark),
+                const SizedBox(width: iconGap),
+              ],
+              Flexible(child: text),
+            ],
+          ),
+        ),
+        ),
+      );
+    });
   }
 }
 

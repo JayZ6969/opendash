@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/temp_readout.dart';
 import 'package:opendash/themes/registry.dart';
-import 'package:opendash/widgets/overlays/toast_overlay.dart';
 
 import '../conformance/support.dart';
 import 'host_test_themes.dart';
@@ -47,13 +46,7 @@ void main() {
     'a call in progress': ((d) async => d.vehicle.setCallActive(true), (d, _) => d.rect('active-call')),
     'a toast': (
       (d) async => d.vehicle.setBtConnected(true),
-      (d, t) {
-        final f = find.byType(ToastPill).evaluate();
-        if (f.isEmpty) return null;
-        final box = f.first.renderObject! as RenderBox;
-        final s = 1280 / (d.profile.pixels.width / (d.profile.dpi / 160));
-        return Rect.fromPoints(box.localToGlobal(Offset.zero) * s, box.localToGlobal(box.size.bottomRight(Offset.zero)) * s);
-      },
+      (d, _) => d.rect('toast'),
     ),
   };
 

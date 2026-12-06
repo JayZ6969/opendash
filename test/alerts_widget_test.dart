@@ -8,6 +8,7 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/theme/tokens.dart';
@@ -182,16 +183,17 @@ void main() {
       expect(find.text('Drive mode: ECO'), findsNothing);
     });
 
-    testWidgets('toast pill carries the type colour', (tester) async {
+    testWidgets('a toast in the strip marks an error with an icon in the palette\'s colour', (tester) async {
       await pumpApp(tester);
       container.read(toastProvider.notifier).show('Something went wrong', type: ToastType.error);
       await settle(tester);
-      final pill = tester.widget<ToastPill>(find.byType(ToastPill));
-      expect(pill.toast.type.color, DashColors.critical);
       final icon = tester.widget<Icon>(
-        find.descendant(of: find.byType(ToastPill), matching: find.byType(Icon)),
+        find.descendant(of: find.byType(StripMessage), matching: find.byType(Icon)),
       );
-      expect(icon.color, DashColors.critical);
+      expect(icon.color, container.read(uiThemeProvider).critical);
+      container.read(toastProvider.notifier).show('Trunk opened');
+      await settle(tester);
+      expect(find.descendant(of: find.byType(StripMessage), matching: find.byType(Icon)), findsNothing, reason: 'no icon for news');
     });
   });
 

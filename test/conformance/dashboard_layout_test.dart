@@ -33,6 +33,7 @@ import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart' show PageDots;
+import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
@@ -1668,8 +1669,10 @@ void noticesAndLock() {
     }
 
     // 2026-12-06 audit R1: on the Motion themes a toast on the move lay on
-    // the nav card's turn instruction. Every theme, light and dark, both
-    // panels: riding with nav, a toast, and neither on the other.
+    // the nav card's turn instruction. Since 2026-12-06 a toast takes the
+    // clock's place in the status strip. Every theme, light and dark, both
+    // panels: riding with nav, a toast inside the strip, on nothing the
+    // theme draws, the nav card or the banner, short and long.
     for (final theme in conformanceThemes) {
       for (final palette in theme.id == classicTheme.id ? [null] : [theme.defaultNight, theme.defaultDay!]) {
         for (final profile in profiles) {
@@ -1686,21 +1689,32 @@ void noticesAndLock() {
               ..setFaultCode('P0A1F');
             await d.settle();
             await tester.pump(const Duration(seconds: 2));
-            d.container.read(toastProvider.notifier).show('Hazard lights on');
-            await d.settle();
-            expect(tester.takeException(), isNull);
-            final toast = d.rect('toast');
-            expect(toast, isNotNull);
-            final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
-            expect(cards, isNotEmpty, reason: 'a nav card on the dash');
-            for (final (id, r) in cards) {
-              expect(toast!.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
+            final box = tester.renderObject<RenderBox>(find.byType(StatusBar));
+            final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+            final strip = Rect.fromPoints(box.localToGlobal(Offset.zero) * scale, box.localToGlobal(box.size.bottomRight(Offset.zero)) * scale);
+            for (final message in const ['Hazard lights on', 'Park on level ground to turn on hill hold', "The scooter didn't unlock. Wake it and try again"]) {
+              d.container.read(toastProvider.notifier).show(message);
+              await d.settle();
+              expect(tester.takeException(), isNull);
+              final toast = d.rect('toast');
+              expect(toast, isNotNull);
+              expect(strip.inflate(0.5).contains(toast!.topLeft) && strip.inflate(0.5).contains(toast.bottomRight), isTrue, reason: 'toast $toast outside the strip $strip');
+              expect(d.rect('strip-clock'), isNull, reason: 'the toast takes the clock\'s place');
+              final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
+              expect(cards, isNotEmpty, reason: 'a nav card on the dash');
+              for (final (id, r) in cards) {
+                expect(toast.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
+              }
+              // A closed top-right panel lies clipped under the strip: its box, not what is seen.
+              expect(d.overlaps([...regionsFor[theme.id]!.where((r) => r != 'ctl-surface'), 'toast']).where((o) => o.startsWith('toast') || o.contains(' over toast')), isEmpty);
+              expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
+              expect(d.themeTextUnderCore(), isEmpty);
+              // R4: what is read on the move at the riding floor, every word of it.
+              final text = find.byKey(const ValueKey('toast-text'));
+              expect(tester.widget<Text>(text).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+              expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: message);
             }
-            expect(d.offCanvas(['toast']), isEmpty);
-            expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
-            // R4: what is read on the move at the riding floor; the banner's
-            // instruction on up to two lines, inside the banner.
-            expect(tester.widget<Text>(find.byKey(const ValueKey('toast-text'))).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            // The banner's instruction on up to two lines, inside the banner.
             final body = tester.widget<Text>(find.byKey(const ValueKey('alert-body')));
             expect(body.style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
             expect(body.maxLines, 2);
@@ -1722,6 +1736,7 @@ void noticesAndLock() {
         d.container.read(toastProvider.notifier).show('Bluetooth connected: a phone with a long name');
         await d.settle();
         expect(d.rect('toast'), isNotNull);
+        expect(d.rect('toast')!.bottom, lessThanOrEqualTo(StatusBar.height + 0.5), reason: 'in the strip');
         expect(d.rect('charge-to-full'), isNotNull);
         expect(d.overlaps(['toast', ...chargingRegions]), isEmpty);
       });

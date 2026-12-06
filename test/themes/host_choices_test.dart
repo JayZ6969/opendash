@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
@@ -272,7 +273,10 @@ void main() {
     Rect strip(WidgetTester tester) => tester.getRect(find.byType(StatusBar));
 
     testWidgets('lies along the bottom edge, with the turn signals and tell-tales left at the top', (tester) async {
-      await boot(tester, const BottomStripTheme());
+      final c = await boot(tester, const BottomStripTheme());
+      // A toast at start takes the clock's place while it shows.
+      c.read(toastProvider.notifier).dismiss();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(strip(tester), const Rect.fromLTWH(0, 768 - StatusBar.height, 1280, StatusBar.height));
       expect(find.descendant(of: find.byType(StatusBar), matching: find.byKey(const ValueKey('turn-left'))), findsNothing);
       expect(find.byKey(const ValueKey('turn-left')), findsOneWidget);

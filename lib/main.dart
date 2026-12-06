@@ -105,7 +105,6 @@ import 'widgets/overlays/call_overlay.dart';
 import 'widgets/overlays/connection_badge.dart';
 import 'widgets/overlays/error_overlay.dart';
 import 'widgets/overlays/idle_lock_warning.dart';
-import 'widgets/overlays/memory_restart_notice.dart';
 import 'state/memory_guard.dart';
 import 'widgets/overlays/firmware_overlays.dart';
 import 'state/firmware_state.dart';
@@ -117,7 +116,6 @@ import 'widgets/overlays/passcode_gate_overlay.dart';
 import 'widgets/overlays/restart_confirm_overlay.dart';
 import 'widgets/overlays/soh_dialog.dart';
 import 'widgets/overlays/toast_overlay.dart';
-import 'widgets/overlays/touch_lost_notice.dart';
 import 'state/touch_watch.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
@@ -830,8 +828,6 @@ class _Root extends ConsumerWidget {
           const FirmwareInstallOverlay(),
           const AutoParkModal(),
           const SafetyOverlay(),
-          const TouchLostNotice(),
-          const MemoryRestartNoticeOverlay(),
           const ToastOverlay(),
           if (devPanel) const DevPanel(),
         ],
@@ -977,8 +973,11 @@ class _Root extends ConsumerWidget {
           //      is the one thing to deal with while it is up. Mounted on the
           //      sleep screen too (raising one wakes it). One at a time:
           //      accident, then fall, then alarm (safetyScreenProvider).
-          //   7. Toast, so a recovery tap on the error screen (open trunk)
-          //      still answers, and "Alert deactivated" is seen.
+          //   7. Toast as a pill where no strip carries it (the lock screen,
+          //      the error screen and the other full-screen covers), so a
+          //      recovery tap on the error screen (open trunk) still answers
+          //      and "Alert deactivated" is seen. Elsewhere the status strip
+          //      or the menu toolbar shows it (`messageSpotProvider`).
           //   8. Dev panel, mock provider only.
           if (screen != ScreenState.locked) const ServiceModeScreen(),
           if (optional) ...[
@@ -1002,7 +1001,6 @@ class _Root extends ConsumerWidget {
             const IncomingCallOverlay(),
           ],
           const SafetyOverlay(),
-          const TouchLostNotice(),
           const ToastOverlay(),
           if (devPanel) const IslandPreview(),
           if (devPanel) const DevPanel(),

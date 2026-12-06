@@ -9,6 +9,7 @@ import '../../state/ota_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../overlays/alert_overlay.dart';
+import '../overlays/toast_overlay.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import 'status_icons.dart';
@@ -29,6 +30,9 @@ class OverlayToolbar extends ConsumerStatefulWidget {
 
   /// The back target's width: a thumb anywhere near the corner lands on it.
   static const backWidth = 96.0;
+
+  /// Where a toast in the title's place may start: past the back target.
+  static const messageLeft = DashSpace.gutter - 26 + backWidth + 8;
 
   @override
   ConsumerState<OverlayToolbar> createState() => _OverlayToolbarState();
@@ -56,6 +60,9 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     // overshoots; under an alert banner it stays inside the strip so the
     // banner keeps every tap that lands on it.
     final hit = ref.watch(alertBannerShiftProvider) > 0 ? OverlayToolbar.height : OverlayToolbar.backHit;
+    // A toast takes the title's place while it shows, between the back
+    // arrow and the clock: never over the page it talks about.
+    final message = ref.watch(messageSpotProvider) == MessageSpot.toolbar ? ref.watch(shownMessageProvider) : null;
 
     return SizedBox(
       height: OverlayToolbar.backHit,
@@ -73,18 +80,34 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
               child: Stack(
                 children: [
                   Center(
-                    child: Text(
-                      chrome.cased(title),
-                      key: const ValueKey('toolbar-title'),
-                      style: chrome.text(DashText.value(22, color: theme.bone)),
+                    child: AnimatedOpacity(
+                      duration: DashMotion.fast,
+                      opacity: message == null ? 1 : 0,
+                      child: Text(
+                        chrome.cased(title),
+                        key: const ValueKey('toolbar-title'),
+                        style: chrome.text(DashText.value(22, color: theme.bone)),
+                      ),
                     ),
                   ),
-                  Positioned(
-                    right: DashSpace.gutter,
-                    top: 0,
-                    bottom: 0,
+                  Positioned.fill(
                     child: Row(
                       children: [
+                        const SizedBox(width: OverlayToolbar.messageLeft),
+                        Expanded(
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: DashMotion.fast,
+                              child: message == null
+                                  ? const SizedBox.shrink()
+                                  : KeyedSubtree(
+                                      key: ValueKey(message.id),
+                                      child: StripMessage(message: message, size: 22, floor: DashType.floor, height: OverlayToolbar.height),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
                         Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(DashType.floor, color: theme.ash)),
                         const SizedBox(width: 16),
                         SignalIcon(bars: bars, none: bars == 0),
@@ -95,6 +118,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         BatteryIcon(soc: soc ?? 0, height: 16, color: theme.ash),
                         const SizedBox(width: 6),
                         Text(soc == null ? '—' : '$soc%', key: const ValueKey('toolbar-battery'), style: DashText.caption(DashType.floor, color: theme.ash)),
+                        const SizedBox(width: DashSpace.gutter),
                       ],
                     ),
                   ),

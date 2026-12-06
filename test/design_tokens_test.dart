@@ -20,7 +20,6 @@ import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
-import 'package:opendash/widgets/overlays/toast_overlay.dart';
 import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 import 'package:opendash/widgets/panel/trip_icons.dart';
@@ -191,37 +190,44 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('toast lane sits between the dial and the trip strip, and above the nav bar', (tester) async {
+    // 2026-12-06: a toast takes the clock's place in the status strip, and
+    // in Settings and the other menus the toolbar's title: never over the
+    // dial, the trip strip, the nav bar or the page it talks about.
+    testWidgets('a toast takes the clock\'s place in the strip, also with the nav bar up', (tester) async {
       await pumpApp(tester);
       container.read(toastProvider.notifier).show('Hello');
       await settle(tester);
-      final toast = tester.getRect(find.byType(ToastPill));
-      final trip = tester.getRect(find.byKey(const ValueKey('trip-strip')).evaluate().isEmpty ? find.text('odometer') : find.byKey(const ValueKey('trip-strip')));
       final bar = tester.getRect(find.byType(StatusBar));
-      expect(toast.top, greaterThan(bar.bottom));
-      expect(toast.bottom, lessThan(trip.top));
-      expect(ToastOverlay.top + 52, lessThanOrEqualTo(696));
+      var toast = tester.getRect(k('toast'));
+      expect(bar.contains(toast.topLeft) && bar.contains(toast.bottomRight - const Offset(0.01, 0.01)), isTrue);
+      expect(k('strip-clock'), findsNothing);
       v().setNavActive(true);
       container.read(toastProvider.notifier).show('Hello again');
       await settle(tester);
-      final navBar = tester.getRect(k('nav-bar'));
-      final toast2 = tester.getRect(find.byType(ToastPill));
-      expect(toast2.bottom, lessThanOrEqualTo(navBar.top + 0.5));
+      toast = tester.getRect(k('toast'));
+      expect(toast.bottom, lessThanOrEqualTo(bar.bottom + 0.01));
+      await tester.pump(const Duration(seconds: 4));
+      await settle(tester);
+      expect(k('toast'), findsNothing);
+      expect(k('strip-clock'), findsOneWidget, reason: 'the clock comes back');
     });
 
-    // 2026-12-06 audit C8: "Appearance: Dark" covered the theme grid it
-    // talked about. In Settings and the other menus a toast sits right
-    // under the toolbar.
-    testWidgets('in Settings the toast sits under the toolbar', (tester) async {
+    testWidgets('in Settings the toast takes the toolbar\'s title', (tester) async {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
       container.read(toastProvider.notifier).show('Appearance: Dark');
       await settle(tester);
       final toolbar = tester.getRect(k('overlay-toolbar'));
-      final toast = tester.getRect(find.byType(ToastPill));
-      expect(toast.top, greaterThanOrEqualTo(toolbar.bottom));
-      expect(toast.top - toolbar.bottom, lessThan(24 * toolbar.height / 56));
+      final toast = tester.getRect(k('toast'));
+      expect(toast.top, greaterThanOrEqualTo(toolbar.top));
+      expect(toast.bottom, lessThanOrEqualTo(toolbar.bottom + 0.01));
+      expect(toast.left, greaterThanOrEqualTo(tester.getRect(k('toolbar-back')).right - 0.01));
+      expect(toast.right, lessThanOrEqualTo(tester.getRect(k('toolbar-clock')).left));
+      // A long one stays inside the toolbar (every word shown: toast_pill_test, with the real typeface).
+      container.read(toastProvider.notifier).show('Allow OpenDash to display over other apps, so there is a way back from a navigation app with a long name');
+      await settle(tester);
+      expect(tester.getRect(k('toast')).bottom, lessThanOrEqualTo(toolbar.bottom + 0.01));
     });
 
     testWidgets('wrong PIN shows a hint with the remaining attempts', (tester) async {

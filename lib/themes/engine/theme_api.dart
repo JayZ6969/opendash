@@ -207,7 +207,6 @@ class HostChoices {
     this.volume = const VolumeLook(),
     this.badge,
     this.noticeAt,
-    this.messageAt,
     this.settingsKey = false,
   });
 
@@ -235,11 +234,6 @@ class HostChoices {
   /// lie where the speed's wider readings would on the move.
   final Offset? noticeAt;
 
-  /// Where a message pill (a toast, the touch notice) sits on the plain
-  /// dashboard; null keeps the toast lane above the bottom edge. Elsewhere
-  /// (Settings, Apps, the lock screen) core places it.
-  final MessagePlace? messageAt;
-
   /// The theme places core's Settings key on the dash; the status strip
   /// then leaves its own gear out, as it leaves Apps out for
   /// [AppsEntry.clusterKey]: one way in, not a small copy beside a big one.
@@ -248,7 +242,6 @@ class HostChoices {
   /// Every reason this set cannot be used; empty when it can.
   List<String> validate() => [
         ...lock.validate(),
-        ...?messageAt?._validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
         // A top pull with the tell-tales under the strip is not refused: core
         // hangs the band or shade under their row and draws them above it,
@@ -322,7 +315,8 @@ enum TelltaleAnchor {
   /// Under the status strip, from the left, as Classic.
   belowStatus,
 
-  /// In the middle of the status strip, in the clock's place.
+  /// In the middle of the status strip, in the clock's place; a toast,
+  /// which elsewhere takes the clock's place, then shows under the strip.
   inStatus,
 
   /// In the status strip after the lamps, from the left, beside the other
@@ -406,17 +400,6 @@ class VolumeLook {
 
 /// A message pill, up to 600 x 52, centred on [centerX] with its top at
 /// [top].
-class MessagePlace {
-  const MessagePlace({required this.top, this.centerX = 640});
-  final double top;
-  final double centerX;
-
-  List<String> _validate() => [
-        if (top < 72 || top > 768 - 52) 'a message must lie on the dashboard, under the status strip',
-        if (centerX < 300 || centerX > 1280 - 300) 'a message 600 wide must fit across the screen',
-      ];
-}
-
 /// Core's connection badge, a line of about 150 x 18, centred across the
 /// dashboard with its top at [top].
 class BadgePlace {

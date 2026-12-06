@@ -21,7 +21,8 @@ class FakeBridge implements TouchWatchBridge {
 
 /// The touch notice (and a toast, in the same place) covers nothing the
 /// rider reads or would tap once touch is back: on the lock screen not the
-/// PIN keys or the clock, on the dashboard not the theme's keys.
+/// PIN keys or the clock, on the dashboard (in the status strip) not the
+/// theme's keys.
 void main() {
   setUpAll(loadDashFonts);
 

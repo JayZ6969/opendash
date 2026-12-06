@@ -23,6 +23,7 @@ import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, T
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
+import '../overlays/toast_overlay.dart';
 import '../../theme/colors.dart';
 import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
@@ -35,7 +36,8 @@ import '../debug/bookmark_gesture.dart';
 import '../../services/analytics_logger.dart';
 
 /// 72px strip across the top of every screen. Tell-tales on the left, clock
-/// in the centre, connectivity on the right.
+/// in the centre (a toast in its place while one shows), connectivity on
+/// the right.
 class StatusBar extends ConsumerWidget {
   const StatusBar({super.key, this.arrows = true});
 
@@ -102,6 +104,9 @@ class StatusBar extends ConsumerWidget {
       ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange)),
     );
     final leftSwitchFailed = ref.watch(leftSwitchFailureProvider);
+    // A toast takes the clock's place while it shows, in all the room
+    // between the two groups (`messageSpotProvider`).
+    final message = !telltalesHere && ref.watch(messageSpotProvider) == MessageSpot.strip ? ref.watch(shownMessageProvider) : null;
 
     return SizedBox(
       height: height,
@@ -198,7 +203,15 @@ class StatusBar extends ConsumerWidget {
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
                 ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip(cellHeight: height))))
-                : _StripClock(time: time, color: theme.bone),
+                : AnimatedSwitcher(
+                    duration: DashMotion.fast,
+                    child: message == null
+                        ? _StripClock(key: const ValueKey('strip-clock'), time: time, color: theme.bone)
+                        : KeyedSubtree(
+                            key: ValueKey(message.id),
+                            child: StripMessage(message: message, size: DashText.clock.fontSize!, floor: DashType.ridingValue, height: height),
+                          ),
+                  ),
           ),
           LayoutId(
             id: _Slot.right,
@@ -369,7 +382,7 @@ class _StripLayout extends MultiChildLayoutDelegate {
 /// The time in the strip, made smaller when the room [_StripLayout] gives
 /// it is short, and left out when even the text floor would not fit.
 class _StripClock extends StatelessWidget {
-  const _StripClock({required this.time, required this.color});
+  const _StripClock({super.key, required this.time, required this.color});
   final String time;
   final Color color;
 
