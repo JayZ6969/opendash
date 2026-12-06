@@ -18,7 +18,6 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
-import 'package:opendash/state/alert_state.dart';
 import 'package:opendash/services/recovery_service.dart';
 import 'package:opendash/services/wifican_codec.dart';
 import 'package:opendash/screens/settings/widgets.dart';
