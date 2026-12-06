@@ -79,6 +79,9 @@ final outsideAppsProvider = NotifierProvider<OutsideAppsNotifier, OutsideApps>(O
 /// while Apps is open (from Android's uninstall dialog).
 class OutsideAppsNotifier extends Notifier<OutsideApps> {
   List<InstalledApp>? _installed;
+
+  /// Every launchable app as Android last listed it.
+  List<InstalledApp> get installed => _installed ?? const [];
   Set<String>? _warnedIds;
   bool _reading = false;
 

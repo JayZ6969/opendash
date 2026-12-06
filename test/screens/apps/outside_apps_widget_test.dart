@@ -62,7 +62,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('opens on the warning, with the reason and Remove; never a tile in the grid', (tester) async {
+  testWidgets('opens on the warning, with the reason and Remove; marked wherever it shows', (tester) async {
     await openApps(tester);
     expect(container.read(appsSectionProvider), AppSection.warned);
     expect(tester.widget<Text>(k('flagged-count')).data, 'One app OpenDash warns about is on this scooter');
@@ -70,30 +70,28 @@ void main() {
     expect(find.text('Switches the scooter to service mode.'), findsOneWidget);
     expect(find.textContaining('S1 Mods'), findsNothing, reason: 'the flagged list names no mod to riders');
 
+    await tester.tap(k('apps-group-all'));
+    await settle(tester);
+    expect(k('apps-tile-warn-com.mod.hmi'), findsOneWidget);
+    await tester.tap(k('apps-group-notTrusted'));
+    await settle(tester);
+
     await tester.tap(k('flagged-remove-com.mod.hmi'));
     await tester.pump(const Duration(seconds: 2));
     await settle(tester);
     expect(platform.uninstallRequests, ['com.mod.hmi']);
     expect(k('flagged-app-com.mod.hmi'), findsNothing);
-    expect(find.text('Nothing here now.'), findsOneWidget);
-
-    for (final s in [AppSection.ride, AppSection.parked, AppSection.advanced]) {
-      container.read(appsSectionProvider.notifier).set(s);
-      await settle(tester);
-      expect(find.text('Mod Home'), findsNothing, reason: s.name);
-      expect(find.text('Notes'), findsNothing, reason: s.name);
-    }
+    expect(k('apps-group-notTrusted'), findsNothing, reason: 'nothing left to warn about');
+    expect(k('apps-tile-com.mod.hmi'), findsNothing);
   });
 
-  testWidgets('other apps sit under one row of their own, and open from there', (tester) async {
+  testWidgets('other apps are tiles like any other, and open from there', (tester) async {
     await openApps(tester);
-    expect(k('apps-section-other'), findsOneWidget);
-    await tester.tap(k('apps-section-other'));
+    await tester.tap(k('apps-group-all'));
     await settle(tester);
-    expect(find.textContaining('Not checked by OpenDash'), findsOneWidget);
-    expect(k('other-app-org.notes'), findsOneWidget);
-    expect(k('other-app-com.mod.hmi'), findsNothing);
-    await tester.tap(k('other-app-org.notes'));
+    expect(k('apps-tile-org.notes'), findsOneWidget);
+    expect(k('apps-tile-warn-org.notes'), findsNothing);
+    await tester.tap(k('apps-tile-org.notes'));
     await settle(tester);
     expect(container.read(mockAppProvider)?.package, 'org.notes');
   });

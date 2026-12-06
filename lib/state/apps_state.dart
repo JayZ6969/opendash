@@ -22,6 +22,7 @@ import 'presence_hold.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'safety_screen.dart';
+import 'dash_snapshot.dart';
 import 'screen_state.dart';
 import 'settings_state.dart';
 import 'toast_state.dart';
@@ -47,12 +48,22 @@ class AppLauncherOpen extends Notifier<bool> {
     closeAllOverlays(ref, self: appLauncherOpenProvider);
     ref.read(appsFocusProvider.notifier).set(focus);
     ref.read(appsSectionProvider.notifier).set(appCatalog.where((x) => x.id == focus).firstOrNull?.section ?? AppSection.ride);
+    if (!state) {
+      openedMicros = AnalyticsLogger.instance.monoMicros;
+      ref.read(dashSnapshotProvider.notifier).takeSoon();
+    }
     state = true;
   }
 
+  /// When the sheet over the dash was asked for: its first frame is timed
+  /// from here (`apps.sheet_open`).
+  int? openedMicros;
+
   void close() {
+    final was = state;
     state = false;
     ref.read(appsFocusProvider.notifier).set(null);
+    if (was) ref.read(dashSnapshotProvider.notifier).drop();
   }
 
   /// The swipe up from the dashboard's bottom edge. Refused as [open] is,

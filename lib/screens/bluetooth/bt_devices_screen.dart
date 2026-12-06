@@ -13,9 +13,10 @@ import '../../widgets/status_bar/status_icons.dart';
 import '../../theme/tokens.dart';
 import '../settings/widgets.dart';
 
-/// Stock's wording (HHMIC, the consent pop-up of "Sync Incoming Calls").
-const phoneCallsConsentText = 'This will route call audio to the scooter’s speaker. By continuing, you agree to use this '
-    'feature in compliance to your state laws, rules & regulations. Stay safe and avoid taking calls while riding.';
+/// Shown before calls are first allowed, as the stock dashboard asks before
+/// its "Sync Incoming Calls".
+const phoneCallsConsentText = 'Calls will play through the scooter’s speaker. Use this only where the law allows it, '
+    "and don't take calls on the move.";
 
 /// Bluetooth settings: power, the paired phones (connect, disconnect,
 /// forget) and "phone calls on the dashboard". Pairing starts on the phone;
@@ -105,7 +106,7 @@ class _Body extends ConsumerWidget {
                             ToggleRow(
                               key: const ValueKey('bt-calls'),
                               label: 'Phone calls on the dashboard',
-                              caption: 'Receive incoming calls on your scooter',
+                              caption: 'Answer phone calls from the dash',
                               value: bt.callsAllowed,
                               enabled: readOnly == null,
                               onChanged: n.setCallsAllowed,

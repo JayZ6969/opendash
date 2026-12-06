@@ -87,15 +87,15 @@ void main() {
         v.setBattery(70);
         v.setCharging(true);
         v.setBattery(79);
-        expect(toast(c), isNot('Charge limit reached (80%)'));
+        expect(toast(c), isNot('Stopped at your charge limit (80%)'));
         v.setBattery(80);
-        expect(toast(c), 'Charge limit reached (80%)');
+        expect(toast(c), 'Stopped at your charge limit (80%)');
         c.read(toastProvider.notifier).dismiss();
         v.setBattery(81);
         expect(toast(c), isNull, reason: 'only once per cycle');
         v.setBattery(70);
         v.setBattery(85);
-        expect(toast(c), 'Charge limit reached (80%)');
+        expect(toast(c), 'Stopped at your charge limit (80%)');
       });
     });
 

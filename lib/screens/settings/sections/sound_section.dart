@@ -107,7 +107,7 @@ class SoundSection extends ConsumerWidget {
         ),
         if (s.chimeVolume <= SoundSettingsNotifier.chimeFloor)
           Text(
-            'System sounds cannot be set below ${SoundSettingsNotifier.chimeFloor}%',
+            'System sounds stay at ${SoundSettingsNotifier.chimeFloor}% or above',
             key: const ValueKey('chime-floor-note'),
             style: DashText.caption(18),
           ),

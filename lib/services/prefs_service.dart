@@ -28,6 +28,9 @@ abstract final class PrefsKeys {
   /// is not shown again.
   static const islandOpened = 'island.opened';
 
+  /// The island guide's next step (0-5; 5: done or skipped).
+  static const islandGuide = 'island.guide';
+
   /// The island's Back was on once: Android drops an accessibility service
   /// when its app is force-stopped (the companion app does that), so it is
   /// asked about again at start while this holds.

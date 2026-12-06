@@ -5,8 +5,6 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/providers/mock_provider.dart';
-import 'package:opendash/services/build_info.dart';
-import 'package:opendash/screens/apps/app_launcher_screen.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/ota_state.dart';
@@ -67,7 +65,7 @@ void main() {
     expect(find.text('Navigation dismissed'), findsOneWidget);
   });
 
-  testWidgets('apps launcher shows catalog cards with status and coming-soon label', (tester) async {
+  testWidgets('the Apps sheet shows the catalogue cards in its Store, with status and what each is for', (tester) async {
     await pumpApp(tester);
     v().setSpeed(20);
     await tester.pump();
@@ -77,51 +75,27 @@ void main() {
     await tester.tap(k('status-apps'));
     await settle(tester);
     expect(container.read(appLauncherOpenProvider), isTrue);
-    // Opens on what may stay open on the move.
-    expect(container.read(appsSectionProvider), AppSection.ride);
-    // On Apps: the dashboard's shortcut key under it says Maps as well.
-    for (final name in ['Android Auto', 'CarPlay', 'Maps']) {
-      expect(find.descendant(of: find.byType(AppLauncherScreen), matching: find.text(name)), findsOneWidget);
+    expect(k('apps-sheet'), findsOneWidget);
+    // Installed or not, the stock dashboard is a way out, with a tile of its own.
+    expect(k('apps-tile-${CatalogApp.stockDashboardId}'), findsOneWidget);
+    await tester.tap(k('apps-group-store'));
+    await settle(tester);
+    for (final id in ['android-auto', 'carplay', 'maps', 'brave', 'browser', 'newpipe', 'weather', 'terminal']) {
+      expect(k('app-$id'), findsOneWidget, reason: id);
     }
-    expect(find.text('Browser'), findsNothing);
     expect(find.text('Coming soon'), findsNothing);
     expect(find.text('Screen Mirror'), findsNothing);
     // Every tile says what it is for, in words.
     expect(k('app-description-carplay'), findsOneWidget);
     expect(find.text('Needs an iPhone'), findsOneWidget);
-    final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
-    void onGlass(AppSection section) {
-      final tiles = [
-        for (final a in appCatalog.where((a) => a.section == section && a.shownWith(container.read(appManagerProvider)[a.id], build: BuildInfo.number ?? 0, beta: false)))
-          tester.getRect(k('app-${a.id}')),
-      ];
-      expect(tiles, isNotEmpty);
-      for (final t in tiles) {
-        expect(screen.contains(t.topLeft) && screen.contains(t.bottomRight - const Offset(0.5, 0.5)), isTrue, reason: '$section $t');
-      }
-    }
-
-    onGlass(AppSection.ride);
-    await tester.tap(k('apps-section-parked'));
-    await settle(tester);
-    onGlass(AppSection.parked);
-    expect(find.text('Browser'), findsNWidgets(2));
-    for (final name in ['Brave', 'DuckDuckGo', 'NewPipe', 'Weather', 'Send Files']) {
-      expect(find.text(name), findsOneWidget);
-    }
     expect(k('app-recommended-brave'), findsOneWidget, reason: 'the browser to pick');
-    expect(find.text('Not installed'), findsNWidgets(5));
-
-    await tester.tap(k('apps-section-advanced'));
-    await settle(tester);
-    onGlass(AppSection.advanced);
-    for (final name in ['File Manager', 'Terminal', 'Android Settings']) {
-      expect(find.text(name), findsOneWidget);
-    }
     // OTA Shield is not offered while it is not installed.
     expect(find.text('OTA Shield'), findsNothing);
-    // The stock dashboard is a way out, not an app: its own link.
-    expect(k('app-${CatalogApp.stockDashboardId}'), findsOneWidget);
+    final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+    for (final id in ['android-auto', 'carplay']) {
+      final t = tester.getRect(k('app-$id'));
+      expect(screen.contains(t.topLeft) && screen.contains(t.bottomRight - const Offset(0.5, 0.5)), isTrue, reason: '$id $t');
+    }
   });
 
   testWidgets('flipping the channel shows or hides a beta app on Apps', (tester) async {
@@ -139,7 +113,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(k('status-apps'));
     await settle(tester);
-    await tester.tap(k('apps-section-parked'));
+    await tester.tap(k('apps-group-store'));
     await settle(tester);
     expect(k('app-weather'), findsNothing);
     container.read(otaProvider.notifier).setBeta(true);

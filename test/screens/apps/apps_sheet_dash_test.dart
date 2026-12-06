@@ -1,11 +1,20 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/app_catalog.dart';
-import 'package:opendash/screens/apps/app_launcher_screen.dart' show megabytes;
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/screens/apps/app_card.dart' show megabytes;
+import 'package:opendash/screens/apps/apps_sheet.dart';
+import 'package:opendash/screens/settings/settings_look.dart';
+import 'package:opendash/widgets/overlays/alert_overlay.dart';
+import 'package:opendash/screens/safety/safety_overlay.dart';
+import 'package:opendash/state/dash_snapshot.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/recovery_service.dart';
@@ -66,8 +75,19 @@ void main() {
     await settle(tester);
   }
 
+  /// The Store group, where the catalogue's cards are.
+  Future<void> store(WidgetTester tester) async {
+    await tester.tap(k('apps-group-store'));
+    await settle(tester);
+  }
+
+  Future<void> card(WidgetTester tester, String id) async {
+    await tester.ensureVisible(k('app-$id'));
+    await settle(tester);
+  }
+
   Future<void> openStockDialog(WidgetTester tester) async {
-    await tester.tap(k('app-stock-dashboard'));
+    await tester.tap(k('apps-tile-stock-dashboard'));
     await settle(tester);
     expect(k('stock-dashboard-dialog'), findsOneWidget);
     // The dialog names both ways back before the rider leaves.
@@ -77,6 +97,7 @@ void main() {
 
   testWidgets('Apps says to use Wi-Fi, and warns when the scooter is not on it', (tester) async {
     await openApps(tester);
+    await store(tester);
     String hint() => tester.widget<Text>(k('apps-wifi-hint')).data!;
     container.read(vehicleProvider.notifier).setWifi(true);
     await settle(tester);
@@ -85,8 +106,7 @@ void main() {
     container.read(vehicleProvider.notifier).setWifi(false);
     await settle(tester);
     expect(hint(), startsWith('Not on Wi-Fi.'));
-    container.read(appsSectionProvider.notifier).set(AppSection.parked);
-    await settle(tester);
+    await card(tester, 'browser');
     await tester.tap(k('app-browser'));
     await settle(tester);
     expect(find.textContaining('downloaded from GitHub'), findsOneWidget);
@@ -96,6 +116,7 @@ void main() {
   testWidgets('the install dialog says what is fetched and what it is checked against', (tester) async {
     await openApps(tester);
     final auto = appCatalog.firstWhere((a) => a.id == 'android-auto');
+    await store(tester);
     await tester.tap(find.descendant(of: k('app-android-auto'), matching: find.text('Install')));
     await settle(tester);
     expect(find.textContaining('The newest ${auto.appName} release will be downloaded'), findsOneWidget);
@@ -107,7 +128,6 @@ void main() {
     await openApps(tester);
     expect(appCatalog.firstWhere((a) => a.id == 'stock-dashboard').package, stockDashboardPackage);
     expect(container.read(appManagerProvider)['stock-dashboard'], AppStatus.installed);
-    expect(find.text('Stock dashboard'), findsOneWidget);
     await openStockDialog(tester);
     expect(find.text('Open stock'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
@@ -143,6 +163,7 @@ void main() {
 
   testWidgets('tapping the tile of an app that is not installed offers to install it', (tester) async {
     await openApps(tester);
+    await store(tester);
     // Above the button: the tile itself, not its Install pill.
     await tester.tapAt(tester.getTopLeft(k('app-android-auto')) + const Offset(110, 60));
     await settle(tester);
@@ -152,6 +173,7 @@ void main() {
 
   testWidgets('a queued tile carries Cancel, and Cancel puts it back to Install', (tester) async {
     await openApps(tester);
+    await store(tester);
     final n = container.read(appManagerProvider.notifier);
     n.install(appCatalog.firstWhere((a) => a.id == 'browser'));
     n.install(appCatalog.firstWhere((a) => a.id == 'maps'));
@@ -176,9 +198,10 @@ void main() {
       ..notificationAccess = false;
     container.read(appManagerProvider.notifier).refresh();
     await settle(tester);
-    await tester.tapAt(tester.getTopLeft(k('app-carplay')) + const Offset(110, 60));
+    await tester.tap(k('apps-tile-carplay'));
     await settle(tester);
     expect(find.text('Before CarPlay opens'), findsOneWidget);
+    expect(container.read(appLauncherOpenProvider), isFalse, reason: 'the sheet closes first');
     expect(tester.widget<DashSwitch>(toggle('overlay')).value, isTrue);
     expect(tester.widget<DashSwitch>(toggle('music')).value, isTrue,
         reason: 'hollow circles did not say whether they were to be tapped');
@@ -201,7 +224,7 @@ void main() {
       ..notificationAccess = false;
     container.read(appManagerProvider.notifier).refresh();
     await settle(tester);
-    await tester.tapAt(tester.getTopLeft(k('app-carplay')) + const Offset(110, 60));
+    await tester.tap(k('apps-tile-carplay'));
     await settle(tester);
     await tester.tap(toggle('music'));
     await tester.tap(toggle('overlay'));
@@ -222,6 +245,7 @@ void main() {
       ..grantsRefused = true;
     await container.read(accessProvider.notifier).refresh();
     await settle(tester);
+    await store(tester);
     expect(find.text('One thing OpenDash needs from Android is off'), findsOneWidget);
     await tester.tap(k('apps-access-review'));
     await settle(tester);
@@ -241,13 +265,15 @@ void main() {
     await settle(tester);
     container.read(appLauncherOpenProvider.notifier).open(focus: 'browser');
     await settle(tester);
-    expect(container.read(appsSectionProvider), AppSection.parked);
-    expect(k('app-focus-browser'), findsOneWidget);
+    expect(k('app-focus-browser'), findsOneWidget, reason: 'the Store, on its card');
+    final screen = Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+    expect(screen.contains(tester.getCenter(k('app-focus-browser'))), isTrue, reason: 'scrolled to');
     container.read(appLauncherOpenProvider.notifier).close();
     await settle(tester);
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
-    expect(container.read(appsSectionProvider), AppSection.ride, reason: 'opened plainly: the ride first');
+    expect(k('app-focus-browser'), findsNothing);
+    expect(k('apps-tile-stock-dashboard'), findsOneWidget, reason: 'opened plainly: every app');
   });
 
   testWidgets('the install dialog says how big the download is, and the install asks GitHub no more', (tester) async {
@@ -259,8 +285,8 @@ void main() {
       const Release(version: '1.100.59', title: 'Release v1.100.59', prerelease: false, asset: 'Bravearm64Universal.apk', size: 213000000),
     ];
     platform.onReleases = () => asked++;
-    container.read(appsSectionProvider.notifier).set(AppSection.parked);
-    await settle(tester);
+    await store(tester);
+    await card(tester, 'brave');
     await tester.tap(k('app-brave'));
     await settle(tester);
     expect(find.textContaining('The download is 213 MB.'), findsOneWidget, reason: 'the Release, not the nightly above it');
@@ -287,42 +313,31 @@ void main() {
       addTearDown(PrefsService.resetForTest);
     }
 
-    final home = appCatalog.firstWhere((a) => a.id == 'weather').section!;
-    final away = AppSection.values.firstWhere((s) => s != home);
-
-    testWidgets('opening the section keeps the mark this visit and clears it next visit', (tester) async {
+    testWidgets('the Store keeps the mark this visit and clears it next visit', (tester) async {
       await weatherIsNew(tester);
       await openApps(tester);
-      container.read(appsSectionProvider.notifier).set(away);
-      await settle(tester);
-      expect(k('apps-section-badge-${home.name}'), findsOneWidget);
-
-      container.read(appsSectionProvider.notifier).set(home);
-      await settle(tester);
+      await store(tester);
+      await card(tester, 'weather');
       expect(k('app-new-weather'), findsOneWidget);
       expect(find.descendant(of: k('app-new-weather'), matching: find.text('New')), findsOneWidget);
       expect(PrefsService.getString(PrefsKeys.appsSeen, '').split(','), contains('weather'));
-      // Still there after the rail is used, and no badge on the section it is open on.
-      container.read(appsSectionProvider.notifier).set(away);
+      await tester.tap(k('apps-group-all'));
       await settle(tester);
-      container.read(appsSectionProvider.notifier).set(home);
-      await settle(tester);
+      await store(tester);
+      await card(tester, 'weather');
       expect(k('app-new-weather'), findsOneWidget);
-      expect(k('apps-section-badge-${home.name}'), findsNothing);
 
       container.read(appLauncherOpenProvider.notifier).close();
       await settle(tester);
       container.read(appLauncherOpenProvider.notifier).open();
-      container.read(appsSectionProvider.notifier).set(away);
       await settle(tester);
-      expect(k('apps-section-badge-${home.name}'), findsNothing);
-      container.read(appsSectionProvider.notifier).set(home);
-      await settle(tester);
+      await store(tester);
+      await card(tester, 'weather');
       expect(k('app-weather'), findsOneWidget);
       expect(k('app-new-weather'), findsNothing);
     });
 
-    testWidgets('no badge or mark while riding', (tester) async {
+    testWidgets('no sheet or mark while riding', (tester) async {
       await weatherIsNew(tester);
       await openApps(tester);
       container.read(appLauncherOpenProvider.notifier).close();
@@ -331,8 +346,80 @@ void main() {
       container.read(appLauncherOpenProvider.notifier).open();
       await settle(tester);
       expect(container.read(appLauncherOpenProvider), isFalse);
-      expect(k('apps-body'), findsNothing);
+      expect(k('apps-sheet'), findsNothing);
       expect(k('app-new-weather'), findsNothing);
     });
   });
+
+  testWidgets('the bottom swipe up opens the sheet, not the old Apps page', (tester) async {
+    await openApps(tester);
+    container.read(appLauncherOpenProvider.notifier).close();
+    await settle(tester);
+    container.read(appLauncherOpenProvider.notifier).openBySwipe();
+    await settle(tester);
+    expect(k('apps-sheet'), findsOneWidget);
+    expect(k('apps-body'), findsNothing);
+  });
+
+  testWidgets('Close returns to the dash and drops the snapshot', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-sheet-close'));
+    await settle(tester);
+    expect(container.read(appLauncherOpenProvider), isFalse);
+    expect(container.read(dashSnapshotProvider), isNull);
+    expect(k('apps-sheet'), findsNothing);
+  });
+
+  testWidgets('a tap beside the sheet closes it', (tester) async {
+    await openApps(tester);
+    await tester.tapAt(tester.getBottomLeft(k('apps-sheet')) + const Offset(-6, 6));
+    await settle(tester);
+    expect(container.read(appLauncherOpenProvider), isFalse);
+  });
+
+  testWidgets('riding closes the sheet', (tester) async {
+    await openApps(tester);
+    container.read(vehicleProvider.notifier)
+      ..setVehicleState(VehicleState.riding)
+      ..setSpeed(30);
+    await settle(tester);
+    expect(k('apps-sheet'), findsNothing);
+  });
+
+  testWidgets('safety overlays draw above the sheet', (tester) async {
+    await openApps(tester);
+    final stack = tester.widget<Stack>(find.ancestor(of: find.byType(SafetyOverlay), matching: find.byType(Stack)).first);
+    int at(bool Function(Widget w) test) => stack.children.indexWhere(test);
+    final sheet = at((w) => w is SettingsLookScope && w.child is DashAppsSheet);
+    expect(sheet, greaterThanOrEqualTo(0));
+    expect(at((w) => w is SafetyOverlay), greaterThan(sheet));
+    expect(at((w) => w is AlertOverlay), greaterThan(sheet));
+  });
+
+  testWidgets('opening over the dash logs its open time', (tester) async {
+    await openApps(tester);
+    container.read(appLauncherOpenProvider.notifier).close();
+    await settle(tester);
+    AnalyticsLogger.instance.resetForTest();
+    container.read(appLauncherOpenProvider.notifier).open();
+    await tester.pump();
+    final e = [for (final e in AnalyticsLogger.instance.recent('apps', 'sheet_open')) e['data']! as Map].single;
+    expect(e['surface'], 'dash');
+    expect(e['ms'], isA<int>());
+  });
+
+  testWidgets('closed: no timers, no tickers, no icon loads', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-sheet-close'));
+    await settle(tester);
+    final icons = platform.iconCalls.length;
+    final closes = [for (final e in AnalyticsLogger.instance.recent('apps', 'sheet_close')) e['data']! as Map];
+    expect(closes.last['surface'], 'dash');
+    await tester.pump(const Duration(seconds: 10));
+    expect(platform.iconCalls.length, icons);
+    expect(k('apps-sheet'), findsNothing);
+    expect(container.read(dashSnapshotProvider), isNull);
+  });
+
+  test('the old Apps page is gone', () => expect(File('lib/screens/apps/app_launcher_screen.dart').existsSync(), isFalse));
 }

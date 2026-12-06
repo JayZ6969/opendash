@@ -49,7 +49,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'memory' => ['diag-memory'],
       'low-battery-ack' => null,
       'apex' => theme == 'apex' ? null : ['apex-hero'],
-      'apps' => ['apps-body'],
+      'apps' => ['apps-sheet'],
       'passcode' => null,
       // 0.5.0-beta.2
       'low-battery-card' => null,
@@ -80,7 +80,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'trip-this-ride' || 'temps-follow' || 'charging-modes' || 'phone-update' => null,
       // The trip page is off the battery page: the readout is in the strip.
       'battery-aside' => theme == 'apex' ? ['apex-battery-aside'] : theme == 'classic' ? ['battery-aside'] : null,
-      'warned-apps' => ['apps-body'],
+      'warned-apps' => ['apps-sheet'],
       'lock-stable' => ['quick-shade'],
       'appearance' => ['appearance'],
       'storage' => ['diag-storage'],
