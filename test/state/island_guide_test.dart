@@ -1,9 +1,12 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/island_guide.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../conformance/support.dart';
 
 void main() {
   setUp(() async {
@@ -12,6 +15,28 @@ void main() {
     await PrefsService.init();
   });
   tearDown(PrefsService.resetForTest);
+
+  // GuideMarks.kt: 24 px Archivo at weight 600, two lines, in a card as
+  // wide as the island's row at its narrowest (IslandRow.MIN 460) less its
+  // 24 + 16 padding.
+  test('every step fits the helper card in two lines', () async {
+    await loadDashFonts();
+    for (final s in GuideStep.values) {
+      final p = TextPainter(
+        text: TextSpan(
+          text: s.text,
+          style: const TextStyle(fontFamily: 'Archivo', fontSize: 24, fontVariations: [FontVariation('wght', 600), FontVariation('wdth', 100)]),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: 460 - 24 - 16);
+      expect(p.computeLineMetrics().length, lessThanOrEqualTo(2), reason: s.name);
+    }
+  });
+
+  test('the last step points a broken handlebar switch to the backup controls', () {
+    expect(GuideStep.values.last.text, contains('Backup controls'));
+    expect(GuideStep.values.last.text, contains('Riding'));
+  });
 
   test('five steps, in order', () => expect(GuideStep.values.map((s) => s.name), ['tap', 'pullDown', 'pullUp', 'hold', 'nav']));
 
