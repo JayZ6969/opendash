@@ -198,6 +198,18 @@ void main() {
       expect(find.byKey(const ValueKey('tt-tamper')), findsNothing);
     });
 
+    testWidgets('the ABS lamp and a low tyre are drawn in the strip, not only listed', (tester) async {
+      await pumpApp(tester);
+      final n = v();
+      n.state = n.state.copyWith(absLamp: true, tyrePressureLow: () => true);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('tt-abs')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tt-tyrePressure')), findsOneWidget);
+      n.state = n.state.copyWith(tpmsOn: () => false);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('tt-tyrePressure')), findsNothing, reason: 'the rider turned the alert off');
+    });
+
     testWidgets('strip is absent on charging and lock screens', (tester) async {
       await pumpApp(tester);
       v().setCharging(true);

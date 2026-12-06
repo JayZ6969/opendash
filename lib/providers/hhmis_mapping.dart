@@ -272,6 +272,14 @@ VehicleData _applyOne(
     case 'BOOL_ABS_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(absLamp: b);
+    // HVSM's estimate (0 low, 1 not low); the profile replays the last one
+    // as INT_TPMS_TOGGLE_VALUE. Anything else is no estimate.
+    case 'INT_TYRE_PRESSURE_STATUS' || 'INT_TPMS_TOGGLE_VALUE':
+      final i = _int(raw);
+      return i == 0 || i == 1 ? v.copyWith(tyrePressureLow: () => i == 0) : v;
+    case 'INT_TPMS_TOGGLE_STATE':
+      final i = _int(raw);
+      return i == null ? v : v.copyWith(tpmsOn: () => i != 0);
     case 'BOOL_VEHICLE_ADAPTIVE_POWER_BOOST_STATUS':
       final b = _bool(raw);
       return b == null ? v : v.copyWith(apbActive: b);
@@ -312,6 +320,8 @@ VehicleData _applyOne(
       return _mirror(v, raw, 'predictedRange');
     case 'BOOL_TAKE_ME_HOME_PERSIST_TOGGLE_STAT':
       return _mirror(v, raw, 'takeMeHome');
+    case 'BOOL_SMART_PARK_PERSIST_TOGGLE_STATE':
+      return _mirror(v, raw, 'smartPark');
     // ClientCmd 51 (auto indicator turn-off) is RidingFeature.autoTurnOff.
     case 'BOOL_AUTO_INDICATOR_PERSIST_TURNOFF_TOGGLE_STAT':
       return _mirror(v, raw, 'autoTurnOff');
@@ -363,6 +373,8 @@ VehicleData _applyOne(
       return _availableInt(v, raw, 'hillHold');
     case 'INT_TAKE_ME_HOME_FEATURE_AVAILABLE':
       return _availableInt(v, raw, 'takeMeHome');
+    case 'INT_SMART_PARK_FEATURE_AVAILABLE':
+      return _availableInt(v, raw, 'smartPark');
     // Stock `TechPackInfoManager.setTechPackRegenFeature`: anything but 1
     // holds regen at Default.
     case 'INT_TECH_PACH_REGEN':
@@ -890,6 +902,7 @@ const ignoredHhmisKeys = {
   'BOOL_MOTOR_CUTOFF_TOGGLE_STAT',
   'BOOL_VACATION_MODE_TOGGLE_STAT',
   'BOOL_TAKE_ME_HOME_TOGGLE_STAT',
+  'BOOL_SMART_PARK_TOGGLE_STATE',
   'BOOL_SIDE_STAND_TOGGLE_STAT',
   // Persisted REGEN_TOGGLE (0 here). Stock `SettingsInfoManager.
   // updateRegenToggle` writes RegenEnable = true on both branches, so the

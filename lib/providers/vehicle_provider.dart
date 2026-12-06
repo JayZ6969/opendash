@@ -12,6 +12,7 @@ import '../models/version_text.dart';
 import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
+import '../state/hill_hold_calibration.dart';
 import '../state/passcode_state.dart';
 import '../state/presence_hold.dart';
 import '../state/prompt_surface.dart';
@@ -71,6 +72,7 @@ abstract final class HhmisCmd {
   static const unlockSeat = 'VOID_UNLOCK_SEAT';
   static const stopCharge = 'VOID_STOP_CHARGE';
   static const hillHoldCalibration = 'HILL_HOLD_CALIBRATION_REQ';
+
   static const driverAccessRevoked = 'DRIVER_ACCESS_REVOKED_ENABLE';
   static const driverAccessRestored = 'DRIVER_ACCESS_REVOKED_DISABLE';
 
@@ -143,6 +145,7 @@ abstract final class HhmisCmd {
   /// INT_MODE_UPDATE: stock `Constants.Moods` (0 Eclipse, 1 Vintage,
   /// 2 Bolt). HHMIS persists it and switches the engine sound and chime set.
   static const modeUpdate = 'INT_MODE_UPDATE';
+  static const engineSound = 'BOOL_ENGINE_SOUND';
 
   /// INT_THEME_UPDATE: Light 0, Dark 1, Auto 2 (`SettingsInfoManager.
   /// updateTheme`). HHMIS only saves it in the rider's profile and replays
@@ -1112,6 +1115,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     'BOOL_TAKE_ME_HOME_TOGGLE_STAT': RidingFeature.takeMeHome,
     'BOOL_SIDE_STAND_TOGGLE_STAT': RidingFeature.sideStandCutOff,
     'BOOL_VACATION_MODE_TOGGLE_STAT': RidingFeature.vacationMode,
+    'BOOL_SMART_PARK_TOGGLE_STATE': RidingFeature.smartPark,
   };
 
   @override
@@ -1830,6 +1834,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _lastAbsLamp = absLamp;
       logEvent('hhmis', 'abs_lamp', {'on': absLamp});
     }
+    _techPackRegen();
+    // 7.1.30 `onVehicleFeatureAvailable(13, …)`: anything but available
+    // switches smart park off (`toggleScooterFeatureSettings(17, 0)`).
+    final smartPark = delta['INT_SMART_PARK_FEATURE_AVAILABLE'];
+    final smartParkCmd = profile.smartParkCommand;
+    if (smartPark is int && smartPark != 1 && smartParkCmd != null && capabilities.sends(smartParkCmd)) {
+      logEvent('hhmis', 'smart_park_off', {'available': smartPark});
+      _int(smartParkCmd, 0);
+    }
+    final tyre = delta['INT_TYRE_PRESSURE_STATUS'];
+    if (tyre == 0 || tyre == 1) _tyreStatus(tyre as int);
+    _tyreNotices();
     final companion = delta['INT_RIDING_SETTING_CAPP_TOGGLE_REQUEST'];
     if (companion is int) {
       final handler = companionRequestHandler;
@@ -2023,6 +2039,77 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   int? _lastCruiseStatus;
   bool? _lastAbsLamp;
+
+  bool _techPackRegenReset = false;
+
+  /// 4.6.14 and 7.1.30 (`TechPackInfoManager.setTechPackRegenFeature` /
+  /// `setUnlockRegen`): when the scooter withdraws the regen levels
+  /// (INT_TECH_PACH_REGEN not 1) with one set, back to Default, once per
+  /// lapse and unlock. Stock also does it at each unlock before the signal
+  /// has come; here only once the scooter has said, and only proven
+  /// stopped.
+  void _techPackRegen() {
+    final v = state;
+    if (v.featureAvailable['regen'] != false || v.locked) {
+      _techPackRegenReset = false;
+      return;
+    }
+    if (!profile.obeysTechPackRegen || _techPackRegenReset || v.regenMode == RegenMode.standard || !v.provenStopped) return;
+    _techPackRegenReset = true;
+    logEvent('tech_pack', 'regen_reset', {'from': v.regenMode.name});
+    _int(HhmisCmd.regenSettingsUpdate, RegenMode.standard.index);
+  }
+
+  int? _lastTyreStatus;
+  bool _tyreToldThisRide = false;
+  bool _tyreParkNotice = false;
+
+  /// Stock hands each estimate back to the vehicle service for the profile
+  /// (`updateTyrePressureStatus` -> TPMS_VALUE), which replays it at the
+  /// next start.
+  void _tyreStatus(int status) {
+    if (status == _lastTyreStatus) return;
+    _lastTyreStatus = status;
+    logEvent('hhmis', 'tyre_pressure', {'low': status == 0});
+    final cmd = profile.tpmsValueCommand;
+    if (cmd != null && capabilities.sends(cmd)) _int(cmd, status);
+  }
+
+  /// Stock: with the alert on, a 5 s notice once a ride is under way with
+  /// the estimate low, and a longer one at the next PARK.
+  void _tyreNotices() {
+    final v = state;
+    if (v.tpmsOn == false) return;
+    if (v.tyrePressureLow == true && v.vehicleState.motorOn && v.speed > 1 && !_tyreToldThisRide) {
+      _tyreToldThisRide = true;
+      _tyreParkNotice = true;
+      toast('Tyre pressure looks low. Check it when you stop', ToastType.warning);
+    } else if (v.vehicleState == VehicleState.parked && _tyreParkNotice) {
+      _tyreParkNotice = false;
+      _tyreToldThisRide = false;
+      toast('The scooter thinks a tyre is low on air. Check both tyres before the next ride', ToastType.warning);
+    }
+  }
+
+  /// `handleTPMSVisibility`: with the feature off in the config, stock
+  /// sends TPMS_TOGGLE 0 whatever the scooter is doing.
+  @override
+  void tpmsOffByConfig() {
+    final cmd = profile.tpmsToggleCommand;
+    if (cmd == null || !capabilities.sends(cmd) || state.tpmsOn == false) return;
+    logEvent('tech_pack', 'tpms_off_by_config', const {});
+    _int(cmd, 0);
+    state = state.copyWith(tpmsOn: () => false);
+  }
+
+  @override
+  void setTyrePressureAlerts(bool on) {
+    if (!capabilities.tpms) return;
+    if (refuseUnlessStopped(ref, state, 'tpms', 'Stop to change riding settings')) return;
+    logSettingsChange('riding.tyrePressureAlerts', state.tpmsOn, on);
+    _int(profile.tpmsToggleCommand!, on ? 1 : 0);
+    state = state.copyWith(tpmsOn: () => on);
+  }
 
   /// HHMIS sends 2 (mode unsuitable) or 3 (speed out of range) as the VCU
   /// refuses cruise, and beeps; the reason was only shown from CAN before.
@@ -2982,6 +3069,44 @@ class AidlVehicleNotifier extends VehicleNotifier {
   static const profileCustomRideMode = 'INT_CUSTOM_RIDE_MODE';
   static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
   static const profileAutoIndicator = 'INT_AUTO_INDICATOR';
+
+  /// Where the stock dashboard keeps the custom mode's name; the vehicle
+  /// service holds it only in memory (`VehicleManager.sendCustomRideName`)
+  /// and reads it back from the profile.
+  static const profileCustomRideName = 'STR_CUSTOM_RIDE_MODE_NAME';
+
+  @override
+  bool get renamesCustomRide {
+    final cmd = profile.customRideNameCommand;
+    return cmd != null && capabilities.sends(cmd);
+  }
+
+  /// Stock sends the name to the vehicle service and the profile once the
+  /// editor's save is answered (`setCustomRideModeNotification`); here a
+  /// rename goes on its own, with no write to the motor controller.
+  @override
+  Future<bool> renameCustomRide(String name) async {
+    final clean = name.trim().toUpperCase();
+    if (CustomRideMode.nameProblem(clean) != null || !renamesCustomRide || state.locked || lockHeld) return false;
+    if (refuseUnlessStopped(ref, state, 'custom_ride', 'Stop to change your ride mode')) return false;
+    final r = await _send('sendStringCmd', {'cmd': profile.customRideNameCommand, 'value': clean});
+    if (!r.ok) {
+      _toastFailure(r);
+      return false;
+    }
+    var saved = false;
+    try {
+      saved = await ref.read(btBridgeProvider).invoke('profileUpdateString', {'cmd': profileCustomRideName, 'value': clean}) == true;
+    } catch (e) {
+      logEvent('custom_ride', 'profile_error', {'cmd': profileCustomRideName, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()});
+    }
+    // The rider's own text stays out of the log.
+    logEvent('custom_ride', 'rename', {'length': clean.length, 'saved': saved});
+    if (!ref.mounted) return true;
+    state = state.copyWith(customRide: state.customRide.copyWith(name: clean));
+    if (!saved) toast('Renamed for now. The scooter did not keep it: the old name comes back at the next start', ToastType.warning);
+    return true;
+  }
 
   /// How long a save waits for `BOOL_CUSTOM_RIDE_MODE_RESPONSE`. The stock
   /// 5.0.2 dashboard waits for ever and 7.1.30 gives it 3 s. 2026-11-28,
@@ -4512,28 +4637,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
   @override
   void acceptHillHoldTerms() => _void(HhmisCmd.hillHoldConditionAccepted);
 
-  /// When the rider last asked for a calibration: its answer
-  /// (`BOOL_USER_CALIBRATION_STATUS`, which stock only logs) is told only
-  /// within [calibrationAnswerWindow] of that.
-  int? _calibrationAskedMicros;
-  static const calibrationAnswerWindow = Duration(seconds: 30);
-
   @override
-  void calibrateHillHold() {
+  bool calibrateHillHold() {
     final sends = capabilities.sends(HhmisCmd.hillHoldCalibration);
     logEvent('hhmis', 'hill_hold_calibration', {'asked': true, 'sent': sends});
-    if (!sends) return;
-    _calibrationAskedMicros = AnalyticsLogger.instance.monoMicros;
+    if (!sends) return false;
     _void(HhmisCmd.hillHoldCalibration);
+    return true;
   }
 
   void _calibrationAnswer(bool ok) {
-    final asked = _calibrationAskedMicros;
-    final mine = asked != null &&
-        AnalyticsLogger.instance.monoMicros - asked <= calibrationAnswerWindow.inMicroseconds;
+    final mine = ref.read(calibrationProvider.notifier).answered(ok);
     logEvent('hhmis', 'hill_hold_calibration', {'ok': ok, 'asked_by_rider': mine});
     if (!mine) return;
-    _calibrationAskedMicros = null;
     toast(
       ok ? 'Hill hold calibrated' : 'Calibration failed. Park on level ground and try again',
       ok ? ToastType.success : ToastType.warning,
@@ -4805,6 +4921,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
 
   @override
+  void setEngineSound(bool on) {
+    if (capabilities.sends(HhmisCmd.engineSound)) _bool(HhmisCmd.engineSound, on);
+  }
+
+  @override
   void acknowledgeHealthPopup() {
     _send('acknowledgePopup', null).then((r) => logEvent('hhmis', 'popup_ack', {'ok': r.ok}));
   }
@@ -4850,7 +4971,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         }
       }
     }
-    final cmd = HhmisCmd.features[feature];
+    final cmd = HhmisCmd.features[feature] ?? (feature == RidingFeature.smartPark ? profile.smartParkCommand : null);
     if (cmd == null) return;
     // Never switch on something the scooter says it lacks,
     // or that its software has no command for.

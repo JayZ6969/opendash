@@ -135,6 +135,14 @@ object HpmsCalls {
     const val SERVICE = "IProfileManagerService"
     const val CMD = "ProfileManagerCmd"
     const val UPDATE_INT = "updateInt"
+    const val UPDATE_STRING = "updateString"
+
+    /// The one text value OpenDash writes: the custom mode's name, as the
+    /// stock dashboard leaves it (capitals, 1-8 characters, a letter in it;
+    /// OpenDash's keys give letters, digits and spaces). MoveOS 5 only, so
+    /// it goes only with numbers read from the scooter.
+    const val CUSTOM_RIDE_NAME = "STR_CUSTOM_RIDE_MODE_NAME"
+    private val CUSTOM_RIDE_NAME_FORM = Regex("^(?=.*[A-Z])[A-Z0-9 ]{1,8}$")
     const val RESPONSE = "IGenericNetworkCallResponse"
     const val PAYMENT_STATUS = "getHyperChargePaymentStatus"
     const val DUE_STATUS = "sendHyperChargerDueStatus"
@@ -154,15 +162,19 @@ object HpmsCalls {
 
     const val GET_PROFILE_DATA = "getProfileData"
 
-    /// One field after another from a `getProfileData` reply.
+    /// One field after another, as HPMS writes them: a `getProfileData`
+    /// reply, or a pushed `TimeFenceData` / `GeoFenceData` (the only users of
+    /// [double]).
     interface Fields {
         fun string(): String?
         fun int(): Int
+        fun double(): Double = throw UnsupportedOperationException("no doubles here")
     }
 
     class Parcelled(private val p: android.os.Parcel) : Fields {
         override fun string(): String? = p.readString()
         override fun int(): Int = p.readInt()
+        override fun double(): Double = p.readDouble()
     }
 
     /// The rider who unlocked: [key] a digest of HPMS's id for them, never
@@ -243,6 +255,40 @@ object HpmsCalls {
     const val ALERT = "ClientAlertType"
     val ALERTS = setOf("TIME_FENCE_ALERT", "GEO_FENCE_ALERT")
 
+    /// The pushes stock `ProfileManagerServiceSingle` subscribes to
+    /// (`subscribeProfileMangerCallbacks`, keyed by package, so the stock
+    /// dashboard's own subscription stays). Only the two fence pushes are
+    /// read, and of them only whether a fence is on; every other push is
+    /// answered unread. Numbers only from the service on the scooter.
+    const val SUBSCRIBE = "subscribeProfileMangerCallbacks"
+    const val CALLBACKS = "IProfileManagerCallbacks"
+    const val TIME_FENCE_DATA = "sendTimeFenceData"
+    const val GEO_FENCE_DATA = "sendGeoFenceData"
+
+    /// 5.0.x's dashboard hands HPMS every feature it read from
+    /// `tech_pack_config.json` with whether it is on
+    /// (`ProfileManagerServiceSingle.sendTechPackDetails`), and HPMS resets
+    /// the stored settings of the ones that are off. Names go as
+    /// `TechPackFeatures` names; only with numbers read from the scooter.
+    const val SEND_TECH_PACK = "sendTechPackFeatures"
+    const val TECH_PACK_FEATURES = "TechPackFeatures"
+
+    /// [SEND_TECH_PACK]'s code and the list as it may go: cut at the first
+    /// name this HPMS does not know, as 5.0.x stops reading the file there
+    /// (an unknown name would throw inside HPMS).
+    fun techPackFeatures(calls: StockCalls, features: List<Pair<String, Boolean>>): Pair<Int, List<Pair<String, Boolean>>> {
+        val code = calls.need(SERVICE, SEND_TECH_PACK)
+        val known = features.takeWhile { calls.code(TECH_PACK_FEATURES, it.first) != null }
+        return code to known
+    }
+
+    /// [SUBSCRIBE]'s code and the two push codes (time, geo).
+    fun fenceSubscription(calls: StockCalls): Triple<Int, Int, Int> = Triple(
+        calls.need(SERVICE, SUBSCRIBE),
+        calls.need(CALLBACKS, TIME_FENCE_DATA),
+        calls.need(CALLBACKS, GEO_FENCE_DATA),
+    )
+
     fun resolve(read: Map<String, Map<String, Int>>?) = StockCalls.of(BUILTIN, read)
 
     /// The transaction code of a fence call and, for an alert, the ordinal
@@ -270,6 +316,15 @@ object HpmsCalls {
         return calls.need(SERVICE, UPDATE_INT) to calls.need(CMD, cmd)
     }
 
+    /// `updateString`'s transaction code and the ordinal of [cmd]. Throws for
+    /// anything but [CUSTOM_RIDE_NAME] with a name in stock's form, and for
+    /// a name this scooter's service does not have.
+    fun updateString(calls: StockCalls, cmd: String, value: String): Pair<Int, Int> {
+        require(cmd == CUSTOM_RIDE_NAME) { "$cmd is not allowed" }
+        require(CUSTOM_RIDE_NAME_FORM.matches(value)) { "not a name stock would take" }
+        return calls.need(SERVICE, UPDATE_STRING) to calls.need(CMD, cmd)
+    }
+
     fun paymentStatus(calls: StockCalls): Int = calls.need(SERVICE, PAYMENT_STATUS)
 
     /// The answer's codes: onSuccess, onFailure.
@@ -278,6 +333,28 @@ object HpmsCalls {
     fun dueStatus(calls: StockCalls, status: Int): Int {
         require(status in DUE_STATUSES) { "due status $status is not allowed" }
         return calls.need(SERVICE, DUE_STATUS)
+    }
+
+    /// Whether a pushed time fence is on: null for a push stock ignores
+    /// (no data, or an empty window), so the last one stands. The window
+    /// itself is read past, never kept.
+    fun timeFenceOn(present: Boolean, f: Fields): Boolean? {
+        if (!present) return null
+        val start = f.string()
+        val end = f.string()
+        val days = f.string()
+        val on = f.int() != 0
+        return if (start.isNullOrEmpty() || end.isNullOrEmpty() || days.isNullOrEmpty()) null else on
+    }
+
+    /// The same for a geo fence: a zero position or radius is ignored.
+    fun geoFenceOn(present: Boolean, f: Fields): Boolean? {
+        if (!present) return null
+        val lat = f.double()
+        val lng = f.double()
+        val radius = f.int()
+        val on = f.int() != 0
+        return if (lat == 0.0 || lng == 0.0 || radius == 0) null else on
     }
 
     /// [SEND_ALERT]'s transaction code and the ordinal of [LIMIT_ALERT];

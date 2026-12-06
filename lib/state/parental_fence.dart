@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,11 +15,10 @@ import 'toast_state.dart';
 /// (`isInsideTimeFence` / `isInsideGeoFence`, true when no fence is on).
 /// Leaving park outside one tells the rider and the owner's app
 /// (`sendClientAlertToCCM`); coming to a stop outside one after moving
-/// tells the rider again.
-///
-/// Not here: stock's 5 s re-check while riding inside a fence, which it
-/// runs only when HPMS's pushed `TimeFenceData` / `GeoFenceData` say the
-/// feature is on; OpenDash does not subscribe to those callbacks.
+/// tells the rider again. While riding inside a fence that HPMS's pushed
+/// `TimeFenceData` / `GeoFenceData` say is on, stock asks again every 5 s
+/// and, once outside, tells the owner's app (no popup) and stops asking;
+/// so does this. Of the pushes only whether each fence is on is kept.
 final parentalFenceProvider = NotifierProvider<ParentalFenceNotifier, void>(ParentalFenceNotifier.new);
 
 class ParentalFenceNotifier extends Notifier<void> {
@@ -26,15 +27,32 @@ class ParentalFenceNotifier extends Notifier<void> {
   static const geoBreached = "You can't ride in this area";
   static const bothBreached = 'Outside the allowed area and time';
 
+  /// Stock's `CountDownTimer(…, 5000)` tick.
+  static const recheckEvery = Duration(seconds: 5);
+
   bool _moved = false;
+  final _on = <String, bool>{};
+  final _timers = <String, Timer>{};
+  StreamSubscription<dynamic>? _pushes;
+
+  bool get _riding {
+    final v = ref.read(vehicleProvider);
+    return v.vehicleState.motorOn && !v.locked;
+  }
 
   @override
   void build() {
+    ref.onDispose(() {
+      _pushes?.cancel();
+      _stopAll();
+    });
+    _subscribe();
     ref.listen(vehicleProvider.select((v) => v.vehicleState.motorOn && !v.locked), (was, on) {
       if (on && was == false) {
         _check(alert: true);
       } else if (!on) {
         _moved = false;
+        _stopAll();
       }
     });
     ref.listen(vehicleProvider.select((v) => v.speed > 0), (_, moving) {
@@ -46,11 +64,62 @@ class ParentalFenceNotifier extends Notifier<void> {
     });
   }
 
+  void _subscribe() {
+    if (ref.read(scooterCapabilitiesProvider).software == null) return;
+    final bridge = ref.read(btBridgeProvider);
+    _pushes = bridge.events().listen((e) {
+      final fence = e is Map ? e['fence'] : null;
+      if (fence is Map) _pushed('${fence['kind']}', fence['on'] == true, fence['fresh'] == true);
+    }, onError: (Object _) {});
+    bridge.invoke('hpmsSubscribeFences').catchError((Object e) {
+      logEvent('safety', 'fence_hpms_error', {'method': 'subscribe', 'error': e is PlatformException ? e.code : e.runtimeType.toString()});
+      return null;
+    });
+  }
+
+  void _pushed(String kind, bool on, bool fresh) {
+    if (kind != 'time' && kind != 'geo') return;
+    if (_on[kind] != on) logEvent('safety', 'fence_state', {'kind': kind, 'on': on});
+    _on[kind] = on;
+    if (!on) {
+      _stop(kind);
+    } else if (fresh && _riding) {
+      _start(kind);
+    }
+  }
+
+  void _start(String kind) {
+    _timers.remove(kind)?.cancel();
+    _timers[kind] = Timer.periodic(recheckEvery, (_) => _recheck(kind));
+  }
+
+  void _stop(String kind) => _timers.remove(kind)?.cancel();
+
+  void _stopAll() {
+    for (final t in _timers.values) {
+      t.cancel();
+    }
+    _timers.clear();
+  }
+
+  Future<void> _recheck(String kind) async {
+    if (!_riding || _on[kind] != true) return _stop(kind);
+    final inside = await _hpms(kind == 'time' ? 'isInsideTimeFence' : 'isInsideGeoFence');
+    if (inside != false || !_riding || !_timers.containsKey(kind)) return;
+    _stop(kind);
+    logEvent('safety', 'fence_breached', {'time': kind == 'time', 'geo': kind == 'geo', 'at': 'riding'});
+    await _hpms('sendClientAlertToCCM', alert: kind == 'time' ? 'TIME_FENCE_ALERT' : 'GEO_FENCE_ALERT');
+  }
+
   Future<void> _check({required bool alert}) async {
     if (ref.read(scooterCapabilitiesProvider).software == null) return;
     final time = await _hpms('isInsideTimeFence');
     final geo = await _hpms('isInsideGeoFence');
     final outTime = time == false, outGeo = geo == false;
+    if (alert && _riding) {
+      if (time == true && _on['time'] == true) _start('time');
+      if (geo == true && _on['geo'] == true) _start('geo');
+    }
     if (!outTime && !outGeo) return;
     logEvent('safety', 'fence_breached', {'time': outTime, 'geo': outGeo, 'at': alert ? 'start' : 'stop'});
     ref.read(toastProvider.notifier).show(

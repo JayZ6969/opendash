@@ -5,7 +5,7 @@ import 'package:opendash/widgets/gauges/speed_dial.dart';
 void main() {
   Future<void> pump(WidgetTester tester, {required bool stale}) => tester.pumpWidget(
         MaterialApp(
-          home: Center(child: SpeedDial(speed: 42, accent: Colors.green, stale: stale)),
+          home: Center(child: SpeedDial(speed: 42, accent: Colors.green, scaleMax: 120, stale: stale)),
         ),
       );
 
@@ -21,7 +21,7 @@ void main() {
 
   testWidgets('reverse keeps its letter while it moves, with the speed small underneath', (tester) async {
     await tester.pumpWidget(const MaterialApp(
-      home: Center(child: SpeedDial(speed: 3, accent: Colors.green, mark: DialMark.reverse)),
+      home: Center(child: SpeedDial(speed: 3, accent: Colors.green, scaleMax: 120, mark: DialMark.reverse)),
     ));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('R'), findsOneWidget);
@@ -30,7 +30,7 @@ void main() {
 
   testWidgets('a stale reading shows the dash over any letter', (tester) async {
     await tester.pumpWidget(const MaterialApp(
-      home: Center(child: SpeedDial(speed: 0, accent: Colors.green, stale: true, mark: DialMark.park)),
+      home: Center(child: SpeedDial(speed: 0, accent: Colors.green, scaleMax: 120, stale: true, mark: DialMark.park)),
     ));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('—'), findsOneWidget);

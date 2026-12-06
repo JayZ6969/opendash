@@ -112,6 +112,7 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
         } catch (_: IllegalArgumentException) {
         }
         hsss.stop()
+        profile.dispose()
         worker.shutdown()
         events = null
     }
@@ -155,6 +156,21 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             }
             "profileUpdateInt" -> profile.updateInt(call.argument<String>("cmd")!!, call.argument<Int>("value")!!) { error ->
                 if (error == null) result.success(true) else result.error("hpms_error", error, null)
+            }
+            "profileUpdateString" -> profile.updateString(call.argument<String>("cmd")!!, call.argument<String>("value")!!) { error ->
+                if (error == null) result.success(true) else result.error("hpms_error", error, null)
+            }
+            "hpmsTechPack" -> {
+                val raw = call.argument<List<List<Any?>>>("features").orEmpty()
+                profile.sendTechPack(raw.map { it[0] as String to (it[1] as Boolean) }) { count, error ->
+                    if (error == null) result.success(count) else result.error("hpms_error", error, null)
+                }
+            }
+            "hpmsSubscribeFences" -> {
+                profile.subscribeFences { kind, on, fresh ->
+                    events?.success(mapOf("fence" to mapOf("kind" to kind, "on" to on, "fresh" to fresh)))
+                }
+                result.success(true)
             }
             "hpmsFence" -> profile.fence(call.argument<String>("method")!!, call.argument<String>("alert"), call.argument<Int>("state") ?: 0) { value, error ->
                 if (error == null) result.success(value) else result.error("hpms_error", error, null)

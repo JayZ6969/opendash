@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/screens/settings/sections/sound_section.dart';
+import 'package:opendash/screens/settings/widgets.dart';
+import 'package:opendash/state/sound_settings.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, {required bool live}) async {
@@ -39,5 +41,18 @@ void main() {
     expect(find.text('System Sound'), findsNothing);
     expect(find.byKey(const ValueKey('param-bolt-0')), findsNothing);
     expect(find.byKey(const ValueKey('sound-reset')), findsNothing);
+    expect(find.byKey(const ValueKey('engine-sound-switch')), findsOneWidget);
+  });
+
+  testWidgets('the engine-sound switch reads off at motor volume 0 and the motor slider shows 0', (tester) async {
+    await pump(tester, live: true);
+    expect(find.text('Motor Volume'), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SoundSection)));
+    container.read(soundSettingsProvider.notifier).setEngineSound(false);
+    await tester.pump();
+    final sw = tester.widget<ToggleRow>(find.byKey(const ValueKey('engine-sound-switch')));
+    expect(sw.value, isFalse);
+    final slider = tester.widget<SliderRow>(find.widgetWithText(SliderRow, 'Motor Volume'));
+    expect(slider.value, 0);
   });
 }

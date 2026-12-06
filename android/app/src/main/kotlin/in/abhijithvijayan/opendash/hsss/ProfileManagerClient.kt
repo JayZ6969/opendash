@@ -37,6 +37,7 @@ class ProfileManagerClient(private val context: Context) {
         val COMPONENT = ComponentName(HpmsCalls.PACKAGE, "${HpmsCalls.PACKAGE}.services.ProfileManagerService")
         private const val DESCRIPTOR = "com.olaelectric.pmservice.IProfileManagerService"
         private const val RESPONSE_DESCRIPTOR = "com.olaelectric.pmservice.IGenericNetworkCallResponse"
+        private const val CALLBACKS_DESCRIPTOR = "com.olaelectric.pmservice.IProfileManagerCallbacks"
         private const val TIMEOUT_MS = 5000L
 
         /// HPMS answers the payment question after a call to Ola's servers.
@@ -61,6 +62,20 @@ class ProfileManagerClient(private val context: Context) {
                 writeInt(1)
                 writeInt(ordinal)
                 writeInt(value)
+            }
+            finish(null)
+        }
+    }
+
+    /// Main thread: the custom mode's name ([HpmsCalls.updateString] says
+    /// which value and what form). [done] gets null on success.
+    fun updateString(cmd: String, value: String, done: (String?) -> Unit) {
+        call(TIMEOUT_MS, done) { service, finish ->
+            val (code, ordinal) = HpmsCalls.updateString(calls(), cmd, value)
+            transact(service, code) {
+                writeInt(1)
+                writeInt(ordinal)
+                writeString(value)
             }
             finish(null)
         }
@@ -208,6 +223,112 @@ class ProfileManagerClient(private val context: Context) {
                 data.recycle()
             }
             finish(null)
+        }
+    }
+
+    /// Main thread: [HpmsCalls.SEND_TECH_PACK], as `writeTypedList` of
+    /// `TechPackFeatureStatus` (name, enabled byte). [done] gets how many
+    /// went, or null and what went wrong.
+    fun sendTechPack(features: List<Pair<String, Boolean>>, done: (Int?, String?) -> Unit) {
+        var sent: Int? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) sent else null, error) }) { service, finish ->
+            val (code, list) = HpmsCalls.techPackFeatures(calls(), features)
+            transact(service, code) {
+                writeInt(list.size)
+                for ((name, on) in list) {
+                    writeInt(1)
+                    writeString(name)
+                    writeByte(if (on) 1 else 0)
+                }
+            }
+            sent = list.size
+            finish(null)
+        }
+    }
+
+    private var fenceConnection: ServiceConnection? = null
+
+    /// Main thread. Subscribes to HPMS's fence pushes, as the stock
+    /// dashboard does, and stays bound so a restarted HPMS is subscribed
+    /// again. [onFence] gets the fence ("time" / "geo"), whether it is on,
+    /// and HPMS's own "fresh" flag, on the main thread. Once per process.
+    fun subscribeFences(onFence: (String, Boolean, Boolean) -> Unit) {
+        if (fenceConnection != null) return
+        val pushes = FencePushes(onFence)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                Thread {
+                    val result = try {
+                        val (subscribe, time, geo) = HpmsCalls.fenceSubscription(calls())
+                        pushes.codes = time to geo
+                        transact(service, subscribe) {
+                            writeString(context.packageName)
+                            writeStrongBinder(pushes)
+                        }
+                        null
+                    } catch (e: Exception) {
+                        e.javaClass.simpleName
+                    }
+                    Analytics.log("safety", "fence_subscribe", mapOf("ok" to (result == null), "error" to result))
+                }.start()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                Analytics.log("safety", "fence_subscribe", mapOf("ok" to false, "error" to "disconnected"))
+            }
+        }
+        fenceConnection = connection
+        val ok = try {
+            context.bindService(Intent().setComponent(COMPONENT), connection, Context.BIND_AUTO_CREATE)
+        } catch (e: SecurityException) {
+            false
+        }
+        if (!ok) {
+            fenceConnection = null
+            Analytics.log("safety", "fence_subscribe", mapOf("ok" to false, "error" to "bind refused"))
+        }
+    }
+
+    /// The bridge is going: drop the held binding. HPMS keeps the last
+    /// subscription under this package until a new one replaces it, or
+    /// drops it once this process is gone.
+    fun dispose() {
+        val c = fenceConnection ?: return
+        fenceConnection = null
+        try {
+            context.unbindService(c)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    /// `IProfileManagerCallbacks`. HPMS calls every subscriber in turn and
+    /// skips only a dead one, so this never throws back and always answers;
+    /// every push but the two fence ones is answered unread (they carry
+    /// contacts, places and passcode events).
+    private inner class FencePushes(private val onFence: (String, Boolean, Boolean) -> Unit) : Binder() {
+        @Volatile
+        var codes: Pair<Int, Int>? = null
+
+        init {
+            attachInterface(null, CALLBACKS_DESCRIPTOR)
+        }
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code == INTERFACE_TRANSACTION) return super.onTransact(code, data, reply, flags)
+            try {
+                val (time, geo) = codes ?: (-1 to -1)
+                if (code == time || code == geo) {
+                    data.enforceInterface(CALLBACKS_DESCRIPTOR)
+                    val fields = HpmsCalls.Parcelled(data)
+                    val present = data.readInt() != 0
+                    val on = if (code == time) HpmsCalls.timeFenceOn(present, fields) else HpmsCalls.geoFenceOn(present, fields)
+                    val fresh = data.readInt() != 0
+                    if (on != null) main.post { onFence(if (code == time) "time" else "geo", on, fresh) }
+                }
+            } catch (_: Throwable) {
+            }
+            reply?.writeNoException()
+            return true
         }
     }
 

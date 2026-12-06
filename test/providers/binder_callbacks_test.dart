@@ -642,6 +642,43 @@ void main() {
       h.dispose();
     });
 
+    test('engine sound off is motor volume 0 (what every HHMIS acts on) plus stock\'s BOOL_ENGINE_SOUND; on restores the last level', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_motorVolume': 5});
+      expect(h.container.read(soundSettingsProvider).engineSoundOn, isTrue);
+      final n = h.container.read(soundSettingsProvider.notifier);
+      n.setEngineSound(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, ['setMotorVolume 0', 'sendBoolCmd BOOL_ENGINE_SOUND=false']);
+      expect(h.container.read(soundSettingsProvider).engineSoundOn, isFalse);
+      h.calls.clear();
+      n.setEngineSound(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, ['setMotorVolume 10', 'sendBoolCmd BOOL_ENGINE_SOUND=true']);
+      expect(h.container.read(soundSettingsProvider).motorVolume, SoundSettingsNotifier.percentOfStored(5));
+      expect(_events('settings', 'engine_sound'), hasLength(2));
+      h.dispose();
+    });
+
+    test('the switch follows the scooter: a stored 0 reads as off, a later level as on', () {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_motorVolume': 0});
+      expect(h.container.read(soundSettingsProvider).engineSoundOn, isFalse);
+      h.notifier.onEvent({'_motorVolume': 3});
+      expect(h.container.read(soundSettingsProvider).engineSoundOn, isTrue);
+      expect(h.calls, isEmpty);
+      h.dispose();
+    });
+
+    test('switching it on with nothing remembered uses the default level', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_motorVolume': 0});
+      h.container.read(soundSettingsProvider.notifier).setEngineSound(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls.first, 'setMotorVolume ${SoundSettingsNotifier.vehicleLevel(const SoundSettings().motorVolume)}');
+      h.dispose();
+    });
+
     test('a preset is the stock mood id on INT_MODE_UPDATE', () async {
       final h = _Harness();
       h.notifier.onEvent({'_connected': true});

@@ -50,6 +50,37 @@ class StockProfile {
   /// that would send it is not offered.
   bool ignores(String cmd) => false;
 
+  /// MoveOS 5's commands with no 4.6.14 counterpart, by stock name; null
+  /// where the software has none. The custom mode's name
+  /// (`setCustomRideModeName`), and the tyre pressure alert switch and the
+  /// estimate handed back for the profile (`setTPMSToggleState` /
+  /// `setTPMSValue`).
+  String? get customRideNameCommand => null;
+
+  /// The list this software's dashboard reads from `tech_pack_config.json`
+  /// (`TechPackConfigManager`): 4.6.14 and 7.1.30 read `featureList` and
+  /// only draw badges from it; 5.0.x reads `featureListV2` and hides the
+  /// custom ride mode when DIY_MODE is disabled.
+  static const techPackListV1 = 'featureList';
+  static const techPackListV2 = 'featureListV2';
+  String get techPackFeatureList => techPackListV1;
+
+  /// Where this software's dashboard finds `som_application_config.json`
+  /// (`COTAConfigurationManager.readSOMConfig`), data copy first.
+  List<String> get somApplicationConfigPaths =>
+      const ['/data/ola/config/som_application_config.json', '/vendor/etc/config/som_application_config.json'];
+
+  /// Whether this software's dashboard puts regen back to Default when the
+  /// scooter withdraws the levels (INT_TECH_PACH_REGEN not 1): 4.6.14 and
+  /// 7.1.30 do; 5.0.x holds them available whatever it says.
+  bool get obeysTechPackRegen => true;
+  String? get tpmsToggleCommand => null;
+  String? get tpmsValueCommand => null;
+
+  /// The smart park switch. 5.0.x's service takes SMART_PARK_TOGGLE but its
+  /// dashboard never sends it; 7.1.30's does (`ACTION_SMARTPARK_TOGGLE`).
+  String? get smartParkCommand => null;
+
   /// Vehicle commands (app numbering) this software's dashboard answers
   /// with a screen of its own and no notice.
   Set<int> get screenOnlyCommands => const {};
@@ -211,6 +242,7 @@ class MoveOs5Profile extends StockProfile {
     }
   }
 
+  @override
   bool get obeysTechPackRegen => false;
 
   /// `handleAccidentScreen` only; 4.6.14 also shows a 3 s line for 152.
@@ -243,6 +275,18 @@ class MoveOs5Profile extends StockProfile {
   /// boost toggle (`IClientServiceInterfaceBuilder` case 47 is gone).
   @override
   bool ignores(String cmd) => cmd == 'ADAPTIVE_POWERBOOST_TOGGLE';
+
+  @override
+  String? get customRideNameCommand => 'CUSTOM_RIDE_MODE_NAME';
+
+  @override
+  String get techPackFeatureList => StockProfile.techPackListV2;
+
+  @override
+  String? get tpmsToggleCommand => 'TPMS_TOGGLE';
+
+  @override
+  String? get tpmsValueCommand => 'TPMS_VALUE';
 }
 
 /// Service 7.x, MoveOS 5 as an S1 Pro Gen 3 runs it (7.1.30, read
@@ -317,4 +361,15 @@ class Service7Profile extends MoveOs5Profile {
   /// (`IClientServiceInterfaceBuilder` case 49, `BOOL_APB_TOGGLE_STAT`).
   @override
   bool ignores(String cmd) => false;
+
+  @override
+  String? get smartParkCommand => 'SMART_PARK_TOGGLE';
+
+  @override
+  List<String> get somApplicationConfigPaths =>
+      const ['/data/vendor/ola/config/som_application_config.json', '/vendor/etc/ola/config/som_application_config.json'];
+
+  // 7.1.30's tech-pack classes are 4.6.14's.
+  @override
+  String get techPackFeatureList => StockProfile.techPackListV1;
 }

@@ -8,7 +8,6 @@ import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import 'arc_paint.dart';
 
-const _maxScale = 120.0;
 const _startAngle = 150.0;
 const _sweepAngle = 240.0;
 
@@ -42,6 +41,7 @@ class SpeedDial extends StatefulWidget {
     this.stale = false,
     this.mark,
     this.cruiseSet,
+    required this.scaleMax,
   });
 
   final int speed;
@@ -62,6 +62,13 @@ class SpeedDial extends StatefulWidget {
   /// it is active: above or below it is read at a glance, and the number
   /// stays the speed.
   final int? cruiseSet;
+
+  /// The top of the scale in the rider's unit, from what the scooter has
+  /// reported (`speedDialMax`), never a model's number.
+  final int scaleMax;
+
+  /// [scaleMax] in km/h, the unit every angle is worked out in.
+  double get scaleKmh => useMiles ? scaleMax * kmPerMile : scaleMax.toDouble();
 
   static const size = Size(680, 560);
   static const center = Offset(340, 340);
@@ -106,7 +113,7 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
               return Stack(
                 children: [
                   RepaintBoundary(
-                    child: CustomPaint(size: SpeedDial.size, painter: _TrackPainter(widget.theme, widget.useMiles, widget.cruiseSet)),
+                    child: CustomPaint(size: SpeedDial.size, painter: _TrackPainter(widget.theme, widget.useMiles, widget.cruiseSet, widget.scaleMax)),
                   ),
                   AnimatedBuilder(
                     animation: _pulse,
@@ -114,7 +121,7 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
                       final pulse = 1 + (1 - _pulse.value) * (_pulse.isAnimating ? 1.2 : 0);
                       return CustomPaint(
                         size: SpeedDial.size,
-                        painter: _FillPainter(speed, accent!, widget.glow * pulse * widget.theme.glowScale, widget.theme),
+                        painter: _FillPainter(speed, accent!, widget.glow * pulse * widget.theme.glowScale, widget.theme, widget.scaleKmh),
                       );
                     },
                   ),
@@ -134,7 +141,7 @@ class _SpeedDialState extends State<SpeedDial> with SingleTickerProviderStateMix
   }
 }
 
-double _angleFor(double value) => deg(_startAngle + value / _maxScale * _sweepAngle);
+double _angleFor(double value, double maxKmh) => deg(_startAngle + value / maxKmh * _sweepAngle);
 
 extension on _SpeedDialState {
   /// The number, or the letter for [SpeedDial.mark]. No fade between the
@@ -205,17 +212,18 @@ const numeralMaxRight = 700.0;
 /// dial centre lands on [numeralInnerRadius] whatever the angle or digit
 /// count. The box's reach along the outward radial is its half-width times
 /// |cos| plus its half-height times |sin|.
-Offset scaleNumeralCenter(double value, Size textSize) {
-  final a = _angleFor(value);
+Offset scaleNumeralCenter(double value, Size textSize, {double maxKmh = 120}) {
+  final a = _angleFor(value, maxKmh);
   final inset = (textSize.width / 2) * math.cos(a).abs() + (textSize.height / 2) * math.sin(a).abs();
   return onArc(SpeedDial.center, numeralInnerRadius + inset, a);
 }
 
 class _TrackPainter extends CustomPainter {
-  const _TrackPainter(this.theme, this.useMiles, this.cruiseSet);
+  const _TrackPainter(this.theme, this.useMiles, this.cruiseSet, this.scaleMax);
   final DashTheme theme;
   final bool useMiles;
   final int? cruiseSet;
+  final int scaleMax;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -245,13 +253,12 @@ class _TrackPainter extends CustomPainter {
 
     final minor = Paint()..color = theme.slate..strokeWidth = 1.5;
     final major = Paint()..color = theme.ash..strokeWidth = 2;
-    // Ticks every 5 of the display unit; in mph the dial runs to 70, which
-    // sits just inside the 120 km/h scale.
-    final ticks = useMiles ? 14 : 24;
+    final maxKmh = useMiles ? scaleMax * kmPerMile : scaleMax.toDouble();
+    final ticks = scaleMax ~/ 5;
     for (var i = 0; i <= ticks; i++) {
       final v = i * 5;
       final kmh = useMiles ? v * kmPerMile : v.toDouble();
-      final a = _angleFor(kmh);
+      final a = _angleFor(kmh, maxKmh);
       final isMajor = v % (useMiles ? 10 : 20) == 0;
       final inner = onArc(c, r + (isMajor ? 10 : 12), a);
       final outer = onArc(c, r + (isMajor ? 26 : 18), a);
@@ -261,7 +268,7 @@ class _TrackPainter extends CustomPainter {
           text: TextSpan(text: '$v', style: DashText.scale.copyWith(color: theme.ash)),
           textDirection: TextDirection.ltr,
         )..layout();
-        final p = scaleNumeralCenter(kmh, tp.size);
+        final p = scaleNumeralCenter(kmh, tp.size, maxKmh: maxKmh);
         tp.paint(canvas, p - Offset(tp.width / 2, tp.height / 2));
       }
     }
@@ -271,7 +278,7 @@ class _TrackPainter extends CustomPainter {
       // A wedge inside the arc, pointing at the set speed. White, since the
       // arc is green while cruise is active; a wedge and nothing across the
       // arc, so it is never taken for the needle, which is a line across it.
-      final a = _angleFor(set.clamp(0, _maxScale).toDouble());
+      final a = _angleFor(set.clamp(0, maxKmh).toDouble(), maxKmh);
       final tip = onArc(c, r - 18, a);
       final back = onArc(c, r - 54, a);
       final across = Offset(-math.sin(a), math.cos(a)) * 17;
@@ -287,7 +294,8 @@ class _TrackPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TrackPainter old) => old.theme != theme || old.useMiles != useMiles || old.cruiseSet != cruiseSet;
+  bool shouldRepaint(_TrackPainter old) =>
+      old.theme != theme || old.useMiles != useMiles || old.cruiseSet != cruiseSet || old.scaleMax != scaleMax;
 }
 
 // Built once per (accent, glow) rather than every speed frame.
@@ -308,24 +316,25 @@ Shader _innerGlow(Color accent, double alpha, Rect rect) {
 }
 
 class _FillPainter extends CustomPainter {
-  _FillPainter(this.speed, this.accent, this.glow, this.theme);
+  _FillPainter(this.speed, this.accent, this.glow, this.theme, this.maxKmh);
   final double speed;
   final Color accent;
   final double glow;
   final DashTheme theme;
+  final double maxKmh;
 
   @override
   void paint(Canvas canvas, Size size) {
     const c = SpeedDial.center;
     const r = SpeedDial.radius;
     final rect = Rect.fromCircle(center: c, radius: r);
-    final sweep = deg(speed.clamp(0, _maxScale) / _maxScale * _sweepAngle);
+    final sweep = deg(speed.clamp(0, maxKmh) / maxKmh * _sweepAngle);
 
     canvas.drawCircle(c, r - 8, Paint()..shader = _innerGlow(accent, 0.05 * glow, rect));
 
     drawGlowArc(canvas, rect, deg(_startAngle), sweep, accent, 12, glow: glow);
 
-    final a = _angleFor(speed.clamp(0, _maxScale));
+    final a = _angleFor(speed.clamp(0, maxKmh), maxKmh);
     canvas.drawLine(
       onArc(c, r - 14, a),
       onArc(c, r + 14, a),
@@ -338,5 +347,5 @@ class _FillPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FillPainter old) =>
-      old.speed != speed || old.accent != accent || old.glow != glow || old.theme != theme;
+      old.speed != speed || old.accent != accent || old.glow != glow || old.theme != theme || old.maxKmh != maxKmh;
 }

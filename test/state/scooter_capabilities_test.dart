@@ -49,7 +49,8 @@ void main() {
       for (final f in HhmisCmd.features.keys) {
         // 5.0.2 lists the power boost toggle but no longer acts on it
         // (`MoveOs5Profile.ignores`).
-        final offered = !(c == five && f == RidingFeature.adaptivePowerBoost);
+        // Smart park: only 7.1.30's dashboard has the switch.
+        final offered = !(c == five && f == RidingFeature.adaptivePowerBoost) && f != RidingFeature.smartPark;
         expect(c.feature(f), offered, reason: '${f.name} on ${c.software!.name}');
       }
     }

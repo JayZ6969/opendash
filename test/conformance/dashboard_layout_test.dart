@@ -984,17 +984,24 @@ void main() {
   // ladder is 72 from the other.
   group('classic widget pages', () {
     // The mode ladder's widest word ("NORMAL", active) stands 28.5 px from
-    // the "20" on the dial's other side: the pages keep the same air.
-    const numeralGap = 28.0;
+    // the "20" on the dial's other side: the pages keep the same air on the
+    // 120 scale. A scale learned from the scooter can put a numeral right at
+    // three o'clock (140 on a 160 dial), 1.2 px nearer.
+    const numeralGap = 26.5;
     const edgeGap = 64.0;
     // Measured once the real typeface is loaded.
+    // Every scale the dial can be drawn to (`speedDialMax`: 80 up to the
+    // 200 km/h glitch ceiling, in twenties).
     double numeralRight() => [
-      for (final v in [0, 20, 40, 60, 80, 100, 120])
-        () {
-          final tp = TextPainter(text: TextSpan(text: '$v', style: DashText.scale), textDirection: TextDirection.ltr)
-            ..layout();
-          return ClassicLayout.dialLeft + scaleNumeralCenter(v.toDouble(), tp.size).dx + tp.width / 2;
-        }(),
+      for (var max = 80; max <= 200; max += 20)
+        for (var v = 0; v <= max; v += 20)
+          () {
+            final tp = TextPainter(text: TextSpan(text: '$v', style: DashText.scale), textDirection: TextDirection.ltr)
+              ..layout();
+            return ClassicLayout.dialLeft +
+                scaleNumeralCenter(v.toDouble(), tp.size, maxKmh: max.toDouble()).dx +
+                tp.width / 2;
+          }(),
         ].reduce(math.max);
 
     for (final profile in profiles) {

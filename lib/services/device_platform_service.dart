@@ -181,6 +181,22 @@ class DevicePlatformService implements PlatformService {
   Future<String> scooterMode() async => await _invoke<String>('scooterMode') ?? '';
 
   @override
+  Future<({String? path, String? text, bool denied, bool missing})> readTechPackConfig() => _readConfig(null);
+
+  @override
+  Future<({String? path, String? text, bool denied, bool missing})> readStockConfig(List<String> paths) => _readConfig(paths);
+
+  Future<({String? path, String? text, bool denied, bool missing})> _readConfig(List<String>? paths) async {
+    final m = await _invoke<Map<Object?, Object?>>('readTechPackConfig', paths) ?? const {};
+    return (
+      path: m['path'] as String?,
+      text: m['text'] as String?,
+      denied: m['denied'] == true,
+      missing: m['path'] == null,
+    );
+  }
+
+  @override
   Future<bool> openWifiPanel() async =>
       await _invoke<bool>('openWifiPanel') ?? false;
 

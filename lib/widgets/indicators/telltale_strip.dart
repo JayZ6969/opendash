@@ -98,6 +98,9 @@ List<Telltale> telltalesFor(VehicleData v, [DashTheme t = DashTheme.dark, bool u
       if (v.brakeWorn)
         Telltale('brakeWorn', TelltaleGlyph.brakeWorn, t.warning, description: 'Brake pads worn — service recommended'),
       if (v.absLamp) Telltale('abs', TelltaleGlyph.abs, t.warning, description: 'ABS warning lamp'),
+      if (v.tyrePressureLow == true && v.tpmsOn != false)
+        Telltale('tyrePressure', TelltaleGlyph.tyrePressure, t.warning,
+            description: 'Tyre pressure looks low — the scooter estimates it from the ride'),
       if (v.tamperDetected) Telltale('tamper', TelltaleGlyph.tamper, t.critical, description: 'Tow/tamper detected'),
       if (v.fallDetected) Telltale('fall', TelltaleGlyph.fall, t.critical, description: 'Fall detected'),
       if (v.takeMeHomeLights)
@@ -139,6 +142,7 @@ class TelltaleStrip extends ConsumerWidget {
       vehicleProvider.select((v) =>
           (v.regenPowerLimitW, v.regenAvailability, v.regenAvailabilityKnown, v.vehicleState, v.cruiseSetSpeed, v.absLamp)),
     );
+    final (tyreLow, tpmsOn) = ref.watch(vehicleProvider.select((v) => (v.tyrePressureLow, v.tpmsOn)));
     final theme = ref.watch(uiThemeProvider);
     final riding = ref.watch(ridingSettingsProvider.select((r) => (r.speedLimitEnabled, r.speedLimit, r.isOn(RidingFeature.sideStandCutOff))));
     final settings = RidingSettings(
@@ -158,6 +162,8 @@ class TelltaleStrip extends ConsumerWidget {
       regenMode: regenMode,
       brakeWorn: brake,
       absLamp: abs,
+      tyrePressureLow: tyreLow,
+      tpmsOn: tpmsOn,
       tamperDetected: tamper,
       fallDetected: fall,
       takeMeHomeLights: tmh,
@@ -231,7 +237,7 @@ class TelltaleStrip extends ConsumerWidget {
   }
 
   static const _order = [
-    'cruise', 'hillHold', 'apb', 'regen', 'regenOff', 'brakeWorn', 'tamper', 'fall',
+    'cruise', 'hillHold', 'apb', 'regen', 'regenOff', 'brakeWorn', 'abs', 'tyrePressure', 'tamper', 'fall',
     'takeMeHome', 'autoTurnOff', 'speedLimit', 'standBypass',
   ];
 }

@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (`{method, data}` → reply bytes, the method by its stock name),
 /// `hsssRegisterCallbacks`, `hsssRegisterReceivers`, `profileUpdateInt`
 /// (`{cmd, value}`, the value by its `ProfileManagerCmd` name),
+/// `profileUpdateString` (the same, for the custom mode's name),
+/// `hpmsSubscribeFences` (HPMS's fence pushes, as `fence` events
+/// `{kind, on, fresh}`),
 /// `riderIdentity` (the unlocked rider: `{key, type}`, a digest and the
 /// HPMS profile type; never logged), `profileType`,
 /// `removeBond` (address), `refresh`, and for Android 12 and later
@@ -18,7 +21,11 @@ class BtBridge {
   static const _events = EventChannel('in.abhijithvijayan.opendash.bt/events');
   static const _commands = MethodChannel('in.abhijithvijayan.opendash.bt/commands');
 
-  Stream<dynamic> events() => _events.receiveBroadcastStream();
+  /// One platform stream for every listener: a second
+  /// `receiveBroadcastStream` would take the Kotlin sink from the first.
+  static final _stream = _events.receiveBroadcastStream();
+
+  Stream<dynamic> events() => _stream;
 
   Future<Object?> invoke(String method, [Object? args]) => _commands.invokeMethod<Object?>(method, args);
 }

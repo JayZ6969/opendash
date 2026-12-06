@@ -7,6 +7,7 @@ import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import '../services/prefs_service.dart';
 import 'passcode_gate.dart';
+import 'hill_hold_calibration.dart';
 import 'riding_lockout.dart';
 import 'toast_state.dart';
 import '../services/analytics_logger.dart';
@@ -28,6 +29,7 @@ enum RidingFeature {
   vacationMode('Vacation mode', 'Vacation mode', false),
   predictedRange('True Range', 'True Range', true),
   takeMeHome('Take-me-home lights', 'Take-me-home lights', true),
+  smartPark('Smart park', 'Smart park', false),
   autoBrightness('Auto brightness', 'Auto brightness', true);
 
   const RidingFeature(this.label, this.toastName, this._defaultOn);
@@ -58,6 +60,7 @@ enum RidingFeature {
         vacationMode => 'Reduces battery drain during long periods of no use',
         predictedRange => 'Learns your riding style to show a more accurate range estimate',
         takeMeHome => 'Keeps headlight on after parking for the set duration',
+        smartPark => 'Hold the brake and press reverse to creep into a parking spot',
         autoBrightness => 'Sets screen brightness for day and night around sunrise and sunset',
       };
 }
@@ -319,6 +322,9 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     });
     // The settings HPMS keeps and HHMIS replays at profile load: vehicle
     // wins, nothing is sent back.
+    ref.listen(vehicleProvider.select((v) => v.vehicleState), (prev, next) {
+      if (prev != next) ref.read(calibrationProvider.notifier).vehicleStateChanged();
+    });
     ref.listen(vehicleProvider.select((v) => v.hillHoldConsent), (_, ok) {
       if (ok != null && ok != state.hillHoldAcknowledged) state = state.copyWith(hillHoldAcknowledged: ok);
     });
@@ -577,7 +583,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
 
   void calibrateHillHold() {
     if (_refused('hill_hold_calibration')) return;
-    ref.read(vehicleProvider.notifier).calibrateHillHold();
+    if (ref.read(vehicleProvider.notifier).calibrateHillHold()) ref.read(calibrationProvider.notifier).asked();
   }
 
   /// Stock ACTION_HILLHOLDDISCLAIMERPOPUP_AGREE: HILL_HOLD_CONDITION_ACCEPTED

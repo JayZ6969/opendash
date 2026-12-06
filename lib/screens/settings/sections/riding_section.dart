@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'custom_ride_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/vehicle_data.dart';
 import '../../../state/format_settings.dart';
+import '../../../state/hill_hold_calibration.dart';
 import '../../../state/riding_settings.dart';
 import '../widgets.dart';
 import '../../../theme/colors.dart';
@@ -27,7 +27,7 @@ class RidingSection extends ConsumerWidget {
     ('Safety', [RidingFeature.fallDetection, RidingFeature.tamper, RidingFeature.motorCutOff, RidingFeature.sideStandCutOff]),
     ('Lights', [RidingFeature.smartHeadlight, RidingFeature.smartDrl, RidingFeature.autoHeadlight, RidingFeature.takeMeHome]),
     // Auto brightness is in Display, next to the brightness levels it sets.
-    ('Convenience', [RidingFeature.proximityUnlock, RidingFeature.autoTurnOff, RidingFeature.vacationMode, RidingFeature.predictedRange]),
+    ('Convenience', [RidingFeature.proximityUnlock, RidingFeature.autoTurnOff, RidingFeature.vacationMode, RidingFeature.predictedRange, RidingFeature.smartPark]),
   ];
 
   @override
@@ -101,6 +101,7 @@ class RidingSection extends ConsumerWidget {
               ),
             ),
           if (header == 'Braking & Stability' && scooter.brakeByWire) const BrakeByWireRow(),
+          if (header == 'Safety' && scooter.tpms) const TyrePressureRow(),
           for (final f in features.where(scooter.feature)) ...[
             ToggleRow(
               key: ValueKey('riding-${f.name}'),
@@ -115,7 +116,7 @@ class RidingSection extends ConsumerWidget {
               onChanged: (on) => n.setFeature(f, on),
             ),
             if (f == RidingFeature.hillHold && scooter.sends('HILL_HOLD_CALIBRATION_REQ'))
-              sub(f, _CalibrateButton(onConfirmed: n.calibrateHillHold)),
+              sub(f, _Calibration(onConfirmed: n.calibrateHillHold)),
             if (f == RidingFeature.tamper)
               sub(
                 f,
@@ -163,51 +164,131 @@ class RidingSection extends ConsumerWidget {
   }
 }
 
-/// Stock's calibration screens end in one request; a calibration taken on a
-/// slope makes hill hold worse, so the first tap only says what is needed.
-class _CalibrateButton extends StatefulWidget {
-  const _CalibrateButton({required this.onConfirmed});
+/// Stock walks the rider through a few calibration screens and sends one
+/// request at the end. Here: what to do first, one Calibrate, then the
+/// scooter's answer (which stock only logs) where the button was.
+class _Calibration extends ConsumerStatefulWidget {
+  const _Calibration({required this.onConfirmed});
   final VoidCallback onConfirmed;
 
   @override
-  State<_CalibrateButton> createState() => _CalibrateButtonState();
+  ConsumerState<_Calibration> createState() => _CalibrationState();
 }
 
-class _CalibrateButtonState extends State<_CalibrateButton> {
-  static const _confirmFor = Duration(seconds: 5);
-  Timer? _armed;
+class _CalibrationState extends ConsumerState<_Calibration> {
+  var _open = false;
+
+  static const _steps = [
+    'Park on flat, level ground.',
+    'Keep the scooter still and nobody on it until the answer comes.',
+    'Tap Calibrate. It takes a few seconds.',
+  ];
 
   @override
-  void dispose() {
-    _armed?.cancel();
-    super.dispose();
-  }
-
-  void _tap() {
-    if (_armed != null) {
-      _armed!.cancel();
-      setState(() => _armed = null);
-      widget.onConfirmed();
-      return;
-    }
-    setState(() => _armed = Timer(_confirmFor, () => mounted ? setState(() => _armed = null) : null));
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final phase = ref.watch(calibrationProvider);
+    final n = ref.read(calibrationProvider.notifier);
+    final (String? result, Color color) = switch (phase) {
+      CalibrationPhase.waiting => ('Calibrating. Keep the scooter still…', DashColors.bone),
+      CalibrationPhase.done => ('Calibrated. Hill hold uses the new reading.', DashColors.eco),
+      CalibrationPhase.failed => ('The scooter could not calibrate. Check the ground is level and try again.', DashColors.warning),
+      CalibrationPhase.noAnswer => ('The scooter did not answer. Try again in a moment.', DashColors.warning),
+      CalibrationPhase.stopped => ('Stopped: the scooter changed state. Park and try again.', DashColors.warning),
+      CalibrationPhase.idle => (null, DashColors.ash),
+    };
+    if (result != null) {
+      return Column(
+        key: const ValueKey('riding-calibration-result'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_armed != null) ...[
-            Text('Park the scooter on level ground first', style: DashText.caption(20)),
+          Text(result, style: DashText.caption(20, color: color)),
+          if (phase != CalibrationPhase.waiting) ...[
             const SizedBox(height: 8),
+            TextButtonLink('OK', key: const ValueKey('riding-calibration-ok'), onTap: () {
+              n.dismiss();
+              setState(() => _open = false);
+            }),
           ],
-          PrimaryButton(
-            _armed == null ? 'Calibrate hill hold' : 'Tap again to calibrate',
-            key: const ValueKey('riding-hillHoldCalibrate'),
-            onTap: _tap,
-          ),
         ],
       );
+    }
+    if (!_open) {
+      return PrimaryButton(
+        'Calibrate hill hold',
+        key: const ValueKey('riding-hillHoldCalibrate'),
+        onTap: () => setState(() => _open = true),
+      );
+    }
+    return Column(
+      key: const ValueKey('riding-calibration-steps'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, step) in _steps.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('${i + 1}. $step', style: DashText.caption(20, color: DashColors.bone)),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            PrimaryButton('Calibrate', key: const ValueKey('riding-calibration-go'), onTap: widget.onConfirmed),
+            const SizedBox(width: 20),
+            TextButtonLink('Cancel', key: const ValueKey('riding-calibration-cancel'), onTap: () => setState(() => _open = false)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// MoveOS 5's tyre pressure: the scooter's own estimate (low or not, from
+/// how it rides; it has no pressure sensor, so there is no figure) and the
+/// alert switch the stock dashboard keeps in the profile.
+class TyrePressureRow extends ConsumerWidget {
+  const TyrePressureRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (low, on) = ref.watch(vehicleProvider.select((v) => (v.tyrePressureLow, v.tpmsOn)));
+    final (status, color) = switch (low) {
+      true => ('Looks low', DashColors.warning),
+      false => ('Looks fine', DashColors.eco),
+      null => ('No estimate yet', DashColors.ash),
+    };
+    return Column(
+      key: const ValueKey('riding-tyrePressure'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ToggleRow(
+          key: const ValueKey('riding-tyrePressureAlerts'),
+          label: 'Tyre pressure alerts',
+          caption: 'A notice when the scooter thinks a tyre is low',
+          value: on != false,
+          onChanged: ref.read(vehicleProvider.notifier).setTyrePressureAlerts,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 16, bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text('Tyre pressure', style: DashText.caption(20, color: DashColors.bone)),
+                  const SizedBox(width: 16),
+                  Text(status, key: const ValueKey('riding-tyrePressure-status'), style: DashText.value(20, color: color)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Estimated from the ride, with no pressure sensor: check with a gauge when it says low.',
+                style: DashText.caption(18),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// 7.1.30's brake-by-wire strength: in PARK only, and not while a regen

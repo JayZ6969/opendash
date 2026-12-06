@@ -14,6 +14,7 @@ import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 import '../services/scooter_survey.dart';
 import '../state/firmware_state.dart';
+import '../state/hill_hold_calibration.dart';
 import '../state/format_settings.dart';
 import '../state/riding_settings.dart';
 import '../state/toast_state.dart';
@@ -1107,6 +1108,25 @@ class VehicleNotifier extends Notifier<VehicleData> {
     return true;
   }
 
+  /// Renames the custom mode (MoveOS 5). False for a name the scooter's own
+  /// dashboard would not take, or when it could not go.
+  Future<bool> renameCustomRide(String name) async {
+    final clean = name.trim().toUpperCase();
+    if (CustomRideMode.nameProblem(clean) != null) return false;
+    state = state.copyWith(customRide: state.customRide.copyWith(name: clean));
+    return true;
+  }
+
+  /// The scooter's config has tyre pressure off: stock switches the alert
+  /// off with it.
+  void tpmsOffByConfig() {}
+
+  /// MoveOS 5's tyre pressure alert switch (`TPMS_TOGGLE`).
+  void setTyrePressureAlerts(bool on) => state = state.copyWith(tpmsOn: () => on);
+
+  /// Whether this scooter's software takes a new name for the custom mode.
+  bool get renamesCustomRide => true;
+
   /// Saves the mode's values. True when the scooter confirmed them, false
   /// when it refused, null when it gave no answer.
   Future<bool?> saveCustomRide({
@@ -1280,6 +1300,9 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
 
+  /// Stock's `BOOL_ENGINE_SOUND`, sent beside motor volume 0 / back.
+  void setEngineSound(bool on) {}
+
   /// The battery-health card is on screen: stock acknowledges HHMIS's saved
   /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
   void acknowledgeHealthPopup() {}
@@ -1303,7 +1326,13 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void acceptHillHoldTerms() {}
 
   /// Stock `ACTION_SCOOTER_CALIBRATION` step 4: HILL_HOLD_CALIBRATION_REQ.
-  void calibrateHillHold() {}
+  /// True when it went; the mock answers after a moment.
+  bool calibrateHillHold() {
+    Timer(const Duration(seconds: 2), () {
+      if (ref.mounted) ref.read(calibrationProvider.notifier).answered(true);
+    });
+    return true;
+  }
 
   /// Stock `ACTION_STOP_CHARGING_PRESSED` on the hypercharging screen.
   void stopCharging() {}

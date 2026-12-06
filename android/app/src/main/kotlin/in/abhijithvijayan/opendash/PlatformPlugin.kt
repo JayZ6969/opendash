@@ -149,6 +149,12 @@ class PlatformPlugin private constructor(
             "closeApp" -> result.success(RecentApps.close(activity, call.arguments as String))
             "appIconSized" -> AppIcons.load(activity, call.arguments as String, AppIcons.pixelsFor(88f, panelWidth())) { result.success(it) }
             "scooterMode" -> result.success(systemProp(SCOOTER_MODE))
+            "readTechPackConfig" -> Thread {
+                @Suppress("UNCHECKED_CAST")
+                val paths = (call.arguments as? List<String>) ?: TechPackFile.PATHS
+                val answer = TechPackFile.readDevice(paths)
+                activity.runOnUiThread { result.success(answer) }
+            }.start()
             "openWifiPanel" ->
                 if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))

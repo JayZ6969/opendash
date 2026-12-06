@@ -9,6 +9,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/hill_hold_calibration.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/scooter_capabilities.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -18,9 +19,9 @@ import '../helpers/stock.dart';
 /// Riding settings against the real bridge notifier, with the method
 /// channel replaced by a list: what reaches HHMIS, in order.
 class _Harness {
-  _Harness({bool connected = true}) {
+  _Harness({bool connected = true, String software = 'gen1-moveos4-4.6.14'}) {
     container = ProviderContainer(overrides: [
-      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(), 
+      vehicleProvider.overrideWith(() => AidlVehicleNotifier(identity: stockIdentity(software), 
             events: events.stream,
             invoke: (method, args) async {
               final housekeeping = args is Map &&
@@ -338,6 +339,43 @@ void main() {
         h.riding.calibrateHillHold();
         async.flushMicrotasks();
         expect(h.calls.where((c) => c.contains('CALIBRATION')), isEmpty);
+        h.dispose();
+      });
+    });
+
+    test('calibration: the screen follows it from the request to the answer', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(calibrationProvider, (_, _) {});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.idle);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        expect(h.container.read(calibrationProvider), CalibrationPhase.waiting);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': false});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.failed);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.done);
+        h.dispose();
+      });
+    });
+
+    test('calibration: no answer in 30 s says so; a state change on the way stops it, as stock closes its screens', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        h.container.listen(calibrationProvider, (_, _) {});
+        h.hhmis({'INT_VEHICLE_STATE': 3});
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 31));
+        expect(h.container.read(calibrationProvider), CalibrationPhase.noAnswer);
+        h.riding.calibrateHillHold();
+        async.flushMicrotasks();
+        h.hhmis({'INT_VEHICLE_STATE': 4});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.stopped);
+        h.hhmis({'BOOL_USER_CALIBRATION_STATUS': true});
+        expect(h.container.read(calibrationProvider), CalibrationPhase.stopped, reason: 'an answer after it was stopped is not the rider\'s');
         h.dispose();
       });
     });
@@ -733,6 +771,52 @@ void main() {
         expect(h.calls, [_int('HAZARD_LIGHT_TOGGLE', 1), _int('HAZARD_LIGHT_TOGGLE', 0)]);
         h.dispose();
       });
+    });
+  });
+
+  group('smart park (7.1.30 only, as its dashboard offers it)', () {
+    test('a Gen 3 sends SMART_PARK_TOGGLE and follows the scooter\'s answer and stored value', () {
+      fakeAsync((async) {
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isTrue);
+        h.riding.setFeature(RidingFeature.smartPark, true);
+        async.flushMicrotasks();
+        expect(h.calls, [_int('SMART_PARK_TOGGLE', 1)]);
+        h.hhmis({'BOOL_SMART_PARK_TOGGLE_STATE': true});
+        expect(h.settings.isOn(RidingFeature.smartPark), isTrue);
+        h.hhmis({'BOOL_SMART_PARK_PERSIST_TOGGLE_STATE': false});
+        expect(h.settings.isOn(RidingFeature.smartPark), isFalse);
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isFalse);
+        h.dispose();
+      });
+    });
+
+    test('the scooter saying smart park is unavailable gets SMART_PARK_TOGGLE 0, as stock sends it', () {
+      fakeAsync((async) {
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 1});
+        async.flushMicrotasks();
+        expect(h.calls, isEmpty);
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        async.flushMicrotasks();
+        expect(h.calls, [_int('SMART_PARK_TOGGLE', 0)]);
+        expect(h.settings.isOn(RidingFeature.smartPark), isFalse);
+        final five = _Harness(software: 'gen1-moveos5-5.0.2');
+        five.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        async.flushMicrotasks();
+        expect(five.calls, isEmpty, reason: '5.0.x dashboards have no switch and send nothing');
+        five.dispose();
+        h.dispose();
+      });
+    });
+
+    test('5.0.x has the command but its dashboard offers no switch; 4.6.14 has neither', () {
+      for (final sw in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen1-moveos4-4.6.14']) {
+        final h = _Harness(software: sw);
+        expect(h.container.read(scooterCapabilitiesProvider).feature(RidingFeature.smartPark), isFalse, reason: sw);
+        h.dispose();
+      }
     });
   });
 }
