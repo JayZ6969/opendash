@@ -1,6 +1,7 @@
 package `in`.abhijithvijayan.opendash.helper
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -16,6 +17,7 @@ import android.graphics.PixelFormat
 import android.graphics.Point
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -528,10 +530,14 @@ class HelperService : AccessibilityService() {
         }
         val row = shown as Shown.Row
         if (row.tucked) {
-            return params(l.px(IslandTab.HIT_WIDTH.toFloat()), l.px(IslandTab.HIT_HEIGHT.toFloat())).apply {
+            // The band reaches the edge. Laid out under the status bar while
+            // that shows, as the island's window is, so Android's pull for
+            // the notification shade stays Android's.
+            return params(l.px(IslandTab.BAND_WIDTH.toFloat()), l.px(IslandTab.BAND_DEPTH.toFloat())).apply {
                 gravity = tabGravity()
-                x = if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL) 0 else l.px(IslandTab.EDGE.toFloat())
-                y = l.px(IslandTab.EDGE.toFloat())
+                flags = flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+                x = 0
+                y = 0
             }
         }
         val s = Hub.state
@@ -691,17 +697,34 @@ class HelperService : AccessibilityService() {
         return vertical or horizontal
     }
 
+    /// The whole band takes the finger: any touch on it, a tap or a pull,
+    /// brings the row back (untouched for a while is what tucked it).
+    @SuppressLint("ClickableViewAccessibility")
     private fun tabView(gravity: Int): View {
         val l = look()
         val tab = IslandTab.drawable(l.light, l.f)
+        val vertical = gravity and Gravity.VERTICAL_GRAVITY_MASK
         return FrameLayout(this).apply {
             addView(View(context).apply { background = tab },
-                FrameLayout.LayoutParams(l.px(IslandTab.WIDTH.toFloat()), l.px(IslandTab.HEIGHT.toFloat()), gravity))
+                FrameLayout.LayoutParams(l.px(IslandTab.WIDTH.toFloat()), l.px(IslandTab.HEIGHT.toFloat()),
+                    vertical or Gravity.CENTER_HORIZONTAL).apply {
+                    if (vertical == Gravity.BOTTOM) bottomMargin = l.px(IslandTab.INSET.toFloat()) else topMargin = l.px(IslandTab.INSET.toFloat())
+                })
             contentDescription = "Show the dashboard controls"
             isClickable = true
             setOnClickListener {
                 touched()
                 update()
+            }
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> touched()
+                    MotionEvent.ACTION_UP -> {
+                        v.performClick()
+                        return@setOnTouchListener true
+                    }
+                }
+                false
             }
         }
     }

@@ -157,7 +157,10 @@ object DashIsland {
 
     fun gestured(kind: String, upUptimeMs: Long) {
         lastReleaseUptime = upUptimeMs
-        send("gesture", mapOf("kind" to kind, "up" to upUptimeMs))
+        // Which edge the island keeps to: a pull up is the pull away from a
+        // tab tucked to the bottom. Dart decides what that does.
+        val snap = view?.snap ?: snapOf(model?.get("app"))
+        send("gesture", mapOf("kind" to kind, "up" to upUptimeMs, "edge" to if (snap.startsWith("b")) "bottom" else "top"))
     }
 
     fun attach(context: Context, messenger: BinaryMessenger) {
