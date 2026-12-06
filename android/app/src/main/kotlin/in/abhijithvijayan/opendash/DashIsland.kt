@@ -160,11 +160,24 @@ object DashIsland {
         // Which edge the island keeps to: a pull up is the pull away from a
         // tab tucked to the bottom. Dart decides what that does.
         val snap = view?.snap ?: snapOf(model?.get("app"))
-        send("gesture", mapOf("kind" to kind, "up" to upUptimeMs, "edge" to if (snap.startsWith("b")) "bottom" else "top"))
+        send("gesture", mapOf("kind" to kind, "up" to upUptimeMs, "edge" to edgeOf(snap)))
+    }
+
+    private fun edgeOf(snap: String) = if (snap.startsWith("b")) "bottom" else "top"
+
+    /// The edge last told to Dart, which words its pulls and guide by it.
+    private var toldEdge: String? = null
+
+    private fun tellEdge(snap: String) {
+        val edge = edgeOf(snap)
+        if (edge == toldEdge) return
+        toldEdge = edge
+        send("edge", mapOf("edge" to edge))
     }
 
     fun attach(context: Context, messenger: BinaryMessenger) {
         app = context.applicationContext
+        toldEdge = null
         prefs()?.getString("snap", null)?.let(HelperBridge::anchor)
         main.post { faces(context.applicationContext) }
         // An engine that is being replaced no longer speaks for the island.
@@ -246,6 +259,7 @@ object DashIsland {
     private fun saveSnap(snap: String) {
         prefs()?.edit()?.putString("snap", snap)?.apply()
         HelperBridge.anchor(snap)
+        tellEdge(snap)
         Analytics.log("island", "drag", mapOf("snap" to snap, "helper" to helperHosts))
     }
 
@@ -253,6 +267,7 @@ object DashIsland {
         val context = app ?: return
         heard()
         models++
+        tellEdge(view?.snap ?: snapOf(next["app"]))
         // Dart's word that the rider is still there (dash_island.dart,
         // `_present`); never while the dashboard itself is in front.
         BackgroundTouch.awake = !inFront && next["awake"] == true

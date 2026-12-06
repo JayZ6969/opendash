@@ -21,7 +21,11 @@ void main() {
   // 24 + 16 padding.
   test('every step fits the helper card in two lines', () async {
     await loadDashFonts();
-    for (final (s, text) in [for (final s in GuideStep.values) ...[(s, s.text), (s, s.navText)]]) {
+    for (final (s, text) in [
+      for (final s in GuideStep.values)
+        for (final row in [false, true])
+          for (final bottom in [false, true]) (s, s.textFor(row: row, bottom: bottom)),
+    ]) {
       final p = TextPainter(
         text: TextSpan(
           text: text,
@@ -71,5 +75,13 @@ void main() {
     c.read(islandGuideProvider.notifier).replay();
     expect(c.read(islandGuideProvider), GuideStep.tap);
     expect(AnalyticsLogger.instance.recent('island', 'guide').last['data'], {'step': 'tap', 'how': 'replay'});
+  });
+
+  test('at the bottom the pull steps say the mirrored direction', () {
+    expect(GuideStep.pullDown.textFor(row: false, bottom: true), contains('up'));
+    expect(GuideStep.pullDown.textFor(row: true, bottom: true), contains('up'));
+    expect(GuideStep.pullUp.textFor(row: false, bottom: true), contains('down'));
+    expect(GuideStep.pullUp.textFor(row: true, bottom: true), contains('down'));
+    expect(GuideStep.tap.textFor(row: true, bottom: true), GuideStep.tap.navText);
   });
 }

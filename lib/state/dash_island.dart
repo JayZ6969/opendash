@@ -183,6 +183,11 @@ class DashIsland extends Notifier<IslandModel?> {
   bool _panelOpen = false;
   String? _panelApp;
   bool _tucked = false;
+
+  /// The island keeps to the bottom edge (Kotlin's word, `DashIsland.kt`
+  /// `tellEdge`): pulls are mirrored there, so away from the edge opens
+  /// and toward it tucks, and the guide says up and down to match.
+  bool _atBottom = false;
   bool _carried = false;
   Timer? _tuckTimer;
   String _hiddenReason = 'no_app';
@@ -1164,12 +1169,20 @@ class DashIsland extends Notifier<IslandModel?> {
         _present();
         _resetTuck(_tucked);
         if (model == null || ref.read(vehicleProvider).locked) return;
-        final kind = args['kind'] as String? ?? '';
+        final raw = args['kind'] as String? ?? '';
+        if (args['edge'] != null) _atBottom = args['edge'] == 'bottom';
+        // From here on pull_down means away from the island's edge.
+        final kind = _atBottom ? _mirrored(raw) : raw;
         final before = model.content['guide'] != null;
         final heldAtTouch = _touchedHeld;
         _touchedHeld = false;
-        _gesture(kind, model, heldAtTouch: heldAtTouch, fromBottom: args['edge'] == 'bottom');
+        _gesture(kind, model, heldAtTouch: heldAtTouch);
         if (before) ref.read(islandGuideProvider.notifier).heard(kind);
+      case 'edge':
+        final bottom = args['edge'] == 'bottom';
+        if (bottom == _atBottom) return;
+        _atBottom = bottom;
+        if (model?.content['guide'] != null) _sync('edge');
       case 'guide':
         if (model?.content['guide'] == null) return;
         if (args['choice'] == 'skip') {
@@ -1321,10 +1334,18 @@ class DashIsland extends Notifier<IslandModel?> {
   /// A pull or a hold Kotlin recognised on the island or its tab
   /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
   /// Apps sheet; up closes the panel, then tucks.
-  void _gesture(String kind, IslandModel model, {bool heldAtTouch = false, bool fromBottom = false}) {
+  static String _mirrored(String kind) => switch (kind) {
+        'pull_down' => 'pull_up',
+        'pull_up' => 'pull_down',
+        _ => kind,
+      };
+
+  /// [kind] is already mirrored for an island at the bottom: `pull_down` is
+  /// the pull away from its edge, `pull_up` the pull toward it.
+  void _gesture(String kind, IslandModel model, {bool heldAtTouch = false}) {
     final from = model.state;
     if (kind == 'hold') {
-      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
+      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from, 'bottom': _atBottom});
       return;
     }
     if (model.content['pulls'] != true || heldAtTouch) {
@@ -1333,14 +1354,12 @@ class DashIsland extends Notifier<IslandModel?> {
           : !dataLive(ref.read(vehicleProvider))
               ? 'not_live'
               : 'held';
-      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': why});
+      logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': why, 'bottom': _atBottom});
       return;
     }
     switch ((kind, from)) {
-      // Away from the edge it is tucked to: down from the top, up from the
-      // bottom.
-      case ('pull_down', 'tucked') when !fromBottom:
-      case ('pull_up', 'tucked') when fromBottom:
+      // Away from the edge it is tucked to.
+      case ('pull_down', 'tucked'):
         _resetTuck(false);
         uiTap('island-untuck', {'from': 'pull'});
         _sync('untuck');
@@ -1363,10 +1382,10 @@ class DashIsland extends Notifier<IslandModel?> {
         _tucked = true;
         _sync('pull_tuck');
       default:
-        logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': 'no_step'});
+        logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': 'ignored', 'why': 'no_step', 'bottom': _atBottom});
         return;
     }
-    logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': state?.state ?? 'hidden'});
+    logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': state?.state ?? 'hidden', 'bottom': _atBottom});
   }
 
   /// All apps from the panel: the Apps sheet over the app where it can
@@ -1393,7 +1412,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'step': step.name,
       'index': step.index + 1,
       'of': GuideStep.values.length,
-      'text': row ? step.navText : step.text,
+      'text': step.textFor(row: row, bottom: _atBottom),
       'next': 'Next',
       'skip': 'Skip',
     };
