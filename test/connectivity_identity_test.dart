@@ -333,9 +333,9 @@ void main() {
       expect(find.descendant(of: k('emergency-owner'), matching: find.text('Asha')), findsOneWidget);
     });
 
-    testWidgets('mock emergency card is unchanged', (tester) async {
+    testWidgets('mock emergency card shows what the scooter shows, no placeholders', (tester) async {
       await pump(tester, EmergencySheet(onClose: () {}), live: false, stack: true);
-      expect(find.text('Add in settings'), findsNWidgets(2));
+      expect(find.text('Add in settings'), findsNothing);
       expect(k('emergency-owner'), findsOneWidget);
     });
   });

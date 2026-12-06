@@ -87,6 +87,22 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.6': ReleaseNotes('0.6.0-beta.6', [
+    ReleaseNote('settings-regrouped', 'Settings is regrouped into Riding, Safety, Lights, Display and more, in plain words.',
+        kind: NoteKind.improved),
+    ReleaseNote('dash-tour', 'Your dashboard tour: see where things are again in Settings, General, Guides.',
+        kind: NoteKind.added, showMe: ShowMe.themeGuide),
+    ReleaseNote('tips', 'Small tips point out swipes you have not tried yet. Turn them off in Settings, General.',
+        kind: NoteKind.added),
+    ReleaseNote('simpler-shade', 'The pull-down controls are simpler: Wi-Fi, hotspot, Bluetooth, look and updates.',
+        kind: NoteKind.improved, showMe: ShowMe.quickControls),
+    ReleaseNote('riding-text', 'On the move, warnings and messages are bigger and stay clear of directions.',
+        kind: NoteKind.improved),
+    ReleaseNote('safety-confirm', 'Turning off motor cut-off, fall detection or tow detection now asks first.',
+        kind: NoteKind.improved),
+    ReleaseNote('apps-keyboard', 'In Apps, tap anywhere outside search to put the keyboard away.',
+        kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.5': ReleaseNotes('0.6.0-beta.5', [
     ReleaseNote('island-pulls', 'Pull the island down for controls and apps, or up to tuck it away.',
         kind: NoteKind.added),
