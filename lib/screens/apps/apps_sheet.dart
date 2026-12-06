@@ -102,7 +102,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     _shownMicros;
     _icons;
     _searchFocus.addListener(() => ref.read(appsSearchFocusProvider.notifier).set(_searchFocus.hasFocus));
-    Future.microtask(() {
+    // Over an app, after the window's first frame is on screen: the reads
+    // (a JNI usage query among them) would otherwise run while it is made.
+    final overlaid = ref.read(appSurfaceProvider) == AppSurface.overlay;
+    (overlaid ? overlayShown() : Future<void>.microtask(() {})).then((_) {
       if (!mounted) return;
       ref.read(appManagerProvider.notifier).refresh();
       ref.read(accessProvider.notifier).refresh();

@@ -277,4 +277,26 @@ void main() {
     await t.pumpAndSettle();
     expect(t.getRect(last).right, lessThanOrEqualTo(closeAll.left));
   });
+
+  testWidgets('over an app, the reads at open wait for the window\'s first frame on screen', (t) async {
+    final platform = MockPlatformService()..recent = const RecentRead(apps: []);
+    final c = ProviderContainer(overrides: [
+      platformServiceProvider.overrideWithValue(platform),
+      appIconDecoderProvider.overrideWithValue(testIconDecoder),
+      catalogPublicKeyProvider.overrideWithValue(''),
+      bundledCatalogProvider.overrideWithValue(_flaggedJson),
+    ]);
+    addTearDown(c.dispose);
+    surfaceChanged(c, AppSurface.overlay, reason: 'open');
+    await t.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(home: const SizedBox(), builder: (_, _) => const OverlayAppsSheet()),
+    ));
+    await t.pump();
+    expect(platform.recentReads, 0);
+    overlayFirstFrameShown();
+    await t.pump();
+    expect(platform.recentReads, 1);
+    await t.pump(overlayShownWait);
+  });
 }

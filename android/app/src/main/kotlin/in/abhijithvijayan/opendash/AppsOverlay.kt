@@ -138,7 +138,12 @@ object AppsOverlay {
         releasedAt = if (release > 0 && started - release in 0..1000) release else 0L
         view.addOnFirstFrameRenderedListener(object : FlutterUiDisplayListener {
             override fun onFlutterUiDisplayed() {
-                if (window !== holder || openedAt == 0L) return
+                if (window !== holder) return
+                try {
+                    channel?.invokeMethod("shown", null)
+                } catch (_: Exception) {
+                }
+                if (openedAt == 0L) return
                 val now = SystemClock.uptimeMillis()
                 val ms = now - openedAt
                 openedAt = 0L
