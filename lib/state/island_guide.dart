@@ -8,15 +8,25 @@ import '../services/prefs_service.dart';
 /// two lines at most.
 enum GuideStep {
   tap('Tap the island for hazard and more', 'Tap Apps for all your apps'),
-  pullDown('Pull it down for all your apps', 'Or pull this row down for them'),
-  pullUp('Pull it up to tuck it away', 'Pull the row up to tuck it away'),
+  pullDown('Pull it down for all your apps', 'Or pull this row down for them',
+      bottomText: 'Pull it up for all your apps', bottomNavText: 'Or pull this row up for them'),
+  pullUp('Pull it up to tuck it away', 'Pull the row up to tuck it away',
+      bottomText: 'Pull it down to tuck it away', bottomNavText: 'Pull the row down to tuck it away'),
   hold('Press and hold, then drag to move it', 'Press and hold the row, then drag to move it'),
   // The closing tip: the high beam key is a backup control, off until a
   // rider with a broken handlebar switch turns it on.
   nav('Dashboard and Back stay. Broken switch? Riding → Backup controls', 'Dashboard and Back stay. Broken switch? Riding → Backup controls');
 
-  const GuideStep(this.text, this.navText);
+  const GuideStep(this.text, this.navText, {this.bottomText, this.bottomNavText});
   final String text;
+
+  /// The step on an island kept to the bottom edge, where the pulls are
+  /// mirrored (`DashIsland._atBottom`).
+  final String? bottomText;
+  final String? bottomNavText;
+
+  String textFor({required bool row, required bool bottom}) =>
+      row ? (bottom ? bottomNavText : null) ?? navText : (bottom ? bottomText : null) ?? text;
 
   /// Over an app that is not for riding only the row is drawn (Dashboard,
   /// Back, Apps): the step as it reads there.
@@ -44,7 +54,9 @@ class IslandGuide extends Notifier<GuideStep?> {
   }
 
   /// The rider did something on the island: [kind] is a gesture
-  /// (`pull_down`, `pull_up`, `hold`), `tap` (the row) or `dashboard`.
+  /// (`pull_down`, `pull_up`, `hold`; a pull already mirrored for an island
+  /// at the bottom, so `pull_down` is away from its edge), `tap` (the row)
+  /// or `dashboard`.
   void heard(String kind) {
     final step = state;
     if (step == null) return;

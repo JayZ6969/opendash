@@ -784,7 +784,7 @@ void main() {
         expect(b.sets.last['state'], 'compact');
         b.emit('gesture', {'kind': 'pull_up', 'up': 3});
         expect(b.sets.last['state'], 'tucked');
-        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'compact', 'to': 'tucked'});
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'compact', 'to': 'tucked', 'bottom': false});
       });
     });
 
@@ -797,7 +797,35 @@ void main() {
         expect(b.sets.last['state'], 'tucked', reason: 'down runs into the bottom edge');
         b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'bottom'});
         expect(b.sets.last['state'], 'compact');
-        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'tucked', 'to': 'compact'});
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'tucked', 'to': 'compact', 'bottom': true},
+            reason: 'logged as the pull away from the edge');
+      });
+    });
+
+    test('at the bottom every pull is mirrored: up opens the panel, down closes it, a second down tucks', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('edge', {'edge': 'bottom'});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'tucked', reason: 'down is toward the bottom edge: it tucks');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'compact');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 3, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 4, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'compact');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 5, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('moved back to the top, pulls are the top\'s again', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'top'});
+        expect(b.sets.last['state'], 'compact');
       });
     });
 
@@ -831,7 +859,7 @@ void main() {
         final before = b.sets.length;
         b.emit('gesture', {'kind': 'pull_down', 'up': 1});
         expect(b.sets.length, before);
-        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'compact', 'to': 'ignored', 'why': 'moving'});
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'compact', 'to': 'ignored', 'why': 'moving', 'bottom': false});
       });
     });
 
@@ -942,7 +970,7 @@ void main() {
         expect(b.sets.last['pulls'], isTrue);
         b.emit('gesture', {'kind': 'pull_down', 'up': 1});
         expect(b.sets.last['state'], 'compact');
-        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'tucked', 'to': 'compact'});
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'tucked', 'to': 'compact', 'bottom': false});
       });
     });
 
@@ -1325,6 +1353,32 @@ void main() {
         b.emit('guide', {'choice': 'next'});
         expect(guide(b)!['step'], 'pullUp');
         b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(c.read(islandGuideProvider), GuideStep.hold);
+      });
+    });
+
+    test('at the bottom the guide says up for apps and down to tuck, and hears the mirrored pulls', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(guide(b)!['text'], GuideStep.pullDown.text);
+        b.emit('edge', {'edge': 'bottom'});
+        expect(guide(b)!['text'], 'Pull it up for all your apps');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1, 'edge': 'bottom'});
+        expect(c.read(islandGuideProvider), GuideStep.pullUp);
+      });
+    });
+
+    test('at the bottom the tuck step is done by a pull down', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('guide', {'choice': 'next'});
+        b.emit('edge', {'edge': 'bottom'});
+        expect(guide(b)!['text'], 'Pull it down to tuck it away');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1, 'edge': 'bottom'});
         expect(c.read(islandGuideProvider), GuideStep.hold);
       });
     });
