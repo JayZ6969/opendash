@@ -79,6 +79,11 @@ abstract final class PrefsKeys {
   static const appsSeen = 'apps.seen';
   static const appsKept = 'apps.kept';
 
+  /// Each flagged app's removal card as last answered, by the catalogue's
+  /// id: `{d: day, k?: day kept, p?: flag print}` (UTC days since 1970, -1
+  /// while the clock was not trusted), at most `FlaggedPrompt.cap` ids.
+  static const flaggedAnswered = 'flagged.answered';
+
   /// A theme was offered and the rider said "Not now": a dot on Settings →
   /// Display until they open it.
   static const themeDot = 'theme.dot';

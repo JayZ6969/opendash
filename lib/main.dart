@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'dart:math' as math;
 import 'dart:async';
+import 'widgets/overlays/flagged_app_card.dart';
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/phone_update_card.dart';
 import 'widgets/overlays/notice_card.dart';
@@ -921,6 +922,7 @@ class _Root extends ConsumerWidget {
             const ThemeWithdrawnCard(),
             const ThemeGuideCard(),
             const WhatsNewOverlay(),
+            const FlaggedAppCard(),
             const StorageWarningCard(),
             const PhoneUpdateCard(),
             const NoticeCard(),
