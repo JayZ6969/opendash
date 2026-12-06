@@ -19,6 +19,9 @@ enum SoundPreset {
 
   /// Stock `Constants.Moods`, the value of ClientCmd `INT_MODE_UPDATE`.
   final int moodId;
+
+  /// Stock's fourth mood, which OpenDash has no card for.
+  static const careMoodId = 3;
 }
 
 /// Engine sound preset and volumes. The preset, Motor Sound and Chime Volume
@@ -28,11 +31,16 @@ class SoundSettings {
     this.preset = SoundPreset.bolt,
     this.motorVolume = 50,
     this.chimeVolume = 60,
+    this.care = false,
   });
 
   final SoundPreset preset;
   final int motorVolume;
   final int chimeVolume;
+
+  /// The scooter reports Care (mood 3): no preset is selected and none is
+  /// sent until the rider picks one.
+  final bool care;
 
   /// Every HHMIS switches the engine sound off at motor volume 0 and on above
   /// it (`SettingsServerConnection.setMotorVolume`); stock's Motor Sound
@@ -43,24 +51,31 @@ class SoundSettings {
     SoundPreset? preset,
     int? motorVolume,
     int? chimeVolume,
+    bool? care,
   }) =>
       SoundSettings(
         preset: preset ?? this.preset,
         motorVolume: motorVolume ?? this.motorVolume,
         chimeVolume: chimeVolume ?? this.chimeVolume,
+        care: care ?? this.care,
       );
 
   @override
   bool operator ==(Object other) =>
-      other is SoundSettings && other.preset == preset && other.motorVolume == motorVolume && other.chimeVolume == chimeVolume;
+      other is SoundSettings &&
+      other.preset == preset &&
+      other.motorVolume == motorVolume &&
+      other.chimeVolume == chimeVolume &&
+      other.care == care;
 
   @override
-  int get hashCode => Object.hash(preset, motorVolume, chimeVolume);
+  int get hashCode => Object.hash(preset, motorVolume, chimeVolume, care);
 
   Map<String, Object> toJson() => {
         'preset': preset.name,
         'motorVolume': motorVolume,
         'chimeVolume': chimeVolume,
+        'care': care,
       };
 
   /// Field by field, so one bad value keeps the others.
@@ -85,6 +100,7 @@ class SoundSettings {
       preset: preset ?? d.preset,
       motorVolume: level('motorVolume', d.motorVolume),
       chimeVolume: level('chimeVolume', d.chimeVolume),
+      care: map['care'] == true,
     );
   }
 }
@@ -108,8 +124,21 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
 
   void setPreset(SoundPreset p) {
     if (_refused) return;
-    _set(state.copyWith(preset: p));
+    _set(state.copyWith(preset: p, care: false));
     ref.read(vehicleProvider.notifier).setSoundMood(p.moodId);
+  }
+
+  /// The mood the scooter stores (`INT_PROFILE_MODE_UPDATE`, stock
+  /// `Constants.MoodsType`). The vehicle wins and nothing is sent back; an
+  /// id stock does not have changes nothing.
+  void mirrorMood(int id) {
+    final preset = SoundPreset.values.where((p) => p.moodId == id).firstOrNull;
+    final next = id == SoundPreset.careMoodId
+        ? state.copyWith(care: true)
+        : preset == null
+        ? state
+        : state.copyWith(preset: preset, care: false);
+    if (next != state) _set(next);
   }
 
   /// Stock's slider scale for `updateMotorVolume` / `updateChimeVolume`;
