@@ -942,10 +942,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
     _toast(state.trunkOpen ? 'Trunk opened' : 'Trunk closed', ToastType.success);
   }
 
-  void lockScooter() {
-    setLocked(true);
-    _toast('Scooter locked', ToastType.success);
-  }
+  void lockScooter() => setLocked(true);
 
   /// The mock locks only when its animation ends, so a lock called off
   /// before then has sent nothing.

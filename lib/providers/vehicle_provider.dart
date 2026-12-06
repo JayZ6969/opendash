@@ -4260,7 +4260,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
         logEvent('safety', 'lock_can', {'via': can.via, 'why': ?can.reason});
         if (state.pendingLock != attempt) return;
         if (can.via != null) {
-          toast('Locking');
+          // No "Locking" toast: the lock key or the shade says it, and the
+          // lock screen follows (2026-12-06: seven in one log).
           // The server's success says the frame was queued, not that the VCU
           // saw it (an asleep bridge drops it and still answers success):
           // with no "locked" echo in time, CTA_LOCK goes too.
@@ -4285,10 +4286,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         }
       }
       final r = await _send('sendIntCmd', {'cmd': cmd, 'value': value});
-      if (r.ok) {
-        toast('Locking');
-        return;
-      }
+      if (r.ok) return;
       _toastFailure(r);
       if (state.pendingLock != attempt) return;
       _lockTimer?.cancel();
@@ -4378,10 +4376,8 @@ class AidlVehicleNotifier extends VehicleNotifier {
       'after_failure': next.lockFailedAtMicros != null,
       if (handlebarFree) 'handlebar_free': true,
     });
-    // Takes back a "did not confirm" the rider has already seen.
-    if (next.lockFailedAtMicros != null) {
-      toast('Scooter locked', ToastType.success);
-    }
+    // A "did not confirm" the rider has seen is taken back by the lock
+    // screen itself: no "Scooter locked" under it.
     // ESCL still at 4 after the vehicle locked: the latch holds but the
     // handlebar is free. Warn, don't fail.
     if (handlebarFree) {

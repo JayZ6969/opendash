@@ -1938,7 +1938,8 @@ void main() {
     h.notifier.autoPark();
     await Future<void>.delayed(Duration.zero);
     expect(h.calls, ['sendIntCmd {cmd: ${HhmisCmd.sideStandStatus}, value: ${HhmisCmd.sideStandLockNow}}']);
-    expect(h.container.read(toastProvider)?.message, 'Locking', reason: 'the vehicle state echo confirms the lock, not the send');
+    // No "Locking" toast (2026-12-06): the countdown and the lock screen say it.
+    expect(h.container.read(toastProvider), isNull);
     expect(HhmisCmd.sideStandStatus, 'INT_SIDE_STAND_STATUS');
     expect(HhmisCmd.sideStandLockNow, 1);
     expect(HhmisCmd.sideStandRideNow, 0);
@@ -2970,7 +2971,7 @@ void main() {
           expect(h.state.pendingLock, isNull);
           expect(h.state.lockFailedAtMicros, isNull);
           expect(data(events('safety', 'lock_confirmed').single)['after_failure'], isTrue);
-          expect(h.container.read(toastProvider)?.message, 'Scooter locked');
+          expect(h.container.read(toastProvider)?.message, isNot('Scooter locked'), reason: 'the lock screen says it');
         });
       });
 

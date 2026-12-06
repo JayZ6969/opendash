@@ -508,6 +508,43 @@ void main() {
       expect(log('bt', 'reconnect').single, isEmpty, reason: 'no address in the log');
     });
 
+    // 2026-12-06 log: six "Bluetooth connected" and six "Bluetooth
+    // disconnected" in 45 minutes, every one OpenDash's own switch at a
+    // lock or an unlock.
+    test('the phone leaving at the lock and coming back at the unlock is not toasted; later it is', () async {
+      var now = 0;
+      AnalyticsLogger.instance.monoOverride = () => now;
+      addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+      await prefs({});
+      await start(connected: pixel);
+      c.listen(btWatcherProvider, (_, _) {});
+      v().setBtConnected(true, name: pixelName);
+      await pumpEventQueue();
+      c.read(toastProvider.notifier).dismiss();
+      AnalyticsLogger.instance.resetForTest();
+      AnalyticsLogger.instance.monoOverride = () => now;
+      v().debugSetBtLock(true);
+      await pumpEventQueue();
+      now += 2000000;
+      v().setBtConnected(false);
+      await pumpEventQueue();
+      expect(c.read(toastProvider), isNull);
+      expect(log('bt', 'disconnect_quiet').single, containsPair('reason', 'bt_lock'));
+      now += 600000000;
+      v().debugSetBtLock(false);
+      await pumpEventQueue();
+      now += 8000000;
+      v().setBtConnected(true, name: pixelName);
+      await pumpEventQueue();
+      expect(c.read(toastProvider), isNull);
+      expect(log('bt', 'connect_quiet').single, containsPair('reason', 'bt_lock'));
+      // Unlocked a while: a phone leaving is news again.
+      now += BtSettingsNotifier.lockSwitchQuiet.inMicroseconds;
+      v().setBtConnected(false);
+      await pumpEventQueue();
+      expect(c.read(toastProvider)?.message, 'Bluetooth disconnected');
+    });
+
     test('locked, with no word yet on the Bluetooth lock, the link is left as it is', () async {
       await prefs({PrefsKeys.btOn: false});
       c = ProviderContainer(overrides: [
