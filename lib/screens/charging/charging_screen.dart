@@ -25,28 +25,51 @@ import '../../themes/engine/theme_api.dart';
 /// Core's charging screen. A theme with its own face
 /// (`DashSkin.buildChargingFace`) draws it, and core keeps the charge-limit
 /// popup over it; otherwise this is Classic's screen. A face that throws
-/// hands over to Classic, as a cluster does.
-class ChargingScreen extends ConsumerWidget {
+/// hands over to Classic, as a cluster does. A face that places no trunk
+/// key gets core's, where Classic has it: the charger cable lives in the
+/// trunk, and stock keeps its trunk button while charging.
+class ChargingScreen extends ConsumerStatefulWidget {
   const ChargingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChargingScreen> createState() => _ChargingFaceState();
+}
+
+class _ChargingFaceState extends ConsumerState<ChargingScreen> {
+  /// Learnt from the kit once the face is drawn: a face builds its keys
+  /// lazily, so the kit knows only after a frame. Assumed placed until then,
+  /// so a face with its own never shows two.
+  bool _faceTrunk = true;
+
+  @override
+  Widget build(BuildContext context) {
     final skin = ref.watch(activeSkinProvider);
     final palette = ref.watch(uiThemeProvider);
+    final kit = CoreKit(palette, ground: skin.background(palette));
     Widget? face;
     try {
-      face = skin.buildChargingFace(CoreKit(palette, ground: skin.background(palette)));
+      face = skin.buildChargingFace(kit);
     } catch (e) {
       if (skin.id == 'classic') rethrow;
       Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
     }
     if (face == null) return const _ClassicCharging();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final placed = kit.placed.contains('trunk');
+      if (mounted && placed != _faceTrunk) setState(() => _faceTrunk = placed);
+    });
     final ground = skin.background(palette);
     final limitOpen = ref.watch(vehicleProvider.select((v) => v.hyperCharging)) && ref.watch(chargeLimitPopupProvider);
     return Stack(
       children: [
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         Positioned.fill(child: face),
+        if (!_faceTrunk)
+          const Positioned(
+            left: 72,
+            top: DashboardScreen.trunkTop,
+            child: RepaintBoundary(child: DashboardTrunkButton()),
+          ),
         if (limitOpen) ...[
           Positioned.fill(
             child: GestureDetector(

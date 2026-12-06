@@ -140,8 +140,11 @@ abstract final class CockpitLayout {
   static const keyTop = 168.0;
   static const keyGap = 12.0;
 
+  /// The trunk key, under Apps on the left; on the charger as well.
+  static const trunkTop = keyTop + touch + keyGap;
+
   /// The temperature card, in the trunk key's row on the right.
-  static const tempTop = keyTop + touch + keyGap;
+  static const tempTop = trunkTop;
   static const centerLeft = 445.0;
   static const centerWidth = 390.0;
   static const emblemTop = 92.0;
@@ -170,6 +173,20 @@ abstract final class CockpitLayout {
   static const rowHeight = 80.0;
 }
 
+Color cockpitGlow(DashPalette p) => p.brand ?? p.normal;
+
+/// Core's keys in Cockpit's cut, lit in the brand colour while pressed: on
+/// the dash and on the charger alike.
+ControlStyle cockpitKeyStyle(DashPalette p, bool pressed, {Widget Function(Color)? glyph}) => ControlStyle(
+      fill: p.inkLift,
+      border: p.slate,
+      foreground: pressed ? cockpitGlow(p) : p.bone,
+      radius: 14,
+      fontFamily: CockpitType.family,
+      labelSize: 22,
+      customGlyph: glyph,
+    );
+
 class _CockpitCluster extends StatelessWidget {
   const _CockpitCluster(this.kit);
   final ClusterKit kit;
@@ -177,16 +194,8 @@ class _CockpitCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
-    final glow = p.brand ?? p.normal;
-    ControlStyle keyStyle(bool pressed, {Widget Function(Color)? glyph}) => ControlStyle(
-          fill: p.inkLift,
-          border: p.slate,
-          foreground: pressed ? glow : p.bone,
-          radius: 14,
-          fontFamily: CockpitType.family,
-          labelSize: 22,
-          customGlyph: glyph,
-        );
+    final glow = cockpitGlow(p);
+    ControlStyle keyStyle(bool pressed, {Widget Function(Color)? glyph}) => cockpitKeyStyle(p, pressed, glyph: glyph);
 
     return Stack(
       key: const ValueKey('cockpit-cluster'),
