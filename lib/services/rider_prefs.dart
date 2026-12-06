@@ -142,6 +142,7 @@ abstract final class RiderPrefs {
     PrefsKeys.chargeHistory,
     PrefsKeys.rideSegments,
     PrefsKeys.rangeBasis,
+    PrefsKeys.greetedAt,
     PrefsKeys.chargeLimit,
     PrefsKeys.hillHoldOnOnce,
     PrefsKeys.standBypassConfirmed,

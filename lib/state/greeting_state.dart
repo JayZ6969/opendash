@@ -61,6 +61,10 @@ class GreetingNotifier extends Notifier<String?> {
 
   /// [rider] just unlocked (null: not known): greeted by [name], or by the
   /// profile's name when none is given, when the unlock is news.
+  /// Greeted this run, and when by a trusted clock (null: untrusted): the
+  /// pref can be missing or unreadable, and must not make every unlock new.
+  final _greetedThisRun = <String, int?>{};
+
   void greet({required String? rider, String? name}) {
     final lockedFor = _lockedFor;
     _lockedFor = null;
@@ -72,11 +76,15 @@ class GreetingNotifier extends Notifier<String?> {
     final String why;
     if (lockedFor != null && lockedFor >= lockedLongEnough) {
       why = 'locked_long';
-    } else if (trusted && (last == null || !_sameDay(DateTime.fromMillisecondsSinceEpoch(last), wall))) {
+    } else if (trusted && [last, _greetedThisRun[key]].whereType<int>().every((t) => !_sameDay(DateTime.fromMillisecondsSinceEpoch(t), wall))) {
       why = 'first_today';
+    } else if (!trusted && !_greetedThisRun.containsKey(key)) {
+      // No day to judge by yet: the first unlock of this run, as before.
+      why = 'first_run';
     } else {
       return;
     }
+    _greetedThisRun[key] = trusted ? wall.millisecondsSinceEpoch : null;
     if (trusted) _write(kept..remove(key)..[key] = wall.millisecondsSinceEpoch);
     logEvent('greeting', 'shown', {'why': why, if (lockedFor != null) 'locked_min': lockedFor.inMinutes});
     show(name: name);

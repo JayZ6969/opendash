@@ -78,18 +78,22 @@ void main() {
     });
   });
 
-  test('an untrusted clock decides nothing by the day; a long lock still greets, without the hour', () {
+  test('an untrusted clock decides nothing by the day: the first unlock of the run greets, then a long lock, without the hour', () {
     run((async, c, v, wait) {
       TrustedClock.configure(firmwareBuildMs: DateTime(2027).millisecondsSinceEpoch, elapsedRealtimeMs: 0);
       expect(TrustedClock.trusted, isFalse);
       v.setLocked(false);
-      expect(c.read(greetingProvider), isNull);
+      expect(c.read(greetingProvider), 'Hello, Owner');
       wait(const Duration(seconds: 5));
+      v.setLocked(true);
+      wait(const Duration(seconds: 10));
+      v.setLocked(false);
+      expect(c.read(greetingProvider), isNull, reason: 'once this run, not at every unlock');
       v.setLocked(true);
       wait(const Duration(minutes: 31));
       v.setLocked(false);
       expect(c.read(greetingProvider), 'Hello, Owner');
-      expect(whys(), ['locked_long']);
+      expect(whys(), ['first_run', 'locked_long']);
       expect(PrefsService.getString(PrefsKeys.greetedAt, ''), isEmpty, reason: 'no time recorded off a wrong clock');
     });
   });
