@@ -287,10 +287,14 @@ class HelperService : AccessibilityService() {
         val tabGravity = if (shown is Shown.Row && shown.tucked) tabGravity() else null
         val content = listOf(shown, s.getBoolean(HelperContract.K_LIGHT), s.getInt(HelperContract.K_BONE), tabGravity, Hub.island?.get("guide"))
         if (shown is Shown.Row && shown.island && showIsland(shown, content)) return
-        dropIsland()
+        // OpenDash's Apps sheet is coming up under this window (an
+        // accessibility overlay, always above it): the open panel stayed
+        // over the sheet while it faded (2026-12-06). Gone at once.
+        val sheet = Hub.island?.get("state") == "sheet"
+        dropIsland(now = sheet)
         val current = win
         if (shown is Shown.Nothing) {
-            fadeOut(current)
+            if (sheet && current != null) remove(current) else fadeOut(current)
             win = null
             return
         }
@@ -449,14 +453,27 @@ class HelperService : AccessibilityService() {
         }
     }
 
-    private fun dropIsland() {
+    private fun dropIsland(now: Boolean = false) {
         val w = island ?: return
         island = null
         islandModel = null
         islandRow = null
         w.animate().cancel()
-        w.animate().alpha(0f).setDuration(120).withEndAction { w.remove() }.start()
+        if (now) {
+            w.visibility = View.INVISIBLE
+            w.remove()
+        } else {
+            w.animate().alpha(0f).setDuration(120).withEndAction { w.remove() }.start()
+        }
         unhost()
+    }
+
+    private fun remove(old: Win) {
+        old.view.animate().cancel()
+        try {
+            wm.removeViewImmediate(old.view)
+        } catch (_: Exception) {
+        }
     }
 
     private fun unhost() {

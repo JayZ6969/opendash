@@ -48,9 +48,62 @@ class IslandTabTest {
         assertEquals(768f - 10f, p.bottom)
     }
 
-    @Test fun `left and right snaps put the band against the side edge`() {
-        assertEquals(0f, IslandTab.band(w, h, "tl", 0f).left)
-        assertEquals(1280f, IslandTab.band(w, h, "tr", 0f).right)
+    @Test fun `left and right snaps put the band under the middle of the island, not in the corner`() {
+        assertEquals(16f + 460f / 2 - 84f, IslandTab.band(w, h, "tl", 0f, islandW = 460f).left)
+        assertEquals(1280f - 16f - 460f / 2 + 84f, IslandTab.band(w, h, "tr", 0f, islandW = 460f).right)
+    }
+
+    @Test fun `the band never leaves the screen`() {
+        assertEquals(0f, IslandTab.band(w, h, "tl", 0f, islandW = 100f).left)
+        assertEquals(1280f, IslandTab.band(w, h, "br", 0f, islandW = 100f).right)
+    }
+
+    private val snaps = listOf("tl", "tc", "tr", "bl", "bc", "br")
+    private fun mid(left: Float, width: Float) = left + width / 2
+
+    @Test fun `the tab, the island growing out of it and the closed island share one middle, every snap`() {
+        val closed = 492f
+        val margin = 12f
+        for (snap in snaps) {
+            val band = IslandTab.band(w, h, snap, 0f, islandW = closed)
+            val tab = (band.left + band.right) / 2
+            val island = mid(IslandTab.islandLeft(w, snap, closed), closed)
+            assertEquals(snap, tab, island, 0.01f)
+            // The window round the growing island: one resize, to the
+            // closed island's size, [margin] round it, placed as Android is
+            // told to place it (panel pixels = design pixels here).
+            val ww = (closed + 2 * margin).toInt()
+            val windowX = IslandTab.windowLeft(w.toInt(), snap, ww, (IslandTab.EDGE - margin).toInt())
+            for (step in 0..10) {
+                val grown = 144f + (closed - 144f) * step / 10
+                val left = windowX + IslandTab.drawnLeft(ww.toFloat(), snap, grown, closed, margin, fromTab = true)
+                assertEquals("$snap at $step/10", tab, mid(left, grown), 0.6f)
+            }
+        }
+    }
+
+    @Test fun `opening the panel keeps the edge the island is snapped to, and the middle when centred`() {
+        val closed = 492f
+        val panel = 680f
+        for (snap in snaps) {
+            val c = IslandTab.islandLeft(w, snap, closed)
+            val p = IslandTab.islandLeft(w, snap, panel)
+            when (snap[1]) {
+                'l' -> assertEquals(snap, c, p)
+                'r' -> assertEquals(snap, c + closed, p + panel)
+                else -> assertEquals(snap, mid(c, closed), mid(p, panel))
+            }
+            // Drawn in its window it stays on that edge as it grows.
+            val ww = panel + 24f
+            for (grown in listOf(closed, (closed + panel) / 2, panel)) {
+                val left = IslandTab.drawnLeft(ww, snap, grown, panel, 12f, fromTab = false)
+                when (snap[1]) {
+                    'l' -> assertEquals(12f, left)
+                    'r' -> assertEquals(ww - 12f, left + grown)
+                    else -> assertEquals(ww / 2, mid(left, grown))
+                }
+            }
+        }
     }
 
     @Test fun `a finger at the edge, inside the band or on the pill hits, outside does not`() {

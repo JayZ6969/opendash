@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants.dart';
 import '../../models/app_catalog.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
@@ -58,6 +59,16 @@ class AppsSheet extends ConsumerStatefulWidget {
   /// Around the sheet and inside it.
   static const margin = 24.0;
   static const pad = 24.0;
+
+  /// Over another app, the first tile: the way back to OpenDash, among the
+  /// apps where a rider looks for it (owner, 2026-12-06).
+  static const dashboardTile = SheetApp(
+    id: 'dashboard',
+    label: 'Dashboard',
+    package: ownPackage,
+    installed: InstalledApp(package: ownPackage, label: appName),
+    group: AppsGroup.all,
+  );
 
   @override
   ConsumerState<AppsSheet> createState() => _AppsSheetState();
@@ -162,6 +173,11 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   void _openTile(SheetApp a) {
     HapticFeedback.lightImpact();
+    if (identical(a, AppsSheet.dashboardTile)) {
+      uiTap('apps-tile', {'id': 'dashboard'});
+      unawaited(ref.read(overlaySheetProvider.notifier).dashboard());
+      return;
+    }
     uiTap('apps-tile', {'id': a.entry?.id ?? (a.warned != null ? 'flagged' : 'other')});
     final entry = a.entry;
     final actions = ref.read(appsSheetActionsProvider);
@@ -196,7 +212,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   bool _removable(SheetApp a) {
     final app = a.installed;
-    if (app == null) return false;
+    if (app == null || identical(a, AppsSheet.dashboardTile)) return false;
     final read = ref.read(recentAppsProvider.notifier).lastRead;
     return removable(app, entry: a.entry, ime: read?.ime, launcher: read?.launcher);
   }
@@ -204,6 +220,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   /// A long press on a tile: Remove, through Android's own dialog, for an
   /// app the rider installed; a word on why not for the rest.
   void _askRemove(SheetApp a) {
+    if (identical(a, AppsSheet.dashboardTile)) return;
     HapticFeedback.mediumImpact();
     uiTap('apps-tile-hold', {'removable': _removable(a)});
     logModalShow('app_remove', reason: _removable(a) ? 'removable' : 'protected');
@@ -280,14 +297,17 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     final stockGone = ref.watch(stockMissingProvider) != null ||
         !ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     final catalog = ref.watch(catalogProvider);
-    final apps = sheetApps(
+    final apps = [
+      if (_overApp) AppsSheet.dashboardTile,
+      ...sheetApps(
       catalog: catalog,
       present: (a) =>
           (statuses[a.id]?.present ?? false) && !a.comingSoon && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta),
       outside: outside,
       launchable: ref.read(outsideAppsProvider.notifier).installed,
       stock: !stockGone,
-    );
+    ),
+    ];
     final updates = catalog.where((a) => statuses[a.id] == AppStatus.updateAvailable).length;
     final hasFlagged = apps.any((a) => a.flagged);
     final group = !hasFlagged && _group == AppsGroup.notTrusted ? AppsGroup.all : _group;

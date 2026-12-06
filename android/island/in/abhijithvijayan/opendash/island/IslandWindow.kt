@@ -101,7 +101,7 @@ class IslandWindow(
         val FACES = listOf("'wdth' 125, 'wght' 600", "'wdth' 100, 'wght' 600", "'wdth' 100, 'wght' 400")
 
         const val M = 12f
-        const val EDGE = 16
+        const val EDGE = IslandTab.EDGE
         const val ROW = 72f
         // At least 460, wider only as its content needs ([IslandRow]):
         // at 460 the boot button sat on "100%" when stopped in a mode.
@@ -190,6 +190,12 @@ class IslandWindow(
     private var grow = 1f
     private var destW = W_COLLAPSED
     private var destH = ROW
+    // The last frame drew the tab; the island now growing came out of it.
+    private var tabDrawn = false
+    private var fromTab = false
+    // A move and a resize wait for one empty frame ([relayout]).
+    private var blank = false
+    private var blankPosted = false
     private var blink: ValueAnimator? = null
     private var blinkOn = true
     private var animator: ValueAnimator? = null
@@ -450,7 +456,7 @@ class IslandWindow(
     }
 
     /// What [drawRow] will draw, measured with its paints.
-    private fun rowWidth(): Float {
+    private fun rowWidth(compact: Boolean = model["state"] == "compact"): Float {
         fun measure(s: String, face: Typeface, size: Float): Float {
             if (s.isEmpty()) return 0f
             text.typeface = face
@@ -465,10 +471,14 @@ class IslandWindow(
             label = maxOf(measure(str("unit"), caption, 20f), measure(str("mode"), label, 20f)),
             socNumber = if (soc == null) 0f else measure(soc.toInt().toString(), numeral, 30f),
             percent = if (soc == null) 0f else measure("%", caption, 20f),
-            trunk = bool("trunk") && model["state"] == "compact",
+            trunk = bool("trunk") && compact,
             lamps = listOf("highBeam", "trunkOpen").count { bool(it) },
         )
     }
+
+    /// The closed island this model stands for, tucked or not: where the
+    /// tab goes.
+    private fun closedWidth(): Float = if (bool("pill")) max(W_PILL, subWidth()) else rowWidth(compact = true)
 
     /// One resize to the larger of the two sizes, the animation inside
     /// it, then one more to the final size: a resize per frame is a
@@ -484,6 +494,7 @@ class IslandWindow(
         destW = toW
         destH = toH
         val growing = toW * toH >= fromW * fromH
+        fromTab = tabDrawn && !bool("tucked")
         relayout(max(fromW, toW), max(fromH, toH))
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = if (growing) 250 else 200
@@ -531,11 +542,13 @@ class IslandWindow(
         params.height = wh
         // The tab's band reaches the edge: Android keeps the window under
         // the status bar while that shows over the app.
-        val inset = if (bool("tucked")) 0 else scale.px(EDGE - M)
-        params.x = when (snap[1]) {
-            'l' -> inset
-            'r' -> screen.x - ww - inset
-            else -> (screen.x - ww) / 2
+        val tucked = bool("tucked")
+        val inset = if (tucked) 0 else scale.px(EDGE - M)
+        params.x = if (tucked) {
+            val b = band()
+            (scale.px((b.left + b.right) / 2f) - ww / 2).coerceIn(0, max(0, screen.x - ww))
+        } else {
+            IslandTab.windowLeft(screen.x, snap, ww, inset)
         }
         params.y = if (snap[0] == 'b') screen.y - wh - inset else inset
         report()
@@ -577,7 +590,7 @@ class IslandWindow(
             0
         }
         if (bool("tucked")) {
-            val b = IslandTab.band(scale.design(screen.x.toFloat()), scale.design(screen.y.toFloat()), snap, 0f)
+            val b = band()
             val top = scale.px(b.top) + shift
             host.placed(Rect(scale.px(b.left), top, scale.px(b.right), top + scale.px(IslandTab.BAND_DEPTH.toFloat())), holding(model))
             return
@@ -585,6 +598,8 @@ class IslandWindow(
         val y = (if (snap[0] == 'b') screen.y - edge - vh else edge) + shift
         host.placed(Rect(x, y, x + vw, y + vh), holding(model))
     }
+
+    private fun band() = IslandTab.band(scale.design(screen.x.toFloat()), scale.design(screen.y.toFloat()), snap, 0f, closedWidth())
 
     // isLaidOut turns true only after onLayout returns.
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -610,12 +625,48 @@ class IslandWindow(
     }
 
     private fun relayout(width: Float, height: Float) {
+        val x = params.x
+        val y = params.y
+        val pw = params.width
+        val ph = params.height
         place(width, height)
+        val moved = params.x != x || params.y != y
+        val sized = params.width != pw || params.height != ph
+        // Android moves a window at once but shows its last frame, drawn
+        // for the old size, at the new place until the next one: the tab
+        // flicked sideways by half the island's width as it grew into it,
+        // and back as it tucked (2026-12-06). Into or out of the tab, one
+        // empty frame goes first; the tab is too small to be missed for it.
+        if (blank || (moved && sized && (tabDrawn || bool("tucked")) && isAttachedToWindow && isLaidOut && windowVisibility == VISIBLE)) {
+            blank = true
+            invalidate()
+            return
+        }
+        applyLayout()
+    }
+
+    private fun applyLayout() {
         try {
             wm.updateViewLayout(this, params)
         } catch (_: Exception) {
         }
         placeAttachment()
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (!blank) {
+            super.draw(canvas)
+            return
+        }
+        if (blankPosted) return
+        blankPosted = true
+        // The next frame, once this empty one is on screen.
+        postOnAnimation {
+            blank = false
+            blankPosted = false
+            if (isAttachedToWindow) applyLayout()
+            invalidate()
+        }
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -629,6 +680,7 @@ class IslandWindow(
     private fun alpha(color: Int, a: Float): Int = Color.argb((Color.alpha(color) * a).toInt(), Color.red(color), Color.green(color), Color.blue(color))
 
     override fun onDraw(canvas: Canvas) {
+        tabDrawn = false
         if (!ghost() && h > 0f) {
             canvas.save()
             canvas.scale(scale.f, scale.f)
@@ -654,8 +706,10 @@ class IslandWindow(
         if (bool("tucked")) {
             // The window is laid out under the status bar when that shows,
             // so the band's top in it is its own top.
-            val band = IslandTab.band(width, height, snap, 0f)
+            // The window is placed round the band ([place]).
+            val band = IslandTab.band(width, height, "${snap[0]}c", 0f)
             val pill = IslandTab.pill(band, snap, tabPull)
+            tabDrawn = true
             val tab = if (light) lightTab else darkTab
             tab.setBounds(pill.left.toInt(), pill.top.toInt(), pill.right.toInt(), pill.bottom.toInt())
             tab.draw(canvas)
@@ -666,12 +720,7 @@ class IslandWindow(
             return
         }
 
-        // The island keeps its snapped edge while it changes size.
-        val left = when (snap[1]) {
-            'l' -> M
-            'r' -> width - M - w
-            else -> (width - w) / 2f
-        }
+        val left = IslandTab.drawnLeft(width, snap, w, destW, M, fromTab)
         val top = if (snap[0] == 'b') height - M - h else M
         rect.set(left, top, left + w, top + h)
         val radius = if (model["state"] == "panel") 32f else 36f
