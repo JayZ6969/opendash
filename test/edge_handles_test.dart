@@ -57,12 +57,12 @@ void main() {
   });
 
   group('the bottom edge into Apps', () {
-    testWidgets('a 120 x 8 pill 10 px up from the bottom edge, in the palette\'s light or dark grey', (tester) async {
+    testWidgets('a 120 x 6 pill 6 px up from the bottom edge, in the palette\'s light or dark grey', (tester) async {
       final c = await boot(tester);
       expect(shown(tester, 'apps-handle'), isTrue);
       final r = tester.getRect(k('apps-handle'));
-      expect(r.size, const Size(120, 8));
-      expect(r.bottom, 768 - 10);
+      expect(r.size, const Size(120, 6));
+      expect(r.bottom, 768 - 6);
       expect(r.center.dx, 640);
       expect(tester.widget<EdgeHandle>(k('apps-handle')).light, c.read(uiThemeProvider).isLight);
     });
@@ -101,12 +101,12 @@ void main() {
   });
 
   group('the top edge into the quick controls', () {
-    testWidgets('a matching pill 10 px down from the top edge', (tester) async {
+    testWidgets('a matching pill 6 px down from the top edge', (tester) async {
       final c = await boot(tester);
       expect(shown(tester, 'pull-handle'), isTrue);
       final r = tester.getRect(k('pull-handle'));
-      expect(r.size, const Size(120, 8));
-      expect(r.top, 10);
+      expect(r.size, const Size(120, 6));
+      expect(r.top, 6);
       expect(r.center.dx, 640);
       expect(tester.widget<EdgeHandle>(k('pull-handle')).light, c.read(uiThemeProvider).isLight);
     });
