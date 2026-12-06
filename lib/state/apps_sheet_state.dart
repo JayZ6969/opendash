@@ -13,6 +13,7 @@ import 'apps_state.dart';
 import 'outside_apps.dart';
 import 'prompt_surface.dart';
 import 'recent_apps.dart';
+import 'remove_apps.dart';
 import 'riding_lockout.dart';
 
 /// The Apps sheet opens over other apps in OpenDash's overlay window
@@ -120,7 +121,7 @@ class AppsSearchFocus extends Notifier<bool> {
 enum SheetOrigin { dash, island, nav }
 
 /// What over another app needs the whole dashboard (spec §8.3).
-enum SheetHandOver { access, warnedOpen, download, install, update, rollback, remove }
+enum SheetHandOver { access, warnedOpen, download, install, update, rollback, remove, removeSelected, removeApp }
 
 final overlaySheetProvider = NotifierProvider<OverlaySheet, SheetOrigin?>(OverlaySheet.new);
 
@@ -165,6 +166,7 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
     if (state == null) return;
     state = null;
     logEvent('apps', 'sheet_closed', {'reason': reason});
+    ref.read(removeAppsProvider.notifier).overlayGone();
     try {
       await ref.read(platformServiceProvider).closeAppsOverlay();
     } catch (_) {}
@@ -176,6 +178,7 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
     if (state == null) return;
     state = null;
     logEvent('apps', 'sheet_closed', {'reason': reason});
+    ref.read(removeAppsProvider.notifier).overlayGone();
   }
 
   Future<void> launch(CatalogApp app) async {
@@ -236,8 +239,12 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
         if (app != null) {
           ref.read(appManagerProvider.notifier).openAppInfo(app);
         } else if (warned != null) {
-          unawaited(ref.read(outsideAppsProvider.notifier).remove(warned));
+          unawaited(ref.read(removeAppsProvider.notifier).removeOne(warned.app.package));
         }
+      case SheetHandOver.removeSelected:
+        unawaited(ref.read(removeAppsProvider.notifier).removeSelected());
+      case SheetHandOver.removeApp:
+        if (id != null) unawaited(ref.read(removeAppsProvider.notifier).removeOne(id));
       case SheetHandOver.download || SheetHandOver.install || SheetHandOver.update || SheetHandOver.rollback || null:
         // The card is focused on the dash; its button is the rider's.
         break;

@@ -69,6 +69,7 @@ abstract final class PrefsKeys {
   /// app not in it is new to them. Absent until the first start that knows
   /// of it, which marks every app then offered as seen.
   static const appsSeen = 'apps.seen';
+  static const appsKept = 'apps.kept';
 
   /// A theme was offered and the rider said "Not now": a dot on Settings →
   /// Display until they open it.
