@@ -931,7 +931,7 @@ void main() {
           'skipped': 0,
           'beta': false,
         });
-        expect(usage.keys.toSet(), {'enabled', 'counted', 'url', 'payload'});
+        expect(usage.keys.toSet(), {'enabled', 'counted', 'url', 'payload', 'wcode_week'});
         expect(usage, containsPair('enabled', true));
         expect(usage, containsPair('counted', false));
         expect(usage, containsPair('url', usagePingUrl));
@@ -947,6 +947,7 @@ void main() {
           'stock',
           'android',
           'theme',
+          'wcode',
           ...hardwareKeys,
           ...storageKeys,
         });
