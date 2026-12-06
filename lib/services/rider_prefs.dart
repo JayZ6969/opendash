@@ -33,6 +33,7 @@ abstract final class RiderPrefs {
     PrefsKeys.shortcutKey,
     PrefsKeys.tempsAll,
     PrefsKeys.tripShowsRide,
+    PrefsKeys.islandGuide,
     PrefsKeys.sound,
     PrefsKeys.riding,
   };

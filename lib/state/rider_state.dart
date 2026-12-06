@@ -12,6 +12,7 @@ import '../services/rider_prefs.dart';
 import 'active_theme.dart';
 import 'auto_brightness.dart';
 import 'format_settings.dart';
+import 'island_guide.dart';
 import 'riding_settings.dart';
 import 'settings_state.dart';
 import 'shortcut_key.dart';
@@ -137,6 +138,7 @@ class RiderNotifier extends Notifier<bool> {
       shortcutChoiceProvider,
       tempsAllProvider,
       tripShowsRideProvider,
+      islandGuideProvider,
     ]) {
       ref.invalidate(p);
     }
