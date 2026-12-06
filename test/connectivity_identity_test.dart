@@ -155,13 +155,17 @@ void main() {
   });
 
   group('Connectivity section', () {
-    testWidgets('mock: the demo Wi-Fi list and both switches are there', (tester) async {
+    testWidgets('mock: the head unit\'s rows, fed by mock data', (tester) async {
       await pump(tester, const ConnectivitySection(), live: false);
-      expect(k('wifi-toggle'), findsOneWidget);
-      expect(k('wifi-HomeWifi_5G'), findsOneWidget);
-      expect(k('wifi-scan'), findsOneWidget);
-      expect(k('bt-toggle'), findsOneWidget);
-      expect(k('wifi-android-settings'), findsNothing);
+      expect(k('wifi-toggle'), findsNothing);
+      expect(k('wifi-HomeWifi_5G'), findsNothing);
+      expect(k('wifi-scan'), findsNothing);
+      expect(k('bt-toggle'), findsNothing);
+      expect(k('wifi-status'), findsOneWidget);
+      expect(k('bt-status'), findsOneWidget);
+      expect(k('wifi-panel'), findsOneWidget);
+      expect(k('hotspot-settings'), findsOneWidget);
+      expect(k('wifi-android-settings'), findsOneWidget);
       expect(find.text('Bluetooth address'), findsOneWidget);
     });
 
@@ -290,10 +294,13 @@ void main() {
   });
 
   group('profile and emergency card', () {
-    testWidgets('mock profile keeps its demo rows', (tester) async {
+    testWidgets('mock profile shows the scooter\'s rows with demo names', (tester) async {
       await pump(tester, const ProfileSection(), live: false);
-      expect(find.text('KL 01 AB 1234'), findsOneWidget);
-      expect(k('profile-add-rider'), findsOneWidget);
+      expect(k('profile-live'), findsOneWidget);
+      expect(find.text('My S1 Pro'), findsOneWidget);
+      expect(find.text('Registration'), findsNothing);
+      expect(find.text('Purchased'), findsNothing);
+      expect(k('profile-add-rider'), findsNothing);
     });
 
     testWidgets('head unit profile: only what HHMIS sent', (tester) async {

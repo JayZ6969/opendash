@@ -11,7 +11,6 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/ota_state.dart';
-import 'package:opendash/state/profile_state.dart';
 import 'package:opendash/state/safety_watchdog.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -79,12 +78,6 @@ void main() {
         ].where((p) => c.read(p)).length;
         expect(open, 1, reason: 'never more than one sub-screen');
       });
-    });
-
-    test('registration number defaults to KL', () {
-      final c = ProviderContainer();
-      expect(c.read(profileProvider).registrationNumber, 'KL 01 AB 1234');
-      c.dispose();
     });
 
     // Shows for ~3 s every time, not once per session.

@@ -18,7 +18,6 @@ import 'passcode_gate.dart';
 import 'riding_lockout.dart';
 import 'settings_state.dart';
 import 'toast_state.dart';
-import 'wifi_state.dart';
 
 class CrashRecoveryState {
   const CrashRecoveryState({this.consecutiveCrashes = 0, this.safeMode = false, this.lastCrash, this.why});
@@ -104,7 +103,6 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
     ref.read(btScreenOpenProvider.notifier).close();
     ref.read(volumeOverlayProvider.notifier).dismiss();
     ref.read(otaScreenOpenProvider.notifier).close();
-    ref.read(wifiDetailsOpenProvider.notifier).close();
     ref.read(passcodeGateProvider.notifier).cancel();
     ref.read(controlPanelOpenProvider.notifier).close();
     ref.read(diagnosticsOpenProvider.notifier).close();

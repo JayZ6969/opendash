@@ -59,7 +59,7 @@ void main() {
         'allowedModes': ['eco', 'sport'],
         'week': {'1': {'enabled': false, 'from': '07:00', 'to': '21:00'}},
       }),
-      'sound': jsonEncode({'preset': 'eclipse', 'chimeVolume': 15, 'motorVolume': 80}),
+      'sound': jsonEncode({'preset': 'eclipse', 'chimeVolume': 15, 'motorVolume': 80, 'boltBite': 90, 'systemSound': false}),
     });
     final c = ProviderContainer();
     final riding = c.read(ridingSettingsProvider);
@@ -87,7 +87,8 @@ void main() {
     expect(sound.preset, SoundPreset.eclipse);
     expect(sound.chimeVolume, 15);
     expect(sound.motorVolume, 80);
-    expect(sound.boltBite, 50, reason: 'unsaved fields keep their default');
+    expect(sound, const SoundSettings(preset: SoundPreset.eclipse, chimeVolume: 15, motorVolume: 80),
+        reason: 'keys of controls that were removed are ignored');
     c.dispose();
   });
 
