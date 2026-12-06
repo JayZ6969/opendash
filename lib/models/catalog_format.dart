@@ -243,13 +243,13 @@ bool notOlder(CatalogDoc fresh, int floor) => fresh.issued >= floor;
 /// The project's own pages a build points riders to when the catalogue
 /// names none: where new features, fixes and ride videos are posted.
 const kDefaultFollowLinks = {
-  'youtube': 'https://www.youtube.com/@PracticalOverkill',
   'instagram': 'https://www.instagram.com/practical.overkill',
+  'youtube': 'https://www.youtube.com/@PracticalOverkill',
 };
 
 /// The link names a build shows, in the order it shows them. Any other
 /// name in the file is ignored.
-const kFollowLinkNames = ['youtube', 'instagram'];
+const kFollowLinkNames = ['instagram', 'youtube'];
 
 /// [raw]'s known names whose value is an address [httpsAddress] accepts.
 Map<String, String> readLinks(Object? raw) => {

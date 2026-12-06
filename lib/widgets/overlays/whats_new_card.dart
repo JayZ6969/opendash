@@ -18,6 +18,7 @@ import '../../theme/dash_theme.dart';
 import '../../theme/modal.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import '../follow_codes.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -293,6 +294,19 @@ class _List extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Quiet, under the notes: where the changes are shown in video.
+                  Row(
+                    key: const ValueKey('whats-new-follow'),
+                    children: [
+                      Expanded(
+                        child: Text('See what changed in video, and what is coming next:',
+                            key: const ValueKey('whats-new-follow-text'), style: DashText.caption(20, color: p.ash)),
+                      ),
+                      const SizedBox(width: 24),
+                      FollowCodes(from: 'whats_new', size: 120, text: p.bone, muted: p.ash, handles: false),
+                    ],
                   ),
                 ],
               ),
