@@ -255,8 +255,9 @@ class _Body extends ConsumerWidget {
               child: ConfirmCard(
                 key: const ValueKey('rider-reset-confirm'),
                 width: 520,
-                title: 'Reset your settings?',
-                body: 'Your theme, sounds and other choices go back to defaults. The scooter\'s own settings stay.',
+                title: 'Reset your dashboard settings?',
+                body: 'Your theme, brightness, sounds, units, shortcut key and tips go back to how OpenDash came, '
+                    'and the tour shows again. Other riders, your apps, the passcode and the scooter\'s own settings stay.',
                 primaryLabel: 'Reset',
                 onPrimary: ref.read(riderResetPromptProvider.notifier).confirm,
                 secondaryLabel: ConfirmCard.cancelLabel,

@@ -155,7 +155,7 @@ void main() {
       expect(container.read(toastProvider)?.message, isNot(settingsStoppedMessage));
     });
   });
-  group('My scooter: start over with default settings', () {
+  group('My scooter: reset my dashboard settings', () {
     testWidgets('asks first, then resets for this rider and says so', (tester) async {
       AnalyticsLogger.instance.resetForTest();
       await pumpApp(tester);
@@ -165,8 +165,10 @@ void main() {
       await tester.tap(k('recovery-rider-reset'));
       await settle(tester);
       expect(k('rider-reset-confirm'), findsOneWidget);
-      expect(find.text('Reset your settings?'), findsOneWidget);
-      expect(find.text("Your theme, sounds and other choices go back to defaults. The scooter's own settings stay."), findsOneWidget);
+      expect(find.text('Reset your dashboard settings?'), findsOneWidget);
+      Finder inConfirm(String t) => find.descendant(of: k('rider-reset-confirm'), matching: find.textContaining(t));
+      expect(inConfirm('shortcut key and tips go back to how OpenDash came'), findsOneWidget);
+      expect(inConfirm("the scooter's own settings stay"), findsOneWidget);
       await tester.tap(find.descendant(of: k('rider-reset-confirm'), matching: find.text('Cancel')));
       await settle(tester);
       expect(k('rider-reset-confirm'), findsNothing);
@@ -178,7 +180,7 @@ void main() {
       await settle(tester);
       expect(k('rider-reset-confirm'), findsNothing);
       expect(AnalyticsLogger.instance.recent('rider', 'reset'), hasLength(1));
-      expect(container.read(toastProvider)?.message, 'Your settings are back to defaults');
+      expect(container.read(toastProvider)?.message, 'Your dashboard settings are reset');
     });
 
     testWidgets('not on the move', (tester) async {

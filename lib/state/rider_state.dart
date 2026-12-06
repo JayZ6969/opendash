@@ -135,7 +135,7 @@ class RiderNotifier extends Notifier<bool> {
     _hold = Timer(settle, _release);
   }
 
-  /// Settings → My scooter → Start over: the rider in use back to the
+  /// Settings → My scooter → Reset my dashboard settings: the rider in use back to the
   /// app's defaults (`PrefsService.resetRider`), never the owner's. Sends
   /// nothing to the scooter.
   Future<void> resetToDefaults() async {
@@ -145,7 +145,7 @@ class RiderNotifier extends Notifier<bool> {
     logEvent('rider', 'reset', {'owner': owner.isNotEmpty && PrefsService.rider == owner});
     if (!ref.mounted) return;
     _reload();
-    ref.read(toastProvider.notifier).show('Your settings are back to defaults');
+    ref.read(toastProvider.notifier).show('Your dashboard settings are reset');
   }
 
   /// Every notifier that reads a per-rider key when it is built.
@@ -193,7 +193,7 @@ class RiderEpoch extends Notifier<int> {
   void bump() => state++;
 }
 
-/// The "Start over with default settings" confirm is up. Closed by a lock
+/// The "Reset my dashboard settings" confirm is up. Closed by a lock
 /// or a ride; confirming re-checks the stop.
 final riderResetPromptProvider = NotifierProvider<RiderResetPrompt, bool>(RiderResetPrompt.new);
 
