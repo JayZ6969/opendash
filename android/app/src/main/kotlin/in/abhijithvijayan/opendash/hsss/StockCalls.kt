@@ -178,28 +178,39 @@ object HpmsCalls {
     }
 
     /// The rider who unlocked: [key] a digest of HPMS's id for them, never
-    /// the id; [type] their profile type (`OWNER`, `SECONDARY`).
-    data class Rider(val key: String?, val type: String?)
+    /// the id; [type] their profile type (`OWNER`, `SECONDARY`); [name]
+    /// their profile name, for the greeting only (never logged or stored).
+    data class Rider(val key: String?, val type: String?, val name: String? = null)
+
+    const val NAME_MAX = 24
+
+    private fun nameOf(raw: String?): String? {
+        val clean = raw?.filterNot { it.isISOControl() }?.trim() ?: return null
+        if (clean.isEmpty()) return null
+        val cps = clean.codePointCount(0, clean.length)
+        return if (cps <= NAME_MAX) clean else clean.substring(0, clean.offsetByCodePoints(0, NAME_MAX)).trimEnd()
+    }
 
     private val TYPE = Regex("[A-Z_]{1,24}")
 
     /// The rider from a `getProfileData` reply past its exception header,
     /// whose first int [present] is 0 for no profile. `UserProfileData`
     /// starts the same in HPMS 4.6.13, 5.0.0 and 7.1.9: `utmUuid`,
-    /// `udaUuid` (`GetCurrentUserUseCase.getCurrentUserUuid`), 5 more
-    /// strings, 25 ints, 8 strings, 7 ints, then `profileType`. Nothing
+    /// `udaUuid` (`GetCurrentUserUseCase.getCurrentUserUuid`), `name`, 4
+    /// more strings, 25 ints, 8 strings, 7 ints, then `profileType`. Nothing
     /// else is kept.
     fun riderOf(present: Int, fields: Fields): Rider? {
         if (present == 0) return null
         val utm = fields.string()
         val uda = fields.string()
-        repeat(5) { fields.string() }
+        val name = fields.string()
+        repeat(4) { fields.string() }
         repeat(25) { fields.int() }
         repeat(8) { fields.string() }
         repeat(7) { fields.int() }
         val type = fields.string()?.takeIf { TYPE.matches(it) }
         val id = uda?.takeIf { it.isNotBlank() } ?: utm?.takeIf { it.isNotBlank() }
-        return Rider(id?.let(::riderKey), type)
+        return Rider(id?.let(::riderKey), type, nameOf(name))
     }
 
     fun riderKey(id: String): String =

@@ -13,6 +13,7 @@ import '../models/connection_health.dart';
 import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 import '../services/scooter_survey.dart';
+import '../state/backup_controls.dart';
 import '../state/firmware_state.dart';
 import '../state/hill_hold_calibration.dart';
 import '../state/format_settings.dart';
@@ -850,7 +851,12 @@ class VehicleNotifier extends Notifier<VehicleData> {
     state = state.copyWith(hazard: on, turnLeft: on, turnRight: on);
   }
 
+  /// The on-screen beam key is a backup control (Settings → Riding),
+  /// off unless the rider's handlebar switch needs a stand-in.
+  bool get beamBackupOn => ref.read(backupControlsProvider).contains(BackupControl.highBeam);
+
   void toggleHighBeam() {
+    if (!beamBackupOn) return;
     setHighBeam(!state.highBeam);
     _toast(state.highBeam ? 'High beam on' : 'High beam off', ToastType.info);
   }

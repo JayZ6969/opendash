@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterView
@@ -49,6 +50,7 @@ object AppsOverlay {
         gravity = Gravity.TOP or Gravity.START
         title = "OpenDash apps"
     }
+    private var wantsKeys = false
     private var openedAt = 0L
     private var releasedAt = 0L
 
@@ -59,6 +61,16 @@ object AppsOverlay {
     private class Holder(context: Context, val view: FlutterView) : FrameLayout(context) {
         init {
             addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+
+        /// Flutter asks for the keyboard as the field takes focus, before
+        /// Android has made this window focusable and focused: asked then,
+        /// the keyboard is refused. Asked again once the window has focus.
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            super.onWindowFocusChanged(hasWindowFocus)
+            if (!hasWindowFocus || !wantsKeys || window !== this) return
+            view.requestFocus()
+            context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
         }
 
         override fun onWindowVisibilityChanged(visibility: Int) {
@@ -140,6 +152,7 @@ object AppsOverlay {
             override fun onFlutterUiNoLongerDisplayed() {}
         })
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        wantsKeys = false
         openedAt = started
         window = holder
         // Dart first: the engine draws a fresh frame once the new surface
@@ -162,6 +175,7 @@ object AppsOverlay {
     /// Key input (the search field's keyboard) only while Dart says the
     /// field has focus: otherwise the app underneath keeps it.
     fun focusable(on: Boolean) {
+        wantsKeys = on
         val holder = window ?: return
         val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         val next = if (on) params.flags and flag.inv() else params.flags or flag

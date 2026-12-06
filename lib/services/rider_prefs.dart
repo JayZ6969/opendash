@@ -5,12 +5,14 @@ import 'prefs_service.dart';
 ///
 /// A rider is known by a key Kotlin derives from the profile HPMS says is
 /// unlocked (`riderIdentity`): a digest, never the profile's own id, and
-/// never logged. The owner keeps the plain keys, so their settings from
-/// before riders were told apart are theirs as they are; anyone else's
-/// per-rider values live under `rider.<key>.` and start as a copy of the
-/// owner's. Research: `research/superpowers/plans/progress/per-rider.md`.
+/// never logged. Every rider's per-rider values, the owner's too, live
+/// under `rider.<key>.`; until the owner is known they are held under
+/// `rider.pending.`, which the first owner seen takes. A rider seen for
+/// the first time starts as a copy of the owner's. Device keys stay plain.
+/// Research: `research/superpowers/plans/progress/per-rider.md`.
 abstract final class RiderPrefs {
-  static const owner = '';
+  /// Not hex, so never a rider key.
+  static const pending = 'pending';
 
   /// What the rider chooses for how OpenDash looks and behaves, and the
   /// scooter settings HPMS keeps per profile that OpenDash also stores.
@@ -101,6 +103,7 @@ abstract final class RiderPrefs {
     PrefsKeys.customRide,
     PrefsKeys.smartHeadlightPaused,
     PrefsKeys.highBeamOverride,
+    PrefsKeys.backupControls,
     PrefsKeys.smartHeadlightOffIsOurs,
     PrefsKeys.phoneCalls,
     PrefsKeys.btOn,
@@ -135,6 +138,7 @@ abstract final class RiderPrefs {
     PrefsKeys.riderLast,
     PrefsKeys.riderOwner,
     PrefsKeys.ridersKnown,
+    PrefsKeys.riderMigrating,
   };
 
   static const _ridingPrefix = 'riding_';
@@ -149,17 +153,15 @@ abstract final class RiderPrefs {
     return perRider.contains(key);
   }
 
-  static String _prefix(String namespace) => 'rider.$namespace.';
+  static String prefix(String namespace) => 'rider.$namespace.';
 
   /// Where [key] is stored for [namespace].
-  static String storedAs(String namespace, String key) =>
-      namespace == owner || !isPerRider(key) ? key : '${_prefix(namespace)}$key';
+  static String storedAs(String namespace, String key) => isPerRider(key) ? '${prefix(namespace)}$key' : key;
 
   /// The key as callers know it, for one stored under [namespace]; null
-  /// for another namespace's.
+  /// for another namespace's, and for a per-rider key stored plain.
   static String? callerKey(String namespace, String stored) {
-    if (namespace == owner) return stored.startsWith('rider.') ? null : stored;
-    final p = _prefix(namespace);
+    final p = prefix(namespace);
     if (stored.startsWith(p)) return stored.substring(p.length);
     if (stored.startsWith('rider.') || isPerRider(stored)) return null;
     return stored;
@@ -172,8 +174,8 @@ abstract final class RiderPrefs {
   /// leaves the settings on screen as they are.
   static ({String namespace, String? owner})? resolve({required String? key, required String? type, required String? owner}) {
     if (key == null || !_digest.hasMatch(key)) return null;
-    if (key == owner) return (namespace: RiderPrefs.owner, owner: owner);
-    if (type == 'OWNER' && owner == null) return (namespace: RiderPrefs.owner, owner: key);
+    if (key == owner) return (namespace: key, owner: owner);
+    if (type == 'OWNER' && owner == null) return (namespace: key, owner: key);
     if (type == null && owner == null) return null;
     return (namespace: key, owner: owner);
   }
