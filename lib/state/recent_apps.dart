@@ -4,6 +4,7 @@ import '../models/app_catalog.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/platform_service.dart';
+import '../services/prefs_service.dart';
 
 /// Packages Close never reaches: OpenDash and its helper, Ola's services,
 /// OTA Shield, Android's own UI.
@@ -45,11 +46,38 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
   RecentRead? get lastRead => _read;
 
   /// Closed by the rider, with the time it was last brought to the front
-  /// then: it shows again once it has been opened since.
+  /// then: it shows again once it has been opened since. Kept in prefs for
+  /// a restart of OpenDash in the same boot ([_closedBoot]); written only
+  /// on Close, and never more than [_keep] entries.
   final _closed = <String, int>{};
+  int? _closedBoot;
+  static const _keep = 16;
 
   @override
-  List<RecentApp>? build() => null;
+  List<RecentApp>? build() {
+    _closed.clear();
+    final stored = PrefsService.getString(PrefsKeys.appsRecentClosed, '');
+    for (final e in stored.split(',')) {
+      final i = e.lastIndexOf('@');
+      if (i <= 0) continue;
+      if (e.startsWith('boot@')) {
+        _closedBoot = int.tryParse(e.substring(i + 1));
+      } else if (int.tryParse(e.substring(i + 1)) case final at?) {
+        _closed[e.substring(0, i)] = at;
+      }
+    }
+    return null;
+  }
+
+  void _saveClosed() {
+    while (_closed.length > _keep) {
+      _closed.remove(_closed.keys.first);
+    }
+    PrefsService.setString(PrefsKeys.appsRecentClosed, [
+      if (_closedBoot != null) 'boot@$_closedBoot',
+      for (final e in _closed.entries) '${e.key}@${e.value}',
+    ].join(','));
+  }
 
   Future<void> refresh() async {
     RecentRead? read;
@@ -60,6 +88,12 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
     }
     if (!ref.mounted) return;
     _read = read;
+    if (read?.boot case final boot? when boot != _closedBoot) {
+      final had = _closed.isNotEmpty;
+      _closed.clear();
+      _closedBoot = boot;
+      if (had) PrefsService.remove(PrefsKeys.appsRecentClosed);
+    }
     _publish();
     logEvent('apps', 'recent', {'n': state?.length});
   }
@@ -71,6 +105,7 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
     try {
       front = ref.read(platformServiceProvider).foregroundPackage();
     } catch (_) {}
+    if (_read?.homes.contains(pkg) ?? false) return true;
     return neverClose(pkg, front: front, ime: _read?.ime, launcher: _read?.launcher, catalog: appCatalog);
   }
 
@@ -83,13 +118,14 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
     final apps = [...read.apps]..sort((a, b) => b.at.compareTo(a.at));
     state = [
       for (final a in apps)
-        if (!_protected(a.package) && (_closed[a.package] == null || a.at > _closed[a.package]!)) a,
+        if (a.launchable && !_protected(a.package) && (_closed[a.package] == null || a.at > _closed[a.package]!)) a,
     ];
   }
 
   Future<int> _close(String pkg) async {
     if (_protected(pkg)) return 0;
     final at = state?.where((a) => a.package == pkg).firstOrNull?.at ?? 0;
+    _closed.remove(pkg);
     _closed[pkg] = at;
     try {
       await ref.read(platformServiceProvider).closeApp(pkg);
@@ -100,6 +136,7 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
   Future<void> close(String pkg) async {
     final n = await _close(pkg);
     if (!ref.mounted) return;
+    if (n > 0) _saveClosed();
     _publish();
     if (n > 0) logEvent('apps', 'clear', {'count': n});
   }
@@ -110,6 +147,7 @@ class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
       n += await _close(a.package);
     }
     if (!ref.mounted) return;
+    if (n > 0) _saveClosed();
     _publish();
     logEvent('apps', 'clear', {'count': n});
   }

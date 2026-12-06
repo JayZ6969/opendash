@@ -17,6 +17,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/services/recovery_service.dart';
 import 'package:opendash/services/wifican_codec.dart';
 import 'package:opendash/screens/settings/widgets.dart';
@@ -59,8 +60,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> openApps(WidgetTester tester) async {
-    platform = MockPlatformService();
+  Future<void> openApps(WidgetTester tester, {RecentRead? recent}) async {
+    platform = MockPlatformService()..recent = recent;
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServiceProvider.overrideWithValue(platform)],
       child: const OpenDashApp(),
@@ -384,6 +385,16 @@ void main() {
       ..setSpeed(30);
     await settle(tester);
     expect(k('apps-sheet'), findsNothing);
+  });
+
+  testWidgets('a critical banner while the sheet is open pushes it down without overflowing', (tester) async {
+    await openApps(tester, recent: const RecentRead(apps: [RecentApp('com.android.settings', 30)]));
+    expect(k('apps-sheet-recent'), findsOneWidget);
+    container.read(vehicleProvider.notifier).setNotice(
+        const VehicleNotice(1, 'Side stand down', 'Lift it to ride', AlertPriority.critical));
+    await settle(tester);
+    expect(container.read(alertBannerShiftProvider), greaterThan(0));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('safety overlays draw above the sheet', (tester) async {

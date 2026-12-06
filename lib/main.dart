@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/phone_update_card.dart';
+import 'widgets/overlays/notice_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
@@ -421,7 +422,6 @@ class OpenDashApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overlay = ref.watch(appSurfaceProvider) == AppSurface.overlay;
     return MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,
@@ -436,15 +436,27 @@ class OpenDashApp extends ConsumerWidget {
         useMaterial3: true,
       ),
       home: const DesignCanvas(),
-      // Over another app only the Apps sheet is drawn; the dash is kept,
-      // not painted and its tickers held, so the hand-back costs no rebuild.
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child!)),
-          if (overlay) const OverlayAppsSheet(),
-        ],
-      ),
+      builder: (context, child) => _Surface(child: child!),
+    );
+  }
+}
+
+/// Over another app only the Apps sheet is drawn; the dash is kept, not
+/// painted and its tickers held, so the hand-back costs no rebuild. Here,
+/// not in [OpenDashApp], so a hand-over does not rebuild the MaterialApp.
+class _Surface extends ConsumerWidget {
+  const _Surface({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overlay = ref.watch(appSurfaceProvider) == AppSurface.overlay;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child)),
+        if (overlay) const OverlayAppsSheet(),
+      ],
     );
   }
 }
@@ -909,6 +921,7 @@ class _Root extends ConsumerWidget {
             const WhatsNewOverlay(),
             const StorageWarningCard(),
             const PhoneUpdateCard(),
+            const NoticeCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),
