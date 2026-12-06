@@ -10,6 +10,7 @@ import '../../state/outside_apps.dart';
 import '../../state/prompt_surface.dart';
 import '../../state/theme_state.dart';
 import '../../theme/modal.dart';
+import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 
 /// An installed app the catalogue flags, put to a rider who may never open
@@ -24,7 +25,7 @@ class FlaggedAppCard extends ConsumerStatefulWidget {
   /// reason is read; longer where the catalogue says the app should go.
   static const keepHoldWarn = Duration(seconds: 5);
   static const keepHoldRemove = Duration(seconds: 10);
-  static const entrance = Duration(milliseconds: 250);
+  static const entrance = DashMotion.normal;
 
   static Duration keepHold(List<WarnedApp> apps) => apps.any((w) => w.severity == 'remove') ? keepHoldRemove : keepHoldWarn;
 
