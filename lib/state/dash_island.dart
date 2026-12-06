@@ -391,6 +391,13 @@ class DashIsland extends Notifier<IslandModel?> {
   /// open over it.
   bool _held = false;
 
+  /// The Apps sheet has been asked for and its window is not up yet: the
+  /// island already steps aside (state `sheet`), so the open panel is never
+  /// drawn over the sheet (2026-12-06).
+  bool _sheetOpening = false;
+
+  bool get _sheetWanted => _sheetOpening || ref.read(overlaySheetProvider) != null;
+
   void _showToast(ToastData toast) {
     _toast = toast;
     _toastTimer?.cancel();
@@ -709,10 +716,13 @@ class DashIsland extends Notifier<IslandModel?> {
       final v = ref.read(vehicleProvider);
       final lockIn = _lockIn(v, app);
       final moving = v.speedTrusted && ref.read(ridingLockoutProvider);
-      final sheetUp = !closing && !_closeSheetFor(lockIn != null ? 'lock_countdown' : null) && ref.read(overlaySheetProvider) != null;
+      final sheetUp = !closing && !_closeSheetFor(lockIn != null ? 'lock_countdown' : null) && _sheetWanted;
       _held = lockIn != null;
       final tucked = _quietTab(!moving && lockIn == null && !sheetUp);
-      final showControls = _helperDraws && lockIn == null && !tucked;
+      // "Tucking away" is the island's line: with the helper's row alone
+      // there was no island to say it on, and the row tucked unannounced
+      // over Android Settings (2026-12-06).
+      final showControls = _helperDraws && lockIn == null && !tucked && _tuckPhase == 0;
       _noteIdleWarning(lockIn, v);
       final sub = lockIn != null ? _lockRow(lockIn) : _shortLine(moving);
       return IslandModel(++_seq, {
@@ -805,13 +815,14 @@ class DashIsland extends Notifier<IslandModel?> {
             : lockIn != null
                 ? 'lock_countdown'
                 : null) &&
-        ref.read(overlaySheetProvider) != null;
+        _sheetWanted;
     _held = holding || lockIn != null || !live;
     // A guide step on screen waits for the rider: no idle tuck under it.
     final guideUp = !_tucked && _guide(diagnostics || moving || sheetUp || _held || attention != null) != null;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
         lockIn == null && _volume == null && _toast == null && !sheetUp, waiting: guideUp);
     final showControls = !tucked && lockIn == null && helperRow &&
+        _tuckPhase == 0 &&
         !app.usableWhileRiding &&
         !_panelOpen &&
         attention == null &&
@@ -1509,11 +1520,22 @@ class DashIsland extends Notifier<IslandModel?> {
   void _openSheet(SheetOrigin from, {required void Function() refused}) {
     if (_held) return;
     _panelTimer?.cancel();
+    final panel = _panelOpen;
+    // The island's model goes before the window is asked for, so the
+    // helper (above every app overlay) has taken the panel down by the
+    // time the sheet draws its first frame.
+    _panelOpen = false;
+    _sheetOpening = true;
+    _sync('sheet');
     ref.read(overlaySheetProvider.notifier).open(from).then((ok) {
-      if (!ok && ref.mounted) {
-        if (_panelOpen) _armPanelClose();
-        refused();
+      _sheetOpening = false;
+      if (ok || !ref.mounted) return;
+      if (panel) {
+        _setPanelOpen(true, 'sheet_refused');
+      } else {
+        _sync('sheet_refused');
       }
+      refused();
     });
   }
 

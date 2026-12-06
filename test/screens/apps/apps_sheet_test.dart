@@ -201,6 +201,41 @@ void main() {
     expect(c.read(outsideAppProvider)?.package, 'org.app1');
   });
 
+  testWidgets('over an app the first tile is Dashboard: it closes the sheet, then brings OpenDash forward', (t) async {
+    final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+    await t.pump();
+    expect(tileIds(t).first, 'apps-tile-dashboard');
+    expect(find.descendant(of: k('apps-tile-dashboard'), matching: find.text('Dashboard')), findsOneWidget);
+    await t.longPress(k('apps-tile-dashboard'));
+    await t.pump();
+    expect(k('app-remove-dialog'), findsNothing, reason: 'OpenDash is not removed from its own sheet');
+    await t.tap(k('apps-tile-dashboard'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(c.read(overlaySheetProvider), isNull);
+    expect(platform.callOrder.where((m) => m == 'closeAppsOverlay' || m == 'bringToFront').toList(), ['closeAppsOverlay', 'bringToFront']);
+    expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], {'target': 'apps-tile', 'id': 'dashboard'});
+  });
+
+  testWidgets('a search for it finds the Dashboard tile; the groups other than All do not hold it', (t) async {
+    final (c, _) = await pumpSheet(t, surface: AppSurface.overlay);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+    await t.tap(k('apps-group-tools'));
+    await t.pump();
+    expect(tileIds(t), isNot(contains('apps-tile-dashboard')));
+    await t.enterText(k('apps-sheet-search-field'), 'dash');
+    await t.pump();
+    expect(tileIds(t), contains('apps-tile-dashboard'));
+  });
+
+  testWidgets('over the dash there is no Dashboard tile', (t) async {
+    await pumpSheet(t);
+    expect(tileIds(t), isNot(contains('apps-tile-dashboard')));
+  });
+
   testWidgets('over an app, Install on a Store card hands over instead of installing in the overlay', (t) async {
     final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay);
     c.read(vehicleProvider.notifier).setLocked(false);

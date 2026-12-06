@@ -1165,6 +1165,54 @@ void main() {
       });
     });
 
+    test('All apps on the panel: the island steps aside before the sheet\'s window is asked for', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('tap', {'id': 'allApps'});
+        // The window has been asked for and has not answered yet.
+        expect(platform.callOrder.last, 'openAppsOverlay');
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(b.sets.last['state'], 'sheet', reason: 'the panel is never drawn over the sheet');
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.island);
+        expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'panel', reason: 'Close still shrinks it back to the panel');
+      });
+    });
+
+    test('the row\'s Apps key with the panel open: the panel goes before the window is asked for', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        final before = b.sets.length;
+        b.emit('tap', {'id': 'apps'});
+        expect(platform.callOrder.last, 'openAppsOverlay');
+        expect(b.sets.skip(before).map((s) => s['state']), ['sheet']);
+        async.flushMicrotasks();
+        expect(b.sets.skip(before).map((s) => s['state']), everyElement('sheet'));
+      });
+    });
+
+    test('refused, the panel the rider had open comes back', () {
+      island((async, c, b, platform, v) {
+        platform.overlayOpens = false;
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        expect(b.sets.last['state'], 'sheet');
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
     test('a system page that hides overlays: the sheet does not open and the dash is not forced', () {
       island((async, c, b, platform, v) {
         platform.overlayOpens = false;
@@ -1814,7 +1862,9 @@ void main() {
           async.elapse(const Duration(seconds: 4));
           b.emit('touch');
           async.elapse(const Duration(seconds: 4));
-          expect(b.sets.last['state'], resting);
+          // Over the helper's row alone the island comes up to say it is
+          // tucking away.
+          expect(b.sets.last['state'], resting == 'controls' ? 'compact' : resting);
           async.elapse(const Duration(seconds: 1));
           expect(b.sets.last['state'], 'tucked');
           expect(b.sets.last['ghost'], isFalse);
@@ -2802,6 +2852,56 @@ void main() {
         expect(subText(b.sets.last), DashIsland.tuckingText);
         expect(b.sets.last['ends_ms'], DashIsland.tuckWarning.inMilliseconds);
         async.elapse(DashIsland.tuckWarning);
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    for (final (name, stock) in [('Android\'s own screens', false), ('the stock dashboard', true)]) {
+      test('over $name with the helper\'s row, "Tucking away" shows on the island, then the row tucks', () {
+        island((async, c, b, platform, v) {
+          clock(async);
+          b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+          if (stock) {
+            c.read(appManagerProvider.notifier).trackOutsideStock();
+            async.flushMicrotasks();
+          } else {
+            platform.notificationAccess = false;
+            c.read(appManagerProvider.notifier).launch(auto);
+            async.flushMicrotasks();
+          }
+          c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+          async.flushMicrotasks();
+          expect(b.sets.last['pill'], isTrue);
+          expect(b.sets.last['ghost'], isTrue, reason: 'only the row, until the tuck is coming');
+          async.elapse(DashIsland.tuckAfter - DashIsland.tuckHintFor);
+          // Drawn, with its words and the bar running down to the tuck.
+          expect(b.sets.last['ghost'], isFalse);
+          expect(subText(b.sets.last), DashIsland.tuckingText);
+          expect(b.sets.last['ends_ms'], DashIsland.tuckHintFor.inMilliseconds);
+          async.elapse(DashIsland.tuckWarning);
+          expect(b.sets.last['ghost'], isFalse);
+          expect(subText(b.sets.last), 'Pull down to bring it back');
+          async.elapse(DashIsland.tuckHintFor - DashIsland.tuckWarning);
+          expect(b.sets.last['state'], 'tucked');
+          expect(b.sets.last['tucked'], isTrue);
+          b.emit('tap', {'id': 'untuck'});
+          expect(b.sets.last['ghost'], isTrue, reason: 'back to the row alone');
+        });
+      });
+    }
+
+    test('over a parked app with the helper\'s row, the island says it is tucking away too', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        b.emit('helper', {'drawsIsland': true, 'connected': true, 'a11y': true});
+        open(async, c, weather);
+        expect(b.sets.last['ghost'], isTrue);
+        async.elapse(DashIsland.tuckAfter - DashIsland.tuckHintFor);
+        expect(b.sets.last['ghost'], isFalse);
+        expect(subText(b.sets.last), DashIsland.tuckingText);
+        async.elapse(DashIsland.tuckHintFor);
         expect(b.sets.last['state'], 'tucked');
       });
     });
