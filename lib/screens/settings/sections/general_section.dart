@@ -11,6 +11,7 @@ import '../../../state/hints.dart';
 import '../../../state/island_guide.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/shortcut_key.dart';
+import '../../../state/control_panel.dart' show ShortcutLock;
 import '../../../state/theme_offer.dart';
 import '../../../state/toast_state.dart';
 import '../../../theme/colors.dart';
@@ -173,7 +174,8 @@ class _IslandGuideRow extends ConsumerWidget {
   }
 }
 
-/// The app on the dashboard's shortcut key, from the apps on the head unit.
+/// The app on the dashboard's shortcut key, from the apps on the head unit,
+/// or Lock.
 /// The one chosen stays offered even if it has gone: the key offers to get
 /// it again.
 class _ShortcutChoice extends ConsumerWidget {
@@ -182,6 +184,7 @@ class _ShortcutChoice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shown = ref.watch(shortcutAppProvider);
+    final lock = ref.watch(shortcutIsLockProvider);
     final status = ref.watch(appManagerProvider);
     final choices = ref.watch(shortcutChoicesProvider);
     final skin = ref.watch(activeSkinProvider);
@@ -192,10 +195,11 @@ class _ShortcutChoice extends ConsumerWidget {
       children: [
         ChipRow<String>(
           key: const ValueKey('shortcut-key-choice'),
-          options: [for (final a in installed) a.id, shortcutNone],
-          value: shown?.id ?? shortcutNone,
+          options: [for (final a in installed) a.id, shortcutLock, shortcutNone],
+          value: lock ? shortcutLock : shown?.id ?? shortcutNone,
           label: (id) {
             if (id == shortcutNone) return 'None';
+            if (id == shortcutLock) return 'Lock';
             final a = choices.firstWhere((a) => a.id == id);
             // Two apps can share a plain name (Brave and DuckDuckGo are both
             // "Browser"): the picker says which.
@@ -208,7 +212,8 @@ class _ShortcutChoice extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
             'One tap on the dashboard, ${skin.id == 'classic' ? 'beside the trunk' : 'in the bottom row'}. '
-            '${_andList([for (final a in choices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped.',
+            '${_andList([for (final a in choices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped. '
+            'Lock: tap, then tap again within ${ShortcutLock.window.inSeconds} s to lock.',
             key: const ValueKey('shortcut-key-description'),
             style: DashText.caption(20, color: DashColors.ash),
           ),

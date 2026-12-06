@@ -11,7 +11,9 @@ import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/control_panel.dart' show lockingProvider;
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/tokens.dart';
@@ -268,6 +270,80 @@ void main() {
     });
   }
 
+  // 2026-12-06: Lock on the shortcut key, the shade's two-tap lock without
+  // reaching the shade. Every theme that draws the key, night and day.
+  for (final theme in themeRegistry.where((t) => t.tour?.shortcutKey ?? false)) {
+    for (final palette in [theme.defaultNight, theme.defaultDay!]) {
+      group('${theme.id} on ${palette.id}: the shortcut key on Lock', () {
+        Future<ProviderContainer> start(WidgetTester tester) async {
+          final c = await boot(tester, theme, choose: shortcutLock);
+          c.read(themeProvider.notifier).setTheme(palette.palette);
+          await settle(tester);
+          return c;
+        }
+
+        Finder word(String w) => find.descendant(
+            of: k('shortcut-key'), matching: find.byWidgetPredicate((x) => x is Text && x.data?.toLowerCase() == w.toLowerCase()));
+        Finder glyph(IconData icon) => find.descendant(of: k('shortcut-key'), matching: find.byIcon(icon));
+        void whole() {
+          final texts = find.descendant(of: k('shortcut-key'), matching: find.byType(Text));
+          expect(texts, findsWidgets);
+          for (final e in texts.evaluate()) {
+            final t = e.widget as Text;
+            expect((e.renderObject! as RenderParagraph).didExceedMaxLines, isFalse, reason: t.data);
+            expect(t.style!.fontSize, greaterThanOrEqualTo(DashType.ridingLabel), reason: t.data);
+          }
+        }
+
+        testWidgets('the lock and its name, whole; armed by a tap, locked by a second', (tester) async {
+          final c = await start(tester);
+          var starts = 0;
+          c.listen(lockingProvider, (was, now) => starts += !was! && now ? 1 : 0);
+          expect(word('Lock'), findsOneWidget);
+          expect(glyph(Icons.lock_outline_rounded), findsOneWidget);
+          expect(opacity(tester), 1);
+          whole();
+          await tester.tap(k('shortcut-key'));
+          await tester.pump();
+          expect(word('Again?'), findsOneWidget);
+          expect(glyph(Icons.lock_rounded), findsOneWidget);
+          expect(find.descendant(of: k('shortcut-key'), matching: k('shortcut-lock-armed')), findsOneWidget);
+          whole();
+          expect(c.read(lockingProvider), isFalse, reason: 'one tap only arms');
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(k('shortcut-key'));
+          await tester.pump();
+          expect(c.read(lockingProvider), isTrue);
+          await tester.pump(const Duration(seconds: 2));
+          expect(starts, 1);
+          expect(c.read(vehicleProvider).locked, isTrue);
+          expect([for (final e in AnalyticsLogger.instance.recent('ui', 'tap')) if ((e['data'] as Map)['target'] == 'shortcut-lock') (e['data'] as Map)['result']],
+              ['armed', 'confirmed']);
+        });
+
+        testWidgets('one tap: back to Lock after 3 s, nothing sent', (tester) async {
+          final c = await start(tester);
+          await tester.tap(k('shortcut-key'));
+          await tester.pump(const Duration(milliseconds: 2900));
+          expect(k('shortcut-lock-armed'), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump();
+          expect(k('shortcut-lock-armed'), findsNothing);
+          expect(word('Lock'), findsOneWidget);
+          expect(c.read(lockingProvider), isFalse);
+          expect(c.read(vehicleProvider).locked, isFalse);
+        });
+
+        testWidgets('on the move: out of sight, as the shade\'s lock', (tester) async {
+          final c = await start(tester);
+          await ride(tester, c, 30);
+          expect(k('shortcut-key'), findsNothing);
+          expect(word('Lock'), findsNothing);
+        });
+      });
+    }
+  }
+
   group('Settings → General', () {
     testWidgets('Shortcut key: the installed apps and None, then a way to Apps for the rest; a tap chooses', (tester) async {
       final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
@@ -282,7 +358,11 @@ void main() {
           .evaluate()
           .map((e) => (e.widget as Text).data)
           .toList();
-      expect(chips, ['Maps', 'None'], reason: 'no "X, not installed" chips');
+      expect(chips, ['Maps', 'Lock', 'None'], reason: 'no "X, not installed" chips; Lock always, before None');
+      expect(
+        tester.widget<Text>(k('shortcut-key-description')).data,
+        endsWith('Lock: tap, then tap again within 3 s to lock.'),
+      );
       final more = c.read(shortcutChoicesProvider).length - 1;
       expect(find.text('$more more apps can go here. Get them in Apps ›'), findsOneWidget);
       Finder chip(String text) => find.descendant(of: k('shortcut-key-choice'), matching: find.text(text));
@@ -290,9 +370,14 @@ void main() {
       await settle(tester);
       expect(c.read(shortcutChoiceProvider), 'maps');
       expect(c.read(shortcutAppProvider)?.id, 'maps');
+      await tester.tap(chip('Lock'));
+      await settle(tester);
+      expect(c.read(shortcutChoiceProvider), shortcutLock);
+      expect(c.read(shortcutAppProvider), isNull);
       await tester.tap(chip('None'));
       await settle(tester);
       expect(c.read(shortcutAppProvider), isNull);
+      expect(c.read(shortcutIsLockProvider), isFalse);
       await tester.ensureVisible(k('shortcut-key-get-apps'));
       await settle(tester);
       await tester.tap(k('shortcut-key-get-apps'));

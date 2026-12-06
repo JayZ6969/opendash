@@ -175,6 +175,19 @@ void main() {
       expect(c.read(shortcutAppProvider)?.id, 'maps');
     });
 
+    test('Lock: always a choice, installed or not, stored and read back like an app; no app on the key', () async {
+      final c = await start();
+      c.read(shortcutChoiceProvider.notifier).choose(shortcutLock);
+      expect(c.read(shortcutIsLockProvider), isTrue);
+      expect(c.read(shortcutAppProvider), isNull);
+      expect(PrefsService.getString(PrefsKeys.shortcutKey, ''), shortcutLock);
+      expect(AnalyticsLogger.instance.recent('settings', 'change').last['data'], containsPair('key', 'shortcutKey'));
+      final again = await start(theme: 'classic', prefs: {PrefsKeys.shortcutKey: shortcutLock});
+      expect(again.read(shortcutChoiceProvider), shortcutLock);
+      expect(again.read(shortcutIsLockProvider), isTrue);
+      expect(again.read(shortcutAppProvider), isNull);
+    });
+
     test('a stored id no longer offered reads as the default', () async {
       final c = await start(installed: ['carplay'], prefs: {PrefsKeys.shortcutKey: 'terminal'});
       expect(c.read(shortcutAppProvider)?.id, 'carplay');

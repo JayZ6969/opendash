@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
+import '../services/analytics_logger.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'screen_state.dart';
@@ -65,6 +66,59 @@ class LockConfirm extends Notifier<bool> {
   }
 
   void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    if (state) state = false;
+  }
+}
+
+final shortcutLockProvider = NotifierProvider<ShortcutLock, bool>(ShortcutLock.new);
+
+/// The dashboard's shortcut key on Lock: the first tap arms it for [window],
+/// a second inside it locks through the shade's own [LockingNotifier.start],
+/// with its gates. Nothing arms that could not lock now: the riding lockout,
+/// a lock already under way, locked, or a standstill not proven (the shade's
+/// toast).
+class ShortcutLock extends Notifier<bool> {
+  static const window = Duration(seconds: 3);
+  static const target = 'shortcut-lock';
+  Timer? _timer;
+
+  @override
+  bool build() {
+    ref.onDispose(() => _timer?.cancel());
+    ref.listen(screenStateProvider, (_, _) => _disarm());
+    onRidingLockout(ref, _disarm);
+    return false;
+  }
+
+  void tap() {
+    if (ref.read(ridingLockoutProvider) || ref.read(lockingProvider) || ref.read(vehicleProvider).locked) {
+      _disarm();
+      uiTap(target, {'result': 'refused'});
+      return;
+    }
+    if (!state) {
+      if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'shortcut_lock', 'Stop to lock the scooter')) {
+        uiTap(target, {'result': 'refused'});
+        return;
+      }
+      state = true;
+      _timer?.cancel();
+      _timer = Timer(window, () {
+        _timer = null;
+        uiTap(target, {'result': 'expired'});
+        state = false;
+      });
+      uiTap(target, {'result': 'armed'});
+      return;
+    }
+    _disarm();
+    ref.read(lockingProvider.notifier).start();
+    uiTap(target, {'result': ref.read(lockingProvider) ? 'confirmed' : 'refused'});
+  }
+
+  void _disarm() {
     _timer?.cancel();
     _timer = null;
     if (state) state = false;
