@@ -227,7 +227,7 @@ class _Row extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     color: ticked ? theme.bone : theme.ink,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(DashRadius.chip),
                     border: Border.all(color: ticked ? theme.bone : theme.ash, width: 2),
                   ),
                   child: ticked ? Icon(Icons.check_rounded, size: 32, color: theme.ink) : null,
