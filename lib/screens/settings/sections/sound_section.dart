@@ -35,15 +35,15 @@ class SoundSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Engine sound'),
+        const SectionHeader('Motor sound'),
         // Stock's only engine-sound control: every HHMIS mutes the sound at
         // motor volume 0 and plays it above (its Engine Sound switch reaches
         // nothing), so the slider is the switch and 0 reads Off.
         SliderRow(
           key: const ValueKey('motor-sound'),
-          label: 'Motor Sound',
+          label: 'Motor sound volume',
           value: s.motorVolume.toDouble(),
-          display: s.motorSoundOn ? null : 'Off',
+          display: s.motorSoundOn ? '${s.motorVolume}%' : 'Off',
           onChanged: (x) => n.setMotorVolume(x.round()),
         ),
         Text(
@@ -69,7 +69,7 @@ class SoundSection extends ConsumerWidget {
                       const Spacer(),
                       Text(p.label, style: DashText.value(20)),
                       const SizedBox(height: 4),
-                      Text(p.tagline, style: DashText.caption(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(p.tagline, style: DashText.caption(20), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),
@@ -83,7 +83,7 @@ class SoundSection extends ConsumerWidget {
           Text(
             'Also sets the chime style, and the mood the stock dashboard opens in.',
             key: const ValueKey('sound-mood-note'),
-            style: DashText.caption(18),
+            style: DashText.caption(20),
           ),
         if (!live)
         AnimatedSwitcher(
@@ -100,23 +100,35 @@ class SoundSection extends ConsumerWidget {
                   value: params[i].$2.toDouble(),
                   onChanged: (x) => n.setPresetParam(i, x.round()),
                 ),
+              // `setPresetParam` only stores them: nothing plays them and
+              // no scooter has a command for them.
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${params.map((p) => p.$1).join(' and ')} are kept on this screen only. The scooter has no command for them, so they do not change the sound it plays.',
+                  key: const ValueKey('sound-params-note'),
+                  style: DashText.caption(20),
+                ),
+              ),
             ],
           ),
         ),
         const SettingsDivider(),
         const SectionHeader('Volume'),
         if (!live)
-          SliderRow(label: 'Sound Volume', value: s.soundVolume.toDouble(), onChanged: (x) => n.setSoundVolume(x.round())),
+          SliderRow(label: 'Sound volume', value: s.soundVolume.toDouble(), display: '${s.soundVolume}%', onChanged: (x) => n.setSoundVolume(x.round())),
         // Stock's Sounds page has it; the same level as the volume popup.
         SliderRow(
           key: const ValueKey('media-volume'),
-          label: 'Media Volume',
+          label: 'Media volume',
           value: media.toDouble(),
+          display: '$media%',
           onChanged: (x) => ref.read(vehicleProvider.notifier).setVolume(x.round(), announce: false),
         ),
         SliderRow(
-          label: 'Chime Volume',
+          label: 'Chime volume',
           value: s.chimeVolume.toDouble(),
+          display: '${s.chimeVolume}%',
           min: SoundSettingsNotifier.chimeFloor.toDouble(),
           onChanged: (x) => n.setChimeVolume(x.round()),
         ),
@@ -124,12 +136,12 @@ class SoundSection extends ConsumerWidget {
           Text(
             'System sounds stay at ${SoundSettingsNotifier.chimeFloor}% or above',
             key: const ValueKey('chime-floor-note'),
-            style: DashText.caption(18),
+            style: DashText.caption(20),
           ),
         if (!live) ...[
-          ToggleRow(label: 'System Sound', value: s.systemSound, onChanged: n.setSystemSound, caption: 'Master mute for all sounds'),
+          ToggleRow(label: 'System sound', value: s.systemSound, onChanged: n.setSystemSound, caption: 'Mutes every sound'),
           const SettingsDivider(),
-          TextButtonLink('Reset to Defaults', key: const ValueKey('sound-reset'), onTap: n.reset),
+          TextButtonLink('Reset to defaults', key: const ValueKey('sound-reset'), onTap: n.reset),
         ],
       ],
     );
