@@ -104,8 +104,9 @@ class _Band extends StatelessWidget {
   Widget build(BuildContext context) {
     final fill = c.complete ? p.eco : p.charging;
     final lit = c.soc == null ? 0 : (c.soc! / 100 * _segments).ceil().clamp(0, _segments);
+    // The badge above already says CHARGING.
     final status = [
-      c.status.toUpperCase(),
+      if (c.statusBesideMode case final s?) s.toUpperCase(),
       if (c.notCharging) 'CHECK CHARGER CONNECTION',
       if (c.balancing) 'BALANCING CELLS',
     ].join(' · ');

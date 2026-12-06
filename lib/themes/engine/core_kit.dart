@@ -301,7 +301,7 @@ final modeViewProvider = Provider<ModeView>((ref) {
         label: v.customRide.label,
       )));
   final changeable = v.motorOn && !v.reverse && !v.charging && !riding;
-  if (v.charging) return const ModeView(kind: ModeKind.charging, label: 'CHARGING', changeable: false);
+  if (v.charging) return const ModeView(kind: ModeKind.charging, label: chargingModeLabel, changeable: false);
   if (v.reverse) return const ModeView(kind: ModeKind.reverse, label: 'REVERSE', changeable: false);
   if (!v.motorOn) return const ModeView(kind: ModeKind.parked, label: 'PARK', changeable: false);
   if (v.custom) return ModeView(kind: ModeKind.custom, label: v.label.toUpperCase(), changeable: changeable);
