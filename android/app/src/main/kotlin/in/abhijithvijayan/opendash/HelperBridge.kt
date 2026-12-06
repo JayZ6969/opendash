@@ -465,6 +465,15 @@ object HelperBridge {
         sendState()
     }
 
+    private var islandUp = false
+
+    /// An island model is up for the app in front, whoever draws it.
+    fun islandUp(on: Boolean) {
+        if (on == islandUp) return
+        islandUp = on
+        sendState()
+    }
+
     private var lastIsland: String? = null
 
     /// The island for the helper to draw, or null for none. Sent only when
@@ -510,6 +519,7 @@ object HelperBridge {
             b.putInt(HelperContract.K_ISLAND_H, r.height())
         }
         b.putLong(HelperContract.K_LAST_MOVING, lastMoving)
+        b.putBoolean(HelperContract.K_ISLAND_UP, islandUp)
         val key = b.keySet().sorted().joinToString { k ->
             @Suppress("DEPRECATION")
             val v = b.get(k)

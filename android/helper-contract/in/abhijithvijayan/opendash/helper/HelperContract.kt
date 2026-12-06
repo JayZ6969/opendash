@@ -113,6 +113,11 @@ object HelperContract {
     const val K_ISLAND_H = "island_h"
     const val K_LAST_MOVING = "last_moving"
 
+    /// OpenDash has an island model up for the app in front, drawn by
+    /// either side, a ghost included (whose window places nothing, so
+    /// [K_ISLAND] is false). Absent from an older OpenDash: read as false.
+    const val K_ISLAND_UP = "island_up"
+
     // MSG_TAP
     const val K_ID = "id"
 

@@ -343,6 +343,7 @@ object DashIsland {
             stale,
         )
         HelperBridge.islandModel(helperModel)
+        HelperBridge.islandUp(m != null && m["over_self"] != true && !inFront)
     }
 
     /// The helper came, went, or turned its service on or off.
