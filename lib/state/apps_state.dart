@@ -271,8 +271,13 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         ok: (_) => true,
       );
       // An outside app is the catalogue's only when its developer signed
-      // the copy there: any APK can take the name.
-      if (installed && app.outside) installed = (await platform.installedInfo(app.package))?.signer == app.signer;
+      // the copy there: any APK can take the name. Matched by any key in
+      // its history, as the Apps list does: a key the app rotated to on
+      // a newer Android still carries the one the entry names.
+      if (installed && app.outside) {
+        final info = await platform.installedInfo(app.package);
+        installed = info != null && (info.signer == app.signer || info.signers.contains(app.signer));
+      }
       // One question per catalog entry: the notifier can be gone before
       // the last answer is in.
       if (!ref.mounted) return;

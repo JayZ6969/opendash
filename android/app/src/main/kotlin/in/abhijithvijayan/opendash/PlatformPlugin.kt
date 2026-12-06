@@ -977,6 +977,7 @@ class PlatformPlugin private constructor(
             "signer" to cert?.let { c ->
                 MessageDigest.getInstance("SHA-256").digest(c.toByteArray()).joinToString("") { "%02x".format(it) }
             },
+            "signers" to signersOf(info),
         )
     }
 

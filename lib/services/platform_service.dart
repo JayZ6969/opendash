@@ -25,11 +25,16 @@ class ApkInfo {
     required this.versionCode,
     required this.versionName,
     required this.signer,
+    this.signers = const [],
   });
   final String package;
   final int versionCode;
   final String versionName;
   final String? signer;
+
+  /// Every certificate it is signed with and those it rotated from (a
+  /// Google app on Android 13 reports its rotated key as [signer]).
+  final List<String> signers;
 
   static ApkInfo? fromMap(Map<Object?, Object?>? m) => m == null
       ? null
@@ -38,6 +43,7 @@ class ApkInfo {
           versionCode: (m['versionCode'] as num?)?.toInt() ?? 0,
           versionName: m['versionName'] as String? ?? '',
           signer: m['signer'] as String?,
+          signers: [...?(m['signers'] as List?)?.whereType<String>()],
         );
 }
 
