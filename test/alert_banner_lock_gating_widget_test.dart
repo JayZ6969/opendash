@@ -243,6 +243,12 @@ void main() {
       expect(k('regen-caption'), findsNothing);
       v().setPower(-2.5);
       await settle(tester);
+      // In PARK the word under the bar is PARKED's (2026-12-06 audit R15).
+      if (container.read(vehicleProvider).vehicleState == VehicleState.parked) {
+        expect(k('regen-caption'), findsNothing);
+        v().setVehicleState(VehicleState.ready);
+        await settle(tester);
+      }
       expect(k('regen-caption'), findsOneWidget);
       v().setPower(1.5);
       await settle(tester);
