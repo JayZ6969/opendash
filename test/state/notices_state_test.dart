@@ -80,6 +80,44 @@ void main() {
     });
   });
 
+  group('show and ifFlagged', () {
+    test('an OpenDash before show (0.6.0-beta.5, beta.6) still keeps a phone notice off its dash, by minVersion', () {
+      // Such a build ignores `show`: only the targeting it knows decides.
+      final n = notice({'show': 'phone', 'minVersion': kFirstNoticeShowVersion});
+      expect(applies(n, version: '0.6.0-beta.5'), isFalse);
+      expect(applies(n, version: '0.6.0-beta.6'), isFalse);
+      expect(noticeAuthorProblems([{'id': 'p', 'kind': 'info', 'title': 'T', 'body': 'B', 'show': 'phone'}]), isNotEmpty,
+          reason: 'one without it is refused before publishing');
+    });
+
+    test('ifFlagged: only with the app here, and never while unknown or while its own prompt has it', () {
+      final n = notice({'ifFlagged': 's1mods', 'minVersion': kFirstNoticeShowVersion});
+      expect(flaggedNoticeApplies(n, null), isFalse);
+      expect(flaggedNoticeApplies(n, {}), isFalse);
+      expect(flaggedNoticeApplies(n, {'s1mods'}), isTrue);
+      expect(flaggedNoticeApplies(n, {'s1mods'}, pending: {'s1mods'}), isFalse);
+      expect(flaggedNoticeApplies(n, {'s1mods'}, answered: {'s1mods'}), isFalse);
+      expect(flaggedNoticeApplies(notice({}), null), isTrue, reason: 'one without ifFlagged is not about an app');
+    });
+
+    test('only the handled once notices shown on both surfaces go to the companion', () {
+      final all = [
+        notice({'show': 'both'}, order: 1),
+        notice({}, order: 2),
+        notice({'show': 'both', 'repeat': 'untilVersion', 'fixedIn': '9.0.0', 'kind': 'update'}, order: 3),
+        notice({'show': 'phone', 'minVersion': '0.7.0'}, order: 4),
+      ];
+      expect(handledForPhone(all, {'n1', 'n2', 'n3', 'n4', 'other'}), ['n1']);
+    });
+
+    test('the companion\'s file: only well-formed ids, v1 only', () {
+      expect(companionHandledIds('{"v":1,"handled":["a-1","Bad",2,"b.2"]}'), ['a-1', 'b.2']);
+      expect(companionHandledIds('{"v":2,"handled":["a"]}'), isEmpty);
+      expect(companionHandledIds('nope'), isEmpty);
+      expect(companionHandledIds(jsonEncode({'v': 1, 'handled': List.generate(500, (i) => 'n$i')})), hasLength(NoticesNotifier.keep));
+    });
+  });
+
   group('queue', () {
     final all = [
       notice({'kind': 'info'}, order: 0),

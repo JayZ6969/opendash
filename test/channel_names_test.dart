@@ -12,7 +12,8 @@ void main() {
   Set<String> namesUnder(String dir, String extension) {
     final found = <String>{};
     for (final file in Directory(dir).listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith(extension)) continue;
+      // The catalogue is data: its package names are not channels.
+      if (!file.path.endsWith(extension) || file.path.endsWith('catalog_bundled.g.dart')) continue;
       for (final m in RegExp('["\']($appId\\.[a-z]+(?:/[a-z]+)?)["\']').allMatches(file.readAsStringSync())) {
         found.add(m.group(1)!);
       }

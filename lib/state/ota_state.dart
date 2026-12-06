@@ -24,6 +24,7 @@ import 'presence_hold.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'scooter_capabilities.dart';
+import 'notices_state.dart';
 import 'settings_state.dart';
 import 'toast_state.dart';
 import 'usage_ping.dart';
@@ -726,6 +727,7 @@ class OtaNotifier extends Notifier<OtaData> {
   Future<void> checkIncoming() async {
     if (!ref.mounted) return;
     unawaited(takeChannel());
+    unawaited(ref.read(noticesProvider.notifier).takeCompanion());
     if (_incomingBusy || state.checking) return;
     if (state.status == OtaStatus.downloading ||
         state.status == OtaStatus.installing) {

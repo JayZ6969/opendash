@@ -839,6 +839,18 @@ class MockPlatformService implements PlatformService {
   String? channelPending;
   int channelPendingCleared = 0;
 
+  String? noticesPending;
+  final noticesHandled = <String>[];
+
+  @override
+  Future<String?> companionNoticesPending() async => noticesPending;
+
+  @override
+  Future<void> companionNoticesPendingClear() async => noticesPending = null;
+
+  @override
+  Future<void> companionNoticesHandledPublish(String json) async => noticesHandled.add(json);
+
   String? termsPending;
   int termsPendingCleared = 0;
 

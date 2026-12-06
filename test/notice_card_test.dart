@@ -18,6 +18,12 @@ import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/greeting_state.dart';
 import 'package:opendash/state/notices_state.dart';
+import 'package:opendash/state/flagged_prompt.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/outside_apps.dart';
+import 'package:opendash/state/remove_apps.dart';
+import 'package:opendash/services/platform_service.dart' show InstalledApp;
 import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/prompt_surface.dart';
 import 'package:opendash/state/prompt_turn.dart';
@@ -51,9 +57,9 @@ void main() {
     'action': {'type': 'link', 'label': 'Donate', 'url': 'https://example.org/donate?ref=dash'},
   };
 
-  String catalogWith(List<Map<String, Object?>> notices) {
+  String catalogWith(List<Map<String, Object?>> notices, {List<Map<String, Object?>>? flagged}) {
     final doc = jsonDecode(File('test/fixtures/catalog/bundled.json').readAsStringSync()) as Map<String, Object?>;
-    return jsonEncode({...doc, 'notices': notices});
+    return jsonEncode({...doc, 'notices': notices, 'flagged': ?flagged});
   }
 
   setUp(() async {
@@ -64,14 +70,16 @@ void main() {
   });
   tearDown(PrefsService.resetForTest);
 
-  Future<ProviderContainer> start(WidgetTester tester, List<Map<String, Object?>> notices, {bool unlock = true}) async {
+  Future<ProviderContainer> start(WidgetTester tester, List<Map<String, Object?>> notices,
+      {bool unlock = true, MockPlatformService? platform, List<Map<String, Object?>>? flagged, List<Override> extra = const []}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        platformServiceProvider.overrideWithValue(MockPlatformService()),
-        bundledCatalogProvider.overrideWithValue(catalogWith(notices)),
+        platformServiceProvider.overrideWithValue(platform ?? MockPlatformService()),
+        bundledCatalogProvider.overrideWithValue(catalogWith(notices, flagged: flagged)),
+        ...extra,
       ],
       child: const OpenDashApp(),
     ));
@@ -114,7 +122,7 @@ void main() {
     expect(find.text('Open Updates'), findsOneWidget);
     expect(tester.getSize(k('notice-action')).height, greaterThanOrEqualTo(DashTouch.control));
     expect(tester.getSize(k('notice-action')).width, greaterThanOrEqualTo(DashTouch.min));
-    expect(log('shown'), [{'id': 'lock-bug'}]);
+    expect(log('shown'), [{'id': 'lock-bug', 'surface': 'dash'}]);
     await tester.pump(const Duration(seconds: 30));
     expect(log('shown'), hasLength(1), reason: 'once each time it comes up');
   });
@@ -189,7 +197,7 @@ void main() {
     await tester.tap(k('notice-dismiss'));
     await tester.pump();
     expect(card, findsNothing);
-    expect(log('dismissed'), [{'id': 'news'}]);
+    expect(log('dismissed'), [{'id': 'news', 'surface': 'dash'}]);
     expect(jsonDecode(PrefsService.getString(PrefsKeys.noticesSeen, '[]')), ['news']);
     await leaveAndPark(tester, c);
     expect(card, findsNothing);
@@ -227,7 +235,7 @@ void main() {
     await tester.tap(k('notice-action'));
     await tester.pump();
     expect(c.read(otaScreenOpenProvider), isTrue);
-    expect(log('action'), [{'id': 'lock-bug', 'type': 'update'}]);
+    expect(log('action'), [{'id': 'lock-bug', 'type': 'update', 'surface': 'dash'}]);
     expect(AnalyticsLogger.instance.recent('selfupdate', 'check'), isNotEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -241,7 +249,7 @@ void main() {
     expect(qr.title, 'Help keep OpenDash going');
     expect(qr.shown, 'example.org/donate');
     expect(card, findsNothing);
-    expect(log('action'), [{'id': 'donate', 'type': 'link'}]);
+    expect(log('action'), [{'id': 'donate', 'type': 'link', 'surface': 'dash'}]);
     final all = jsonEncode(AnalyticsLogger.instance.recentDump().toList());
     expect(all, isNot(contains('example.org')));
     expect(all, isNot(contains('Help keep')));
@@ -268,7 +276,7 @@ void main() {
     expect(tester.getSize(k('notice-qr')).width, greaterThanOrEqualTo(140));
     expect(k('notice-action'), findsNothing, reason: 'the code already is the link');
     expect(k('notice-dismiss'), findsOneWidget);
-    expect(log('shown'), [{'id': 'board', 'qr': true}]);
+    expect(log('shown'), [{'id': 'board', 'surface': 'dash', 'qr': true}]);
     expect(jsonEncode(AnalyticsLogger.instance.recentDump().toList()), isNot(contains('example.org')));
   });
 
@@ -293,4 +301,118 @@ void main() {
     await start(tester, const [{...once, 'generations': [1, 2, 3]}]);
     expect(card, findsNothing);
   });
+
+  group('show and ifFlagged', () {
+    const mod = {'id': 'test-mod', 'name': 'Test Mod', 'reason': 'Not from OpenDash.', 'packagePrefixes': ['org.example.testmod']};
+    const modNotice = {
+      'id': 'test-mod-here',
+      'kind': 'warning',
+      'title': 'Test Mod is on your scooter',
+      'body': 'Remove it.',
+      'ifFlagged': 'test-mod',
+      'show': 'both',
+      'action': {'type': 'review', 'label': 'Review'},
+    };
+    // The app's own removal card (flagged_prompt.dart) out of the way.
+    final noPrompt = <Override>[flaggedPromptProvider.overrideWithBuild((ref, notifier) => const [])];
+    MockPlatformService withMod() => MockPlatformService()..addLaunchable(const InstalledApp(package: 'org.example.testmod', label: 'Test Mod'));
+
+    testWidgets('a phone notice never on the dash; a both notice is', (tester) async {
+      await start(tester, [{...once, 'id': 'phone-only', 'show': 'phone', 'minVersion': '0.6.0-beta.7'}]);
+      expect(card, findsNothing);
+    });
+
+    testWidgets('a both notice is shown here and, once answered, written for the companion', (tester) async {
+      final p = MockPlatformService();
+      await start(tester, const [{...once, 'show': 'both'}], platform: p);
+      expect(card, findsOneWidget);
+      await tester.tap(k('notice-dismiss'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(jsonDecode(p.noticesHandled.last), {'v': 1, 'handled': ['news']});
+      expect(log('dismissed').single, {'id': 'news', 'surface': 'dash'});
+    });
+
+    testWidgets('a dash-only notice answered is not written for the companion', (tester) async {
+      final p = MockPlatformService();
+      await start(tester, const [once], platform: p);
+      await tester.tap(k('notice-dismiss'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(p.noticesHandled.map(jsonDecode), everyElement({'v': 1, 'handled': <String>[]}));
+    });
+
+    testWidgets('one the companion handled is not asked here', (tester) async {
+      final p = MockPlatformService()..noticesPending = jsonEncode({'v': 1, 'handled': ['news', 'Not An Id', 3]});
+      final c = await start(tester, const [{...once, 'show': 'both'}], platform: p);
+      await c.read(noticesProvider.notifier).takeCompanion();
+      await tester.pump(const Duration(seconds: 1));
+      expect(card, findsNothing);
+      expect(p.noticesPending, isNull, reason: 'read once, then cleared');
+      expect(log('imported').last, {'surface': 'phone', 'count': 1});
+    });
+
+    testWidgets('ifFlagged: not without the app', (tester) async {
+      await start(tester, const [modNotice], flagged: const [mod]);
+      expect(card, findsNothing);
+    });
+
+    testWidgets('ifFlagged with the app: shown; Review opens Review and remove with that app ticked', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod], extra: noPrompt);
+      expect(card, findsOneWidget);
+      expect(find.text('Review'), findsOneWidget);
+      await tester.tap(k('notice-action'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(appLauncherOpenProvider), isTrue);
+      expect(c.read(removeAppsProvider).open, isTrue);
+      expect(c.read(removeAppsProvider).selected, {'org.example.testmod'});
+      expect(c.read(noticesProvider).seen, contains('test-mod-here'));
+    });
+
+    testWidgets('ifFlagged: handled while the app stays, forgotten once it goes, so it comes back with it', (tester) async {
+      final p = withMod();
+      final c = await start(tester, const [modNotice], platform: p, flagged: const [mod], extra: noPrompt);
+      await tester.tap(k('notice-dismiss'));
+      await tester.pump(const Duration(seconds: 1));
+      await c.read(outsideAppsProvider.notifier).refresh();
+      await leaveAndPark(tester, c);
+      expect(card, findsNothing, reason: 'handled while the app is here');
+      await p.requestUninstall('org.example.testmod');
+      await tester.pump(const Duration(seconds: 1));
+      await c.read(outsideAppsProvider.notifier).refresh();
+      await tester.pump();
+      expect(c.read(noticesProvider).seen, isNot(contains('test-mod-here')));
+      expect(log('forgotten').single, {'id': 'test-mod-here', 'surface': 'dash', 'why': 'app_gone'});
+      p.addLaunchable(const InstalledApp(package: 'org.example.testmod', label: 'Test Mod'));
+      await c.read(outsideAppsProvider.notifier).refresh();
+      await leaveAndPark(tester, c);
+      expect(card, findsOneWidget, reason: 'the app came back');
+    });
+
+    testWidgets('a kept app does not bring its notice', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod], unlock: false);
+      await c.read(outsideAppsProvider.notifier).refresh();
+      c.read(keptAppsProvider.notifier).keep(c.read(outsideAppsProvider).warned.single);
+      c.read(vehicleProvider.notifier)
+        ..setLocked(false)
+        ..setVehicleState(VehicleState.parked);
+      await tester.pump(GreetingNotifier.showFor + const Duration(seconds: 1));
+      expect(card, findsNothing);
+    });
+  
+    testWidgets('the app\'s own removal card goes first: no second card for the same app', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod]);
+      expect(c.read(flaggedPromptPendingProvider), contains('test-mod'));
+      expect(card, findsNothing);
+    });
+
+    testWidgets('an answer to the app\'s own card, Keep it included, handles the notice', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod], extra: [
+        flaggedPromptProvider.overrideWithBuild((ref, notifier) => const []),
+        flaggedPromptAnsweredProvider.overrideWithValue(const {'test-mod'}),
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(card, findsNothing);
+      expect(c.read(noticesProvider).seen, contains('test-mod-here'));
+      expect(log('handled').single, {'id': 'test-mod-here', 'surface': 'dash', 'via': 'flagged_prompt'});
+    });
+});
 }

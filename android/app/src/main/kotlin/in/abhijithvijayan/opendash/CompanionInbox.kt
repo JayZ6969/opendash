@@ -12,6 +12,7 @@ object CompanionInbox {
     private const val RELEASE = "opendash-release.json"
     private const val MAX_RELEASE_BYTES = 64 * 1024
     private const val MAX_THEME_BYTES = 1024
+    private const val MAX_NOTICES_BYTES = 16 * 1024
 
     private fun root(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, "companion") }
 
@@ -82,6 +83,38 @@ object CompanionInbox {
 
     fun termsPendingClear(context: Context): Boolean = try {
         termsPendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun noticesPendingFile(context: Context): File? = root(context)?.let { File(it, "notices-pending.json") }
+
+    /// The notice ids the rider handled in the companion app; read once, then cleared.
+    fun noticesPending(context: Context): String? = try {
+        noticesPendingFile(context)?.takeIf { it.isFile && it.length() <= MAX_NOTICES_BYTES }?.readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    fun noticesPendingClear(context: Context): Boolean = try {
+        noticesPendingFile(context)?.let { !it.exists() || it.delete() } ?: false
+    } catch (_: Exception) {
+        false
+    }
+
+    /// The notice ids handled on the dashboard, for the companion to read.
+    /// Written only when they differ from the file: never on every start.
+    fun publishNoticesHandled(context: Context, json: String): Boolean = try {
+        val dir = root(context) ?: throw IllegalStateException("no external files dir")
+        val file = File(dir, "notices-handled.json")
+        if (file.isFile && file.readText() == json) {
+            true
+        } else {
+            dir.mkdirs()
+            val tmp = File(dir, "notices-handled.json.tmp")
+            tmp.writeText(json)
+            tmp.renameTo(file)
+        }
     } catch (_: Exception) {
         false
     }

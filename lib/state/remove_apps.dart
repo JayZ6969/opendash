@@ -139,15 +139,22 @@ class RemoveApps extends Notifier<RemoveReview> {
     ];
   }
 
-  void openReview() {
-    uiTap('apps-remove-review');
+  /// [focus]: a flagged id (a notice's Review button), whose apps start
+  /// ticked; nothing is removed until the rider presses Remove and answers
+  /// Android's dialog for each.
+  void openReview({String? focus}) {
+    uiTap('apps-remove-review', {'focus': ?focus});
     final refused = _refusal();
     if (refused != null) {
       logEvent('apps', 'remove_refused', {'reason': refused});
       return;
     }
-    state = const RemoveReview(open: true);
-    logEvent('apps', 'remove_review', {'count': ref.read(outsideAppsProvider).warned.length});
+    state = RemoveReview(open: true, selected: {
+      if (focus != null)
+        for (final w in listed)
+          if (w.id == focus) w.app.package,
+    });
+    logEvent('apps', 'remove_review', {'count': ref.read(outsideAppsProvider).warned.length, 'focus': ?focus});
   }
 
   void closeReview() {

@@ -229,4 +229,55 @@ void main() {
       expect(readLinks(kDefaultFollowLinks), kDefaultFollowLinks);
     });
   });
+
+  group('show, ifFlagged and review', () {
+    const base = <String, Object?>{'id': 'n', 'kind': 'info', 'title': 'T', 'body': 'B'};
+
+    test('show: dash when absent; dash, phone or both; anything else drops the notice', () {
+      final n = readNotice(base, 0).notice!;
+      expect(n.show, 'dash');
+      expect((n.onDash, n.onPhone), (true, false));
+      expect(readNotice({...base, 'show': 'phone'}, 0).notice!.onDash, isFalse);
+      final both = readNotice({...base, 'show': 'both'}, 0).notice!;
+      expect((both.onDash, both.onPhone), (true, true));
+      expect(reason({...base, 'show': 'watch'}), 'show');
+      expect(reason({...base, 'show': 1}), 'show');
+    });
+
+    test('ifFlagged names a flagged id; review needs it', () {
+      final n = readNotice({...base, 'ifFlagged': 's1mods', 'action': {'type': 'review', 'label': 'Review'}}, 0).notice!;
+      expect(n.ifFlagged, 's1mods');
+      expect(n.action!.type, 'review');
+      expect(n.button!.type, 'review');
+      expect(reason({...base, 'ifFlagged': 'Bad Id'}), 'ifFlagged');
+      expect(reason({...base, 'action': {'type': 'review', 'label': 'Review'}}), 'action');
+      expect(reason({...base, 'ifFlagged': 's1mods', 'action': {'type': 'review'}}), 'action', reason: 'its label is required');
+    });
+
+    test('a build before review drops the whole notice, as it drops any action it does not know', () {
+      // What 0.6.0-beta.6 reads: update and link only.
+      expect(reason({...base, 'action': {'type': 'uninstall', 'label': 'Go'}}), 'action');
+    });
+
+    test('OpenDash versions as build numbers', () {
+      expect(openDashBuildOf('0.6.0-beta.7'), 59957);
+      expect(openDashBuildOf('0.6.0-beta.6'), 59956);
+      expect(openDashBuildOf('0.6.0'), 60000);
+      expect(openDashBuildOf('0.3.0-alpha.1'), 29902);
+      expect(openDashBuildOf('0.6.0-rc.1'), isNull);
+    });
+
+    test('the author rules: a phone notice or an ifFlagged one keeps old builds off by minVersion', () {
+      List<String> check(Map<String, Object?> e) => noticeAuthorProblems([e]);
+      expect(check(base), isEmpty);
+      expect(check({...base, 'show': 'both'}), isEmpty);
+      expect(check({...base, 'show': 'phone'}).single, contains('"minVersion": "$kFirstNoticeShowVersion"'));
+      expect(check({...base, 'show': 'phone', 'minVersion': '0.6.0-beta.6'}), hasLength(1));
+      expect(check({...base, 'show': 'phone', 'minVersion': kFirstNoticeShowVersion}), isEmpty);
+      expect(check({...base, 'show': 'phone', 'minVersion': '0.7.0'}), isEmpty);
+      expect(check({...base, 'ifFlagged': 's1mods'}), hasLength(1));
+      expect(check({...base, 'ifFlagged': 's1mods', 'minVersion': '0.6.0'}), isEmpty);
+      expect(check({...base, 'ifFlagged': 's1mods', 'action': {'type': 'review', 'label': 'Review'}}), isEmpty);
+    });
+  });
 }

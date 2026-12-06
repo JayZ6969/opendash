@@ -430,6 +430,16 @@ abstract class PlatformService {
   /// The terms the rider accepted in the companion app, as it left them.
   Future<String?> companionTermsPending();
 
+  /// The notice ids the companion handled on the phone
+  /// (`companion/notices-pending.json`); read once, then cleared.
+  Future<String?> companionNoticesPending();
+
+  Future<void> companionNoticesPendingClear();
+
+  /// Writes the handled notice ids the companion reads
+  /// (`companion/notices-handled.json`), only when they differ from the file.
+  Future<void> companionNoticesHandledPublish(String json);
+
   Future<void> companionTermsPendingClear();
 
   /// Which inbox files the phone said, on the start intent, it writes just

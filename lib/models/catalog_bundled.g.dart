@@ -2,7 +2,7 @@
 
 const kBundledCatalogJson = r'''{
   "schema": 1,
-  "issued": 8,
+  "issued": 9,
   "apps": [
     {
       "id": "android-auto",
@@ -225,6 +225,14 @@ const kBundledCatalogJson = r'''{
       ],
       "packagePrefixes": ["com.asjohn720."],
       "note": "Signers read with `apksigner verify --print-certs` from S1Mods v1.5 and v1.6 (github.com/Asjohn720/ola-s1-mods/releases) and the APKs inside them: the first signs S1Mods, S1HMI and SmartBall, the second (a debug key) its renamed copies of Headunit Revived, DiPlay and a music player. v1.7 (2026-12-06) is signed with the same two keys. Every version read (1.0, 1.3, 1.5, 1.6) runs `setprop persist.ola.security.scootermode serv`; S1HMI is a HOME app."
+    },
+    {
+      "id": "companion-on-scooter",
+      "name": "OpenDash Companion",
+      "reason": "This is the phone app. It does nothing on the scooter: remove it here and keep it on your phone.",
+      "packages": [
+        "in.abhijithvijayan.opendash.companion"
+      ]
     }
   ],
   "notices": [],

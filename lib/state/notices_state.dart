@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants.dart';
+import '../models/app_catalog.dart' show AppSection;
 import '../models/catalog_format.dart';
 import '../models/release_notes.dart' show compareVersions;
 import '../models/vehicle_data.dart';
@@ -13,10 +14,14 @@ import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
+import 'apps_state.dart';
 import 'catalog_state.dart';
+import 'flagged_prompt.dart' show flaggedPromptAnsweredProvider, flaggedPromptPendingProvider;
 import 'ota_state.dart';
+import 'outside_apps.dart';
 import 'prompt_turn.dart';
 import 'qr_card.dart';
+import 'remove_apps.dart';
 import 'scooter_capabilities.dart';
 import 'screen_state.dart';
 import 'usage_ping.dart' show generationFor, hardwareFacts;
@@ -103,6 +108,58 @@ final noticeScooterProvider = Provider<({String generation, int? moveOs})>((ref)
   );
 });
 
+/// The `flagged` ids of the apps on the head unit an `ifFlagged` notice may
+/// be about: every warned app the rider has not chosen to keep. Null until
+/// Android has listed the apps once, when no such notice applies.
+final noticeFlaggedProvider = Provider<Set<String>?>((ref) {
+  // As one sorted line, so a read of the same apps notifies nobody.
+  final ids = ref.watch(_flaggedIdsProvider);
+  return ids == null ? null : {...ids.split(',').where((id) => id.isNotEmpty)};
+});
+
+final _flaggedIdsProvider = Provider<String?>((ref) {
+  final outside = ref.watch(outsideAppsProvider);
+  ref.watch(keptAppsProvider);
+  if (!ref.read(outsideAppsProvider.notifier).listed) return null;
+  final kept = ref.read(keptAppsProvider.notifier);
+  return ({for (final w in outside.warned) if (!kept.kept(w)) w.id}.toList()..sort()).join(',');
+});
+
+/// Whether `ifFlagged` notice [n] is for this head unit now: the app it
+/// names is here ([flagged], null while unknown) and no prompt of the
+/// app's own ("Remove this app?", `flagged_prompt.dart`) is pending or was
+/// answered for it, Keep it included.
+bool flaggedNoticeApplies(CatalogNotice n, Set<String>? flagged, {Set<String> pending = const {}, Set<String> answered = const {}}) {
+  final id = n.ifFlagged;
+  if (id == null) return true;
+  return flagged != null && flagged.contains(id) && !pending.contains(id) && !answered.contains(id);
+}
+
+/// The handled ids worth telling the companion: `once` notices [seen] that
+/// are shown on both surfaces, sorted, so the file is rewritten only when
+/// the set changes.
+List<String> handledForPhone(Iterable<CatalogNotice> all, Set<String> seen) =>
+    [for (final n in all) if (n.once && n.onDash && n.onPhone && seen.contains(n.id)) n.id]..sort();
+
+/// The ids in the companion's `notices-pending.json`
+/// (`{"v":1,"handled":["id",...]}`); empty for anything else. The inbox is
+/// writable from an adb shell, so nothing but well-formed ids is read, and
+/// at most [NoticesNotifier.keep].
+List<String> companionHandledIds(String raw) {
+  Object? json;
+  try {
+    json = jsonDecode(raw);
+  } on FormatException {
+    return const [];
+  }
+  if (json is! Map || json['v'] != 1 || json['handled'] is! List) return const [];
+  final id = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
+  return [
+    for (final v in (json['handled'] as List).take(NoticesNotifier.keep))
+      if (v is String && id.hasMatch(v)) v,
+  ];
+}
+
 class NoticesState {
   const NoticesState({this.seen = const {}, this.away = const {}, this.answered = false});
 
@@ -125,10 +182,89 @@ class NoticesNotifier extends Notifier<NoticesState> {
   @override
   NoticesState build() {
     ref.listen(vehicleProvider.select((v) => !v.locked && v.vehicleState == VehicleState.parked), (_, parked) {
-      if (!parked && (state.away.isNotEmpty || state.answered)) state = NoticesState(seen: state.seen);
+      if (!parked && (state.away.isNotEmpty || state.answered)) state = NoticesState(seen: state.seen, away: const {});
     });
+    // Changed after the providers have settled, never while they rebuild.
+    ref.listen(noticeFlaggedProvider, (_, flagged) => Future.microtask(() => _forgetGone(flagged)));
+    ref.listen(flaggedPromptAnsweredProvider, (_, ids) => Future.microtask(() => _handledByPrompt(ids)), fireImmediately: true);
+    ref.listen(catalogNoticesProvider, (_, _) => _publish());
+    Future.microtask(_publish);
     return NoticesState(seen: _stored());
   }
+
+  /// What was last written for the companion, so an unchanged set is never
+  /// written again (the head unit's eMMC wears by what is written).
+  String? _published;
+
+  void _publish() {
+    if (!ref.mounted) return;
+    final json = jsonEncode({'v': 1, 'handled': handledForPhone(ref.read(catalogNoticesProvider), state.seen)});
+    if (json == _published) return;
+    _published = json;
+    // Kotlin compares with the file too, so a start writes nothing new.
+    ref.read(platformServiceProvider).companionNoticesHandledPublish(json).catchError((_) {});
+  }
+
+  void _keep(List<String> seen, {Set<String>? away, bool? answered}) {
+    final kept = seen.length > keep ? seen.sublist(seen.length - keep) : seen;
+    PrefsService.setString(PrefsKeys.noticesSeen, jsonEncode(kept));
+    state = NoticesState(seen: kept.toSet(), away: away ?? state.away, answered: answered ?? state.answered);
+    _publish();
+  }
+
+  /// An `ifFlagged` notice is handled only while its app is here: once
+  /// Android lists the head unit without it, it is forgotten, so the app
+  /// coming back brings the notice once more.
+  void _forgetGone(Set<String>? flagged) {
+    if (flagged == null || !ref.mounted) return;
+    final gone = {
+      for (final n in ref.read(catalogNoticesProvider))
+        if (n.ifFlagged != null && !flagged.contains(n.ifFlagged) && state.seen.contains(n.id)) n.id,
+    };
+    if (gone.isEmpty) return;
+    for (final id in gone) {
+      logEvent('notices', 'forgotten', {'id': id, 'surface': 'dash', 'why': 'app_gone'});
+    }
+    _keep([...state.seen.where((s) => !gone.contains(s))]);
+  }
+
+  /// The rider answered the app's own prompt: its `ifFlagged` notices are handled.
+  void _handledByPrompt(Set<String> flaggedIds) {
+    if (!ref.mounted) return;
+    final ids = [
+      for (final n in ref.read(catalogNoticesProvider))
+        if (n.once && n.onDash && n.ifFlagged != null && flaggedIds.contains(n.ifFlagged) && !state.seen.contains(n.id)) n.id,
+    ];
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      logEvent('notices', 'handled', {'id': id, 'surface': 'dash', 'via': 'flagged_prompt'});
+    }
+    _keep([...state.seen, ...ids]);
+  }
+
+  /// The ids the companion left as handled on the phone: taken as answered
+  /// here, so the rider is not asked twice. Looked at with the rest of the
+  /// inbox (`OtaNotifier.checkIncoming`).
+  Future<void> takeCompanion() async {
+    if (_taking) return;
+    _taking = true;
+    try {
+      final platform = ref.read(platformServiceProvider);
+      final raw = await platform.companionNoticesPending();
+      if (raw == null || !ref.mounted) return;
+      await platform.companionNoticesPendingClear();
+      if (!ref.mounted) return;
+      final ids = companionHandledIds(raw).where((id) => !state.seen.contains(id)).toList();
+      logEvent('notices', 'imported', {'surface': 'phone', 'count': ids.length});
+      if (ids.isNotEmpty) _keep([...state.seen, ...ids]);
+    } catch (_) {
+      // Left for the next look.
+    } finally {
+      _taking = false;
+    }
+  }
+
+  bool _taking = false;
 
   static Set<String> _stored() {
     try {
@@ -141,17 +277,14 @@ class NoticesNotifier extends Notifier<NoticesState> {
 
   void _answered(CatalogNotice n) {
     if (n.once) {
-      final seen = [...state.seen.where((s) => s != n.id), n.id];
-      final kept = seen.length > keep ? seen.sublist(seen.length - keep) : seen;
-      PrefsService.setString(PrefsKeys.noticesSeen, jsonEncode(kept));
-      state = NoticesState(seen: kept.toSet(), away: state.away, answered: true);
+      _keep([...state.seen.where((s) => s != n.id), n.id], answered: true);
     } else {
       state = NoticesState(seen: state.seen, away: {...state.away, n.id}, answered: true);
     }
   }
 
   void dismiss(CatalogNotice n) {
-    logEvent('notices', 'dismissed', {'id': n.id});
+    logEvent('notices', 'dismissed', {'id': n.id, 'surface': 'dash'});
     _answered(n);
   }
 
@@ -160,12 +293,14 @@ class NoticesNotifier extends Notifier<NoticesState> {
   void act(CatalogNotice n) {
     final a = n.action;
     if (a == null) return;
-    logEvent('notices', 'action', {'id': n.id, 'type': a.type});
+    logEvent('notices', 'action', {'id': n.id, 'type': a.type, 'surface': 'dash'});
     _answered(n);
     switch (a.type) {
       case 'update':
         ref.read(otaScreenOpenProvider.notifier).open();
         if (ref.read(otaProvider).release == null) ref.read(otaProvider.notifier).check();
+      case 'review':
+        _review(n.ifFlagged!);
       case 'link':
         final url = a.url!;
         final u = Uri.parse(url);
@@ -180,6 +315,16 @@ class NoticesNotifier extends Notifier<NoticesState> {
               from: 'notice',
             );
     }
+  }
+
+  /// Apps, on its warned apps, with Review and remove open and the app the
+  /// notice is about ticked. Removing still goes through Android's own
+  /// "Uninstall?", one app at a time.
+  void _review(String flaggedId) {
+    ref.read(appLauncherOpenProvider.notifier).open();
+    if (!ref.read(appLauncherOpenProvider)) return;
+    ref.read(appsSectionProvider.notifier).set(AppSection.warned);
+    ref.read(removeAppsProvider.notifier).openReview(focus: flaggedId);
   }
 }
 
@@ -197,11 +342,17 @@ final noticeWantedProvider = Provider<CatalogNotice?>((ref) {
   final beta = ref.watch(betaChannelProvider);
   final scooter = ref.watch(noticeScooterProvider);
   final now = ref.watch(noticeNowProvider);
+  final flagged = ref.watch(noticeFlaggedProvider);
+  final pending = ref.watch(flaggedPromptPendingProvider);
+  final answered = ref.watch(flaggedPromptAnsweredProvider);
   final queue = noticeQueue(
     all,
     seen: state.seen,
     away: state.away,
-    applies: (n) => noticeApplies(n, version: version, beta: beta, generation: scooter.generation, moveOs: scooter.moveOs, now: now),
+    applies: (n) =>
+        n.onDash &&
+        flaggedNoticeApplies(n, flagged, pending: pending, answered: answered) &&
+        noticeApplies(n, version: version, beta: beta, generation: scooter.generation, moveOs: scooter.moveOs, now: now),
   );
   return queue.firstOrNull;
 });
