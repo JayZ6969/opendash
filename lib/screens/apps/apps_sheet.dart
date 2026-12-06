@@ -1,0 +1,1068 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../models/app_catalog.dart';
+import '../../providers/mock_provider.dart';
+import '../../services/analytics_logger.dart';
+import '../../services/app_icon_cache.dart';
+import '../../services/build_info.dart';
+import '../../services/diagnostics_methods.dart';
+import '../../services/platform_service.dart';
+import '../../state/access_state.dart';
+import '../../state/app_surface.dart';
+import '../../state/apps_sheet_state.dart';
+import '../../state/apps_state.dart';
+import '../../state/catalog_state.dart';
+import '../../state/new_apps_state.dart';
+import '../../state/ota_state.dart';
+import '../../state/outside_apps.dart';
+import '../../state/recent_apps.dart';
+import '../../state/scooter_capabilities.dart';
+import '../../state/theme_state.dart';
+import '../../theme/colors.dart';
+import '../../theme/dash_theme.dart';
+import '../../theme/tokens.dart';
+import '../../theme/typography.dart';
+import '../../state/strip_edge.dart';
+import '../../widgets/controls/edge_swipe.dart';
+import '../../widgets/status_bar/status_bar.dart';
+import '../../widgets/overlays/alert_overlay.dart';
+import '../../widgets/overlays/call_overlay.dart';
+import '../settings/settings_look.dart';
+import '../settings/widgets.dart';
+import 'apps_sheet_backdrop.dart';
+import 'app_card.dart';
+import 'app_icons.dart';
+import 'outside_apps_section.dart';
+
+/// Every app in one sheet, over the dash or over another app: search,
+/// Recent with its Close, groups, pages of icons, the Store's cards and
+/// the apps OpenDash warns about. Static while idle: nothing animates
+/// unless a page is turned.
+class AppsSheet extends ConsumerStatefulWidget {
+  const AppsSheet({super.key, required this.surface});
+  final AppSurface surface;
+
+  static const perRow = 7;
+  static const rows = 2;
+  static const perPage = perRow * rows;
+  static const icon = 88.0;
+
+  /// Around the sheet and inside it.
+  static const margin = 24.0;
+  static const pad = 24.0;
+
+  @override
+  ConsumerState<AppsSheet> createState() => _AppsSheetState();
+}
+
+class _AppsSheetState extends ConsumerState<AppsSheet> {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _pages = PageController();
+  late AppsGroup _group = _startGroup();
+  int _page = 0;
+
+  CatalogApp? _confirmApp;
+  int? _confirmSize;
+  bool _stockDialog = false;
+  CatalogApp? _revokedApp;
+  (CatalogApp, String)? _rollbackApp;
+  int? _rollbackSize;
+  final _marked = <String>{};
+  String? _scrolledTo;
+
+  bool get _overApp => widget.surface == AppSurface.overlay;
+  late final AppIconCache _icons = ref.read(appIconCacheProvider);
+
+  AppsGroup _startGroup() {
+    if (ref.read(appsFocusProvider) != null) return AppsGroup.store;
+    if (ref.read(appsSectionProvider) == AppSection.warned) return AppsGroup.notTrusted;
+    return AppsGroup.all;
+  }
+
+  late final int _shownMicros = AnalyticsLogger.instance.monoMicros;
+
+  @override
+  void initState() {
+    super.initState();
+    // Over the dash, timed from the swipe or tap that asked for it to the
+    // sheet's first frame (the overlay's is timed in Kotlin, from its window).
+    final asked = ref.read(appLauncherOpenProvider.notifier).openedMicros;
+    if (!_overApp && asked != null) {
+      ref.read(appLauncherOpenProvider.notifier).openedMicros = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        logEvent('apps', 'sheet_open', {'ms': (AnalyticsLogger.instance.monoMicros - asked) ~/ 1000, 'surface': 'dash'});
+      });
+    }
+    // Read now: the provider is not to be read from dispose.
+    _shownMicros;
+    _icons;
+    _searchFocus.addListener(() => ref.read(appsSearchFocusProvider.notifier).set(_searchFocus.hasFocus));
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(appManagerProvider.notifier).refresh();
+      ref.read(accessProvider.notifier).refresh();
+      unawaited(ref.read(recentAppsProvider.notifier).refresh());
+      if (_overApp) unawaited(ref.read(outsideAppsProvider.notifier).refresh());
+    });
+  }
+
+  @override
+  void dispose() {
+    logEvent('apps', 'sheet_close', {
+      'ms_open': (AnalyticsLogger.instance.monoMicros - _shownMicros) ~/ 1000,
+      'icons': _icons.count,
+      'surface': widget.surface.name,
+    });
+    _search.dispose();
+    _searchFocus.dispose();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _setGroup(AppsGroup g) {
+    uiTap('apps-group', {'group': g.name});
+    _search.clear();
+    _searchFocus.unfocus();
+    setState(() {
+      _group = g;
+      _page = 0;
+    });
+    if (_pages.hasClients) _pages.jumpToPage(0);
+  }
+
+  void _noteNew(Iterable<String> ids) {
+    final fresh = ids.where((id) => !_marked.contains(id)).toList();
+    if (fresh.isEmpty) return;
+    _marked.addAll(fresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(newAppsProvider.notifier).seen(fresh);
+    });
+  }
+
+  // --- Opening --------------------------------------------------------------
+
+  void _openTile(SheetApp a) {
+    HapticFeedback.lightImpact();
+    uiTap('apps-tile', {'id': a.entry?.id ?? (a.warned != null ? 'flagged' : 'other')});
+    final entry = a.entry;
+    final actions = ref.read(appsSheetActionsProvider);
+    if (a.warned case final w?) {
+      actions.warnedOpen(widget.surface, w);
+    } else if (entry == null) {
+      actions.launchOutside(widget.surface, a.installed!, id: 'other');
+    } else if (entry.id == CatalogApp.stockDashboardId) {
+      logModalShow('stock_dashboard_dialog', reason: 'user');
+      setState(() => _stockDialog = true);
+    } else if (entry.revoked) {
+      logModalShow('app_revoked', reason: entry.id);
+      setState(() => _revokedApp = entry);
+    } else {
+      actions.launch(widget.surface, entry);
+    }
+  }
+
+  void _openRecent(String package) {
+    HapticFeedback.lightImpact();
+    uiTap('apps-recent');
+    final actions = ref.read(appsSheetActionsProvider);
+    final entry = appCatalog.where((a) => a.package == package).firstOrNull;
+    if (entry != null) {
+      actions.launch(widget.surface, entry);
+    } else {
+      final app = ref.read(outsideAppsProvider.notifier).installed.where((a) => a.package == package).firstOrNull ??
+          InstalledApp(package: package, label: package);
+      actions.launchOutside(widget.surface, app, id: 'recent');
+    }
+  }
+
+  void _withAccess(CatalogApp app, String title, Set<Access> required, VoidCallback go) {
+    ref.read(accessProvider.notifier).ask(
+      title: title,
+      accesses: [...required, if (!required.contains(Access.overlay)) Access.overlay, if (app.projection) Access.music, Access.front],
+      required: required,
+      scope: app.id,
+      then: () {
+        if (mounted) go();
+      },
+    );
+  }
+
+  void _confirm(CatalogApp app) {
+    logModalShow('install_confirm', reason: app.id);
+    setState(() {
+      _confirmApp = app;
+      _confirmSize = null;
+    });
+    ref.read(appManagerProvider.notifier).lookup(app).then((r) {
+      if (mounted && _confirmApp == app) setState(() => _confirmSize = r?.size);
+    });
+  }
+
+  void _closeRevoked(String button) {
+    uiModalButton('app_revoked', button);
+    logModalDismiss('app_revoked', reason: 'user', extra: {'button': button, 'id': _revokedApp?.id});
+    setState(() => _revokedApp = null);
+  }
+
+  void _closeRollback(String button) {
+    uiModalButton('app_rollback', button);
+    logModalDismiss('app_rollback', reason: 'user', extra: {'button': button, 'id': _rollbackApp?.$1.id});
+    setState(() => _rollbackApp = null);
+  }
+
+  void _closeStockDialog([String button = 'cancel']) {
+    uiModalButton('stock_dashboard', button);
+    logModalDismiss('stock_dashboard_dialog', reason: 'user', extra: {'button': button});
+    setState(() => _stockDialog = false);
+  }
+
+  // --- Building -------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    // Asked for one app's card (the dashboard's "Get Maps"): the Store.
+    ref.listen(appsFocusProvider, (_, focus) {
+      if (focus != null) setState(() => _group = AppsGroup.store);
+    });
+    // Opened the first time with apps OpenDash warns about: those first.
+    ref.listen(appsSectionProvider, (_, section) {
+      if (section == AppSection.warned) setState(() => _group = AppsGroup.notTrusted);
+    });
+    final theme = ref.watch(uiThemeProvider);
+    final statuses = ref.watch(appManagerProvider);
+    final beta = ref.watch(betaChannelProvider);
+    final outside = ref.watch(outsideAppsProvider);
+    final stockGone = ref.watch(stockMissingProvider) != null ||
+        !ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
+    final catalog = ref.watch(catalogProvider);
+    final apps = sheetApps(
+      catalog: catalog,
+      present: (a) =>
+          (statuses[a.id]?.present ?? false) && !a.comingSoon && a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta),
+      outside: outside,
+      launchable: ref.read(outsideAppsProvider.notifier).installed,
+      stock: !stockGone,
+    );
+    final updates = catalog.where((a) => statuses[a.id] == AppStatus.updateAvailable).length;
+    final hasFlagged = apps.any((a) => a.flagged);
+    final group = !hasFlagged && _group == AppsGroup.notTrusted ? AppsGroup.all : _group;
+    final query = _search.text;
+
+    // The margin outside the Material, which takes every touch on it: a
+    // tap beside the sheet goes to the backdrop under it, which closes it.
+    return Padding(
+      padding: const EdgeInsets.all(AppsSheet.margin),
+      child: Material(
+        type: MaterialType.transparency,
+        child: DecoratedBox(
+          key: const ValueKey('apps-sheet'),
+          decoration: BoxDecoration(
+            color: Color.lerp(theme.ink, theme.inkLift, 0.4)!.withValues(alpha: _overApp ? 0.97 : 0.9),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: theme.slate, width: 1.5),
+          ),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppsSheet.pad),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(theme),
+                    if (ref.watch(recentAppsProvider) case final recent? when recent.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _recentRow(theme, recent),
+                    ],
+                    const SizedBox(height: 12),
+                    _chips(theme, group, hasFlagged, updates),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: query.trim().isEmpty && group == AppsGroup.store
+                          ? _store(statuses, catalog, beta)
+                          : query.trim().isEmpty && group == AppsGroup.notTrusted && outside.warned.isNotEmpty
+                              ? SingleChildScrollView(child: WarnedAppsList(apps: outside.warned))
+                              : _grid(theme, shownIn(apps, group, query)),
+                    ),
+                  ],
+                ),
+              ),
+              ..._dialogs(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(DashTheme theme) {
+    final actions = ref.read(appsSheetActionsProvider);
+    return SizedBox(
+      height: DashTouch.min,
+      child: Row(
+        children: [
+          if (_overApp) ...[
+            _Button(
+              key: const ValueKey('apps-sheet-dashboard'),
+              label: 'Dashboard',
+              icon: Icons.arrow_back_rounded,
+              filled: true,
+              height: DashTouch.min,
+              onTap: () => actions.dashboard(widget.surface),
+            ),
+            const SizedBox(width: 12),
+            _Button(
+              key: const ValueKey('apps-sheet-back'),
+              label: 'Back',
+              icon: Icons.undo_rounded,
+              height: DashTouch.min,
+              onTap: () => actions.back(widget.surface),
+            ),
+            const SizedBox(width: 20),
+          ],
+          Expanded(
+            child: Container(
+              key: const ValueKey('apps-sheet-search'),
+              height: DashTouch.control,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: theme.ink,
+                borderRadius: BorderRadius.circular(DashRadius.button),
+                border: Border.all(color: theme.slate, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, size: 28, color: theme.ash),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('apps-sheet-search-field'),
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      onChanged: (_) => setState(() {
+                        _page = 0;
+                        if (_pages.hasClients) _pages.jumpToPage(0);
+                      }),
+                      style: DashText.value(24, color: theme.bone),
+                      cursorColor: theme.bone,
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        isCollapsed: true,
+                        hintText: 'Search apps',
+                        hintStyle: DashText.caption(24, color: theme.ash),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          _Button(
+            key: const ValueKey('apps-sheet-close'),
+            label: 'Close',
+            icon: Icons.close_rounded,
+            onTap: () {
+              uiTap('apps-sheet-close');
+              actions.close(widget.surface, 'close');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentRow(DashTheme theme, List<RecentApp> recent) {
+    final labels = {for (final a in ref.read(outsideAppsProvider.notifier).installed) a.package: a.label};
+    for (final a in appCatalog) {
+      labels.putIfAbsent(a.package, () => a.name);
+    }
+    final notifier = ref.read(recentAppsProvider.notifier);
+    return SizedBox(
+      key: const ValueKey('apps-sheet-recent'),
+      height: DashTouch.control,
+      child: Row(
+        children: [
+          Text('Recent', style: DashText.title(22, color: theme.ash)),
+          const SizedBox(width: 20),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final r in recent) ...[
+                  Container(
+                    height: DashTouch.control,
+                    padding: const EdgeInsets.only(left: 8),
+                    decoration: BoxDecoration(
+                      color: theme.ink,
+                      borderRadius: BorderRadius.circular(DashRadius.button),
+                      border: Border.all(color: theme.slate, width: 1),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GestureDetector(
+                          key: ValueKey('apps-recent-${r.package}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _openRecent(r.package),
+                          child: Row(
+                            children: [
+                              InstalledAppIcon(r.package, label: labels[r.package] ?? r.package, size: 44),
+                              const SizedBox(width: 10),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 160),
+                                child: Text(labels[r.package] ?? r.package,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.value(20, color: theme.bone)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          key: ValueKey('apps-recent-close-${r.package}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            uiTap('apps-recent-close');
+                            unawaited(notifier.close(r.package));
+                          },
+                          child: SizedBox(
+                            width: DashTouch.control,
+                            height: DashTouch.control,
+                            child: Icon(Icons.close_rounded, size: 24, color: theme.ash),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          _Button(
+            key: const ValueKey('apps-recent-close-all'),
+            label: 'Close all',
+            onTap: () {
+              uiTap('apps-recent-close-all');
+              unawaited(notifier.closeAll());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chips(DashTheme theme, AppsGroup group, bool hasFlagged, int updates) => SizedBox(
+        height: DashTouch.control,
+        child: Row(
+          children: [
+            for (final g in AppsGroup.values)
+              if (g != AppsGroup.notTrusted || hasFlagged) ...[
+                _Chip(
+                  key: ValueKey('apps-group-${g.name}'),
+                  label: g.label,
+                  active: g == group && _search.text.trim().isEmpty,
+                  warn: g == AppsGroup.notTrusted,
+                  badge: g == AppsGroup.store && updates > 0 ? updates : null,
+                  onTap: () => _setGroup(g),
+                ),
+                const SizedBox(width: 12),
+              ],
+          ],
+        ),
+      );
+
+  Widget _grid(DashTheme theme, List<SheetApp> shown) {
+    if (shown.isEmpty) {
+      return Center(
+        child: Text(
+          _search.text.trim().isEmpty ? 'No apps here yet.' : 'No app called "${_search.text.trim()}"',
+          key: const ValueKey('apps-sheet-empty'),
+          style: DashText.caption(22, color: theme.ash),
+        ),
+      );
+    }
+    final pages = (shown.length / AppsSheet.perPage).ceil();
+    final page = _page.clamp(0, pages - 1);
+    return Column(
+      children: [
+        Expanded(
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: pages,
+            onPageChanged: (p) => setState(() => _page = p),
+            itemBuilder: (context, p) {
+              final slice = shown.skip(p * AppsSheet.perPage).take(AppsSheet.perPage).toList();
+              return LayoutBuilder(
+                builder: (context, box) {
+                  final w = box.maxWidth / AppsSheet.perRow;
+                  final h = box.maxHeight / AppsSheet.rows;
+                  return Stack(
+                    children: [
+                      for (final (i, a) in slice.indexed)
+                        Positioned(
+                          left: (i % AppsSheet.perRow) * w,
+                          top: (i ~/ AppsSheet.perRow) * h,
+                          width: w,
+                          height: h,
+                          child: _Tile(app: a, onTap: () => _openTile(a)),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        SizedBox(
+          height: DashTouch.control,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _Arrow(
+                key: const ValueKey('apps-page-prev'),
+                icon: Icons.chevron_left_rounded,
+                enabled: page > 0,
+                onTap: () => _pages.animateToPage(page - 1, duration: DashMotion.normal, curve: DashMotion.curve),
+              ),
+              const SizedBox(width: 16),
+              for (var i = 0; i < pages; i++)
+                Container(
+                  key: ValueKey('apps-page-dot-$i'),
+                  width: 12,
+                  height: 12,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: i == page ? theme.bone : theme.slate),
+                ),
+              const SizedBox(width: 16),
+              _Arrow(
+                key: const ValueKey('apps-page-next'),
+                icon: Icons.chevron_right_rounded,
+                enabled: page < pages - 1,
+                onTap: () => _pages.animateToPage(page + 1, duration: DashMotion.normal, curve: DashMotion.curve),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _store(Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
+    final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final focus = ref.watch(appsFocusProvider);
+    final fresh = ref.watch(newAppsProvider);
+    final manager = ref.read(appManagerProvider.notifier);
+    final shown = catalog
+        .where((a) =>
+            a.id != CatalogApp.stockDashboardId &&
+            (a.shownWith(statuses[a.id], build: BuildInfo.number ?? 0, beta: beta) || manager.rollbackPending(a.id)))
+        .toList();
+    _noteNew(shown.where((a) => fresh.contains(a.id)).map((a) => a.id));
+    final theme = ref.watch(uiThemeProvider);
+    const gap = 20.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = (box.maxWidth - 2 * gap) / 3;
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                wifi
+                    ? 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.'
+                    : 'Not on Wi-Fi. Connect to Wi-Fi to install or update apps.',
+                key: const ValueKey('apps-wifi-hint'),
+                style: DashText.caption(20, color: wifi ? theme.ash : DashColors.warning),
+              ),
+              if (ref.watch(accessProvider.select((v) => v.missing.length)) case final off when off > 0) ...[
+                const SizedBox(height: 12),
+                Row(
+                  key: const ValueKey('apps-access'),
+                  children: [
+                    Flexible(
+                      child: Text(
+                        off == 1 ? 'One thing OpenDash needs from Android is off' : '$off things OpenDash needs from Android are off',
+                        style: DashText.caption(20, color: theme.ash),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    _Button(
+                      key: const ValueKey('apps-access-review'),
+                      label: 'Review',
+                      onTap: () {
+                        uiTap('apps-access');
+                        ref.read(appsSheetActionsProvider).reviewAccess(widget.surface);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+              for (final section in AppSection.values)
+                if (shown.where((a) => a.section == section) case final cards when cards.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(section.label, key: ValueKey('apps-store-section-${section.name}'), style: DashText.title(24, color: theme.bone)),
+                  const SizedBox(height: 4),
+                  Text(section.explainer, style: DashText.caption(20, color: theme.ash)),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final app in cards)
+                        if (focus == app.id && _scrolledTo != focus)
+                          Builder(builder: (context) {
+                            _scrolledTo = focus;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.3);
+                            });
+                            return _card(app, statuses, width, true);
+                          })
+                        else
+                          _card(app, statuses, width, focus == app.id),
+                    ],
+                  ),
+                ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _card(CatalogApp app, Map<String, AppStatus> statuses, double width, bool focused) {
+    final manager = ref.read(appManagerProvider.notifier);
+    final actions = ref.read(appsSheetActionsProvider);
+    // Over another app, anything beyond opening goes to the dashboard
+    // (spec §8.3): the flows there need the whole screen.
+    bool handedOver(SheetHandOver then) {
+      if (!_overApp) return false;
+      actions.toDash(focus: app.id, then: then, id: app.id);
+      return true;
+    }
+
+    return AppCard(
+      key: ValueKey('app-${app.id}'),
+      app: app,
+      width: width,
+      focused: focused,
+      isNew: _marked.contains(app.id),
+      status: statuses[app.id] ?? AppStatus.notInstalled,
+      onInstall: app.comingSoon
+          ? null
+          : () {
+              uiTap('app-install', {'id': app.id, if (statuses[app.id] == AppStatus.ready) 'ready': true});
+              if (handedOver(SheetHandOver.install)) return;
+              if (statuses[app.id] == AppStatus.ready) {
+                manager.install(app);
+              } else {
+                _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () => _confirm(app));
+              }
+            },
+      onLaunch: app.comingSoon
+          ? null
+          : () {
+              uiTap('app-tile', {'id': app.id});
+              actions.launch(widget.surface, app);
+            },
+      onCancel: () {
+        uiTap('app-cancel', {'id': app.id});
+        manager.cancel(app);
+      },
+      onUpdate: () {
+        uiTap('app-update', {'id': app.id});
+        if (handedOver(SheetHandOver.update)) return;
+        _withAccess(app, 'Before ${app.name} is updated', {Access.install}, () => manager.update(app));
+      },
+      newerVersion: manager.newerVersion(app.id),
+      heldVersion: manager.heldVersion(app.id),
+      rollbackVersion: manager.rollbackVersion(app.id),
+      noFixYet: manager.noFixYet(app.id),
+      onRollback: (version) {
+        uiTap('app-rollback', {'id': app.id});
+        if (handedOver(SheetHandOver.rollback)) return;
+        _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () {
+          logModalShow('app_rollback', reason: app.id);
+          setState(() {
+            _rollbackApp = (app, version);
+            _rollbackSize = null;
+          });
+          manager.lookup(app).then((r) {
+            if (mounted && _rollbackApp?.$1 == app) setState(() => _rollbackSize = r?.size);
+          });
+        });
+      },
+      onRevoked: () {
+        uiTap('app-revoked', {'id': app.id});
+        if (handedOver(SheetHandOver.remove)) return;
+        logModalShow('app_revoked', reason: app.id);
+        setState(() => _revokedApp = app);
+      },
+    );
+  }
+
+  List<Widget> _dialogs() {
+    final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final manager = ref.read(appManagerProvider.notifier);
+    return [
+      if (_confirmApp case final app?)
+        Positioned.fill(
+          child: ConfirmCard(
+            width: 420,
+            title: 'Install ${app.name}?',
+            body: 'The newest ${app.appName.isEmpty ? app.name : app.appName} release will be '
+                "downloaded from ${app.source} and checked against its developer's signing key "
+                'before it is installed.\n'
+                '${_confirmSize == null ? '' : 'The download is ${megabytes(_confirmSize!)}.\n'}'
+                '${wifi ? '' : 'You are not on Wi-Fi: the download may fail on mobile data.\n'}'
+                '${app.license} license.',
+            primaryLabel: 'Install',
+            onPrimary: () {
+              logModalDismiss('install_confirm', reason: 'user', extra: {'button': 'install', 'id': app.id});
+              setState(() => _confirmApp = null);
+              manager.install(app);
+            },
+            secondaryLabel: 'Cancel',
+            onSecondary: () {
+              logModalDismiss('install_confirm', reason: 'user', extra: {'button': 'cancel', 'id': app.id});
+              setState(() => _confirmApp = null);
+            },
+          ),
+        ),
+      if (_revokedApp case final app?)
+        Positioned.fill(
+          key: const ValueKey('revoked-dialog'),
+          child: ConfirmCard(
+            width: 520,
+            title: 'Remove ${app.name}',
+            titleColor: DashColors.warning,
+            body: '${app.name} has been taken off OpenDash\'s list of apps because it can no longer be trusted. '
+                'It gets no more updates, and it is safest to remove it.\n\n'
+                'Remove asks for your passcode, then opens its page in Android. Tap Uninstall there.',
+            primaryLabel: 'Remove',
+            onPrimary: () {
+              _closeRevoked('remove');
+              if (_overApp) {
+                ref.read(appsSheetActionsProvider).toDash(focus: app.id, then: SheetHandOver.remove, id: app.id);
+              } else {
+                manager.openAppInfo(app);
+              }
+            },
+            secondaryLabel: 'Not now',
+            onSecondary: () => _closeRevoked('not_now'),
+          ),
+        ),
+      if (_rollbackApp case (final app, final version))
+        Positioned.fill(
+          key: const ValueKey('rollback-dialog'),
+          child: ConfirmCard(
+            width: 520,
+            title: 'Go back to $version',
+            titleColor: DashColors.warning,
+            body: ('Going back removes ${app.name} and its data, then installs $version.\n'
+                    '${_rollbackSize == null ? '' : 'The download is ${megabytes(_rollbackSize!)}.\n'}'
+                    '${wifi ? '' : 'You are not on Wi-Fi: the download may fail on mobile data.'}')
+                .trimRight(),
+            primaryLabel: 'Go back',
+            onPrimary: () {
+              _closeRollback('go_back');
+              manager.rollback(app);
+            },
+            secondaryLabel: 'Cancel',
+            onSecondary: () => _closeRollback('cancel'),
+          ),
+        ),
+      if (!_overApp) const Positioned.fill(child: WarnedOpenScreen()),
+      if (_stockDialog)
+        Positioned.fill(
+          key: const ValueKey('stock-dashboard-dialog'),
+          child: ConfirmCard(
+            width: 520,
+            title: 'Open stock dashboard',
+            body: 'Launches the original stock dashboard.\n\n'
+                'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
+                'Restarting the scooter (stock Settings → Reboot Scooter) also '
+                'brings OpenDash back, button or no button.',
+            primaryLabel: 'Open stock',
+            onPrimary: () {
+              _closeStockDialog('open_stock');
+              ref.read(appsSheetActionsProvider).openStock(widget.surface);
+            },
+            secondaryLabel: 'Cancel',
+            onSecondary: _closeStockDialog,
+          ),
+        ),
+    ];
+  }
+}
+
+/// One app: its own icon (or the catalogue's glyph), its name under it,
+/// and a warning mark when OpenDash does not trust it.
+class _Tile extends ConsumerWidget {
+  const _Tile({required this.app, required this.onTap});
+  final SheetApp app;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    final entry = app.entry;
+    final icon = app.installed != null || entry == null
+        ? InstalledAppIcon(app.package ?? app.id, label: app.label, size: AppsSheet.icon)
+        : Container(
+            width: AppsSheet.icon,
+            height: AppsSheet.icon,
+            decoration: BoxDecoration(
+              color: theme.ink,
+              borderRadius: BorderRadius.circular(DashRadius.button),
+              border: Border.all(color: theme.slate, width: 1.5),
+            ),
+            child: Center(child: AppIcon(app: entry, color: theme.bone, size: 52)),
+          );
+    return GestureDetector(
+      key: ValueKey('apps-tile-${app.id}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: AppsSheet.icon + 16,
+            height: AppsSheet.icon,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                icon,
+                if (app.flagged)
+                  Positioned(
+                    key: ValueKey('apps-tile-warn-${app.id}'),
+                    right: 0,
+                    top: -6,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(color: DashColors.warning, shape: BoxShape.circle, border: Border.all(color: theme.ink, width: 2)),
+                      child: Icon(Icons.priority_high_rounded, size: 22, color: theme.ink),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(app.label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: DashText.value(20, color: theme.bone)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Button extends ConsumerWidget {
+  const _Button({super.key, required this.label, required this.onTap, this.icon, this.filled = false, this.height = DashTouch.control});
+  final String label;
+  final IconData? icon;
+  final bool filled;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    final ink = filled ? theme.ink : theme.bone;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Container(
+        height: height,
+        constraints: const BoxConstraints(minWidth: DashTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        decoration: BoxDecoration(
+          color: filled ? theme.bone : theme.ink,
+          borderRadius: BorderRadius.circular(DashRadius.button),
+          border: filled ? null : Border.all(color: theme.slate, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 26, color: ink), const SizedBox(width: 8)],
+            Text(label, style: DashText.value(22, color: ink)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends ConsumerWidget {
+  const _Chip({super.key, required this.label, required this.active, required this.onTap, this.warn = false, this.badge});
+  final String label;
+  final bool active;
+  final bool warn;
+  final int? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    final ink = active ? theme.ink : (warn ? DashColors.warning : theme.bone);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        height: DashTouch.control,
+        constraints: const BoxConstraints(minWidth: DashTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        decoration: BoxDecoration(
+          color: active ? theme.bone : theme.ink,
+          borderRadius: BorderRadius.circular(DashRadius.button),
+          border: active ? null : Border.all(color: warn ? DashColors.warning.withValues(alpha: 0.7) : theme.slate, width: 1.5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (warn) ...[Icon(Icons.warning_rounded, size: 22, color: ink), const SizedBox(width: 8)],
+            Text(label, style: DashText.value(22, color: ink)),
+            if (badge case final n?) ...[
+              const SizedBox(width: 10),
+              Container(
+                key: const ValueKey('apps-store-badge'),
+                constraints: const BoxConstraints(minWidth: 30),
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(color: DashColors.warning, borderRadius: BorderRadius.circular(DashRadius.button)),
+                alignment: Alignment.center,
+                child: Text('$n', style: DashText.value(20, color: const Color(0xFF14161A))),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Arrow extends ConsumerWidget {
+  const _Arrow({super.key, required this.icon, required this.enabled, required this.onTap});
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled
+          ? () {
+              HapticFeedback.selectionClick();
+              uiTap('apps-page');
+              onTap();
+            }
+          : null,
+      child: SizedBox(
+        width: DashTouch.min,
+        height: DashTouch.control,
+        child: Icon(icon, size: 40, color: enabled ? theme.bone : theme.slate),
+      ),
+    );
+  }
+}
+
+/// The sheet over the dash while [appLauncherOpenProvider] says so: on
+/// the dash's blurred still, under the alert banner and the call bar.
+/// A tap beside it, or a swipe down on it, closes it.
+class DashAppsSheet extends ConsumerWidget {
+  const DashAppsSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(appLauncherOpenProvider);
+    final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
+    final bottom = ref.watch(stripAtBottomProvider);
+    void close() => ref.read(appLauncherOpenProvider.notifier).close();
+    return AnimatedSwitcher(
+      duration: DashMotion.fast,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
+      ),
+      child: !open
+          ? const SizedBox.shrink()
+          : Stack(
+              key: const ValueKey('dash-apps-sheet'),
+              fit: StackFit.expand,
+              children: [
+                AppsSheetBackdrop(surface: AppSurface.dash, onTap: close),
+                // Clear of the status strip, which stays over every page.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: shift + (bottom ? 0 : StatusBar.height - AppsSheet.margin),
+                  bottom: bottom ? StatusBar.height - AppsSheet.margin : 0,
+                  child: EdgeSwipe(
+                    target: 'apps-swipe-down',
+                    down: true,
+                    claim: true,
+                    onSwipe: () {
+                      uiSwipe('apps-swipe-down');
+                      close();
+                    },
+                    child: const AppsSheet(surface: AppSurface.dash),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// The root over another app: the one engine draws only this, on
+/// transparent, laid out on the 1280x768 canvas like the dash. A tap on
+/// the tint beside the sheet closes it.
+class OverlayAppsSheet extends ConsumerWidget {
+  const OverlayAppsSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: FittedBox(
+            child: SizedBox(
+              width: 1280,
+              height: 768,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppsSheetBackdrop(
+                    surface: AppSurface.overlay,
+                    onTap: () => ref.read(appsSheetActionsProvider).close(AppSurface.overlay, 'outside'),
+                  ),
+                  const SettingsLookScope(child: AppsSheet(surface: AppSurface.overlay)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}

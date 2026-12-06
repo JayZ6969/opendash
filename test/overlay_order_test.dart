@@ -165,12 +165,12 @@ void main() {
       expect(k('phone-pairing'), findsNothing, reason: 'refused at once while moving');
     });
 
-    testWidgets('the error screen covers it; "Device pairing failed" is dismissed with OK', (tester) async {
+    testWidgets('the error screen covers it; "Pairing failed" is dismissed with OK', (tester) async {
       await pumpReady(tester);
       final bt = container.read(btSettingsProvider.notifier);
       bt.simulatePairFailed();
       await settle(tester);
-      expect(find.text('Device pairing failed'), findsOneWidget);
+      expect(find.text('Pairing failed'), findsOneWidget);
       await tester.tap(k('phone-pairing-failed-ok'));
       await settle(tester);
       expect(k('phone-pairing'), findsNothing);

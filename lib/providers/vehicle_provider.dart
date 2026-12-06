@@ -146,6 +146,11 @@ abstract final class HhmisCmd {
   /// 2 Bolt). HHMIS persists it and switches the engine sound and chime set.
   static const modeUpdate = 'INT_MODE_UPDATE';
   static const engineSound = 'BOOL_ENGINE_SOUND';
+
+  /// INT_THEME_UPDATE: Light 0, Dark 1, Auto 2 (`SettingsInfoManager.
+  /// updateTheme`). HHMIS only saves it in the rider's profile and replays
+  /// it as INT_PROFILE_THEME_UPDATE, which OpenDash does not act on.
+  static const themeUpdate = 'INT_THEME_UPDATE';
   static const projectLoaded = 'PROJECT_LOADED';
   static const rebootOnFaultAck = 'VOID_REBOOT_ON_FAULT_ACK';
 
@@ -216,6 +221,7 @@ abstract final class HhmisCmd {
     blePairStat: 'blePairStat',
     triggerSmartLight: 'triggerSmartLight',
     modeUpdate: 'modeUpdate',
+    themeUpdate: 'themeUpdate',
     esclLock: 'esclLock',
     sideStandStatus: 'sideStandStatus',
     btCallActiveStatus: 'btCallActiveStatus',
@@ -1873,7 +1879,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     2: 'Start the motor to use reverse',
     3: 'Start the motor to change mode',
     5: 'Stop the scooter to switch off',
-    6: 'Unplug the charger to ride',
+    6: 'Unplug the charger first',
   };
 
   /// `INT_VEHICLE_COMMAND` one-shots that are a toast. Derate, fault and
@@ -1885,7 +1891,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     42: 'Charger connected but not charging',
     61: 'Put the side stand down to lock',
     112: 'Charging stopped: battery too hot',
-    137: 'Release the emergency button to start charging',
+    137: 'Emergency button pressed. Release it to charge',
     170: 'Release the throttle to ride',
   };
 
@@ -2191,7 +2197,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// countdown, anything else hides the countdown.
   VehicleData _hillHold(VehicleData v, int status) {
     if (status == 4) return _withNotice(v, hillHoldNoticeId, hillHoldReleasing);
-    if (status == 2) toast('Hill hold activated', ToastType.success);
+    if (status == 2) toast('Hill hold on', ToastType.success);
     if (v.notice?.command != hillHoldNoticeId) return v;
     _noticeTimer?.cancel();
     return v.copyWith(notice: () => null);
@@ -2275,7 +2281,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       return;
     }
     if (!atFull) _hcLimit = noLimit;
-    toast('Charge limit reached', ToastType.info);
+    toast('Stopped at your charge limit', ToastType.info);
     _void(HhmisCmd.stopCharge);
     _duesPending();
   }
@@ -3062,6 +3068,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// at every unlock.
   static const profileCustomRideMode = 'INT_CUSTOM_RIDE_MODE';
   static const profileDefaultRideMode = 'INT_DEFAULT_RIDE_MODE';
+  static const profileAutoIndicator = 'INT_AUTO_INDICATOR';
 
   /// Where the stock dashboard keeps the custom mode's name; the vehicle
   /// service holds it only in memory (`VehicleManager.sendCustomRideName`)
@@ -4928,6 +4935,25 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void playChime(int chime) => _int(HhmisCmd.playChime, chime);
+
+  /// Stock sends the rider's pick and says nothing when it does not go:
+  /// the look has changed either way.
+  @override
+  void saveThemeToProfile(int theme) {
+    if (!capabilities.sends(HhmisCmd.themeUpdate)) return;
+    _send('sendIntCmd', {'cmd': HhmisCmd.themeUpdate, 'value': theme});
+  }
+
+  /// HPMS `updateInt(INT_AUTO_INDICATOR)`: the vehicle service does not
+  /// keep this switch, so without it the next profile load replays the
+  /// old one (U10-F1).
+  @override
+  void saveAutoTurnOffToProfile(bool on) {
+    ref.read(btBridgeProvider).invoke('profileUpdateInt', {'cmd': profileAutoIndicator, 'value': on ? 1 : 0}).then(
+      (r) => logEvent('hpms', 'profile_save', {'what': 'autoTurnOff', 'ok': r == true}),
+      onError: (Object e) => logEvent('hpms', 'profile_save', {'what': 'autoTurnOff', 'ok': false, 'error': e is PlatformException ? (e.message ?? e.code) : e.runtimeType.toString()}),
+    );
+  }
 
   @override
   void setFeature(RidingFeature feature, bool on) {

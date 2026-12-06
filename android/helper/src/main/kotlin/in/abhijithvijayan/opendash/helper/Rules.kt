@@ -89,6 +89,11 @@ object Rules {
         val islandOffersDashboard: Boolean = false,
         /// Since OpenDash last said anything.
         val silentMs: Long = 0,
+        /// OpenDash's Apps sheet is up over the app (model state `sheet`,
+        /// contract SHEET_SINCE): it draws its own way back.
+        val islandSheet: Boolean = false,
+        /// The model carries a step of the island guide.
+        val guide: Boolean = false,
     )
 
     sealed class Shown {
@@ -106,6 +111,8 @@ object Rules {
             val island: Boolean = false,
             /// That island shows no numbers: OpenDash has gone quiet.
             val islandStale: Boolean = false,
+            /// Coach marks for the model's guide step go round it.
+            val guide: Boolean = false,
         ) : Shown()
 
         data class Card(val cause: Cause, val stockFirst: Boolean) : Shown()
@@ -136,6 +143,7 @@ object Rules {
 
     private fun alive(i: Inputs, stock: Boolean): Shown {
         if (i.locked || i.ownFront) return Shown.Nothing
+        if (i.islandSheet) return Shown.Nothing
         // The island the helper draws: OpenDash handed it over.
         val draws = i.islandModel
         val body = draws && !i.islandGhost
@@ -210,6 +218,11 @@ object Rules {
         // the island it stays: the island stays over a video too, and half an
         // object tucked would read as broken.
         val tucked = body == Body.NONE && !under && !i.islandManagesTuck && !i.moving && i.idleMs >= TUCK_AFTER_MS
-        return Shown.Row(body, buttons, under, tucked, cause, island = island && !tucked, islandStale = island && !tucked && stale)
+        return Shown.Row(
+            body, buttons, under, tucked, cause,
+            island = island && !tucked,
+            islandStale = island && !tucked && stale,
+            guide = i.guide && island && !tucked && !stale && !i.moving,
+        )
     }
 }

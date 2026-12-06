@@ -1,0 +1,94 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
+import 'package:opendash/state/access_state.dart';
+import 'package:opendash/state/apps_sheet_state.dart';
+import 'package:opendash/state/apps_state.dart';
+
+void main() {
+  final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+
+  test('groups: ride apps, audio apps, the rest', () {
+    expect(groupOf(InstalledApp(package: maps.package, label: 'Maps'), maps), AppsGroup.ride);
+    expect(groupOf(const InstalledApp(package: 'org.vlc', label: 'VLC', audio: true), null), AppsGroup.music);
+    expect(groupOf(const InstalledApp(package: 'org.x', label: 'X'), null), AppsGroup.tools);
+  });
+
+  test('a search looks in every group; a group shows its own', () {
+    const apps = [
+      SheetApp(id: 'a', label: 'Alpha', group: AppsGroup.music),
+      SheetApp(id: 'b', label: 'Beta', group: AppsGroup.tools),
+    ];
+    expect(shownIn(apps, AppsGroup.ride, 'alp').map((a) => a.id), ['a']);
+    expect(shownIn(apps, AppsGroup.tools, '').map((a) => a.id), ['b']);
+    expect(shownIn(apps, AppsGroup.all, '').length, 2);
+  });
+
+  group('over another app', handOverTests);
+}
+
+void handOverTests() {
+  late MockPlatformService platform;
+  late ProviderContainer c;
+  setUp(() {
+    AnalyticsLogger.instance.resetForTest();
+    platform = MockPlatformService();
+    c = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    addTearDown(c.dispose);
+    c.listen(overlaySheetProvider, (_, _) {});
+    c.listen(accessProvider, (_, _) {});
+    c.read(vehicleProvider.notifier).setLocked(false);
+  });
+
+  Future<void> up() async {
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.island), isTrue);
+  }
+
+  List<String> order(Set<String> of) => platform.callOrder.where(of.contains).toList();
+
+  test('Dashboard in the overlay sheet closes the overlay before bringing the dash forward', () async {
+    await up();
+    await c.read(overlaySheetProvider.notifier).dashboard();
+    expect(order({'closeAppsOverlay', 'bringToFront'}), ['closeAppsOverlay', 'bringToFront']);
+    expect(c.read(overlaySheetProvider), isNull);
+  });
+
+  test('Back closes the sheet then presses Android Back', () async {
+    await up();
+    await c.read(overlaySheetProvider.notifier).back();
+    expect(order({'closeAppsOverlay', 'islandBack'}), ['closeAppsOverlay', 'islandBack']);
+  });
+
+  for (final then in SheetHandOver.values) {
+    test('${then.name} from the overlay goes to the dash and runs there', () async {
+      await up();
+      await c.read(overlaySheetProvider.notifier).toDash(focus: 'maps', then: then, id: 'maps');
+      expect(order({'closeAppsOverlay', 'bringToFront'}), ['closeAppsOverlay', 'bringToFront']);
+      expect(c.read(appLauncherOpenProvider), isTrue);
+      expect(c.read(appsFocusProvider), 'maps');
+      expect(
+        [for (final e in AnalyticsLogger.instance.recent('apps', 'sheet_handover')) e['data']].last,
+        {'then': then.name},
+      );
+      await pumpEventQueue();
+    });
+  }
+
+  test('the sheet never opens riding or locked', () async {
+    c.read(vehicleProvider.notifier).setLocked(true);
+    expect(await c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav), isFalse);
+    expect(platform.overlayCalls, isEmpty);
+  });
+
+  test('closing twice closes once', () async {
+    await up();
+    await c.read(overlaySheetProvider.notifier).close('a');
+    await c.read(overlaySheetProvider.notifier).close('b');
+    expect(platform.overlayCalls, ['open', 'close']);
+  });
+}

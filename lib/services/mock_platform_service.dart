@@ -10,6 +10,12 @@ import 'platform_service.dart';
 class MockPlatformService implements PlatformService {
   final Set<String> _installed = {};
   final launched = <String>[];
+
+  /// The Apps sheet's overlay window opened ('open') and closed ('close').
+  final overlayCalls = <String>[];
+
+  /// The calls whose order matters, by name, as they came.
+  final callOrder = <String>[];
   int homeSettingsOpened = 0;
 
   Set<String> get installedPackages => _installed;
@@ -37,6 +43,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> launchApp(String packageName) async {
+    callOrder.add('launchApp');
     launched.add(packageName);
     return _installed.contains(packageName);
   }
@@ -166,8 +173,24 @@ class MockPlatformService implements PlatformService {
     ];
   }
 
+  final iconCalls = <String>[];
+  Duration iconDelay = Duration.zero;
+
+  /// A 1x1 PNG.
+  static final iconPng = Uint8List.fromList(base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
   @override
-  Future<Uint8List?> appIcon(String package) async => null;
+  Future<Uint8List?> appIconSized(String package) async {
+    iconCalls.add(package);
+    if (iconDelay > Duration.zero) await Future<void>.delayed(iconDelay);
+    return iconPng;
+  }
+
+  final _packageChanges = StreamController<PackageChange>.broadcast();
+  @override
+  Stream<PackageChange> get packageChanges => _packageChanges.stream;
+  void emitPackage(String package, String action) => _packageChanges.add(PackageChange(package, action));
 
   String scooterModeValue = 'cust';
 
@@ -203,6 +226,41 @@ class MockPlatformService implements PlatformService {
   @override
   Future<bool> openUsageAccessSettings() async {
     systemPages.add('usage_access');
+    return true;
+  }
+
+  /// Whether the overlay window would open (false: a system page that
+  /// hides app overlays).
+  bool overlayOpens = true;
+  final overlayFocusable = <bool>[];
+
+  @override
+  Future<bool> openAppsOverlay() async {
+    callOrder.add('openAppsOverlay');
+    if (!overlayOpens) return false;
+    overlayCalls.add('open');
+    return true;
+  }
+
+  @override
+  Future<void> closeAppsOverlay() async {
+    callOrder.add('closeAppsOverlay');
+    overlayCalls.add('close');
+  }
+
+  @override
+  Future<void> appsOverlayFocusable(bool on) async => overlayFocusable.add(on);
+
+  RecentRead? recent;
+  final closed = <String>[];
+
+  @override
+  Future<RecentRead?> recentApps() async => recent;
+
+  @override
+  Future<bool> closeApp(String package) async {
+    callOrder.add('closeApp');
+    closed.add(package);
     return true;
   }
 
@@ -245,6 +303,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> islandBack() async {
+    callOrder.add('islandBack');
     if (!islandBackOn) return false;
     backs++;
     return true;
@@ -278,6 +337,7 @@ class MockPlatformService implements PlatformService {
 
   @override
   Future<bool> bringToFront() async {
+    callOrder.add('bringToFront');
     broughtToFront++;
     return true;
   }

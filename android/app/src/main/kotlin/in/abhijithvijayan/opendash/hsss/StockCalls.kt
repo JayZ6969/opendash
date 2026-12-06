@@ -120,7 +120,10 @@ object HsssCalls {
 }
 
 /// HPMS (`com.olaelectric.profilemanagerservice`): `updateInt` and the
-/// profile values OpenDash writes, by `ProfileManagerCmd` name: the two
+/// profile values OpenDash writes, by `ProfileManagerCmd` name: indicator
+/// auto-off, which the stock dashboard saves itself on the vehicle
+/// service's answer (`SettingsInfoManager.onVehicleFeatureToggleUpdate`
+/// case 10; the service does not save it), the two
 /// behind "calls on the dashboard", and the custom ride mode's two
 /// switches (MoveOS 5), which the stock dashboard keeps there and the
 /// vehicle service replays from at every unlock
@@ -159,34 +162,65 @@ object HpmsCalls {
 
     const val GET_PROFILE_DATA = "getProfileData"
 
-    /// `UserProfileData`'s fields ahead of `profileType`, in parcel order
-    /// (HPMS 5.0.0 and 7.1.9 alike): 7 strings, 26 ints, 8 strings, 7 ints.
-    private val BEFORE_PROFILE_TYPE = listOf(7 to true, 26 to false, 8 to true, 7 to false)
+    /// One field after another from a `getProfileData` reply.
+    interface Fields {
+        fun string(): String?
+        fun int(): Int
+    }
+
+    class Parcelled(private val p: android.os.Parcel) : Fields {
+        override fun string(): String? = p.readString()
+        override fun int(): Int = p.readInt()
+    }
+
+    /// The rider who unlocked: [key] a digest of HPMS's id for them, never
+    /// the id; [type] their profile type (`OWNER`, `SECONDARY`).
+    data class Rider(val key: String?, val type: String?)
+
+    private val TYPE = Regex("[A-Z_]{1,24}")
+
+    /// The rider from a `getProfileData` reply past its exception header,
+    /// whose first int [present] is 0 for no profile. `UserProfileData`
+    /// starts the same in HPMS 4.6.13, 5.0.0 and 7.1.9: `utmUuid`,
+    /// `udaUuid` (`GetCurrentUserUseCase.getCurrentUserUuid`), 5 more
+    /// strings, 25 ints, 8 strings, 7 ints, then `profileType`. Nothing
+    /// else is kept.
+    fun riderOf(present: Int, fields: Fields): Rider? {
+        if (present == 0) return null
+        val utm = fields.string()
+        val uda = fields.string()
+        repeat(5) { fields.string() }
+        repeat(25) { fields.int() }
+        repeat(8) { fields.string() }
+        repeat(7) { fields.int() }
+        val type = fields.string()?.takeIf { TYPE.matches(it) }
+        val id = uda?.takeIf { it.isNotBlank() } ?: utm?.takeIf { it.isNotBlank() }
+        return Rider(id?.let(::riderKey), type)
+    }
+
+    fun riderKey(id: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest("opendash.rider:$id".toByteArray())
+            .take(8).joinToString("") { "%02x".format(it) }
 
     /// The profile type from a `getProfileData` reply past its exception
-    /// header; null for no profile. The fields before it are skipped
-    /// unread.
-    fun profileTypeOf(reply: android.os.Parcel): String? {
-        if (reply.readInt() == 0) return null
-        for ((count, strings) in BEFORE_PROFILE_TYPE) repeat(count) { if (strings) reply.readString() else reply.readInt() }
-        return reply.readString()
-    }
+    /// header; null for no profile.
+    fun profileTypeOf(reply: android.os.Parcel): String? = riderOf(reply.readInt(), Parcelled(reply))?.type
 
     /// The only profile values OpenDash writes.
     val ALLOWED = setOf(
+        "INT_AUTO_INDICATOR",
         "INT_SYNC_CONTACTS",
         "INT_SYNC_CONTACTS_PERMISSION",
         "INT_CUSTOM_RIDE_MODE",
         "INT_DEFAULT_RIDE_MODE",
     )
 
-    /// The numbers in HPMS 4.6.x; the 5.0.2 dashboard's copy has the same
-    /// three. The custom ride mode's two are not here on purpose: 4.6.x has
+    /// The numbers in HPMS 4.6.x; 5.0.0 and 7.1.9 have the same. The custom ride mode's two are not here on purpose: 4.6.x has
     /// no such values, so they are written only with numbers read from the
     /// service installed on the scooter.
     val BUILTIN = mapOf(
         SERVICE to mapOf(UPDATE_INT to 8, PAYMENT_STATUS to 39, DUE_STATUS to 42),
-        CMD to mapOf("INT_SYNC_CONTACTS" to 38, "INT_SYNC_CONTACTS_PERMISSION" to 39),
+        CMD to mapOf("INT_AUTO_INDICATOR" to 16, "INT_SYNC_CONTACTS" to 38, "INT_SYNC_CONTACTS_PERMISSION" to 39),
         RESPONSE to mapOf("onSuccess" to 1, "onFailure" to 2),
     )
 

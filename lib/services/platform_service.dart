@@ -30,17 +30,57 @@ class ApkInfo {
         );
 }
 
+/// An app came ('added'), changed ('replaced') or went ('removed').
+class PackageChange {
+  const PackageChange(this.package, this.action);
+  final String package;
+  final String action;
+}
+
+/// An app brought to the front, and when (Android's wall clock, ms): only
+/// compared with other such times, never shown or used to decide by time.
+class RecentApp {
+  const RecentApp(this.package, this.at);
+  final String package;
+  final int at;
+}
+
+/// What `recentApps` read: the apps brought to the front since boot, the
+/// default keyboard and the home app.
+class RecentRead {
+  const RecentRead({required this.apps, this.ime, this.launcher});
+  final List<RecentApp> apps;
+  final String? ime;
+  final String? launcher;
+
+  static RecentRead? fromMap(Object? m) {
+    if (m is! Map) return null;
+    return RecentRead(
+      apps: [
+        for (final a in (m['apps'] as List?) ?? const [])
+          if (a is Map && a['package'] is String && a['at'] is int) RecentApp(a['package'] as String, a['at'] as int),
+      ],
+      ime: m['ime'] as String?,
+      launcher: m['launcher'] as String?,
+    );
+  }
+}
+
 /// An app on the head unit with a launcher (or home screen) entry, as
 /// Android lists it: what Apps sorts into the catalogue's, the ones it warns
 /// about and the others (`lib/state/outside_apps.dart`).
 class InstalledApp {
-  const InstalledApp({required this.package, required this.label, this.system = false, this.signers = const []});
+  const InstalledApp({required this.package, required this.label, this.system = false, this.signers = const [], this.audio = false});
 
   final String package;
   final String label;
 
   /// Part of the system image, or an update to one.
   final bool system;
+
+  /// Android files it under audio (`ApplicationInfo.CATEGORY_AUDIO`): a
+  /// music player, for the Apps sheet's Music group.
+  final bool audio;
 
   /// SHA-256 of each signing certificate, lowercase hex; empty when Android
   /// would not say.
@@ -55,6 +95,7 @@ class InstalledApp {
       package: package,
       label: label is String && label.trim().isNotEmpty ? label.trim() : package,
       system: m['system'] == true,
+      audio: m['audio'] == true,
       signers: [for (final c in (m['signers'] as List?) ?? const []) if (c is String) c.toLowerCase()],
     );
   }
@@ -116,8 +157,32 @@ abstract class PlatformService {
   /// helper; null when Android would not say.
   Future<List<InstalledApp>?> launchableApps();
 
-  /// [package]'s launcher icon as a PNG, null where it has none.
-  Future<Uint8List?> appIcon(String package);
+  /// [package]'s launcher icon as a PNG at the Apps sheet's icon size on
+  /// this panel, drawn off the main thread; null where it has none.
+  Future<Uint8List?> appIconSized(String package);
+
+  /// Apps installed, replaced or removed while OpenDash runs.
+  Stream<PackageChange> get packageChanges;
+
+  /// Apps brought to the front since boot (usage events, read off the main
+  /// thread); null without usage access.
+  Future<RecentRead?> recentApps();
+
+  /// Lends the engine to an overlay window over the app in front, for the
+  /// Apps sheet (`AppsOverlay.kt`); false where it cannot (no dashboard
+  /// behind, overlays hidden).
+  Future<bool> openAppsOverlay();
+
+  /// Hands the engine back to the dashboard and takes the window down.
+  Future<void> closeAppsOverlay();
+
+  /// Whether the overlay window takes key input (the search field's
+  /// keyboard).
+  Future<void> appsOverlayFocusable(bool on);
+
+  /// Android's polite close for a background app
+  /// (`ActivityManager.killBackgroundProcesses`); never a force stop.
+  Future<bool> closeApp(String package);
 
   /// `persist.ola.security.scootermode`: `cust` as delivered, `serv` or `mfg`
   /// once something switched it; empty when unreadable. Read only.

@@ -227,14 +227,14 @@ void main() {
 
     testWidgets('a slow, long drag down closes it', (tester) async {
       final c = await opened(tester);
-      await drag(tester, tester.getCenter(k('app-android-auto')) * dpr, const Offset(0, 120), 1400);
+      await drag(tester, tester.getCenter(k('apps-group-all')) * dpr, const Offset(0, 120), 1400);
       expect(c.read(appLauncherOpenProvider), isFalse);
       expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], {'target': 'apps-swipe-down'});
     });
 
     testWidgets('a short slow drag down leaves it open and is logged', (tester) async {
       final c = await opened(tester);
-      await drag(tester, tester.getCenter(k('app-android-auto')) * dpr, const Offset(0, 50), 1000);
+      await drag(tester, tester.getCenter(k('apps-group-all')) * dpr, const Offset(0, 50), 1000);
       expect(c.read(appLauncherOpenProvider), isTrue);
       final a = attempts('apps-swipe-down').single;
       expect(a['dy'] as int, closeTo(50, 2));

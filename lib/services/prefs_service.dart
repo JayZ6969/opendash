@@ -1,10 +1,19 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'rider_prefs.dart';
+
 /// Every persisted key in one place.
 abstract final class PrefsKeys {
   static const volume = 'volume';
   static const projectionMusicAsked = 'projectionMusicAsked';
   static const appInstalledTag = 'appInstalledTag';
+
+  /// Per-rider settings (`RiderPrefs`): the namespace in use, so a start
+  /// shows the last rider's; the owner's rider key; the namespaces whose
+  /// first copy of the owner's settings has been made, comma separated.
+  static const riderLast = 'rider.last';
+  static const riderOwner = 'rider.owner';
+  static const ridersKnown = 'rider.known';
 
   /// The access prompt was shown once after this install; and, per access,
   /// `accessDeclined.<name>`: an optional one the rider left off.
@@ -18,6 +27,9 @@ abstract final class PrefsKeys {
   /// The rider has opened the island's panel once: its "Tap for more" hint
   /// is not shown again.
   static const islandOpened = 'island.opened';
+
+  /// The island guide's next step (0-5; 5: done or skipped).
+  static const islandGuide = 'island.guide';
 
   /// The island's Back was on once: Android drops an accessibility service
   /// when its app is force-stopped (the companion app does that), so it is
@@ -297,31 +309,80 @@ abstract final class PrefsKeys {
 /// Thin static wrapper so notifiers can read settings synchronously in
 /// `build()`. Before [init] (and in tests) every read returns its fallback
 /// and writes are dropped, which keeps the Phase 1 defaults intact.
+///
+/// Keys `RiderPrefs` calls per rider are read and written in the namespace
+/// of the rider in use ([rider], [useRider]); callers never see it.
 class PrefsService {
   static SharedPreferences? _prefs;
+  static String _rider = RiderPrefs.owner;
 
   static bool get ready => _prefs != null;
 
   static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    final last = _prefs!.getString(PrefsKeys.riderLast) ?? RiderPrefs.owner;
+    _rider = last == RiderPrefs.owner || _known.contains(last) ? last : RiderPrefs.owner;
   }
 
-  static void resetForTest() => _prefs = null;
+  static void resetForTest() {
+    _prefs = null;
+    _rider = RiderPrefs.owner;
+  }
 
-  static bool has(String key) => _prefs?.containsKey(key) ?? false;
+  /// The rider whose settings are read and written: [RiderPrefs.owner] or
+  /// a rider key.
+  static String get rider => _rider;
 
-  static bool getBool(String key, bool fallback) => _prefs?.getBool(key) ?? fallback;
-  static int getInt(String key, int fallback) => _prefs?.getInt(key) ?? fallback;
-  static double getDouble(String key, double fallback) => _prefs?.getDouble(key) ?? fallback;
-  static String getString(String key, String fallback) => _prefs?.getString(key) ?? fallback;
+  static Set<String> get _known =>
+      (_prefs?.getString(PrefsKeys.ridersKnown) ?? '').split(',').where((s) => s.isNotEmpty).toSet();
 
-  static Future<void> setBool(String key, bool v) async => _prefs?.setBool(key, v);
-  static Future<void> setInt(String key, int v) async => _prefs?.setInt(key, v);
-  static Future<void> setDouble(String key, double v) async => _prefs?.setDouble(key, v);
-  static Future<void> setString(String key, String v) async => _prefs?.setString(key, v);
-  static Future<void> remove(String key) async => _prefs?.remove(key);
+  /// Reads and writes [namespace]'s settings from now on. A rider never
+  /// seen before starts with a copy of the owner's.
+  static Future<void> useRider(String namespace) async {
+    final prefs = _prefs;
+    _rider = namespace;
+    if (prefs == null) return;
+    if (namespace != RiderPrefs.owner && !_known.contains(namespace)) {
+      for (final key in prefs.getKeys().toList()) {
+        if (key.startsWith('rider.') || !RiderPrefs.isPerRider(key)) continue;
+        final v = prefs.get(key);
+        final to = RiderPrefs.storedAs(namespace, key);
+        switch (v) {
+          case bool b:
+            await prefs.setBool(to, b);
+          case int i:
+            await prefs.setInt(to, i);
+          case double d:
+            await prefs.setDouble(to, d);
+          case String s:
+            await prefs.setString(to, s);
+          case List<String> l:
+            await prefs.setStringList(to, l);
+        }
+      }
+      await prefs.setString(PrefsKeys.ridersKnown, {..._known, namespace}.join(','));
+    }
+    await prefs.setString(PrefsKeys.riderLast, namespace);
+  }
 
-  /// Every key that starts with [prefix].
-  static Iterable<String> keysStartingWith(String prefix) =>
-      (_prefs?.getKeys() ?? const <String>{}).where((k) => k.startsWith(prefix));
+  static String _k(String key) => RiderPrefs.storedAs(_rider, key);
+
+  static bool has(String key) => _prefs?.containsKey(_k(key)) ?? false;
+
+  static bool getBool(String key, bool fallback) => _prefs?.getBool(_k(key)) ?? fallback;
+  static int getInt(String key, int fallback) => _prefs?.getInt(_k(key)) ?? fallback;
+  static double getDouble(String key, double fallback) => _prefs?.getDouble(_k(key)) ?? fallback;
+  static String getString(String key, String fallback) => _prefs?.getString(_k(key)) ?? fallback;
+
+  static Future<void> setBool(String key, bool v) async => _prefs?.setBool(_k(key), v);
+  static Future<void> setInt(String key, int v) async => _prefs?.setInt(_k(key), v);
+  static Future<void> setDouble(String key, double v) async => _prefs?.setDouble(_k(key), v);
+  static Future<void> setString(String key, String v) async => _prefs?.setString(_k(key), v);
+  static Future<void> remove(String key) async => _prefs?.remove(_k(key));
+
+  /// Every key that starts with [prefix], as callers know it.
+  static Iterable<String> keysStartingWith(String prefix) => (_prefs?.getKeys() ?? const <String>{})
+      .map((k) => RiderPrefs.callerKey(_rider, k))
+      .whereType<String>()
+      .where((k) => k.startsWith(prefix));
 }

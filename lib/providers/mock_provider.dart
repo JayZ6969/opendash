@@ -670,7 +670,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
         state.batterySoc >= state.chargeLimit;
     if (reached && !_limitToasted) {
       _limitToasted = true;
-      _toast('Charge limit reached (${state.chargeLimit}%)', ToastType.info);
+      _toast('Stopped at your charge limit (${state.chargeLimit}%)', ToastType.info);
     }
     if (!reached) _limitToasted = false;
   }
@@ -1307,6 +1307,13 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
   void acknowledgeHealthPopup() {}
   void setSoundMood(int mood) {}
+
+  /// The rider's Light (0), Dark (1) or Auto (2), for their profile.
+  void saveThemeToProfile(int theme) {}
+
+  /// Indicator auto-off as the rider set it and the vehicle took it, for
+  /// their profile.
+  void saveAutoTurnOffToProfile(bool on) {}
 
   /// One of HHMIS's notification chimes (`INT_PLAY_CHIME`).
   void playChime(int chime) => logEvent('hhmis', 'chime', {'chime': chime});

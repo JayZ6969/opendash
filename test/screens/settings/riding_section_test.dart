@@ -172,8 +172,8 @@ void main() {
 
     n.setFeature(RidingFeature.vacationMode, true);
     await settle(tester);
-    expect(find.text('Enabling vacation mode'), findsOneWidget, reason: "stock's popup");
-    await tester.tap(find.text('Lock Scooter'));
+    expect(find.text('Turn on vacation mode?'), findsOneWidget, reason: "stock's popup");
+    await tester.tap(find.text('Lock now'));
     await settle(tester);
     expect(k('vacation-prompt'), findsNothing);
     expect(v().vacationEntered, 1);
@@ -246,7 +246,7 @@ void main() {
     await settle(tester);
     expect(k('riding-brakeByWire'), findsOneWidget);
     expect(find.text('Brake by wire strength', skipOffstage: false), findsOneWidget);
-    expect(find.text('Balanced regen braking with up to 10% gain in range', skipOffstage: false), findsOneWidget);
+    expect(find.text('Medium regen, up to 10% more range', skipOffstage: false), findsOneWidget);
     final shown = <String>[];
     container.listen(toastProvider, (_, t) {
       if (t != null) shown.add(t.message);
@@ -256,13 +256,13 @@ void main() {
     await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('Off')));
     await settle(tester);
     expect(v().bbw, [0]);
-    expect(shown.last, 'Setting applied');
-    expect(find.text('No regen braking. No gain in range', skipOffstage: false), findsOneWidget);
+    expect(shown.last, 'Brake by wire set to Off');
+    expect(find.text('No regen, no extra range', skipOffstage: false), findsOneWidget);
     expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']), contains('riding-brakeByWire'));
     v().bbwAnswer = false;
     await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('High')));
     await settle(tester);
-    expect(shown.last, 'Unable to apply High profile, try again');
+    expect(shown.last, "Couldn't set brake by wire. Try again");
     v().put((d) => d.copyWith(vehicleState: VehicleState.ready));
     await settle(tester);
     expect(k('riding-brakeByWire'), findsNothing, reason: 'stock shows it in PARK only');

@@ -25,9 +25,12 @@ import org.json.JSONObject
 import `in`.abhijithvijayan.opendash.helper.HelperContract
 
 class PlatformPlugin private constructor(
-    private val activity: Activity,
+    val activity: Activity,
     private val channel: MethodChannel
 ) : MethodChannel.MethodCallHandler, PlatformReadsApi {
+    /// The package-change receiver for app icons, while this engine lives.
+    var packages: android.content.BroadcastReceiver? = null
+
 
     companion object {
         private val STOCK_PREFIXES = listOf("com.olaelectric", "com.ola.", "com.android.hmiserverapp")
@@ -46,7 +49,6 @@ class PlatformPlugin private constructor(
         /// Switched to `serv` by some mods: Diagnostics says so.
         /// Read, never written.
         private const val SCOOTER_MODE = "persist.ola.security.scootermode"
-        private const val ICON_PX = 96
         private const val CHANNEL = "in.abhijithvijayan.opendash.platform"
         private const val FETCH_TEXT_CAP = 1L shl 20
 
@@ -60,7 +62,11 @@ class PlatformPlugin private constructor(
         /// The direct reads are kept in a process-wide table, which would
         /// otherwise hold a finished activity through its plugin.
         fun unregister(engine: FlutterEngine) {
-            direct.remove(engine)?.let { PlatformReadsApiRegistrar().unregister(it, engine) }
+            direct.remove(engine)?.let {
+                PlatformReadsApiRegistrar().unregister(it, engine)
+                AppIcons.unwatch(it.activity, it.packages)
+                it.packages = null
+            }
         }
 
         /// Downloaded APKs are referred to only from the Dart side of the
@@ -81,6 +87,7 @@ class PlatformPlugin private constructor(
             channel.setMethodCallHandler(plugin)
             PlatformReadsApiRegistrar().register(plugin, engine)
             direct[engine] = plugin
+            plugin.packages = AppIcons.watch(activity, engine.dartExecutor.binaryMessenger)
             Analytics.attach(channel)
             clearApks(activity)
             Net.watch(activity)
@@ -135,10 +142,12 @@ class PlatformPlugin private constructor(
                 val apps = launchableApps()
                 activity.runOnUiThread { result.success(apps) }
             }.start()
-            "appIcon" -> Thread {
-                val png = appIcon(call.arguments as String)
-                activity.runOnUiThread { result.success(png) }
+            "recentApps" -> Thread {
+                val read = RecentApps.read(activity)
+                activity.runOnUiThread { result.success(read) }
             }.start()
+            "closeApp" -> result.success(RecentApps.close(activity, call.arguments as String))
+            "appIconSized" -> AppIcons.load(activity, call.arguments as String, AppIcons.pixelsFor(88f, panelWidth())) { result.success(it) }
             "scooterMode" -> result.success(systemProp(SCOOTER_MODE))
             "readTechPackConfig" -> Thread {
                 @Suppress("UNCHECKED_CAST")
@@ -867,6 +876,7 @@ class PlatformPlugin private constructor(
                     "package" to name,
                     "label" to app.loadLabel(pm).toString(),
                     "system" to (app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0),
+                    "audio" to (app.category == ApplicationInfo.CATEGORY_AUDIO),
                     "signers" to signersOf(info),
                 )
             } catch (_: PackageManager.NameNotFoundException) {
@@ -887,18 +897,11 @@ class PlatformPlugin private constructor(
         return certs.map { c -> MessageDigest.getInstance("SHA-256").digest(c.toByteArray()).joinToString("") { "%02x".format(it) } }.distinct()
     }
 
-    private fun appIcon(packageName: String): ByteArray? = try {
-        val drawable = activity.packageManager.getApplicationIcon(packageName)
-        val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, ICON_PX, ICON_PX)
-        drawable.draw(Canvas(bitmap))
-        java.io.ByteArrayOutputStream().use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            bitmap.recycle()
-            out.toByteArray()
-        }
-    } catch (_: Exception) {
-        null
+    /// The panel's long side: the icons are drawn for it.
+    private fun panelWidth(): Int {
+        val size = android.graphics.Point()
+        @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.getRealSize(size)
+        return maxOf(size.x, size.y, 1)
     }
 
     /// `type name (vendor)` for each sensor the head unit has: the ambient

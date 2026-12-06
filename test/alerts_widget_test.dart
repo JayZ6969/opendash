@@ -88,7 +88,7 @@ void main() {
     testWidgets('a restart fault carries a Restart button into the restart flow', (tester) async {
       await pumpApp(tester);
       AnalyticsLogger.instance.resetForTest();
-      v().setNotice(const VehicleNotice(72, 'Scooter issue', 'Restart the scooter', AlertPriority.critical,
+      v().setNotice(const VehicleNotice(72, 'Scooter fault', 'Restart to clear it', AlertPriority.critical,
           action: AlertAction.restartScooter));
       await settle(tester);
       expect(find.text('Restart'), findsOneWidget);

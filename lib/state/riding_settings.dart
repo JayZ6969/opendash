@@ -359,7 +359,15 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
         }
       }
     });
-    final settings = RidingSettings.fromPrefs();
+    var settings = RidingSettings.fromPrefs();
+    // Switches the vehicle replayed before this was built (a rider who
+    // unlocked is told apart after the replay): vehicle wins here too. The
+    // stand sensor keeps its own path through the listener below.
+    for (final f in RidingFeature.values) {
+      if (f == RidingFeature.sideStandCutOff) continue;
+      final on = ref.read(vehicleProvider).featureMirror[f.name];
+      if (on != null && on != settings.isOn(f)) settings = settings.copyWith(features: {...settings.features, f: on});
+    }
     final vehicle = ref.read(vehicleProvider.notifier);
     vehicle.syncFeatures(settings);
     vehicle.companionRequestHandler = _companionRequest;
@@ -525,9 +533,9 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   /// to stand level (incline within ±2°, gyro within ±5). A reading never
   /// heard does not refuse.
   static const flatChecked = {
-    RidingFeature.fallDetection: 'Fall Detection',
-    RidingFeature.tamper: 'Tamper Detection',
-    RidingFeature.autoTurnOff: 'Auto Indicator OFF',
+    RidingFeature.fallDetection: 'fall detection',
+    RidingFeature.tamper: 'tamper detection',
+    RidingFeature.autoTurnOff: 'auto turn-off',
   };
 
   bool _offLevel(RidingFeature f) {
@@ -538,7 +546,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     final level = (incline == null || incline.abs() <= 2) && v.gyroSteady != false;
     if (level) return false;
     logEvent('settings', 'flat_check_refused', {'feature': f.name, 'incline': incline, 'gyro_steady': v.gyroSteady});
-    ref.read(toastProvider.notifier).show("Can't enable $name. Try again on flat surface", type: ToastType.warning);
+    ref.read(toastProvider.notifier).show('Park on level ground to turn on $name', type: ToastType.warning);
     return true;
   }
 
@@ -557,6 +565,8 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       PrefsService.setBool(PrefsKeys.flatCheckPassed, true);
     }
     if (!ok) _unconfirmed(f, waiting.$2, false);
+    // Stock saves this one to the rider's profile itself, on the answer.
+    if (ok && f == RidingFeature.autoTurnOff) ref.read(vehicleProvider.notifier).saveAutoTurnOffToProfile(waiting.$2);
   }
 
   /// Like the regen pick: a toggle the scooter did not take goes back to

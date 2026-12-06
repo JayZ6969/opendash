@@ -72,6 +72,9 @@ object HelperBridge {
                 seq = d.getInt(HelperContract.K_SEQ, -1),
                 state = d.getString(HelperContract.K_STATE),
                 on = d.getBoolean(HelperContract.K_ON),
+                kind = d.getString(HelperContract.K_KIND),
+                up = d.getLong(HelperContract.K_UP),
+                choice = d.getString(HelperContract.K_CHOICE),
             )
             HelperContract.MSG_TAP -> {
                 val id = d.getString(HelperContract.K_ID)

@@ -801,7 +801,7 @@ class VehicleData {
     this.hintModeInPark = false,
     this.cruiseSetSpeed = 0,
     this.rejectCallAllowed = false,
-    this.rejectCallText = "Hey, I'm riding. I'll call you back later",
+    this.rejectCallText = "Riding now, I'll call you back",
     this.messageSentPopup = false,
     this.customerSupportNumber = '080-33113311',
     this.batteryHealthGood = true,
@@ -1731,7 +1731,7 @@ class VehicleData {
         const DashAlert(
           AlertKind.unplugChargerToRide,
           AlertPriority.warning,
-          'Unplug charger to ride',
+          'Charger still plugged in',
           'Disconnect the charger before setting off',
         ),
       );

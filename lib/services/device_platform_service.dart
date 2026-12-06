@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'analytics_logger.dart';
@@ -5,6 +7,7 @@ import 'platform_reads.g.dart';
 import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'platform_service.dart';
+import '../state/app_surface.dart' as app_surface;
 
 class DevicePlatformService implements PlatformService {
   static const _channel = MethodChannel('in.abhijithvijayan.opendash.platform');
@@ -138,7 +141,41 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
-  Future<Uint8List?> appIcon(String package) => _invoke<Uint8List>('appIcon', package);
+  Future<Uint8List?> appIconSized(String package) => _invoke<Uint8List>('appIconSized', package);
+
+  static const _packages = MethodChannel('in.abhijithvijayan.opendash.packages');
+  static StreamController<PackageChange>? _changes;
+
+  @override
+  Stream<PackageChange> get packageChanges {
+    final existing = _changes;
+    if (existing != null) return existing.stream;
+    final changes = StreamController<PackageChange>.broadcast();
+    _changes = changes;
+    _packages.setMethodCallHandler((call) async {
+      final args = call.arguments;
+      if (call.method == 'packageChanged' && args is Map && args['package'] is String && args['action'] is String) {
+        changes.add(PackageChange(args['package'] as String, args['action'] as String));
+      }
+      return null;
+    });
+    return changes.stream;
+  }
+
+  @override
+  Future<RecentRead?> recentApps() async => RecentRead.fromMap(await _invoke<Map<Object?, Object?>>('recentApps'));
+
+  @override
+  Future<bool> openAppsOverlay() => app_surface.openAppsOverlay();
+
+  @override
+  Future<void> closeAppsOverlay() async => app_surface.closeAppsOverlay();
+
+  @override
+  Future<void> appsOverlayFocusable(bool on) => app_surface.appsOverlayFocusable(on);
+
+  @override
+  Future<bool> closeApp(String package) async => await _invoke<bool>('closeApp', package) ?? false;
 
   @override
   Future<String> scooterMode() async => await _invoke<String>('scooterMode') ?? '';

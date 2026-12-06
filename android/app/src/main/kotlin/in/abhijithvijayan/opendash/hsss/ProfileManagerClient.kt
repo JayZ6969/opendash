@@ -13,8 +13,8 @@ import `in`.abhijithvijayan.opendash.Analytics
 
 /// HPMS (`com.olaelectric.profilemanagerservice`), `IProfileManagerService`.
 ///
-/// `updateInt`, for the profile values behind "phone calls on the
-/// dashboard" and the custom ride mode's switches, each named by its
+/// `updateInt`, for the profile values behind indicator auto-off, "phone
+/// calls on the dashboard" and the custom ride mode's switches, each named by its
 /// `ProfileManagerCmd` constant. Stock HHMIC writes them the same way
 /// (`TelephonyInfoManager.setPhoneCallAllowed` /
 /// `setPhoneCallConsentAccepted`); HHMIS has no ClientCmd for them and only
@@ -138,9 +138,15 @@ class ProfileManagerClient(private val context: Context) {
     /// with "OWNER" at every unlock, `ProfileManagerServiceSingle.
     /// onScooterUnlocked`), from `getProfileData`. Only that one string
     /// leaves this class; nothing else of the profile is read on.
-    fun profileType(done: (String?, String?) -> Unit) {
-        var type: String? = null
-        call(TIMEOUT_MS, { error -> done(if (error == null) type else null, error) }) { service, finish ->
+    fun profileType(done: (String?, String?) -> Unit) =
+        rider { rider, error -> done(rider?.type, error) }
+
+    /// Main thread. The rider HPMS has unlocked, as [HpmsCalls.Rider]: a
+    /// digest of their id and their profile type, for OpenDash's settings
+    /// per rider. The id itself never leaves [HpmsCalls.riderOf].
+    fun rider(done: (HpmsCalls.Rider?, String?) -> Unit) {
+        var rider: HpmsCalls.Rider? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) rider else null, error) }) { service, finish ->
             val code = calls().need(HpmsCalls.SERVICE, HpmsCalls.GET_PROFILE_DATA)
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
@@ -148,7 +154,7 @@ class ProfileManagerClient(private val context: Context) {
                 data.writeInterfaceToken(DESCRIPTOR)
                 service.transact(code, data, reply, 0)
                 reply.readException()
-                type = HpmsCalls.profileTypeOf(reply)
+                rider = HpmsCalls.riderOf(reply.readInt(), HpmsCalls.Parcelled(reply))
             } finally {
                 reply.recycle()
                 data.recycle()

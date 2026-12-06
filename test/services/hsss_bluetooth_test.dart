@@ -162,7 +162,7 @@ void main() {
       expect(HsssBluetooth.all.containsAll(HsssBluetooth.readOnly), isTrue);
     });
 
-    test('the profile values Kotlin writes are these four and no other, by name', () {
+    test('the profile values Kotlin writes are these five and no other, by name', () {
       final block = RegExp(r'object HpmsCalls \{.*?val ALLOWED = setOf\(([^)]*)\)', dotAll: true).firstMatch(kotlin)!.group(1)!;
       expect(quoted(block), {
         HsssBtSettingsNotifier.syncContacts,
@@ -170,6 +170,8 @@ void main() {
         // The custom ride mode's two switches (MoveOS 5).
         AidlVehicleNotifier.profileCustomRideMode,
         AidlVehicleNotifier.profileDefaultRideMode,
+        // Indicator auto-off, which stock saves itself on the answer.
+        AidlVehicleNotifier.profileAutoIndicator,
       });
     });
 

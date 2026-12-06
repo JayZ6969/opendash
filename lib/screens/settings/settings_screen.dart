@@ -235,11 +235,11 @@ class _Body extends ConsumerWidget {
             Positioned.fill(
               child: ConfirmCard(
                 key: const ValueKey('vacation-prompt'),
-                title: 'Enabling vacation mode',
+                title: 'Turn on vacation mode?',
                 titleColor: DashColors.warning,
-                body: 'The scooter will shut down and go into Vacation Mode after locking. Vacation Mode will remain active until you unlock the scooter again.\n\n'
-                    'Please ensure charger is unplugged, scooter is parked and side stand is open to enable vacation mode.',
-                primaryLabel: 'Lock Scooter',
+                body: 'Once locked, the scooter shuts down and stays in vacation mode until it is unlocked again.\n\n'
+                    'First unplug the charger, park, and put the side stand down.',
+                primaryLabel: 'Lock now',
                 width: 560,
                 primaryColor: DashColors.warning,
                 onPrimary: riding.confirmVacation,

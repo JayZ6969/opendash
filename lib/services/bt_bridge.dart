@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// `profileUpdateString` (the same, for the custom mode's name),
 /// `hpmsSubscribeFences` (HPMS's fence pushes, as `fence` events
 /// `{kind, on, fresh}`),
+/// `riderIdentity` (the unlocked rider: `{key, type}`, a digest and the
+/// HPMS profile type; never logged), `profileType`,
 /// `removeBond` (address), `refresh`, and for Android 12 and later
 /// `requestAccess` (Android's Bluetooth permission dialog → granted) and
 /// `dismissAccess`. A `state` with `permission: false` is one Android
