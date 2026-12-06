@@ -268,6 +268,11 @@ abstract final class PrefsKeys {
   static const scooterPeaks = 'scooterPeaks';
   static const rpmPerKmh = 'rpmPerKmh';
   static const uncheckedAllowed = 'uncheckedAllowed';
+
+  /// "Not now" on the unchecked-scooter card: `<build key>|<ms>`, the one
+  /// build it was said for and when, by `TrustedClock`. Asked again after
+  /// `AidlVehicleNotifier.uncheckedLaterFor`.
+  static const uncheckedLater = 'uncheckedLater';
   static const phoneCallsConsent = 'phoneCallsConsent';
 
   /// The anonymous weekly usage ping (`lib/state/usage_ping.dart`):

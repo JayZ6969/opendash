@@ -107,7 +107,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
                 ],
                 if (stockMissing == null) ...[
                   const SizedBox(width: 16),
-                  PrimaryButton('Stock Dashboard', key: const ValueKey('safe-stock'), onTap: n.launchStockApp),
+                  PrimaryButton('Open stock dashboard', key: const ValueKey('safe-stock'), onTap: n.launchStockApp),
                 ],
               ],
             ),
@@ -119,7 +119,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
             if (!locked) ...[
               const SizedBox(height: 16),
               PrimaryButton(
-                'Open Trunk',
+                'Open trunk',
                 key: const ValueKey('safe-trunk'),
                 icon: TrunkOpenIcon(color: DashColors.bone),
                 onTap: ref.read(vehicleProvider.notifier).openTrunk,

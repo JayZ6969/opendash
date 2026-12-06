@@ -126,6 +126,8 @@ class _CardState extends ConsumerState<_Card> {
 
   List<Widget> _terms() => [
                 Text(termsTitle, style: DashText.title(22, color: DashColors.bone)),
+                const SizedBox(height: 8),
+                Text(termsSummary, key: const ValueKey('terms-summary'), style: DashText.value(20, color: DashColors.bone)),
                 const SizedBox(height: 12),
                 ConstrainedBox(
                   key: const PageStorageKey('terms'),

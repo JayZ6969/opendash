@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -14,48 +13,30 @@ import 'nav_bar.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart';
 import '../../state/view_keep.dart';
-import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/modal.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../follow_codes.dart';
+import '../../screens/settings/widgets.dart' show PrimaryButton;
+import 'card_actions.dart';
 
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance(), lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
-}
-
-/// Ink or bone, whichever reads on [fill]; black or white where neither
-/// reaches the caption floor (a mid-tone accent on a light palette).
-Color textOn(DashTheme p, Color fill) {
-  final best = _contrast(p.ink, fill) >= _contrast(p.bone, fill) ? p.ink : p.bone;
-  if (_contrast(best, fill) >= 4.5) return best;
-  const black = Color(0xFF000000), white = Color(0xFFFFFFFF);
-  return _contrast(black, fill) >= _contrast(white, fill) ? black : white;
-}
-
-/// A line's tag colour: new things wear the rider's mode, improvements the
-/// charging blue, fixes the eco green. In ECO, new things take the normal
-/// accent, so they are not the fixes' green.
-Color noteKindColour(DashTheme p, NoteKind kind, Color accent) => switch (kind) {
-      NoteKind.added => accent == p.eco ? p.normal : accent,
-      NoteKind.improved => p.charging,
-      NoteKind.fixed => p.eco,
-    };
-
-Widget _tag(DashTheme p, Key key, String word, Color fill, {double minWidth = 0}) => Container(
+/// A line's tag: the word, outlined, in the palette's own text colours. The
+/// word says the kind; a colour per kind (or the mode's) made the card the
+/// loudest thing on the dash (UX audit 2026-12-06, C2).
+Widget _tag(DashTheme p, Key key, String word, {double minWidth = 0}) => Container(
       key: key,
       constraints: BoxConstraints(minWidth: minWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(DashRadius.chip)),
-      child: Text(word, textAlign: TextAlign.center, style: DashText.title(20, color: textOn(p, fill)).copyWith(letterSpacing: 1)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(DashRadius.chip),
+        border: Border.all(color: p.ash, width: 1.5),
+      ),
+      child: Text(word, textAlign: TextAlign.center, style: DashText.title(20, color: p.bone).copyWith(letterSpacing: 1)),
     );
 
-/// A key: the primary one filled with [accent], a Show me outlined in it.
-Widget _button(DashTheme p, Color accent, String id, String label, VoidCallback onTap,
-        {bool primary = false, bool outlined = false, double height = DashTouch.min, IconData? icon}) =>
-    GestureDetector(
+/// A line's Show me: outlined in the card's own edge; a tick once opened.
+Widget _showKey(DashTheme p, String id, String label, VoidCallback onTap, {bool seen = false}) => GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -64,19 +45,19 @@ Widget _button(DashTheme p, Color accent, String id, String label, VoidCallback 
         onTap();
       },
       child: Container(
-        constraints: BoxConstraints(minWidth: 160, minHeight: height),
+        constraints: const BoxConstraints(minWidth: 160, minHeight: DashTouch.control),
         padding: const EdgeInsets.symmetric(horizontal: 24),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: primary ? accent : p.slate,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: outlined ? Border.all(color: accent, width: 2) : null,
+          color: seen ? p.slate : null,
+          borderRadius: BorderRadius.circular(DashRadius.button),
+          border: seen ? null : Border.all(color: DashModal.edge(p), width: 2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[Icon(icon, size: 24, color: p.bone), const SizedBox(width: 8)],
-            Text(label, style: DashText.value(height < DashTouch.min ? 20 : 24, color: primary ? textOn(p, accent) : p.bone)),
+            if (seen) ...[Icon(Icons.check_rounded, size: 24, color: p.bone), const SizedBox(width: 8)],
+            Text(label, style: DashText.value(20, color: p.bone)),
           ],
         ),
       ),
@@ -126,7 +107,6 @@ class _CardState extends ConsumerState<_Card> {
     final p = ref.watch(uiThemeProvider);
     final notes = ref.watch(whatsNewPendingProvider);
     if (notes == null) return const SizedBox.shrink();
-    final accent = ref.watch(modeAccentProvider);
     final lines = ref.watch(whatsNewLinesProvider(notes));
     return Positioned(
       left: 200,
@@ -134,21 +114,10 @@ class _CardState extends ConsumerState<_Card> {
       top: 150,
       child: Container(
         key: const ValueKey('whats-new-card'),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: p.inkLift,
-          borderRadius: BorderRadius.circular(DashRadius.card),
-          border: Border.all(color: accent, width: 2),
-          boxShadow: DashModal.shadow(p),
-        ),
+        padding: const EdgeInsets.all(DashSpace.dialogPad),
+        decoration: DashModal.card(palette: p),
         child: Row(
           children: [
-            Container(
-              width: 6,
-              height: 72,
-              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3)),
-            ),
-            const SizedBox(width: 20),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,17 +131,17 @@ class _CardState extends ConsumerState<_Card> {
                     children: [
                       for (final k in NoteKind.values)
                         if (lines.where((n) => n.kind == k).length case final n when n > 0)
-                          _tag(p, ValueKey('whats-new-count-${k.name}'), '$n ${k.word}', noteKindColour(p, k, accent)),
+                          _tag(p, ValueKey('whats-new-count-${k.name}'), '$n ${k.word}'),
                     ],
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 16),
-            _button(p, accent, 'whats-new-dismiss', 'Dismiss', ref.read(whatsNewPendingProvider.notifier).dismiss),
-            const SizedBox(width: 16),
-            _button(p, accent, 'whats-new-open', "What's new", () => ref.read(whatsNewListProvider.notifier).open(via: 'list'),
-                primary: true),
+            CardActions(
+              links: [(id: 'whats-new-dismiss', label: 'Got it', onTap: ref.read(whatsNewPendingProvider.notifier).dismiss)],
+              primary: (id: 'whats-new-open', label: "What's new", onTap: () => ref.read(whatsNewListProvider.notifier).open(via: 'list')),
+            ),
           ],
         ),
       ),
@@ -193,22 +162,23 @@ final whatsNewReturnAtProvider = Provider<Offset?>((ref) {
 });
 
 /// "Back to What's new": one key at a calm stop, where [whatsNewReturnAtProvider]
-/// puts it (held apart from the cluster in `test/conformance`). It stays at
-/// each calm stop until the list is closed.
+/// puts it (held apart from the cluster in `test/conformance`). It stays
+/// until the list is closed, for [WhatsNewVisits.stopCap] stops or one ride.
 class _Return extends ConsumerWidget {
   const _Return(this.notes);
   final ReleaseNotes notes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = ref.watch(uiThemeProvider);
-    final accent = ref.watch(modeAccentProvider);
     final left = ref.watch(whatsNewLeftProvider(notes));
     final at = ref.watch(whatsNewReturnAtProvider);
-    final key = IntrinsicWidth(
-      child: _button(p, accent, 'whats-new-return', left > 0 ? "Back to What's new · $left left" : "Back to What's new",
-          ref.read(whatsNewListProvider.notifier).reopen,
-          outlined: true, height: DashTouch.control),
+    final key = PrimaryButton(
+      left > 0 ? "Back to What's new · $left left" : "Back to What's new",
+      key: const ValueKey('whats-new-return'),
+      onTap: () {
+        uiTap('whats-new-return');
+        ref.read(whatsNewListProvider.notifier).reopen();
+      },
     );
     if (at != null) return Positioned(left: at.dx, top: at.dy, child: key);
     return Positioned(left: 0, right: 0, top: 124, child: Center(child: key));
@@ -222,7 +192,6 @@ class _List extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
-    final accent = ref.watch(modeAccentProvider);
     final list = ref.read(whatsNewListProvider.notifier);
     final lines = ref.watch(whatsNewLinesProvider(notes));
     final here = ref.watch(showMeHereProvider);
@@ -241,12 +210,7 @@ class _List extends ConsumerWidget {
               width: 1040,
               constraints: const BoxConstraints(maxHeight: 700),
               padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                color: p.inkLift,
-                borderRadius: BorderRadius.circular(DashRadius.card),
-                border: Border.all(color: accent, width: 2),
-          boxShadow: DashModal.shadow(p),
-              ),
+              decoration: DashModal.card(palette: p),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,7 +226,7 @@ class _List extends ConsumerWidget {
                             key: const ValueKey('whats-new-left'), style: DashText.caption(22, color: p.ash)),
                         const SizedBox(width: 24),
                       ],
-                      _button(p, accent, 'whats-new-close', 'Close', list.close, primary: true),
+                      CardActions(primary: (id: 'whats-new-close', label: 'Close', onTap: list.close)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -279,7 +243,7 @@ class _List extends ConsumerWidget {
                                 constraints: const BoxConstraints(minHeight: DashTouch.control),
                                 child: Row(
                                   children: [
-                                    _tag(p, ValueKey('whats-new-kind-$i'), n.kind.word, noteKindColour(p, n.kind, accent), minWidth: 128),
+                                    _tag(p, ValueKey('whats-new-kind-$i'), n.kind.word, minWidth: 128),
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: Text(n.text, key: ValueKey('whats-new-line-$i'), style: DashText.caption(22, color: p.bone)),
@@ -287,11 +251,8 @@ class _List extends ConsumerWidget {
                                     if (showMeLabel(n, here) case final label?) ...[
                                       const SizedBox(width: 16),
                                       // Opened already: a tick and a word, not a colour; it still goes there again.
-                                      if (visited.contains(n.id))
-                                        _button(p, accent, 'whats-new-show-$i', 'Seen', () => list.act(n),
-                                            height: DashTouch.control, icon: Icons.check_rounded)
-                                      else
-                                        _button(p, accent, 'whats-new-show-$i', label, () => list.act(n), outlined: true, height: DashTouch.control),
+                                      _showKey(p, 'whats-new-show-$i', visited.contains(n.id) ? 'Seen' : label, () => list.act(n),
+                                          seen: visited.contains(n.id)),
                                     ],
                                   ],
                                 ),

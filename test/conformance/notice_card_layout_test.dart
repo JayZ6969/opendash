@@ -24,7 +24,8 @@ import 'support.dart';
 /// nothing under the text floor, buttons at the touch floor, its words
 /// readable on its card.
 const noticeRegions = ['notice-kind', 'notice-title', 'notice-body', 'notice-dismiss', 'notice-action'];
-const noticeTaps = {'notice-dismiss': (DashTouch.min, DashTouch.min), 'notice-action': (DashTouch.min, DashTouch.min)};
+// Labelled keys: DashTouch.control tall, at least DashTouch.min wide.
+const noticeTaps = {'notice-dismiss': (DashTouch.min, DashTouch.control), 'notice-action': (DashTouch.min, DashTouch.control)};
 
 void main() {
   setUpAll(loadDashFonts);
@@ -77,7 +78,7 @@ void main() {
           }
           final card = d.container.read(uiThemeProvider);
           expect(wcag(card.bone, card.inkLift), greaterThanOrEqualTo(4.5), reason: 'its words on its card');
-          expect(wcag(card.ink, card.bone), greaterThanOrEqualTo(4.5), reason: 'the main button');
+          expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the main button');
           expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the other button');
         });
       }

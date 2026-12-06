@@ -169,7 +169,7 @@ void main() {
     await settle(tester);
     expect(find.textContaining(' stays'), findsOneWidget);
     expect(find.text('Remove'), findsNothing);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Got it'));
     await settle(tester);
     expect(platform.uninstallRequests, ['org.notes']);
   });

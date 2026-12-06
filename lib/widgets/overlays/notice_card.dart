@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/catalog_format.dart';
@@ -8,8 +7,8 @@ import '../../state/notices_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/modal.dart';
-import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
+import 'card_actions.dart';
 
 /// A notice from the project (`noticeShownProvider`), on its turn: who it
 /// is from and how much it matters, its title and text as plain text, and
@@ -56,24 +55,6 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     final notices = ref.read(noticesProvider.notifier);
     final action = n.action;
 
-    Widget button(String id, String label, VoidCallback onTap, {bool primary = false}) => GestureDetector(
-          key: ValueKey(id),
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            HapticFeedback.lightImpact();
-            uiTap(id, {'id': n.id});
-            onTap();
-          },
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 180),
-            height: DashTouch.min,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: primary ? p.bone : p.slate, borderRadius: BorderRadius.circular(DashRadius.card)),
-            child: Text(label, maxLines: 1, style: DashText.value(26, color: primary ? p.ink : p.bone)),
-          ),
-        );
-
     return Positioned(
       left: 180,
       right: 180,
@@ -81,7 +62,7 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
       child: Container(
         key: const ValueKey('notice-card'),
         padding: const EdgeInsets.all(28),
-        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        decoration: DashModal.card(palette: p),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -102,13 +83,13 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
             const SizedBox(height: 10),
             Text(n.body, key: const ValueKey('notice-body'), style: DashText.caption(22, color: p.bone)),
             const SizedBox(height: 20),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              button('notice-dismiss', n.once ? 'Got it' : 'Later', () => notices.dismiss(n), primary: action == null),
-              if (action != null) ...[
-                const SizedBox(width: 16),
-                button('notice-action', action.label, () => notices.act(n), primary: true),
-              ],
-            ]),
+            CardActions(
+              log: {'id': n.id},
+              links: [if (action != null) (id: 'notice-dismiss', label: n.once ? 'Got it' : 'Not now', onTap: () => notices.dismiss(n))],
+              primary: action == null
+                  ? (id: 'notice-dismiss', label: n.once ? 'Got it' : 'Not now', onTap: () => notices.dismiss(n))
+                  : (id: 'notice-action', label: action.label, onTap: () => notices.act(n)),
+            ),
           ],
         ),
       ),

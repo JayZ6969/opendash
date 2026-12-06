@@ -37,7 +37,7 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Ma
   if (unlock) {
     c.read(vehicleProvider.notifier)
       ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+      ..setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 6));
   }
   return c;
@@ -127,6 +127,9 @@ void main() {
       expect(guide, findsNothing);
       c.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump(const Duration(seconds: 3));
+      expect(guide, findsNothing, reason: 'stopped in READY');
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      await tester.pump(const Duration(seconds: 1));
       expect(guide, findsOneWidget);
       c.read(vehicleProvider.notifier).setLocked(true);
       await tester.pump(const Duration(seconds: 6));
@@ -179,6 +182,9 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(card, findsNothing);
     c.read(vehicleProvider.notifier).setSpeed(0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsNothing, reason: 'stopped in READY: not at a red light');
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 1));
     expect(card, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('theme-offer-not-now')));

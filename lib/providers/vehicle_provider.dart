@@ -706,7 +706,29 @@ class AidlVehicleNotifier extends VehicleNotifier {
         'type': next.vehicleType,
       });
     }
-    unchecked.value = _uncheckedDismissed ? null : next;
+    unchecked.value = _uncheckedDismissed || (next != null && _laterStands(next)) ? null : next;
+  }
+
+  /// How long "Not now" holds for the same build.
+  static const uncheckedLaterFor = Duration(days: 7);
+
+  /// What the rider is asked about: the build's key and the model number.
+  String _uncheckedKey(UncheckedScooter u) => [
+    if (u.serviceVersion != null) software.value?.key ?? 'hhmis:${u.serviceVersion}',
+    if (u.vehicleType != null) 'type:${u.vehicleType}',
+  ].join('+');
+
+  /// A "Not now" kept for this build within the week. While the clock is
+  /// not trusted only this run's answer counts ([_uncheckedDismissed]).
+  bool _laterStands(UncheckedScooter u) {
+    if (!TrustedClock.trusted) return false;
+    final saved = PrefsService.getString(PrefsKeys.uncheckedLater, '');
+    final bar = saved.lastIndexOf('|');
+    if (bar < 0 || saved.substring(0, bar) != _uncheckedKey(u)) return false;
+    final at = int.tryParse(saved.substring(bar + 1));
+    if (at == null) return false;
+    final age = TrustedClock.now().millisecondsSinceEpoch - at;
+    return age >= 0 && age < uncheckedLaterFor.inMilliseconds;
   }
 
   @override
@@ -730,7 +752,12 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void dismissUnchecked() {
-    logEvent('vehicle', 'unchecked_dismissed', {'held': _commandsHeld});
+    final u = unchecked.value;
+    final kept = u != null && TrustedClock.trusted;
+    logEvent('vehicle', 'unchecked_dismissed', {'held': _commandsHeld, 'kept': kept});
+    if (kept) {
+      PrefsService.setString(PrefsKeys.uncheckedLater, '${_uncheckedKey(u)}|${TrustedClock.now().millisecondsSinceEpoch}');
+    }
     _uncheckedDismissed = true;
     unchecked.value = null;
   }
@@ -3967,6 +3994,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       case 'unchecked':
         toast('Allow OpenDash on this scooter first', ToastType.warning);
         _uncheckedDismissed = false;
+        if (PrefsService.has(PrefsKeys.uncheckedLater)) PrefsService.remove(PrefsKeys.uncheckedLater);
         _checkScooter(state.vehicleType);
       case 'identifying':
         toast(

@@ -38,7 +38,7 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool unlock = true, List<Ma
   if (unlock) {
     c.read(vehicleProvider.notifier)
       ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+      ..setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 6));
   }
   return c;
@@ -116,6 +116,9 @@ void main() {
     expect(card, findsNothing);
     c.read(vehicleProvider.notifier).setSpeed(0);
     await tester.pump(const Duration(seconds: 1));
+    expect(card, findsNothing, reason: 'stopped in READY, the throttle live: no app news');
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+    await tester.pump(const Duration(seconds: 1));
     expect(card, findsOneWidget);
     expect(offerCard, findsNothing);
     expect(find.text('Updated to $whatsNewVersion'), findsOneWidget);
@@ -149,9 +152,7 @@ void main() {
     expect(c.read(whatsNewListProvider), isNull);
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
 
-    c.read(vehicleProvider.notifier)
-      ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+    c.read(vehicleProvider.notifier).setLocked(false);
     await tester.pump(const Duration(seconds: 6));
     expect(card, findsOneWidget);
   });
@@ -342,9 +343,7 @@ void main() {
     expect(c.read(whatsNewVisitProvider), isNull);
   });
 
-  testWidgets('the way back waits for a calm stop: not on the move, not over the lock screen', (tester) async {
-    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
-    final c = await boot(tester);
+  Future<void> showTrip(WidgetTester tester, ProviderContainer c) async {
     c.read(whatsNewListProvider.notifier).open(via: 'card');
     await tester.pump();
     // The trip page is on the dash itself: the way back is there at once.
@@ -353,16 +352,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(list, findsNothing);
     expect(chip, findsOneWidget);
+  }
 
-    c.read(vehicleProvider.notifier)
-      ..setSideStand(false)
-      ..setSpeed(20);
+  testWidgets('the way back waits for a calm stop in PARK, not over the lock screen, and is offered at two stops at most', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    await showTrip(tester, c);
+
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
     await tester.pump(const Duration(seconds: 1));
-    expect(chip, findsNothing);
-    expect(c.read(whatsNewReturnProvider), isNull);
-    c.read(vehicleProvider.notifier).setSpeed(0);
+    expect(chip, findsNothing, reason: 'READY: the throttle is live');
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 1));
-    expect(chip, findsOneWidget);
+    expect(chip, findsOneWidget, reason: 'the second stop');
 
     c.read(vehicleProvider.notifier).setLocked(true);
     await tester.pump(const Duration(seconds: 1));
@@ -370,13 +372,38 @@ void main() {
     c.read(whatsNewListProvider.notifier).reopen();
     await tester.pump();
     expect(list, findsNothing, reason: 'nothing over the lock screen');
-    c.read(vehicleProvider.notifier)
-      ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+    c.read(vehicleProvider.notifier).setLocked(false);
     await tester.pump(const Duration(seconds: 6));
-    expect(chip, findsOneWidget);
+    expect(chip, findsNothing, reason: 'a third stop: it has asked enough');
     expect(card, findsNothing);
     expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0');
+    expect(PrefsService.getString(PrefsKeys.whatsNewVisited, ''), '$whatsNewVersion|trip|${WhatsNewVisits.stopCap}');
+
+    // The list still knows what was opened, from Settings → About.
+    c.read(whatsNewListProvider.notifier).open(via: 'about');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('whats-new-left')), findsOneWidget);
+  });
+
+  testWidgets('one ride ends the way back, and a new Show me brings it again', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    await showTrip(tester, c);
+
+    c.read(vehicleProvider.notifier)
+      ..setVehicleState(VehicleState.ready)
+      ..setSideStand(false)
+      ..setSpeed(20);
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsNothing);
+    c.read(vehicleProvider.notifier)
+      ..setSpeed(0)
+      ..setVehicleState(VehicleState.parked);
+    await tester.pump(const Duration(seconds: 1));
+    expect(chip, findsNothing, reason: 'one ride is enough');
+    expect(c.read(whatsNewPendingProvider), isNotNull, reason: 'the notes are not closed by it');
+
+    await showTrip(tester, c);
   });
 
   testWidgets('a line for something this scooter lacks is left out: DIY mode on MoveOS 4', (tester) async {

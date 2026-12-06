@@ -52,7 +52,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     c.read(vehicleProvider.notifier)
       ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+      ..setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 6));
     expect(c.read(betaChannelProvider), isTrue);
     return c;

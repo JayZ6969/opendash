@@ -87,8 +87,9 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'theme-guide' => ['theme-guide-title'],
       'stable-themes' => ['theme-family-cockpit'],
       'helper-setup' => ['helper-status'],
-      // 0.6.0-beta.5: only the Apps line leads somewhere.
-      'island-pulls' || 'remove-apps' || 'per-rider' || 'backup-beam' || 'scooter-parity' || 'notices' => null,
+      // 0.6.0-beta.5
+      'island-pulls' || 'per-rider' || 'tyre-alerts' || 'motor-sound' || 'notices' => null,
+      'diy-rename' => ['custom-ride-card'],
       'apps-sheet' => ['apps-sheet'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
@@ -105,7 +106,7 @@ Future<ProviderContainer> boot(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 3));
   c.read(vehicleProvider.notifier)
     ..setLocked(false)
-    ..setVehicleState(VehicleState.ready);
+    ..setVehicleState(VehicleState.parked);
   await tester.pump(const Duration(seconds: 6));
   return c;
 }

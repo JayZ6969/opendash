@@ -121,6 +121,14 @@ void main() {
       await settle(tester);
     }
 
+    testWidgets('one plain line on top says what the terms come to', (tester) async {
+      await pumpParked(tester);
+      final summary = find.descendant(of: k('terms-prompt'), matching: find.byKey(const ValueKey('terms-summary')));
+      expect(summary, findsOneWidget);
+      expect(tester.widget<Text>(summary).data, 'Unofficial dashboard. Use at your own risk. Keep the stock dashboard handy.');
+      expect(tester.getTopLeft(summary).dy, lessThan(tester.getTopLeft(k('terms-text')).dy));
+    });
+
     testWidgets('covers the parked dashboard; "I accept" works only once it is all read', (tester) async {
       await pumpParked(tester);
       expect(k('terms-prompt'), findsOneWidget);

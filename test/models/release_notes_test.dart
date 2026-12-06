@@ -42,6 +42,26 @@ void main() {
     }
   });
 
+  // Riders read these, not developers (UX audit 2026-12-06, C4).
+  test('the newest notes are in rider words: no developer jargon', () {
+    final newest = releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b);
+    final jargon = {
+      'MoveOS': RegExp('moveos', caseSensitive: false),
+      'regen': RegExp('regen', caseSensitive: false),
+      'px': RegExp(r'\dpx\b|\bpx\b'),
+      'Flutter': RegExp('flutter', caseSensitive: false),
+      'HHMIS': RegExp('hhmis', caseSensitive: false),
+      'CAN': RegExp(r'\bCAN\b'),
+      'AIDL': RegExp('aidl', caseSensitive: false),
+      'gRPC': RegExp('grpc', caseSensitive: false),
+    };
+    for (final n in releaseNotes[newest]!.items) {
+      for (final MapEntry(key: word, value: re) in jargon.entries) {
+        expect(re.hasMatch(n.text), isFalse, reason: '$newest "${n.text}" says $word');
+      }
+    }
+  });
+
   // The tag says new, improved or fixed: the line does not say it again.
   test('every line has a kind, and its text does not repeat it', () {
     for (final notes in releaseNotes.values) {

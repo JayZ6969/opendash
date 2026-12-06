@@ -186,32 +186,51 @@ final whatsNewCardProvider = Provider<ReleaseNotes?>((ref) {
 /// The lines a Show me has opened from a list the rider has not closed:
 /// the list is left for a look and comes back, as a link in a list does.
 class WhatsNewVisit {
-  const WhatsNewVisit(this.notes, this.ids);
+  const WhatsNewVisit(this.notes, this.ids, [this.stops = 0]);
   final ReleaseNotes notes;
   final Set<String> ids;
+
+  /// Stops begun since the last Show me; a ride sets it to the cap.
+  final int stops;
 
   Set<String> of(ReleaseNotes n) => identical(n, notes) ? ids : const {};
 }
 
-/// Kept as `version|id,id` so a restart keeps the ticks and the way
+/// Kept as `version|id,id|stops` so a restart keeps the ticks and the way
 /// back; closing the list (the version seen) clears it.
 final whatsNewVisitProvider = NotifierProvider<WhatsNewVisits, WhatsNewVisit?>(WhatsNewVisits.new);
 
 class WhatsNewVisits extends Notifier<WhatsNewVisit?> {
+  /// "Back to What's new" goes after this many stops, or one ride.
+  static const stopCap = 2;
+
   @override
   WhatsNewVisit? build() {
+    // A write at most once per stop and once per ride, and only while the
+    // way back is still offered (the eMMC rule).
+    ref.listen(screenStateProvider, (was, now) {
+      final v = state;
+      if (v == null || v.stops >= stopCap) return;
+      if (now == ScreenState.riding && was != ScreenState.riding) {
+        _save(WhatsNewVisit(v.notes, v.ids, stopCap));
+      } else if (now == ScreenState.parked && was != ScreenState.parked && was != null) {
+        _save(WhatsNewVisit(v.notes, v.ids, v.stops + 1));
+      }
+    });
     final notes = ref.read(whatsNewPendingProvider);
-    final saved = PrefsService.getString(PrefsKeys.whatsNewVisited, '');
-    final bar = saved.indexOf('|');
-    if (notes == null || bar < 0 || saved.substring(0, bar) != notes.version) return null;
-    final ids = saved.substring(bar + 1).split(',').where((i) => i.isNotEmpty).toSet();
-    return ids.isEmpty ? null : WhatsNewVisit(notes, ids);
+    final parts = PrefsService.getString(PrefsKeys.whatsNewVisited, '').split('|');
+    if (notes == null || parts.length < 2 || parts[0] != notes.version) return null;
+    final ids = parts[1].split(',').where((i) => i.isNotEmpty).toSet();
+    final stops = parts.length > 2 ? int.tryParse(parts[2]) ?? 0 : 0;
+    return ids.isEmpty ? null : WhatsNewVisit(notes, ids, stops);
   }
 
-  void add(ReleaseNotes notes, String id) {
-    state = WhatsNewVisit(notes, {...?state?.of(notes), id});
-    PrefsService.setString(PrefsKeys.whatsNewVisited, '${notes.version}|${state!.ids.join(',')}');
+  void _save(WhatsNewVisit v) {
+    state = v;
+    PrefsService.setString(PrefsKeys.whatsNewVisited, '${v.notes.version}|${v.ids.join(',')}|${v.stops}');
   }
+
+  void add(ReleaseNotes notes, String id) => _save(WhatsNewVisit(notes, {...?state?.of(notes), id}));
 
   void clear() {
     state = null;
@@ -221,10 +240,10 @@ class WhatsNewVisits extends Notifier<WhatsNewVisit?> {
 
 /// The way back to the list after a Show me: once the place it opened is
 /// closed or done with and the dash is calm, the same gate as the card's.
-/// A lock or a ride puts it off to the next calm stop.
+/// It is offered at [WhatsNewVisits.stopCap] stops at most, and a ride ends it.
 final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
   final visit = ref.watch(whatsNewVisitProvider);
-  if (visit == null || ref.watch(whatsNewListProvider) != null) return null;
+  if (visit == null || visit.stops >= WhatsNewVisits.stopCap || ref.watch(whatsNewListProvider) != null) return null;
   return ref.watch(homeCalmProvider) ? visit : null;
 });
 
@@ -232,15 +251,13 @@ final whatsNewReturnProvider = Provider<WhatsNewVisit?>((ref) {
 /// (`promptTurnProvider`). The list, opened by the rider, does not wait.
 final whatsNewTurnProvider = Provider<bool>((ref) => ref.watch(promptTurnProvider) == DashPrompt.whatsNew);
 
-/// The dash on our own screen with nothing else open, unlocked, proven
-/// stopped, and nothing asking for the rider's attention: where a card
-/// about the app itself may come up. Which card, when several want to, is
-/// `promptTurnProvider`'s to decide, not this gate's.
+/// The dash on our own screen in PARK with nothing else open, unlocked,
+/// proven stopped, and nothing asking for the rider's attention: where a
+/// card about the app itself may come up. Never in READY: the throttle is
+/// live at a red light (UX audit 2026-12-06, C1). Which card, when several
+/// want to, is `promptTurnProvider`'s to decide, not this gate's.
 final homeCalmProvider = Provider<bool>((ref) {
-  final home = switch (ref.watch(screenStateProvider)) {
-        ScreenState.parked || ScreenState.ready => true,
-        _ => false,
-      } &&
+  final home = ref.watch(screenStateProvider) == ScreenState.parked &&
       !ref.watch(settingsScreenOpenProvider) &&
       !ref.watch(appLauncherOpenProvider) &&
       !ref.watch(diagnosticsOpenProvider) &&

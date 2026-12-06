@@ -130,14 +130,14 @@ void main() {
     expect(appCatalog.firstWhere((a) => a.id == 'stock-dashboard').package, stockDashboardPackage);
     expect(container.read(appManagerProvider)['stock-dashboard'], AppStatus.installed);
     await openStockDialog(tester);
-    expect(find.text('Open stock'), findsOneWidget);
+    expect(find.text('Open stock dashboard'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
   });
 
   testWidgets('Open stock sends am start via the RecoveryService', (tester) async {
     await openApps(tester);
     await openStockDialog(tester);
-    await tester.tap(find.text('Open stock'));
+    await tester.tap(find.text('Open stock dashboard'));
     await settle(tester);
     expect(fakeRecovery.executed, ['am start -n com.olaelectric.hmiclient/.MainActivity']);
     // The old platform-service launch path is no longer used.

@@ -176,8 +176,27 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
               ),
             ),
             if (widget.count > 1) ...[
-              Text('${widget.position} of ${widget.count}', key: const ValueKey('alert-counter'), style: DashText.caption(18)),
-              const SizedBox(width: 28),
+              // The swipe's visible twin: a tap steps to the next alert.
+              GestureDetector(
+                key: const ValueKey('alert-counter'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  uiTap('alert-counter', {'kind': widget.alert.kind.name});
+                  cycle.next();
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: DashTouch.min, minHeight: AlertOverlay.height),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('${widget.position} of ${widget.count}', style: DashText.caption(20)),
+                      Icon(Icons.chevron_right_rounded, size: 28, color: DashColors.ash),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
             ],
             if (action != null) ...[
               GestureDetector(
@@ -203,7 +222,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                 behavior: HitTestBehavior.opaque,
                 onTap: () => ref.read(dismissedAlertsProvider.notifier).dismissAlert(widget.alert),
                 child: SizedBox(
-                  width: 72,
+                  width: DashTouch.min,
                   height: AlertOverlay.height,
                   child: Center(child: Icon(Icons.close_rounded, size: 28, color: DashColors.ash)),
                 ),

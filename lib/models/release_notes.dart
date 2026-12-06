@@ -88,19 +88,19 @@ class ReleaseNotes {
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.6.0-beta.5': ReleaseNotes('0.6.0-beta.5', [
-    ReleaseNote('island-pulls', 'Pull the island down for controls and apps, up to tuck it away. Hold it to move it.',
+    ReleaseNote('island-pulls', 'Pull the island down for controls and apps, or up to tuck it away.',
         kind: NoteKind.added),
-    ReleaseNote('apps-sheet', 'Apps opens over any app without pausing it, from the island or the Apps key below it.',
+    ReleaseNote('apps-sheet', 'Apps opens over any app without pausing it: tap Apps on the island.',
         kind: NoteKind.added, showMe: ShowMe.apps),
-    ReleaseNote('remove-apps', 'In Apps, Review and remove clears out apps OpenDash has not checked.',
+    ReleaseNote('per-rider', 'Each rider with their own passcode keeps their own theme and settings.',
         kind: NoteKind.added),
-    ReleaseNote('per-rider', 'Each rider who unlocks with their own passcode keeps their own theme and settings.',
+    ReleaseNote('tyre-alerts', 'Tyre pressure alerts: the dash warns you when a tyre runs low.',
         kind: NoteKind.added),
-    ReleaseNote('backup-beam', 'The on-screen high beam is now a backup for a broken switch: Settings, Riding.',
+    ReleaseNote('diy-rename', 'Give your DIY mode a name of your own.',
+        kind: NoteKind.added, showMe: ShowMe.customRide, needs: NoteNeed.customRide),
+    ReleaseNote('motor-sound', 'Motor sound is one slider. Slide it to 0 to turn it off.',
         kind: NoteKind.improved),
-    ReleaseNote('scooter-parity', 'Tyre pressure alerts, smart park, brake by wire, engine sound switch, DIY rename.',
-        kind: NoteKind.added),
-    ReleaseNote('notices', 'The dash now says why the scooter refused something. MoveOS 5 gets Emergency SOS.',
+    ReleaseNote('notices', 'When the scooter refuses something, the dash now tells you why.',
         kind: NoteKind.improved),
   ]),
   '0.6.0-beta.4': ReleaseNotes('0.6.0-beta.4', [

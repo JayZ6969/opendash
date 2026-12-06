@@ -58,7 +58,7 @@ abstract final class FirmwareAck {
       ];
 
   static const notNow = 'Not now';
-  static const open = 'Open the stock dashboard';
+  static const open = 'Open stock dashboard';
 
   static const blockOn =
       'OTA Shield is blocking firmware updates, so the stock dashboard can\'t download this. Turn its block off in OTA Shield, then come back.';

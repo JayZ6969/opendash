@@ -50,7 +50,7 @@ Future<ProviderContainer> boot(WidgetTester tester, {bool catalogue = true}) asy
   await tester.pump(const Duration(seconds: 3));
   c.read(vehicleProvider.notifier)
     ..setLocked(false)
-    ..setVehicleState(VehicleState.ready);
+    ..setVehicleState(VehicleState.parked);
   await tester.pump(const Duration(seconds: 6));
   return c;
 }
@@ -63,7 +63,9 @@ Future<void> ride(WidgetTester tester, ProviderContainer c) async {
 }
 
 Future<void> stop(WidgetTester tester, ProviderContainer c) async {
-  c.read(vehicleProvider.notifier).setSpeed(0);
+  c.read(vehicleProvider.notifier)
+    ..setSpeed(0)
+    ..setVehicleState(VehicleState.parked);
   await tester.pump(const Duration(seconds: 3));
 }
 
@@ -136,7 +138,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     c.read(vehicleProvider.notifier)
       ..setLocked(false)
-      ..setVehicleState(VehicleState.ready);
+      ..setVehicleState(VehicleState.parked);
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(c.read(activeSkinProvider).id, 'classic');

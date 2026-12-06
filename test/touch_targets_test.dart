@@ -286,7 +286,7 @@ void main() {
     expect(find.byType(NavBar), findsOneWidget);
     v().setBrakeWorn(true);
     await settle(tester);
-    expect(tester.getSize(k('alert-dismiss')).width, greaterThanOrEqualTo(72));
+    expect(tester.getSize(k('alert-dismiss')).width, greaterThanOrEqualTo(DashTouch.min));
     expect(
       tester
           .widget<Icon>(

@@ -10,6 +10,7 @@ import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/widgets/indicators/telltale_icons.dart';
 import 'package:opendash/widgets/indicators/telltale_strip.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
@@ -67,6 +68,22 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
       expect(find.text('3 of 3'), findsOneWidget);
+    });
+
+    testWidgets('tapping the counter steps to the next alert, and its cell is a full touch target', (tester) async {
+      await pumpApp(tester);
+      v().setBrakeWorn(true);
+      v().setBattery(8);
+      v().setLimpMode(true);
+      await settle(tester);
+      expect(find.text('1 of 3'), findsOneWidget);
+      final cell = tester.getSize(find.byKey(const ValueKey('alert-counter')));
+      expect(cell.width, greaterThanOrEqualTo(DashTouch.min));
+      expect(cell.height, greaterThanOrEqualTo(DashTouch.min));
+      await tester.tap(find.byKey(const ValueKey('alert-counter')));
+      await settle(tester);
+      expect(find.text('2 of 3'), findsOneWidget);
+      expect(find.text('Battery low'), findsOneWidget);
     });
 
     testWidgets('info alert disappears on its own after four seconds', (tester) async {
