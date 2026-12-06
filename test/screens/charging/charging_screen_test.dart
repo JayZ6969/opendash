@@ -129,7 +129,7 @@ void main() {
   });
 
   group('True Range on the charging screen', () {
-    const learned = TrueRange(stockRangeKm: 100, trueRangeKm: 80, confidencePercent: 80, kmPerPercent: 1, ridesUsed: 8);
+    const learned = TrueRange(stockRangeKm: 100, trueRangeKm: 80, confidencePercent: 80, kmPerPercent: 1, ridesUsed: 8, ratio: 0.8);
 
     Future<void> pumpLearned(WidgetTester tester) async {
       await tester.pumpWidget(ProviderScope(overrides: [trueRangeProvider.overrideWithValue(learned)], child: const OpenDashApp()));
