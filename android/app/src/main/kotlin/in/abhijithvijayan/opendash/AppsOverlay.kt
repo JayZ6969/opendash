@@ -49,6 +49,9 @@ object AppsOverlay {
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         title = "OpenDash apps"
+        // The system's short fade, so closing does not cut away at once;
+        // the sheet's own entrance is drawn by Flutter.
+        windowAnimations = android.R.style.Animation_Toast
     }
     private var wantsKeys = false
     private var openedAt = 0L

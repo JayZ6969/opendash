@@ -1112,13 +1112,11 @@ class DashAppsSheet extends ConsumerWidget {
       id: 'apps',
       reset: open,
       child: AnimatedSwitcher(
-        duration: DashMotion.fast,
+        duration: DashMotion.normal,
+        reverseDuration: DashMotion.fast,
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
-        ),
+        transitionBuilder: (child, anim) => SheetEntrance(animation: anim, fromBottom: bottom, child: child),
         child: !open
             ? const SizedBox.shrink()
             : Stack(
@@ -1183,7 +1181,14 @@ class _OverlaySheetBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Material(
         type: MaterialType.transparency,
-        child: Center(
+        // Its own window over an app: nothing animated it in, so it popped
+        // up at once after a pull or the Apps key (owner, 2026-12-06).
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: DashMotion.normal,
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => SheetEntrance(animation: AlwaysStoppedAnimation(t), child: child!),
+          child: Center(
           child: FittedBox(
             child: SizedBox(
               width: 1280,
@@ -1200,6 +1205,28 @@ class _OverlaySheetBody extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+        ),
+      );
+}
+
+
+/// How the Apps sheet comes in, over the dash and over an app alike: it
+/// fades in, settles from slightly smaller, and moves in a little from the
+/// edge it was pulled from.
+class SheetEntrance extends StatelessWidget {
+  const SheetEntrance({super.key, required this.animation, this.fromBottom = false, required this.child});
+
+  final Animation<double> animation;
+  final bool fromBottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: Offset(0, fromBottom ? 0.04 : -0.04), end: Offset.zero).animate(animation),
+          child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(animation), child: child),
         ),
       );
 }
