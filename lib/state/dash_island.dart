@@ -1142,6 +1142,9 @@ class DashIsland extends Notifier<IslandModel?> {
         if (_panelOpen) _armPanelClose();
         _sync('drag');
       case 'touch':
+        // The finger lands on an island holding an alert or a countdown:
+        // the touch wakes it, but the pull it becomes acts on nothing.
+        _touchedHeld = _held;
         _resetTuck(_tucked);
         if (_panelOpen) _armPanelClose();
         // A finger on the island that is not (yet) a tap: a drag, say.
@@ -1157,7 +1160,9 @@ class DashIsland extends Notifier<IslandModel?> {
         if (model == null || ref.read(vehicleProvider).locked) return;
         final kind = args['kind'] as String? ?? '';
         final before = model.content['guide'] != null;
-        _gesture(kind, model);
+        final heldAtTouch = _touchedHeld;
+        _touchedHeld = false;
+        _gesture(kind, model, heldAtTouch: heldAtTouch);
         if (before) ref.read(islandGuideProvider.notifier).heard(kind);
       case 'guide':
         if (model?.content['guide'] == null) return;
@@ -1307,13 +1312,13 @@ class DashIsland extends Notifier<IslandModel?> {
   /// A pull or a hold Kotlin recognised on the island or its tab
   /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
   /// Apps sheet; up closes the panel, then tucks.
-  void _gesture(String kind, IslandModel model) {
+  void _gesture(String kind, IslandModel model, {bool heldAtTouch = false}) {
     final from = model.state;
     if (kind == 'hold') {
       logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
       return;
     }
-    if (model.content['pulls'] != true) {
+    if (model.content['pulls'] != true || heldAtTouch) {
       final why = ref.read(ridingLockoutProvider)
           ? 'moving'
           : !dataLive(ref.read(vehicleProvider))
@@ -1392,6 +1397,8 @@ class DashIsland extends Notifier<IslandModel?> {
       }
     });
   }
+
+  bool _touchedHeld = false;
 
   void _resetTuck(bool tucked) {
     _tuckTimer?.cancel();

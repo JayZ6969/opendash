@@ -1128,6 +1128,28 @@ void main() {
       });
     });
 
+    test('a pull on an island holding the lock countdown wakes it, and does nothing else', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 5));
+        b.emit('outside', {});
+        async.elapse(AidlVehicleNotifier.idleLockAfter - AidlVehicleNotifier.idleLockWarning + const Duration(seconds: 1));
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking in '));
+        b.emit('touch', {});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        async.flushMicrotasks();
+        expect(_lockLine(b.sets.last), isNull, reason: 'the touch is a sign of the rider');
+        expect(platform.overlayCalls, isEmpty);
+        expect(b.sets.last['state'], isNot('panel'));
+        expect(_logged('island', 'gesture').last, containsPair('why', 'held'));
+      });
+    });
+
     test('touches on the sheet are signs of the rider: no countdown while browsing', () {
       island((async, c, b, platform, v) {
         AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
