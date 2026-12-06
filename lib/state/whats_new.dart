@@ -208,14 +208,12 @@ class WhatsNewVisits extends Notifier<WhatsNewVisit?> {
   WhatsNewVisit? build() {
     // A write at most once per stop and once per ride, and only while the
     // way back is still offered (the eMMC rule).
-    ref.listen(ridingLockoutProvider, (was, riding) {
-      final v = state;
-      if (riding && v != null && v.stops < stopCap) _save(WhatsNewVisit(v.notes, v.ids, stopCap));
-    });
     ref.listen(screenStateProvider, (was, now) {
       final v = state;
       if (v == null || v.stops >= stopCap) return;
-      if (now == ScreenState.parked && was != ScreenState.parked && was != null) {
+      if (now == ScreenState.riding && was != ScreenState.riding) {
+        _save(WhatsNewVisit(v.notes, v.ids, stopCap));
+      } else if (now == ScreenState.parked && was != ScreenState.parked && was != null) {
         _save(WhatsNewVisit(v.notes, v.ids, v.stops + 1));
       }
     });
