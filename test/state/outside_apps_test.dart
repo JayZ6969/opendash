@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
@@ -350,6 +351,43 @@ void main() {
       final app = appCatalog.firstWhere((a) => a.id == 'own-maps');
       expect(app.section, AppSection.ride);
       expect(islandSwitchable(app), isTrue);
+    });
+  });
+
+  test('an outside app signed with a rotated key still counts by the key in its history', () {
+    fakeAsync((async) {
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      final entry = (jsonDecode(File('catalog/catalog.json').readAsStringSync())['apps'] as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((a) => a['id'] == 'google-maps');
+      final before = CatalogStore.bundledJson;
+      CatalogStore.debugUseBundled(jsonEncode({
+        ...doc,
+        'apps': [...(doc['apps']! as List).where((a) => (a as Map)['id'] != 'google-maps'), entry],
+      }));
+      addTearDown(() => CatalogStore.debugUseBundled(before));
+      setUp_(apps: const []);
+      final maps = appCatalog.firstWhere((a) => a.id == 'google-maps');
+      expect(maps.outside, isTrue, reason: 'listed, never offered or downloaded');
+      expect(maps.section, AppSection.ride);
+      platform.setInstalled(maps.package);
+      // Android 13 reports the key Google rotated to; the entry names the
+      // one it rotated from, which Android 10 reports.
+      platform.installedInfos[maps.package] = ApkInfo(
+        package: maps.package,
+        versionCode: 1,
+        versionName: '11.99.0501',
+        signer: '7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053',
+        signers: ['7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053', maps.signer],
+      );
+      c.read(appManagerProvider.notifier).refresh();
+      async.flushMicrotasks();
+      expect(c.read(appManagerProvider)['google-maps'], AppStatus.installed);
+      platform.installedInfos[maps.package] =
+          ApkInfo(package: maps.package, versionCode: 1, versionName: '1', signer: 'ef' * 32, signers: ['ef' * 32]);
+      c.read(appManagerProvider.notifier).refresh();
+      async.flushMicrotasks();
+      expect(c.read(appManagerProvider)['google-maps'], AppStatus.notInstalled, reason: 'any other copy under the name');
     });
   });
 }
