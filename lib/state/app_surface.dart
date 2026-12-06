@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,10 @@ const _channel = MethodChannel('in.abhijithvijayan.opendash.apps');
 void installAppSurface(ProviderContainer container) {
   if (kIsWeb) return;
   _channel.setMethodCallHandler((call) async {
+    if (call.method == 'shown') {
+      overlayFirstFrameShown();
+      return null;
+    }
     if (call.method != 'surface') return null;
     final args = call.arguments;
     final name = args is Map ? args['surface'] : args;
@@ -40,8 +46,24 @@ void installAppSurface(ProviderContainer container) {
   });
 }
 
+Completer<void>? _shown;
+
+/// Completes once the overlay window's first frame is on screen (Kotlin
+/// says so), or after [overlayShownWait]: what the sheet reads at open waits
+/// for it, so nothing competes with that first frame.
+Future<void> overlayShown() => (_shown ??= Completer<void>()).future.timeout(overlayShownWait, onTimeout: () {});
+
+const overlayShownWait = Duration(seconds: 1);
+
+@visibleForTesting
+void overlayFirstFrameShown() {
+  final shown = _shown ??= Completer<void>();
+  if (!shown.isCompleted) shown.complete();
+}
+
 @visibleForTesting
 void surfaceChanged(ProviderContainer container, AppSurface surface, {String? reason}) {
+  if (surface == AppSurface.overlay) _shown = Completer<void>();
   container.read(appSurfaceProvider.notifier).set(surface, reason: reason);
   if (surface == AppSurface.dash && reason != null && reason != 'dart') {
     container.read(overlaySheetProvider.notifier).closedByKotlin(reason);

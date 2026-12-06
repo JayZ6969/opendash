@@ -65,12 +65,17 @@ object AppsOverlay {
 
         /// Flutter asks for the keyboard as the field takes focus, before
         /// Android has made this window focusable and focused: asked then,
-        /// the keyboard is refused. Asked again once the window has focus.
+        /// the keyboard is refused. Asked again once input has started on
+        /// the window.
         override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
             super.onWindowFocusChanged(hasWindowFocus)
             if (!hasWindowFocus || !wantsKeys || window !== this) return
             view.requestFocus()
-            context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
+            // After this message: Android starts input on the focused view
+            // only once every view has heard of the focus.
+            post {
+                if (wantsKeys && window === this) context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
+            }
         }
 
         override fun onWindowVisibilityChanged(visibility: Int) {
@@ -138,7 +143,12 @@ object AppsOverlay {
         releasedAt = if (release > 0 && started - release in 0..1000) release else 0L
         view.addOnFirstFrameRenderedListener(object : FlutterUiDisplayListener {
             override fun onFlutterUiDisplayed() {
-                if (window !== holder || openedAt == 0L) return
+                if (window !== holder) return
+                try {
+                    channel?.invokeMethod("shown", null)
+                } catch (_: Exception) {
+                }
+                if (openedAt == 0L) return
                 val now = SystemClock.uptimeMillis()
                 val ms = now - openedAt
                 openedAt = 0L

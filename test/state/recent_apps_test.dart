@@ -5,7 +5,9 @@ import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/platform_service.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/recent_apps.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 List<Map<Object?, Object?>> _logged(String cat, String evt) => [
   for (final e in AnalyticsLogger.instance.recent(cat, evt)) e['data']! as Map,
@@ -94,5 +96,54 @@ void main() {
   test('top gives the newest few', () async {
     await c.read(recentAppsProvider.notifier).refresh();
     expect(c.read(recentAppsProvider.notifier).top(1).map((a) => a.package), ['org.videolan.vlc']);
+  });
+
+  test('no launcher, nothing without a launcher entry: Android\'s own pages stay out of Recent', () async {
+    platform.recent = RecentRead(
+      apps: [
+        const RecentApp('com.android.launcher3', 50),
+        const RecentApp('com.android.permissioncontroller', 40, launchable: false),
+        const RecentApp('org.videolan.vlc', 30),
+      ],
+      homes: const {'com.android.launcher3', 'in.abhijithvijayan.opendash'},
+    );
+    await c.read(recentAppsProvider.notifier).refresh();
+    expect(c.read(recentAppsProvider)!.map((a) => a.package), ['org.videolan.vlc']);
+    await c.read(recentAppsProvider.notifier).close('com.android.launcher3');
+    expect(platform.closed, isEmpty);
+  });
+
+  group('closed entries kept across a restart of OpenDash', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+    });
+    tearDown(PrefsService.resetForTest);
+
+    RecentRead read(int boot, int vlcAt) => RecentRead(apps: [RecentApp('org.videolan.vlc', vlcAt), RecentApp(pkg('weather'), 10)], boot: boot);
+
+    test('stay hidden in the same boot, until the app is next opened', () async {
+      platform.recent = read(7, 30);
+      await c.read(recentAppsProvider.notifier).refresh();
+      await c.read(recentAppsProvider.notifier).close('org.videolan.vlc');
+      final again = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+      addTearDown(again.dispose);
+      await again.read(recentAppsProvider.notifier).refresh();
+      expect(again.read(recentAppsProvider)!.map((a) => a.package), [pkg('weather')]);
+      platform.recent = read(7, 60);
+      await again.read(recentAppsProvider.notifier).refresh();
+      expect(again.read(recentAppsProvider)!.first.package, 'org.videolan.vlc');
+    });
+
+    test('forgotten after a reboot', () async {
+      platform.recent = read(7, 30);
+      await c.read(recentAppsProvider.notifier).refresh();
+      await c.read(recentAppsProvider.notifier).close('org.videolan.vlc');
+      platform.recent = read(8, 5);
+      final again = ProviderContainer(overrides: [platformServiceProvider.overrideWithValue(platform)]);
+      addTearDown(again.dispose);
+      await again.read(recentAppsProvider.notifier).refresh();
+      expect(again.read(recentAppsProvider)!.map((a) => a.package), contains('org.videolan.vlc'));
+    });
   });
 }

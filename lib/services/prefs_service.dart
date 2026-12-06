@@ -27,6 +27,7 @@ abstract final class PrefsKeys {
   /// The apps opened from Apps that the island offers, newest first, comma
   /// separated catalog ids.
   static const islandRecentApps = 'island.recentApps';
+  static const appsRecentClosed = 'apps.recentClosed';
 
   /// The rider has opened the island's panel once: its "Tap for more" hint
   /// is not shown again.

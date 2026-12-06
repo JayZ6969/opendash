@@ -41,13 +41,19 @@ object RecentApps {
                 if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) seen.add(event.packageName to event.timeStamp)
             }
             val ime = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
-            val home = context.packageManager.resolveActivity(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
-            )?.activityInfo?.packageName
+            val pm = context.packageManager
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val home = pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            // Every home screen, not only the default (Quickstep beside OpenDash).
+            val homes = pm.queryIntentActivities(homeIntent, 0).mapNotNull { it.activityInfo?.packageName }.distinct()
             mapOf(
-                "apps" to fold(seen).map { mapOf("package" to it.first, "at" to it.second) },
+                "apps" to fold(seen).map {
+                    mapOf("package" to it.first, "at" to it.second, "launchable" to (pm.getLaunchIntentForPackage(it.first) != null))
+                },
                 "ime" to ime,
                 "launcher" to home,
+                "homes" to homes,
+                "boot" to Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1),
             )
         }
     } catch (_: Exception) {
