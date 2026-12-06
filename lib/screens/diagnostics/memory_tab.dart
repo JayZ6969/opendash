@@ -131,7 +131,7 @@ class _MemoryTabState extends ConsumerState<MemoryTab> {
               const SizedBox(width: 28),
               _Key(DashColors.warning, 'Restart limit'),
               const Spacer(),
-              Text('Last ${_span(stats.samples)}', style: DashText.caption(18, color: DashColors.ash)),
+              Text('Last ${_span(stats.samples)}', style: DashText.caption(DashType.floor, color: DashColors.ash)),
             ],
           ),
           const SizedBox(height: BatteryTab.gap),
@@ -204,7 +204,7 @@ class _Key extends StatelessWidget {
         children: [
           Container(width: 18, height: 3, color: color),
           const SizedBox(width: 8),
-          Text(label, style: DashText.caption(18, color: DashColors.ash)),
+          Text(label, style: DashText.caption(DashType.floor, color: DashColors.ash)),
         ],
       );
 }

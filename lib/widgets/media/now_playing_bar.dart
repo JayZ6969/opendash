@@ -106,7 +106,7 @@ class NowPlayingBar extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     artist,
-                    style: DashText.caption(18),
+                    style: DashText.caption(DashType.floor),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -128,7 +128,7 @@ class NowPlayingBar extends ConsumerWidget {
                           child: Text(
                             formatSeconds(position),
                             key: const ValueKey('np-elapsed'),
-                            style: DashText.caption(18),
+                            style: DashText.caption(DashType.floor),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.clip,
@@ -138,7 +138,7 @@ class NowPlayingBar extends ConsumerWidget {
                           child: Text(
                             formatSeconds(duration),
                             key: const ValueKey('np-total'),
-                            style: DashText.caption(18),
+                            style: DashText.caption(DashType.floor),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.clip,

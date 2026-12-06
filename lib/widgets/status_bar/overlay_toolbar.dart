@@ -85,7 +85,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                     bottom: 0,
                     child: Row(
                       children: [
-                        Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(18, color: theme.ash)),
+                        Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(DashType.floor, color: theme.ash)),
                         const SizedBox(width: 16),
                         SignalIcon(bars: bars, none: bars == 0),
                         const SizedBox(width: 8),
@@ -94,7 +94,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         const SizedBox(width: 16),
                         BatteryIcon(soc: soc ?? 0, height: 16, color: theme.ash),
                         const SizedBox(width: 6),
-                        Text(soc == null ? '—' : '$soc%', key: const ValueKey('toolbar-battery'), style: DashText.caption(18, color: theme.ash)),
+                        Text(soc == null ? '—' : '$soc%', key: const ValueKey('toolbar-battery'), style: DashText.caption(DashType.floor, color: theme.ash)),
                       ],
                     ),
                   ),

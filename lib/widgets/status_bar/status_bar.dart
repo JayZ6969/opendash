@@ -130,7 +130,7 @@ class StatusBar extends ConsumerWidget {
                   Text(
                     'AUTO',
                     key: const ValueKey('status-beam-auto'),
-                    style: DashText.caption(18, color: highBeam ? SignalColors.highBeam : SignalColors.lowBeam)
+                    style: DashText.caption(DashType.floor, color: highBeam ? SignalColors.highBeam : SignalColors.lowBeam)
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
@@ -475,7 +475,7 @@ class _CellWarningButton extends ConsumerWidget {
               children: [
                 CellWarningIcon(color: color),
                 const SizedBox(width: 6),
-                Text('Weak cell', style: DashText.caption(18, color: color)),
+                Text('Weak cell', style: DashText.caption(DashType.floor, color: color)),
               ],
             ),
           ),
@@ -505,7 +505,7 @@ class _Chip extends StatelessWidget {
             Icon(icon, size: 20, color: DashColors.warning),
             const SizedBox(width: 4),
           ],
-          Text(label, style: DashText.caption(18, color: DashColors.warning)),
+          Text(label, style: DashText.caption(DashType.floor, color: DashColors.warning)),
         ],
       ),
     );

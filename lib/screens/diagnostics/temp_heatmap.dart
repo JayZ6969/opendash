@@ -172,7 +172,7 @@ class _Legend extends StatelessWidget {
       width: width,
       child: Row(
         children: [
-          Text('${toDisplayTemp(tempStops.first.round(), useFahrenheit)}°', style: DashText.caption(18)),
+          Text('${toDisplayTemp(tempStops.first.round(), useFahrenheit)}°', style: DashText.caption(DashType.floor)),
           const SizedBox(width: 8),
           Expanded(
             child: Container(
@@ -184,7 +184,7 @@ class _Legend extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text('${toDisplayTemp(tempStops.last.round(), useFahrenheit)}°', style: DashText.caption(18)),
+          Text('${toDisplayTemp(tempStops.last.round(), useFahrenheit)}°', style: DashText.caption(DashType.floor)),
         ],
       ),
     );

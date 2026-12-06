@@ -54,9 +54,9 @@ class ThemeOfferCard extends ConsumerWidget {
                   Text('Try it for ${ThemeTrialNotifier.length} seconds. Your dash stays as it is unless you keep it.', style: DashText.caption(20, color: p.ash)),
                   if (theme.credits != null) ...[
                     const SizedBox(height: 4),
-                    Text('by ${theme.credits!.author} · ${theme.credits!.license}', style: DashText.caption(18, color: p.ash)),
+                    Text('by ${theme.credits!.author} · ${theme.credits!.license}', style: DashText.caption(DashType.floor, color: p.ash)),
                     if (theme.credits!.note != null)
-                      Text(theme.credits!.note!.split('. ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: p.ash)),
+                      Text(theme.credits!.note!.split('. ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(DashType.floor, color: p.ash)),
                   ],
                   const SizedBox(height: 20),
                   CardActions(
@@ -120,7 +120,7 @@ class _ThemesOfferCard extends ConsumerWidget {
             ]),
             if (themes.length > _shown) ...[
               const SizedBox(height: 8),
-              Text('and ${themes.length - _shown} more', style: DashText.caption(18, color: p.ash)),
+              Text('and ${themes.length - _shown} more', style: DashText.caption(DashType.floor, color: p.ash)),
             ],
             const SizedBox(height: 20),
             CardActions(

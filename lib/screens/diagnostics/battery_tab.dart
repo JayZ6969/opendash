@@ -385,7 +385,7 @@ class _ValueRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 26),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: DashText.caption(18))),
+          Expanded(child: Text(label, style: DashText.caption(DashType.floor))),
           const SizedBox(width: 12),
           Text(value, style: DashText.value(18, color: color ?? DashColors.bone)),
         ],
@@ -416,9 +416,9 @@ class DiagStatTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: DashText.caption(18))),
+              Expanded(child: Text(label, style: DashText.caption(DashType.floor))),
               if (info != null)
-                Text('ⓘ', style: DashText.caption(18, color: DashColors.ash.withValues(alpha: 0.7))),
+                Text('ⓘ', style: DashText.caption(DashType.floor, color: DashColors.ash.withValues(alpha: 0.7))),
             ],
           ),
           Expanded(
@@ -456,7 +456,7 @@ class _Card extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title.toUpperCase(), style: DashText.caption(18).copyWith(letterSpacing: 1.2)),
+          Text(title.toUpperCase(), style: DashText.caption(DashType.floor).copyWith(letterSpacing: 1.2)),
           const SizedBox(height: 8),
           child,
         ],
@@ -500,7 +500,7 @@ class _RideHistoryTable extends StatelessWidget {
     final recent = segments.length > 10 ? segments.sublist(segments.length - 10) : segments;
     final reversed = recent.reversed.toList();
     final hStyle = TextStyle(fontSize: DashType.floor, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
-    final vStyle = DashText.caption(18, color: DashColors.bone);
+    final vStyle = DashText.caption(DashType.floor, color: DashColors.bone);
     // Columns share the card's width. They were fixed widths sized for a
     // smaller type: at 18 px "Distance" and the mode names broke mid-word
     // into the row below, in a third of the card.
@@ -569,7 +569,7 @@ class _CellSpreadTrend extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            Text('${points.last.round()} mV', style: DashText.caption(18, color: DashColors.bone)),
+            Text('${points.last.round()} mV', style: DashText.caption(DashType.floor, color: DashColors.bone)),
             if (trending) ...[
               const SizedBox(width: 6),
               Text('↑', style: DashText.value(18, color: DashColors.warning)),

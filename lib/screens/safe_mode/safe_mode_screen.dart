@@ -64,14 +64,14 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
           children: [
             Text(appName, style: DashText.mode(DashColors.bone, size: 40)),
             const SizedBox(height: 4),
-            Text('v$appVersion', key: const ValueKey('safe-version'), style: DashText.caption(18)),
+            Text('v$appVersion', key: const ValueKey('safe-version'), style: DashText.caption(DashType.floor)),
             const SizedBox(height: 8),
             Text('Safe Mode', key: const ValueKey('safe-mode'), style: DashText.title(22, color: DashColors.warning)),
             if (why != null) ...[
               const SizedBox(height: 8),
               SizedBox(
                 width: 900,
-                child: Text(why, key: const ValueKey('safe-why'), style: DashText.caption(18, color: DashColors.bone), textAlign: TextAlign.center),
+                child: Text(why, key: const ValueKey('safe-why'), style: DashText.caption(DashType.floor, color: DashColors.bone), textAlign: TextAlign.center),
               ),
             ],
             if (pendingUpdate != 0) ...[
@@ -79,7 +79,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
               Text(
                 'This started after an update of OpenDash (build $pendingUpdate). If it keeps happening, ${stockMissing == null ? 'use the stock dashboard and ' : ''}install an older build.',
                 key: const ValueKey('safe-update'),
-                style: DashText.caption(18, color: DashColors.bone),
+                style: DashText.caption(DashType.floor, color: DashColors.bone),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -93,7 +93,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
                 const SizedBox(width: 40),
                 Text(soc == null ? '—' : '$soc%', style: DashText.value(44)),
                 const SizedBox(width: 8),
-                Text('battery', style: DashText.caption(18)),
+                Text('battery', style: DashText.caption(DashType.floor)),
               ],
             ),
             const SizedBox(height: 40),
@@ -113,7 +113,7 @@ class _SafeModeScreenState extends ConsumerState<SafeModeScreen> {
             ),
             if (stockMissing != null) ...[
               const SizedBox(height: 12),
-              Text(StockMissing.text(stockMissing), key: const ValueKey('safe-stock-missing'), style: DashText.caption(18)),
+              Text(StockMissing.text(stockMissing), key: const ValueKey('safe-stock-missing'), style: DashText.caption(DashType.floor)),
             ],
             if (!locked) const _SafeUpdate(),
             if (!locked) ...[
@@ -147,13 +147,13 @@ class _SafeUpdate extends ConsumerWidget {
     final Widget child = switch (ota.status) {
       OtaStatus.ready => PrimaryButton('Install OpenDash $v', key: const ValueKey('safe-update-install'), onTap: n.startInstall),
       OtaStatus.available => PrimaryButton('Download OpenDash $v', key: const ValueKey('safe-update-download'), onTap: n.startDownload),
-      OtaStatus.downloading => Text('Downloading OpenDash $v · ${ota.progress}%', style: DashText.caption(18, color: DashColors.bone)),
-      OtaStatus.installing => Text("Waiting for Android's installer", style: DashText.caption(18, color: DashColors.bone)),
+      OtaStatus.downloading => Text('Downloading OpenDash $v · ${ota.progress}%', style: DashText.caption(DashType.floor, color: DashColors.bone)),
+      OtaStatus.installing => Text("Waiting for Android's installer", style: DashText.caption(DashType.floor, color: DashColors.bone)),
       OtaStatus.upToDate || OtaStatus.failed => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (ota.status == OtaStatus.failed && ota.error.isNotEmpty) ...[
-              Text(ota.error, style: DashText.caption(18, color: DashColors.warning)),
+              Text(ota.error, style: DashText.caption(DashType.floor, color: DashColors.warning)),
               const SizedBox(height: 8),
             ],
             PrimaryButton(ota.checking ? 'Checking…' : 'Check for updates',
@@ -171,7 +171,7 @@ class _SafeUpdate extends ConsumerWidget {
           onTap: () => ref.read(qrCardProvider.notifier).companionApp(from: 'safe_mode'),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            child: Text('Or update from your phone with the OpenDash Companion app', style: DashText.caption(18)),
+            child: Text('Or update from your phone with the OpenDash Companion app', style: DashText.caption(DashType.floor)),
           ),
         ),
       ]),

@@ -64,7 +64,7 @@ class _Body extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (readOnly != null) ...[
-                  Text('$readOnly.', key: const ValueKey('bt-readonly'), style: DashText.caption(18, color: DashColors.warning)),
+                  Text('$readOnly.', key: const ValueKey('bt-readonly'), style: DashText.caption(DashType.floor, color: DashColors.warning)),
                   const SizedBox(height: 8),
                 ],
                 Expanded(
@@ -91,7 +91,7 @@ class _Body extends ConsumerWidget {
                                       ? (bt.name.isEmpty ? 'Visible to phones' : 'Visible as ${bt.name}')
                                       : 'Not visible to new phones',
                               key: const ValueKey('bt-visible'),
-                              style: DashText.caption(18),
+                              style: DashText.caption(DashType.floor),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -100,7 +100,7 @@ class _Body extends ConsumerWidget {
                               Text(
                                 'To pair, open Bluetooth on your phone and choose the scooter. '
                                 'The pairing code will appear here.',
-                                style: DashText.caption(18),
+                                style: DashText.caption(DashType.floor),
                               ),
                             ],
                             const SettingsDivider(),
@@ -122,7 +122,7 @@ class _Body extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Paired phones', style: DashText.caption(18)),
+                            Text('Paired phones', style: DashText.caption(DashType.floor)),
                             const SizedBox(height: 8),
                             if (bt.phones.isEmpty)
                               Padding(
@@ -216,7 +216,7 @@ class _PhoneRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(phone.label, style: DashText.value(20), maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (phone.connected) Text('Connected', style: DashText.caption(18, color: DashColors.eco), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (phone.connected) Text('Connected', style: DashText.caption(DashType.floor, color: DashColors.eco), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

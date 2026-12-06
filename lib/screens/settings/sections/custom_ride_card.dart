@@ -127,7 +127,7 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
           KeyValueRow('Range', km(c.rangeKm)),
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: Text('Its values are set on the stock dashboard for this scooter.', style: DashText.caption(18)),
+            child: Text('Its values are set on the stock dashboard for this scooter.', style: DashText.caption(DashType.floor)),
           ),
         ] else
           ..._editor(n, limits, speed, km(c.rangeKm), power: sPower, topSpeed: sSpeed, throttle: sThrottle, regen: sRegen),
@@ -206,7 +206,7 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
         child: Text(
           problem ?? 'Up to ${CustomRideMode.maxNameLength} characters, shown on the dial while you ride in it',
           key: const ValueKey('custom-ride-name-note'),
-          style: DashText.caption(18, color: problem == null ? DashColors.ash : DashColors.warning),
+          style: DashText.caption(DashType.floor, color: problem == null ? DashColors.ash : DashColors.warning),
         ),
       ),
       for (final (i, letters) in _keyRows.indexed)
@@ -324,7 +324,7 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
         Padding(
           key: const ValueKey('custom-ride-speed-cap'),
           padding: const EdgeInsets.only(bottom: 4),
-          child: Text('Up to ${speed(cap)} at $dPower % power', style: DashText.caption(18)),
+          child: Text('Up to ${speed(cap)} at $dPower % power', style: DashText.caption(DashType.floor)),
         ),
       chips('Throttle response', 'throttle', CustomRideCard.throttleLabels, dThrottle, (i) => setState(() => _throttle = i)),
       chips('Regen', 'regen', CustomRideCard.regenLabels, dRegen, (i) => setState(() => _regen = i)),

@@ -144,14 +144,14 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
         ),
         if (c.notCharging) ...[
           const SizedBox(height: 6),
-          Text('Check charger connection', style: DashText.caption(18), textAlign: TextAlign.center),
+          Text('Check charger connection', style: DashText.caption(DashType.floor), textAlign: TextAlign.center),
         ],
         if (c.balancing) ...[
           const SizedBox(height: 6),
           Text(
             'Cell balancing in progress',
             key: const ValueKey('charge-balancing'),
-            style: DashText.caption(18, color: DashColors.ash),
+            style: DashText.caption(DashType.floor, color: DashColors.ash),
             textAlign: TextAlign.center,
           ),
         ],
@@ -368,7 +368,7 @@ class _RangeStat extends ConsumerWidget {
                   ? 'by scooter'
                   : 'range',
               key: ValueKey(range.peek ? 'charge-range-by-scooter' : 'charge-range-caption'),
-              style: DashText.caption(18, color: levelColor(range.level, p, p.ash)),
+              style: DashText.caption(DashType.floor, color: levelColor(range.level, p, p.ash)),
             ),
           ],
         ),
@@ -577,7 +577,7 @@ class _Stat extends StatelessWidget {
       children: [
         Text(value, key: valueKey, style: DashText.value(size, color: color)),
         const SizedBox(height: 2),
-        Text(caption, style: DashText.caption(18)),
+        Text(caption, style: DashText.caption(DashType.floor)),
       ],
     );
   }
@@ -677,7 +677,7 @@ class _ModeRange extends StatelessWidget {
           child: Text(km, style: DashText.value(36, color: valueColor), textAlign: TextAlign.right),
         ),
         const SizedBox(width: 6),
-        Text(unit, style: DashText.caption(18)),
+        Text(unit, style: DashText.caption(DashType.floor)),
       ],
     );
   }

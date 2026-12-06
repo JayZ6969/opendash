@@ -83,7 +83,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                   Text(
                     'v$appVersion',
                     key: const ValueKey('boot-version'),
-                    style: DashText.caption(18, color: DashColors.ash.withValues(alpha: 0.5)),
+                    style: DashText.caption(DashType.floor, color: DashColors.ash.withValues(alpha: 0.5)),
                   ),
                 ],
               ),
@@ -110,7 +110,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
               // At the options stage the counted "Still trying to connect" says it.
               child: timeout == BootTimeout.options
                   ? const SizedBox.shrink()
-                  : Text('Connecting…', key: const ValueKey('boot-connecting'), style: DashText.caption(18)),
+                  : Text('Connecting…', key: const ValueKey('boot-connecting'), style: DashText.caption(DashType.floor)),
             ),
             AnimatedSize(
               duration: DashMotion.normal,
@@ -122,7 +122,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                     child: Text(
                       'Taking longer than usual…',
                       key: const ValueKey('boot-slow'),
-                      style: DashText.caption(18, color: DashColors.warning),
+                      style: DashText.caption(DashType.floor, color: DashColors.warning),
                     ),
                   ),
                 BootTimeout.options => Padding(
@@ -130,7 +130,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                     child: Column(
                       key: const ValueKey('boot-options'),
                       children: [
-                        Text("The vehicle service isn't answering", style: DashText.caption(18, color: DashColors.warning)),
+                        Text("The vehicle service isn't answering", style: DashText.caption(DashType.floor, color: DashColors.warning)),
                         const SizedBox(height: 6),
                         // It never stops trying, and the dashboard opens by
                         // itself the moment the scooter answers.
@@ -145,7 +145,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text('To update OpenDash, use the OpenDash Companion app on your phone. Tap for the download.',
-                                style: DashText.caption(18, color: DashColors.bone)),
+                                style: DashText.caption(DashType.floor, color: DashColors.bone)),
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -167,7 +167,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                         ),
                         if (stockMissing != null) ...[
                           const SizedBox(height: 12),
-                          Text(StockMissing.text(stockMissing), key: const ValueKey('boot-stock-missing'), style: DashText.caption(18)),
+                          Text(StockMissing.text(stockMissing), key: const ValueKey('boot-stock-missing'), style: DashText.caption(DashType.floor)),
                         ],
                       ],
                     ),
@@ -210,7 +210,7 @@ class _StillTryingState extends State<_StillTrying> {
   Widget build(BuildContext context) => Text(
         'Still trying to connect · ${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}',
         key: const ValueKey('boot-still-trying'),
-        style: DashText.caption(18),
+        style: DashText.caption(DashType.floor),
       );
 }
 

@@ -143,7 +143,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
           children: [
             Text('Mock data', style: DashText.title(24, color: _dark.bone)),
             const SizedBox(height: 4),
-            Text('Drives the dashboard until the AIDL bridge lands.', style: DashText.caption(18, color: _dark.ash)),
+            Text('Drives the dashboard until the AIDL bridge lands.', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 20),
             _Toggle(
               label: 'Demo ride',
@@ -199,13 +199,13 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: ref.watch(islandPreviewProvider) == background ? _dark.bone : _dark.slate),
                         ),
-                        child: Text(background, style: DashText.caption(18, color: _dark.bone)),
+                        child: Text(background, style: DashText.caption(DashType.floor, color: _dark.bone)),
                       ),
                     ),
                 ],
               ),
             Divider(color: _dark.slate, height: 32),
-            Text('Vehicle state', style: DashText.caption(18, color: _dark.ash)),
+            Text('Vehicle state', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -242,7 +242,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                     pass.lockedOut
                         ? 'Passcode locked out'
                         : 'Passcode attempts left: ${pass.attemptsRemaining}',
-                    style: DashText.caption(18, color: _dark.bone),
+                    style: DashText.caption(DashType.floor, color: _dark.bone),
                   ),
                 ),
                 _StateChip(
@@ -282,7 +282,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
               onChanged: demo ? null : n.setPower,
             ),
             const SizedBox(height: 12),
-            Text('Drive mode', style: DashText.caption(18, color: _dark.ash)),
+            Text('Drive mode', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -326,7 +326,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             _Toggle(label: 'Charger plugged in', value: v.isCharging, onChanged: n.setCharging),
             _Toggle(label: 'Hypercharger', value: v.isHyperCharger, onChanged: n.setHyperCharger),
             _Toggle(label: 'Boost charger', value: v.isBoostCharger, onChanged: n.setBoostCharger),
-            Text('Charger state${v.chargeStartTime.isEmpty ? '' : '  (started ${v.chargeStartTime})'}', style: DashText.caption(18, color: _dark.ash)),
+            Text('Charger state${v.chargeStartTime.isEmpty ? '' : '  (started ${v.chargeStartTime})'}', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -396,7 +396,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             _Toggle(label: 'Fault active', value: v.faultActive, onChanged: n.setFault),
             Row(
               children: [
-                Expanded(child: Text('Fault code', style: DashText.caption(18, color: _dark.bone))),
+                Expanded(child: Text('Fault code', style: DashText.caption(DashType.floor, color: _dark.bone))),
                 SizedBox(
                   width: 110,
                   height: 36,
@@ -409,7 +409,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: 'E042',
-                      hintStyle: DashText.caption(18, color: _dark.ash),
+                      hintStyle: DashText.caption(DashType.floor, color: _dark.ash),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -505,7 +505,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             ),
             Row(
               children: [
-                Expanded(child: Text('Regen range', style: DashText.caption(18, color: _dark.bone))),
+                Expanded(child: Text('Regen range', style: DashText.caption(DashType.floor, color: _dark.bone))),
                 Text('${v.regenRangeKm.toStringAsFixed(1)} km', style: DashText.value(18, color: _dark.bone)),
               ],
             ),
@@ -533,7 +533,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             const SizedBox(height: 16),
             Text('Tell-tales', style: DashText.title(18, color: _dark.bone)),
             const SizedBox(height: 8),
-            Text('Cruise', style: DashText.caption(18, color: _dark.ash)),
+            Text('Cruise', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -549,7 +549,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
               ],
             ),
             const SizedBox(height: 6),
-            Text('Start hints', style: DashText.caption(18, color: _dark.ash)),
+            Text('Start hints', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -583,8 +583,8 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             _Toggle(label: 'BT connected', value: v.btConnected, onChanged: n.setBtConnected),
             Row(
               children: [
-                Expanded(child: Text('Device', style: DashText.caption(18, color: _dark.bone))),
-                Text(v.btDeviceName.isEmpty ? 'none' : v.btDeviceName, style: DashText.caption(18, color: _dark.ash)),
+                Expanded(child: Text('Device', style: DashText.caption(DashType.floor, color: _dark.bone))),
+                Text(v.btDeviceName.isEmpty ? 'none' : v.btDeviceName, style: DashText.caption(DashType.floor, color: _dark.ash)),
               ],
             ),
             const SizedBox(height: 8),
@@ -634,7 +634,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             Divider(color: _dark.slate, height: 32),
             Text('Addons', style: DashText.title(18, color: _dark.bone)),
             const SizedBox(height: 8),
-            Text('Nav direction  (${v.distanceToTurn.isEmpty ? 'no nav' : v.distanceToTurn})', style: DashText.caption(18, color: _dark.ash)),
+            Text('Nav direction  (${v.distanceToTurn.isEmpty ? 'no nav' : v.distanceToTurn})', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -652,7 +652,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             const SizedBox(height: 6),
             _Toggle(label: 'Nav ETA', value: v.navTotalDistance.isNotEmpty, onChanged: n.setNavEta),
             const SizedBox(height: 10),
-            Text('Theme', style: DashText.caption(18, color: _dark.ash)),
+            Text('Theme', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -694,13 +694,13 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
               final r = ref.watch(ridingSettingsProvider);
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(r.speedLimitEnabled ? 'Speed limit ${r.speedLimit} km/h' : 'No speed limit', style: DashText.caption(18, color: _dark.ash)),
+                child: Text(r.speedLimitEnabled ? 'Speed limit ${r.speedLimit} km/h' : 'No speed limit', style: DashText.caption(DashType.floor, color: _dark.ash)),
               );
             }),
             Divider(color: _dark.slate, height: 32),
             Text('Session', style: DashText.title(18, color: _dark.bone)),
             const SizedBox(height: 8),
-            Text('Time format', style: DashText.caption(18, color: _dark.ash)),
+            Text('Time format', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -711,7 +711,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Units', style: DashText.caption(18, color: _dark.ash)),
+            Text('Units', style: DashText.caption(DashType.floor, color: _dark.ash)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -762,7 +762,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                   Text(
                     'Mode ${fw.mode.name}  ·  autodl ${v.stockAutoDownload ?? 'unseen'}  ·  '
                     'notice ${fw.notice?.kind ?? 'none'}${fw.installing ? '  ·  installing ${fw.installProgress}%' : ''}',
-                    style: DashText.caption(18, color: _dark.ash),
+                    style: DashText.caption(DashType.floor, color: _dark.ash),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -813,7 +813,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                   Text(
                     'Status: ${ota.status.name}${ota.status == OtaStatus.downloading ? '  ${ota.progress}%' : ''}'
                     '  ·  installed build ${platform.installedBuild}',
-                    style: DashText.caption(18, color: _dark.ash),
+                    style: DashText.caption(DashType.floor, color: _dark.ash),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -865,7 +865,7 @@ class _SliderRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(child: Text(label, style: DashText.caption(18, color: _dark.ash), overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(label, style: DashText.caption(DashType.floor, color: _dark.ash), overflow: TextOverflow.ellipsis)),
             Text(display, style: DashText.value(18, color: _dark.bone)),
           ],
         ),
@@ -896,7 +896,7 @@ class _Toggle extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(child: Text(label, style: DashText.caption(18, color: _dark.bone))),
+          Expanded(child: Text(label, style: DashText.caption(DashType.floor, color: _dark.bone))),
           Switch(value: value, onChanged: onChanged),
         ],
       ),
@@ -927,7 +927,7 @@ class _StateChip extends StatelessWidget {
         ),
         child: Center(
           widthFactor: 1,
-          child: Text(label, style: DashText.caption(18, color: active ? _dark.bone : _dark.ash)),
+          child: Text(label, style: DashText.caption(DashType.floor, color: active ? _dark.bone : _dark.ash)),
         ),
       ),
     );

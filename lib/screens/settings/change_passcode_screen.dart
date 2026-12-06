@@ -64,7 +64,7 @@ class ChangePasscodeScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 22,
-                    child: Text(hint, style: DashText.caption(18, color: DashColors.critical)),
+                    child: Text(hint, style: DashText.caption(DashType.floor, color: DashColors.critical)),
                   ),
                 ],
               ),

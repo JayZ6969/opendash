@@ -112,8 +112,8 @@ class _Body extends ConsumerWidget {
         child: texts != null
             ? _LicenseDetail(package: shown!, texts: texts, onClose: ref.read(_licenseTextProvider.notifier).hide)
             : packages.when(
-                loading: () => Center(child: Text('Reading licences…', style: DashText.caption(18))),
-                error: (_, _) => Center(child: Text('Licences could not be read', style: DashText.caption(18))),
+                loading: () => Center(child: Text('Reading licences…', style: DashText.caption(DashType.floor))),
+                error: (_, _) => Center(child: Text('Licences could not be read', style: DashText.caption(DashType.floor))),
                 data: (list) => ListView.builder(
                   key: const PageStorageKey('licenses-list'),
                   itemCount: list.length,
@@ -130,7 +130,7 @@ class _Body extends ConsumerWidget {
                       child: Row(
                         children: [
                           Expanded(child: Text(pkg, style: DashText.value(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                          Text(licenses.length == 1 ? '1 licence' : '${licenses.length} licences', style: DashText.caption(18)),
+                          Text(licenses.length == 1 ? '1 licence' : '${licenses.length} licences', style: DashText.caption(DashType.floor)),
                         ],
                       ),
                     );
@@ -165,7 +165,7 @@ class _LicenseDetail extends StatelessWidget {
               key: const PageStorageKey('licenses-text'),
               itemCount: texts.length,
               separatorBuilder: (_, _) => const SettingsDivider(),
-              itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(18, color: DashColors.bone)),
+              itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(DashType.floor, color: DashColors.bone)),
             ),
           ),
         ],
