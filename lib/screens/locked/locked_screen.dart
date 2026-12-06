@@ -142,7 +142,11 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
                 ),
               ),
-              Flexible(child: SizedBox(height: DashTouch.critical, child: Center(widthFactor: 1, child: _StockWayOut(lockStyle)))),
+              // Never wider than this: the handlebar line beside it keeps its room.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: SizedBox(height: DashTouch.critical, child: Center(widthFactor: 1, child: _StockWayOut(lockStyle))),
+              ),
               Flexible(
                 child: _fade(
                   handlebarFree
