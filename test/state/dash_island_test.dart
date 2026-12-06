@@ -153,7 +153,7 @@ void main() {
     void helper(_Bridge b, {bool connected = true, bool a11y = true, int version = 3}) =>
         b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': version, 'installed': 9});
 
-    test('a version 4 helper never gets the sheet: More opens the panel, no overlay', () {
+    test('a version 4 helper never gets the sheet: its More key opens the panel, no overlay', () {
       island((async, c, b, platform, v) {
         final weather = appCatalog.firstWhere((a) => a.id == 'weather');
         platform.setInstalled(weather.package);
@@ -996,7 +996,7 @@ void main() {
       });
     });
 
-    test('More on the nav row opens the sheet and Close returns to the row', () {
+    test('Apps on the nav row opens the sheet and Close returns to the row', () {
       island((async, c, b, platform, v) {
         platform.setInstalled(weather.package);
         helper5(b);
@@ -1009,6 +1009,85 @@ void main() {
         c.read(overlaySheetProvider.notifier).close('close');
         async.flushMicrotasks();
         expect(b.sets.last['state'], 'controls');
+      });
+    });
+
+    test('the row\'s Apps key, sent as more or as apps, opens the sheet', () {
+      island((async, c, b, platform, v) {
+        platform.setInstalled(weather.package);
+        helper5(b);
+        open(async, c, weather);
+        b.emit('tap', {'id': 'apps'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'helper_apps'});
+      });
+    });
+
+    test('over a ride app the Apps key opens the sheet, never the panel', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        expect(b.sets.last['state'], 'compact');
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(b.sets.last['state'], 'sheet');
+        expect(b.sets.map((s) => s['state']), isNot(contains('panel')));
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'compact');
+      });
+    });
+
+    test('with the panel open the Apps key still opens the sheet', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(b.sets.last['state'], 'sheet');
+      });
+    });
+
+    test('beside OpenDash\'s own island window (an older helper\'s row) the Apps key opens the sheet', () {
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'version': 2, 'installed': 8, 'drawsIsland': false});
+        open(async, c, auto);
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+      });
+    });
+
+    test('refused (a page that hides app overlays), the Apps key opens the panel', () {
+      island((async, c, b, platform, v) {
+        platform.overlayOpens = false;
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(c.read(appLauncherOpenProvider), isFalse);
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('the Apps key opens nothing on the move', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        b.emit('tap', {'id': 'more'});
+        b.emit('tap', {'id': 'apps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, isEmpty);
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(b.sets.last['state'], isNot('panel'));
       });
     });
 

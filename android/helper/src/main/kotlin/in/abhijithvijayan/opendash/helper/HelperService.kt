@@ -666,10 +666,10 @@ class HelperService : AccessibilityService() {
         Button.BACK -> l.button("Back", Glyph.Kind.BACK, primary, 64f, 88f, size, pad) {
             androidBack()
         }
-        Button.MORE -> l.button("More", Glyph.Kind.MORE, primary, 64f, 88f, size, pad) {
+        Button.APPS -> l.button("Apps", Glyph.Kind.APPS, primary, 64f, 88f, size, pad) {
             touched()
-            // OpenDash opens the panel as a tap on the island does.
-            Hub.tap("more")
+            // OpenDash decides: its Apps sheet over the app.
+            Hub.tap(Rules.APPS_TAP)
         }
         Button.ROTATE -> l.button("Rotate", Glyph.Kind.ROTATE, primary, 64f, 88f, size, pad) {
             touched()

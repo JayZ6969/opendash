@@ -32,15 +32,21 @@ class RulesTest {
     }
 
     @Test
-    fun theRideIslandOpensItselfWhileParkedAppsUseMore() {
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), row(alive(carplay).copy(islandShowing = true)).buttons)
+    fun theRideIslandOpensItselfWhileParkedAppsGetApps() {
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(alive(carplay).copy(islandShowing = true)).buttons)
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true)).buttons)
         assertEquals(
-            listOf(Button.DASHBOARD, Button.BACK, Button.MORE),
+            listOf(Button.DASHBOARD, Button.BACK, Button.APPS),
             row(handed(settings).copy(islandGhost = true, islandExpandable = true)).buttons,
         )
         assertEquals(listOf(Button.DASHBOARD, Button.BACK), row(handed()).buttons)
-        assertFalse(Button.MORE in row(alive()).buttons)
+        assertFalse(Button.APPS in row(alive()).buttons)
+        assertFalse(Button.APPS in row(handed(settings).copy(islandGhost = true, islandExpandable = true, moving = true)).buttons)
+    }
+
+    @Test
+    fun theAppsKeyKeepsTheIdOpenDashHeardAsMore() {
+        assertEquals("more", Rules.APPS_TAP)
     }
 
     @Test
@@ -236,7 +242,7 @@ class RulesTest {
         val r = row(handed(settings).copy(islandGhost = true, islandExpandable = true))
         assertTrue(r.island)
         assertFalse(r.underIsland)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.MORE), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), r.buttons)
     }
 
     @Test
