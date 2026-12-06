@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/touch_watch.dart';
 import 'package:opendash/themes/registry.dart';
+import 'package:opendash/screens/locked/keypad.dart';
 
 import '../conformance/support.dart';
 
@@ -21,7 +22,7 @@ class FakeBridge implements TouchWatchBridge {
 
 /// The touch notice (and a toast, in the same place) covers nothing the
 /// rider reads or would tap once touch is back: on the lock screen not the
-/// PIN keys or the clock, on the dashboard (in the status strip) not the
+/// PIN keys, the dots or the clock (in the heading's place), on the dashboard (in the status strip) not the
 /// theme's keys.
 void main() {
   setUpAll(loadDashFonts);
@@ -56,8 +57,12 @@ void main() {
           expect(r.overlaps(tester.getRect(find.byWidget(e.widget))), isFalse, reason: 'key $digit');
         }
       }
-      expect(r.right, lessThan(772));
-      expect(r.top, greaterThan(440), reason: 'under the clock and the charge');
+      // In the heading's place over the keypad, clear of the dots.
+      final keys = tester.getRect(find.byType(Keypad));
+      expect(r.left, greaterThanOrEqualTo(keys.left - 0.5));
+      expect(r.right, lessThanOrEqualTo(keys.right + 0.5));
+      expect(r.bottom, lessThanOrEqualTo(tester.getRect(find.byType(PinDots)).top - 24 + 0.5));
+      expect(find.byKey(const ValueKey('lock-heading')), findsNothing);
       await tester.pump(const Duration(seconds: 25));
     });
 

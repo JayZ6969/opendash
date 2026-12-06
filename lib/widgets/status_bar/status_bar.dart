@@ -203,8 +203,7 @@ class StatusBar extends ConsumerWidget {
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
                 ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip(cellHeight: height))))
-                : AnimatedSwitcher(
-                    duration: DashMotion.fast,
+                : MessageSwap(
                     child: message == null
                         ? _StripClock(key: const ValueKey('strip-clock'), time: time, color: theme.bone)
                         : KeyedSubtree(

@@ -104,7 +104,6 @@ import 'widgets/overlays/bt_pairing_overlay.dart';
 import 'widgets/overlays/call_overlay.dart';
 import 'widgets/overlays/connection_badge.dart';
 import 'widgets/overlays/error_overlay.dart';
-import 'widgets/overlays/idle_lock_warning.dart';
 import 'state/memory_guard.dart';
 import 'widgets/overlays/firmware_overlays.dart';
 import 'state/firmware_state.dart';
@@ -951,8 +950,8 @@ class _Root extends ConsumerWidget {
           //      open (it shows whether or not the Bluetooth screen is up),
           //      optional like the rest, so the error screen covers it.
           //      Never drawn while riding, never mounted over the lock screen.
-          //      Then the idle-lock warning: a strip over whatever screen is
-          //      open, under the error screen; it takes no touches.
+          //      The idle-lock countdown is the strip's or the toolbar's
+          //      message (`shownMessageProvider`).
           //   3. Error screen: opaque, covers every optional modal. Then the
           //      firmware-install notice ("Scooter firmware is installing. Do
           //      not ride."): opaque, over everything below it, the error
@@ -986,7 +985,6 @@ class _Root extends ConsumerWidget {
             const RestartConfirmOverlay(),
           ],
           if (showChrome) const PhonePairingOverlay(),
-          if (showChrome) const IdleLockWarning(),
           const ErrorOverlay(),
           // Opened from the error and start-up screens, so above them; under
           // the firmware-install notice and every safety overlay.

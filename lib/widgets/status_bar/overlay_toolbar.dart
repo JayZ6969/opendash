@@ -80,14 +80,14 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
               child: Stack(
                 children: [
                   Center(
-                    child: AnimatedOpacity(
-                      duration: DashMotion.fast,
-                      opacity: message == null ? 1 : 0,
-                      child: Text(
-                        chrome.cased(title),
-                        key: const ValueKey('toolbar-title'),
-                        style: chrome.text(DashText.value(22, color: theme.bone)),
-                      ),
+                    child: MessageSwap(
+                      child: message == null
+                          ? Text(
+                              chrome.cased(title),
+                              key: const ValueKey('toolbar-title'),
+                              style: chrome.text(DashText.value(22, color: theme.bone)),
+                            )
+                          : const SizedBox.shrink(key: ValueKey('toolbar-title-away')),
                     ),
                   ),
                   Positioned.fill(
@@ -96,10 +96,9 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         const SizedBox(width: OverlayToolbar.messageLeft),
                         Expanded(
                           child: Center(
-                            child: AnimatedSwitcher(
-                              duration: DashMotion.fast,
+                            child: MessageSwap(
                               child: message == null
-                                  ? const SizedBox.shrink()
+                                  ? const SizedBox.shrink(key: ValueKey('no-message'))
                                   : KeyedSubtree(
                                       key: ValueKey(message.id),
                                       child: StripMessage(message: message, size: 22, floor: DashType.floor, height: OverlayToolbar.height),

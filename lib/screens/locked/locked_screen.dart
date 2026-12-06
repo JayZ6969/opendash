@@ -16,6 +16,7 @@ import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/controls/control_panel.dart';
+import '../../widgets/overlays/toast_overlay.dart';
 import 'emergency_sheet.dart';
 import 'keypad.dart';
 import 'lock_kit.dart';
@@ -45,6 +46,11 @@ class LockedScreen extends ConsumerStatefulWidget {
   static const keypadRect = Rect.fromLTWH(960 - Keypad.width / 2, LockStyle.keypadTop, Keypad.width, Keypad.height);
 
   static Rect keypadRectFor(LockStyle style) => style.keypadRect;
+
+  /// Where a message stands in for the heading: over the keypad column,
+  /// ending 24 px above the dots (drawn from y 98).
+  static const messageTop = 16.0;
+  static const messageHeight = 58.0;
 
   const LockedScreen({super.key, this.now});
   final DateTime? now;
@@ -95,6 +101,8 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
     final face = skin.buildLockFace(CoreLockKit(ref.watch(uiThemeProvider), faceRect.size));
     _syncCountdown(pass.lockedOut);
 
+    final message = ref.watch(messageSpotProvider) == MessageSpot.lock ? ref.watch(shownMessageProvider) : null;
+
     final dotColor = switch (pass.lastResult) {
       PasscodeResult.success => DashColors.eco,
       PasscodeResult.failure => DashColors.critical,
@@ -137,7 +145,14 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _StockWayOut(lockStyle),
-                    if (ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected))) _HandlebarFree(lockStyle),
+                    // Fades and rises in when the lock leaves the handlebar
+                    // free, and fades out when it is locked or unlocked.
+                    MessageSwap(
+                      alignment: Alignment.bottomLeft,
+                      child: ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected))
+                          ? _HandlebarFree(lockStyle, key: const ValueKey('handlebar'))
+                          : const SizedBox.shrink(key: ValueKey('no-handlebar')),
+                    ),
                   ],
                 ),
               ),
@@ -166,7 +181,33 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
           ),
         ),
-        Positioned(left: keypadRect.center.dx - 200, width: 400, top: 48, height: 36, child: _LockHeading(lockStyle)),
+        // A message (a toast, the touch notice) takes the heading's place for
+        // its time, as it takes the clock's in the status strip.
+        Positioned(
+          left: keypadRect.center.dx - 200,
+          width: 400,
+          top: 48,
+          height: 36,
+          child: MessageSwap(
+            child: message == null ? _LockHeading(lockStyle, key: const ValueKey('heading')) : const SizedBox.shrink(key: ValueKey('heading-away')),
+          ),
+        ),
+        Positioned(
+          left: keypadRect.left,
+          width: keypadRect.width,
+          top: LockedScreen.messageTop,
+          height: LockedScreen.messageHeight,
+          child: Center(
+            child: MessageSwap(
+              child: message == null
+                  ? const SizedBox.shrink(key: ValueKey('no-message'))
+                  : KeyedSubtree(
+                      key: ValueKey(message.id),
+                      child: StripMessage(message: message, size: 22, floor: DashType.floor, height: LockedScreen.messageHeight, lineShare: 1),
+                    ),
+            ),
+          ),
+        ),
         Positioned(
           left: keypadRect.center.dx - 200,
           width: 400,
@@ -352,7 +393,7 @@ TextStyle _lockButtonText(LockStyle style, Color color) => style.fontFamily == n
 /// here rather than as a toast under the lock screen coming in, with stock's
 /// Lock (CTA_LOCK) as Lock handlebar. Core's, on every theme's lock.
 class _HandlebarFree extends ConsumerWidget {
-  const _HandlebarFree(this.style);
+  const _HandlebarFree(this.style, {super.key});
   final LockStyle style;
 
   static const message = "Locked, but the handlebar isn't. Turn it fully left, then tap Lock handlebar";
@@ -461,7 +502,7 @@ class _NotConnectedNote extends ConsumerWidget {
 /// Apex's only LOCKED): core's heading over the dots, in the theme's face.
 /// While the scooter cannot be reached, that is said here instead.
 class _LockHeading extends ConsumerWidget {
-  const _LockHeading(this.style);
+  const _LockHeading(this.style, {super.key});
   final LockStyle style;
 
   @override

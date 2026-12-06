@@ -26,10 +26,17 @@ class ToastData {
     required this.message,
     required this.type,
     required this.duration,
+    this.detail,
   });
 
   final int id;
   final String message;
+
+  /// A second part ("Touch the screen to stay unlocked"): after the
+  /// message on one line, or on a line of its own when that does not fit.
+  final String? detail;
+
+  String get whole => detail == null ? message : '$message · $detail';
   final ToastType type;
   final Duration duration;
 }
@@ -42,6 +49,17 @@ class ToastNotifier extends Notifier<ToastData?> {
   static const logCap = 80;
   Timer? _timer;
   int _nextId = 0;
+  bool _held = false;
+
+  /// While something outranks every toast (the idle-lock countdown), the
+  /// toast waits: its time starts when [hold] is let go.
+  void hold(bool on) {
+    if (on == _held) return;
+    _held = on;
+    _timer?.cancel();
+    final current = state;
+    if (!on && current != null) _timer = Timer(current.duration, dismiss);
+  }
 
   @override
   ToastData? build() {
@@ -62,7 +80,7 @@ class ToastNotifier extends Notifier<ToastData?> {
     final current = state;
     if (current != null && current.message == message && current.type == type) {
       _timer?.cancel();
-      _timer = Timer(d, dismiss);
+      if (!_held) _timer = Timer(d, dismiss);
       return;
     }
     final text = logAs ?? message;
@@ -70,7 +88,7 @@ class ToastNotifier extends Notifier<ToastData?> {
     _timer?.cancel();
     // Longer updates and recovery messages need more time to read.
     state = ToastData(id: _nextId++, message: message, type: type, duration: d);
-    _timer = Timer(d, dismiss);
+    if (!_held) _timer = Timer(d, dismiss);
   }
 
   void dismiss() {

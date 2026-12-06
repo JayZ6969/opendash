@@ -24,8 +24,9 @@ import '../../theme/tokens.dart';
 /// On the dashboard and the charging screen it takes the clock's place in
 /// the status strip, in Settings and the other menus the toolbar's title:
 /// it never covers what a theme or a page draws, and a theme has nothing
-/// to decide for it. Where neither is up (the lock screen, a full-screen
-/// cover such as the error screen) it is a pill of its own.
+/// to decide for it. On the lock screen it takes the "Enter passcode"
+/// heading's place over the keypad. Where none of these is up (a
+/// full-screen cover such as the error screen) it is a pill of its own.
 enum MessageSpot { strip, toolbar, lock, lane }
 
 final messageSpotProvider = Provider<MessageSpot>((ref) {
@@ -59,11 +60,48 @@ final shownMessageProvider = Provider<ToastData?>((ref) {
   // The guard runs on the head unit only (`main.dart`).
   final notice = useAidlVehicle ? ref.watch(memoryGuardProvider) : null;
   if (notice != null) return ToastData(id: ToastOverlay.memoryId, message: notice.message, type: ToastType.warning, duration: Duration.zero);
-  return ref.watch(toastProvider);
+  // The idle lock's countdown outranks every toast, which waits for it; the
+  // side-stand hint outranks news, not a warning or an error.
+  final left = ref.watch(idleLockInProvider);
+  ref.listen(idleLockInProvider, (_, l) => ref.read(toastProvider.notifier).hold(l != null), fireImmediately: true);
+  if (left != null) {
+    return ToastData(
+      id: ToastOverlay.idleLockId,
+      message: left > 0 ? 'Locking in $left s' : 'Locking',
+      detail: 'Touch the screen to stay unlocked',
+      type: ToastType.warning,
+      duration: Duration.zero,
+    );
+  }
+  final toast = ref.watch(toastProvider);
+  if (toast != null && (toast.type == ToastType.warning || toast.type == ToastType.error)) return toast;
+  if (ref.watch(standUpHintProvider)) {
+    return const ToastData(
+      id: ToastOverlay.standUpId,
+      message: 'Not locked',
+      detail: 'Put the side stand down and it locks by itself',
+      type: ToastType.info,
+      duration: Duration.zero,
+    );
+  }
+  return toast;
 });
 
-/// The message as a pill, where no strip or toolbar is up to carry it
-/// ([MessageSpot.lock], [MessageSpot.lane]). Never blocks touch.
+/// The idle lock's countdown in seconds (`VehicleNotifier.idleLockIn`).
+final idleLockInProvider = Provider<int?>((ref) => _follow(ref, ref.watch(vehicleProvider.notifier).idleLockIn));
+
+/// "Not locked": the stand is up where a lock would have come (`standUpHint`).
+final standUpHintProvider = Provider<bool>((ref) => _follow(ref, ref.watch(vehicleProvider.notifier).standUpHint));
+
+T _follow<T>(Ref ref, ValueNotifier<T> n) {
+  void changed() => ref.invalidateSelf();
+  n.addListener(changed);
+  ref.onDispose(() => n.removeListener(changed));
+  return n.value;
+}
+
+/// The message as a pill, where no strip, toolbar or lock heading is up to
+/// carry it ([MessageSpot.lane]). Never blocks touch.
 class ToastOverlay extends ConsumerWidget {
   const ToastOverlay({super.key});
 
@@ -73,14 +111,10 @@ class ToastOverlay extends ConsumerWidget {
   /// Below the menu toolbar or the strip (and a banner under it).
   static const underToolbar = 12.0;
 
-  /// The lock screen's left half (0-768) and the top there: under the
-  /// charge, above Emergency, clear of the keypad from x 772.
-  static const lockCenterX = 384.0;
-  static const lockTop = 536.0;
-  static const lockTopOverHandlebar = 532.0;
-
   static const touchLostId = -1;
   static const memoryId = -2;
+  static const idleLockId = -3;
+  static const standUpId = -4;
 
   static String touchLostMessage(TouchLoss loss) => switch (loss) {
         TouchLoss.screenGone => 'The touchscreen stopped working',
@@ -91,6 +125,8 @@ class ToastOverlay extends ConsumerWidget {
   static Key keyFor(ToastData m) => ValueKey(switch (m.id) {
         touchLostId => 'touch-lost',
         memoryId => 'memory-restart',
+        idleLockId => 'idle-lock-warning',
+        standUpId => 'stand-up-hint',
         _ => 'toast',
       });
 
@@ -104,20 +140,12 @@ class ToastOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spot = ref.watch(messageSpotProvider);
-    final pill = spot == MessageSpot.lock || spot == MessageSpot.lane;
-    final toast = pill ? ref.watch(shownMessageProvider) : null;
-    final lock = spot == MessageSpot.lock;
+    final toast = spot == MessageSpot.lane ? ref.watch(shownMessageProvider) : null;
     final under = ref.watch(activeSkinProvider.select((t) => t.host.telltales)) == TelltaleAnchor.inStatus &&
         const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(ref.watch(screenStateProvider));
-    // Over the handlebar line beside Emergency, when it is up.
-    final handlebar = lock && ref.watch(vehicleProvider.select((v) => v.handlebarFree));
-    final top = lock
-        ? (handlebar ? lockTopOverHandlebar : lockTop)
-        : under
-            ? StatusBar.height + ref.watch(alertBannerShiftProvider) + underToolbar
-            : ToastOverlay.top;
+    final top = under ? StatusBar.height + ref.watch(alertBannerShiftProvider) + underToolbar : ToastOverlay.top;
     return Positioned(
-      left: (lock ? lockCenterX : 640) - 640,
+      left: 0,
       width: 1280,
       top: 0,
       bottom: 0,
@@ -149,13 +177,59 @@ class ToastOverlay extends ConsumerWidget {
   }
 }
 
+/// How a message and what it stands in for (the strip's clock, a menu's
+/// title, the lock heading) trade places, the same everywhere: the one
+/// going lifts [lift] px and fades (DashMotion.fast, easeIn), the one
+/// coming rises [lift] px into place and fades in (DashMotion.normal,
+/// easeOutCubic). No bounce, no overshoot; a message replacing a message
+/// crossfades the same way. With the platform's animations off it is
+/// instant. [child] needs a key that changes with what it shows.
+class MessageSwap extends StatelessWidget {
+  const MessageSwap({super.key, required this.child, this.alignment = Alignment.center});
+
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  static const lift = 7.0;
+
+  static Widget _transition(Widget child, Animation<double> anim) => AnimatedBuilder(
+        animation: anim,
+        child: child,
+        builder: (context, child) {
+          // Coming in rises from below; going out lifts above.
+          final going = anim.status == AnimationStatus.reverse || anim.status == AnimationStatus.dismissed;
+          final dy = (1 - anim.value) * (going ? -lift : lift);
+          return Opacity(opacity: anim.value, child: Transform.translate(offset: Offset(0, dy), child: child));
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return AnimatedSize(
+      duration: still ? Duration.zero : DashMotion.normal,
+      curve: Curves.easeOutCubic,
+      alignment: alignment,
+      child: AnimatedSwitcher(
+        duration: still ? Duration.zero : DashMotion.normal,
+        reverseDuration: still ? Duration.zero : DashMotion.fast,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: _transition,
+        layoutBuilder: (current, previous) => Stack(alignment: alignment, children: [...previous, ?current]),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// A message in a strip's middle (the status strip's clock, the menu
 /// toolbar's title), in the room the strip gives it: at [size] on one line,
 /// smaller down to [floor] when that does not fit, then on two lines at
 /// [floor], and cut with an ellipsis only past that. An icon and the
 /// palette's colour say a warning or an error.
 class StripMessage extends ConsumerWidget {
-  const StripMessage({super.key, required this.message, required this.size, required this.floor, required this.height});
+  const StripMessage({super.key, required this.message, required this.size, required this.floor, required this.height, this.lineShare = 0.7});
 
   final ToastData message;
   final double size;
@@ -166,8 +240,9 @@ class StripMessage extends ConsumerWidget {
   static const padding = 24.0;
 
   /// One line takes at most this share of the room; a longer message goes
-  /// on two lines rather than run from group to group.
-  static const lineShare = 0.7;
+  /// on two lines rather than run from group to group. The lock heading,
+  /// with no groups beside it, takes all of its column.
+  final double lineShare;
   static const iconGap = 8.0;
 
   /// Two lines keep clear of the pull handle at the strip's top edge.
@@ -192,8 +267,21 @@ class StripMessage extends ConsumerWidget {
       // Measured as the Text below lays out: the inherited style and scale.
       final inherited = DefaultTextStyle.of(context).style;
       final scaler = MediaQuery.textScalerOf(context);
-      TextPainter painter(double at, {int? lines}) => TextPainter(
-            text: TextSpan(text: message.message, style: inherited.merge(textStyle(at, theme.bone, chrome))),
+      final detail = message.detail;
+      // The lead of a two-part message in the mark's colour; the detail
+      // after it, or on its own line.
+      TextSpan span(double at, {bool split = false}) {
+        final base = inherited.merge(textStyle(at, theme.bone, chrome));
+        return TextSpan(
+          style: base,
+          children: [
+            TextSpan(text: message.message, style: detail == null || mark == null ? base : base.copyWith(color: mark)),
+            if (detail != null) TextSpan(text: split ? '\n$detail' : ' · $detail', style: base),
+          ],
+        );
+      }
+      TextPainter painter(double at, {int? lines, bool split = false}) => TextPainter(
+            text: span(at, split: split),
             textDirection: TextDirection.ltr,
             textScaler: scaler,
             maxLines: lines,
@@ -210,7 +298,9 @@ class StripMessage extends ConsumerWidget {
       // Two lines take the width of the longer one, not all the room.
       // The two lines kept about even: the narrowest width that still
       // holds it in two, not a full line and one word.
-      if (twoLines) {
+      if (twoLines && detail != null) {
+        wide = (painter(floor, lines: 2, split: true)..layout(maxWidth: room < 0 ? 0 : room)).width;
+      } else if (twoLines) {
         final whole = (painter(floor)..layout()).width;
         var w = whole / 2 * 1.05;
         while (w < room) {
@@ -220,8 +310,8 @@ class StripMessage extends ConsumerWidget {
         }
         wide = (painter(floor, lines: 2)..layout(maxWidth: w < room ? w : (room < 0 ? 0 : room))).width;
       }
-      final text = Text(
-        message.message,
+      final text = Text.rich(
+        span(shown, split: twoLines && detail != null),
         key: const ValueKey('toast-text'),
         maxLines: twoLines ? 2 : 1,
         overflow: TextOverflow.ellipsis,
@@ -290,7 +380,7 @@ class ToastPill extends ConsumerWidget {
                       alignment: Alignment.centerLeft,
                       widthFactor: 1,
                       child: Text(
-                        toast.message,
+                        toast.whole,
                         key: const ValueKey('toast-text'),
                         // Read on the move: the riding floor, everywhere.
                         style: chrome.text(DashText.caption(DashType.ridingValue, color: DashColors.bone), bold: false),
