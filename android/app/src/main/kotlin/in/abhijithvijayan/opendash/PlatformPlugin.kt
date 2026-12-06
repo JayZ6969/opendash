@@ -343,6 +343,7 @@ class PlatformPlugin private constructor(
                 result,
             )
             "externalFilesDir" -> result.success(externalFilesDir())
+            "apkSpace" -> result.success(File(activity.cacheDir, "apks").apply { mkdirs() }.usableSpace)
             "deviceInfo" -> result.success(deviceInfo())
             "setChimeStream" -> result.success(setChimeStream((call.arguments as? Number)?.toInt()))
             "analyticsReady" -> {
@@ -690,6 +691,7 @@ class PlatformPlugin private constructor(
 
     private fun downloadFile(url: String, filename: String, version: String, asset: String, result: MethodChannel.Result) {
         Thread {
+            var failure: String? = null
             val path = try {
                 val apkUrl = resolveApkUrl(url, version, asset)
                 val dir = File(activity.cacheDir, "apks")
@@ -700,7 +702,7 @@ class PlatformPlugin private constructor(
                 downloads[filename] = download
                 try {
                     download.execute().use { response ->
-                        if (response.code != HttpURLConnection.HTTP_OK) throw IllegalStateException("HTTP ${response.code}")
+                        if (response.code != HttpURLConnection.HTTP_OK) throw HttpStatusException(response.code, api = false, response.request.url.host)
                         response.body!!.byteStream().use { input -> outFile.outputStream().use { input.copyTo(it) } }
                     }
                 } catch (e: Exception) {
@@ -717,10 +719,11 @@ class PlatformPlugin private constructor(
                 Analytics.log("platform", "apk_download", mapOf("ok" to true, "bytes" to outFile.length()))
                 outFile.absolutePath
             } catch (e: Exception) {
-                Analytics.log("platform", "apk_download", mapOf("ok" to false, "error" to LogText.error(e)))
+                failure = FetchFailure.reason(e, online())
+                Analytics.log("platform", "apk_download", mapOf("ok" to false, "reason" to failure, "error" to LogText.error(e)))
                 null
             }
-            activity.runOnUiThread { result.success(path) }
+            activity.runOnUiThread { if (path == null) result.error(failure ?: "other", null, null) else result.success(path) }
         }.start()
     }
 
@@ -763,17 +766,17 @@ class PlatformPlugin private constructor(
         val api = releasesApi(url) ?: return url
         if (version.isNotEmpty()) {
             found[Triple(url, version, asset)]?.let { return it }
-            val release = taggedRelease(api, version) ?: throw IllegalStateException("no release $version")
-            return apkAsset(release, asset) ?: throw IllegalStateException("no APK in release $version")
+            val release = taggedRelease(api, version) ?: throw NoDownloadException("no release $version")
+            return apkAsset(release, asset) ?: throw NoDownloadException("no APK in release $version")
         }
         githubJson("$api/latest")?.let { latest -> apkAsset(JSONObject(latest), asset)?.let { return it } }
-        val all = JSONArray(githubJson(page(api, 10)) ?: throw IllegalStateException("no releases"))
+        val all = JSONArray(githubJson(page(api, 10)) ?: throw NoDownloadException("no releases"))
         for (i in 0 until all.length()) {
             val r = all.getJSONObject(i)
             if (r.optBoolean("draft")) continue
             apkAsset(r, asset)?.let { return it }
         }
-        throw IllegalStateException("no APK in any recent release")
+        throw NoDownloadException("no APK in any recent release")
     }
 
     /// Upstream tag styles differ: `v0.2.22` (DiPlay), `v.4.0.0-beta2`
@@ -809,6 +812,15 @@ class PlatformPlugin private constructor(
     /// GitHub pages with `per_page`, Forgejo with `limit`; each ignores the other's.
     private fun page(api: String, n: Int) = "$api?per_page=$n&limit=$n"
 
+    /// Whether Android's network in use has been validated as reaching the
+    /// internet, for [FetchFailure]. With no ConnectivityManager it is not
+    /// said to be offline.
+    private fun online(): Boolean {
+        val cm = activity.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
     /// The body for HTTP 200, null for 404, an error otherwise.
     private fun githubJson(url: String): String? {
         val call = Net.quick.newCall(request(url).header("Accept", "application/vnd.github+json").build())
@@ -816,7 +828,7 @@ class PlatformPlugin private constructor(
             return when (response.code) {
                 HttpURLConnection.HTTP_OK -> response.body!!.string()
                 HttpURLConnection.HTTP_NOT_FOUND -> null
-                else -> throw IllegalStateException("${response.request.url.host} HTTP ${response.code}")
+                else -> throw HttpStatusException(response.code, api = true, response.request.url.host)
             }
         }
     }
@@ -976,6 +988,7 @@ class PlatformPlugin private constructor(
     /// downloads anything.
     private fun appReleases(url: String, asset: String, count: Int, result: MethodChannel.Result) {
         Thread {
+            var failure: String? = null
             val listed: List<Map<String, Any?>>? = try {
                 val api = releasesApi(url)
                 if (api == null) {
@@ -995,10 +1008,11 @@ class PlatformPlugin private constructor(
                     }
                 }
             } catch (e: Exception) {
-                Analytics.log("platform", "latest_release", mapOf("ok" to false, "error" to LogText.error(e)))
+                failure = FetchFailure.reason(e, online())
+                Analytics.log("platform", "latest_release", mapOf("ok" to false, "reason" to failure, "error" to LogText.error(e)))
                 null
             }
-            activity.runOnUiThread { result.success(listed) }
+            activity.runOnUiThread { if (listed == null) result.error(failure ?: "other", null, null) else result.success(listed) }
         }.start()
     }
 

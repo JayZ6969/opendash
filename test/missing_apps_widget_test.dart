@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
@@ -79,6 +80,37 @@ void main() {
       expect(toast(c), isNull);
       expect(c.read(appLauncherOpenProvider), isTrue);
       expect(k('app-focus-maps'), findsOneWidget);
+    });
+
+    testWidgets('Maps failed to download: RETRY MAPS, and its tile says why with Retry until one works', (tester) async {
+      final platform = MockPlatformService()..releasesFailure = 'rate_limited';
+      final c = await boot(tester, const ApexTheme(), platform);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+      c.read(appManagerProvider.notifier).install(maps);
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      final label = find.descendant(of: k('shortcut-key'), matching: find.text('RETRY MAPS'));
+      expect(label, findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse);
+
+      await tester.tap(k('shortcut-key'));
+      await settle(tester);
+      expect(k('app-focus-maps'), findsOneWidget);
+      expect(find.descendant(of: k('app-maps'), matching: find.text('GitHub is busy right now. Try again in an hour.')), findsOneWidget);
+      expect(k('app-retry-maps'), findsOneWidget);
+
+      platform.releasesFailure = null;
+      final before = platform.downloads;
+      await tester.tap(k('app-retry-maps'));
+      await settle(tester);
+      expect(k('app-failed-maps'), findsNothing, reason: 'cleared as the new attempt starts');
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(platform.downloads, before + 1);
+      expect(c.read(appFailuresProvider), isEmpty);
+      expect(k('app-retry-maps'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('Maps not installed, on the move: Apps stays shut, no failed launch', (tester) async {

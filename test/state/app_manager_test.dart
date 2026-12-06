@@ -872,9 +872,10 @@ void main() {
           expect(mockPlatform.installs, 0);
           expect(c.read(appManagerProvider)[autoApp.id], AppStatus.notInstalled);
           expect(c.read(toastProvider)!.type, ToastType.error);
-          expect(c.read(toastProvider)!.message, contains("isn't signed by its developer's key"));
+          expect(c.read(toastProvider)!.message, "Android Auto: The file didn't check out, so it wasn't installed.");
           expect(verify()['signer'], isFalse);
-          expect(refused()['reason'], 'signer');
+          expect(refused()['reason'], 'verify');
+          expect(refused()['step'], 'signer');
 
           // The bad file is not kept: the next tap downloads again.
           mockPlatform.signerOverride = null;
@@ -894,7 +895,7 @@ void main() {
           c.read(appManagerProvider.notifier).install(autoApp);
           async.elapse(const Duration(seconds: 2));
           expect(mockPlatform.installs, 0);
-          expect(refused()['reason'], 'package');
+          expect(refused()['step'], 'package');
         });
       });
 
@@ -907,7 +908,7 @@ void main() {
           async.elapse(const Duration(seconds: 2));
           expect(mockPlatform.installs, 0);
           expect(c.read(appManagerProvider)[autoApp.id], AppStatus.notInstalled);
-          expect(refused()['reason'], 'unreadable');
+          expect(refused()['step'], 'unreadable');
         });
       });
 
@@ -920,7 +921,7 @@ void main() {
           async.elapse(const Duration(seconds: 2));
           expect(mockPlatform.downloads, 0);
           expect(c.read(appManagerProvider)[autoApp.id], AppStatus.notInstalled);
-          expect(refused()['reason'], 'release');
+          expect(refused()['step'], 'release');
           final net = AnalyticsLogger.instance.recent('net', 'check').single['data'] as Map;
           expect(net['auto'], isTrue, reason: 'the log did not say which DNS servers had been asked');
           expect((net['networks'] as List).single['dns'], isNotEmpty);
@@ -944,7 +945,8 @@ void main() {
           expect(c2.read(appManagerProvider)[autoApp.id], AppStatus.downloading, reason: 'still asking');
           async.elapse(const Duration(seconds: 2));
           expect(c2.read(appManagerProvider)[autoApp.id], AppStatus.notInstalled);
-          expect(c2.read(toastProvider)!.message, contains("Couldn't find"));
+          expect(c2.read(toastProvider)!.message, contains('Android Auto: '));
+          expect((AnalyticsLogger.instance.recent('apps', 'install_refused').last['data']! as Map)['reason'], 'timeout');
           expect(platform.downloads, 0);
           setUp_();
         });
@@ -1113,7 +1115,7 @@ void main() {
         c2.read(appManagerProvider.notifier).install(autoApp);
         async.elapse(const Duration(seconds: 2));
         expect(c2.read(appManagerProvider)[autoApp.id], AppStatus.notInstalled);
-        expect(c2.read(toastProvider)!.message, 'Android Auto: download failed');
+        expect(c2.read(toastProvider)!.message, 'Android Auto: Download failed. Try again.');
         expect(c2.read(toastProvider)!.type, ToastType.error);
         c2.dispose();
       });

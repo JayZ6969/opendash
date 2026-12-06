@@ -31,6 +31,8 @@ class AppCard extends ConsumerStatefulWidget {
     this.onRollback,
     this.focused = false,
     this.isNew = false,
+    this.failure,
+    this.onRetry,
   });
 
   static const defaultWidth = 360.0;
@@ -68,6 +70,12 @@ class AppCard extends ConsumerStatefulWidget {
   final bool noFixYet;
   final void Function(String version)? onRollback;
 
+  /// Why the last download of the app failed this session, for the rider.
+  final String? failure;
+
+  /// Downloads it again, without asking first: the rider already said yes.
+  final VoidCallback? onRetry;
+
   @override
   ConsumerState<AppCard> createState() => _AppCardState();
 }
@@ -89,6 +97,7 @@ class _AppCardState extends ConsumerState<AppCard> {
     // with a newer fixed release is updated as usual, under the warning.
     final held = !revoked && widget.heldVersion != null && status.present;
     final goBack = held && status == AppStatus.installed ? widget.rollbackVersion : null;
+    final failure = status == AppStatus.notInstalled && !app.comingSoon ? widget.failure : null;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -107,6 +116,8 @@ class _AppCardState extends ConsumerState<AppCard> {
                 widget.onRevoked?.call();
               } else if (status.present) {
                 widget.onLaunch?.call();
+              } else if (failure != null) {
+                widget.onRetry?.call();
               } else {
                 widget.onInstall?.call();
               }
@@ -176,12 +187,12 @@ class _AppCardState extends ConsumerState<AppCard> {
               Text(
                 app.description,
                 key: ValueKey('app-description-${app.id}'),
-                maxLines: held ? 2 : 3,
+                maxLines: held || failure != null ? 2 : 3,
                 overflow: TextOverflow.ellipsis,
                 style: DashText.caption(DashType.floor, color: theme.ash),
               ),
               const Spacer(),
-              if (!revoked && !held && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
+              if (!revoked && !held && failure == null && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -203,6 +214,14 @@ class _AppCardState extends ConsumerState<AppCard> {
                   style: DashText.caption(DashType.floor, color: DashColors.warning),
                 )
               else ...[
+              if (failure != null)
+                Text(
+                  failure,
+                  key: ValueKey('app-failed-${app.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(DashType.floor, color: DashColors.warning),
+                ),
               if (held)
                 Text(
                   'This version has problems',
@@ -248,6 +267,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                     Expanded(
                       child: _StatusLine(
                         status: status,
+                        failed: failure != null,
                         comingSoon: app.comingSoon,
                         unverified: app.downloadable && !app.pinned && !status.present,
                         newerVersion: widget.newerVersion,
@@ -263,8 +283,10 @@ class _AppCardState extends ConsumerState<AppCard> {
                                   height: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: theme.ash),
                                 )
-                              : _ActionButton(
-                                  status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
+                              : failure != null
+                                  ? _PillButton(key: ValueKey('app-retry-${app.id}'), label: 'Retry', onTap: widget.onRetry)
+                                  : _ActionButton(
+                                      status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
                   ],
                 ),
               ),
@@ -307,8 +329,12 @@ class _Tag extends StatelessWidget {
 }
 
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.status, required this.comingSoon, required this.unverified, this.newerVersion, this.shield});
+  const _StatusLine(
+      {required this.status, required this.comingSoon, required this.unverified, this.failed = false, this.newerVersion, this.shield});
   final AppStatus status;
+
+  /// The last download failed; the reason is on the line above.
+  final bool failed;
   final bool comingSoon;
   final String? newerVersion;
 
@@ -322,6 +348,7 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     if (comingSoon) return Text('Coming soon', style: DashText.caption(DashType.floor, color: DashColors.ash));
     if (unverified) return Text('Unverified', style: DashText.caption(DashType.floor, color: DashColors.warning));
+    if (failed) return Text('Download failed', style: DashText.caption(DashType.floor, color: DashColors.warning));
     if (shield case final running?) {
       return Text(running ? 'Blocking updates' : 'Not blocking',
           key: const ValueKey('shield-tile-status'), style: DashText.caption(DashType.floor, color: running ? DashColors.eco : DashColors.warning));

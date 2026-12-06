@@ -378,8 +378,21 @@ class MockPlatformService implements PlatformService {
     downloadedAssets.add(asset);
     await Future<void>.delayed(const Duration(milliseconds: 800));
     if (cancelledDownloads.remove(filename)) return null;
+    if (downloadFailure case final reason?) throw FetchFailure(reason);
     return '/mock/cache/apks/$filename';
   }
+
+  /// Why the next downloads fail, as Android would say; null, they work.
+  String? downloadFailure;
+
+  /// Why release lookups fail, as Android would say; null, they work.
+  String? releasesFailure;
+
+  /// Bytes free for downloads.
+  int? freeBytes = 8000000000;
+
+  @override
+  Future<int?> apkSpace() async => freeBytes;
 
   final cancelledDownloads = <String>{};
 
@@ -419,6 +432,7 @@ class MockPlatformService implements PlatformService {
     onReleases?.call();
     releasesAsked.add(url);
     if (releasesUnreachable) return null;
+    if (releasesFailure case final reason?) throw FetchFailure(reason);
     final list = releaseLists[url];
     if (list != null) return list.take(count).toList();
     final set = latest[url];

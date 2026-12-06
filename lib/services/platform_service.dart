@@ -6,6 +6,17 @@ import '../models/app_catalog.dart';
 import '../models/ota_shield.dart';
 import 'analytics_logger.dart';
 
+/// Why [PlatformService.appReleases] or [PlatformService.downloadFile]
+/// failed, where Android could say: `offline`, `rate_limited`, `not_found`,
+/// `timeout`, `no_space`, `http_<code>` or `other` (`downloadFailureText`).
+class FetchFailure implements Exception {
+  const FetchFailure(this.reason);
+  final String reason;
+
+  @override
+  String toString() => 'FetchFailure($reason)';
+}
+
 /// A package's name, version and the SHA-256 of its signing certificate
 /// (null when Android would not say).
 class ApkInfo {
@@ -251,7 +262,7 @@ abstract class PlatformService {
   /// Downloads an APK to the app's cache. For a GitHub releases page,
   /// [version] picks the release; without one it is the newest.
   /// [asset] is a pattern for the one APK to take where a release carries
-  /// several.
+  /// several. Throws [FetchFailure] where Android says why it failed.
   Future<String?> downloadFile(
     String url,
     String filename, {
@@ -261,13 +272,17 @@ abstract class PlatformService {
 
   /// The newest [count] releases of a project, newest first, with the APK
   /// in each that [downloadFile] would fetch for [asset]; null when GitHub
-  /// cannot be reached. Which one is offered is the catalog's to say
-  /// (`CatalogApp.offered`). Downloads nothing.
+  /// cannot be reached, or [FetchFailure] thrown where Android says why.
+  /// Which one is offered is the catalog's to say (`CatalogApp.offered`).
+  /// Downloads nothing.
   Future<List<Release>?> appReleases(
     String url, {
     String asset = '',
     int count = 15,
   });
+
+  /// Bytes free where [downloadFile] writes; null where it cannot be read.
+  Future<int?> apkSpace();
 
   /// What a downloaded APK, or an installed app, is: the facts an update is
   /// checked on. Null when the file is not an APK or the app is not there.

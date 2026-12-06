@@ -160,6 +160,42 @@ final appManagerProvider =
       AppManagerNotifier.new,
     );
 
+/// What the rider reads when an app's download failed for [reason]: a
+/// [FetchFailure] reason, or `verify` for a file that was refused.
+/// [mobileData]: GitHub has connected and then never answered on the
+/// scooter's mobile data, where Wi-Fi works.
+String downloadFailureText(String reason, {required bool mobileData}) => switch (reason) {
+      'offline' => 'No internet. Connect to Wi-Fi and try again.',
+      'rate_limited' => 'GitHub is busy right now. Try again in an hour.',
+      'timeout' => mobileData ? "GitHub didn't answer on mobile data. Try on Wi-Fi." : 'The download timed out. Try again.',
+      'not_found' => 'This app has no download for your scooter right now.',
+      'no_space' => 'Not enough space on the scooter for this app.',
+      'verify' => "The file didn't check out, so it wasn't installed.",
+      _ => 'Download failed. Try again.',
+    };
+
+/// The rider's text for each app whose last download failed this session
+/// (`downloadFailureText`). In memory only: a new attempt, a success or
+/// the next start clears it.
+final appFailuresProvider = NotifierProvider<AppFailures, Map<String, String>>(AppFailures.new);
+
+class AppFailures extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => const {};
+
+  void set(String id, String text) => state = {...state, id: text};
+
+  void clear(String id) {
+    if (state.containsKey(id)) state = {...state}..remove(id);
+  }
+}
+
+/// Free space a download needs besides the APK and the installer's copy.
+const downloadSpaceMargin = 32 * 1000 * 1000;
+
+/// What must be free for an APK whose size GitHub did not give.
+const downloadSpaceUnknownSize = 100 * 1000 * 1000;
+
 /// An app the island may offer and open over another app: one installed
 /// from Apps without the passcode, whose prompt would be on OpenDash's
 /// screen behind the app. Not Android's own screens or the stock dashboard.
@@ -358,7 +394,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   Future<bool> _lookBack(CatalogApp app) async {
     final from = _held[app.id];
     if (from == null || !app.pinned) return true;
-    final ({Release? release, bool answered}) found;
+    final ({Release? release, bool answered, String? failure}) found;
     try {
       found = await _release(app, app.assetFor(await _abis()));
     } catch (_) {
@@ -553,8 +589,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// question to GitHub (60 an hour).
   Future<Release?> _newest(CatalogApp app, String asset) async => (await _release(app, asset)).release;
 
-  /// [_newest], and whether GitHub answered at all.
-  Future<({Release? release, bool answered})> _release(CatalogApp app, String asset) async {
+  /// [_newest], whether GitHub answered at all, and why there is no release
+  /// (a [FetchFailure] reason) when there is none.
+  Future<({Release? release, bool answered, String? failure})> _release(CatalogApp app, String asset) async {
     final now = AnalyticsLogger.instance.monoMicros;
     final seen = _looked[app.id];
     if (seen != null &&
@@ -562,18 +599,27 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         now - seen.at < lookupKeptFor.inMicroseconds &&
         // Not one a catalogue since has held.
         app.offered([seen.release]) == seen.release) {
-      return (release: seen.release, answered: true);
+      return (release: seen.release, answered: true, failure: null);
     }
-    final listed = await ref
-        .read(platformServiceProvider)
-        .appReleases(app.releaseUrl, asset: asset, count: app.releasesToSearch)
-        .timeout(releaseAnswerWithin, onTimeout: () => null);
-    if (listed == null) return (release: null, answered: false);
+    List<Release>? listed;
+    var failure = 'other';
+    try {
+      listed = await ref
+          .read(platformServiceProvider)
+          .appReleases(app.releaseUrl, asset: asset, count: app.releasesToSearch)
+          .timeout(releaseAnswerWithin, onTimeout: () {
+        failure = 'timeout';
+        return null;
+      });
+    } on FetchFailure catch (e) {
+      failure = e.reason;
+    }
+    if (listed == null) return (release: null, answered: false, failure: failure);
     final r = app.offered(listed);
     final passed = r == null ? listed.length : listed.indexOf(r);
     if (passed > 0) logEvent('apps', 'release_pick', {'id': app.id, 'picked': r?.version, 'passed_over': passed});
     if (r != null) _looked[app.id] = (release: r, asset: asset, at: now);
-    return (release: r, answered: true);
+    return (release: r, answered: true, failure: r == null ? 'not_found' : null);
   }
 
   final _looked = <String, ({Release release, String asset, int at})>{};
@@ -738,22 +784,37 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final job = _jobs[app.id] = Object();
     bool cancelled() => _jobs[app.id] != job;
     state = {...state, app.id: AppStatus.queued};
+    var reason = 'other';
     final path = await _inTurn(() async {
       if (cancelled()) return null;
       state = {...state, app.id: AppStatus.downloading};
-      return tracedPlatformCall(
-        'downloadFile',
-        () => platform.downloadFile(
-          app.releaseUrl,
-          '${app.id}-update.apk',
-          version: version,
-          asset: asset,
-        ),
-        args: app.releaseUrl,
-      );
+      final seen = _looked[app.id]?.release;
+      if (await _noSpaceFor(seen?.version == version ? seen : null)) {
+        reason = 'no_space';
+        return null;
+      }
+      if (cancelled()) return null;
+      try {
+        return await tracedPlatformCall(
+          'downloadFile',
+          () => platform.downloadFile(
+            app.releaseUrl,
+            '${app.id}-update.apk',
+            version: version,
+            asset: asset,
+          ),
+          args: app.releaseUrl,
+        );
+      } on FetchFailure catch (e) {
+        reason = e.reason;
+        return null;
+      }
     });
     if (cancelled()) return;
-    if (path == null) return refuse('download', '${app.name}: download failed');
+    if (path == null) {
+      final text = downloadFailureText(reason, mobileData: !ref.read(vehicleProvider).wifiConnected);
+      return refuse(reason == 'no_space' ? 'no_space' : 'download', '${app.name}: $text');
+    }
     _jobs.remove(app.id);
     // A file that will not be installed goes at once.
     Future<void> drop(String reason, String message) async {
@@ -877,6 +938,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       return;
     }
 
+    ref.read(appFailuresProvider.notifier).clear(app.id);
     final had = _downloaded[app.id];
     if (had != null) {
       await _installFrom(app, had);
@@ -944,49 +1006,59 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (cancelled()) return null;
     {
       state = {...state, app.id: AppStatus.downloading};
-      String? failed(String reason, String message) {
+      // [reason] is what the rider is told (`downloadFailureText`), [step]
+      // where it stopped.
+      String? failed(String reason, String step) {
         _jobs.remove(app.id);
         final v = ref.read(vehicleProvider);
         logEvent('apps', 'install_refused', {
           'id': app.id,
           'reason': reason,
+          'step': step,
           'wifi': v.wifiConnected,
           'signal': v.signalBars,
         });
-        if (reason == 'release') unawaited(_logNetwork());
+        if (step == 'release') unawaited(_logNetwork());
         state = {...state, app.id: AppStatus.notInstalled};
-        toast.show(message, type: ToastType.error);
+        final text = downloadFailureText(reason, mobileData: !v.wifiConnected);
+        ref.read(appFailuresProvider.notifier).set(app.id, text);
+        toast.show('${app.name}: $text', type: ToastType.error);
         return null;
       }
 
       final asset = app.assetFor(await _abis());
-      final latest = await tracedPlatformCall(
+      final found = await tracedPlatformCall(
         'appReleases',
-        () => _newest(app, asset),
+        () => _release(app, asset),
         args: app.releaseUrl,
-        ok: (r) => r != null,
+        ok: (r) => r.release != null,
       );
       if (cancelled()) return null;
-      if (latest == null) {
-        return failed(
-          'release',
-          "Couldn't find ${app.name} to download. Check the connection",
+      final latest = found.release;
+      if (latest == null) return failed(found.failure ?? 'other', 'release');
+      if (await _noSpaceFor(latest)) {
+        if (cancelled()) return null;
+        return failed('no_space', 'space');
+      }
+      if (cancelled()) return null;
+      String? path;
+      var reason = 'other';
+      try {
+        path = await tracedPlatformCall(
+          'downloadFile',
+          () => platform.downloadFile(
+            app.releaseUrl,
+            '${app.id}.apk',
+            version: latest.version,
+            asset: asset,
+          ),
+          args: app.releaseUrl,
         );
+      } on FetchFailure catch (e) {
+        reason = e.reason;
       }
-      final path = await tracedPlatformCall(
-        'downloadFile',
-        () => platform.downloadFile(
-          app.releaseUrl,
-          '${app.id}.apk',
-          version: latest.version,
-          asset: asset,
-        ),
-        args: app.releaseUrl,
-      );
       if (cancelled()) return null;
-      if (path == null) {
-        return failed('download', '${app.name}: download failed');
-      }
+      if (path == null) return failed(reason, 'download');
       final refusal = await _refusal(
         app,
         path,
@@ -996,10 +1068,23 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (cancelled()) return null;
       if (refusal != null) {
         await platform.deleteFile(path);
-        return failed(refusal.$1, refusal.$2);
+        return failed('verify', refusal.$1);
       }
+      ref.read(appFailuresProvider.notifier).clear(app.id);
       return path;
     }
+  }
+
+  /// Whether [release]'s APK will not fit where downloads go: told before a
+  /// byte is fetched, not when a download half the size of the storage
+  /// breaks off. Free space that cannot be read is not held against it.
+  Future<bool> _noSpaceFor(Release? release) async {
+    final free = await ref.read(platformServiceProvider).apkSpace();
+    if (free == null) return false;
+    final size = release?.size;
+    // Twice the APK: Android's installer copies it onto the same storage
+    // while the download is still there.
+    return free < (size == null ? downloadSpaceUnknownSize : 2 * size + downloadSpaceMargin);
   }
 
   /// Downloaded, and Android's installer has not been opened for them yet:
