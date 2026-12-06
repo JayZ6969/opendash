@@ -79,9 +79,10 @@ object HelperBridge {
             HelperContract.MSG_TAP -> {
                 val id = d.getString(HelperContract.K_ID)
                 Analytics.log("ui", "tap", mapOf("id" to "helper-$id"))
-                // The row's More opens the island's panel. Not a "row" tap:
-                // over Android's own screens that tap is the way back.
-                if (id == "more") DashIsland.helperTap("more")
+                // The row's Apps key (sent as "more", its id from when it read
+                // More): Dart opens the Apps sheet. Not a "row" tap: over
+                // Android's own screens that tap is the way back.
+                if (id == "more" || id == "apps") DashIsland.helperTap(id)
                 if (id == "dashboard") DashIsland.helperDashboard()
             }
             HelperContract.MSG_RECOVERY -> Analytics.log("helper", "recovery", mapOf(

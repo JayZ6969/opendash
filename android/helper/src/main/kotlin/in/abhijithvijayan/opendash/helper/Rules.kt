@@ -26,7 +26,11 @@ object Rules {
 
     enum class Cause { STOPPED, NOT_HOME, NOT_INSTALLED, UPDATING, UPDATE_FAILED }
 
-    enum class Button { DASHBOARD, BACK, MORE, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
+    enum class Button { DASHBOARD, BACK, APPS, ROTATE, OPEN_DASHBOARD, STOCK_DASHBOARD }
+
+    /// What [Button.APPS] sends OpenDash: its id from when it read More, so
+    /// an OpenDash from before Apps still hears it.
+    const val APPS_TAP = "more"
 
     enum class Body { NONE, RESTARTING, STOPPED, UPDATING }
 
@@ -83,7 +87,7 @@ object Rules {
         // Modern OpenDash manages idle time, including for navigation-only models.
         val islandManagesTuck: Boolean = false,
         val islandTucked: Boolean = false,
-        /// A parked, non-ride app can reveal the island from its More button.
+        /// A parked, non-ride app shows the row's Apps key.
         val islandExpandable: Boolean = false,
         /// The model's panel lists Dashboard (OpenDash does on the move).
         val islandOffersDashboard: Boolean = false,
@@ -171,10 +175,10 @@ object Rules {
             // other island (stale, OpenDash's own, an older OpenDash's) keeps it.
             if (!i.moving || !(body && !stale && i.islandOffersDashboard)) add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
-            // The ride island itself opens its panel, so it needs no duplicate
-            // More button. A parked, non-ride app hides the island, so More
-            // reveals it. Older, separately drawn islands keep their action.
-            if (!i.moving && (if (draws) i.islandGhost && i.islandExpandable else showing)) add(Button.MORE)
+            // Apps opens OpenDash's Apps sheet over a parked, non-ride app,
+            // where the row stands alone. The ride island opens its panel
+            // and sheet itself. Older, separately drawn islands keep it.
+            if (!i.moving && (if (draws) i.islandGhost && i.islandExpandable else showing)) add(Button.APPS)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
         return row(i, Body.NONE, buttons, under = showing, island = draws, stale = stale)
