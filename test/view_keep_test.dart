@@ -197,4 +197,17 @@ void main() {
 
     expect(tester.widget<PageView>(pager).controller!.page, 1);
   });
+
+  testWidgets('the licences list keeps its place through a theme change', (tester) async {
+    await pumpApp(tester);
+    container.read(licensesScreenOpenProvider.notifier).open();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final list = find.byKey(const PageStorageKey('licenses-list'));
+    final offset = (await scrollDown(tester, list, 400)).position.pixels;
+
+    await switchTheme(tester, otherTheme);
+
+    expect(scrollable(tester, list).position.pixels, offset);
+  });
 }

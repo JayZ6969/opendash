@@ -67,6 +67,7 @@ class LicensesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(licensesScreenOpenProvider);
+    final shown = ref.watch(_licenseTextProvider);
     final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
     return AnimatedPositioned(
       duration: DashMotion.normal,
@@ -75,7 +76,8 @@ class LicensesScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: ViewKeep(id: 'licenses', reset: open, child: open ? const _Body() : const SizedBox.shrink()),
+      // Back from a licence, the list opens at its top again.
+      child: ViewKeep(id: 'licenses', reset: (open, shown), child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -148,7 +150,7 @@ class _LicenseDetail extends StatelessWidget {
           const SizedBox(height: 12),
           Expanded(
             child: ListView.separated(
-              key: PageStorageKey('licenses-$package'),
+              key: const PageStorageKey('licenses-text'),
               itemCount: texts.length,
               separatorBuilder: (_, _) => const SettingsDivider(),
               itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(18, color: DashColors.bone)),
