@@ -2,14 +2,23 @@
 # tests, the Kotlin unit tests, and a debug build. No secrets are used
 # here, so a pull request from a fork runs it safely.
 #
-# Two jobs side by side: the Dart tests are the slowest step and need no
-# Gradle, the build and Kotlin tests need no Dart tests.
+# Jobs side by side: the analyzer; the Dart tests split into shards (the
+# slowest part; `--total-shards` splits by test, so the large conformance
+# files spread over every shard); the build and Kotlin tests, which need no
+# Dart tests. The release workflow calls this one with `tests_only` for its
+# checks.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      tests_only:
+        description: 'Analyzer and Dart tests only, no debug build'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,13 +28,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  analyze:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # Compare helper inputs with the previous release tag.
           persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -39,9 +47,32 @@ jobs:
       # the file without regenerating would ship the old catalogue.
       - run: dart run tool/catalog_embed.dart --check
       - run: flutter analyze
-      - run: flutter test
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    name: test (${{ matrix.shard }} of 4)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Compare helper inputs with the previous release tag.
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter test --total-shards 4 --shard-index ${{ matrix.shard }}
 
   build:
+    if: ${{ !inputs.tests_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
