@@ -109,11 +109,14 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           Positioned.fromRect(rect: faceRect, child: _ClassicLockFace(now: widget.now)),
         // Emergency is a safety action: a 112 px target whatever is drawn,
         // on every lock screen, under no theme's face.
+        // The row's bottom is Emergency's; the handlebar line beside it may
+        // stand taller.
         Positioned(
           left: lockStyle.faceLeft,
-          top: LockStyle.faceBottom,
+          right: 1280 - faceRect.right,
+          bottom: 768 - LockStyle.faceBottom - DashTouch.critical,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               GestureDetector(
                 key: const ValueKey('lock-emergency'),
@@ -128,6 +131,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                 ),
               ),
               _StockWayOut(lockStyle),
+              Flexible(child: _HandlebarFree(lockStyle)),
             ],
           ),
         ),
@@ -334,6 +338,64 @@ TextStyle _lockButtonText(LockStyle style, Color color) => style.fontFamily == n
     ? DashText.value(20, color: color)
     : DashText.value(26, color: color)
         .copyWith(fontFamily: style.fontFamily, fontVariations: const [], fontWeight: FontWeight.w600, letterSpacing: 2);
+
+/// Locked, but the steering lock failed ([VehicleData.handlebarFree]): said
+/// here rather than as a toast under the lock screen coming in, with stock's
+/// Lock (CTA_LOCK) as Lock handlebar. Core's, on every theme's lock.
+class _HandlebarFree extends ConsumerWidget {
+  const _HandlebarFree(this.style);
+  final LockStyle style;
+
+  static const message = "Locked, but the handlebar isn't. Turn it fully left, then tap Lock handlebar";
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final free = ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected));
+    if (!free) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            message,
+            key: const ValueKey('lock-handlebar'),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: DashText.caption(DashType.floor, color: DashColors.warning),
+          ),
+          GestureDetector(
+            key: const ValueKey('lock-handlebar-key'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              uiTap('lock-handlebar');
+              ref.read(vehicleProvider.notifier).lockHandlebar();
+            },
+            // Drawn 56 tall, as Stock Dashboard; the target is the floor.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: DashTouch.min),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1,
+                child: Container(
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  decoration: BoxDecoration(
+                    color: style.filledButtons ? DashColors.inkLift : null,
+                    border: Border.all(color: DashColors.warning, width: style.filledButtons ? 2 : 1.5),
+                    borderRadius: BorderRadius.circular(style.buttonRadius ?? DashRadius.button),
+                  ),
+                  child: Center(widthFactor: 1, child: Text(_lockLabel(style, 'Lock handlebar'), style: _lockButtonText(style, DashColors.bone))),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// What Emergency draws, in the theme's look; the target around it is core's.
 class _EmergencyFace extends StatelessWidget {

@@ -77,6 +77,7 @@ class ToastOverlay extends ConsumerWidget {
   /// charge, above Emergency, clear of the keypad from x 772.
   static const lockCenterX = 384.0;
   static const lockTop = 536.0;
+  static const lockTopOverHandlebar = 532.0;
 
   static const touchLostId = -1;
   static const memoryId = -2;
@@ -108,8 +109,10 @@ class ToastOverlay extends ConsumerWidget {
     final lock = spot == MessageSpot.lock;
     final under = ref.watch(activeSkinProvider.select((t) => t.host.telltales)) == TelltaleAnchor.inStatus &&
         const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(ref.watch(screenStateProvider));
+    // Over the handlebar line beside Emergency, when it is up.
+    final handlebar = lock && ref.watch(vehicleProvider.select((v) => v.handlebarFree));
     final top = lock
-        ? lockTop
+        ? (handlebar ? lockTopOverHandlebar : lockTop)
         : under
             ? StatusBar.height + ref.watch(alertBannerShiftProvider) + underToolbar
             : ToastOverlay.top;

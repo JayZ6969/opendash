@@ -1219,6 +1219,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
       positionLight: !locked,
       lowBeam: locked ? false : null,
       highBeam: locked ? false : null,
+      handlebarFree: locked ? null : false,
     );
   }
 
@@ -1418,6 +1419,16 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void retryUnlock() {
     state = state.copyWith(unlockFailedWarning: false);
   }
+
+  /// Locked with the handlebar free: CTA_LOCK again, as stock's lock-failed
+  /// overlay's Lock does. The mock's handlebar always locks.
+  void lockHandlebar() {
+    if (!state.locked || !state.handlebarFree) return;
+    state = state.copyWith(handlebarFree: false);
+  }
+
+  /// Dev panel and tests: a lock that left the handlebar free.
+  void debugSetHandlebarFree(bool free) => state = state.copyWith(handlebarFree: free);
 
   /// The rider's "Got it" on a low-battery deration the vehicle waits for
   /// (`AlertAction.ackLowBattery`). The mock just closes it.

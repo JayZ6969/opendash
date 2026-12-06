@@ -808,6 +808,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   Timer? _lockCanCheck;
   Timer? _lockFailedTimer;
   Timer? _esclLockFailDebounce;
+  Timer? _handlebarRecheck;
   Timer? _esclUnlockFailDebounce;
   Timer? _lockRecheck;
   Timer? _noticeTimer;
@@ -993,6 +994,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _esclLockFailDebounce?.cancel();
       _esclUnlockFailDebounce?.cancel();
       _lockRecheck?.cancel();
+      _handlebarRecheck?.cancel();
       _positionLightCheck?.cancel();
       _hazardCheck?.cancel();
       _hazardLate?.cancel();
@@ -1612,11 +1614,28 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final stateConfirmsLock =
         rawState == 0 ||
         (rawState == 6 && next.pendingLock != null && next.locked);
+    // What the steering lock said last, in this batch or before it.
+    final esclNow = escl is int ? escl : prevEscl;
     if (escl == HhmisCmd.esclStatusLocked || stateConfirmsLock) {
       next = _lockConfirmed(
         next,
-        handlebarFree: escl == HhmisCmd.esclStatusLockFailed,
+        handlebarFree: esclNow == HhmisCmd.esclStatusLockFailed,
       );
+    }
+    // Locked (by the app, a key, the VCU) and the steering lock says, live,
+    // that it failed: the same line as after OpenDash's own lock. Not a
+    // first value at bind, which is yesterday's.
+    final liveFail = escl == HhmisCmd.esclStatusLockFailed && prevEscl != null && prevEscl != escl;
+    final lockedOnFail = !state.locked && prevEscl == HhmisCmd.esclStatusLockFailed && escl == null;
+    if (next.locked && !next.handlebarFree && (liveFail || lockedOnFail)) {
+      logEvent('safety', 'handlebar_free', {});
+      next = next.copyWith(handlebarFree: true);
+    }
+    // The handlebar line on the lock screen goes at "locked" or the unlock.
+    if (next.handlebarFree && (!next.locked || esclNow == HhmisCmd.esclStatusLocked)) {
+      logEvent('safety', 'handlebar_free_cleared', {'why': next.locked ? 'escl_locked' : 'unlocked'});
+      _handlebarRecheck?.cancel();
+      next = next.copyWith(handlebarFree: false);
     }
     final pendingLock = next.pendingLock;
     // ESCL 4 fails the lock only when the vehicle state did NOT also say
@@ -4143,6 +4162,40 @@ class AidlVehicleNotifier extends VehicleNotifier {
     HhmisCmd.sideStandLockNow,
   );
 
+  /// Locked, with the handlebar free ([VehicleData.handlebarFree]):
+  /// CTA_LOCK (`INT_ESCL_LOCK_CMD`=0) again, as the Lock on stock's
+  /// lock-failed overlay sends it, re-checked after 3 s: still failed means
+  /// CTA_IGNORE and the negative chime, as stock. Only locked, in Park and
+  /// on proven-stopped data.
+  @override
+  void lockHandlebar() {
+    if (!state.locked || !state.handlebarFree) return;
+    if (refuseUnlessStopped(ref, state, 'escl_retry', 'Stop to lock the handlebar')) return;
+    if (refuseUnlessParked(ref, state, 'escl_retry')) return;
+    _handlebarRecheck?.cancel();
+    _handlebarRecheck = Timer(esclFailDebounce, () {
+      _handlebarRecheck = null;
+      final failed = _lastRaw['INT_VEHICLE_ESCL_STATUS'] == HhmisCmd.esclStatusLockFailed;
+      logEvent('safety', 'escl_retry_checked', {'locked': !failed});
+      if (!failed) return;
+      _sendEsclIgnore(HhmisCmd.esclStatusLockFailed, 'escl_retry_recheck');
+      _send('sendIntCmd', {
+        'cmd': HhmisCmd.playChime,
+        'value': HhmisCmd.chimeNegative,
+      });
+    });
+    logEvent('safety', 'escl_retry', {
+      'cmd': HhmisCmd.esclLock,
+      'value': HhmisCmd.esclLockValue,
+    });
+    _send('sendIntCmd', {
+      'cmd': HhmisCmd.esclLock,
+      'value': HhmisCmd.esclLockValue,
+    }).then((r) {
+      if (!r.ok) _toastFailure(r);
+    });
+  }
+
   /// CTA_UNLOCK (INT_ESCL_LOCK_CMD=1).
   /// Mirrors stock's lock-recheck pattern so a still-failing unlock after
   /// 3 s plays the negative chime, and a transient 2 flip doesn't leave
@@ -4347,7 +4400,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
         'source': attempt.source.name,
         'took_ms': waited,
       });
-      toast('Steering lock failed', ToastType.warning);
+      // No toast: it flashed under the lock screen coming in (2026-12-06).
+      // Locked, the lock screen says the handlebar is free; not locked, the
+      // banner says so after its 3 s re-check.
     }
     state = state.copyWith(lockFailedAtMicros: () => now);
     _lockFailedTimer?.cancel();
@@ -4379,13 +4434,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // A "did not confirm" the rider has seen is taken back by the lock
     // screen itself: no "Scooter locked" under it.
     // ESCL still at 4 after the vehicle locked: the latch holds but the
-    // handlebar is free. Warn, don't fail.
-    if (handlebarFree) {
-      toast('Scooter locked - handlebar still free', ToastType.warning);
-    }
+    // handlebar is free. The lock screen says so, with Lock handlebar.
     return next.copyWith(
       pendingLock: () => null,
       lockFailedAtMicros: () => null,
+      handlebarFree: handlebarFree ? true : null,
     );
   }
 

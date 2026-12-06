@@ -1578,11 +1578,14 @@ const lockRegions = [
   'lock-version',
   'lock-heading',
   'lock-not-connected',
+  'lock-handlebar',
+  'lock-handlebar-key',
   'connection-badge',
 ];
 
 const lockTaps = {
   'lock-emergency': (DashTouch.critical, DashTouch.critical),
+  'lock-handlebar-key': (DashTouch.min, DashTouch.min),
   'lock-stock': (DashTouch.min, DashTouch.min),
   'lock-brightness': (DashTouch.min, DashTouch.min),
 };
@@ -1627,6 +1630,36 @@ void noticesAndLock() {
           await d.settle();
           expect(d.rect('connection-badge'), isNotNull);
           expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
+        });
+
+        // 2026-12-06: locked with the handlebar free, said on the lock
+        // screen beside Emergency, with Lock handlebar, on every face.
+        testWidgets('${theme.id}: the lock screen with the handlebar free at ${profile.name}', (tester) async {
+          final d = await Dash.boot(tester, profile, theme: theme);
+          d.vehicle.setCharging(true);
+          await d.settle();
+          d.vehicle.setLocked(true);
+          await tester.pump(const Duration(seconds: 6));
+          d.vehicle.debugSetHandlebarFree(true);
+          await d.settle();
+          expect(tester.takeException(), isNull);
+          expect(d.rect('lock-handlebar'), isNotNull);
+          expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('lock-handlebar'))).didExceedMaxLines, isFalse);
+          expect(d.overlaps(lockRegions), isEmpty);
+          expect(d.offCanvas(lockRegions), isEmpty);
+          expect(d.textUnder(DashType.floor), isEmpty);
+          final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+          final k = tester.getRect(find.byType(Keypad));
+          expect(d.rect('lock-handlebar-key')!.right, lessThanOrEqualTo(k.left * scale - LockStyle.keypadClearance + 0.5));
+          for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
+            final r = d.rect(id);
+            if (r == null) continue;
+            expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+            expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+          }
+          await tester.tap(find.byKey(const ValueKey('lock-handlebar-key')));
+          await d.settle();
+          expect(d.rect('lock-handlebar'), isNull, reason: "the mock's handlebar locks");
         });
 
         for (final connected in [true, false]) {
