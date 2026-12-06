@@ -147,7 +147,6 @@ abstract final class HhmisCmd {
   /// INT_MODE_UPDATE: stock `Constants.Moods` (0 Eclipse, 1 Vintage,
   /// 2 Bolt). HHMIS persists it and switches the engine sound and chime set.
   static const modeUpdate = 'INT_MODE_UPDATE';
-  static const engineSound = 'BOOL_ENGINE_SOUND';
 
   /// INT_THEME_UPDATE: Light 0, Dark 1, Auto 2 (`SettingsInfoManager.
   /// updateTheme`). HHMIS only saves it in the rider's profile and replays
@@ -4950,11 +4949,6 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
-
-  @override
-  void setEngineSound(bool on) {
-    if (capabilities.sends(HhmisCmd.engineSound)) _bool(HhmisCmd.engineSound, on);
-  }
 
   @override
   void acknowledgeHealthPopup() {

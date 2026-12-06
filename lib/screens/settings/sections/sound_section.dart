@@ -12,7 +12,7 @@ class SoundSection extends ConsumerWidget {
   const SoundSection({super.key, this.live});
 
   /// On the scooter only the controls HHMIS has a call for are shown: the
-  /// preset (`INT_MODE_UPDATE`), Motor Volume and Chime Volume. The preset
+  /// preset (`INT_MODE_UPDATE`), Motor Sound and Chime Volume. The preset
   /// parameters and Sound Volume need the custom-sound transactions (server
   /// TX 21-24), and stock has no master mute; those stay mock-only. Defaults
   /// to [useAidlVehicle]; tests set it.
@@ -36,12 +36,20 @@ class SoundSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Engine sound'),
-        ToggleRow(
-          key: const ValueKey('engine-sound-switch'),
-          label: 'Engine Sound',
-          value: s.engineSoundOn,
-          onChanged: n.setEngineSound,
-          caption: 'The motor hum while riding; off silences it, on brings back your last motor volume',
+        // Stock's only engine-sound control: every HHMIS mutes the sound at
+        // motor volume 0 and plays it above (its Engine Sound switch reaches
+        // nothing), so the slider is the switch and 0 reads Off.
+        SliderRow(
+          key: const ValueKey('motor-sound'),
+          label: 'Motor Sound',
+          value: s.motorVolume.toDouble(),
+          display: s.motorSoundOn ? null : 'Off',
+          onChanged: (x) => n.setMotorVolume(x.round()),
+        ),
+        Text(
+          'The motor hum while riding. Slide it all the way down to turn it off',
+          key: const ValueKey('motor-sound-note'),
+          style: DashText.caption(20),
         ),
         const SizedBox(height: 12),
         Row(
@@ -106,7 +114,6 @@ class SoundSection extends ConsumerWidget {
           value: media.toDouble(),
           onChanged: (x) => ref.read(vehicleProvider.notifier).setVolume(x.round(), announce: false),
         ),
-        SliderRow(label: 'Motor Volume', value: s.motorVolume.toDouble(), onChanged: (x) => n.setMotorVolume(x.round())),
         SliderRow(
           label: 'Chime Volume',
           value: s.chimeVolume.toDouble(),

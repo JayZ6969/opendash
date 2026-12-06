@@ -20,7 +20,8 @@ void main() {
 
   testWidgets('the mock shows every control', (tester) async {
     await pump(tester, live: false);
-    expect(find.text('Motor Volume'), findsOneWidget);
+    expect(find.text('Motor Sound'), findsOneWidget);
+    expect(find.text('Motor Volume'), findsNothing);
     expect(find.text('Chime Volume'), findsOneWidget);
     expect(find.text('Sound Volume'), findsOneWidget);
     expect(find.text('System Sound'), findsOneWidget);
@@ -34,25 +35,31 @@ void main() {
     expect(find.byKey(const ValueKey('preset-bolt')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-eclipse')), findsOneWidget);
     expect(find.text('Media Volume'), findsOneWidget, reason: 'music and calls, as stock\'s Sounds page');
-    expect(find.text('Motor Volume'), findsOneWidget);
+    expect(find.text('Motor Sound'), findsOneWidget);
+    expect(find.text('Motor Volume'), findsNothing);
     expect(find.text('Chime Volume'), findsOneWidget);
     expect(find.byKey(const ValueKey('sound-mood-note')), findsOneWidget);
     expect(find.text('Sound Volume'), findsNothing);
     expect(find.text('System Sound'), findsNothing);
     expect(find.byKey(const ValueKey('param-bolt-0')), findsNothing);
     expect(find.byKey(const ValueKey('sound-reset')), findsNothing);
-    expect(find.byKey(const ValueKey('engine-sound-switch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('engine-sound-switch')), findsNothing, reason: 'stock\'s switch reaches nothing; the slider is the switch');
   });
 
-  testWidgets('the engine-sound switch reads off at motor volume 0 and the motor slider shows 0', (tester) async {
+  testWidgets('Motor Sound reads Off at 0 and at a level the scooter hears as 0', (tester) async {
     await pump(tester, live: true);
-    expect(find.text('Motor Volume'), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(SoundSection)));
-    container.read(soundSettingsProvider.notifier).setEngineSound(false);
+    final n = container.read(soundSettingsProvider.notifier);
+    n.setMotorVolume(0);
     await tester.pump();
-    final sw = tester.widget<ToggleRow>(find.byKey(const ValueKey('engine-sound-switch')));
-    expect(sw.value, isFalse);
-    final slider = tester.widget<SliderRow>(find.widgetWithText(SliderRow, 'Motor Volume'));
-    expect(slider.value, 0);
+    SliderRow slider() => tester.widget<SliderRow>(find.byKey(const ValueKey('motor-sound')));
+    expect(slider().display, 'Off');
+    n.setMotorVolume(3);
+    await tester.pump();
+    expect(slider().display, 'Off');
+    n.setMotorVolume(50);
+    await tester.pump();
+    expect(slider().display, isNull);
+    expect(slider().value, 50);
   });
 }

@@ -21,7 +21,7 @@ enum SoundPreset {
   final int moodId;
 }
 
-/// Engine sound preset and mix. On the scooter the preset, Motor Volume and
+/// Engine sound preset and mix. On the scooter the preset, Motor Sound and
 /// Chime Volume go to HHMIS and the two volumes follow the vehicle's stored
 /// levels; the rest is local (hidden there).
 class SoundSettings {
@@ -35,7 +35,6 @@ class SoundSettings {
     this.eclipsePhase = 50,
     this.soundVolume = 70,
     this.motorVolume = 50,
-    this.motorRestore = 50,
     this.chimeVolume = 60,
     this.systemSound = true,
   });
@@ -49,15 +48,13 @@ class SoundSettings {
   final int eclipsePhase;
   final int soundVolume;
   final int motorVolume;
-
-  /// The last audible Motor Volume, for the engine-sound switch to go back to.
-  final int motorRestore;
   final int chimeVolume;
   final bool systemSound;
 
   /// Every HHMIS switches the engine sound off at motor volume 0 and on above
-  /// it (`SettingsServerConnection.setMotorVolume`), so that is the switch.
-  bool get engineSoundOn => motorVolume > 0;
+  /// it (`SettingsServerConnection.setMotorVolume`); stock's Motor Sound
+  /// slider is the only control, so the slider at 0 is off.
+  bool get motorSoundOn => SoundSettingsNotifier.vehicleLevel(motorVolume) > 0;
 
   /// (label, value) pairs for the active preset's two parameters.
   List<(String, int)> get presetParams => switch (preset) {
@@ -76,7 +73,6 @@ class SoundSettings {
     int? eclipsePhase,
     int? soundVolume,
     int? motorVolume,
-    int? motorRestore,
     int? chimeVolume,
     bool? systemSound,
   }) =>
@@ -90,14 +86,13 @@ class SoundSettings {
         eclipsePhase: eclipsePhase ?? this.eclipsePhase,
         soundVolume: soundVolume ?? this.soundVolume,
         motorVolume: motorVolume ?? this.motorVolume,
-        motorRestore: motorRestore ?? this.motorRestore,
         chimeVolume: chimeVolume ?? this.chimeVolume,
         systemSound: systemSound ?? this.systemSound,
       );
 
   List<Object> get _f => [
         preset, boltBite, boltBlend, vintageAge, vintageSize, eclipseOrbit,
-        eclipsePhase, soundVolume, motorVolume, motorRestore, chimeVolume, systemSound,
+        eclipsePhase, soundVolume, motorVolume, chimeVolume, systemSound,
       ];
 
   @override
@@ -123,7 +118,6 @@ class SoundSettings {
         'eclipsePhase': eclipsePhase,
         'soundVolume': soundVolume,
         'motorVolume': motorVolume,
-        'motorRestore': motorRestore,
         'chimeVolume': chimeVolume,
         'systemSound': systemSound,
       };
@@ -157,7 +151,6 @@ class SoundSettings {
       eclipsePhase: level('eclipsePhase', d.eclipsePhase),
       soundVolume: level('soundVolume', d.soundVolume),
       motorVolume: level('motorVolume', d.motorVolume),
-      motorRestore: level('motorRestore', d.motorRestore).clamp(1, 100),
       chimeVolume: level('chimeVolume', d.chimeVolume),
       systemSound: system is bool ? system : d.systemSound,
     );
@@ -213,7 +206,6 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     final motor = motorLevel == null ? null : percentOfStored(motorLevel);
     final next = state.copyWith(
       motorVolume: motor,
-      motorRestore: motor != null && motor > 0 ? motor : null,
       chimeVolume: chimeLevel == null ? null : percentOfStored(chimeLevel),
     );
     if (next != state) _set(next);
@@ -237,26 +229,11 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   void setMotorVolume(int v) {
     if (_refused) return;
     final percent = v.clamp(0, 100);
-    _set(state.copyWith(motorVolume: percent, motorRestore: percent > 0 ? percent : null));
+    _set(state.copyWith(motorVolume: percent));
     final level = vehicleLevel(v);
     if (level == _motorLevel) return;
     _motorLevel = level;
     ref.read(vehicleProvider.notifier).setMotorVolume(level);
-  }
-
-  /// Stock's Engine Sound switch only sends `BOOL_ENGINE_SOUND`, which no
-  /// HHMIS handles; motor volume 0 is what actually silences it, so both go.
-  void setEngineSound(bool on) {
-    if (_refused) return;
-    if (on == state.engineSoundOn) return;
-    logEvent('settings', 'engine_sound', {'on': on});
-    final percent = on ? state.motorRestore : 0;
-    final level = vehicleLevel(percent);
-    _set(state.copyWith(motorVolume: percent));
-    _motorLevel = level;
-    final vehicle = ref.read(vehicleProvider.notifier);
-    vehicle.setMotorVolume(level);
-    vehicle.setEngineSound(on);
   }
 
   void setChimeVolume(int v) {
