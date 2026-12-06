@@ -174,6 +174,19 @@ void main() {
     expect(platform.uninstallRequests, ['org.notes']);
   });
 
+  testWidgets('the hold hint shows only on a page with an app that can be removed', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-group-all'));
+    await settle(tester);
+    expect(k('apps-remove-hint'), findsOneWidget);
+    final stock = container.read(catalogProvider).firstWhere((a) => a.id == CatalogApp.stockDashboardId);
+    await tester.enterText(k('apps-sheet-search-field'), stock.name);
+    await settle(tester);
+    expect(k('apps-tile-${CatalogApp.stockDashboardId}'), findsOneWidget);
+    expect(k('apps-tile-org.notes'), findsNothing);
+    expect(k('apps-remove-hint'), findsNothing, reason: 'nothing on this page can be removed');
+  });
+
   testWidgets('other apps are tiles like any other, and open from there', (tester) async {
     await openApps(tester);
     await tester.tap(k('apps-group-all'));
