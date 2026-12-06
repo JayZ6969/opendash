@@ -51,6 +51,7 @@ Future<(ProviderContainer, MockPlatformService)> pumpSheet(
   RecentRead? recent = const RecentRead(apps: [RecentApp('org.videolan.vlc', 30)]),
   Duration iconDelay = Duration.zero,
   bool warned = true,
+  bool asOverlayRoot = false,
 }) async {
   AnalyticsLogger.instance.resetForTest();
   OutsideAppsNotifier.resetForTest();
@@ -72,9 +73,12 @@ Future<(ProviderContainer, MockPlatformService)> pumpSheet(
       catalogPublicKeyProvider.overrideWithValue(''),
       bundledCatalogProvider.overrideWithValue(_flaggedJson),
     ],
-    child: MaterialApp(
-      home: SettingsLookScope(child: SizedBox(width: 1280, height: 768, child: AppsSheet(surface: surface))),
-    ),
+    // As the app's root builds it over another app: outside the Navigator.
+    child: asOverlayRoot
+        ? MaterialApp(home: const SizedBox(), builder: (_, _) => const OverlayAppsSheet())
+        : MaterialApp(
+            home: SettingsLookScope(child: SizedBox(width: 1280, height: 768, child: AppsSheet(surface: surface))),
+          ),
   ));
   final c = ProviderScope.containerOf(t.element(find.byType(AppsSheet)));
   await t.pump();
@@ -249,5 +253,16 @@ void main() {
     await t.tap(k('apps-group-all'));
     await t.pump();
     expect(platform.overlayFocusable, [true, false]);
+  });
+
+  testWidgets('over an app, as the root builds it, search filters with no framework error', (t) async {
+    await pumpSheet(t, surface: AppSurface.overlay, asOverlayRoot: true);
+    await t.tap(k('apps-sheet-search'));
+    await t.pump();
+    await t.enterText(k('apps-sheet-search-field'), 'vl');
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(k('apps-tile-org.videolan.vlc'), findsOneWidget);
+    expect(tileIds(t).length, 1);
   });
 }
