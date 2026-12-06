@@ -164,6 +164,23 @@ void main() {
     });
   });
 
+  test('notices: a list, and every one reads (the dashboard drops a bad one in silence; publishing it is refused here)', () {
+    final raw = (jsonDecode(json) as Map)['notices'];
+    expect(raw, isA<List>(), reason: '"notices": [] when there are none');
+    final read = readNotices(doc!.notices);
+    expect(read.dropped, isEmpty, reason: 'id, reason: ${read.dropped}');
+  });
+
+  test('links: only the names a build shows, each an https address', () {
+    final raw = (jsonDecode(json) as Map)['links'];
+    if (raw == null) return;
+    expect(raw, isA<Map>());
+    for (final MapEntry(:key, :value) in (raw as Map).entries) {
+      expect(kFollowLinkNames, contains(key), reason: 'a build shows only $kFollowLinkNames');
+      expect(value is String && httpsAddress(value), isTrue, reason: '$key: an https address');
+    }
+  });
+
   test('channels and themes keep their rules', () {
     expect(channelProblems(doc!, registered), isEmpty);
   });

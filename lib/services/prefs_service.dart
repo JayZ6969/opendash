@@ -303,6 +303,10 @@ abstract final class PrefsKeys {
   /// The eMMC spare-block level (2 or 3) the rider was last told about.
   static const storageWarned = 'storageWarned';
 
+  /// The ids of `once` catalogue notices answered on this head unit, as a
+  /// JSON list (`lib/state/notices_state.dart`).
+  static const noticesSeen = 'notices.seen';
+
   /// The "Trip has never been reset" hint has been tapped, or the trip reset.
   static const tripHintDone = 'tripHintDone';
 

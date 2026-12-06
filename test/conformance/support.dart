@@ -53,12 +53,12 @@ class Dash {
 
   VehicleNotifier get vehicle => container.read(vehicleProvider.notifier);
 
-  static Future<Dash> boot(WidgetTester tester, DisplayProfile profile, {DashSkin? theme}) async {
+  static Future<Dash> boot(WidgetTester tester, DisplayProfile profile, {DashSkin? theme, List overrides = const []}) async {
     tester.view.physicalSize = profile.pixels;
     tester.view.devicePixelRatio = profile.dpi / 160;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: [if (theme != null) chosenSkinProvider.overrideWithValue(theme)],
+      overrides: [if (theme != null) chosenSkinProvider.overrideWithValue(theme), ...overrides],
       child: const OpenDashApp(),
     ));
     await tester.pump();

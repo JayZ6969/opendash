@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/phone_update_card.dart';
+import 'widgets/overlays/notice_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
@@ -909,6 +910,7 @@ class _Root extends ConsumerWidget {
             const WhatsNewOverlay(),
             const StorageWarningCard(),
             const PhoneUpdateCard(),
+            const NoticeCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),
