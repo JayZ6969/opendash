@@ -123,6 +123,7 @@ abstract final class RiderPrefs {
     PrefsKeys.scooterPeaks,
     PrefsKeys.rpmPerKmh,
     PrefsKeys.uncheckedAllowed,
+    PrefsKeys.uncheckedLater,
     PrefsKeys.phoneCallsConsent,
     PrefsKeys.usagePing,
     PrefsKeys.usagePingWeek,

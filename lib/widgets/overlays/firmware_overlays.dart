@@ -76,7 +76,7 @@ class FirmwareChangeDialog extends ConsumerWidget {
           uiTap('fw-changed-keep');
           n.answerChange(stock: false);
         },
-        secondaryLabel: stock ? 'Open the stock dashboard' : null,
+        secondaryLabel: stock ? FirmwareAck.open : null,
         onSecondary: stock
             ? () {
                 uiTap('fw-changed-stock');

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/riding_lockout.dart';
 import '../../theme/colors.dart';
+import '../../theme/modal.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/overlays/card_actions.dart';
 import '../../theme/typography.dart';
 
 /// A one-line explanation of a diagnostics readout, with an optional healthy
@@ -78,31 +81,39 @@ String? tempInfoId(String label) => switch (label) {
 void showDiagInfo(BuildContext context, String title, DiagInfo info) {
   // Diagnostics rides, its reading matter does not.
   if (ProviderScope.containerOf(context).read(ridingLockoutProvider)) return;
+  // As every card: dimmed behind, closed by its own key only.
   showDialog<void>(
     context: context,
-    builder: (_) => _ClosesWhenRiding(child: Dialog(
-      backgroundColor: DashColors.inkLift,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
+    barrierDismissible: false,
+    barrierColor: DashModal.scrim(),
+    builder: (dialog) => _ClosesWhenRiding(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+        child: Container(
+          key: const ValueKey('diag-info'),
+          width: 520,
+          padding: const EdgeInsets.all(DashSpace.dialogPad),
+          decoration: DashModal.card(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: DashText.value(18)),
+              Text(title, style: DashText.title(22, color: DashColors.bone)),
               const SizedBox(height: 10),
-              Text(info.description, style: DashText.caption(18, color: DashColors.bone)),
+              Text(info.description, style: DashText.caption(20, color: DashColors.bone)),
               if (info.range != null) ...[
                 const SizedBox(height: 10),
-                Text(info.range!, style: DashText.caption(18, color: DashColors.eco)),
+                Text(info.range!, style: DashText.caption(20, color: DashColors.eco)),
               ],
+              const SizedBox(height: 24),
+              CardActions(primary: (id: 'diag-info-close', label: 'Got it', onTap: () => Navigator.of(dialog).pop())),
             ],
           ),
         ),
       ),
-    )),
+      ),
+    ),
   );
 }
 

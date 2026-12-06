@@ -187,7 +187,7 @@ void main() {
     await settle(tester);
     expect(k('fw-changed'), findsOneWidget);
     expect(find.textContaining('changed from hu-1 to hu-2'), findsOneWidget);
-    expect(find.text('Open the stock dashboard'), findsOneWidget);
+    expect(find.text('Open stock dashboard'), findsOneWidget);
     await tester.tap(find.text('Keep using OpenDash'));
     await settle(tester);
     expect(k('fw-changed'), findsNothing);

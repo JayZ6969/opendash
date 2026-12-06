@@ -6,7 +6,6 @@ import 'package:opendash/models/release_notes.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/registry.dart';
-import 'package:opendash/widgets/overlays/whats_new_card.dart';
 
 import '../support/color_vision.dart';
 
@@ -125,26 +124,17 @@ void main() {
     });
   }
 
-  // What's new tags its lines NEW, IMPROVED and FIXED on a fill of their
-  // colour, and its keys and the trial's timer wear the mode accent: in
-  // every palette and every mode, the word reads on its fill as a caption
-  // does and the accent stands off the card as a gauge does.
-  test("what's new tags, its keys and the trial's timer read in every mode", () {
+  // What's new tags its lines NEW, IMPROVED and FIXED as bone words in an
+  // ash outline on the card (no colour per kind since the UX audit
+  // 2026-12-06, C2), and the trial's timer wears the mode accent: the word
+  // reads on the card as a caption does, the outline stands off it as a
+  // control's edge does, and the accent stands off the card as a gauge does.
+  test("what's new tags and the trial's timer read in every palette and mode", () {
     for (final (:id, palette: t) in palettes) {
+      expect(contrast(t.bone, t.inkLift), greaterThanOrEqualTo(4.5), reason: '$id: a tag word on the card');
+      expect(contrast(t.ash, t.inkLift), greaterThanOrEqualTo(3), reason: '$id: a tag outline on the card');
       for (final mode in [...DriveMode.values.map((m) => m.name), 'custom']) {
         final accent = mode == 'custom' ? t.diy : t.accentFor(DriveMode.values.byName(mode));
-        final fills = {for (final k in NoteKind.values) k: noteKindColour(t, k, accent)};
-        final kinds = fills.keys.toList();
-        for (var i = 0; i < kinds.length; i++) {
-          for (var j = i + 1; j < kinds.length; j++) {
-            expect(ColorVision.typical.deltaE(fills[kinds[i]]!, fills[kinds[j]]!), greaterThanOrEqualTo(10),
-                reason: '$id $mode: ${kinds[i].word} and ${kinds[j].word} told apart');
-          }
-        }
-        for (final MapEntry(key: k, value: fill) in fills.entries) {
-          expect(contrast(textOn(t, fill), fill), greaterThanOrEqualTo(4.5), reason: '$id $mode ${k.word}');
-        }
-        expect(contrast(textOn(t, accent), accent), greaterThanOrEqualTo(4.5), reason: '$id $mode: a key filled with the accent');
         expect(contrast(accent, t.inkLift), greaterThanOrEqualTo(3), reason: '$id $mode: the accent on a card');
       }
     }

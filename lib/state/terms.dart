@@ -17,6 +17,10 @@ const kTermsVersion = 1;
 
 const termsTitle = 'Terms of use';
 
+/// The terms in one plain line, above them. Not part of [termsText]: the
+/// legal text, and its version, are unchanged.
+const termsSummary = 'Unofficial dashboard. Use at your own risk. Keep the stock dashboard handy.';
+
 const termsText = [
   'OpenDash and OpenDash Companion are independent, free and open-source community projects. They are not made, endorsed, sponsored or supported by Ola Electric Mobility Ltd. or any of its affiliates.',
   'They are provided as is, without warranty of any kind, express or implied, including any warranty that they are fit for a particular purpose. You use them entirely at your own risk.',

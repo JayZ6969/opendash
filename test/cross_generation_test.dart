@@ -24,6 +24,8 @@ import 'package:opendash/widgets/panel/performance_page.dart';
 import 'package:opendash/widgets/panel/rpm_gauge.dart';
 import 'dart:convert';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/services/trusted_clock.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/stock.dart';
 import 'package:opendash/state/backup_controls.dart';
 
@@ -165,9 +167,9 @@ void main() {
       }
     });
 
-    ({AidlVehicleNotifier n, StreamController<dynamic> events, List<String> calls, ProviderContainer c}) bridge() {
+    ({AidlVehicleNotifier n, StreamController<dynamic> events, List<String> calls, ProviderContainer c}) bridge({bool keepPrefs = false}) {
       AnalyticsLogger.instance.resetForTest();
-      PrefsService.resetForTest();
+      if (!keepPrefs) PrefsService.resetForTest();
       final events = StreamController<dynamic>();
       final calls = <String>[];
       final c = ProviderContainer(overrides: [
@@ -185,6 +187,15 @@ void main() {
     void run(void Function(FakeAsync async, ({AidlVehicleNotifier n, StreamController<dynamic> events, List<String> calls, ProviderContainer c}) b) body) {
       fakeAsync((async) {
         final b = bridge();
+        body(async, b);
+        b.c.dispose();
+        b.events.close();
+      });
+    }
+
+    void run2(void Function(FakeAsync async, ({AidlVehicleNotifier n, StreamController<dynamic> events, List<String> calls, ProviderContainer c}) b) body) {
+      fakeAsync((async) {
+        final b = bridge(keepPrefs: true);
         body(async, b);
         b.c.dispose();
         b.events.close();
@@ -324,6 +335,75 @@ void main() {
         async.flushMicrotasks();
         expect(b.n.unchecked.value, isNull);
         expect(b.calls, isEmpty);
+      });
+    });
+
+    test('the card reads two plain lines; the details are behind More', () {
+      expect(UncheckedScooterDialog.summary(const UncheckedScooter(serviceVersion: '5.0.2')),
+          "OpenDash hasn't been tested on this scooter's software yet. Scooter buttons stay off until you allow them.");
+      expect(UncheckedScooterDialog.summary(const UncheckedScooter(vehicleType: 8)), isNot(contains('buttons stay off')));
+    });
+
+    // Asked at every start was a nag (UX audit 2026-12-06, G2): "Not now"
+    // holds a week for the same build, by a clock that can be trusted.
+    group('"Not now" is kept per build for a week', () {
+      late DateTime now;
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        await PrefsService.init();
+        TrustedClock.resetForTest();
+        now = DateTime(2026, 12, 6, 10);
+        TrustedClock.wall = () => now;
+      });
+      tearDown(TrustedClock.resetForTest);
+
+      UncheckedScooter? startWith(String build) {
+        UncheckedScooter? shown;
+        run2((async, b) {
+          b.events.add({'_connected': true, '_contract': stockContract(build, checked: false)});
+          async.flushMicrotasks();
+          shown = b.n.unchecked.value;
+          if (shown != null) b.n.dismissUnchecked();
+        });
+        return shown;
+      }
+
+      test('not asked again at the next start, asked again after 7 days, and for another build', () {
+        expect(startWith('gen1-moveos5-5.0.2'), isNotNull);
+        expect(PrefsService.getString(PrefsKeys.uncheckedLater, ''), startsWith('hhmis:digest-of-gen1-m|'));
+        now = now.add(const Duration(days: 6));
+        expect(startWith('gen1-moveos5-5.0.2'), isNull, reason: 'the same build within the week');
+        now = now.add(const Duration(days: 2));
+        expect(startWith('gen1-moveos5-5.0.2'), isNotNull, reason: 'a week on: asked again');
+        expect(startWith('gen2-moveos5-5.0.4'), isNotNull, reason: 'another build is its own question');
+      });
+
+      test('the commands stay held all the same', () {
+        startWith('gen1-moveos5-5.0.2');
+        run2((async, b) {
+          b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
+          async.flushMicrotasks();
+          expect(b.n.unchecked.value, isNull);
+          b.calls.clear();
+          b.n.debugSend('sendIntCmd', mode);
+          async.flushMicrotasks();
+          expect(b.calls, isEmpty);
+        });
+      });
+
+      test('while the clock is not trusted, only this run remembers it', () {
+        TrustedClock.debugSetLastGood(now.add(const Duration(days: 30)));
+        expect(TrustedClock.trusted, isFalse);
+        run2((async, b) {
+          b.events.add({'_connected': true, '_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
+          async.flushMicrotasks();
+          b.n.dismissUnchecked();
+          b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
+          async.flushMicrotasks();
+          expect(b.n.unchecked.value, isNull, reason: 'this run: not asked again');
+        });
+        expect(PrefsService.has(PrefsKeys.uncheckedLater), isFalse, reason: 'nothing decided by an untrusted clock');
+        expect(startWith('gen1-moveos5-5.0.2'), isNotNull, reason: 'the next start asks again');
       });
     });
 

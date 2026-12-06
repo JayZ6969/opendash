@@ -160,7 +160,7 @@ class _BootScreenState extends ConsumerState<BootScreen> with TickerProviderStat
                           crossAxisAlignment: WrapCrossAlignment.start,
                           children: [
                             if (stockMissing == null)
-                              PrimaryButton('Launch Stock Dashboard',
+                              PrimaryButton('Open stock dashboard',
                                   key: const ValueKey('boot-stock'), onTap: recovery.launchStockApp),
                             const ReportIssueButton(key: ValueKey('boot-report'), from: 'boot'),
                           ],

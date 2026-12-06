@@ -4,14 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants.dart';
 import '../../state/apps_state.dart';
 import '../../state/error_state.dart';
+import '../../state/qr_card.dart';
 import '../../providers/mock_provider.dart';
-import '../status_bar/status_icons.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../screens/settings/widgets.dart';
 
 /// Replaces the red error screen with escape hatches that get the rider
-/// home: retry, report, safe mode, or the stock dashboard.
+/// home: Retry first, then report, safe mode, the stock dashboard or the
+/// trunk as links.
 class ErrorOverlay extends ConsumerWidget {
   const ErrorOverlay({super.key});
 
@@ -50,24 +51,20 @@ class ErrorOverlay extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 36),
+                    PrimaryButton('Retry', key: const ValueKey('error-retry'), onTap: n.retry),
+                    const SizedBox(height: 16),
                     Wrap(
                       spacing: 16,
-                      runSpacing: 16,
+                      runSpacing: 8,
                       alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.start,
                       children: [
-                        PrimaryButton('Retry', key: const ValueKey('error-retry'), onTap: n.retry),
-                        const ReportIssueButton(key: ValueKey('error-report'), from: 'error'),
-                        PrimaryButton('Safe Mode', key: const ValueKey('error-safe-mode'), onTap: n.safeMode),
+                        TextButtonLink('Report an issue',
+                            key: const ValueKey('error-report'), onTap: () => ref.read(qrCardProvider.notifier).reportIssue(from: 'error')),
+                        TextButtonLink('Safe mode', key: const ValueKey('error-safe-mode'), onTap: n.safeMode),
                         if (stockMissing == null)
-                          PrimaryButton('Launch Stock Dashboard', key: const ValueKey('error-stock'), onTap: n.launchStock),
+                          TextButtonLink('Open stock dashboard', key: const ValueKey('error-stock'), onTap: n.launchStock),
                         if (!locked)
-                          PrimaryButton(
-                            'Open Trunk',
-                            key: const ValueKey('error-trunk'),
-                            icon: TrunkOpenIcon(color: DashColors.bone),
-                            onTap: ref.read(vehicleProvider.notifier).openTrunk,
-                          ),
+                          TextButtonLink('Open trunk', key: const ValueKey('error-trunk'), onTap: ref.read(vehicleProvider.notifier).openTrunk),
                       ],
                     ),
                     if (stockMissing != null) ...[

@@ -286,7 +286,7 @@ void main() {
       await tester.tap(k('safe-stock'));
       await settle(tester);
       expect(find.text('Stock dashboard not installed'), findsOneWidget);
-      expect(find.text('Stock Dashboard'), findsOneWidget);
+      expect(find.text('Open stock dashboard'), findsOneWidget);
     });
 
     testWidgets('boot timeout warns at 15s, offers options at 30s, continue flags no data', (tester) async {

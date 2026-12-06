@@ -868,7 +868,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                   title: '${a.label} stays',
                   body: 'OpenDash does not remove itself, its helper, the scooter\'s own software, '
                       'Android\'s apps, the keyboard or the home screen.',
-                  primaryLabel: 'OK',
+                  primaryLabel: 'Got it',
                   onPrimary: () => _closeRemoveAsk('ok'),
                 ),
         ),
@@ -883,7 +883,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                 'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
                 'Restarting the scooter (stock Settings → Reboot Scooter) also '
                 'brings OpenDash back, button or no button.',
-            primaryLabel: 'Open stock',
+            primaryLabel: 'Open stock dashboard',
             onPrimary: () {
               _closeStockDialog('open_stock');
               ref.read(appsSheetActionsProvider).openStock(widget.surface);

@@ -113,7 +113,7 @@ class PhonePairingOverlay extends ConsumerWidget {
                       const SizedBox(height: 24),
                       _Button(
                         key: const ValueKey('phone-pairing-failed-ok'),
-                        label: 'OK',
+                        label: 'Got it',
                         color: DashColors.slate,
                         textColor: DashColors.bone,
                         onTap: () {

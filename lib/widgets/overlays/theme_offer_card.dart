@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../services/analytics_logger.dart';
+import 'card_actions.dart';
 import '../../state/prompt_turn.dart';
 import '../../state/theme_offer.dart';
 import '../../state/theme_state.dart';
@@ -13,26 +12,6 @@ import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../themes/registry.dart';
 import '../../screens/settings/sections/theme_picker.dart' show previewFor, previewPaletteFor;
-
-Widget _button(WidgetRef ref, String id, String label, VoidCallback onTap, {bool primary = false}) {
-  final p = ref.watch(uiThemeProvider);
-  return GestureDetector(
-    key: ValueKey(id),
-    behavior: HitTestBehavior.opaque,
-    onTap: () {
-      HapticFeedback.lightImpact();
-      uiTap(id);
-      onTap();
-    },
-    child: Container(
-      width: 180,
-      height: DashTouch.min,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: primary ? p.bone : p.slate, borderRadius: BorderRadius.circular(DashRadius.card)),
-      child: Text(label, style: DashText.value(26, color: primary ? p.ink : p.bone)),
-    ),
-  );
-}
 
 /// One card, once, for a theme an update brought: only while unlocked,
 /// proven stopped and with nothing else asking (`themeOfferShownProvider`).
@@ -55,7 +34,7 @@ class ThemeOfferCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-offer-card'),
         padding: const EdgeInsets.all(28),
-        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        decoration: DashModal.card(palette: p),
         child: Row(
           children: [
             Container(
@@ -80,11 +59,10 @@ class ThemeOfferCard extends ConsumerWidget {
                       Text(theme.credits!.note!.split('. ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: p.ash)),
                   ],
                   const SizedBox(height: 20),
-                  Row(children: [
-                    _button(ref, 'theme-offer-not-now', 'Not now', offer.notNow),
-                    const SizedBox(width: 16),
-                    _button(ref, 'theme-offer-try', 'Try it', offer.tryIt, primary: true),
-                  ]),
+                  CardActions(
+                    links: [(id: 'theme-offer-not-now', label: 'Not now', onTap: offer.notNow)],
+                    primary: (id: 'theme-offer-try', label: 'Try it', onTap: offer.tryIt),
+                  ),
                 ],
               ),
             ),
@@ -118,7 +96,7 @@ class _ThemesOfferCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-offer-card'),
         padding: const EdgeInsets.all(28),
-        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        decoration: DashModal.card(palette: p),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -145,11 +123,10 @@ class _ThemesOfferCard extends ConsumerWidget {
               Text('and ${themes.length - _shown} more', style: DashText.caption(18, color: p.ash)),
             ],
             const SizedBox(height: 20),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              _button(ref, 'theme-offer-not-now', 'Not now', offer.notNow),
-              const SizedBox(width: 16),
-              _button(ref, 'theme-offer-see', 'See them', offer.seeAll, primary: true),
-            ]),
+            CardActions(
+              links: [(id: 'theme-offer-not-now', label: 'Not now', onTap: offer.notNow)],
+              primary: (id: 'theme-offer-see', label: 'See them', onTap: offer.seeAll),
+            ),
           ],
         ),
       ),
@@ -175,7 +152,7 @@ class ThemeGuideCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-guide'),
         padding: const EdgeInsets.all(28),
-        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        decoration: DashModal.card(palette: p),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -204,10 +181,12 @@ class ThemeGuideCard extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _button(ref, 'theme-guide-done', 'Got it',
-                  guide.moved ? ref.read(themeMovedProvider.notifier).seen : ref.read(themeGuideProvider.notifier).close, primary: true),
+            CardActions(
+              primary: (
+                id: 'theme-guide-done',
+                label: 'Got it',
+                onTap: guide.moved ? ref.read(themeMovedProvider.notifier).seen : ref.read(themeGuideProvider.notifier).close,
+              ),
             ),
           ],
         ),
@@ -233,7 +212,7 @@ class ThemeWithdrawnCard extends ConsumerWidget {
       child: Container(
         key: const ValueKey('theme-withdrawn-card'),
         padding: const EdgeInsets.all(28),
-        decoration: DashModal.card(palette: p, radius: DashRadius.card),
+        decoration: DashModal.card(palette: p),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -242,10 +221,7 @@ class ThemeWithdrawnCard extends ConsumerWidget {
             const SizedBox(height: 10),
             Text(told.message, style: DashText.caption(22, color: p.ash)),
             const SizedBox(height: 20),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _button(ref, 'theme-withdrawn-ok', 'OK', ref.read(themeWithdrawalProvider.notifier).ok, primary: true),
-            ),
+            CardActions(primary: (id: 'theme-withdrawn-ok', label: 'Got it', onTap: ref.read(themeWithdrawalProvider.notifier).ok)),
           ],
         ),
       ),
