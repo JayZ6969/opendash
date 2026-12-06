@@ -84,16 +84,11 @@ void main() {
   });
 
   group('profile', () {
-    test('mock data and deferred editing', () {
+    test('mock data', () {
       withApp((async, c, v) {
         final p = c.read(profileProvider);
         expect(p.name, 'Owner');
-        expect(p.registrationNumber, 'KL 01 AB 1234');
-        expect(p.isPrimary, isTrue);
-        c.read(profileProvider.notifier).requestEdit();
-        expect(toast(c), 'Editing requires a keyboard (Phase 2)');
-        c.read(profileProvider.notifier).setScooterName('Bolt');
-        expect(c.read(profileProvider).scooterName, 'Bolt');
+        expect(p.scooterName, 'My S1 Pro');
       });
     });
   });

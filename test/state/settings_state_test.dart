@@ -8,7 +8,6 @@ import 'package:opendash/state/passcode_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/state/sound_settings.dart';
 import 'package:opendash/state/toast_state.dart';
 
 void main() {
@@ -197,29 +196,6 @@ void main() {
         c.read(changePasscodeProvider.notifier).deleteDigit();
         expect(c.read(changePasscodeProvider).enteredDigits, [1]);
       });
-    });
-  });
-
-  group('sound settings', () {
-    test('preset switch changes the visible parameters; reset restores defaults', () {
-      final c = ProviderContainer();
-      c.listen(toastProvider, (_, _) {});
-      final n = c.read(soundSettingsProvider.notifier);
-      expect(c.read(soundSettingsProvider).presetParams.map((p) => p.$1), ['Bite', 'Analog / Cyber']);
-      n.setPreset(SoundPreset.vintage);
-      expect(c.read(soundSettingsProvider).presetParams, [('Age', 30), ('Size', 60)]);
-      n.setPresetParam(0, 90);
-      n.setPresetParam(1, 200);
-      expect(c.read(soundSettingsProvider).vintageAge, 90);
-      expect(c.read(soundSettingsProvider).vintageSize, 100);
-      expect(c.read(soundSettingsProvider).boltBite, 50, reason: 'other presets untouched');
-      n.setSoundVolume(10);
-      n.setSystemSound(false);
-      expect(c.read(soundSettingsProvider), isNot(const SoundSettings()));
-      n.reset();
-      expect(c.read(soundSettingsProvider), const SoundSettings());
-      expect(c.read(toastProvider)!.message, 'Sound settings reset');
-      c.dispose();
     });
   });
 

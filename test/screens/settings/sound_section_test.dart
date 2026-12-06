@@ -6,36 +6,20 @@ import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/state/sound_settings.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, {required bool live}) async {
+  Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
-        home: Material(child: SingleChildScrollView(child: SoundSection(live: live))),
+        home: Material(child: SingleChildScrollView(child: const SoundSection())),
       ),
     ));
     await tester.pump();
   }
 
-  testWidgets('the mock shows every control', (tester) async {
-    await pump(tester, live: false);
-    expect(find.text('Motor sound volume'), findsOneWidget);
-    expect(find.text('Motor Volume'), findsNothing);
-    expect(find.text('Chime volume'), findsOneWidget);
-    expect(find.text('Sound volume'), findsOneWidget);
-    expect(find.text('System sound'), findsOneWidget);
-    expect(find.byKey(const ValueKey('param-bolt-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('sound-reset')), findsOneWidget);
-    expect(find.byKey(const ValueKey('sound-mood-note')), findsNothing);
-    expect(find.text('MOTOR SOUND'), findsOneWidget);
-    expect(find.text('Bite and Analog / Cyber are kept on this screen only. The scooter has no command for them, so they do not change the sound it plays.'),
-        findsOneWidget);
-    expect(find.text('50%'), findsWidgets, reason: 'volumes carry their unit');
-  });
-
-  testWidgets('on the scooter only what HHMIS carries is shown', (tester) async {
-    await pump(tester, live: true);
+  testWidgets('only what HHMIS carries is shown', (tester) async {
+    await pump(tester);
     expect(find.byKey(const ValueKey('preset-bolt')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-eclipse')), findsOneWidget);
     expect(find.text('Media volume'), findsOneWidget, reason: 'music and calls, as stock\'s Sounds page');
@@ -47,11 +31,13 @@ void main() {
     expect(find.text('System sound'), findsNothing);
     expect(find.byKey(const ValueKey('param-bolt-0')), findsNothing);
     expect(find.byKey(const ValueKey('sound-reset')), findsNothing);
+    expect(find.text('MOTOR SOUND'), findsOneWidget);
+    expect(find.text('50%'), findsWidgets, reason: 'volumes carry their unit');
     expect(find.byKey(const ValueKey('engine-sound-switch')), findsNothing, reason: 'stock\'s switch reaches nothing; the slider is the switch');
   });
 
   testWidgets('Motor Sound reads Off at 0 and at a level the scooter hears as 0', (tester) async {
-    await pump(tester, live: true);
+    await pump(tester);
     final container = ProviderScope.containerOf(tester.element(find.byType(SoundSection)));
     final n = container.read(soundSettingsProvider.notifier);
     n.setMotorVolume(0);

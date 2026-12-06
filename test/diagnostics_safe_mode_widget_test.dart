@@ -141,19 +141,13 @@ void main() {
         reason: 'scrolled to the bottom, it jumped back to the top as the scooter moved off');
   });
 
-  testWidgets('profile shows mock data and defers editing', (tester) async {
+  testWidgets('profile shows the mock names in the scooter\'s rows', (tester) async {
     await pumpApp(tester);
     await openSection(tester, 'myScooter');
-    expect(find.text('KL 01 AB 1234'), findsOneWidget);
-    expect(find.text('Owner (you)'), findsOneWidget);
-    await tester.tap(k('profile-edit-registration'));
-    await settle(tester);
-    expect(find.text('Editing requires a keyboard (Phase 2)'), findsOneWidget);
-    await tester.ensureVisible(k('profile-add-rider'));
-    await settle(tester);
-    await tester.tap(k('profile-add-rider'));
-    await settle(tester);
-    expect(find.text('Multi-rider coming in a future update'), findsOneWidget);
+    expect(k('profile-live'), findsOneWidget);
+    expect(find.descendant(of: k('profile-name'), matching: find.text('Owner'), matchRoot: true), findsOneWidget);
+    expect(find.text('My S1 Pro'), findsOneWidget);
+    expect(k('profile-add-rider'), findsNothing);
   });
 
   testWidgets('safe mode replaces the UI; retry returns', (tester) async {

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/mock_provider.dart';
 import '../services/prefs_service.dart';
 import 'riding_lockout.dart';
-import 'toast_state.dart';
 import '../services/analytics_logger.dart';
 
 enum SoundPreset {
@@ -21,105 +20,46 @@ enum SoundPreset {
   final int moodId;
 }
 
-/// Engine sound preset and mix. On the scooter the preset, Motor Sound and
-/// Chime Volume go to HHMIS and the two volumes follow the vehicle's stored
-/// levels; the rest is local (hidden there).
+/// Engine sound preset and volumes. The preset, Motor Sound and Chime Volume
+/// go to HHMIS and the two volumes follow the vehicle's stored levels.
 class SoundSettings {
   const SoundSettings({
     this.preset = SoundPreset.bolt,
-    this.boltBite = 50,
-    this.boltBlend = 50,
-    this.vintageAge = 30,
-    this.vintageSize = 60,
-    this.eclipseOrbit = 50,
-    this.eclipsePhase = 50,
-    this.soundVolume = 70,
     this.motorVolume = 50,
     this.chimeVolume = 60,
-    this.systemSound = true,
   });
 
   final SoundPreset preset;
-  final int boltBite;
-  final int boltBlend;
-  final int vintageAge;
-  final int vintageSize;
-  final int eclipseOrbit;
-  final int eclipsePhase;
-  final int soundVolume;
   final int motorVolume;
   final int chimeVolume;
-  final bool systemSound;
 
   /// Every HHMIS switches the engine sound off at motor volume 0 and on above
   /// it (`SettingsServerConnection.setMotorVolume`); stock's Motor Sound
   /// slider is the only control, so the slider at 0 is off.
   bool get motorSoundOn => SoundSettingsNotifier.vehicleLevel(motorVolume) > 0;
 
-  /// (label, value) pairs for the active preset's two parameters.
-  List<(String, int)> get presetParams => switch (preset) {
-        SoundPreset.bolt => [('Bite', boltBite), ('Analog / Cyber', boltBlend)],
-        SoundPreset.vintage => [('Age', vintageAge), ('Size', vintageSize)],
-        SoundPreset.eclipse => [('Orbit', eclipseOrbit), ('Phase', eclipsePhase)],
-      };
-
   SoundSettings copyWith({
     SoundPreset? preset,
-    int? boltBite,
-    int? boltBlend,
-    int? vintageAge,
-    int? vintageSize,
-    int? eclipseOrbit,
-    int? eclipsePhase,
-    int? soundVolume,
     int? motorVolume,
     int? chimeVolume,
-    bool? systemSound,
   }) =>
       SoundSettings(
         preset: preset ?? this.preset,
-        boltBite: boltBite ?? this.boltBite,
-        boltBlend: boltBlend ?? this.boltBlend,
-        vintageAge: vintageAge ?? this.vintageAge,
-        vintageSize: vintageSize ?? this.vintageSize,
-        eclipseOrbit: eclipseOrbit ?? this.eclipseOrbit,
-        eclipsePhase: eclipsePhase ?? this.eclipsePhase,
-        soundVolume: soundVolume ?? this.soundVolume,
         motorVolume: motorVolume ?? this.motorVolume,
         chimeVolume: chimeVolume ?? this.chimeVolume,
-        systemSound: systemSound ?? this.systemSound,
       );
 
-  List<Object> get _f => [
-        preset, boltBite, boltBlend, vintageAge, vintageSize, eclipseOrbit,
-        eclipsePhase, soundVolume, motorVolume, chimeVolume, systemSound,
-      ];
+  @override
+  bool operator ==(Object other) =>
+      other is SoundSettings && other.preset == preset && other.motorVolume == motorVolume && other.chimeVolume == chimeVolume;
 
   @override
-  bool operator ==(Object other) {
-    if (other is! SoundSettings) return false;
-    final a = _f, b = other._f;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  @override
-  int get hashCode => Object.hashAll(_f);
+  int get hashCode => Object.hash(preset, motorVolume, chimeVolume);
 
   Map<String, Object> toJson() => {
         'preset': preset.name,
-        'boltBite': boltBite,
-        'boltBlend': boltBlend,
-        'vintageAge': vintageAge,
-        'vintageSize': vintageSize,
-        'eclipseOrbit': eclipseOrbit,
-        'eclipsePhase': eclipsePhase,
-        'soundVolume': soundVolume,
         'motorVolume': motorVolume,
         'chimeVolume': chimeVolume,
-        'systemSound': systemSound,
       };
 
   /// Field by field, so one bad value keeps the others.
@@ -140,19 +80,10 @@ class SoundSettings {
       return v is int ? v.clamp(0, 100) : fallback;
     }
     final preset = SoundPreset.values.cast<SoundPreset?>().firstWhere((p) => p!.name == map['preset'], orElse: () => null);
-    final system = map['systemSound'];
     return SoundSettings(
       preset: preset ?? d.preset,
-      boltBite: level('boltBite', d.boltBite),
-      boltBlend: level('boltBlend', d.boltBlend),
-      vintageAge: level('vintageAge', d.vintageAge),
-      vintageSize: level('vintageSize', d.vintageSize),
-      eclipseOrbit: level('eclipseOrbit', d.eclipseOrbit),
-      eclipsePhase: level('eclipsePhase', d.eclipsePhase),
-      soundVolume: level('soundVolume', d.soundVolume),
       motorVolume: level('motorVolume', d.motorVolume),
       chimeVolume: level('chimeVolume', d.chimeVolume),
-      systemSound: system is bool ? system : d.systemSound,
     );
   }
 }
@@ -211,21 +142,6 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     if (next != state) _set(next);
   }
 
-  /// Sets the n-th parameter (0 or 1) of the active preset.
-  void setPresetParam(int index, int value) {
-    final v = value.clamp(0, 100);
-    _set(switch ((state.preset, index)) {
-      (SoundPreset.bolt, 0) => state.copyWith(boltBite: v),
-      (SoundPreset.bolt, _) => state.copyWith(boltBlend: v),
-      (SoundPreset.vintage, 0) => state.copyWith(vintageAge: v),
-      (SoundPreset.vintage, _) => state.copyWith(vintageSize: v),
-      (SoundPreset.eclipse, 0) => state.copyWith(eclipseOrbit: v),
-      (SoundPreset.eclipse, _) => state.copyWith(eclipsePhase: v),
-    });
-  }
-
-  void setSoundVolume(int v) => _set(state.copyWith(soundVolume: v.clamp(0, 100)));
-
   void setMotorVolume(int v) {
     if (_refused) return;
     final percent = v.clamp(0, 100);
@@ -244,12 +160,5 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     if (level == _chimeLevel) return;
     _chimeLevel = level;
     ref.read(vehicleProvider.notifier).setChimeVolume(level);
-  }
-
-  void setSystemSound(bool on) => _set(state.copyWith(systemSound: on));
-
-  void reset() {
-    _set(const SoundSettings());
-    ref.read(toastProvider.notifier).show('Sound settings reset');
   }
 }

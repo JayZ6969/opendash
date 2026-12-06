@@ -67,7 +67,6 @@ void main() {
     await tester.pump();
     expect(container.read(soundSettingsProvider).preset, SoundPreset.vintage);
     await settle(tester);
-    expect(find.text('Age'), findsOneWidget);
     await tester.tap(k('section-myScooter'));
     await settle(tester);
     expect(find.text('MoveOS'), findsNothing, reason: 'the versions are folded away');
@@ -129,7 +128,7 @@ void main() {
     await openSettings(tester);
     await tester.tap(k('section-connectivity'));
     await settle(tester);
-    expect(find.text('HomeWifi_5G'), findsOneWidget);
+    expect(k('wifi-status'), findsOneWidget);
     await tester.ensureVisible(k('manage-devices'));
     await settle(tester);
     await tester.tap(k('manage-devices'));

@@ -240,15 +240,13 @@ void main() {
         tester.getSize(find.byType(KeyValueRow).first).height,
         greaterThanOrEqualTo(DashTouch.row),
       );
-      expect(
-        tester.getSize(k('profile-edit-registration')).height,
-        greaterThanOrEqualTo(DashTouch.row),
-      );
+      await tester.tap(k('section-connectivity'));
+      await settle(tester);
       expect(
         tester.getSize(find.byType(PrimaryButton).first).height,
         greaterThanOrEqualTo(DashTouch.control),
       );
-      await tester.tap(k('section-connectivity'));
+      await tester.tap(k('section-riding'));
       await settle(tester);
       expect(
         tester.getSize(find.byType(ToggleRow).first).height,
