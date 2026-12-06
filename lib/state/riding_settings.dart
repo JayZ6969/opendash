@@ -353,7 +353,15 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
         }
       }
     });
-    final settings = RidingSettings.fromPrefs();
+    var settings = RidingSettings.fromPrefs();
+    // Switches the vehicle replayed before this was built (a rider who
+    // unlocked is told apart after the replay): vehicle wins here too. The
+    // stand sensor keeps its own path through the listener below.
+    for (final f in RidingFeature.values) {
+      if (f == RidingFeature.sideStandCutOff) continue;
+      final on = ref.read(vehicleProvider).featureMirror[f.name];
+      if (on != null && on != settings.isOn(f)) settings = settings.copyWith(features: {...settings.features, f: on});
+    }
     final vehicle = ref.read(vehicleProvider.notifier);
     vehicle.syncFeatures(settings);
     vehicle.companionRequestHandler = _companionRequest;
@@ -551,6 +559,8 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       PrefsService.setBool(PrefsKeys.flatCheckPassed, true);
     }
     if (!ok) _unconfirmed(f, waiting.$2, false);
+    // Stock saves this one to the rider's profile itself, on the answer.
+    if (ok && f == RidingFeature.autoTurnOff) ref.read(vehicleProvider.notifier).saveAutoTurnOffToProfile(waiting.$2);
   }
 
   /// Like the regen pick: a toggle the scooter did not take goes back to

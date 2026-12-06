@@ -260,6 +260,11 @@ class DayNightStyles extends Notifier<({DashTheme day, DashTheme night})> {
     }
     logSettingsChange('appearance', from.name, a.name);
     logEvent('theme', 'appearance', {'to': a.name, 'source': source});
+    ref.read(vehicleProvider.notifier).saveThemeToProfile(switch (a) {
+      Appearance.light => 0,
+      Appearance.dark => 1,
+      Appearance.auto => 2,
+    });
     ref.read(toastProvider.notifier).show('Appearance: ${a.label}');
   }
 }
