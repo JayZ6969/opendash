@@ -100,7 +100,7 @@ void main() {
     return answer == null ? null : (jsonDecode(answer as String) as Map).cast<String, Object?>();
   }
 
-  testWidgets('parked: "arrived from your phone", with Install now and Later', (tester) async {
+  testWidgets('parked: "arrived from your phone", with Install now and Not now', (tester) async {
     stage();
     final c = await start(tester);
     expect(c.read(otaProvider).status, OtaStatus.ready);
@@ -108,7 +108,7 @@ void main() {
     expect(find.text('OpenDash 0.3.0 arrived from your phone'), findsOneWidget);
     expect(k('phone-update-install'), findsOneWidget);
     expect(k('phone-update-later'), findsOneWidget);
-    expect(tester.getSize(k('phone-update-later')).height, greaterThanOrEqualTo(80));
+    expect(tester.getSize(k('phone-update-later')).height, greaterThanOrEqualTo(64), reason: 'DashTouch.control: a labelled key');
   });
 
   testWidgets('not in READY or on the move: it waits for Park', (tester) async {

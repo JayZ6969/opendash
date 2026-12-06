@@ -150,9 +150,9 @@ const whatsNewRegions = [
 ];
 
 const whatsNewTaps = {
-  'whats-new-dismiss': (DashTouch.min, DashTouch.min),
-  'whats-new-open': (DashTouch.min, DashTouch.min),
-  'whats-new-close': (DashTouch.min, DashTouch.min),
+  'whats-new-dismiss': (DashTouch.min, DashTouch.control),
+  'whats-new-open': (DashTouch.min, DashTouch.control),
+  'whats-new-close': (DashTouch.min, DashTouch.control),
   'whats-new-return': (DashTouch.min, DashTouch.control),
   'whats-new-show-0': (DashTouch.min, DashTouch.control),
   'whats-new-show-1': (DashTouch.min, DashTouch.control),
@@ -772,7 +772,7 @@ final scenes = <String, Scene>{
     await PrefsService.init();
     addTearDown(PrefsService.resetForTest);
     d.container.invalidate(whatsNewPendingProvider);
-    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setVehicleState(VehicleState.parked);
   },
   "what's new list": (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
@@ -785,17 +785,17 @@ final scenes = <String, Scene>{
   },
   // After a Show me, on the dash at a stop.
   "the way back to what's new": (d) async {
-    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setVehicleState(VehicleState.parked);
     _visitTwo(d);
   },
   // Classic's key takes the projection chip's slot; Apex has no chip.
   "the way back to what's new, a way back to CarPlay pending": (d) async {
-    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setVehicleState(VehicleState.parked);
     d.container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
     _visitTwo(d);
   },
   "the way back to what's new, navigating, a way back to CarPlay pending": (d) async {
-    d.vehicle.setVehicleState(VehicleState.ready);
+    d.vehicle.setVehicleState(VehicleState.parked);
     d.vehicle.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
     d.container.read(projectionResumeProvider.notifier).offer(appCatalog.firstWhere((a) => a.id == 'carplay'));
     _visitTwo(d);
@@ -1271,7 +1271,7 @@ void main() {
             testWidgets('${theme.id}: guide $name at ${profile.name} on ${palette.id}', (tester) async {
               final d = await Dash.boot(tester, profile, theme: theme);
               d.container.read(themeProvider.notifier).setTheme(palette.palette);
-              d.vehicle.setVehicleState(VehicleState.ready);
+              d.vehicle.setVehicleState(VehicleState.parked);
               await d.settle();
               d.container.read(themeGuideProvider.notifier).showForTest(guide(theme));
               await d.settle();
@@ -1294,7 +1294,7 @@ void main() {
               expect(small, isEmpty);
               final done = d.rect('theme-guide-done')!;
               expect(done.width, greaterThanOrEqualTo(DashTouch.min - 1));
-              expect(done.height, greaterThanOrEqualTo(DashTouch.min - 1));
+              expect(done.height, greaterThanOrEqualTo(DashTouch.control - 1));
               expect(find.byKey(const ValueKey('theme-guide-done')).hitTestable(), findsOneWidget);
               // Its words on its card at the text floor, whichever palette.
               final card = d.container.read(uiThemeProvider);

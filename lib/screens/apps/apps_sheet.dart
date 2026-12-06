@@ -878,7 +878,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           key: const ValueKey('stock-dashboard-dialog'),
           child: ConfirmCard(
             width: 520,
-            title: 'Open stock dashboard',
+            title: 'Stock dashboard',
             body: 'Launches the original stock dashboard.\n\n'
                 'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
                 'Restarting the scooter (stock Settings → Reboot Scooter) also '

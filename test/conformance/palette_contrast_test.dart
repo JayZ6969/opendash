@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opendash/models/release_notes.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/themes/registry.dart';

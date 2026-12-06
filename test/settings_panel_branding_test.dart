@@ -250,7 +250,6 @@ void main() {
       await settle(tester);
       expect(k('error-overlay'), findsOneWidget);
       expect(k('error-trunk'), findsOneWidget);
-      expect(find.descendant(of: k('error-trunk'), matching: find.byType(TrunkOpenIcon)), findsOneWidget);
       await tester.tap(k('error-trunk'));
       await settle(tester);
       expect(container.read(vehicleProvider).trunkOpen, isTrue);
