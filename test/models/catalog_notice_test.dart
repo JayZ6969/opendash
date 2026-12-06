@@ -54,6 +54,67 @@ void main() {
     expect(n.until, DateTime(2027, 1, 1));
   });
 
+  group('qr: a code on the card itself', () {
+    const url = 'https://example.org/new-thing';
+    ({CatalogNotice? notice, String? reason, String? ignored}) read(Object? qr) => readNotice({...good, 'qr': qr}, 0);
+
+    test('an https address and a caption read', () {
+      final r = read({'url': url, 'caption': 'Scan to see it'});
+      expect(r.notice!.qr!.url, url);
+      expect(r.notice!.qr!.caption, 'Scan to see it');
+      expect(r.ignored, isNull);
+    });
+
+    test('no caption: the build\'s own', () {
+      expect(read({'url': url}).notice!.qr!.caption, kNoticeQrCaption);
+    });
+
+    test('a qr that does not read is left off; the notice stays, the part is named', () {
+      for (final bad in <Object?>[
+        'https://example.org',
+        {'caption': 'x'},
+        {'url': 'http://example.org/x'},
+        {'url': 'https://example.org/${'a' * kNoticeUrlMax}'},
+        {'url': 'https://example.org/a b'},
+        {'url': 'https://user:pw@example.org/'},
+        {'url': url, 'caption': 'W' * (kNoticeLabelMax + 1)},
+        {'url': url, 'caption': '<b>x</b>'},
+        {'url': url, 'caption': 3},
+      ]) {
+        final r = read(bad);
+        expect(r.notice, isNotNull, reason: '$bad');
+        expect(r.notice!.qr, isNull, reason: '$bad');
+        expect(r.ignored, 'qr', reason: '$bad');
+      }
+    });
+
+    test('a notice without qr is as before', () {
+      final r = readNotice(good, 0);
+      expect(r.notice!.qr, isNull);
+      expect(r.ignored, isNull);
+      expect(r.notice!.button, same(r.notice!.action));
+    });
+
+    test('a link button to the same address is left to the code; another address keeps its button', () {
+      final same = readNotice({...good, 'action': {'type': 'link', 'label': 'Open', 'url': url}, 'qr': {'url': url}}, 0).notice!;
+      expect(same.action, isNotNull);
+      expect(same.button, isNull);
+      final other = readNotice({...good, 'action': {'type': 'link', 'label': 'Open', 'url': 'https://example.org/b'}, 'qr': {'url': url}}, 0).notice!;
+      expect(other.button, isNotNull);
+      final update = readNotice({...good, 'qr': {'url': url}}, 0).notice!;
+      expect(update.button!.type, 'update');
+    });
+
+    test('readNotices keeps the notice and names what it left off', () {
+      final r = readNotices([
+        {...good, 'qr': {'url': 'http://x.org'}},
+      ]);
+      expect(r.notices, hasLength(1));
+      expect(r.dropped, isEmpty);
+      expect(r.ignored, [('fix-0.6.1', 'qr')]);
+    });
+  });
+
   test('fields it does not know are ignored', () {
     expect(reason({...good, 'colour': 'red', 'priority': 9}), isNull);
   });

@@ -169,6 +169,7 @@ void main() {
     expect(raw, isA<List>(), reason: '"notices": [] when there are none');
     final read = readNotices(doc!.notices);
     expect(read.dropped, isEmpty, reason: 'id, reason: ${read.dropped}');
+    expect(read.ignored, isEmpty, reason: 'a part left off (id, part): ${read.ignored}');
   });
 
   test('links: only the names a build shows, each an https address', () {
