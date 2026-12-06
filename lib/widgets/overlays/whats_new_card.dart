@@ -287,7 +287,7 @@ class _List extends ConsumerWidget {
                     key: const ValueKey('whats-new-follow'),
                     children: [
                       Expanded(
-                        child: Text('See what changed in video, and what is coming next:',
+                        child: Text('Follow OpenDash: scan a code with your phone camera for news, ride videos and what is coming next.',
                             key: const ValueKey('whats-new-follow-text'), style: DashText.caption(20, color: p.ash)),
                       ),
                       const SizedBox(width: 24),
