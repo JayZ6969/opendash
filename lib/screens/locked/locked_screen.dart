@@ -130,8 +130,17 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
                 ),
               ),
-              _StockWayOut(lockStyle),
-              Flexible(child: _HandlebarFree(lockStyle)),
+              // One column beside Emergency, so neither halves the other's room.
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _StockWayOut(lockStyle),
+                    if (ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected))) _HandlebarFree(lockStyle),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -350,8 +359,6 @@ class _HandlebarFree extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final free = ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected));
-    if (!free) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(left: 16),
       child: Column(
