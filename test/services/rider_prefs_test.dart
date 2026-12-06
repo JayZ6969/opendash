@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/rider_prefs.dart';
 import 'package:opendash/state/riding_settings.dart';
@@ -47,10 +48,10 @@ void main() {
   });
 
   group('which rider a profile is', () {
-    test('the first owner seen keeps the plain keys', () {
-      expect(RiderPrefs.resolve(key: 'aa', type: 'OWNER', owner: null), (namespace: '', owner: 'aa'));
-      expect(RiderPrefs.resolve(key: 'aa', type: 'OWNER', owner: 'aa'), (namespace: '', owner: 'aa'));
-      expect(RiderPrefs.resolve(key: 'aa', type: null, owner: 'aa'), (namespace: '', owner: 'aa'));
+    test('the first owner seen is recorded, and the owner has a namespace like anyone', () {
+      expect(RiderPrefs.resolve(key: 'aa', type: 'OWNER', owner: null), (namespace: 'aa', owner: 'aa'));
+      expect(RiderPrefs.resolve(key: 'aa', type: 'OWNER', owner: 'aa'), (namespace: 'aa', owner: 'aa'));
+      expect(RiderPrefs.resolve(key: 'aa', type: null, owner: 'aa'), (namespace: 'aa', owner: 'aa'));
     });
 
     test('anyone else gets a namespace of their own, a new owner after a transfer too', () {
@@ -69,28 +70,64 @@ void main() {
     test('a key that is not a plain hex digest is refused', () {
       expect(RiderPrefs.resolve(key: 'a.b', type: 'SECONDARY', owner: 'aa'), isNull);
       expect(RiderPrefs.resolve(key: 'x' * 65, type: 'SECONDARY', owner: 'aa'), isNull);
+      expect(RiderPrefs.resolve(key: RiderPrefs.pending, type: 'OWNER', owner: null), isNull);
     });
   });
 
+  group('one place for every rider\'s settings', () {
+    test('a per-rider key is always under its rider, the owner too; a device key never', () {
+      expect(RiderPrefs.storedAs('aa', PrefsKeys.use24h), 'rider.aa.${PrefsKeys.use24h}');
+      expect(RiderPrefs.storedAs(RiderPrefs.pending, PrefsKeys.use24h), 'rider.pending.${PrefsKeys.use24h}');
+      expect(RiderPrefs.storedAs('aa', PrefsKeys.vin), PrefsKeys.vin);
+      expect(RiderPrefs.callerKey('aa', 'rider.aa.${PrefsKeys.use24h}'), PrefsKeys.use24h);
+      expect(RiderPrefs.callerKey('aa', 'rider.bb.${PrefsKeys.use24h}'), isNull);
+      expect(RiderPrefs.callerKey('aa', PrefsKeys.use24h), isNull, reason: 'a plain copy is no rider\'s');
+      expect(RiderPrefs.callerKey('aa', PrefsKeys.vin), PrefsKeys.vin);
+    });
+  });
+
+  /// What is on disk, every key as stored.
+  Future<Map<String, Object?>> disk() async {
+    final p = await SharedPreferences.getInstance();
+    return {for (final k in p.getKeys()) k: p.get(k)};
+  }
+
+  Future<void> boot() async {
+    PrefsService.resetForTest();
+    await PrefsService.init();
+  }
+
   group('the store per rider', () {
     setUp(() async {
+      AnalyticsLogger.instance.resetForTest();
       SharedPreferences.setMockInitialValues({
-        PrefsKeys.themeChoice: '{"theme":"apex"}',
-        PrefsKeys.use24h: true,
-        PrefsKeys.brightness: 70,
-        PrefsKeys.ridingFeature('smartDrl'): false,
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.ridersKnown: 'aa',
+        PrefsKeys.riderLast: 'aa',
+        'rider.aa.${PrefsKeys.themeChoice}': '{"theme":"apex"}',
+        'rider.aa.${PrefsKeys.use24h}': true,
+        'rider.aa.${PrefsKeys.brightness}': 70,
+        'rider.aa.${PrefsKeys.ridingFeature('smartDrl')}': false,
         PrefsKeys.ridingFeature('sideStandCutOff'): true,
         PrefsKeys.analyticsEnabled: true,
         PrefsKeys.vin: 'V',
       });
-      PrefsService.resetForTest();
-      await PrefsService.init();
+      await boot();
     });
 
-    test('the owner\'s settings are where they always were: nothing to migrate', () {
-      expect(PrefsService.rider, '');
+    test('the owner\'s settings are read from the owner\'s namespace', () {
+      expect(PrefsService.rider, 'aa');
       expect(PrefsService.getString(PrefsKeys.themeChoice, ''), '{"theme":"apex"}');
       expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
+    });
+
+    test('a write lands in the rider\'s namespace, the owner\'s too, and a device key stays plain', () async {
+      await PrefsService.setBool(PrefsKeys.useMiles, true);
+      await PrefsService.setString(PrefsKeys.vin, 'W');
+      final d = await disk();
+      expect(d['rider.aa.${PrefsKeys.useMiles}'], isTrue);
+      expect(d.containsKey(PrefsKeys.useMiles), isFalse);
+      expect(d[PrefsKeys.vin], 'W');
     });
 
     test('a rider seen for the first time starts from the owner\'s settings', () async {
@@ -107,7 +144,7 @@ void main() {
       await PrefsService.setString(PrefsKeys.themeChoice, '{"theme":"pulse"}');
       await PrefsService.setBool(PrefsKeys.analyticsEnabled, false);
       await PrefsService.setBool(PrefsKeys.ridingFeature('sideStandCutOff'), false);
-      await PrefsService.useRider('');
+      await PrefsService.useRider('aa');
       expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
       expect(PrefsService.getString(PrefsKeys.themeChoice, ''), '{"theme":"apex"}');
       expect(PrefsService.getBool(PrefsKeys.analyticsEnabled, true), isFalse);
@@ -120,7 +157,7 @@ void main() {
     test('a rider seen before is not copied over again', () async {
       await PrefsService.useRider('bb');
       await PrefsService.remove(PrefsKeys.use24h);
-      await PrefsService.useRider('');
+      await PrefsService.useRider('aa');
       await PrefsService.setInt(PrefsKeys.brightness, 10);
       await PrefsService.useRider('bb');
       expect(PrefsService.has(PrefsKeys.use24h), isFalse);
@@ -130,8 +167,7 @@ void main() {
     test('a start goes back to the last rider\'s settings', () async {
       await PrefsService.useRider('bb');
       await PrefsService.setBool(PrefsKeys.use24h, false);
-      PrefsService.resetForTest();
-      await PrefsService.init();
+      await boot();
       expect(PrefsService.rider, 'bb');
       expect(PrefsService.getBool(PrefsKeys.use24h, true), isFalse);
     });
@@ -140,8 +176,183 @@ void main() {
       await PrefsService.useRider('bb');
       await PrefsService.setBool(PrefsKeys.ridingFeature('hillHold'), true);
       expect(PrefsService.keysStartingWith('riding_'), unorderedEquals(['riding_smartDrl', 'riding_hillHold', 'riding_sideStandCutOff']));
-      await PrefsService.useRider('');
+      await PrefsService.useRider('aa');
       expect(PrefsService.keysStartingWith('riding_'), unorderedEquals(['riding_smartDrl', 'riding_sideStandCutOff']));
+    });
+  });
+
+  group('a fresh install', () {
+    setUp(() async {
+      AnalyticsLogger.instance.resetForTest();
+      SharedPreferences.setMockInitialValues({});
+      await boot();
+    });
+
+    test('settings made before any rider is known are held for the owner, who takes them', () async {
+      expect(PrefsService.rider, RiderPrefs.pending);
+      await PrefsService.setBool(PrefsKeys.use24h, true);
+      await PrefsService.recordOwner('aa');
+      expect(PrefsService.rider, 'aa');
+      expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
+      final d = await disk();
+      expect(d['rider.aa.${PrefsKeys.use24h}'], isTrue);
+      expect(d.keys.where((k) => k.startsWith('rider.pending.')), isEmpty);
+      expect(d[PrefsKeys.riderLast], 'aa');
+    });
+  });
+
+  group('settings from before every rider had a namespace', () {
+    const legacy = <String, Object>{
+      PrefsKeys.themeChoice: '{"theme":"apex"}',
+      PrefsKeys.use24h: true,
+      PrefsKeys.brightness: 70,
+      'riding_smartDrl': false,
+    };
+    const device = <String, Object>{
+      'riding_sideStandCutOff': true,
+      PrefsKeys.analyticsEnabled: false,
+      PrefsKeys.vin: 'V',
+      'faultHistory': '[]',
+    };
+
+    Map<String, Object?> under(Map<String, Object?> d, String ns) => {
+          for (final e in d.entries)
+            if (e.key.startsWith('rider.$ns.')) e.key.substring('rider.$ns.'.length): e.value,
+        };
+
+    void expectLegacyGone(Map<String, Object?> d) {
+      for (final k in legacy.keys) {
+        expect(d.containsKey(k), isFalse, reason: '$k left in plain');
+      }
+      for (final e in device.entries) {
+        expect(d[e.key], e.value, reason: '${e.key} is the device\'s');
+      }
+    }
+
+    setUp(AnalyticsLogger.instance.resetForTest);
+
+    test('with the owner known, they move into the owner\'s namespace', () async {
+      SharedPreferences.setMockInitialValues({
+        ...legacy,
+        ...device,
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.ridersKnown: 'bb',
+        PrefsKeys.riderLast: '',
+        'rider.bb.${PrefsKeys.use24h}': false,
+      });
+      await boot();
+      final d = await disk();
+      expect(under(d, 'aa'), legacy);
+      expect(under(d, 'bb'), {PrefsKeys.use24h: false});
+      expectLegacyGone(d);
+      expect(PrefsService.rider, 'aa');
+      expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
+      expect(d[PrefsKeys.ridersKnown].toString().split(','), containsAll(['aa', 'bb']));
+      expect(AnalyticsLogger.instance.recent('rider', 'migrate').single['data'], {'moved': 4, 'to': 'owner'});
+    });
+
+    test('the last rider, when it was not the owner, stays the one on screen', () async {
+      SharedPreferences.setMockInitialValues({
+        ...legacy,
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.ridersKnown: 'bb',
+        PrefsKeys.riderLast: 'bb',
+        'rider.bb.${PrefsKeys.use24h}': false,
+      });
+      await boot();
+      expect(PrefsService.rider, 'bb');
+      expect(PrefsService.getBool(PrefsKeys.use24h, true), isFalse);
+    });
+
+    test('with no owner known, they are held, and the first owner seen takes them', () async {
+      SharedPreferences.setMockInitialValues({...legacy, ...device});
+      await boot();
+      var d = await disk();
+      expect(under(d, RiderPrefs.pending), legacy);
+      expectLegacyGone(d);
+      expect(d[PrefsKeys.riderLast], RiderPrefs.pending);
+      expect(PrefsService.rider, RiderPrefs.pending);
+      expect(PrefsService.getString(PrefsKeys.themeChoice, ''), '{"theme":"apex"}');
+      expect(AnalyticsLogger.instance.recent('rider', 'migrate').single['data'], {'moved': 4, 'to': 'pending'});
+
+      await PrefsService.recordOwner('aa');
+      d = await disk();
+      expect(under(d, 'aa'), legacy);
+      expect(under(d, RiderPrefs.pending), isEmpty);
+      expect(PrefsService.rider, 'aa');
+      expect(d[PrefsKeys.riderOwner], 'aa');
+    });
+
+    test('another rider seen first starts from the held settings, which wait for the owner', () async {
+      SharedPreferences.setMockInitialValues({...legacy, ...device});
+      await boot();
+      await PrefsService.useRider('bb');
+      await PrefsService.setBool(PrefsKeys.use24h, false);
+      expect(PrefsService.getString(PrefsKeys.themeChoice, ''), '{"theme":"apex"}');
+      var d = await disk();
+      expect(under(d, RiderPrefs.pending), legacy, reason: 'still held for the owner');
+
+      await boot();
+      expect(PrefsService.rider, 'bb');
+      await PrefsService.recordOwner('aa');
+      await PrefsService.useRider('aa');
+      expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
+      d = await disk();
+      expect(under(d, 'aa'), legacy);
+      expect(under(d, 'bb')[PrefsKeys.use24h], isFalse);
+    });
+
+    test('a second start does nothing', () async {
+      SharedPreferences.setMockInitialValues({...legacy, ...device, PrefsKeys.riderOwner: 'aa'});
+      await boot();
+      final first = await disk();
+      AnalyticsLogger.instance.resetForTest();
+      await boot();
+      expect(await disk(), first);
+      expect(AnalyticsLogger.instance.recent('rider', 'migrate'), isEmpty);
+    });
+
+    test('a move cut short after the copy finishes at the next start without copying again', () async {
+      SharedPreferences.setMockInitialValues({
+        PrefsKeys.use24h: true,
+        PrefsKeys.brightness: 70,
+        ...device,
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.ridersKnown: 'aa',
+        PrefsKeys.riderMigrating: 'aa',
+        'rider.aa.${PrefsKeys.use24h}': false,
+        'rider.aa.${PrefsKeys.brightness}': 70,
+      });
+      await boot();
+      final d = await disk();
+      expect(under(d, 'aa'), {PrefsKeys.use24h: false, PrefsKeys.brightness: 70}, reason: 'changed since: kept');
+      expect(d.containsKey(PrefsKeys.use24h), isFalse);
+      expect(d.containsKey(PrefsKeys.brightness), isFalse);
+      expect(d.containsKey(PrefsKeys.riderMigrating), isFalse);
+      for (final e in device.entries) {
+        expect(d[e.key], e.value);
+      }
+    });
+
+    test('an owner taking the held settings, cut short, is finished at the next start', () async {
+      SharedPreferences.setMockInitialValues({
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.riderLast: RiderPrefs.pending,
+        'rider.pending.${PrefsKeys.use24h}': true,
+      });
+      await boot();
+      final d = await disk();
+      expect(under(d, 'aa'), {PrefsKeys.use24h: true});
+      expect(under(d, RiderPrefs.pending), isEmpty);
+      expect(PrefsService.rider, 'aa');
+    });
+
+    test('nothing about a rider is logged but the count and where it went', () async {
+      SharedPreferences.setMockInitialValues({...legacy, PrefsKeys.riderOwner: 'aa'});
+      await boot();
+      final line = AnalyticsLogger.instance.recent('rider', 'migrate').single.toString();
+      expect(line, isNot(contains('aa')));
+      expect(line, isNot(contains('apex')));
     });
   });
 }
