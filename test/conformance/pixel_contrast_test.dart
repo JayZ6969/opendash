@@ -213,6 +213,26 @@ void main() {
           expect(low, isEmpty, reason: '$contrast');
         });
       }
+      // The rider's own mode (MoveOS 5) wears the palette's DIY accent.
+      testWidgets('${theme.id} stays readable in DIY on ${palette.id}, measured on the frame', (tester) async {
+        final contrast = await measure(
+          tester,
+          theme,
+          (p) => BackgroundSpec.gradient([p.ink, Color.lerp(p.ink, p.slate, 0.8)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          palette: palette.palette,
+          scene: (v) {
+            riding(v);
+            v
+              ..setCustomRideSetUp(true)
+              ..setCustomRideActive(true);
+          },
+        );
+        final low = [
+          for (final r in theme.protectedRegions)
+            if (contrast[r.id]! < (r.kind == RegionKind.text ? 4.5 : 3.0)) r.id,
+        ];
+        expect(low, isEmpty, reason: '$contrast');
+      });
     }
   }
 

@@ -69,11 +69,13 @@ class ThemeNotifier extends Notifier<DashTheme> {
     if (toast) ref.read(toastProvider.notifier).show('Style: ${theme.name}');
   }
 
-  void setAccent(String mode, Color color) {
+  /// [label] is what the rider calls the mode: the DIY mode goes by its own
+  /// name, which the rider typed, so the log keeps the mode's key.
+  void setAccent(String mode, Color color, {String? label}) {
     logSettingsChange('theme.accent.$mode', null, color.toARGB32().toRadixString(16));
     state = state.withAccent(mode, color);
     _saveAccents();
-    ref.read(toastProvider.notifier).show('$mode accent updated');
+    ref.read(toastProvider.notifier).show('${label ?? mode} accent updated', logAs: '$mode accent updated');
   }
 
   /// Only the accents that differ from the palette are stored.

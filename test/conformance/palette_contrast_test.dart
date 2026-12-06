@@ -45,9 +45,7 @@ const apartFromCritical = {
 const knownGaps = {
   'classic/ember deuteranopia SPORT~critical',
   'classic/carbon-gt tritanopia HYPER~critical',
-  'classic/light deuteranopia ECO~MY MODE',
   'classic/light deuteranopia NORMAL~HYPER',
-  'classic/glacier-light deuteranopia ECO~MY MODE',
 };
 
 void main() {
@@ -70,7 +68,7 @@ void main() {
         'NORMAL': palette.normal,
         'SPORT': palette.sport,
         'HYPER': palette.hyper,
-        'MY MODE': palette.custom,
+        'DIY': palette.diy,
       };
       final names = modes.keys.toList();
       for (final v in ColorVision.values) {
@@ -92,8 +90,8 @@ void main() {
 
   test('warning and fault colours are never a mode accent', () {
     for (final (:id, :palette) in palettes) {
-      for (final mode in [...DashTheme.accentModes, 'custom']) {
-        final c = mode == 'custom' ? palette.custom : palette.accentNamed(mode);
+      for (final mode in DashTheme.accentModes) {
+        final c = palette.accentNamed(mode);
         expect(c, isNot(palette.critical), reason: '$id $mode');
         if (mode != 'CHARGING' && mode != 'PARKED') expect(c, isNot(palette.warning), reason: '$id $mode');
       }
@@ -115,7 +113,13 @@ void main() {
       for (final mode in DashTheme.accentModes) {
         atLeast('$mode accent', t.accentNamed(mode), t.ink, 3);
       }
-      atLeast('My Mode accent', t.custom, t.ink, 3);
+      // DIY is tuned per palette as the stock modes are: on the ground and
+      // on a card it reads at least as well as the palette's weakest stock
+      // mode does there, up to the text floor.
+      for (final ground in [t.ink, t.inkLift]) {
+        final weakest = [for (final m in DriveMode.values) contrast(t.accentFor(m), ground)].reduce(math.min);
+        atLeast('DIY accent as the stock modes', t.diy, ground, math.min(weakest, 4.5));
+      }
       // The mode ladder's idle rows are ash at 80%, 24 px and up.
       atLeast('idle mode names', Color.lerp(t.ink, t.ash, 0.8)!, t.ink, 3);
     });
@@ -128,7 +132,7 @@ void main() {
   test("what's new tags, its keys and the trial's timer read in every mode", () {
     for (final (:id, palette: t) in palettes) {
       for (final mode in [...DriveMode.values.map((m) => m.name), 'custom']) {
-        final accent = mode == 'custom' ? t.custom : t.accentFor(DriveMode.values.byName(mode));
+        final accent = mode == 'custom' ? t.diy : t.accentFor(DriveMode.values.byName(mode));
         final fills = {for (final k in NoteKind.values) k: noteKindColour(t, k, accent)};
         final kinds = fills.keys.toList();
         for (var i = 0; i < kinds.length; i++) {
@@ -144,6 +148,52 @@ void main() {
         expect(contrast(accent, t.inkLift), greaterThanOrEqualTo(3), reason: '$id $mode: the accent on a card');
       }
     }
+  });
+
+  // DIY shares the dial with everything else the dash colours: the charge
+  // arc, the parked grey, the reverse amber and the fault red, as a rider
+  // with each colour vision sees them.
+  test('the DIY accent is told apart from every other colour the dash wears', () {
+    final gaps = <String>{};
+    for (final (:id, palette: t) in palettes) {
+      final others = {'CHARGING': t.charging, 'PARKED': t.parked, 'warning': t.warning, 'critical': t.critical};
+      for (final v in ColorVision.values) {
+        for (final e in others.entries) {
+          final floor = (e.key == 'warning' || e.key == 'critical') ? apartFromCritical[v] : modesApart[v];
+          if (floor != null && v.deltaE(t.diy, e.value) < floor) gaps.add('$id ${v.name} DIY~${e.key}');
+        }
+      }
+    }
+    expect(gaps, isEmpty);
+  });
+
+  test('a palette sets its own DIY accent, and one that does not gets one for its ground', () {
+    for (final (:id, palette: t) in palettes) {
+      expect(t.diyColor, isNotNull, reason: '$id: a shipped palette tunes its DIY accent');
+    }
+    const bare = DashTheme(
+      name: 'Bare',
+      ink: Color(0xFF000000),
+      inkLift: Color(0xFF111111),
+      bone: Color(0xFFFFFFFF),
+      ash: Color(0xFF999999),
+      slate: Color(0xFF333333),
+      eco: Color(0xFF39D353),
+      normal: Color(0xFF5AA9FF),
+      sport: Color(0xFFFF6600),
+      hyper: Color(0xFFFF2EC4),
+      charging: Color(0xFF33C3F5),
+      parked: Color(0xFF8A8A8A),
+      critical: Color(0xFFFF3B30),
+      warning: Color(0xFFFFC53D),
+    );
+    final day = bare.copyWith(ink: const Color(0xFFF2F2F2), inkLift: const Color(0xFFFFFFFF), bone: const Color(0xFF0D0D0D));
+    expect(bare.diy, DashTheme.diyNight);
+    expect(day.diy, DashTheme.diyDay);
+    expect(contrast(day.diy, day.ink), greaterThanOrEqualTo(4.5));
+    expect(contrast(bare.diy, bare.ink), greaterThanOrEqualTo(4.5));
+    expect(bare.withAccent('DIY', const Color(0xFF123456)).diy, const Color(0xFF123456));
+    expect(bare.accentNamed('DIY'), bare.diy);
   });
 
   test('no mode accent can be taken for the fault red', () {

@@ -56,7 +56,7 @@ List<ModeBar> modeBars(VehicleData v) {
       (
         'custom',
         v.customRide.label.toUpperCase(),
-        DashColors.current.custom,
+        DashColors.current.diy,
         v.customRide.todayKm ?? 0,
       ),
   ];
