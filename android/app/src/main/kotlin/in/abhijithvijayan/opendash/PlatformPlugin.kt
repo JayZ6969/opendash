@@ -302,6 +302,21 @@ class PlatformPlugin private constructor(
                 val ok = CompanionInbox.termsPendingClear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
+            "companionNoticesPending" -> Thread {
+                val json = CompanionInbox.noticesPending(activity.applicationContext)
+                activity.runOnUiThread { result.success(json) }
+            }.start()
+            "companionNoticesPendingClear" -> Thread {
+                val ok = CompanionInbox.noticesPendingClear(activity.applicationContext)
+                activity.runOnUiThread { result.success(ok) }
+            }.start()
+            "companionNoticesHandledPublish" -> {
+                val json = call.arguments as String
+                Thread {
+                    val ok = CompanionInbox.publishNoticesHandled(activity.applicationContext, json)
+                    activity.runOnUiThread { result.success(ok) }
+                }.start()
+            }
             "companionHandoffTake" -> result.success(CompanionQuery.takeHandoff())
             "updateRecord" -> result.success(updateRecord())
             "uiAlive" -> {

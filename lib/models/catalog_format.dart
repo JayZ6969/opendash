@@ -277,6 +277,16 @@ bool httpsAddress(String url) {
 /// notice: an older build never shows a kind it was not written for.
 const kNoticeKinds = ['critical', 'update', 'warning', 'support', 'info'];
 
+/// Where a notice is shown: on the dashboard, in the companion phone app,
+/// or both. `dash` when the file says nothing.
+const kNoticeShow = ['dash', 'phone', 'both'];
+
+/// The first OpenDash that reads `show` and `ifFlagged`. One before it
+/// ignores both: it would put a phone notice on the dash, and an
+/// `ifFlagged` one in front of every rider. So such a notice asks for at
+/// least this version ([noticeAuthorProblems]), which those builds do read.
+const kFirstNoticeShowVersion = '0.6.0-beta.7';
+
 const kNoticeTitleMax = 60;
 const kNoticeBodyMax = 280;
 const kNoticeLabelMax = 24;
@@ -287,7 +297,8 @@ const kNoticeUrlMax = 300;
 class NoticeAction {
   const NoticeAction({required this.type, required this.label, this.url});
 
-  /// `update` or `link`.
+  /// `update`, `link`, or `review` (Review and remove, on the app the
+  /// notice's `ifFlagged` names).
   final String type;
   final String label;
   final String? url;
@@ -323,6 +334,8 @@ class CatalogNotice {
     this.from,
     this.until,
     this.fixedIn,
+    this.show = 'dash',
+    this.ifFlagged,
   });
 
   final String id;
@@ -357,6 +370,15 @@ class CatalogNotice {
   final String? fixedIn;
 
   bool get once => fixedIn == null;
+
+  /// `dash`, `phone` or `both` ([kNoticeShow]).
+  final String show;
+  bool get onDash => show != 'phone';
+  bool get onPhone => show != 'dash';
+
+  /// The id of a `flagged` entry: the notice is only for a scooter that has
+  /// an app matching it, and only while it does.
+  final String? ifFlagged;
 
   /// Lower comes first.
   int get rank => kNoticeKinds.indexOf(kind);
@@ -410,6 +432,8 @@ String cleanNoticeText(String s, {bool lines = false}) {
     switch (a['type']) {
       case 'update':
         action = NoticeAction(type: 'update', label: label);
+      case 'review':
+        action = NoticeAction(type: 'review', label: label);
       case 'link':
         final url = a['url'];
         if (url is! String || !httpsAddress(url)) return drop('action');
@@ -466,6 +490,13 @@ String cleanNoticeText(String s, {bool lines = false}) {
   if ((e['from'] != null && from == null) || (e['until'] != null && until == null)) return drop('dates');
   if (from != null && until != null && !from.isBefore(until)) return drop('dates');
 
+  final show = e['show'] ?? 'dash';
+  if (show is! String || !kNoticeShow.contains(show)) return drop('show');
+  final ifFlagged = e['ifFlagged'];
+  if (ifFlagged != null && (ifFlagged is! String || !_noticeId.hasMatch(ifFlagged))) return drop('ifFlagged');
+  // Review and remove needs an app to be about.
+  if (action?.type == 'review' && ifFlagged == null) return drop('action');
+
   String? fixedIn;
   switch (e['repeat']) {
     case null || 'once':
@@ -494,6 +525,8 @@ String cleanNoticeText(String s, {bool lines = false}) {
       from: from,
       until: until,
       fixedIn: fixedIn,
+      show: show,
+      ifFlagged: ifFlagged as String?,
     ),
     reason: null,
     ignored: ignored,
@@ -523,4 +556,44 @@ String cleanNoticeText(String s, {bool lines = false}) {
     }
   }
   return (notices: notices, dropped: dropped, ignored: ignored);
+}
+
+/// [v] (`X.Y.Z`, `X.Y.Z-alpha.N` or `X.Y.Z-beta.N`) as an OpenDash build
+/// number (OpenDash's scripts/build-number.sh), so versions of OpenDash
+/// compare as Android compares them; null for anything else.
+int? openDashBuildOf(String v) {
+  final m = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$').firstMatch(v);
+  if (m == null) return null;
+  final base = int.parse(m[1]!) * 1000000 + int.parse(m[2]!) * 10000 + int.parse(m[3]!) * 100;
+  return switch (m[4]) {
+    'alpha' => base - 99 + int.parse(m[5]!),
+    'beta' => base - 50 + int.parse(m[5]!),
+    _ => base,
+  };
+}
+
+/// What a catalogue author must fix in [raw] notices before publishing,
+/// empty when nothing: rules for the builds that cannot read a field. A
+/// build before [kFirstNoticeShowVersion] ignores `show` and `ifFlagged`
+/// but honours `minVersion`, so a `phone` notice and an `ifFlagged` one
+/// carry a minVersion at least that (an `ifFlagged` one with a `review`
+/// button is dropped by those builds anyway).
+List<String> noticeAuthorProblems(List<Object?> raw) {
+  final first = openDashBuildOf(kFirstNoticeShowVersion)!;
+  final problems = <String>[];
+  for (final (i, e) in raw.indexed) {
+    final n = readNotice(e, i).notice;
+    if (n == null) continue;
+    final min = n.minVersion == null ? null : openDashBuildOf(n.minVersion!);
+    final shielded = min != null && min >= first;
+    if (n.show == 'phone' && !shielded) {
+      problems.add('notice ${n.id}: "show": "phone" needs "minVersion": "$kFirstNoticeShowVersion" (or later), '
+          'or OpenDash before it shows it on the dash');
+    }
+    if (n.ifFlagged != null && n.action?.type != 'review' && !shielded) {
+      problems.add('notice ${n.id}: "ifFlagged" needs "minVersion": "$kFirstNoticeShowVersion" (or later) or a "review" button, '
+          'or OpenDash before it shows it to every rider');
+    }
+  }
+  return problems;
 }

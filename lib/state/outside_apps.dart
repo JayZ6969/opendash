@@ -98,6 +98,9 @@ class OutsideAppsNotifier extends Notifier<OutsideApps> {
 
   /// Every launchable app as Android last listed it.
   List<InstalledApp> get installed => _installed ?? const [];
+
+  /// Android has listed the apps at least once: [state] says what is there.
+  bool get listed => _installed != null;
   Set<String>? _warnedIds;
   bool _reading = false;
 

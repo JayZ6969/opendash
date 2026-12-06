@@ -54,7 +54,7 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     super.initState();
     // Once each time a notice comes up, never per frame.
     ref.listenManual<CatalogNotice?>(noticeShownProvider, (was, now) {
-      if (now != null && now.id != was?.id) logEvent('notices', 'shown', {'id': now.id, if (now.qr != null) 'qr': true});
+      if (now != null && now.id != was?.id) logEvent('notices', 'shown', {'id': now.id, 'surface': 'dash', if (now.qr != null) 'qr': true});
     }, fireImmediately: true);
   }
 

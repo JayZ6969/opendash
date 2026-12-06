@@ -475,6 +475,18 @@ class DevicePlatformService implements PlatformService {
       _invoke<String>('companionTermsPending');
 
   @override
+  Future<String?> companionNoticesPending() =>
+      _invoke<String>('companionNoticesPending');
+
+  @override
+  Future<void> companionNoticesPendingClear() =>
+      _invoke<bool>('companionNoticesPendingClear');
+
+  @override
+  Future<void> companionNoticesHandledPublish(String json) =>
+      _invoke<bool>('companionNoticesHandledPublish', json);
+
+  @override
   Future<void> companionTermsPendingClear() =>
       _invoke<bool>('companionTermsPendingClear');
 

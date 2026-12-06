@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/flagged_app_card.dart';
+import 'dart:convert';
+import 'models/app_catalog.dart' show CatalogStore;
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/phone_update_card.dart';
 import 'widgets/overlays/notice_card.dart';
@@ -180,6 +182,13 @@ Future<void> main() async {
   if (const String.fromEnvironment('OPENDASH_CRASH') == 'dart') {
     // The process ends, as a build whose Dart side cannot run would.
     exit(1);
+  }
+  // A debug build may carry a catalogue of its own, to try notices on an
+  // emulator (`--dart-define=OPENDASH_DEBUG_CATALOG=<base64 of the JSON>`,
+  // with an `issued` above the published one). kDebugMode is a constant
+  // false in a release, so a release compiles none of this.
+  if (kDebugMode && const String.fromEnvironment('OPENDASH_DEBUG_CATALOG').isNotEmpty) {
+    CatalogStore.debugUseBundled(utf8.decode(base64.decode(const String.fromEnvironment('OPENDASH_DEBUG_CATALOG'))));
   }
   await PrefsService.init();
   // Boot recovery runs before Riverpod and vehicle discovery.

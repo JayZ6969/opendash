@@ -180,6 +180,17 @@ void main() {
     expect(read.ignored, isEmpty, reason: 'a part left off (id, part): ${read.ignored}');
   });
 
+  test('notices an older OpenDash cannot read right carry the minVersion that keeps it off', () {
+    expect(noticeAuthorProblems(doc!.notices), isEmpty);
+  });
+
+  test('the companion installed on the scooter is warned about, as the phone app it is', () {
+    final f = flaggedFor(doc!.flagged, 'in.abhijithvijayan.opendash.companion', null);
+    expect(f?['id'], 'companion-on-scooter');
+    expect(flaggedFor(doc.flagged, 'in.abhijithvijayan.opendash', null), isNull);
+    expect(flaggedFor(doc.flagged, 'in.abhijithvijayan.opendash.helper', null), isNull);
+  });
+
   test('links: only the names a build shows, each an https address', () {
     final raw = (jsonDecode(json) as Map)['links'];
     if (raw == null) return;
