@@ -74,8 +74,10 @@ class CatalogDoc {
   /// without them.
   final List<Map<String, Object?>> themes;
 
-  /// Apps to warn riders about, as written: `{id, name, reason, signers?,
-  /// packages?, packagePrefixes?}`. An installed app matches by a signing
+  /// Apps to warn riders about, as written: `{id, name, reason,
+  /// leavesChanged?, signers?, packages?, packagePrefixes?}`, where
+  /// `leavesChanged` says what removing the app does not undo on the
+  /// scooter. An installed app matches by a signing
   /// certificate (SHA-256, lowercase hex) or by its package ([flaggedFor]).
   /// Empty for a file without them; a build before them ignores them.
   final List<Map<String, Object?>> flagged;
