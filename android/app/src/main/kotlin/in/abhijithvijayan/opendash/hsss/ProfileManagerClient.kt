@@ -319,11 +319,7 @@ class ProfileManagerClient(private val context: Context) {
                 val (time, geo) = codes ?: (-1 to -1)
                 if (code == time || code == geo) {
                     data.enforceInterface(CALLBACKS_DESCRIPTOR)
-                    val fields = object : HpmsCalls.Fields {
-                        override fun int() = data.readInt()
-                        override fun string(): String? = data.readString()
-                        override fun double() = data.readDouble()
-                    }
+                    val fields = HpmsCalls.Parcelled(data)
                     val present = data.readInt() != 0
                     val on = if (code == time) HpmsCalls.timeFenceOn(present, fields) else HpmsCalls.geoFenceOn(present, fields)
                     val fresh = data.readInt() != 0

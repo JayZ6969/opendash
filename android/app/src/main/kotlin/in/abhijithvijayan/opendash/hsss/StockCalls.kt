@@ -162,15 +162,19 @@ object HpmsCalls {
 
     const val GET_PROFILE_DATA = "getProfileData"
 
-    /// One field after another from a `getProfileData` reply.
+    /// One field after another, as HPMS writes them: a `getProfileData`
+    /// reply, or a pushed `TimeFenceData` / `GeoFenceData` (the only users of
+    /// [double]).
     interface Fields {
         fun string(): String?
         fun int(): Int
+        fun double(): Double = throw UnsupportedOperationException("no doubles here")
     }
 
     class Parcelled(private val p: android.os.Parcel) : Fields {
         override fun string(): String? = p.readString()
         override fun int(): Int = p.readInt()
+        override fun double(): Double = p.readDouble()
     }
 
     /// The rider who unlocked: [key] a digest of HPMS's id for them, never
@@ -329,14 +333,6 @@ object HpmsCalls {
     fun dueStatus(calls: StockCalls, status: Int): Int {
         require(status in DUE_STATUSES) { "due status $status is not allowed" }
         return calls.need(SERVICE, DUE_STATUS)
-    }
-
-    /// Field by field as HPMS writes them (`TimeFenceData` / `GeoFenceData`,
-    /// the same in 4.6.13, 5.0.0 and 7.1.30).
-    interface Fields {
-        fun int(): Int
-        fun string(): String?
-        fun double(): Double
     }
 
     /// Whether a pushed time fence is on: null for a push stock ignores
