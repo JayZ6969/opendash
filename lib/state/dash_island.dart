@@ -129,7 +129,14 @@ class IslandModel {
   Map<String, Object?>? get attention => content['att'] as Map<String, Object?>?;
   bool get critical => attention?['priority'] == 'critical' && attention?['kind'] != 'toast';
 
-  Map<String, Object?> toMap() => {...content, 'seq': seq, 'autoTuck': true};
+  /// With a countdown (`ends_at`, in [DashIsland.nowMs]), the clock's
+  /// reading as it goes, which Kotlin turns into its own (`IslandModel.onUptime`).
+  Map<String, Object?> toMap() => {
+        ...content,
+        'seq': seq,
+        'autoTuck': true,
+        if (content['ends_at'] != null) 'now': DashIsland.nowMs,
+      };
 
   bool sameContent(IslandModel? other) => other != null && other._key == _key;
 }
@@ -159,6 +166,23 @@ class DashIsland extends Notifier<IslandModel?> {
   static const confirmWithin = Duration(seconds: 1);
   static const keepAliveEvery = Duration(seconds: 1);
 
+  /// The last of [tuckAfter] says "Tucking away" (the owner did not know
+  /// when the island would go, 2026-12-06).
+  static const tuckWarning = Duration(seconds: 1);
+
+  /// For the first [tuckHintsShown] idle tucks, the last [tuckHintFor] also
+  /// say how to bring the island back, after [tuckWarning] of "Tucking away".
+  static const tuckHintFor = Duration(seconds: 3);
+  static const tuckHintsShown = 3;
+
+  /// A hold on the move picks nothing up: the island says so this long.
+  static const heldMovingFor = Duration(seconds: 2);
+  static const heldMovingText = 'Move it when stopped';
+  static const tuckingText = 'Tucking away';
+
+  /// Dart's clock for the model's deadlines, in ms.
+  static int get nowMs => AnalyticsLogger.instance.monoMicros ~/ 1000;
+
   /// Why Kotlin removes the window without being told: Dart was silent for
   /// 10 s (`DashIsland.kt`), or the display supply was cut
   /// (`VehicleChannel.publish`).
@@ -173,7 +197,7 @@ class DashIsland extends Notifier<IslandModel?> {
   static const sheetSince = 5;
 
   /// What the island module (`IslandGesture.kt`) reports as `gesture`.
-  static const gestureKinds = ['pull_down', 'pull_up', 'hold'];
+  static const gestureKinds = ['pull_down', 'pull_up', 'hold', 'held_moving', 'hold_short'];
 
   late IslandBridge _bridge;
   bool _restore = false;
@@ -183,6 +207,19 @@ class DashIsland extends Notifier<IslandModel?> {
   bool _panelOpen = false;
   String? _panelApp;
   bool _tucked = false;
+
+  /// Where the idle tuck has got to: 0 counting quietly, 1 "Tucking away",
+  /// 2 how to bring it back. [_tuckEndsMs]: when it tucks ([nowMs]).
+  int _tuckPhase = 0;
+  int _tuckEndsMs = 0;
+  int _tuckSpanMs = 0;
+  int _panelEndsMs = 0;
+  int _panelSpanMs = 0;
+  bool _heldMoving = false;
+  Timer? _heldMovingTimer;
+
+  int? _tuckHints;
+  bool get _tuckHint => (_tuckHints ??= PrefsService.getInt(PrefsKeys.islandTuckHints, 0)) < tuckHintsShown;
 
   /// The island keeps to the bottom edge (Kotlin's word, `DashIsland.kt`
   /// `tellEdge`): pulls are mirrored there, so away from the edge opens
@@ -237,7 +274,7 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.onDispose(() {
       _idleTimer?.cancel();
       _bridge.onEvent = null;
-      for (final t in [_tuckTimer, _panelTimer, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd]) {
+      for (final t in [_tuckTimer, _panelTimer, _keepAlive, _toastTimer, _volumeTimer, _confirm, _presenceEnd, _heldMovingTimer]) {
         t?.cancel();
       }
     });
@@ -677,6 +714,7 @@ class DashIsland extends Notifier<IslandModel?> {
       final tucked = _quietTab(!moving && lockIn == null && !sheetUp);
       final showControls = _helperDraws && lockIn == null && !tucked;
       _noteIdleWarning(lockIn, v);
+      final sub = lockIn != null ? _lockRow(lockIn) : _shortLine(moving);
       return IslandModel(++_seq, {
         'app': app.id,
         'state': sheetUp ? 'sheet' : tucked ? 'tucked' : showControls ? 'controls' : 'compact',
@@ -688,7 +726,8 @@ class DashIsland extends Notifier<IslandModel?> {
         // be dragged there.
         'moving': moving,
         'awake': v.provenStopped && _awake && _silentPage(app),
-        if (lockIn != null) 'sub': _lockRow(lockIn),
+        'sub': ?sub,
+        ..._countdown(),
         // The helper's row is the way back here. The window stays (it is
         // what keeps the scooter told the rider is there), drawing nothing,
         // until a lock countdown has something to say.
@@ -861,18 +900,22 @@ class DashIsland extends Notifier<IslandModel?> {
           ? null
           : lockIn != null
               ? _lockRow(lockIn)
-              : toast != null
-              ? {'text': toast.message}
-              : _volume != null
-                  ? {'text': 'Volume', 'bar': _volume! / 100}
-                  : v.hillHoldActive
-                      ? {'text': 'Hill hold'}
-                      // Nothing on the closed island said it opens. Told
-                      // until the rider has opened it once, and never on
-                      // the move.
-                      : !moving && !_openedOnce
-                          ? {'text': 'Tap for more'}
-                          : null,
+              : _shortLine(moving) ??
+                  (toast != null
+                      ? {'text': toast.message}
+                      : _volume != null
+                          ? {'text': 'Volume', 'bar': _volume! / 100}
+                          : v.hillHoldActive
+                              ? {'text': 'Hill hold'}
+                              // Nothing on the closed island said it opens.
+                              // Told until the rider has opened it once, and
+                              // never on the move.
+                              : !moving && !_openedOnce
+                                  ? {'text': 'Tap for more'}
+                                  : null),
+      // The open panel's auto-close, or the idle tuck's last moments: a
+      // bar drains to it (Kotlin draws it; a touch on the panel refills it).
+      ..._countdown(),
       // A small handle on the closed island: a tap on the row opens it.
       // None on the move (spec 5.7).
       'opens': live && !moving && !_panelOpen && attention == null,
@@ -1079,6 +1122,22 @@ class DashIsland extends Notifier<IslandModel?> {
         // A countdown, not a share: Kotlin wrote "0%" beside "Locking".
         'percent': false,
       };
+
+  /// A word under the row for a moment: a hold on the move refused, or
+  /// the idle tuck coming.
+  Map<String, Object?>? _shortLine(bool moving) => moving && _heldMoving
+      ? {'text': heldMovingText}
+      : _tuckPhase == 1
+          ? {'text': tuckingText}
+          : _tuckPhase == 2
+              ? {'text': _atBottom ? 'Pull up to bring it back' : 'Pull down to bring it back'}
+              : null;
+
+  Map<String, Object?> _countdown() {
+    if (_panelOpen && (_panelTimer?.isActive ?? false)) return {'ends_at': _panelEndsMs, 'ends_ms': _panelSpanMs};
+    if (_tuckPhase > 0 && !_tucked) return {'ends_at': _tuckEndsMs, 'ends_ms': _tuckSpanMs};
+    return const {};
+  }
 
   void _noteIdleWarning(int? lockIn, VehicleData v) {
     final showing = lockIn != null;
@@ -1350,6 +1409,25 @@ class DashIsland extends Notifier<IslandModel?> {
   /// the pull away from its edge, `pull_up` the pull toward it.
   void _gesture(String kind, IslandModel model, {bool heldAtTouch = false}) {
     final from = model.state;
+    if (kind == 'held_moving') {
+      // Kotlin's word that the model said moving; Dart's own is the one that counts.
+      final moving = model.content['moving'] == true && ref.read(ridingLockoutProvider);
+      logEvent('island', 'gesture', {'kind': 'hold_refused_moving', 'from': from, 'shown': moving});
+      if (!moving) return;
+      _heldMoving = true;
+      _heldMovingTimer?.cancel();
+      _heldMovingTimer = Timer(heldMovingFor, () {
+        _heldMoving = false;
+        _sync('timeout');
+      });
+      _sync('held_moving');
+      return;
+    }
+    // A press held past a tap and let go before it picked the island up.
+    if (kind == 'hold_short') {
+      logEvent('island', 'hold', {'outcome': 'short', 'from': from});
+      return;
+    }
     if (kind == 'hold') {
       logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from, 'bottom': _atBottom});
       return;
@@ -1440,6 +1518,7 @@ class DashIsland extends Notifier<IslandModel?> {
   void _resetTuck(bool tucked) {
     _tuckTimer?.cancel();
     _tuckTimer = null;
+    _tuckPhase = 0;
     _tucked = tucked;
   }
 
@@ -1449,16 +1528,35 @@ class DashIsland extends Notifier<IslandModel?> {
     if (!eligible || _carried) {
       _resetTuck(false);
     } else if (waiting) {
-      _tuckTimer?.cancel();
-      _tuckTimer = null;
+      _resetTuck(_tucked);
     } else if (!_tucked) {
-      _tuckTimer ??= Timer(tuckAfter, () {
-        _tuckTimer = null;
-        _tucked = true;
-        _sync('idle_tuck');
-      });
+      _tuckTimer ??= Timer(tuckAfter - (_tuckHint ? tuckHintFor : tuckWarning), () => _tuckStep(1));
     }
     return _tucked;
+  }
+
+  /// "Tucking away" (1), then, for the first few tucks, how to bring it
+  /// back (2), then the tuck.
+  void _tuckStep(int phase) {
+    final hint = _tuckHint;
+    if (phase == 1) {
+      _tuckSpanMs = (hint ? tuckHintFor : tuckWarning).inMilliseconds;
+      _tuckEndsMs = nowMs + _tuckSpanMs;
+    }
+    if (phase > (hint ? 2 : 1)) {
+      _tuckTimer = null;
+      _tuckPhase = 0;
+      _tucked = true;
+      if (hint) {
+        _tuckHints = _tuckHints! + 1;
+        PrefsService.setInt(PrefsKeys.islandTuckHints, _tuckHints!);
+      }
+      _sync('idle_tuck');
+      return;
+    }
+    _tuckPhase = phase;
+    _tuckTimer = Timer(phase == 1 ? tuckWarning : tuckHintFor - tuckWarning, () => _tuckStep(phase + 1));
+    _sync(phase == 1 ? 'tuck_warning' : 'tuck_hint');
   }
 
   void _setPanelOpen(bool on, String cause) {
@@ -1476,9 +1574,9 @@ class DashIsland extends Notifier<IslandModel?> {
   void _armPanelClose() {
     _panelTimer?.cancel();
     if (_carried) return;
-    _panelTimer = Timer(
-      ref.read(ridingLockoutProvider) ? panelAutoCloseMoving : panelAutoClose,
-      () => _setPanelOpen(false, 'timeout'),
-    );
+    final after = ref.read(ridingLockoutProvider) ? panelAutoCloseMoving : panelAutoClose;
+    _panelSpanMs = after.inMilliseconds;
+    _panelEndsMs = nowMs + _panelSpanMs;
+    _panelTimer = Timer(after, () => _setPanelOpen(false, 'timeout'));
   }
 }

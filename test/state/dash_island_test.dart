@@ -86,7 +86,8 @@ List<Map<Object?, Object?>> _logged(String cat, String evt) => [
 
 Map<Object?, Object?>? _lockLine(Map<String, Object?> model) {
   final sub = model['sub'] as Map<Object?, Object?>?;
-  return sub?['text'] == 'Tap for more' ? null : sub;
+  // Not the first-time "Tap for more", nor the idle tuck's words.
+  return '${sub?['text']}'.startsWith('Locking') ? sub : null;
 }
 
 void main() {
@@ -755,7 +756,8 @@ void main() {
         final sent = b.sets.length;
         b.emit('hidden', {'reason': 'no_permission'});
         async.elapse(const Duration(seconds: 3));
-        expect(b.sets.length, sent);
+        // Only the idle tuck's own count, which carries its deadline.
+        expect(b.sets.skip(sent).where((m) => m['ends_at'] == null), isEmpty);
       });
     });
 
@@ -2736,6 +2738,152 @@ void main() {
           'attention',
           reason: 'the panel closes by itself on the move; the warning is still true',
         );
+      });
+    });
+  });
+
+  group('touch feedback', () {
+    const ms = Duration(milliseconds: 1);
+    String? subText(Map<String, Object?> m) => (m['sub'] as Map?)?['text'] as String?;
+    void clock(FakeAsync async) {
+      AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+      addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+    }
+
+    test('the open panel carries when it closes, and a touch on it pushes that back', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        open(async, c, auto);
+        expect(b.sets.last.containsKey('ends_at'), isFalse);
+        expect(b.sets.last.containsKey('now'), isFalse);
+        b.emit('tap', {'id': 'row'});
+        final first = b.sets.last;
+        expect(first['state'], 'panel');
+        expect(first['ends_ms'], DashIsland.panelAutoClose.inMilliseconds);
+        expect((first['ends_at']! as int) - (first['now']! as int), DashIsland.panelAutoClose.inMilliseconds);
+        async.elapse(const Duration(seconds: 3));
+        b.emit('touch');
+        final refilled = b.sets.last;
+        expect(refilled['ends_at'], (first['ends_at']! as int) + 3000);
+        async.elapse(DashIsland.panelAutoClose);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last.containsKey('ends_at'), isFalse);
+      });
+    });
+
+    test('on the move the panel counts down its five seconds', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        ride(v);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['ends_ms'], DashIsland.panelAutoCloseMoving.inMilliseconds);
+      });
+    });
+
+    test('the idle tuck says "Tucking away", then how to bring it back, the first three times', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        open(async, c, auto);
+        final quiet = DashIsland.tuckAfter - DashIsland.tuckHintFor;
+        for (var i = 0; i < DashIsland.tuckHintsShown; i++) {
+          async.elapse(quiet - ms);
+          expect(subText(b.sets.last), isNot(DashIsland.tuckingText));
+          expect(b.sets.last.containsKey('ends_at'), isFalse);
+          async.elapse(ms);
+          expect(subText(b.sets.last), DashIsland.tuckingText);
+          expect(b.sets.last['ends_ms'], DashIsland.tuckHintFor.inMilliseconds);
+          expect((b.sets.last['ends_at']! as int) - (b.sets.last['now']! as int), DashIsland.tuckHintFor.inMilliseconds);
+          async.elapse(DashIsland.tuckWarning);
+          expect(subText(b.sets.last), 'Pull down to bring it back');
+          async.elapse(DashIsland.tuckHintFor - DashIsland.tuckWarning);
+          expect(b.sets.last['state'], 'tucked');
+          expect(b.sets.last.containsKey('ends_at'), isFalse);
+          b.emit('tap', {'id': 'untuck'});
+          expect(b.sets.last['state'], 'compact');
+        }
+        // From the fourth on, only the last second says anything.
+        async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning - ms);
+        expect(subText(b.sets.last), isNot(DashIsland.tuckingText));
+        async.elapse(ms);
+        expect(subText(b.sets.last), DashIsland.tuckingText);
+        expect(b.sets.last['ends_ms'], DashIsland.tuckWarning.inMilliseconds);
+        async.elapse(DashIsland.tuckWarning);
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('tucked to the bottom, the hint says up; a touch while it counts starts again', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        open(async, c, auto);
+        b.emit('edge', {'edge': 'bottom'});
+        async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning);
+        expect(subText(b.sets.last), 'Pull up to bring it back');
+        b.emit('touch');
+        expect(subText(b.sets.last), 'Tap for more');
+        expect(b.sets.last.containsKey('ends_at'), isFalse);
+        async.elapse(DashIsland.tuckAfter - ms);
+        expect(b.sets.last['state'], 'compact');
+        async.elapse(ms);
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('a hold on the move opens nothing and says to move it when stopped, for two seconds', () {
+      island((async, c, b, platform, v) {
+        ride(v);
+        open(async, c, auto);
+        b.emit('touch');
+        b.emit('gesture', {'kind': 'held_moving', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(subText(b.sets.last), DashIsland.heldMovingText);
+        expect(_logged('island', 'gesture').last, {'kind': 'hold_refused_moving', 'from': 'compact', 'shown': true});
+        async.elapse(DashIsland.heldMovingFor);
+        expect(b.sets.last['sub'], isNull);
+        expect(b.sets.last['state'], 'compact');
+      });
+    });
+
+    test('stopped, a late hold refusal says nothing; a short hold is only logged', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        final sent = b.sets.length;
+        b.emit('gesture', {'kind': 'held_moving', 'up': 1});
+        expect(b.sets.map(subText), isNot(contains(DashIsland.heldMovingText)));
+        expect(_logged('island', 'gesture').last['shown'], isFalse);
+        b.emit('gesture', {'kind': 'hold_short', 'up': 2});
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.length, sent);
+        expect(_logged('island', 'hold').single, {'outcome': 'short', 'from': 'compact'});
+      });
+    });
+
+    test('over the stock dashboard the pill says it too', () {
+      island((async, c, b, platform, v) {
+        ride(v);
+        c.read(appManagerProvider.notifier).trackOutsideStock();
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        expect(b.sets.last['pill'], isTrue);
+        b.emit('gesture', {'kind': 'held_moving', 'up': 1});
+        expect(subText(b.sets.last), DashIsland.heldMovingText);
+      });
+    });
+
+    test('nothing while locked: no countdown, no hint, no word', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last.containsKey('ends_at'), isTrue);
+        v.setLocked(true);
+        async.flushMicrotasks();
+        final sent = b.sets.length;
+        b.emit('gesture', {'kind': 'held_moving', 'up': 1});
+        async.elapse(DashIsland.tuckAfter * 2);
+        expect(b.sets.length, sent);
+        expect(c.read(dashIslandProvider), isNull);
       });
     });
   });

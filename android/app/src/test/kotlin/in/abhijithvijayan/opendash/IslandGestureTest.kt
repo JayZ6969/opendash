@@ -45,4 +45,38 @@ class IslandGestureTest {
 
     @Test fun `a pull down on the 12 px tab is a pull`() =
         assertEquals(Kind.PULL_DOWN, IslandGesture.classify(0f, 26f, 26f, 150, pulls = true, moving = false))
+
+    @Test fun `a press on the island held past 300 ms is not a tap`() {
+        assertTrue(IslandGesture.tapCounts("row", 300))
+        assertFalse(IslandGesture.tapCounts("row", 301))
+        assertFalse(IslandGesture.tapCounts("att", 450))
+    }
+
+    @Test fun `a button still takes a long press`() {
+        assertTrue(IslandGesture.tapCounts("hazard", 900))
+        assertTrue(IslandGesture.tapCounts("untuck", 900))
+    }
+
+    @Test fun `the hold fills over HOLD_MS and stops there`() {
+        assertEquals(0f, IslandGesture.holdProgress(0), 0.001f)
+        assertEquals(0.5f, IslandGesture.holdProgress(250), 0.001f)
+        assertEquals(1f, IslandGesture.holdProgress(500), 0.001f)
+        assertEquals(1f, IslandGesture.holdProgress(900), 0.001f)
+        assertEquals(0f, IslandGesture.holdProgress(-5), 0.001f)
+    }
+
+    @Test fun `a held island grows about 5 percent, never past its window's margin`() {
+        assertEquals(1f, IslandGesture.holdScale(0f, 220f, 12f), 0.0001f)
+        assertEquals(1.05f, IslandGesture.holdScale(1f, 160f, 12f), 0.0001f)
+        // 460 wide with a 12 px margin: 10 px a side at most.
+        val s = IslandGesture.holdScale(1f, 460f, 12f)
+        assertTrue((s - 1f) * 460f <= 20.001f)
+        assertTrue(s > 1.04f)
+    }
+
+    @Test fun `the island itself, not its buttons, is what a hold on the move is told about`() {
+        assertTrue(IslandGesture.onBody("row"))
+        assertTrue(IslandGesture.onBody(null))
+        assertFalse(IslandGesture.onBody("hazard"))
+    }
 }
