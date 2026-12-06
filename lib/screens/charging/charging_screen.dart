@@ -179,7 +179,7 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
                 if (c.fullAt != null) const SizedBox(width: 56),
               ],
               if (c.fullAt != null)
-                _Stat(key: const ValueKey('charge-to-full'), value: c.fullAt!, caption: '100% at', size: 32, centered: true),
+                _Stat(key: const ValueKey('charge-to-full'), value: c.fullAt!, caption: 'Full at', size: 32, centered: true),
             ],
           ),
         ],

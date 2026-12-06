@@ -58,7 +58,7 @@ class SheetApp {
   bool get flagged => warned != null || (entry?.revoked ?? false);
 }
 
-/// Every tile, by label: [present] catalogue entries (and the stock
+/// Every tile, by label, the system's two last: [present] catalogue entries (and the stock
 /// dashboard when [stock]), [outside]'s other and warned apps. [launchable]
 /// says which are audio apps.
 List<SheetApp> sheetApps({
@@ -84,7 +84,10 @@ List<SheetApp> sheetApps({
     for (final w in outside.warned)
       SheetApp(id: w.app.package, label: w.app.label, package: w.app.package, installed: w.app, warned: w, group: groupOf(w.app, null)),
   ];
-  list.sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+  // Android Settings and the stock dashboard after the rider's own apps: a
+  // new rider's sheet opened on those two (2026-12-06).
+  int system(SheetApp a) => const {CatalogApp.androidSettingsId, CatalogApp.stockDashboardId}.contains(a.id) ? 1 : 0;
+  list.sort((a, b) => system(a) != system(b) ? system(a) - system(b) : a.label.toLowerCase().compareTo(b.label.toLowerCase()));
   return list;
 }
 

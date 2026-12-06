@@ -377,7 +377,7 @@ void main() {
       find.descendant(of: find.byType(ChargingScreen), matching: find.text('Charging')),
       findsOneWidget,
     );
-    expect(find.text('100% at'), findsOneWidget);
+    expect(find.text('Full at'), findsOneWidget);
   });
 
   testWidgets('the 80% row shows only below 80% SOC', (tester) async {
@@ -390,6 +390,6 @@ void main() {
     n.setBattery(80);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('charge-to-80')), findsNothing);
-    expect(find.text('100% at'), findsOneWidget);
+    expect(find.text('Full at'), findsOneWidget);
   });
 }

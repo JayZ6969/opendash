@@ -45,6 +45,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     final soc = ref.watch(vehicleProvider.select((v) => v.socKnown ? v.batterySoc : null));
     final bars = ref.watch(vehicleProvider.select((v) => v.shownSignalBars));
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
+    final (wifiLevel, wifiValidated) = ref.watch(vehicleProvider.select((v) => (v.wifiName.level, v.wifiValidated)));
     final installing = ref.watch(otaProvider.select((o) => o.status == OtaStatus.installing));
     // Change passcode is a sub-screen of settings; this is its only back arrow.
     final changeOpen = ref.watch(changePasscodeOpenProvider);
@@ -86,7 +87,8 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         const SizedBox(width: 16),
                         SignalIcon(bars: bars, none: bars == 0),
                         const SizedBox(width: 8),
-                        WifiIcon(on: wifi),
+                        // As the strip draws it: the level and the no-internet mark.
+                        WifiIcon(key: const ValueKey('toolbar-wifi'), on: wifi, level: wifi ? wifiLevel : null, noInternet: wifi && !wifiValidated),
                         const SizedBox(width: 16),
                         BatteryIcon(soc: soc ?? 0, height: 16, color: theme.ash),
                         const SizedBox(width: 6),
@@ -98,7 +100,8 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
               ),
             ),
           ),
-          Positioned(
+          // Apps has its own Close: one way out, not a back beside it.
+          if (title != 'Apps') Positioned(
             left: DashSpace.gutter - 26,
             top: 0,
             child: BackArrow(
