@@ -18,6 +18,8 @@ import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/greeting_state.dart';
 import 'package:opendash/state/notices_state.dart';
+import 'package:opendash/state/flagged_prompt.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/outside_apps.dart';
 import 'package:opendash/state/remove_apps.dart';
@@ -69,7 +71,7 @@ void main() {
   tearDown(PrefsService.resetForTest);
 
   Future<ProviderContainer> start(WidgetTester tester, List<Map<String, Object?>> notices,
-      {bool unlock = true, MockPlatformService? platform, List<Map<String, Object?>>? flagged}) async {
+      {bool unlock = true, MockPlatformService? platform, List<Map<String, Object?>>? flagged, List<Override> extra = const []}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -77,6 +79,7 @@ void main() {
       overrides: [
         platformServiceProvider.overrideWithValue(platform ?? MockPlatformService()),
         bundledCatalogProvider.overrideWithValue(catalogWith(notices, flagged: flagged)),
+        ...extra,
       ],
       child: const OpenDashApp(),
     ));
@@ -310,6 +313,8 @@ void main() {
       'show': 'both',
       'action': {'type': 'review', 'label': 'Review'},
     };
+    // The app's own removal card (flagged_prompt.dart) out of the way.
+    final noPrompt = <Override>[flaggedPromptProvider.overrideWithBuild((ref, notifier) => const [])];
     MockPlatformService withMod() => MockPlatformService()..addLaunchable(const InstalledApp(package: 'org.example.testmod', label: 'Test Mod'));
 
     testWidgets('a phone notice never on the dash; a both notice is', (tester) async {
@@ -351,7 +356,7 @@ void main() {
     });
 
     testWidgets('ifFlagged with the app: shown; Review opens Review and remove with that app ticked', (tester) async {
-      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod]);
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod], extra: noPrompt);
       expect(card, findsOneWidget);
       expect(find.text('Review'), findsOneWidget);
       await tester.tap(k('notice-action'));
@@ -364,7 +369,7 @@ void main() {
 
     testWidgets('ifFlagged: handled while the app stays, forgotten once it goes, so it comes back with it', (tester) async {
       final p = withMod();
-      final c = await start(tester, const [modNotice], platform: p, flagged: const [mod]);
+      final c = await start(tester, const [modNotice], platform: p, flagged: const [mod], extra: noPrompt);
       await tester.tap(k('notice-dismiss'));
       await tester.pump(const Duration(seconds: 1));
       await c.read(outsideAppsProvider.notifier).refresh();
@@ -392,5 +397,22 @@ void main() {
       await tester.pump(GreetingNotifier.showFor + const Duration(seconds: 1));
       expect(card, findsNothing);
     });
-  });
+  
+    testWidgets('the app\'s own removal card goes first: no second card for the same app', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod]);
+      expect(c.read(flaggedPromptPendingProvider), contains('test-mod'));
+      expect(card, findsNothing);
+    });
+
+    testWidgets('an answer to the app\'s own card, Keep it included, handles the notice', (tester) async {
+      final c = await start(tester, const [modNotice], platform: withMod(), flagged: const [mod], extra: [
+        flaggedPromptProvider.overrideWithBuild((ref, notifier) => const []),
+        flaggedPromptAnsweredProvider.overrideWithValue(const {'test-mod'}),
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(card, findsNothing);
+      expect(c.read(noticesProvider).seen, contains('test-mod-here'));
+      expect(log('handled').single, {'id': 'test-mod-here', 'surface': 'dash', 'via': 'flagged_prompt'});
+    });
+});
 }

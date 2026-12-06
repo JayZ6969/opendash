@@ -16,6 +16,7 @@ import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 import 'apps_state.dart';
 import 'catalog_state.dart';
+import 'flagged_prompt.dart' show flaggedPromptAnsweredProvider, flaggedPromptPendingProvider;
 import 'ota_state.dart';
 import 'outside_apps.dart';
 import 'prompt_turn.dart';
@@ -111,26 +112,23 @@ final noticeScooterProvider = Provider<({String generation, int? moveOs})>((ref)
 /// be about: every warned app the rider has not chosen to keep. Null until
 /// Android has listed the apps once, when no such notice applies.
 final noticeFlaggedProvider = Provider<Set<String>?>((ref) {
+  // As one sorted line, so a read of the same apps notifies nobody.
+  final ids = ref.watch(_flaggedIdsProvider);
+  return ids == null ? null : {...ids.split(',').where((id) => id.isNotEmpty)};
+});
+
+final _flaggedIdsProvider = Provider<String?>((ref) {
   final outside = ref.watch(outsideAppsProvider);
   ref.watch(keptAppsProvider);
   if (!ref.read(outsideAppsProvider.notifier).listed) return null;
   final kept = ref.read(keptAppsProvider.notifier);
-  return {for (final w in outside.warned) if (!kept.kept(w)) w.id};
+  return ({for (final w in outside.warned) if (!kept.kept(w)) w.id}.toList()..sort()).join(',');
 });
-
-/// The flagged ids whose own "Remove this app?" prompt is pending or on screen
-/// (feat/flagged-prompt's `flaggedPromptPendingProvider`): an `ifFlagged`
-/// notice waits behind it, so the same app never gets two cards. Empty
-/// until that prompt exists.
-final flaggedPromptPendingIdsProvider = Provider<Set<String>>((_) => const {});
-
-/// The flagged ids the rider answered that prompt for
-/// (`flaggedPromptAnsweredProvider`): an answer there handles the notice.
-final flaggedPromptAnsweredIdsProvider = Provider<Set<String>>((_) => const {});
 
 /// Whether `ifFlagged` notice [n] is for this head unit now: the app it
 /// names is here ([flagged], null while unknown) and no prompt of the
-/// app's own is pending or answered for it.
+/// app's own ("Remove this app?", `flagged_prompt.dart`) is pending or was
+/// answered for it, Keep it included.
 bool flaggedNoticeApplies(CatalogNotice n, Set<String>? flagged, {Set<String> pending = const {}, Set<String> answered = const {}}) {
   final id = n.ifFlagged;
   if (id == null) return true;
@@ -186,8 +184,9 @@ class NoticesNotifier extends Notifier<NoticesState> {
     ref.listen(vehicleProvider.select((v) => !v.locked && v.vehicleState == VehicleState.parked), (_, parked) {
       if (!parked && (state.away.isNotEmpty || state.answered)) state = NoticesState(seen: state.seen, away: const {});
     });
-    ref.listen(noticeFlaggedProvider, (_, flagged) => _forgetGone(flagged));
-    ref.listen(flaggedPromptAnsweredIdsProvider, (_, ids) => _handledByPrompt(ids));
+    // Changed after the providers have settled, never while they rebuild.
+    ref.listen(noticeFlaggedProvider, (_, flagged) => Future.microtask(() => _forgetGone(flagged)));
+    ref.listen(flaggedPromptAnsweredProvider, (_, ids) => Future.microtask(() => _handledByPrompt(ids)), fireImmediately: true);
     ref.listen(catalogNoticesProvider, (_, _) => _publish());
     Future.microtask(_publish);
     return NoticesState(seen: _stored());
@@ -217,7 +216,7 @@ class NoticesNotifier extends Notifier<NoticesState> {
   /// Android lists the head unit without it, it is forgotten, so the app
   /// coming back brings the notice once more.
   void _forgetGone(Set<String>? flagged) {
-    if (flagged == null) return;
+    if (flagged == null || !ref.mounted) return;
     final gone = {
       for (final n in ref.read(catalogNoticesProvider))
         if (n.ifFlagged != null && !flagged.contains(n.ifFlagged) && state.seen.contains(n.id)) n.id,
@@ -231,6 +230,7 @@ class NoticesNotifier extends Notifier<NoticesState> {
 
   /// The rider answered the app's own prompt: its `ifFlagged` notices are handled.
   void _handledByPrompt(Set<String> flaggedIds) {
+    if (!ref.mounted) return;
     final ids = [
       for (final n in ref.read(catalogNoticesProvider))
         if (n.once && n.ifFlagged != null && flaggedIds.contains(n.ifFlagged) && !state.seen.contains(n.id)) n.id,
@@ -343,8 +343,8 @@ final noticeWantedProvider = Provider<CatalogNotice?>((ref) {
   final scooter = ref.watch(noticeScooterProvider);
   final now = ref.watch(noticeNowProvider);
   final flagged = ref.watch(noticeFlaggedProvider);
-  final pending = ref.watch(flaggedPromptPendingIdsProvider);
-  final answered = ref.watch(flaggedPromptAnsweredIdsProvider);
+  final pending = ref.watch(flaggedPromptPendingProvider);
+  final answered = ref.watch(flaggedPromptAnsweredProvider);
   final queue = noticeQueue(
     all,
     seen: state.seen,
