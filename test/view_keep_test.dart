@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/apps_state.dart';
@@ -24,8 +27,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: OpenDashApp()));
+  Future<void> pumpApp(WidgetTester tester, {List overrides = const []}) async {
+    await tester.pumpWidget(ProviderScope(overrides: [...overrides], child: const OpenDashApp()));
     await tester.pump();
     container = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 2));
@@ -159,5 +162,39 @@ void main() {
 
     expect(container.read(widgetPageProvider), 2);
     expect(shown(), 2);
+  });
+
+  testWidgets('Settings → About keeps its place at Follow updates through a theme change', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester, SettingsSection.about);
+    final section = find.byKey(const ValueKey(SettingsSection.about));
+    await tester.scrollUntilVisible(k('about-follow-title'), 200, scrollable: find.descendant(of: section, matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final offset = scrollable(tester, section).position.pixels;
+    expect(offset, greaterThan(0));
+
+    await switchTheme(tester, otherTheme);
+
+    expect(scrollable(tester, section).position.pixels, offset);
+  });
+
+  testWidgets("the Apps sheet keeps its page of icons through a theme change", (tester) async {
+    final platform = MockPlatformService();
+    for (var i = 1; i < 30; i++) {
+      platform.addLaunchable(InstalledApp(package: 'org.app$i', label: 'App ${i.toString().padLeft(2, '0')}'));
+    }
+    await pumpApp(tester, overrides: [platformServiceProvider.overrideWithValue(platform)]);
+    container.read(appLauncherOpenProvider.notifier).open();
+    await settle(tester);
+    await tester.tap(k('apps-group-tools'));
+    await settle(tester);
+    await tester.tap(k('apps-page-next'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final pager = find.descendant(of: find.byKey(const ValueKey('dash-apps-sheet')), matching: find.byType(PageView));
+    expect(tester.widget<PageView>(pager).controller!.page, 1);
+
+    await switchTheme(tester, otherTheme);
+
+    expect(tester.widget<PageView>(pager).controller!.page, 1);
   });
 }

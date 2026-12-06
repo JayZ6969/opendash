@@ -165,7 +165,9 @@ class _Body extends ConsumerWidget {
             top: DashSpace.overlayTop,
             right: 0,
             bottom: 0,
+            // One key for every section: the bucket is renewed at a switch.
             child: ClipRect(
+              key: const PageStorageKey('settings-section'),
               child: Stack(
                 children: [
                   AnimatedSwitcher(
@@ -173,22 +175,19 @@ class _Body extends ConsumerWidget {
                     switchInCurve: Curves.linear,
                     switchOutCurve: Curves.linear,
                     transitionBuilder: DashMotion.fadeThrough,
-                    child: KeyedSubtree(
-                      key: PageStorageKey('settings-${section.name}'),
-                      child: SingleChildScrollView(
-                        key: ValueKey(section),
-                        padding: const EdgeInsets.fromLTRB(48, 16, 72, 48),
-                        child: switch (section) {
-                          SettingsSection.display => const DisplaySection(),
-                          SettingsSection.profile => const ProfileSection(),
-                          SettingsSection.sound => const SoundSection(),
-                          SettingsSection.riding => const RidingSection(),
-                          SettingsSection.connectivity => const ConnectivitySection(),
-                          SettingsSection.vehicleInfo => const VehicleInfoSection(),
-                          SettingsSection.about => const AboutSection(),
-                          SettingsSection.developer => const DeveloperSection(),
-                        },
-                      ),
+                    child: SingleChildScrollView(
+                      key: ValueKey(section),
+                      padding: const EdgeInsets.fromLTRB(48, 16, 72, 48),
+                      child: switch (section) {
+                        SettingsSection.display => const DisplaySection(),
+                        SettingsSection.profile => const ProfileSection(),
+                        SettingsSection.sound => const SoundSection(),
+                        SettingsSection.riding => const RidingSection(),
+                        SettingsSection.connectivity => const ConnectivitySection(),
+                        SettingsSection.vehicleInfo => const VehicleInfoSection(),
+                        SettingsSection.about => const AboutSection(),
+                        SettingsSection.developer => const DeveloperSection(),
+                      },
                     ),
                   ),
                   const ChangePasscodeScreen(),
