@@ -41,7 +41,7 @@ void main() {
   }
 
   double grabber(WidgetTester tester) =>
-      tester.widget<AnimatedOpacity>(find.ancestor(of: k('apps-swipe-grabber'), matching: find.byType(AnimatedOpacity))).opacity;
+      tester.widget<AnimatedOpacity>(find.ancestor(of: k('apps-handle'), matching: find.byType(AnimatedOpacity))).opacity;
 
   testWidgets('a flick up from the bottom edge opens Apps, and a flick down puts it away', (tester) async {
     await pumpApp(tester);
@@ -87,6 +87,6 @@ void main() {
     expect(grabber(tester), 1);
     container.read(vehicleProvider.notifier).setLocked(true);
     await settle(tester);
-    expect(k('apps-swipe-grabber'), findsNothing, reason: 'the lock screen takes the dashboard away');
+    expect(k('apps-handle'), findsNothing, reason: 'the lock screen takes the dashboard away');
   });
 }

@@ -1160,7 +1160,7 @@ class DashIsland extends Notifier<IslandModel?> {
         if (model == null || ref.read(vehicleProvider).locked) return;
         final kind = args['kind'] as String? ?? '';
         final before = model.content['guide'] != null;
-        _gesture(kind, model);
+        _gesture(kind, model, fromBottom: args['edge'] == 'bottom');
         if (before) ref.read(islandGuideProvider.notifier).heard(kind);
       case 'guide':
         if (model?.content['guide'] == null) return;
@@ -1308,7 +1308,7 @@ class DashIsland extends Notifier<IslandModel?> {
   /// A pull or a hold Kotlin recognised on the island or its tab
   /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
   /// Apps sheet; up closes the panel, then tucks.
-  void _gesture(String kind, IslandModel model) {
+  void _gesture(String kind, IslandModel model, {bool fromBottom = false}) {
     final from = model.state;
     if (kind == 'hold') {
       logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
@@ -1324,7 +1324,10 @@ class DashIsland extends Notifier<IslandModel?> {
       return;
     }
     switch ((kind, from)) {
-      case ('pull_down', 'tucked'):
+      // Away from the edge it is tucked to: down from the top, up from the
+      // bottom.
+      case ('pull_down', 'tucked') when !fromBottom:
+      case ('pull_up', 'tucked') when fromBottom:
         _resetTuck(false);
         uiTap('island-untuck', {'from': 'pull'});
         _sync('untuck');
