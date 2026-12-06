@@ -8,6 +8,7 @@ import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
 import '../../theme/tokens.dart';
 import '../indicators/trip_strip.dart';
+import 'edge_handle.dart';
 import 'edge_swipe.dart';
 
 /// The dashboard's bottom edge: a swipe up opens Apps, as the bottom edge
@@ -15,9 +16,9 @@ import 'edge_swipe.dart';
 /// it however slowly, and so does a flick; taps on the trip strip
 /// underneath (its reset button) still land. Apps refuses the swipe while
 /// riding or locked, as it refuses its icon, and says so on the move. The
-/// grab bar shows whenever the swipe would open Apps, as a phone's home
-/// bar stays: hidden after the first few swipes, the owner lost track of
-/// the gesture.
+/// handle shows whenever the swipe would open Apps (but over the media
+/// bar), as a phone's home bar stays: hidden after the first few swipes, the owner lost track of the
+/// gesture. The whole band takes the swipe, not only the handle.
 class AppsSwipeZone extends ConsumerWidget {
   const AppsSwipeZone({super.key});
 
@@ -28,9 +29,11 @@ class AppsSwipeZone extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);
+    // Not over the media bar, as the trip hint gives way to it: with a long
+    // strip its times reach under the middle of the edge.
     final hint =
         !ref.watch(ridingLockoutProvider) &&
-        !ref.watch(vehicleProvider.select((v) => v.locked));
+        !ref.watch(vehicleProvider.select((v) => v.locked || v.mediaVisible));
     return SizedBox(
       key: const ValueKey('apps-swipe-zone'),
       height: height,
@@ -43,17 +46,13 @@ class AppsSwipeZone extends ConsumerWidget {
         },
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: AnimatedOpacity(
-            duration: DashMotion.normal,
-            opacity: hint ? 1 : 0,
-            child: Container(
-              key: const ValueKey('apps-swipe-grabber'),
-              width: 72,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                color: theme.slate,
-                borderRadius: BorderRadius.circular(2),
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              duration: DashMotion.normal,
+              opacity: hint ? 1 : 0,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: EdgeHandle.inset),
+                child: EdgeHandle(key: const ValueKey('apps-handle'), light: theme.isLight),
               ),
             ),
           ),

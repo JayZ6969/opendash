@@ -68,6 +68,9 @@ const regions = [
   'dot-1',
   'dot-2',
   'ctl-handle',
+  // Core's edge handles (`EdgeHandle`): the pills that mark the pulls.
+  'apps-handle',
+  'pull-handle',
   'battery-ring',
   'nav-close',
   'nav-totals',
@@ -202,6 +205,8 @@ const apexRegions = [
   // The time keeps the strip's middle; the tell-tales follow the lamps
   // (`TelltaleAnchor.statusLeft`), every one of them clear of it.
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'tt-cruise',
   'tt-hillHold',
   'tt-apb',
@@ -449,6 +454,8 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
 const motionThemeIds = ['pulse', 'ember', 'blades', 'ribbon', 'terrain'];
 final motionRegions = [
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'status-apps',
   'status-settings',
   'status-wifi',
@@ -509,6 +516,8 @@ final motionTaps = {
 /// its keys, readouts, nav and media, and its charging face.
 const cockpitRegions = [
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'tt-cruise',
   'tt-hillHold',
   'tt-apb',
