@@ -35,8 +35,10 @@ bool get useAidlVehicle {
 @visibleForTesting
 bool? debugUseAidlVehicle;
 
+// Decided at each creation, not once for the isolate: a test that renders
+// the head unit's variant first must not leave every later test on it.
 final vehicleProvider = NotifierProvider<VehicleNotifier, VehicleData>(
-  useAidlVehicle ? AidlVehicleNotifier.new : VehicleNotifier.new,
+  () => useAidlVehicle ? AidlVehicleNotifier() : VehicleNotifier(),
 );
 
 /// Mock data source, and the base class of the AIDL bridge: every

@@ -69,7 +69,12 @@ void main() {
     expect(frames[frames.length ~/ 2], lessThan(FrameStats.budgetMicros));
   });
 
-  test('no theme costs several times what Classic does', () {
+  // Sharded runs split this file: a theme measured in another shard is
+  // measured here.
+  testWidgets('no theme costs several times what Classic does', (tester) async {
+    for (final theme in themeRegistry) {
+      if (!costs.containsKey(theme.id)) costs[theme.id] = await rideCost(tester, theme);
+    }
     final classic = costs['classic']!;
     for (final MapEntry(:key, :value) in costs.entries) {
       // ignore: avoid_print
