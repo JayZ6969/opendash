@@ -119,6 +119,7 @@ class ApexTheme extends DashSkin {
           slanted: true,
           filled: true,
         ),
+        chrome: ChromeStyle(fontFamily: ApexType.family, upperCase: true),
         shade: ShadeStyle(radius: 4, fontFamily: ApexType.family, accent: PaletteRole.brand),
         // In the open column right of the hero, under the band and above
         // the hero's caption.

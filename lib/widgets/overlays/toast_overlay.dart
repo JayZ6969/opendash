@@ -103,13 +103,14 @@ class ToastOverlay extends ConsumerWidget {
   }
 }
 
-class ToastPill extends StatelessWidget {
+class ToastPill extends ConsumerWidget {
   const ToastPill({super.key, required this.toast});
   final ToastData toast;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = toast.type.color;
+    final chrome = ref.watch(activeSkinProvider.select((t) => t.host.chrome));
     // A long message wraps; it is never cut (2026-12-01: "Light style:
     // Glacier Light. Auto brings..." ran out of the pill unread).
     return ConstrainedBox(
@@ -141,7 +142,7 @@ class ToastPill extends StatelessWidget {
                         toast.message,
                         key: const ValueKey('toast-text'),
                         // Read on the move: the riding floor, everywhere.
-                        style: DashText.caption(DashType.ridingValue, color: DashColors.bone),
+                        style: chrome.text(DashText.caption(DashType.ridingValue, color: DashColors.bone), bold: false),
                       ),
                     ),
                   ),

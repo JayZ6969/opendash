@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/typography.dart';
@@ -16,9 +17,11 @@ void main() {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(child: ToastPill(toast: ToastData(id: 0, message: message, type: ToastType.info, duration: const Duration(seconds: 3)))),
+    await tester.pumpWidget(ProviderScope(
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: ToastPill(toast: ToastData(id: 0, message: message, type: ToastType.info, duration: const Duration(seconds: 3)))),
+      ),
     ));
     return tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('toast-text')));
   }
