@@ -18,11 +18,17 @@ import 'package:opendash/state/outside_apps.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/remove_apps.dart';
 
+import '../../conformance/support.dart' show loadDashFonts;
+
 const _key = 'abababababababababababababababababababababababababababababababab';
 
 /// Apps on a scooter that has an app the catalogue warns about, and one it
 /// does not list.
 void main() {
+  // The real typeface: the test font's square glyphs make the group chips
+  // wider than the sheet once System and Not trusted are both there.
+  setUpAll(loadDashFonts);
+
   late ProviderContainer container;
   late MockPlatformService platform;
   Finder k(String id) => find.byKey(ValueKey(id));

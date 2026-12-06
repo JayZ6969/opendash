@@ -24,6 +24,7 @@ enum AppsGroup {
   ride('Ride'),
   music('Music'),
   tools('Tools'),
+  system('System'),
   notTrusted('Not trusted'),
   store('Store');
 
@@ -33,13 +34,18 @@ enum AppsGroup {
 
 /// Which of the sheet's groups an app is in, besides All: Ride for an app
 /// the catalogue lets run on the move, Music for what Android files under
-/// audio, Tools for the rest. Not trusted is a list of its own
-/// ([SheetApp.warned]), shown as well as the app's usual group.
+/// audio, System for Android Settings and the stock dashboard, Tools for
+/// the rest. Not trusted is a list of its own ([SheetApp.warned]), shown as
+/// well as the app's usual group.
 AppsGroup groupOf(InstalledApp app, CatalogApp? entry) {
+  if (entry != null && systemAppIds.contains(entry.id)) return AppsGroup.system;
   if (entry?.usableWhileRiding ?? false) return AppsGroup.ride;
   if (app.audio) return AppsGroup.music;
   return AppsGroup.tools;
 }
+
+/// Android's own and the stock dashboard: not the rider's apps.
+const systemAppIds = {CatalogApp.androidSettingsId, CatalogApp.stockDashboardId};
 
 /// One tile of the sheet's grid: a catalogue app on the head unit, any
 /// other launchable app, or one the catalogue warns about.
@@ -86,7 +92,7 @@ List<SheetApp> sheetApps({
   ];
   // Android Settings and the stock dashboard after the rider's own apps: a
   // new rider's sheet opened on those two (2026-12-06).
-  int system(SheetApp a) => const {CatalogApp.androidSettingsId, CatalogApp.stockDashboardId}.contains(a.id) ? 1 : 0;
+  int system(SheetApp a) => a.group == AppsGroup.system ? 1 : 0;
   list.sort((a, b) => system(a) != system(b) ? system(a) - system(b) : a.label.toLowerCase().compareTo(b.label.toLowerCase()));
   return list;
 }

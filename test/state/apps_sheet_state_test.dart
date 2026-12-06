@@ -17,6 +17,10 @@ void main() {
     expect(groupOf(InstalledApp(package: maps.package, label: 'Maps'), maps), AppsGroup.ride);
     expect(groupOf(const InstalledApp(package: 'org.vlc', label: 'VLC', audio: true), null), AppsGroup.music);
     expect(groupOf(const InstalledApp(package: 'org.x', label: 'X'), null), AppsGroup.tools);
+    for (final id in systemAppIds) {
+      final e = appCatalog.firstWhere((a) => a.id == id);
+      expect(groupOf(InstalledApp(package: e.package, label: e.name), e), AppsGroup.system, reason: id);
+    }
   });
 
   test('a search looks in every group; a group shows its own', () {
