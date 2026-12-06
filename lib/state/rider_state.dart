@@ -12,6 +12,7 @@ import '../services/rider_prefs.dart';
 import 'active_theme.dart';
 import 'auto_brightness.dart';
 import 'format_settings.dart';
+import 'greeting_state.dart';
 import 'island_guide.dart';
 import 'riding_settings.dart';
 import 'settings_state.dart';
@@ -36,6 +37,7 @@ class RiderNotifier extends Notifier<bool> {
 
   int _seq = 0;
   Timer? _hold;
+  bool _greetDue = false;
 
   @override
   bool build() {
@@ -44,8 +46,10 @@ class RiderNotifier extends Notifier<bool> {
     ref.listen(vehicleProvider.select((v) => v.locked), (was, locked) {
       if (locked) {
         _seq++;
+        _greetDue = false;
         _release();
       } else if (was == true) {
+        _greetDue = true;
         _check(hold: true, why: 'unlock');
       }
     });
@@ -89,7 +93,7 @@ class RiderNotifier extends Notifier<bool> {
     }
     if (!ref.mounted || seq != _seq) return;
     final map = answer is Map ? answer : const {};
-    final key = map['key'], type = map['type'];
+    final key = map['key'], type = map['type'], name = map['name'];
     final storedOwner = PrefsService.getString(PrefsKeys.riderOwner, '');
     final decided = RiderPrefs.resolve(
       key: key is String ? key : null,
@@ -99,7 +103,7 @@ class RiderNotifier extends Notifier<bool> {
     var changed = false;
     if (decided != null) {
       final owner = decided.owner;
-      if (owner != null && owner != storedOwner) await PrefsService.setString(PrefsKeys.riderOwner, owner);
+      if (owner != null && owner != storedOwner) await PrefsService.recordOwner(owner);
       if (decided.namespace != PrefsService.rider) {
         await PrefsService.useRider(decided.namespace);
         changed = true;
@@ -108,11 +112,19 @@ class RiderNotifier extends Notifier<bool> {
     }
     logEvent('rider', 'check', {
       'why': why,
-      'owner': decided == null ? null : decided.namespace == RiderPrefs.owner,
+      'owner': decided == null ? null : decided.namespace == decided.owner,
       'changed': changed,
       'took_ms': (AnalyticsLogger.instance.monoMicros - started) ~/ 1000,
       'error': ?error,
     });
+    if (_greetDue && ref.mounted && !ref.read(vehicleProvider).locked) {
+      _greetDue = false;
+      final owner = decided == null || decided.namespace == decided.owner;
+      ref.read(greetingProvider.notifier).greet(
+            rider: decided?.namespace,
+            name: owner ? null : (name is String ? name : ''),
+          );
+    }
     if (!ref.mounted || seq != _seq || !hold || _hold == null) return;
     if (!changed) return _release();
     _hold?.cancel();

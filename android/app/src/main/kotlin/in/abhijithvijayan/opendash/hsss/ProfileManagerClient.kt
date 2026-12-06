@@ -142,8 +142,9 @@ class ProfileManagerClient(private val context: Context) {
         rider { rider, error -> done(rider?.type, error) }
 
     /// Main thread. The rider HPMS has unlocked, as [HpmsCalls.Rider]: a
-    /// digest of their id and their profile type, for OpenDash's settings
-    /// per rider. The id itself never leaves [HpmsCalls.riderOf].
+    /// digest of their id, their profile type and name, for OpenDash's
+    /// settings per rider and the greeting. The id itself never leaves
+    /// [HpmsCalls.riderOf].
     fun rider(done: (HpmsCalls.Rider?, String?) -> Unit) {
         var rider: HpmsCalls.Rider? = null
         call(TIMEOUT_MS, { error -> done(if (error == null) rider else null, error) }) { service, finish ->
