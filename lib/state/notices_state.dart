@@ -233,7 +233,7 @@ class NoticesNotifier extends Notifier<NoticesState> {
     if (!ref.mounted) return;
     final ids = [
       for (final n in ref.read(catalogNoticesProvider))
-        if (n.once && n.ifFlagged != null && flaggedIds.contains(n.ifFlagged) && !state.seen.contains(n.id)) n.id,
+        if (n.once && n.onDash && n.ifFlagged != null && flaggedIds.contains(n.ifFlagged) && !state.seen.contains(n.id)) n.id,
     ];
     if (ids.isEmpty) return;
     for (final id in ids) {
