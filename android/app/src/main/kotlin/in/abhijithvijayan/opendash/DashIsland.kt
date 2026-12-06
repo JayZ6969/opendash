@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import `in`.abhijithvijayan.opendash.helper.HelperContract
 import `in`.abhijithvijayan.opendash.island.IslandHost
+import `in`.abhijithvijayan.opendash.island.IslandModel
 import `in`.abhijithvijayan.opendash.island.IslandWindow
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -185,7 +186,7 @@ object DashIsland {
         channel = MethodChannel(messenger, CHANNEL).also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "set" -> @Suppress("UNCHECKED_CAST") set(call.arguments as Map<String, Any?>)
+                    "set" -> @Suppress("UNCHECKED_CAST") set(IslandModel.onUptime(call.arguments as Map<String, Any?>, SystemClock.uptimeMillis()))
                     "hide" -> hide(call.argument<String>("reason") ?: "dart")
                     "ping" -> heard()
                     "helper_state" -> @Suppress("UNCHECKED_CAST") HelperBridge.dart(call.arguments as Map<String, Any?>)

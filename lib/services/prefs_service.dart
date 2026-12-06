@@ -33,6 +33,9 @@ abstract final class PrefsKeys {
   /// is not shown again.
   static const islandOpened = 'island.opened';
 
+  /// How many idle tucks have said how to bring the island back (0-3).
+  static const islandTuckHints = 'island.tuckHints';
+
   /// The island guide's next step (0-5; 5: done or skipped).
   static const islandGuide = 'island.guide';
 

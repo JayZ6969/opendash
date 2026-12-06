@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
@@ -22,11 +23,13 @@ import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import java.util.Random
 import kotlin.math.abs
@@ -232,6 +235,38 @@ class IslandWindow(
     // the scooter or another app set (one boot came up at 480).
     private val slop = 12f
 
+    // The hold made visible: from touch-down an outline fills round the
+    // island as it grows a little; at [IslandGesture.HOLD_MS] it lifts and
+    // follows the finger. A press that showed nothing became a tap.
+    private var holdP = 0f
+    private var holdFrom = 0f
+    private var lifted = false
+    // The press came down on the island itself, not on one of its buttons.
+    private var downOnBody = false
+    private var holdTold = false
+    private val ring = Path()
+    private val ringPart = Path()
+    private val ringMeasure = PathMeasure()
+    private val arc = RectF()
+    private val ringFor = RectF()
+    private var ringRadius = -1f
+    private val holdIn = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = IslandGesture.HOLD_MS
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            holdP = IslandGesture.holdProgress(SystemClock.uptimeMillis() - downAt)
+            invalidate()
+        }
+    }
+    private val holdOut = ValueAnimator.ofFloat(1f, 0f).apply {
+        duration = 160
+        interpolator = DecelerateInterpolator(1.5f)
+        addUpdateListener {
+            holdP = holdFrom * (it.animatedValue as Float)
+            invalidate()
+        }
+    }
+
     init {
         setWillNotDraw(false)
         clipChildren = false
@@ -272,6 +307,8 @@ class IslandWindow(
 
     fun remove() {
         settle?.cancel()
+        holdIn.cancel()
+        holdOut.cancel()
         spring?.cancel()
         holdCheck?.let { removeCallbacks(it) }
         if (dragging) host.carried(false)
@@ -396,10 +433,20 @@ class IslandWindow(
                 targetH = ROW + if (count == 0) 132f else H_EXPANDED
             }
             else -> {
-                targetW = if (bool("pill")) W_PILL else rowWidth()
+                targetW = if (bool("pill")) max(W_PILL, subWidth()) else rowWidth()
                 targetH = ROW + if (model["sub"] != null) SUB else 0f
             }
         }
+    }
+
+    /// Room for a line of words under the narrow pill ("Move it when
+    /// stopped"); a line with a bar fits as it is.
+    private fun subWidth(): Float {
+        val sub = model["sub"] as? Map<*, *> ?: return 0f
+        if (sub["bar"] != null) return 0f
+        text.typeface = label
+        text.textSize = 20f
+        return text.measureText(sub["text"] as? String ?: "") + 52f
     }
 
     /// What [drawRow] will draw, measured with its paints.
@@ -629,6 +676,11 @@ class IslandWindow(
         rect.set(left, top, left + w, top + h)
         val radius = if (model["state"] == "panel") 32f else 36f
         hits.clear()
+        val lift = canvas.save()
+        if (holdP > 0f) {
+            val s = IslandGesture.holdScale(holdP, w, M)
+            canvas.scale(s, s, rect.centerX(), rect.centerY())
+        }
 
         if (glass == null || gradientFor != h || glassLight != light) {
             gradientFor = h
@@ -653,7 +705,11 @@ class IslandWindow(
         // 9 % it drew the open panel almost clear over the app behind.
         fill.color = Color.BLACK
         fill.shader = glass
-        fill.setShadowLayer(10f, 0f, 3f, if (light) Color.argb(110, 10, 15, 25) else Color.argb(150, 0, 0, 0))
+        if (lifted) {
+            fill.setShadowLayer(12f, 0f, 5f, if (light) Color.argb(150, 10, 15, 25) else Color.argb(200, 0, 0, 0))
+        } else {
+            fill.setShadowLayer(10f, 0f, 3f, if (light) Color.argb(110, 10, 15, 25) else Color.argb(150, 0, 0, 0))
+        }
         canvas.drawRoundRect(tmp, radius, radius, fill)
         fill.clearShadowLayer()
         fill.shader = null
@@ -675,6 +731,7 @@ class IslandWindow(
         canvas.drawRoundRect(tmp, radius - 1.25f, radius - 1.25f, stroke)
         stroke.shader = null
         canvas.restore()
+        if (holdP > 0f && !lifted) holdRing(canvas, radius, if (model["accent"] is Number) int("accent") else bone)
 
         val a = att()
         if (a != null) {
@@ -703,9 +760,68 @@ class IslandWindow(
             canvas.restore()
             canvas.restore()
         }
+        countdown(canvas, radius, bone)
+        canvas.restoreToCount(lift)
 
         draws++
         maxDrawNanos = max(maxDrawNanos, System.nanoTime() - started)
+    }
+
+    /// The outline of a hold under way, from the top centre round,
+    /// [holdP] of the way.
+    private fun holdRing(canvas: Canvas, radius: Float, color: Int) {
+        val r = minOf(radius, rect.height() / 2f, rect.width() / 2f)
+        if (ringFor != rect || ringRadius != r) {
+            ringFor.set(rect)
+            ringRadius = r
+            val b = rect
+            ring.rewind()
+            ring.moveTo(b.centerX(), b.top)
+            ring.lineTo(b.right - r, b.top)
+            arc.set(b.right - 2 * r, b.top, b.right, b.top + 2 * r)
+            ring.arcTo(arc, -90f, 90f)
+            ring.lineTo(b.right, b.bottom - r)
+            arc.set(b.right - 2 * r, b.bottom - 2 * r, b.right, b.bottom)
+            ring.arcTo(arc, 0f, 90f)
+            ring.lineTo(b.left + r, b.bottom)
+            arc.set(b.left, b.bottom - 2 * r, b.left + 2 * r, b.bottom)
+            ring.arcTo(arc, 90f, 90f)
+            ring.lineTo(b.left, b.top + r)
+            arc.set(b.left, b.top, b.left + 2 * r, b.top + 2 * r)
+            ring.arcTo(arc, 180f, 90f)
+            ring.close()
+            ringMeasure.setPath(ring, true)
+        }
+        ringPart.rewind()
+        ringMeasure.getSegment(0f, ringMeasure.length * holdP, ringPart, true)
+        stroke.strokeWidth = 3f
+        stroke.color = color
+        stroke.strokeCap = Paint.Cap.ROUND
+        canvas.drawPath(ringPart, stroke)
+        stroke.strokeCap = Paint.Cap.BUTT
+    }
+
+    /// Dart's deadline for what the island shows now (`ends_at`, over
+    /// `ends_ms`: the open panel closing, the island tucking away): a thin
+    /// bar on its far edge drains to it. Without the keys (an older
+    /// OpenDash), none.
+    private fun countdown(canvas: Canvas, radius: Float, bone: Int) {
+        if (stale) return
+        val at = (model["ends_at"] as? Number)?.toLong() ?: return
+        val span = (model["ends_ms"] as? Number)?.toFloat() ?: return
+        val left = at - SystemClock.uptimeMillis()
+        if (span <= 0f || left <= 0L) return
+        val f = (left / span).coerceIn(0f, 1f)
+        val inset = radius * 0.75f
+        val y = if (snap[0] == 'b') rect.top + 3f else rect.bottom - 6f
+        fill.color = alpha(bone, 0.12f)
+        tmp.set(rect.left + inset, y, rect.right - inset, y + 3f)
+        canvas.drawRoundRect(tmp, 1.5f, 1.5f, fill)
+        fill.color = if (model["accent"] is Number) int("accent") else bone
+        tmp.right = tmp.left + (tmp.width()) * f
+        canvas.drawRoundRect(tmp, 1.5f, 1.5f, fill)
+        // A slow bar: 30 redraws a second are plenty.
+        postInvalidateDelayed(32)
     }
 
     private fun drawRow(canvas: Canvas, x0: Float, y0: Float, bone: Int, ash: Int, hair: Int) {
@@ -1165,7 +1281,12 @@ class IslandWindow(
                 startY = params.y
                 dragging = false
                 travelled = 0f
-                if (pullsModel()) armHold()
+                holdTold = false
+                downOnBody = !ghost() && IslandGesture.onBody(hitAt(e))
+                if (pullsModel()) {
+                    armHold()
+                    if (movable() && downOnBody) showHold()
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 travelled = max(travelled, max(abs(e.rawX - downX), abs(e.rawY - downY)))
@@ -1187,10 +1308,22 @@ class IslandWindow(
         cancelHold()
         val check = Runnable {
             holdCheck = null
-            val held = IslandGesture.holdReached(scale.design(travelled), SystemClock.uptimeMillis() - downAt)
-            if (held && !dragging && !stretching && movable()) {
+            val held = IslandGesture.holdReached(scale.design(travelled), SystemClock.uptimeMillis() - downAt) && !dragging && !stretching
+            if (held && movable()) {
+                holdIn.cancel()
+                holdOut.cancel()
+                holdP = 1f
+                lifted = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 startDrag()
+                invalidate()
                 host.gesture(IslandGesture.HOLD, SystemClock.uptimeMillis())
+            } else {
+                settleHold()
+                if (held && bool("moving") && !bool("tucked") && !stale && downOnBody) {
+                    holdTold = true
+                    host.gesture(IslandGesture.HELD_MOVING, SystemClock.uptimeMillis())
+                }
             }
         }
         holdCheck = check
@@ -1200,6 +1333,29 @@ class IslandWindow(
     private fun cancelHold() {
         holdCheck?.let { removeCallbacks(it) }
         holdCheck = null
+        if (!lifted) settleHold()
+    }
+
+    private fun showHold() {
+        holdOut.cancel()
+        lifted = false
+        holdIn.start()
+    }
+
+    /// The outline drops back and the island to its size, smoothly.
+    private fun settleHold() {
+        holdIn.cancel()
+        lifted = false
+        if (holdP <= 0f || holdOut.isRunning) return
+        holdFrom = holdP
+        holdOut.start()
+    }
+
+    /// The id of what the finger came down on, or null between buttons.
+    private fun hitAt(e: MotionEvent): String? {
+        val x = scale.design(e.x)
+        val y = scale.design(e.y)
+        return hits.lastOrNull { it.first.contains(x, y) }?.second
     }
 
     private fun startDrag() {
@@ -1337,16 +1493,21 @@ class IslandWindow(
     /// did not start opened the panel and the boot. On the move the hand
     /// shakes, so a little more is a tap.
     private fun tapAt(e: MotionEvent) {
-        val x = scale.design(e.x)
-        val y = scale.design(e.y)
+        if (ghost()) return
         // Buttons are added after the row they sit in.
-        if (!ghost()) hits.lastOrNull { it.first.contains(x, y) }?.let { host.tap(it.second) }
+        val id = hitAt(e) ?: return
+        if (IslandGesture.tapCounts(id, e.eventTime - downAt)) {
+            host.tap(id)
+        } else if (pullsModel() && !holdTold) {
+            host.gesture(IslandGesture.HOLD_SHORT, e.eventTime)
+        }
     }
 
     /// From where the finger left it to its snap point, decelerating, in
     /// one window move per frame. It used to jump.
     private fun glideToSnap() {
         dragging = false
+        settleHold()
         val fromX = params.x
         val fromY = params.y
         val width = max(w, destW)
