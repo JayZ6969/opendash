@@ -132,10 +132,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Emergency'));
     await tester.pump();
-    expect(find.text('Blood type'), findsOneWidget);
+    expect(find.text('Emergency number'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pump();
-    expect(find.text('Blood type'), findsNothing);
+    expect(find.text('Emergency number'), findsNothing);
   });
 
   testWidgets('sleep blanks the screen and a tap wakes it', (tester) async {
