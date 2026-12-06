@@ -30,7 +30,6 @@ import '../state/screen_state.dart';
 import '../state/settings_state.dart';
 import '../state/theme_state.dart';
 import '../state/toast_state.dart';
-import '../state/wifi_state.dart';
 import '../theme/dash_theme.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
@@ -359,8 +358,6 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
                   active: n.unlockIgnored,
                   onTap: () => setState(() => n.unlockIgnored = !n.unlockIgnored),
                 ),
-                _StateChip(label: 'Wi-Fi scan', active: false, onTap: ref.read(wifiProvider.notifier).scan),
-                _StateChip(label: 'Wi-Fi fail', active: false, onTap: ref.read(wifiProvider.notifier).failConnection),
               ],
             ),
             const SizedBox(height: 6),

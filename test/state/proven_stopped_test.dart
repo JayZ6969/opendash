@@ -28,7 +28,6 @@ import 'package:opendash/state/scooter_restart.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
-import 'package:opendash/state/wifi_state.dart';
 import '../helpers/stock.dart';
 
 /// The mock's behaviour with HHMIS as the declared source, so the data can
@@ -380,7 +379,6 @@ void main() {
       'Licenses': ((c) => c.read(licensesScreenOpenProvider), (c) => c.read(licensesScreenOpenProvider.notifier).open()),
       'Service mode': ((c) => c.read(serviceModeOpenProvider), (c) => c.read(serviceModeOpenProvider.notifier).open()),
       'Battery health popup': ((c) => c.read(sohPopupOpenProvider), (c) => c.read(sohPopupOpenProvider.notifier).open()),
-      'Wi-Fi details': ((c) => c.read(wifiDetailsOpenProvider), (c) => c.read(wifiDetailsOpenProvider.notifier).open()),
       'Change passcode': ((c) => c.read(changePasscodeOpenProvider), (c) => c.read(changePasscodeOpenProvider.notifier).open()),
       'Trip reset': ((c) => c.read(tripResetProvider), (c) => c.read(tripResetProvider.notifier).open()),
       'Volume': ((c) => c.read(volumeOverlayProvider), (c) => c.read(volumeOverlayProvider.notifier).open()),
@@ -403,7 +401,7 @@ void main() {
       for (final p in [
         settingsScreenOpenProvider, appLauncherOpenProvider, diagnosticsOpenProvider, btScreenOpenProvider,
         otaScreenOpenProvider, licensesScreenOpenProvider, serviceModeOpenProvider, sohPopupOpenProvider,
-        wifiDetailsOpenProvider, changePasscodeOpenProvider, tripResetProvider, volumeOverlayProvider,
+        changePasscodeOpenProvider, tripResetProvider, volumeOverlayProvider,
         passcodeGateProvider, ridingSettingsProvider,
       ]) {
         c.listen(p, (_, _) {});

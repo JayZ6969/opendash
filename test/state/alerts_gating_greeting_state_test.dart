@@ -22,7 +22,6 @@ import 'package:opendash/state/safety_watchdog.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
-import 'package:opendash/state/wifi_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
 import 'package:opendash/widgets/indicators/telltale_strip.dart';
@@ -36,7 +35,7 @@ void main() {
       for (final p in [
         sessionProvider, toastProvider, safetyWatchdogProvider, dismissedAlertsProvider, alertCycleProvider,
         passcodeGateProvider, greetingProvider, errorMinimizedProvider, licensesScreenOpenProvider,
-        serviceModeOpenProvider, sohPopupOpenProvider, wifiDetailsOpenProvider, ridingSettingsProvider,
+        serviceModeOpenProvider, sohPopupOpenProvider, ridingSettingsProvider,
         settingsScreenOpenProvider, appLauncherOpenProvider, btScreenOpenProvider, otaScreenOpenProvider,
       ]) {
         c.listen(p, (_, _) {});
@@ -278,17 +277,15 @@ void main() {
   });
 
   group('overlays auto-close when riding', () {
-    test('licenses, service mode, SOH and Wi-Fi details all drop', () {
+    test('licenses, service mode and SOH all drop', () {
       withApp((async, c, v) {
         c.read(licensesScreenOpenProvider.notifier).open();
         c.read(serviceModeOpenProvider.notifier).open();
         c.read(sohPopupOpenProvider.notifier).open();
-        c.read(wifiDetailsOpenProvider.notifier).open();
         v.setSpeed(15);
         expect(c.read(licensesScreenOpenProvider), isFalse);
         expect(c.read(serviceModeOpenProvider), isFalse);
         expect(c.read(sohPopupOpenProvider), isFalse);
-        expect(c.read(wifiDetailsOpenProvider), isFalse);
       });
     });
 

@@ -34,7 +34,6 @@ import 'package:opendash/widgets/overlays/trip_reset_dialog.dart';
 import 'package:opendash/widgets/overlays/terms_prompt.dart';
 import 'package:opendash/widgets/overlays/unchecked_scooter_dialog.dart';
 import 'package:opendash/widgets/overlays/volume_overlay.dart';
-import 'package:opendash/widgets/overlays/wifi_details_dialog.dart';
 import 'package:opendash/screens/safety/safety_overlay.dart';
 
 void main() {
@@ -115,7 +114,7 @@ void main() {
         };
     const optional = <Type>{
       SettingsScreen, OtaScreen, DashAppsSheet, DiagnosticsScreen, BtDevicesScreen, AppPlaceholderScreen,
-      VolumeOverlay, TripResetDialog, SohDialog, WifiDetailsDialog, FirmwareChangeDialog, BtPairingOverlay,
+      VolumeOverlay, TripResetDialog, SohDialog, FirmwareChangeDialog, BtPairingOverlay,
       ServiceModeScreen, AccessPromptOverlay, PasscodeGateOverlay, RestartConfirmOverlay, TermsPrompt,
     };
     expect(root().containsAll(optional), isTrue, reason: 'unlocked: all there');

@@ -119,7 +119,6 @@ import 'widgets/overlays/soh_dialog.dart';
 import 'widgets/overlays/toast_overlay.dart';
 import 'widgets/overlays/touch_lost_notice.dart';
 import 'state/touch_watch.dart';
-import 'widgets/overlays/wifi_details_dialog.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
 import 'widgets/overlays/theme_trial_bar.dart';
@@ -938,7 +937,6 @@ class _Root extends ConsumerWidget {
             const VolumeOverlay(),
             const TripResetDialog(),
             const SohDialog(),
-            const WifiDetailsDialog(),
             const FirmwareChangeDialog(),
           ],
           if (showChrome) const UncheckedScooterDialog(),
