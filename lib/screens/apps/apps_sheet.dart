@@ -201,7 +201,12 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     uiTap('apps-recent');
     final actions = ref.read(appsSheetActionsProvider);
     final entry = appCatalog.where((a) => a.package == package).firstOrNull;
-    if (entry != null) {
+    // Opened once through the warning, a flagged app is in Recent: it goes
+    // through the warning again, never one tap past it.
+    final warned = ref.read(outsideAppsProvider).warned.where((w) => w.app.package == package).firstOrNull;
+    if (warned != null) {
+      actions.warnedOpen(widget.surface, warned);
+    } else if (entry != null) {
       actions.launch(widget.surface, entry);
     } else {
       final app = ref.read(outsideAppsProvider.notifier).installed.where((a) => a.package == package).firstOrNull ??

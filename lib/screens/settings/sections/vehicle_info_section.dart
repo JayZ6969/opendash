@@ -6,9 +6,11 @@ import '../../../models/version_text.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../providers/stock_profile.dart';
 import '../../../services/analytics_logger.dart';
+import '../../../services/diagnostics_methods.dart';
 import '../../../state/rider_state.dart';
 import '../../../state/riding_lockout.dart';
 import '../../../state/scooter_capabilities.dart';
+import '../../../state/scooter_restart.dart';
 import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
@@ -19,16 +21,58 @@ import 'help_section.dart';
 import 'profile_section.dart';
 
 /// The scooter's name and model (once Profile), its battery and service,
-/// its numbers, the software versions folded away, and the rider's own
-/// way back to the defaults.
+/// its numbers, the software versions folded away, the restart, and the
+/// rider's own way back to the defaults.
 class MyScooterSection extends StatelessWidget {
   const MyScooterSection({super.key});
 
   @override
   Widget build(BuildContext context) => const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [ProfileSection(), VehicleInfoSection(), _StartOver()],
+        children: [ProfileSection(), VehicleInfoSection(), _Restart(), _StartOver()],
       );
+}
+
+/// The whole scooter restarted, as stock's "Reboot Scooter": only where
+/// the head unit can run it, gated in [ScooterRestart].
+class _Restart extends ConsumerWidget {
+  const _Restart();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)))) return const SizedBox.shrink();
+    if (ref.watch(restartFocusProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        Scrollable.ensureVisible(context, alignment: 0.05);
+        ref.read(restartFocusProvider.notifier).done();
+      });
+    }
+    final available = ref.watch(vehicleProvider.select(restartAvailable));
+    return Column(
+      key: const ValueKey('my-scooter-restart'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SettingsDivider(),
+        const SectionHeader('Restart'),
+        Opacity(
+          opacity: available ? 1 : 0.4,
+          child: PrimaryButton(
+            'Restart scooter',
+            key: const ValueKey('vehicle-restart'),
+            icon: Icon(Icons.restart_alt_rounded, size: 22, color: DashColors.bone),
+            onTap: () {
+              uiTap('vehicle-restart');
+              ref.read(scooterRestartProvider.notifier).request('settings');
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('For when the scooter misbehaves. Parked and unplugged only. Asks for the passcode. Takes about a minute.',
+            style: DashText.caption(20, color: DashColors.ash)),
+      ],
+    );
+  }
 }
 
 class _StartOver extends ConsumerWidget {

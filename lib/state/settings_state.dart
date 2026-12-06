@@ -155,6 +155,21 @@ class BrakeByWireFocus extends Notifier<bool> {
   }
 }
 
+/// Asks My scooter's Restart scooter to scroll into view the next time it
+/// is built: Help's "Still stuck?" link lands on it.
+final restartFocusProvider = NotifierProvider<RestartFocus, bool>(RestartFocus.new);
+
+class RestartFocus extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void done() => state = false;
+
+  void open() {
+    ref.read(settingsSectionProvider.notifier).set(SettingsSection.myScooter);
+    state = true;
+  }
+}
+
 final settingsSectionProvider =
     NotifierProvider<SettingsSectionNotifier, SettingsSection>(SettingsSectionNotifier.new);
 

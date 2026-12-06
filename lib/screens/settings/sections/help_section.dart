@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
 import '../../../services/diagnostics_methods.dart';
 import '../../../state/access_state.dart';
@@ -15,7 +14,7 @@ import '../../../state/ota_state.dart';
 import '../../../state/recovery_panel.dart';
 import '../../../state/riding_lockout.dart';
 import '../../../state/scooter_capabilities.dart';
-import '../../../state/scooter_restart.dart';
+import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/typography.dart';
@@ -24,8 +23,8 @@ import '../widgets.dart';
 import 'about_section.dart';
 
 /// What a rider reaches for when something is wrong or new: updates, the
-/// fixes for a stuck screen, a restart, the gestures, Android's
-/// permissions, then About.
+/// fixes for a stuck screen and the way to My scooter's restart, the
+/// gestures, Android's permissions, then About.
 class HelpSection extends ConsumerWidget {
   const HelpSection({super.key});
 
@@ -34,7 +33,6 @@ class HelpSection extends ConsumerWidget {
     final news = ref.watch(otaProvider.select((o) => o.bell)) ||
         ref.watch(firmwareProvider.select((f) => f.bell)) ||
         ref.watch(otaShieldAlertProvider.select((a) => a.bell));
-    final v = ref.watch(vehicleProvider);
     final executeAvailable = ref.watch(scooterCapabilitiesProvider.select((c) => c.diagnostics(DiagMethod.execute)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,21 +60,16 @@ class HelpSection extends ConsumerWidget {
         if (executeAvailable) ...[
           const SettingsDivider(),
           const FixScreenPanel(),
-          const SizedBox(height: 8),
-          Opacity(
-            opacity: restartAvailable(v) ? 1 : 0.4,
-            child: PrimaryButton(
-              'Restart scooter',
-              key: const ValueKey('vehicle-restart'),
-              icon: Icon(Icons.restart_alt_rounded, size: 22, color: DashColors.bone),
-              onTap: () {
-                uiTap('vehicle-restart');
-                ref.read(scooterRestartProvider.notifier).request('settings');
-              },
-            ),
+          const SizedBox(height: 4),
+          TextButtonLink(
+            'Still stuck? Restart the scooter in My scooter ›',
+            key: const ValueKey('help-restart-link'),
+            color: DashColors.bone,
+            onTap: () {
+              uiTap('help-restart-link');
+              ref.read(restartFocusProvider.notifier).open();
+            },
           ),
-          const SizedBox(height: 8),
-          Text('Parked and unplugged only. Asks for the passcode. Takes about a minute.', style: DashText.caption(20, color: DashColors.ash)),
         ],
         const SettingsDivider(),
         const _Gestures(),

@@ -17,6 +17,7 @@ import '../services/analytics_logger.dart';
 import '../services/recovery_service.dart';
 import 'catalog_state.dart';
 import 'dash_island.dart';
+import 'outside_apps.dart';
 import 'passcode_gate.dart';
 import 'presence_hold.dart';
 import 'prompt_surface.dart';
@@ -1616,9 +1617,15 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// back on the move, never on the island's list or the shortcut key.
   /// [id] is what the log names it by; its package and name are not
   /// logged, nor put in a toast that is.
-  Future<void> launchOutside(InstalledApp app, {required String id}) async {
+  /// An app the catalogue flags opens only once [WarnedOpenNotifier] has
+  /// cleared it ([warned]): every other way in is refused and logged.
+  Future<void> launchOutside(InstalledApp app, {required String id, bool warned = false}) async {
     final platform = ref.read(platformServiceProvider);
     final toast = ref.read(toastProvider.notifier);
+    if (!warned && ref.read(outsideAppsProvider).warned.any((w) => w.app.package == app.package)) {
+      logEvent('apps', 'flagged_launch_refused', {'via': id});
+      return;
+    }
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_launch', 'Stop to open apps')) return;
     if (!platform.canDrawOverlays()) {
       toast.show('Allow display over apps, for a way back');

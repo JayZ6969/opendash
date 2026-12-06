@@ -290,7 +290,7 @@ class WarnedOpenNotifier extends Notifier<WarnedOpen?> {
     uiModalButton(_modal, 'open_anyway');
     _close('open_anyway');
     logEvent('apps', 'flagged_opened', {'id': s.app.id});
-    await ref.read(appManagerProvider.notifier).launchOutside(s.app.app, id: 'flagged-${s.app.id}');
+    await ref.read(appManagerProvider.notifier).launchOutside(s.app.app, id: 'flagged-${s.app.id}', warned: true);
   }
 
   void cancel(String reason) {

@@ -109,7 +109,7 @@ void main() {
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump(const Duration(milliseconds: 600));
     expect(k('whats-new-follow'), findsOneWidget);
-    expect(find.text('See what changed in video, and what is coming next:'), findsOneWidget);
+    expect(find.text('Follow OpenDash: scan a code with your phone camera for news, ride videos and what is coming next.'), findsOneWidget);
     for (final name in ['instagram', 'youtube']) {
       final size = tester.getSize(k('follow-whats_new-$name-code'));
       expect(size.width, greaterThanOrEqualTo(120), reason: 'still scans from the dash');

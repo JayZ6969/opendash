@@ -96,21 +96,28 @@ void main() {
 
   String? toast() => container.read(toastProvider)?.message;
 
-  testWidgets('Advanced keeps Stop and Open under the analytics controls; Help has the rider\'s fixes and the restart', (tester) async {
+  testWidgets('Advanced keeps Stop and Open under the analytics controls; Help has the rider\'s fixes and the way to the restart', (tester) async {
     await openDeveloper(tester);
     expect(find.text('STOCK DASHBOARD'), findsOneWidget);
     expect(tester.getTopLeft(find.text('STOCK DASHBOARD')).dy, greaterThan(tester.getTopLeft(k('analytics-new-capture')).dy));
     for (final id in _buttons) {
       expect(k('recovery-card-$id'), _help.contains(id) ? findsNothing : findsOneWidget);
     }
-    expect(k('vehicle-restart'), findsNothing, reason: 'one Restart scooter, in Help');
+    expect(k('vehicle-restart'), findsNothing, reason: 'one Restart scooter, in My scooter');
     await openDeveloper(tester, section: SettingsSection.help);
     expect(find.text('FIX THE SCREEN'), findsOneWidget);
     for (final id in _help) {
       expect(k('recovery-card-$id'), findsOneWidget);
       expect(k('recovery-$id'), findsOneWidget);
     }
+    expect(k('vehicle-restart'), findsNothing, reason: 'a link, not a second button');
+    await tester.ensureVisible(k('help-restart-link'));
+    await settle(tester);
+    await tester.tap(k('help-restart-link'));
+    await settle(tester);
+    expect(container.read(settingsSectionProvider), SettingsSection.myScooter);
     expect(k('vehicle-restart'), findsOneWidget);
+    expect(tester.getRect(k('vehicle-restart')).overlaps(const Offset(0, 0) & const Size(1280, 768)), isTrue, reason: 'scrolled to it');
   });
 
   testWidgets('the bus log switch sits under the raw recording, off by default, on for its window', (tester) async {
@@ -227,7 +234,7 @@ void main() {
   });
 
   testWidgets('Restart scooter links to the existing flow: passcode gate, no shell reboot', (tester) async {
-    await openDeveloper(tester, section: SettingsSection.help);
+    await openDeveloper(tester, section: SettingsSection.myScooter);
     await tester.ensureVisible(k('vehicle-restart'));
     await settle(tester);
     await tester.tap(k('vehicle-restart'));

@@ -105,7 +105,7 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
           SizedBox(
             width: 560,
             child: Text(
-              'OpenDash is free and open source, built by a small community. New features, fixes and ride videos are posted here.',
+              'OpenDash is free and open source, built by a small community. Scan a code with your phone camera for new features, fixes and ride videos.',
               key: const ValueKey('about-follow-text'),
               style: DashText.caption(20, color: DashColors.bone),
               textAlign: TextAlign.center,
