@@ -349,6 +349,12 @@ abstract class PlatformService {
   /// (notification stream), `motor` / `motor_max` (alarm stream). Empty
   /// when there is no answer.
   Map<String, int> soundStreams();
+
+  /// Sets the notification stream (the chimes) to [level] of its own max,
+  /// with no UI and no sound. A head-unit setting, not a vehicle command.
+  /// `ok` is false when Android refused (Do Not Disturb); `level` is the
+  /// stream read back afterwards, null when there was no answer.
+  Future<({bool ok, int? level})> setChimeStream(int level);
   Future<void> updateRecordClear({bool resultOnly = false});
 
   /// The UI answers, with [theme] on screen: sent every second for the

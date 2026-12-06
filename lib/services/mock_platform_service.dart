@@ -708,6 +708,19 @@ class MockPlatformService implements PlatformService {
   @override
   Map<String, int> soundStreams() => streams;
 
+  /// Every [setChimeStream] level asked for.
+  final chimeStreamSets = <int>[];
+
+  /// Android refuses the stream change, as under Do Not Disturb.
+  bool chimeStreamRefused = false;
+
+  @override
+  Future<({bool ok, int? level})> setChimeStream(int level) async {
+    chimeStreamSets.add(level);
+    if (!chimeStreamRefused && streams.containsKey('chime')) streams = {...streams, 'chime': level};
+    return (ok: !chimeStreamRefused, level: streams['chime']);
+  }
+
   @override
   Map<String, Object?> updateRecord() => {
     ...record,

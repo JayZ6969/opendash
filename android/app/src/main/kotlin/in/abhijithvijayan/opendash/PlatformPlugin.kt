@@ -344,6 +344,7 @@ class PlatformPlugin private constructor(
             )
             "externalFilesDir" -> result.success(externalFilesDir())
             "deviceInfo" -> result.success(deviceInfo())
+            "setChimeStream" -> result.success(setChimeStream((call.arguments as? Number)?.toInt()))
             "analyticsReady" -> {
                 Analytics.ready()
                 result.success(null)
@@ -378,6 +379,22 @@ class PlatformPlugin private constructor(
             "motor" to audio.getStreamVolume(AudioManager.STREAM_ALARM).toLong(),
             "motor_max" to audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).toLong(),
         )
+    }
+
+    // Some builds store the chime level without moving the stream
+    // (2026-12-06 rider log), so Dart sets it here. Flags 0: no volume
+    // panel, no sound. Do Not Disturb refuses it with a SecurityException.
+    private fun setChimeStream(level: Int?): Map<String, Any?> {
+        val audio = activity.getSystemService(AudioManager::class.java)
+            ?: return mapOf("ok" to false, "level" to null)
+        val stream = AudioManager.STREAM_NOTIFICATION
+        val ok = level != null && try {
+            audio.setStreamVolume(stream, level.coerceIn(0, audio.getStreamMaxVolume(stream)), 0)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+        return mapOf("ok" to ok, "level" to audio.getStreamVolume(stream))
     }
 
     // build_time_ms / elapsed_realtime_ms: Android starts a clock that was
