@@ -1925,10 +1925,11 @@ void main() {
         ride(v);
         open(async, c, auto);
         expect(b.sets.last['sub'], isNull);
-        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
+        expect(b.sets.last['opens'], isFalse, reason: 'no grabber on the move (spec 5.7)');
         v.setSpeed(0);
         v.setVehicleState(VehicleState.parked);
         expect(b.sets.last['sub'], {'text': 'Tap for more'});
+        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['opens'], isFalse);
         b.emit('tap', {'id': 'row'});

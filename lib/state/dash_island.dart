@@ -858,7 +858,8 @@ class DashIsland extends Notifier<IslandModel?> {
                           ? {'text': 'Tap for more'}
                           : null,
       // A small handle on the closed island: a tap on the row opens it.
-      'opens': live && !_panelOpen && attention == null,
+      // None on the move (spec 5.7).
+      'opens': live && !moving && !_panelOpen && attention == null,
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
