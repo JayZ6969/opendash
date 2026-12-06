@@ -14,6 +14,7 @@ import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/outside_apps.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/prompt_surface.dart';
+import 'package:opendash/state/remove_apps.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -288,11 +289,11 @@ void main() {
     fakeAsync((async) {
       setUp_();
       async.flushMicrotasks();
-      c.read(outsideAppsProvider.notifier).remove(c.read(outsideAppsProvider).warned.single);
+      c.read(removeAppsProvider.notifier).removeOne('com.mod.hmi');
       async.elapse(const Duration(seconds: 3));
       expect(platform.uninstallRequests, ['com.mod.hmi']);
       expect(c.read(outsideAppsProvider).warned, isEmpty);
-      expect(events('flagged_remove').single, {'id': 's1mods', 'opened': true});
+      expect(events('remove').single, {'selected': 1, 'removed': 1, 'cancelled': 0, 'flagged': ['s1mods']});
       expect(events('flagged_removed').single, {'id': 's1mods'});
     });
   });
@@ -302,7 +303,7 @@ void main() {
       setUp_();
       async.flushMicrotasks();
       c.read(vehicleProvider.notifier).setSpeed(10);
-      c.read(outsideAppsProvider.notifier).remove(c.read(outsideAppsProvider).warned.single);
+      c.read(removeAppsProvider.notifier).removeOne('com.mod.hmi');
       async.elapse(const Duration(seconds: 3));
       expect(platform.uninstallRequests, isEmpty);
     });

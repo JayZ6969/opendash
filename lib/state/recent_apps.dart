@@ -42,6 +42,9 @@ final recentAppsProvider = NotifierProvider<RecentAppsNotifier, List<RecentApp>?
 class RecentAppsNotifier extends Notifier<List<RecentApp>?> {
   RecentRead? _read;
 
+  /// Android's last answer, with its keyboard and launcher.
+  RecentRead? get lastRead => _read;
+
   /// Closed by the rider, with the time it was last brought to the front
   /// then: it shows again once it has been opened since. Kept in prefs for
   /// a restart of OpenDash in the same boot ([_closedBoot]); written only

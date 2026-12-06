@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../providers/mock_provider.dart';
 import '../services/analytics_logger.dart';
 import '../services/platform_provider.dart';
 import '../services/platform_service.dart';
+import '../services/prefs_service.dart';
 import 'apps_state.dart';
 import 'catalog_state.dart';
 import 'passcode_gate.dart';
@@ -17,12 +19,15 @@ import 'riding_lockout.dart';
 
 /// An installed app the catalogue warns about (`flagged`), with the entry's
 /// [id], [name] and [reason]. The log names it by [id] only.
+/// [leavesChanged]: the entry's sentence on what removing the app does not
+/// undo (a setting it changed on the scooter), when it has one.
 class WarnedApp {
-  const WarnedApp({required this.app, required this.id, required this.name, required this.reason});
+  const WarnedApp({required this.app, required this.id, required this.name, required this.reason, this.leavesChanged});
   final InstalledApp app;
   final String id;
   final String name;
   final String reason;
+  final String? leavesChanged;
 }
 
 /// The launchable apps on the head unit that Apps has no tile for: those
@@ -58,7 +63,14 @@ OutsideApps sortOutside(
   for (final app in installed) {
     final flag = flaggedFor(flagged, app.package, app.signers);
     if (flag != null) {
-      warned.add(WarnedApp(app: app, id: flag['id']! as String, name: flag['name']! as String, reason: flag['reason']! as String));
+      final leaves = flag['leavesChanged'];
+      warned.add(WarnedApp(
+        app: app,
+        id: flag['id']! as String,
+        name: flag['name']! as String,
+        reason: flag['reason']! as String,
+        leavesChanged: leaves is String && leaves.trim().isNotEmpty ? leaves.trim() : null,
+      ));
       continue;
     }
     if (app.system || isStockPackage(app.package)) continue;
@@ -108,7 +120,8 @@ class OutsideAppsNotifier extends Notifier<OutsideApps> {
   static void resetForTest() => _warningsShown = false;
 
   void _openOnWarnings() {
-    if (_warningsShown || state.warned.isEmpty || ref.read(appsFocusProvider) != null) return;
+    final kept = ref.read(keptAppsProvider.notifier);
+    if (_warningsShown || !state.warned.any((w) => !kept.kept(w)) || ref.read(appsFocusProvider) != null) return;
     _warningsShown = true;
     ref.read(appsSectionProvider.notifier).set(AppSection.warned);
   }
@@ -158,25 +171,46 @@ class OutsideAppsNotifier extends Notifier<OutsideApps> {
     state = sorted;
   }
 
-  /// Android's own "Uninstall?" for [app]. Android says nothing when its
-  /// dialog closes, so the app is looked for until it is gone or
-  /// [removalWait] has passed, and the list is read again.
-  Future<void> remove(WarnedApp app) async {
-    uiTap('flagged-remove', {'id': app.id});
-    final opened = await ref.read(appManagerProvider.notifier).requestRemoval(app.app.package);
-    logEvent('apps', 'flagged_remove', {'id': app.id, 'opened': opened});
-    if (!opened) return;
-    final platform = ref.read(platformServiceProvider);
-    for (var waited = Duration.zero; waited < removalWait; waited += _poll) {
-      await Future<void>.delayed(_poll);
-      if (!ref.mounted) return;
-      if (!platform.isInstalled(app.app.package)) break;
+}
+
+final keptAppsProvider = NotifierProvider<KeptApps, Map<String, String>>(KeptApps.new);
+
+/// The apps the catalogue warns about that the rider chose to keep (Keep,
+/// or Cancel in Android's dialog), by package, with the catalogue's reason
+/// as it read then. Such an app is still marked, but not asked about again
+/// until that reason changes. Kept on the head unit, for every rider.
+class KeptApps extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() {
+    try {
+      final m = jsonDecode(PrefsService.getString(PrefsKeys.appsKept, '{}'));
+      if (m is Map) {
+        return {
+          for (final e in m.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+        };
+      }
+    } on FormatException {
+      // A store that does not read keeps nothing.
     }
-    await refresh();
+    return const {};
   }
 
-  static const removalWait = Duration(minutes: 2);
-  static const _poll = Duration(seconds: 1);
+  bool kept(WarnedApp w) => state[w.app.package] == w.reason;
+
+  void keep(WarnedApp w) {
+    if (kept(w)) return;
+    state = {...state, w.app.package: w.reason};
+    _save();
+  }
+
+  void forget(String package) {
+    if (!state.containsKey(package)) return;
+    state = {...state}..remove(package);
+    _save();
+  }
+
+  void _save() => unawaited(PrefsService.setString(PrefsKeys.appsKept, jsonEncode(state)));
 }
 
 /// The warning before an app the catalogue warns about is opened: its [app]

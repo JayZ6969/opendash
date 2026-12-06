@@ -2,7 +2,7 @@
 
 const kBundledCatalogJson = r'''{
   "schema": 1,
-  "issued": 6,
+  "issued": 7,
   "apps": [
     {
       "id": "android-auto",
@@ -210,6 +210,7 @@ const kBundledCatalogJson = r'''{
       "id": "s1mods",
       "name": "S1 Mods",
       "reason": "Not from OpenDash. Its developer's apps switch the scooter to service mode and take over the home screen from OpenDash. Remove it unless you rely on it.",
+      "leavesChanged": "Removing it does not undo service mode: the scooter stays in it.",
       "signers": [
         "8eacef7f8f6d2cca324061da35d5f656e9debd17a3a01cbaed9e7b6c37808ba2",
         "2170fb5f10872da116b5e9066106c96af010f292d397db472f04df8cf602e7f6"

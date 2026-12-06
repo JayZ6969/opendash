@@ -16,6 +16,7 @@ import 'package:opendash/screens/diagnostics/diagnostics_screen.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/outside_apps.dart';
 import 'package:opendash/state/passcode_gate.dart';
+import 'package:opendash/state/remove_apps.dart';
 
 const _key = 'abababababababababababababababababababababababababababababababab';
 
@@ -25,12 +26,19 @@ void main() {
   late ProviderContainer container;
   late MockPlatformService platform;
   Finder k(String id) => find.byKey(ValueKey(id));
+  var platformExtra = const <InstalledApp>[];
 
   final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
   final json = jsonEncode({
     ...doc,
     'flagged': [
-      {'id': 's1mods', 'name': 'S1 Mods', 'reason': 'Switches the scooter to service mode.', 'signers': [_key]},
+      {
+        'id': 's1mods',
+        'name': 'S1 Mods',
+        'reason': 'Switches the scooter to service mode.',
+        'leavesChanged': 'Removing it does not undo service mode.',
+        'signers': [_key],
+      },
     ],
   });
 
@@ -44,6 +52,10 @@ void main() {
     platform = MockPlatformService()
       ..addLaunchable(const InstalledApp(package: 'com.mod.hmi', label: 'Mod Home', signers: [_key]))
       ..addLaunchable(const InstalledApp(package: 'org.notes', label: 'Notes'));
+    for (final a in platformExtra) {
+      platform.addLaunchable(a);
+    }
+    platformExtra = const [];
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServiceProvider.overrideWithValue(platform),
@@ -65,7 +77,9 @@ void main() {
   testWidgets('opens on the warning, with the reason and Remove; marked wherever it shows', (tester) async {
     await openApps(tester);
     expect(container.read(appsSectionProvider), AppSection.warned);
-    expect(tester.widget<Text>(k('flagged-count')).data, 'One app OpenDash warns about is on this scooter');
+    expect(tester.widget<Text>(k('flagged-count')).data,
+        'One app OpenDash hasn\'t checked. Some change scooter settings or run while you ride.');
+    expect(k('flagged-review'), findsOneWidget);
     expect(k('flagged-app-com.mod.hmi'), findsOneWidget);
     expect(find.text('Switches the scooter to service mode.'), findsOneWidget);
     expect(find.textContaining('S1 Mods'), findsNothing, reason: 'the flagged list names no mod to riders');
@@ -83,6 +97,94 @@ void main() {
     expect(k('flagged-app-com.mod.hmi'), findsNothing);
     expect(k('apps-group-notTrusted'), findsNothing, reason: 'nothing left to warn about');
     expect(k('apps-tile-com.mod.hmi'), findsNothing);
+  });
+
+  testWidgets('the review: nothing ticked, Select all, then Android\'s dialog for each with k of N', (tester) async {
+    platformExtra = const [InstalledApp(package: 'com.mod.two', label: 'Mod Two', signers: [_key])];
+    await openApps(tester);
+    platform.uninstallTakes = const Duration(milliseconds: 1500);
+    await tester.tap(k('flagged-review'));
+    await settle(tester);
+    expect(k('remove-review'), findsOneWidget);
+    expect(find.text('Remove selected (0)'), findsOneWidget);
+    expect(container.read(removeAppsProvider).selected, isEmpty);
+    expect(k('remove-leaves-com.mod.hmi'), findsOneWidget, reason: 'says what removing it does not undo');
+    expect(find.text('Removing it does not undo service mode.'), findsNWidgets(2));
+    await tester.tap(k('remove-selected'));
+    await settle(tester);
+    expect(platform.uninstallRequests, isEmpty, reason: 'disabled at 0');
+
+    await tester.tap(k('remove-check-com.mod.two'));
+    await settle(tester);
+    expect(find.text('Remove selected (1)'), findsOneWidget);
+    await tester.tap(k('remove-select-all'));
+    await settle(tester);
+    expect(find.text('Remove selected (2)'), findsOneWidget);
+    await tester.tap(k('remove-selected'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Removing 1 of 2'), findsOneWidget);
+    expect(k('remove-stop'), findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await settle(tester);
+    expect(platform.uninstallRequests, ['com.mod.hmi', 'com.mod.two']);
+    expect(find.textContaining('Removed 2.'), findsOneWidget);
+    expect(k('remove-empty'), findsOneWidget);
+  });
+
+  testWidgets('Keep in the review: the app stays marked, and the header stops counting it', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('flagged-review'));
+    await settle(tester);
+    await tester.tap(k('remove-keep-com.mod.hmi'));
+    await settle(tester);
+    expect(k('remove-kept-com.mod.hmi'), findsOneWidget);
+    expect(k('remove-keep-com.mod.hmi'), findsNothing);
+    await tester.tap(k('remove-back'));
+    await settle(tester);
+    expect(tester.widget<Text>(k('flagged-count')).data, 'You chose to keep the one app OpenDash hasn\'t checked.');
+    expect(k('flagged-kept-com.mod.hmi'), findsOneWidget);
+    await tester.tap(k('apps-group-all'));
+    await settle(tester);
+    expect(k('apps-tile-warn-com.mod.hmi'), findsOneWidget, reason: 'still marked');
+  });
+
+  testWidgets('a long press offers Remove on an app the rider installed, and never on OpenDash\'s own', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-group-all'));
+    await settle(tester);
+    expect(find.text('Hold an app to remove it'), findsOneWidget, reason: 'the page has an app that can go');
+    await tester.longPress(k('apps-tile-org.notes'));
+    await settle(tester);
+    expect(find.text('Remove Notes?'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(platform.uninstallRequests, ['org.notes']);
+    expect(k('apps-tile-org.notes'), findsNothing);
+
+    await tester.longPress(k('apps-tile-${CatalogApp.stockDashboardId}'));
+    await settle(tester);
+    expect(find.textContaining(' stays'), findsOneWidget);
+    expect(find.text('Remove'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(platform.uninstallRequests, ['org.notes']);
+  });
+
+  testWidgets('the hold hint shows only on a page with an app that can be removed', (tester) async {
+    await openApps(tester);
+    await tester.tap(k('apps-group-all'));
+    await settle(tester);
+    expect(k('apps-remove-hint'), findsOneWidget);
+    final stock = container.read(catalogProvider).firstWhere((a) => a.id == CatalogApp.stockDashboardId);
+    await tester.enterText(k('apps-sheet-search-field'), stock.name);
+    await settle(tester);
+    expect(k('apps-tile-${CatalogApp.stockDashboardId}'), findsOneWidget);
+    expect(k('apps-tile-org.notes'), findsNothing);
+    expect(k('apps-remove-hint'), findsNothing, reason: 'nothing on this page can be removed');
   });
 
   testWidgets('other apps are tiles like any other, and open from there', (tester) async {

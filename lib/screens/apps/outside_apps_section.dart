@@ -11,12 +11,14 @@ import '../../state/apps_sheet_state.dart';
 import '../../services/platform_service.dart';
 import '../../state/apps_state.dart';
 import '../../state/outside_apps.dart';
+import '../../state/remove_apps.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../settings/settings_look.dart';
 import '../settings/widgets.dart';
+import 'remove_apps_review.dart';
 
 /// An app's own launcher icon from [appIconCacheProvider], loaded in the
 /// background the first time it is shown; its first letter until then.
@@ -95,17 +97,14 @@ class WarnedAppsList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);
-    final n = apps.length;
+    ref.watch(keptAppsProvider);
+    final kept = ref.read(keptAppsProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          n == 1 ? 'One app OpenDash warns about is on this scooter' : '$n apps OpenDash warns about are on this scooter',
-          key: const ValueKey('flagged-count'),
-          style: DashText.title(24, color: DashColors.warning),
-        ),
+        NotTrustedHeader(apps: apps),
         const SizedBox(height: 16),
-        for (final w in apps) ...[
+        for (final w in [...apps.where((w) => !kept.kept(w)), ...apps.where(kept.kept)]) ...[
           Container(
             key: ValueKey('flagged-app-${w.app.package}'),
             width: double.infinity,
@@ -113,7 +112,7 @@ class WarnedAppsList extends ConsumerWidget {
             decoration: BoxDecoration(
               color: theme.inkLift,
               borderRadius: BorderRadius.circular(DashRadius.card),
-              border: Border.all(color: DashColors.warning.withValues(alpha: 0.7), width: 1.5),
+              border: Border.all(color: kept.kept(w) ? theme.slate : DashColors.warning.withValues(alpha: 0.7), width: 1.5),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,6 +126,10 @@ class WarnedAppsList extends ConsumerWidget {
                       Text(w.app.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.value(24, color: theme.bone)),
                       const SizedBox(height: 4),
                       Text(w.reason, key: ValueKey('flagged-reason-${w.app.package}'), style: DashText.caption(20, color: theme.bone)),
+                      if (kept.kept(w)) ...[
+                        const SizedBox(height: 4),
+                        Text('You chose to keep it.', key: ValueKey('flagged-kept-${w.app.package}'), style: DashText.caption(20, color: theme.ash)),
+                      ],
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -136,7 +139,7 @@ class WarnedAppsList extends ConsumerWidget {
                             color: DashColors.warning,
                             onTap: () => ref.read(appSurfaceProvider) == AppSurface.overlay
                                 ? ref.read(appsSheetActionsProvider).toDash(then: SheetHandOver.remove, id: w.app.package)
-                                : ref.read(outsideAppsProvider.notifier).remove(w),
+                                : ref.read(removeAppsProvider.notifier).removeOne(w.app.package),
                           ),
                           const SizedBox(width: 16),
                           TextButtonLink(
