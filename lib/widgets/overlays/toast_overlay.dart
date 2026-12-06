@@ -35,8 +35,9 @@ final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
   final navBar = navActive && host.nav == NavPlacement.bar;
   if (themed != null && dashboard && !navBar) {
     // Never on the alert banner: a place near the top drops under it.
-    final under = StatusBar.height + ref.watch(alertBannerShiftProvider) + ToastOverlay.underToolbar;
-    return (top: themed.top < under && ref.watch(alertBannerShiftProvider) > 0 ? under : themed.top, centerX: themed.centerX);
+    final banner = ref.watch(alertBannerShiftProvider);
+    final under = StatusBar.height + banner + ToastOverlay.underToolbar;
+    return (top: banner > 0 && themed.top < under ? under : themed.top, centerX: themed.centerX);
   }
   return (top: navBar ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
 });
