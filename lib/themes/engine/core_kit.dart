@@ -53,7 +53,7 @@ import '../../state/toast_state.dart';
 import '../../theme/typography.dart';
 import '../../util/format.dart';
 import 'package:flutter/services.dart';
-import '../../widgets/status_bar/status_icons.dart' show AppsIcon;
+import '../../widgets/status_bar/status_icons.dart' show AppsIcon, GearIcon;
 import '../../services/analytics_logger.dart';
 import 'theme_api.dart';
 
@@ -175,11 +175,11 @@ class CoreKit implements ClusterKit {
   }
   @override
   Widget settingsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) => _LabelKey(
-      id: 'settings-key', label: 'Settings', icon: Icons.tune_rounded, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
+      id: 'settings-key', label: 'Settings', size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
   @override
   Widget trunkKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
     placed.add('trunk');
-    return _LabelKey(id: 'dash-trunk', label: 'Trunk', icon: null, size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
+    return _LabelKey(id: 'dash-trunk', label: 'Trunk', size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.trunk);
   }
 
   @override
@@ -939,10 +939,9 @@ class _TripReset extends ConsumerWidget {
 enum _KeyKind { settings, trunk }
 
 class _LabelKey extends ConsumerWidget {
-  const _LabelKey({required this.id, required this.label, required this.icon, required this.size, required this.style, required this.kind});
+  const _LabelKey({required this.id, required this.label, required this.size, required this.style, required this.kind});
   final String id;
   final String label;
-  final IconData? icon;
   final Size size;
   final ControlStyle style;
   final _KeyKind kind;
@@ -950,27 +949,19 @@ class _LabelKey extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
-    final riding = ref.watch(ridingLockoutProvider);
+    // One rule on every theme (2026-12-06): a key that cannot be used on
+    // the move is not there on the move, as the strip's Apps and Settings
+    // and Classic's trunk; its slot stays, so nothing else shifts.
+    if (ref.watch(ridingLockoutProvider)) return SizedBox.fromSize(size: size);
     final (locked, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkOpen && v.trunkStateKnown)));
-    // Settings waits for a stop as the strip's gear does (Settings refuses
-    // on the move itself). The trunk never on the move (the command is
-    // refused on the move in core as well), but open or not yet known.
-    final (enabled, refusal) = switch (kind) {
-      // Settings is no rider's business on the move: the key goes inert and
-      // dim, with no toast to read (Classic's gear is not there at all).
-      _KeyKind.settings => (!riding && !locked, null),
-      _KeyKind.trunk => (!riding, riding ? 'The trunk opens when the scooter is stopped' : null),
-    };
+    final enabled = kind == _KeyKind.trunk || !locked;
     final open = kind == _KeyKind.trunk && trunkOpen;
     return GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
       onTap: () {
         uiTap(id, {'allowed': enabled});
-        if (!enabled) {
-          if (refusal != null) ref.read(toastProvider.notifier).show(refusal);
-          return;
-        }
+        if (!enabled) return;
         switch (kind) {
           case _KeyKind.settings:
             ref.read(settingsScreenOpenProvider.notifier).open();
@@ -984,7 +975,8 @@ class _LabelKey extends ConsumerWidget {
         style: style,
         fill: open ? p.warning.withValues(alpha: 0.2) : null,
         foreground: open ? p.warning : null,
-        glyph: icon == null ? null : (color) => Icon(icon, size: 28, color: color),
+        // The strip's and the shade's gear: one Settings glyph everywhere.
+        glyph: kind == _KeyKind.settings ? (color) => GearIcon(color: color, size: 28) : null,
         label: open ? 'Open' : label,
       ),
     );
@@ -1261,10 +1253,11 @@ class _AppsKey extends ConsumerWidget {
     final resume = ref.watch(projectionResumeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final back = resume != null && !ref.watch(wayBackOnShortcutProvider) && (resume.usableWhileRiding || !riding);
+    // Apps waits for a stop, as the launcher itself does, and is not there
+    // on the move; the way back to an app for the ride is.
+    if (riding && !back) return SizedBox.fromSize(size: size);
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
-    // Apps waits for a stop, as the launcher itself does; the way back to an
-    // app for the ride does not.
-    final enabled = back || (!riding && !locked);
+    final enabled = back || !locked;
     return GestureDetector(
       key: const ValueKey('apps-key'),
       behavior: HitTestBehavior.opaque,
@@ -1272,9 +1265,7 @@ class _AppsKey extends ConsumerWidget {
         uiTap('apps-key', {'resume': back, 'allowed': enabled});
         if (back) {
           ref.read(appManagerProvider.notifier).resumeProjection();
-        } else if (!enabled) {
-          if (riding) ref.read(toastProvider.notifier).show('Apps open when the scooter is stopped');
-        } else {
+        } else if (enabled) {
           ref.read(appLauncherOpenProvider.notifier).open();
         }
       },

@@ -18,7 +18,7 @@ import '../../state/hotspot_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
-import '../../themes/engine/theme_api.dart' show AppsEntry, TelltaleAnchor;
+import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, TelltaleAnchor;
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
@@ -27,7 +27,6 @@ import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/typography.dart';
 import '../indicators/beam_icon.dart';
-import '../indicators/telltale_icons.dart';
 import '../indicators/turn_arrow.dart';
 import '../../theme/tokens.dart';
 import 'status_icons.dart';
@@ -57,13 +56,12 @@ class StatusBar extends ConsumerWidget {
     final anchor = ref.watch(activeSkinProvider.select((t) => t.host.telltales));
     final appsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
     final settingsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.settingsKey));
+    final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
-    final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
     final beamAuto = ref.watch(
       vehicleProvider.select((v) => v.smartHeadlight == SmartHeadlight.auto && (v.highBeam || v.lowBeam)),
     );
-    final positionLight = ref.watch(vehicleProvider.select((v) => v.positionLight));
     final sideStand = ref.watch(vehicleProvider.select((v) => v.sideStand));
     final derated = ref.watch(vehicleProvider.select((v) => v.deratingActive));
     final trunkOpen = ref.watch(
@@ -121,9 +119,11 @@ class StatusBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                BeamIcon(high: false, on: lowBeam && !highBeam),
-                const SizedBox(width: 18),
-                BeamIcon(high: true, on: highBeam),
+                // Only what tells something (2026-12-06): the low beam and
+                // the DRL are lit whenever the scooter is on, so their
+                // glyphs said nothing; the high beam shows while lit, and
+                // smart headlights show AUTO beside the beam that is on.
+                if (highBeam || beamAuto) BeamIcon(high: highBeam, on: true),
                 if (beamAuto) ...[
                   const SizedBox(width: 8),
                   Text(
@@ -133,31 +133,22 @@ class StatusBar extends ConsumerWidget {
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
-                // The DRL stays lit with either beam on the scooter, so its
-                // telltale stays too.
-                if (positionLight) ...[
-                  const SizedBox(width: 18),
-                  TelltaleIcon(
-                    key: const ValueKey('status-position-light'),
-                    glyph: TelltaleGlyph.positionLight,
-                    color: SignalColors.lowBeam,
-                    background: theme.ink,
-                  ),
-                ],
+                // The size of the tell-tales: at 16 they were the smallest
+                // things on the strip.
                 if (packHeat != null) ...[
-                  const SizedBox(width: 18),
+                  if (highBeam || beamAuto) const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-temp'),
-                    width: 24,
-                    child: Center(child: ThermometerIcon(color: packHeat)),
+                    width: TelltaleStrip.iconSize,
+                    child: Center(child: ThermometerIcon(color: packHeat, size: TelltaleStrip.iconSize)),
                   ),
                 ],
                 if (serviceDue) ...[
                   const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-service'),
-                    width: 24,
-                    child: Center(child: WrenchIcon(color: theme.warning)),
+                    width: TelltaleStrip.iconSize,
+                    child: Center(child: WrenchIcon(color: theme.warning, size: TelltaleStrip.iconSize)),
                   ),
                 ],
                 if (trueRangeOn && cellWarning != null && cellWarning.severity != CellWarningSeverity.advisory) ...[
@@ -186,7 +177,7 @@ class StatusBar extends ConsumerWidget {
                 ],
                 if (anchor == TelltaleAnchor.statusLeft) ...[
                   const SizedBox(width: 22),
-                  const RepaintBoundary(child: TelltaleStrip()),
+                  const RepaintBoundary(child: TelltaleStrip(cellHeight: height)),
                 ],
                 if (errorMinimized) ...[
                   const SizedBox(width: 22),
@@ -205,7 +196,7 @@ class StatusBar extends ConsumerWidget {
             id: _Slot.middle,
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
-                ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip())))
+                ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip(cellHeight: height))))
                 : _StripClock(time: time, color: theme.bone),
           ),
           LayoutId(
@@ -258,7 +249,9 @@ class StatusBar extends ConsumerWidget {
                   child: SizedBox(width: DashTouch.control, height: height, child: Center(child: WifiIcon(on: wifi, level: wifi ? wifiLevel : null, noInternet: wifi && !wifiValidated))),
                 ),
                 // Only while the hotspot is on, as on a phone: it is switched
-                // on from the quick shade's card. Tap: switch it off.
+                // on from the quick shade's card. A tap opens that card (a
+                // tap here once switched it off at once, with no way back),
+                // or Android's hotspot page where the theme has no shade.
                 // Long-press: Android's hotspot page (name, password),
                 // behind the passcode.
                 if (hotspot) GestureDetector(
@@ -266,8 +259,12 @@ class StatusBar extends ConsumerWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: interactive
                       ? () {
-                          uiTap('status-hotspot');
-                          ref.read(hotspotProvider.notifier).toggle('status_bar');
+                          uiTap('status-hotspot', {'to': shadeHasHotspot ? 'shade' : 'page'});
+                          if (shadeHasHotspot) {
+                            ref.read(controlPanelOpenProvider.notifier).open();
+                          } else {
+                            ref.read(hotspotProvider.notifier).openPage();
+                          }
                         }
                       : null,
                   onLongPress: interactive

@@ -6,23 +6,34 @@ import '../../state/active_theme.dart';
 import '../../state/overlay_state.dart';
 import '../../state/screen_state.dart';
 import '../../state/toast_state.dart';
+import '../../themes/engine/theme_api.dart' show NavPlacement;
+import '../status_bar/overlay_toolbar.dart';
+import 'alert_overlay.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
 
 /// Where a message pill goes, its top and the x it is centred on: on the
 /// lock screen in the left half under the charge, clear of the PIN dots
-/// and the keypad; on the plain dashboard where the theme says
-/// (`HostChoices.messageAt`); else the toast lane above the bottom edge,
+/// and the keypad; in Settings and the other menus right under the
+/// toolbar, never over what it talks about; on the plain dashboard where
+/// the theme says (`HostChoices.messageAt`), which a theme drawing nav in
+/// its cluster keeps clear of its nav card (on the move the bar's lane lay
+/// on the turn instruction); else the toast lane above the bottom edge,
 /// higher while the nav bar shows.
 final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
   final screen = ref.watch(screenStateProvider);
   if (screen == ScreenState.locked) return (top: ToastOverlay.lockTop, centerX: ToastOverlay.lockCenterX);
-  final themed = ref.watch(activeSkinProvider.select((t) => t.host.messageAt));
+  if (ref.watch(overlayToolbarVisibleProvider)) {
+    return (top: OverlayToolbar.height + ref.watch(alertBannerShiftProvider) + ToastOverlay.underToolbar, centerX: 640.0);
+  }
+  final host = ref.watch(activeSkinProvider.select((t) => t.host));
+  final themed = host.messageAt;
   final dashboard = const {ScreenState.parked, ScreenState.ready, ScreenState.riding}.contains(screen) && ref.watch(overlayTitleProvider) == null;
   final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
-  if (themed != null && dashboard && !navActive) return (top: themed.top, centerX: themed.centerX);
-  return (top: navActive ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
+  final navBar = navActive && host.nav == NavPlacement.bar;
+  if (themed != null && dashboard && !navBar) return (top: themed.top, centerX: themed.centerX);
+  return (top: navBar ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
 });
 
 /// Pill just above the trip strip, in a lane no dashboard element uses.
@@ -32,6 +43,9 @@ class ToastOverlay extends ConsumerWidget {
 
   static const top = 636.0;
   static const topWithNav = 572.0;
+
+  /// Below the menu toolbar (and a banner under it).
+  static const underToolbar = 12.0;
 
   /// The lock screen's left half (0-768) and the top there: under the
   /// charge, above Emergency, clear of the keypad from x 772.
@@ -109,7 +123,7 @@ class ToastPill extends StatelessWidget {
               children: [
                 Container(width: 4, color: color),
                 const SizedBox(width: 16),
-                Icon(ToastOverlay.iconFor(toast.type), size: 20, color: color),
+                Icon(ToastOverlay.iconFor(toast.type), size: 26, color: color),
                 const SizedBox(width: 12),
                 Flexible(
                   child: Padding(
@@ -120,7 +134,8 @@ class ToastPill extends StatelessWidget {
                       child: Text(
                         toast.message,
                         key: const ValueKey('toast-text'),
-                        style: DashText.caption(22, color: DashColors.bone),
+                        // Read on the move: the riding floor, everywhere.
+                        style: DashText.caption(DashType.ridingValue, color: DashColors.bone),
                       ),
                     ),
                   ),

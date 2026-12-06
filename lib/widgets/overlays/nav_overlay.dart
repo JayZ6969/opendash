@@ -23,7 +23,7 @@ class NavOverlay extends ConsumerWidget {
       builder: (context, t, child) => Opacity(opacity: t, child: child),
       child: Container(
         key: const ValueKey('nav-overlay'),
-        height: 44,
+        height: 52,
         constraints: const BoxConstraints(minWidth: 140),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
@@ -35,13 +35,13 @@ class NavOverlay extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text('${toDisplayDistance(speed, useMiles)}', style: DashText.value(20, color: theme.bone)),
+            Text('${toDisplayDistance(speed, useMiles)}', key: const ValueKey('nav-overlay-speed'), style: DashText.value(DashType.ridingValue, color: theme.bone)),
             const SizedBox(width: 4),
-            Text(speedUnit(useMiles), style: DashText.caption(18, color: theme.ash)),
+            Text(speedUnit(useMiles), style: DashText.caption(DashType.ridingLabel, color: theme.ash)),
             const SizedBox(width: 16),
-            Icon(Icons.battery_full_rounded, size: 20, color: theme.ash),
+            Icon(Icons.battery_full_rounded, size: 24, color: theme.ash),
             const SizedBox(width: 4),
-            Text(soc == null ? '—' : '$soc%', key: const ValueKey('nav-battery'), style: DashText.value(18, color: theme.bone)),
+            Text(soc == null ? '—' : '$soc%', key: const ValueKey('nav-battery'), style: DashText.value(DashType.ridingValue, color: theme.bone)),
           ],
         ),
       ),

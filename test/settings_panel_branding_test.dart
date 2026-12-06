@@ -159,11 +159,11 @@ void main() {
   });
 
   group('position light', () {
-    testWidgets('lives in the status bar, not the tell-tale strip or the panel', (tester) async {
+    testWidgets('is not drawn: lit whenever the scooter is on, it told nothing', (tester) async {
       await pumpApp(tester);
       v().setPositionLight(true);
       await settle(tester);
-      expect(k('status-position-light'), findsOneWidget);
+      expect(k('status-position-light'), findsNothing);
       expect(k('tt-positionLight'), findsNothing);
       await tester.tap(k('ctl-handle'));
       await settle(tester);

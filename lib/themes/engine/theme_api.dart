@@ -672,7 +672,9 @@ abstract class ClusterKit {
   Widget batteryAside(Widget Function(BuildContext, BatteryAsideView) builder);
 
   /// The way into Apps, for a theme with `AppsEntry.clusterKey`; it is also
-  /// the way back to a projection app when one can be resumed.
+  /// the way back to a projection app when one can be resumed. Apps, Settings
+  /// and the trunk are not drawn on the move (the way back to an app for the
+  /// ride is): their slot stays empty, at the size asked for.
   Widget appsKey({Size size, ControlStyle? style});
 
   /// The app the rider chose in Settings → Display, opened with one tap

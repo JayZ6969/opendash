@@ -217,12 +217,13 @@ void main() {
           await toPage(d, theme, 0);
           expect(d.rect(key), isNull);
 
-          // Riding as well.
-          await toPage(d, theme, 2);
+          // Riding as well (Classic's panel starts a ride on the battery:
+          // turned on the move).
           d.vehicle
             ..setSideStand(false)
             ..setSpeed(40);
           await d.settle();
+          await toPage(d, theme, 2);
           expect(d.rect(key), isNotNull);
           expect(tester.takeException(), isNull);
         });

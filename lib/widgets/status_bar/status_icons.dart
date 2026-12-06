@@ -292,12 +292,13 @@ class _AppsPainter extends CustomPainter {
 
 /// Small thermometer for the battery temperature warning.
 class ThermometerIcon extends StatelessWidget {
-  const ThermometerIcon({super.key, required this.color});
+  const ThermometerIcon({super.key, required this.color, this.size = 16});
   final Color color;
+  final double size;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(16, 16), painter: _ThermometerPainter(color));
+      CustomPaint(size: Size.square(size), painter: _ThermometerPainter(color));
 }
 
 class _ThermometerPainter extends CustomPainter {
@@ -310,14 +311,14 @@ class _ThermometerPainter extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
+      ..strokeWidth = 1.8 * w / 16
       ..strokeCap = StrokeCap.round;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.36, 1, w * 0.28, h * 0.6), Radius.circular(w * 0.14)),
       stroke,
     );
     canvas.drawCircle(Offset(w / 2, h * 0.76), w * 0.22, Paint()..color = color);
-    canvas.drawLine(Offset(w / 2, h * 0.3), Offset(w / 2, h * 0.7), Paint()..color = color..strokeWidth = 2.4);
+    canvas.drawLine(Offset(w / 2, h * 0.3), Offset(w / 2, h * 0.7), Paint()..color = color..strokeWidth = 2.4 * w / 16);
   }
 
   @override
@@ -325,13 +326,14 @@ class _ThermometerPainter extends CustomPainter {
 }
 
 /// Eight-tooth gear for the settings entry.
-/// Service-due wrench, the same 16px footprint as the thermometer.
+/// Service-due wrench, the same footprint as the thermometer.
 class WrenchIcon extends StatelessWidget {
-  const WrenchIcon({super.key, required this.color});
+  const WrenchIcon({super.key, required this.color, this.size = 16});
   final Color color;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: const Size(16, 16), painter: _WrenchPainter(color));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _WrenchPainter(color));
 }
 
 class _WrenchPainter extends CustomPainter {
@@ -344,7 +346,7 @@ class _WrenchPainter extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.2 * w / 16
       ..strokeCap = StrokeCap.round;
     // Handle from bottom-left up to the head.
     canvas.drawLine(Offset(w * 0.18, h * 0.82), Offset(w * 0.58, h * 0.42), stroke);
@@ -389,8 +391,13 @@ class _GearPainter extends CustomPainter {
       path.lineTo(p1.dx, p1.dy);
     }
     path.close();
+    // The hole by even-odd, not BlendMode.clear: a clear would punch through
+    // whatever is under the gear when no layer of its own holds it (a key
+    // on the ground, dimmed by blending).
+    path
+      ..addOval(Rect.fromCircle(center: c, radius: outer * 0.3))
+      ..fillType = PathFillType.evenOdd;
     canvas.drawPath(path, Paint()..color = color);
-    canvas.drawCircle(c, outer * 0.3, Paint()..color = color..blendMode = BlendMode.clear);
   }
 
   @override
