@@ -223,6 +223,10 @@ class StatusBar extends ConsumerWidget {
                         size: DashType.ridingValue,
                         floor: DashType.ridingValue,
                         height: capsuleHeight,
+                        // It opens from the clock's own width and closes to
+                        // it, so no digit shows past its edge.
+                        from: (TextPainter(text: TextSpan(text: time, style: DashText.clock), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout()).width +
+                            2 * _StripClock.padding,
                         // Two lines only as a last resort, and never onto a banner.
                         growth: bannerUp ? null : atBottom ? CapsuleGrowth.up : CapsuleGrowth.down,
                       ),

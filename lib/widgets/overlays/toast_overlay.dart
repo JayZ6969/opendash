@@ -194,10 +194,12 @@ class MessageAway extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Out at once, before the capsule widens past it; back only once the
+    // capsule has narrowed to it again.
+    final back = MessageCapsule.close + DashMotion.normal;
     return AnimatedOpacity(
-      // Out quickly, so nothing of it shows past the opening capsule.
-      duration: still ? Duration.zero : (away ? DashMotion.quick : DashMotion.normal),
-      curve: away ? Curves.easeIn : Curves.easeOutCubic,
+      duration: still ? Duration.zero : (away ? DashMotion.quick : back),
+      curve: away ? Curves.easeIn : Interval(MessageCapsule.close.inMilliseconds / back.inMilliseconds, 1, curve: Curves.easeOutCubic),
       opacity: away ? 0 : 1,
       child: child,
     );
@@ -219,7 +221,10 @@ enum CapsuleGrowth { down, up }
 /// for news, the warning or critical colour at 18 % for those, with a 1 px
 /// edge in the same hue. Instant with the platform's animations off.
 class MessageCapsule extends ConsumerStatefulWidget {
-  const MessageCapsule({super.key, required this.message, required this.size, required this.floor, required this.height, this.growth});
+  const MessageCapsule({super.key, required this.message, required this.size, required this.floor, required this.height, this.growth, this.from = 0});
+
+  /// The width it opens from and closes to: what it stands in for (the
+  /// strip's clock), so nothing of that shows past its edge.
 
   final ToastData? message;
   final double size;
@@ -228,6 +233,7 @@ class MessageCapsule extends ConsumerStatefulWidget {
   /// The one-line height; the corners are half of it.
   final double height;
   final CapsuleGrowth? growth;
+  final double from;
 
   /// Clear of what stands beside it (the strip's groups) on either side.
   static const clearance = 24.0;
@@ -254,9 +260,16 @@ class _MessageCapsuleState extends ConsumerState<MessageCapsule> {
   /// Kept while the capsule closes, when no message is given any more.
   ToastData? _last;
 
+  /// From no message to one, until that opening is done.
+  bool _opening = false;
+  bool _closed = true;
+  static final _openFor = DashMotion.quick + DashMotion.normal;
+
   @override
   Widget build(BuildContext context) {
     final message = widget.message;
+    if (message != null && (_last == null || _closed)) _opening = true;
+    _closed = message == null;
     if (message != null) _last = message;
     final shown = _last;
     final theme = ref.watch(uiThemeProvider);
@@ -337,11 +350,18 @@ class _MessageCapsuleState extends ConsumerState<MessageCapsule> {
         style: MessageCapsule.textStyle(size, theme.bone, chrome).copyWith(height: lines == 2 ? 1.05 : null),
       );
       return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: message == null ? 0 : full),
-        duration: still ? Duration.zero : (message == null ? MessageCapsule.close : DashMotion.normal),
-        curve: message == null ? Curves.easeIn : Curves.easeOutCubic,
+        tween: Tween(begin: widget.from, end: message == null ? widget.from : full),
+        // Opening: held at [from] while what it stands in for fades out,
+        // then wide. Closing: narrowed to [from], then gone.
+        duration: still ? Duration.zero : (message == null ? MessageCapsule.close : _opening ? _openFor : DashMotion.normal),
+        curve: message == null
+            ? Curves.easeIn
+            : _opening
+                ? Interval(DashMotion.quick.inMilliseconds / _openFor.inMilliseconds, 1, curve: Curves.easeOutCubic)
+                : Curves.easeOutCubic,
+        onEnd: () => _opening = false,
         builder: (context, w, _) {
-          if (w < 1) return const SizedBox.shrink();
+          if (w < 1 || (message == null && w <= widget.from + 0.5)) return const SizedBox.shrink();
           // The icon, then the words, fade in once the capsule holds them
           // whole, never cut by its edge, and out first as it closes.
           final inner = full - 2 * pad;

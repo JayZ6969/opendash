@@ -662,6 +662,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
     // still opens the strip.
     final panelHere = ref.watch(screenStateProvider.select((s) => const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(s)));
     final handle = pulls && panelHere && !ref.watch(controlPanelOpenProvider);
+    final message = ref.watch(messageSpotProvider) == MessageSpot.strip && ref.watch(shownMessageProvider) != null;
     final light = ref.watch(uiThemeProvider.select((t) => t.isLight));
     void open() {
       uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
@@ -717,8 +718,10 @@ class _ChromeState extends ConsumerState<_Chrome> {
                             left: (pull == QuickControlsPull.topRightPull ? 960 : 640) - EdgeHandle.width / 2,
                             child: IgnorePointer(
                               child: AnimatedOpacity(
-                                duration: DashMotion.normal,
-                                opacity: handle ? 1 : 0,
+                                duration: message ? DashMotion.fast : DashMotion.normal,
+                                // Out of the way of a message's capsule in
+                                // the strip; the pull still works.
+                                opacity: handle && !message ? 1 : 0,
                                 child: EdgeHandle(key: const ValueKey('pull-handle'), light: light),
                               ),
                             ),
