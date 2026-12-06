@@ -197,8 +197,8 @@ class DashIsland extends Notifier<IslandModel?> {
   Set<AlertKey> _seen = {};
 
   /// OpenDash Helper is linked and its accessibility service is on: it draws
-  /// the navigation row (Dashboard, Back, More) instead of the island body
-  /// over non-ride apps. More opens the full panel. Without it, the compact
+  /// the navigation row (Dashboard, Back, Apps) instead of the island body
+  /// over non-ride apps. Apps opens the Apps sheet. Without it, the compact
   /// island and its Dashboard button are the way back.
   bool _helperDraws = false;
   int _helperVersion = 0;
@@ -787,8 +787,8 @@ class DashIsland extends Notifier<IslandModel?> {
                           ? 'controls'
                           : 'compact',
       // Outside ride apps the helper keeps only the way-back row visible.
-      // More reveals this same island and its controls; ride apps keep the
-      // compact island available and open the panel directly when tapped.
+      // Apps opens the Apps sheet over it; ride apps keep the compact island
+      // available and open the panel directly when tapped.
       'ghost': showControls,
       'expandable': helperRow && !app.usableWhileRiding,
       // Never on the move, nor on an island holding an alert, a lock
@@ -1243,11 +1243,14 @@ class DashIsland extends Notifier<IslandModel?> {
           uiTap('island-expand', {'from': ?kind});
           _setPanelOpen(true, 'tap');
         }
-      case 'more' when !ref.read(ridingLockoutProvider) && sheetOverApps && model.state == 'controls':
-        // The row's step 1 is a tap on More.
+      // The row's Apps key, over any app. Helpers send it as 'more', its id
+      // from when it read More, so either side may be the older one.
+      case 'more' || 'apps' when !ref.read(ridingLockoutProvider) && sheetOverApps:
+        // The row's step 1 is a tap on Apps.
         if (model.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('tap');
-        uiTap('island-all-apps', {'from': 'helper_more'});
+        uiTap('island-all-apps', {'from': 'helper_$id'});
         _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
+      // A helper from before the sheet: its key reads More, and opens the panel.
       case 'more' when !ref.read(ridingLockoutProvider):
         if (!_panelOpen && (model.attention == null || _passive(model))) {
           uiTap('island-expand', {'from': 'helper_more'});

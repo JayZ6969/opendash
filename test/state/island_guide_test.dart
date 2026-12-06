@@ -21,16 +21,21 @@ void main() {
   // 24 + 16 padding.
   test('every step fits the helper card in two lines', () async {
     await loadDashFonts();
-    for (final s in GuideStep.values) {
+    for (final (s, text) in [for (final s in GuideStep.values) ...[(s, s.text), (s, s.navText)]]) {
       final p = TextPainter(
         text: TextSpan(
-          text: s.text,
+          text: text,
           style: const TextStyle(fontFamily: 'Archivo', fontSize: 24, fontVariations: [FontVariation('wght', 600), FontVariation('wdth', 100)]),
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: 460 - 24 - 16);
-      expect(p.computeLineMetrics().length, lessThanOrEqualTo(2), reason: s.name);
+      expect(p.computeLineMetrics().length, lessThanOrEqualTo(2), reason: "${s.name}: $text");
     }
+  });
+
+  test('over the row the first step names its Apps key', () {
+    expect(GuideStep.tap.navText, contains('Apps'));
+    expect(GuideStep.tap.navText, isNot(contains('More')));
   });
 
   test('the last step points a broken handlebar switch to the backup controls', () {
