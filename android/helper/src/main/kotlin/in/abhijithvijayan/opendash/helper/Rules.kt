@@ -175,10 +175,10 @@ object Rules {
             // other island (stale, OpenDash's own, an older OpenDash's) keeps it.
             if (!i.moving || !(body && !stale && i.islandOffersDashboard)) add(Button.DASHBOARD)
             if (!i.moving) add(Button.BACK)
-            // Apps opens OpenDash's Apps sheet over a parked, non-ride app,
-            // where the row stands alone. The ride island opens its panel
-            // and sheet itself. Older, separately drawn islands keep it.
-            if (!i.moving && (if (draws) i.islandGhost && i.islandExpandable else showing)) add(Button.APPS)
+            // Apps opens OpenDash's Apps sheet, the same key over every app
+            // at a stop, ride apps included: over CarPlay the owner looked for
+            // it and it was only inside the island's panel (2026-12-06).
+            if (!i.moving && (if (draws) !i.islandGhost || i.islandExpandable else showing)) add(Button.APPS)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
         return row(i, Body.NONE, buttons, under = showing, island = draws, stale = stale)

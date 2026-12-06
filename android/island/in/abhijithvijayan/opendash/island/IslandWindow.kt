@@ -1077,7 +1077,7 @@ class IslandWindow(
         text.typeface = label
         text.textSize = 22f
         val allAppsGlyph = 18f
-        val allAppsNeed = if (bool("allApps")) text.measureText("All apps") + allAppsGlyph + 8f + 24f else 0f
+        val allAppsNeed = if (bool("allApps")) text.measureText("Apps") + allAppsGlyph + 8f + 24f else 0f
         val (unit, allAppsW) = IslandRow.navKeys(inner, gap, count, dashboard, allAppsNeed)
         var x = x0 + 18f
         val top = y0 + 130f
@@ -1137,7 +1137,7 @@ class IslandWindow(
             canvas.drawRoundRect(tmp, 20f, 20f, stroke)
             text.color = bone
             val glyph = allAppsGlyph
-            val word = TextUtils.ellipsize("All apps", text, allAppsW - glyph - 24f, TextUtils.TruncateAt.END).toString()
+            val word = TextUtils.ellipsize("Apps", text, allAppsW - glyph - 24f, TextUtils.TruncateAt.END).toString()
             val left = tmp.centerX() - (glyph + 8f + text.measureText(word)) / 2
             grid(canvas, left, tmp.centerY() - glyph / 2, glyph, bone)
             canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)

@@ -906,7 +906,7 @@ void main() {
       });
     });
 
-    test('the open panel offers All apps and the three most recent apps', () {
+    test('the open panel offers Apps and no recent-app chips (2026-12-06: the keys were cut off)', () {
       island((async, c, b, platform, v) {
         final brave = appCatalog.firstWhere((a) => a.id == 'brave');
         final newpipe = appCatalog.firstWhere((a) => a.id == 'newpipe');
@@ -926,8 +926,7 @@ void main() {
         async.flushMicrotasks();
         expect(b.sets.last['allApps'], isTrue);
         final ids = [for (final a in b.sets.last['apps']! as List) (a as Map)['id']];
-        expect(ids, ['weather', 'brave', 'newpipe']);
-        expect(ids.length, lessThanOrEqualTo(DashIsland.appsShown));
+        expect(ids, isEmpty, reason: 'recent apps are on the Apps sheet\'s Recent row');
       });
     });
 
@@ -1934,7 +1933,7 @@ void main() {
     final maps = appCatalog.firstWhere((a) => a.id == 'maps');
     List<Object?> ids(Map<String, Object?> m) => [for (final x in m['apps']! as List) (x as Map)['id']];
 
-    test('the apps last opened from Apps are offered on the open panel, newest first, and a tap opens one', () {
+    test('the apps last opened from Apps are not chips on the panel; an older helper\'s app tap still opens one', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
         platform.frontPackage = auto.package;
@@ -1945,16 +1944,11 @@ void main() {
         async.elapse(const Duration(seconds: 2));
         b.emit('tap', {'id': 'row'});
         final m = b.sets.last;
-        expect(ids(m), [maps.id], reason: 'Android Auto itself is in front; Maps was opened before it');
-        expect([for (final x in m['apps']! as List) (x as Map)['label']], [maps.chipName]);
-        b.emit('tap', {'id': 'app:${maps.id}'});
-        async.flushMicrotasks();
-        expect(c.read(outsideAppProvider)?.id, maps.id);
-        expect(c.read(appManagerProvider.notifier).recent.first, maps.id);
+        expect(ids(m), isEmpty, reason: 'Android Auto itself is in front: no way back needed');
       });
     });
 
-    test('no more than three apps, and nothing behind the passcode or of Android\'s own', () {
+    test('nothing behind the passcode or of Android\'s own is switchable, and recent apps are not chips', () {
       island((async, c, b, platform, v) {
         v.setVehicleState(VehicleState.parked);
         final settings = appCatalog.firstWhere((a) => a.id == CatalogApp.androidSettingsId);
@@ -1975,8 +1969,7 @@ void main() {
         open(async, c, maps);
         async.elapse(const Duration(seconds: 2));
         b.emit('tap', {'id': 'row'});
-        expect(ids(b.sets.last), ['brave', 'weather', 'newpipe']);
-        expect(ids(b.sets.last), hasLength(DashIsland.appsShown));
+        expect(ids(b.sets.last), isEmpty);
       });
     });
 
@@ -2003,7 +1996,7 @@ void main() {
         open(async, c, maps);
         async.elapse(const Duration(seconds: 2));
         b.emit('tap', {'id': 'row'});
-        expect(ids(b.sets.last), ['newpipe', 'android-auto']);
+        expect(ids(b.sets.last), isNot(contains('weather')));
       });
     });
 

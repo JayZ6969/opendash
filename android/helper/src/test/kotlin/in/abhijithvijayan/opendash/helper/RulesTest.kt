@@ -32,15 +32,16 @@ class RulesTest {
     }
 
     @Test
-    fun theRideIslandOpensItselfWhileParkedAppsGetApps() {
+    fun everyAppGetsTheAppsKeyAtAStop() {
         assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(alive(carplay).copy(islandShowing = true)).buttons)
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true)).buttons)
         assertEquals(
             listOf(Button.DASHBOARD, Button.BACK, Button.APPS),
             row(handed(settings).copy(islandGhost = true, islandExpandable = true)).buttons,
         )
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK), row(handed()).buttons)
+        assertEquals("the same Apps key over a ride app", listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(handed()).buttons)
         assertFalse(Button.APPS in row(alive()).buttons)
+        assertFalse(Button.APPS in row(handed().copy(moving = true)).buttons)
         assertFalse(Button.APPS in row(handed(settings).copy(islandGhost = true, islandExpandable = true, moving = true)).buttons)
     }
 
@@ -232,7 +233,7 @@ class RulesTest {
         assertTrue(r.island)
         assertTrue(r.underIsland)
         assertFalse(r.islandStale)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), r.buttons)
     }
 
     @Test
@@ -258,7 +259,7 @@ class RulesTest {
     fun theRowTravelsWithTheHelpersIslandInsteadOfSteppingAside() {
         val r = row(handed().copy(islandShowing = true, islandMoving = true))
         assertTrue(r.island)
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK), r.buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), r.buttons)
     }
 
     @Test
@@ -276,7 +277,7 @@ class RulesTest {
         // A quiet OpenDash's island may not answer a tap: the row stays.
         assertEquals(listOf(Button.DASHBOARD), row(handed().copy(moving = true, islandOffersDashboard = true, silentMs = Rules.ISLAND_STALE_MS + 1)).buttons)
         // Parked, the row is the way back as ever.
-        assertEquals(listOf(Button.DASHBOARD, Button.BACK), row(handed().copy(islandOffersDashboard = true)).buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(handed().copy(islandOffersDashboard = true)).buttons)
         // OpenDash's own island (not handed over) keeps the row's Dashboard.
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true, islandOffersDashboard = true)).buttons)
     }
