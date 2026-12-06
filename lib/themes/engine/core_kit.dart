@@ -1123,6 +1123,8 @@ class _ShortcutKey extends ConsumerWidget {
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
     // Known before the tap: not installed, the key is the way to get it.
     final installed = ref.watch(appManagerProvider.select((m) => m[app.id]?.present ?? false));
+    // Its download failed this session: the sheet's tile says why.
+    final get = !installed && ref.watch(appFailuresProvider.select((f) => f.containsKey(app.id))) ? 'Retry' : 'Get';
     final (:enabled, :refusal) = shortcutGate(app, installed: installed, riding: riding, locked: locked);
     return GestureDetector(
       key: const ValueKey('shortcut-key'),
@@ -1146,7 +1148,7 @@ class _ShortcutKey extends ConsumerWidget {
               enabled: enabled,
               size: size,
               glyph: (color) => installed ? AppIcon(app: app, color: color, size: 32) : Icon(Icons.download_rounded, size: 26, color: color),
-              over: installed ? null : 'Get',
+              over: installed ? null : get,
               name: app.chipName,
             )
           : _KeyFace(
@@ -1154,7 +1156,7 @@ class _ShortcutKey extends ConsumerWidget {
               size: size,
               style: style!,
               glyph: (color) => installed ? AppIcon(app: app, color: color, size: 28) : Icon(Icons.download_rounded, size: 28, color: color),
-              label: installed ? app.chipName : 'Get ${app.chipName}',
+              label: installed ? app.chipName : '$get ${app.chipName}',
             ),
     );
   }

@@ -247,14 +247,34 @@ class DevicePlatformService implements PlatformService {
     String version = '',
     String asset = '',
   }) async {
-    final result = await _invoke<String>('downloadFile', {
+    return _fetching<String>('downloadFile', {
       'url': url,
       'filename': filename,
       'version': version,
       'asset': asset,
     });
-    return result;
   }
+
+  /// [_invoke] for the two calls that reach GitHub, whose failure Kotlin
+  /// names in the error code: that is thrown as [FetchFailure], for the
+  /// rider to be told which it was. Their callers catch it.
+  static Future<T?> _fetching<T>(String method, Object args) async {
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on PlatformException catch (e) {
+      if (_fetchReasons.hasMatch(e.code)) throw FetchFailure(e.code);
+      logEvent('platform', 'error', {'method': method, 'error': e.toString()});
+      return null;
+    } catch (e) {
+      logEvent('platform', 'error', {'method': method, 'error': e.toString()});
+      return null;
+    }
+  }
+
+  static final _fetchReasons = RegExp(r'^(offline|rate_limited|not_found|timeout|no_space|other|http_\d{3})$');
+
+  @override
+  Future<int?> apkSpace() async => (await _invoke<num>('apkSpace'))?.toInt();
 
   @override
   Future<void> cancelDownload(String filename) =>
@@ -266,7 +286,7 @@ class DevicePlatformService implements PlatformService {
     String asset = '',
     int count = 15,
   }) async {
-    final list = await _invoke<List<Object?>>('appReleases', {
+    final list = await _fetching<List<Object?>>('appReleases', {
       'url': url,
       'asset': asset,
       'count': count,

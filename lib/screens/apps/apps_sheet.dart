@@ -769,6 +769,12 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
         if (handedOver(SheetHandOver.update)) return;
         _withAccess(app, 'Before ${app.name} is updated', {Access.install}, () => manager.update(app));
       },
+      failure: ref.watch(appFailuresProvider)[app.id],
+      onRetry: () {
+        uiTap('app-retry', {'id': app.id});
+        if (handedOver(SheetHandOver.install)) return;
+        _withAccess(app, 'Before ${app.name} is installed', {Access.install}, () => manager.install(app));
+      },
       newerVersion: manager.newerVersion(app.id),
       heldVersion: manager.heldVersion(app.id),
       rollbackVersion: manager.rollbackVersion(app.id),
