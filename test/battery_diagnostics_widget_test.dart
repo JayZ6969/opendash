@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +17,7 @@ import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/tokens.dart';
+import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 
 void main() {
@@ -215,16 +218,41 @@ void main() {
       expect(cool.b, greaterThan(cool.r), reason: 'a 32° pack reads cool');
     });
 
-    test('tile colour interpolates through the four stops', () {
-      expect(tempTileColor(20), const Color(0xFF1a3a4a));
-      expect(tempTileColor(35), const Color(0xFF2a3a2a));
-      expect(tempTileColor(45), const Color(0xFF4a3a1a));
-      expect(tempTileColor(55), const Color(0xFF5a2020));
-      expect(tempTileColor(70), const Color(0xFF5a2020), reason: 'clamped above the top stop');
-      expect(tempTileColor(10), const Color(0xFF1a3a4a), reason: 'clamped below the bottom stop');
-      expect(tempTileColor(40), Color.lerp(const Color(0xFF2a3a2a), const Color(0xFF4a3a1a), 0.5));
-      expect(tempTileColor(double.nan), const Color(0xFF1f2329), reason: 'a silent sensor reads neutral grey, not hot');
+    test('tile colour is the palette heat over the card, interpolated through the four stops', () {
+      Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: heatTint), DashColors.inkLift);
+      expect(tempTileColor(20), tint(DashColors.charging));
+      expect(tempTileColor(35), tint(DashColors.eco));
+      expect(tempTileColor(45), tint(DashColors.warning));
+      expect(tempTileColor(55), tint(DashColors.critical));
+      expect(tempTileColor(70), tint(DashColors.critical), reason: 'clamped above the top stop');
+      expect(tempTileColor(10), tint(DashColors.charging), reason: 'clamped below the bottom stop');
+      expect(tempTileColor(40), tint(Color.lerp(DashColors.eco, DashColors.warning, 0.5)!));
+      expect(tempTileColor(double.nan), DashColors.slate, reason: 'a silent sensor reads neutral, not hot');
       expect(legendStops, [0, closeTo(15 / 35, 1e-9), closeTo(25 / 35, 1e-9), 1]);
+    });
+
+    test('every palette, light and dark: the tile text clears 4.5 on every heat, and hot reads redder than cool', () {
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance(), lb = b.computeLuminance();
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      final saved = DashColors.current;
+      addTearDown(() => DashColors.current = saved);
+      for (final theme in themeRegistry) {
+        for (final p in theme.palettes) {
+          DashColors.current = p.palette;
+          final id = '${theme.id}/${p.id}';
+          for (var c = 10.0; c <= 75; c += 2.5) {
+            for (final stops in [tempStops, resistorTempStops]) {
+              expect(contrast(DashColors.bone, tempTileColor(c, stops)), greaterThanOrEqualTo(4.5), reason: '$id at $c°');
+            }
+          }
+          expect(contrast(DashColors.bone, tempTileColor(double.nan)), greaterThanOrEqualTo(4.5), reason: '$id silent');
+          final hot = tempTileColor(60), cool = tempTileColor(20);
+          expect(hot.r - hot.b, greaterThan(cool.r - cool.b), reason: id);
+        }
+      }
     });
 
     test('the balancing resistor runs on its own warmer scale', () {
@@ -232,8 +260,8 @@ void main() {
       // calm, not the amber the 20-55 pack scale would paint it.
       expect(tempTileColor(46, resistorTempStops).r, lessThan(tempTileColor(46).r),
           reason: '46C is less red on the resistor scale than on the pack scale');
-      expect(tempTileColor(68, resistorTempStops), resistorTempStops.last.$2, reason: 'hot clamps to red');
-      expect(tempTileColor(20, resistorTempStops), resistorTempStops.first.$2);
+      expect(tempTileColor(68, resistorTempStops), tempTileColor(99), reason: 'hot clamps to red');
+      expect(tempTileColor(20, resistorTempStops), tempTileColor(0));
     });
 
     testWidgets('pack electrical lists voltage, current, power, limits and balancing', (tester) async {
