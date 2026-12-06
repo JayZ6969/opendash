@@ -52,16 +52,16 @@ class IslandScaleTest {
     }
 
     @Test
-    fun `the tucked tab is touched over DashTouch min`() {
-        assertTrue(IslandTab.HIT_HEIGHT >= IslandScale.TOUCH_MIN)
-        assertTrue(IslandTab.HIT_WIDTH >= IslandScale.TOUCH_MIN)
-        assertTrue(IslandTab.HIT_WIDTH >= IslandTab.WIDTH)
-        // The same 9.6 mm on the small panel.
-        assertEquals(IslandScale.TOUCH_MIN * 0.625f, small.pxf(IslandTab.HIT_HEIGHT.toFloat()))
-        // The tucked window is the touch area, as IslandWindow sizes it.
-        val tuckedW = IslandTab.HIT_WIDTH - 2 * IslandWindow.M
-        val tuckedH = IslandTab.HIT_HEIGHT - 2 * IslandWindow.M
-        assertEquals(144 to 80, gen1.window(tuckedW, tuckedH, 0, 0, IslandWindow.M, IslandWindow.GAP))
-        assertEquals(90 to 50, small.window(tuckedW, tuckedH, 0, 0, IslandWindow.M, IslandWindow.GAP))
+    fun `the tucked tab's band is touched over DashTouch primary`() {
+        assertTrue(IslandTab.BAND_DEPTH >= 88)
+        assertTrue(IslandTab.BAND_WIDTH >= IslandScale.TOUCH_MIN)
+        assertTrue(IslandTab.BAND_WIDTH >= IslandTab.WIDTH)
+        // The same 10.5 mm on the small panel.
+        assertEquals(88 * 0.625f, small.pxf(IslandTab.BAND_DEPTH.toFloat()))
+        // The tucked window is the band, as IslandWindow sizes it.
+        val tuckedW = IslandTab.BAND_WIDTH - 2 * IslandWindow.M
+        val tuckedH = IslandTab.BAND_DEPTH - 2 * IslandWindow.M
+        assertEquals(168 to 88, gen1.window(tuckedW, tuckedH, 0, 0, IslandWindow.M, IslandWindow.GAP))
+        assertEquals(105 to 55, small.window(tuckedW, tuckedH, 0, 0, IslandWindow.M, IslandWindow.GAP))
     }
 }

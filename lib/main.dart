@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/phone_update_card.dart';
+import 'widgets/overlays/notice_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
 import 'screens/settings/touch_test_screen.dart';
@@ -88,6 +89,7 @@ import 'widgets/controls/apps_swipe_zone.dart';
 import 'state/safety_watchdog.dart';
 import 'state/screen_state.dart';
 import 'widgets/controls/control_panel.dart';
+import 'widgets/controls/edge_handle.dart';
 import 'widgets/controls/edge_swipe.dart';
 import 'theme/colors.dart';
 import 'theme/typography.dart';
@@ -657,6 +659,12 @@ class _ChromeState extends ConsumerState<_Chrome> {
     // anywhere on the strip, or on its right half.
     final pulls = !collapsed && !bottom && pull != QuickControlsPull.rightEdge;
     bool fromRight(Offset start) => pull != QuickControlsPull.topRightPull || start.dx >= 640;
+    // Where the pull opens something: the screens that have the quick
+    // controls, with them put away. Shown on the move too, where the pull
+    // still opens the strip.
+    final panelHere = ref.watch(screenStateProvider.select((s) => const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(s)));
+    final handle = pulls && panelHere && !ref.watch(controlPanelOpenProvider);
+    final light = ref.watch(uiThemeProvider.select((t) => t.isLight));
     void open() {
       uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
       ref.read(controlPanelOpenProvider.notifier).open();
@@ -700,7 +708,24 @@ class _ChromeState extends ConsumerState<_Chrome> {
                       down: true,
                       accepts: (start) => pulls && fromRight(start),
                       onSwipe: open,
-                      child: StatusBar(arrows: !bottom),
+                      child: Stack(
+                        children: [
+                          StatusBar(arrows: !bottom),
+                          // The band is the strip and the 48 px under it;
+                          // the handle only marks it.
+                          Positioned(
+                            top: EdgeHandle.inset,
+                            left: (pull == QuickControlsPull.topRightPull ? 960 : 640) - EdgeHandle.width / 2,
+                            child: IgnorePointer(
+                              child: AnimatedOpacity(
+                                duration: DashMotion.normal,
+                                opacity: handle ? 1 : 0,
+                                child: EdgeHandle(key: const ValueKey('pull-handle'), light: light),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
             ),
           ),
@@ -896,6 +921,7 @@ class _Root extends ConsumerWidget {
             const WhatsNewOverlay(),
             const StorageWarningCard(),
             const PhoneUpdateCard(),
+            const NoticeCard(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),

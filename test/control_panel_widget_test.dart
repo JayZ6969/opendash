@@ -13,11 +13,15 @@ import 'package:opendash/widgets/controls/control_panel.dart';
 import 'package:opendash/state/active_theme.dart';
 
 import 'themes/host_test_themes.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 // The round-key edge panel: Classic's until its quick controls moved to the
 // top, an engine option now, run on a test theme that keeps it.
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   // The lock button is hidden on the scooter for now; these keep it working for when it returns.
   setUp(() => ControlPanel.showLock = true);
   tearDown(() => ControlPanel.showLock = false);
@@ -109,6 +113,26 @@ void main() {
     expect(v().hazardOn, isTrue);
     v().setLowBeam(true);
     await tester.pump();
+    await tester.tap(btn('beam'));
+    await tester.pump();
+    expect(container.read(vehicleProvider).highBeam, isTrue);
+    await tester.pump(VehicleNotifier.indicatorThrottle);
+  });
+
+  testWidgets('with the high beam backup off there is no beam key, lamp lit or not; on, it is there', (tester) async {
+    BackupControls.debugInitial = null;
+    await pumpApp(tester);
+    await openPanel(tester);
+    expect(btn('hazard'), findsOneWidget);
+    expect(btn('beam'), findsNothing);
+    v().setLowBeam(true);
+    await settle(tester);
+    expect(btn('beam'), findsNothing);
+    v().toggleHighBeam();
+    expect(container.read(vehicleProvider).highBeam, isFalse, reason: 'no manual beam with the backup off');
+    container.read(backupControlsProvider.notifier).set(BackupControl.highBeam, true);
+    await settle(tester);
+    expect(btn('beam'), findsOneWidget);
     await tester.tap(btn('beam'));
     await tester.pump();
     expect(container.read(vehicleProvider).highBeam, isTrue);

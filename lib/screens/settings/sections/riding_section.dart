@@ -11,6 +11,7 @@ import '../widgets.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/tokens.dart';
 import '../../../theme/typography.dart';
+import '../../../state/backup_controls.dart';
 import '../../../state/brake_by_wire.dart';
 import '../../../state/scooter_capabilities.dart';
 import '../../../state/settings_state.dart';
@@ -159,6 +160,43 @@ class RidingSection extends ConsumerWidget {
             // (`RidingSettings.autoLockEnabled`).
           ],
         ],
+        const BackupControlsGroup(),
+      ],
+    );
+  }
+}
+
+/// On-screen stand-ins for broken handlebar switches, one switch each,
+/// off until the rider needs one. The scooter's, not a rider's.
+class BackupControlsGroup extends ConsumerWidget {
+  const BackupControlsGroup({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(backupControlsProvider);
+    final n = ref.read(backupControlsProvider.notifier);
+    return Column(
+      key: const ValueKey('riding-backup'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader('Backup controls'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            "For a handlebar switch that has stopped working, until it is repaired. "
+            "These keys use the scooter's light commands, which the handlebar switch "
+            "knows nothing about, so the two can disagree.",
+            style: DashText.caption(20),
+          ),
+        ),
+        for (final c in BackupControl.values)
+          ToggleRow(
+            key: ValueKey('riding-backup-${c.name}'),
+            label: c.label,
+            caption: c.caption,
+            value: on.contains(c),
+            onChanged: (v) => n.set(c, v),
+          ),
       ],
     );
   }

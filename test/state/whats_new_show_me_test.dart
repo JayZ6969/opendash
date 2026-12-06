@@ -171,6 +171,8 @@ void main() {
               continue;
             }
             expect(show, findsOneWidget, reason: '${n.id}: a Show me on $theme');
+            await tester.ensureVisible(show);
+            await tester.pump();
             await tester.tap(show);
             await tester.pump(const Duration(milliseconds: 600));
             await tester.pump(const Duration(milliseconds: 600));

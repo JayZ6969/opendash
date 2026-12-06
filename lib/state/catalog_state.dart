@@ -32,6 +32,18 @@ final catalogThemesProvider = Provider<List<Map<String, Object?>>>((ref) {
   return ref.read(catalogProvider.notifier).themes;
 });
 
+/// The notices of the catalogue in use (`CatalogNotifier.notices`).
+final catalogNoticesProvider = Provider<List<CatalogNotice>>((ref) {
+  ref.watch(catalogProvider);
+  return ref.read(catalogProvider.notifier).notices;
+});
+
+/// Where the project posts its news (`CatalogNotifier.links`).
+final followLinksProvider = Provider<Map<String, String>>((ref) {
+  ref.watch(catalogProvider);
+  return ref.read(catalogProvider.notifier).links;
+});
+
 /// SHA-256 of [json]'s bytes, in hex: the mark of a copy that verified.
 String catalogDigest(String json) =>
     [for (final b in const DartSha256().hashSync(utf8.encode(json)).bytes) b.toRadixString(16).padLeft(2, '0')].join();
@@ -150,6 +162,31 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   /// The apps riders are warned about, from the catalogue in use.
   List<Map<String, Object?>> get flagged => (_held ?? _bundled).flagged;
+
+  /// The notices of the catalogue in use that read; each one that does not
+  /// is logged once, by id and reason only.
+  List<CatalogNotice> get notices {
+    final doc = _held ?? _bundled;
+    if (!identical(doc, _noticesOf)) {
+      _noticesOf = doc;
+      final read = readNotices(doc.notices);
+      for (final (id, reason) in read.dropped) {
+        logEvent('notices', 'dropped', {'id': id, 'reason': reason});
+      }
+      _notices = read.notices;
+    }
+    return _notices;
+  }
+
+  CatalogDoc? _noticesOf;
+  List<CatalogNotice> _notices = const [];
+
+  /// The project's pages from the catalogue in use, or the build's own when
+  /// it names none.
+  Map<String, String> get links {
+    final l = (_held ?? _bundled).links;
+    return l.isEmpty ? kDefaultFollowLinks : l;
+  }
 
   @override
   List<CatalogApp> build() {

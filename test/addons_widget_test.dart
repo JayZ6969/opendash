@@ -168,12 +168,16 @@ void main() {
     await settle(tester);
     expect(find.text('MoveOS+ Unlocked'), findsNothing);
     expect(find.text('Open-source replacement dashboard for electric scooters'), findsOneWidget);
+    await tester.ensureVisible(k('about-author'));
+    await tester.pump();
     await tester.tap(k('about-author'));
     await settle(tester);
     expect(k('qr-card-code'), findsOneWidget);
     expect(find.text('abhijithvijayan.in'), findsOneWidget);
     await tester.tap(k('qr-card-close'));
     await settle(tester);
+    await tester.ensureVisible(k('about-repo'));
+    await tester.pump();
     await tester.tap(k('about-repo'));
     await settle(tester);
     expect(k('qr-card-code'), findsOneWidget);
@@ -190,4 +194,8 @@ class _Catalog extends CatalogNotifier {
   // The dash reads theme states on every calm stop now (`ThemeWithdrawal`).
   @override
   List<Map<String, Object?>> get themes => parseCatalog(CatalogStore.bundledJson)!.themes;
+
+  // The prompt turn asks for notices at every calm stop.
+  @override
+  List<CatalogNotice> get notices => const [];
 }

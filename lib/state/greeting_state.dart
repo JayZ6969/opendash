@@ -21,35 +21,41 @@ String greetingFor(DateTime now, String name) {
 
 final greetingProvider = NotifierProvider<GreetingNotifier, String?>(GreetingNotifier.new);
 
-/// Welcome line shown once per boot, on the first unlock.
+/// Welcome line, once per boot for each rider, at their first unlock. On
+/// the head unit `RiderNotifier` says who unlocked once HPMS answers
+/// ([greet]); elsewhere there is one rider. Who was greeted is kept in
+/// memory only.
 class GreetingNotifier extends Notifier<String?> {
   static const showFor = Duration(seconds: 3);
-  bool _shown = false;
+  static const nameMax = 24;
+  final _greeted = <String?>{};
   Timer? _timer;
-
-  bool get shownThisSession => _shown;
 
   @override
   String? build() {
     ref.onDispose(() => _timer?.cancel());
-    ref.listen(vehicleProvider.select((v) => v.locked), (prev, locked) {
-      if (prev == true && !locked) _onUnlock();
-    });
+    if (!useAidlVehicle) {
+      ref.listen(vehicleProvider.select((v) => v.locked), (prev, locked) {
+        if (prev == true && !locked) greet(rider: null);
+      });
+    }
     return null;
   }
 
-  void _onUnlock() {
-    if (_shown) return;
-    _shown = true;
-    show();
+  /// [rider] just unlocked (null: not known): greeted by [name], or by
+  /// the profile's name when none is given, unless already this boot.
+  void greet({required String? rider, String? name}) {
+    if (!_greeted.add(rider)) return;
+    show(name: name);
   }
 
-  void show({DateTime? now}) {
-    final name = ref.read(profileProvider).name.trim();
+  void show({DateTime? now, String? name}) {
+    final n = (name ?? ref.read(profileProvider).name).trim();
+    final shown = n.runes.length > nameMax ? String.fromCharCodes(n.runes.take(nameMax)).trimRight() : n;
     // No "Good evening" off a clock that cannot be right.
     state = now == null && !TrustedClock.trusted
-        ? (name.isEmpty ? 'Hello' : 'Hello, $name')
-        : greetingFor(now ?? DateTime.now(), name);
+        ? (shown.isEmpty ? 'Hello' : 'Hello, $shown')
+        : greetingFor(now ?? DateTime.now(), shown);
     _timer?.cancel();
     _timer = Timer(showFor, () {
       _timer = null;

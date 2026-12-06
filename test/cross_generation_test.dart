@@ -24,10 +24,14 @@ import 'package:opendash/widgets/panel/rpm_gauge.dart';
 import 'dart:convert';
 import 'package:opendash/services/prefs_service.dart';
 import 'helpers/stock.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// Scales that follow the scooter instead
 /// of one model's data sheet, and the guard for a scooter nobody checked.
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   group('the highest values the scooter has reported', () {
     test('grow, never shrink, and round so they are saved rarely', () {
       var p = const ScooterPeaks();
