@@ -34,6 +34,9 @@ class OverlayToolbar extends ConsumerStatefulWidget {
   /// Where a toast in the title's place may start: past the back target.
   static const messageLeft = DashSpace.gutter - 26 + backWidth + 8;
 
+  /// A message's capsule in the title's place, 8 px clear of the edges.
+  static const capsuleHeight = 40.0;
+
   @override
   ConsumerState<OverlayToolbar> createState() => _OverlayToolbarState();
 }
@@ -59,7 +62,8 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     // The back target normally hangs 16px below the strip, where a thumb
     // overshoots; under an alert banner it stays inside the strip so the
     // banner keeps every tap that lands on it.
-    final hit = ref.watch(alertBannerShiftProvider) > 0 ? OverlayToolbar.height : OverlayToolbar.backHit;
+    final banner = ref.watch(alertBannerShiftProvider) > 0;
+    final hit = banner ? OverlayToolbar.height : OverlayToolbar.backHit;
     // A toast takes the title's place while it shows, between the back
     // arrow and the clock: never over the page it talks about.
     final message = ref.watch(messageSpotProvider) == MessageSpot.toolbar ? ref.watch(shownMessageProvider) : null;
@@ -67,6 +71,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     return SizedBox(
       height: OverlayToolbar.backHit,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           GestureDetector(
             key: const ValueKey('overlay-toolbar'),
@@ -78,16 +83,16 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                 border: Border(bottom: BorderSide(color: theme.slate, width: 1)),
               ),
               child: Stack(
+                clipBehavior: Clip.none,
                 children: [
                   Center(
-                    child: MessageSwap(
-                      child: message == null
-                          ? Text(
-                              chrome.cased(title),
-                              key: const ValueKey('toolbar-title'),
-                              style: chrome.text(DashText.value(22, color: theme.bone)),
-                            )
-                          : const SizedBox.shrink(key: ValueKey('toolbar-title-away')),
+                    child: MessageAway(
+                      away: message != null,
+                      child: Text(
+                        chrome.cased(title),
+                        key: const ValueKey('toolbar-title'),
+                        style: chrome.text(DashText.value(22, color: theme.bone)),
+                      ),
                     ),
                   ),
                   Positioned.fill(
@@ -96,13 +101,12 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         const SizedBox(width: OverlayToolbar.messageLeft),
                         Expanded(
                           child: Center(
-                            child: MessageSwap(
-                              child: message == null
-                                  ? const SizedBox.shrink(key: ValueKey('no-message'))
-                                  : KeyedSubtree(
-                                      key: ValueKey(message.id),
-                                      child: StripMessage(message: message, size: 22, floor: DashType.floor, height: OverlayToolbar.height),
-                                    ),
+                            child: MessageCapsule(
+                              message: message,
+                              size: 22,
+                              floor: DashType.floor,
+                              height: OverlayToolbar.capsuleHeight,
+                              growth: banner ? null : CapsuleGrowth.down,
                             ),
                           ),
                         ),

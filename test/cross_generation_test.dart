@@ -570,7 +570,7 @@ void main() {
         async.flushMicrotasks();
         b.n.setSoundMood(1);
         async.flushMicrotasks();
-        expect(lastToast(), 'Still reading the scooter\'s software. Try again in a moment');
+        expect(lastToast(), 'Still reading the scooter. Try again shortly');
 
         b.events.add({'_contract': stockContract('gen1-moveos5-5.0.2', checked: false)});
         async.flushMicrotasks();

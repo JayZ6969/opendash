@@ -2174,7 +2174,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     } else if (v.vehicleState == VehicleState.parked && _tyreParkNotice) {
       _tyreParkNotice = false;
       _tyreToldThisRide = false;
-      toast('The scooter thinks a tyre is low on air. Check both tyres before the next ride', ToastType.warning);
+      toast('A tyre looks low on air. Check both before riding', ToastType.warning);
     }
   }
 
@@ -3194,7 +3194,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     logEvent('custom_ride', 'rename', {'length': clean.length, 'saved': saved});
     if (!ref.mounted) return true;
     state = state.copyWith(customRide: state.customRide.copyWith(name: clean));
-    if (!saved) toast('Renamed for now. The scooter did not keep it: the old name comes back at the next start', ToastType.warning);
+    if (!saved) toast("Renamed until restart: the scooter didn't keep it", ToastType.warning);
     return true;
   }
 
@@ -3257,7 +3257,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (!ref.mounted) return saved;
     // The service does not echo either switch until the next unlock.
     state = state.copyWith(customRide: next);
-    if (!saved) toast('Changed for now. The scooter did not keep it: it comes back at the next unlock', ToastType.warning);
+    if (!saved) toast("Changed until unlock: the scooter didn't keep it", ToastType.warning);
     return saved;
   }
 
@@ -4067,7 +4067,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         _checkScooter(state.vehicleType);
       case 'identifying':
         toast(
-          'Still reading the scooter\'s software. Try again in a moment',
+          'Still reading the scooter. Try again shortly',
           ToastType.warning,
         );
       default:

@@ -133,7 +133,7 @@ class SafetyScreenNotifier extends Notifier<SafetyScreenState> {
       // you shortly" belongs to the cloud alert stock HHMIC raises through
       // HPMS (`sendAccidentAlerttoCCM`), which this dashboard does not send.
       ref.read(toastProvider.notifier).show(
-            safe ? 'Alert cancelled' : 'Help request sent to the scooter. Call $emergencyNumber in an emergency',
+            safe ? 'Alert cancelled' : 'Help request sent. Call $emergencyNumber if urgent',
             type: ToastType.success,
             duration: safe ? null : const Duration(seconds: 6),
           );

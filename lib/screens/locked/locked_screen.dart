@@ -47,10 +47,12 @@ class LockedScreen extends ConsumerStatefulWidget {
 
   static Rect keypadRectFor(LockStyle style) => style.keypadRect;
 
-  /// Where a message stands in for the heading: over the keypad column,
-  /// ending 24 px above the dots (drawn from y 98).
+  /// Where a message stands in for the heading: centred over the keypad,
+  /// ending 24 px above the dots (drawn from y 98), clear of the face.
   static const messageTop = 16.0;
   static const messageHeight = 58.0;
+  static const messageWidth = 500.0;
+  static const capsuleHeight = 40.0;
 
   const LockedScreen({super.key, this.now});
   final DateTime? now;
@@ -102,6 +104,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
     _syncCountdown(pass.lockedOut);
 
     final message = ref.watch(messageSpotProvider) == MessageSpot.lock ? ref.watch(shownMessageProvider) : null;
+    final handlebarFree = ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected));
 
     final dotColor = switch (pass.lastResult) {
       PasscodeResult.success => DashColors.eco,
@@ -116,9 +119,10 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
         else
           Positioned.fromRect(rect: faceRect, child: _ClassicLockFace(now: widget.now)),
         // Emergency is a safety action: a 112 px target whatever is drawn,
-        // on every lock screen, under no theme's face.
-        // The row's bottom is Emergency's; the handlebar line beside it may
-        // stand taller.
+        // on every lock screen, under no theme's face. It never moves: the
+        // row's bottom is its bottom. Lock handlebar, when the handlebar is
+        // free, stands beside it at its height, with the line saying why
+        // above the key.
         Positioned(
           left: lockStyle.faceLeft,
           right: 1280 - faceRect.right,
@@ -138,22 +142,29 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
                 ),
               ),
-              // One column beside Emergency, so neither halves the other's room.
+              SizedBox(height: DashTouch.critical, child: Center(widthFactor: 1, child: _StockWayOut(lockStyle))),
               Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _StockWayOut(lockStyle),
-                    // Fades and rises in when the lock leaves the handlebar
-                    // free, and fades out when it is locked or unlocked.
-                    MessageSwap(
-                      alignment: Alignment.bottomLeft,
-                      child: ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected))
-                          ? _HandlebarFree(lockStyle, key: const ValueKey('handlebar'))
-                          : const SizedBox.shrink(key: ValueKey('no-handlebar')),
-                    ),
-                  ],
+                child: _fade(
+                  handlebarFree
+                      ? Padding(
+                          key: const ValueKey('handlebar'),
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _HandlebarKey.message,
+                                key: const ValueKey('lock-handlebar'),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: DashText.caption(DashType.floor, color: DashColors.warning),
+                              ),
+                              _HandlebarKey(lockStyle),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('no-handlebar')),
                 ),
               ),
             ],
@@ -182,30 +193,22 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           ),
         ),
         // A message (a toast, the touch notice) takes the heading's place for
-        // its time, as it takes the clock's in the status strip.
+        // its time, in the capsule it has in the status strip.
         Positioned(
           left: keypadRect.center.dx - 200,
           width: 400,
           top: 48,
           height: 36,
-          child: MessageSwap(
-            child: message == null ? _LockHeading(lockStyle, key: const ValueKey('heading')) : const SizedBox.shrink(key: ValueKey('heading-away')),
-          ),
+          child: MessageAway(away: message != null, child: _LockHeading(lockStyle)),
         ),
         Positioned(
-          left: keypadRect.left,
-          width: keypadRect.width,
+          left: keypadRect.center.dx - LockedScreen.messageWidth / 2,
+          width: LockedScreen.messageWidth,
           top: LockedScreen.messageTop,
           height: LockedScreen.messageHeight,
-          child: Center(
-            child: MessageSwap(
-              child: message == null
-                  ? const SizedBox.shrink(key: ValueKey('no-message'))
-                  : KeyedSubtree(
-                      key: ValueKey(message.id),
-                      child: StripMessage(message: message, size: 22, floor: DashType.floor, height: LockedScreen.messageHeight, lineShare: 1),
-                    ),
-            ),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: MessageCapsule(message: message, size: 22, floor: DashType.floor, height: LockedScreen.capsuleHeight, growth: CapsuleGrowth.up),
           ),
         ),
         Positioned(
@@ -337,7 +340,7 @@ class _StockWayOut extends ConsumerWidget {
           return Padding(
             padding: const EdgeInsets.only(left: 16),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
+              constraints: const BoxConstraints(maxWidth: 300),
               child: Text(StockMissing.text(missing), key: const ValueKey('lock-stock-missing'), style: DashText.caption(DashType.floor)),
             ),
           );
@@ -389,57 +392,51 @@ TextStyle _lockButtonText(LockStyle style, Color color) => style.fontFamily == n
     : DashText.value(26, color: color)
         .copyWith(fontFamily: style.fontFamily, fontVariations: const [], fontWeight: FontWeight.w600, letterSpacing: 2);
 
+/// Fades what comes and goes beside Emergency (the handlebar line and its
+/// key) in and out, with no layout moving for it.
+Widget _fade(Widget child) => AnimatedSwitcher(
+      duration: DashMotion.normal,
+      reverseDuration: DashMotion.fast,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.bottomLeft, children: [...previous, ?current]),
+      child: child,
+    );
+
 /// Locked, but the steering lock failed ([VehicleData.handlebarFree]): said
-/// here rather than as a toast under the lock screen coming in, with stock's
-/// Lock (CTA_LOCK) as Lock handlebar. Core's, on every theme's lock.
-class _HandlebarFree extends ConsumerWidget {
-  const _HandlebarFree(this.style, {super.key});
+/// above Emergency rather than as a toast under the lock screen coming in,
+/// with stock's Lock (CTA_LOCK) as Lock handlebar beside it, drawn at
+/// Emergency's height. Core's, on every theme's lock.
+class _HandlebarKey extends ConsumerWidget {
+  const _HandlebarKey(this.style);
   final LockStyle style;
 
   static const message = "Locked, but the handlebar isn't. Turn it fully left, then tap Lock handlebar";
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            message,
-            key: const ValueKey('lock-handlebar'),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: DashText.caption(DashType.floor, color: DashColors.warning),
-          ),
-          GestureDetector(
-            key: const ValueKey('lock-handlebar-key'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              uiTap('lock-handlebar');
-              ref.read(vehicleProvider.notifier).lockHandlebar();
-            },
-            // Drawn 56 tall, as Stock Dashboard; the target is the floor.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: DashTouch.min),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                widthFactor: 1,
-                child: Container(
-                  height: 56,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: BoxDecoration(
-                    color: style.filledButtons ? DashColors.inkLift : null,
-                    border: Border.all(color: DashColors.warning, width: style.filledButtons ? 2 : 1.5),
-                    borderRadius: BorderRadius.circular(style.buttonRadius ?? DashRadius.button),
-                  ),
-                  child: Center(widthFactor: 1, child: Text(_lockLabel(style, 'Lock handlebar'), style: _lockButtonText(style, DashColors.bone))),
-                ),
-              ),
+    return GestureDetector(
+      key: const ValueKey('lock-handlebar-key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        uiTap('lock-handlebar');
+        ref.read(vehicleProvider.notifier).lockHandlebar();
+      },
+      child: SizedBox(
+        height: DashTouch.critical,
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            height: style.emergencyHeight,
+            padding: EdgeInsets.symmetric(horizontal: style.filledButtons ? 28 : 24),
+            decoration: BoxDecoration(
+              color: style.filledButtons ? DashColors.inkLift : null,
+              border: Border.all(color: DashColors.warning, width: style.filledButtons ? 2 : 1.5),
+              borderRadius: BorderRadius.circular(style.buttonRadius ?? DashRadius.button),
             ),
+            child: Center(widthFactor: 1, child: Text(_lockLabel(style, 'Lock handlebar'), style: _lockButtonText(style, DashColors.bone))),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -502,7 +499,7 @@ class _NotConnectedNote extends ConsumerWidget {
 /// Apex's only LOCKED): core's heading over the dots, in the theme's face.
 /// While the scooter cannot be reached, that is said here instead.
 class _LockHeading extends ConsumerWidget {
-  const _LockHeading(this.style, {super.key});
+  const _LockHeading(this.style);
   final LockStyle style;
 
   @override

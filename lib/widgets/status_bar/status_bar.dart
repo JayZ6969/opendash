@@ -24,6 +24,8 @@ import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
 import '../overlays/toast_overlay.dart';
+import '../overlays/alert_overlay.dart';
+import '../../state/strip_edge.dart';
 import '../../theme/colors.dart';
 import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
@@ -42,6 +44,10 @@ class StatusBar extends ConsumerWidget {
   const StatusBar({super.key, this.arrows = true});
 
   static const height = 72.0;
+
+  /// A message's capsule in the clock's place, 12 px clear of the strip's
+  /// edges.
+  static const capsuleHeight = 48.0;
 
   /// False when the strip lies along the bottom: the turn signals stay in
   /// the top corners ([TurnCorners]).
@@ -106,11 +112,15 @@ class StatusBar extends ConsumerWidget {
     final leftSwitchFailed = ref.watch(leftSwitchFailureProvider);
     // A toast takes the clock's place while it shows, in all the room
     // between the two groups (`messageSpotProvider`).
+    final bannerUp = ref.watch(alertBannerShiftProvider) > 0;
+    final atBottom = ref.watch(stripAtBottomProvider);
     final message = !telltalesHere && ref.watch(messageSpotProvider) == MessageSpot.strip ? ref.watch(shownMessageProvider) : null;
 
     return SizedBox(
       height: height,
       child: Stack(
+        // A message that needs two lines grows past the strip.
+        clipBehavior: Clip.none,
         children: [
           if (arrows) const Positioned.fill(child: TurnCorners()),
           Positioned.fill(
@@ -203,13 +213,20 @@ class StatusBar extends ConsumerWidget {
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
                 ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip(cellHeight: height))))
-                : MessageSwap(
-                    child: message == null
-                        ? _StripClock(key: const ValueKey('strip-clock'), time: time, color: theme.bone)
-                        : KeyedSubtree(
-                            key: ValueKey(message.id),
-                            child: StripMessage(message: message, size: DashText.clock.fontSize!, floor: DashType.ridingValue, height: height),
-                          ),
+                : Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      MessageAway(away: message != null, child: _StripClock(key: const ValueKey('strip-clock'), time: time, color: theme.bone)),
+                      MessageCapsule(
+                        message: message,
+                        size: DashType.ridingValue,
+                        floor: DashType.ridingValue,
+                        height: capsuleHeight,
+                        // Two lines only as a last resort, and never onto a banner.
+                        growth: bannerUp ? null : atBottom ? CapsuleGrowth.up : CapsuleGrowth.down,
+                      ),
+                    ],
                   ),
           ),
           LayoutId(

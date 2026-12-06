@@ -188,12 +188,12 @@ void main() {
       container.read(toastProvider.notifier).show('Something went wrong', type: ToastType.error);
       await settle(tester);
       final icon = tester.widget<Icon>(
-        find.descendant(of: find.byType(StripMessage), matching: find.byType(Icon)),
+        find.descendant(of: find.byType(MessageCapsule), matching: find.byType(Icon)),
       );
       expect(icon.color, container.read(uiThemeProvider).critical);
       container.read(toastProvider.notifier).show('Trunk opened');
       await settle(tester);
-      expect(find.descendant(of: find.byType(StripMessage), matching: find.byType(Icon)), findsNothing, reason: 'no icon for news');
+      expect(find.descendant(of: find.byType(MessageCapsule), matching: find.byType(Icon)), findsNothing, reason: 'no icon for news');
     });
   });
 

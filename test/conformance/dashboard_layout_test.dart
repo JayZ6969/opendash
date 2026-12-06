@@ -22,6 +22,7 @@ import 'package:opendash/state/trip_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/screens/locked/keypad.dart';
+import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
@@ -1602,8 +1603,10 @@ Future<void> lockMessage(WidgetTester tester, Dash d, String message) async {
   final scale = 1280 / (d.profile.pixels.width / (d.profile.dpi / 160));
   final k = tester.getRect(find.byType(Keypad));
   final dots = tester.getRect(find.byType(PinDots));
-  expect(r!.left, greaterThanOrEqualTo(k.left * scale - 0.5));
-  expect(r.right, lessThanOrEqualTo(k.right * scale + 0.5));
+  final centre = k.center.dx * scale;
+  expect(r!.left, greaterThanOrEqualTo(centre - LockedScreen.messageWidth / 2 - 0.5));
+  expect(r.right, lessThanOrEqualTo(centre + LockedScreen.messageWidth / 2 + 0.5));
+  expect((r.center.dx - centre).abs(), lessThan(1), reason: 'centred over the keypad');
   expect(r.bottom, lessThanOrEqualTo(dots.top * scale - 24 + 0.5));
   expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('toast-text'))).didExceedMaxLines, isFalse, reason: message);
   expect(d.overlaps([...lockRegions, 'toast']), isEmpty);
@@ -1663,9 +1666,18 @@ void noticesAndLock() {
           await d.settle();
           d.vehicle.setLocked(true);
           await tester.pump(const Duration(seconds: 6));
+          await d.settle();
+          final emergency = d.rect('lock-emergency')!;
           d.vehicle.debugSetHandlebarFree(true);
           await d.settle();
           expect(tester.takeException(), isNull);
+          // Emergency never moves; Lock handlebar stands beside it, at its
+          // height and on its line, with the words above the key.
+          expect(d.rect('lock-emergency'), emergency);
+          final key = d.rect('lock-handlebar-key')!;
+          expect(key.top, closeTo(emergency.top, 0.5));
+          expect(key.bottom, closeTo(emergency.bottom, 0.5));
+          expect(d.rect('lock-handlebar')!.bottom, lessThanOrEqualTo(key.top + 0.5));
           expect(d.rect('lock-handlebar'), isNotNull);
           expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('lock-handlebar'))).didExceedMaxLines, isFalse);
           expect(d.overlaps(lockRegions), isEmpty);

@@ -112,7 +112,7 @@ class MemoryGuard extends Notifier<MemoryRestartNotice?> {
           );
       return;
     }
-    ref.read(toastProvider.notifier).show('OpenDash restarted to free memory (it was using $mb MB)',
+    ref.read(toastProvider.notifier).show('Restarted to free memory (was using $mb MB)',
         type: ToastType.info, duration: const Duration(seconds: 8));
   }
 

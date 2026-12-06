@@ -9,6 +9,7 @@ import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/touch_watch.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/screens/locked/keypad.dart';
+import 'package:opendash/screens/locked/locked_screen.dart';
 
 import '../conformance/support.dart';
 
@@ -59,10 +60,10 @@ void main() {
       }
       // In the heading's place over the keypad, clear of the dots.
       final keys = tester.getRect(find.byType(Keypad));
-      expect(r.left, greaterThanOrEqualTo(keys.left - 0.5));
-      expect(r.right, lessThanOrEqualTo(keys.right + 0.5));
+      expect((r.center.dx - keys.center.dx).abs(), lessThan(1), reason: 'centred over the keypad');
+      expect(r.width, lessThanOrEqualTo(LockedScreen.messageWidth));
       expect(r.bottom, lessThanOrEqualTo(tester.getRect(find.byType(PinDots)).top - 24 + 0.5));
-      expect(find.byKey(const ValueKey('lock-heading')), findsNothing);
+      expect(tester.widget<AnimatedOpacity>(find.ancestor(of: find.byKey(const ValueKey('lock-heading')), matching: find.byType(AnimatedOpacity)).first).opacity, 0, reason: 'the heading gives way');
       await tester.pump(const Duration(seconds: 25));
     });
 
@@ -98,11 +99,11 @@ void main() {
         ..setSpeed(30);
       await tester.pump(const Duration(seconds: 21));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Touch isn't working. Lock and try again, or restart"), findsNothing);
+      expect(find.text("Touch isn't working. Lock, or restart"), findsNothing);
       c.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text("Touch isn't working. Lock and try again, or restart"), findsOneWidget);
+      expect(find.text("Touch isn't working. Lock, or restart"), findsOneWidget);
       c.read(vehicleProvider.notifier).setLocked(true);
       await tester.pump(const Duration(seconds: 1));
       (c.read(touchWatchBridgeProvider) as FakeBridge).handler!('screens', {'count': 1});

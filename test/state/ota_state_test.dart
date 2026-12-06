@@ -1264,7 +1264,7 @@ void main() {
           expect(s(c).status, OtaStatus.upToDate, reason: 'beta.2 is not offered in beta.3\'s place');
           expect(PrefsService.getString(PrefsKeys.updateEtag, ''), '', reason: 'the next check reads everything again');
           expect(log('incomplete').single, {'unread': '0.9.0-beta.3', 'beta': true});
-          expect(toast(c), 'Could not read OpenDash 0.9.0-beta.3 from GitHub. Try again in a minute.');
+          expect(toast(c), "Couldn't read OpenDash 0.9.0-beta.3. Try again soon");
           p.releases = [rel('0.9.0-beta.3', 903, pre: true), rel('0.9.0-beta.2', 902, pre: true)];
           o.check();
           async.flushMicrotasks();
@@ -1307,7 +1307,7 @@ void main() {
           p.checkStatus = 304;
           o.check();
           async.flushMicrotasks();
-          expect(toast(c), 'Nothing newer than OpenDash 0.9.0-beta.2, which you skipped');
+          expect(toast(c), 'Nothing newer than the skipped 0.9.0-beta.2');
           async.elapse(const Duration(seconds: 10));
         },
       );

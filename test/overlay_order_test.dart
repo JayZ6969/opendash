@@ -112,9 +112,10 @@ void main() {
     await settle(tester);
     expect(k('idle-lock-warning'), findsOneWidget);
     final toolbar = tester.getRect(k('overlay-toolbar'));
-    expect(tester.getRect(k('idle-lock-warning')).bottom, lessThanOrEqualTo(toolbar.bottom + 0.01));
+    // In the title's place (the test font is wide: it may take its two-line fallback).
+    expect(tester.getRect(k('idle-lock-warning')).top, inInclusiveRange(toolbar.top, toolbar.center.dy));
     expect(find.textContaining('Locking in 8 s', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Touch the screen to stay unlocked', findRichText: true), findsOneWidget);
+    expect(find.textContaining('touch to stay unlocked', findRichText: true), findsOneWidget);
     expect(find.ancestor(of: k('idle-lock-warning'), matching: find.byType(IgnorePointer)), findsWidgets);
     expect(k('settings-body'), findsOneWidget, reason: 'the screen stays up underneath');
     // A toast during the countdown waits for it.
@@ -145,23 +146,34 @@ void main() {
     v().standUpHint.value = false;
   });
 
-  testWidgets('the strip swaps the clock for a message through MessageSwap, and back', (tester) async {
+  testWidgets('a message opens as a capsule over the fading clock, morphs into the next, and closes back into the clock', (tester) async {
     await pumpReady(tester);
     container.read(toastProvider.notifier).dismiss();
     await settle(tester);
-    expect(find.descendant(of: find.byType(MessageSwap), matching: k('strip-clock')), findsOneWidget);
+    double clock() => tester.widget<AnimatedOpacity>(find.ancestor(of: k('strip-clock'), matching: find.byType(AnimatedOpacity)).first).opacity;
+    double width() => k('toast').evaluate().isEmpty ? 0 : tester.getSize(k('toast')).width;
+    expect(clock(), 1);
     container.read(toastProvider.notifier).show('Hill hold on');
     await tester.pump();
-    await tester.pump(DashMotion.fast ~/ 2);
-    expect(k('strip-clock'), findsOneWidget, reason: 'still going out');
-    expect(k('toast'), findsOneWidget, reason: 'already coming in');
+    await tester.pump(DashMotion.normal ~/ 3);
+    final opening = width();
+    expect(opening, greaterThan(0));
+    expect(clock(), 0, reason: 'the clock fades out under it');
     await tester.pump(DashMotion.normal);
-    expect(k('strip-clock'), findsNothing);
-    expect(k('toast'), findsOneWidget);
-    await tester.pump(ToastNotifier.defaultDuration);
+    final open = width();
+    expect(open, greaterThan(opening), reason: 'it grew to the message');
+    // A longer message: the capsule widens from where it is, never closing.
+    container.read(toastProvider.notifier).show('Park on level ground to turn on hill hold');
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(DashMotion.normal ~/ 5);
+      expect(width(), greaterThanOrEqualTo(open - 0.5));
+    }
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(MessageCapsule.close);
     await tester.pump(DashMotion.normal);
-    expect(k('toast'), findsNothing);
-    expect(k('strip-clock'), findsOneWidget);
+    expect(width(), 0);
+    expect(clock(), 1, reason: 'the clock is back');
   });
 
   group('phone pairing prompt', () {

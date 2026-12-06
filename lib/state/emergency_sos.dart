@@ -40,7 +40,7 @@ class EmergencySosNotifier extends Notifier<EmergencySos> {
   /// `_SAFE_ALERT`, in our words.
   static const sosAlerted = 'Your emergency contact has your live location';
   static const safeAlerted = "Told your emergency contacts you're safe";
-  static const sosFailed = "Couldn't alert your emergency contacts. Call $emergencyNumber in an emergency";
+  static const sosFailed = 'Contacts not alerted. Call $emergencyNumber if urgent';
 
   Timer? _tick;
   int _accident = 0;

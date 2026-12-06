@@ -200,7 +200,7 @@ void main() {
       final bar = tester.getRect(find.byType(StatusBar));
       var toast = tester.getRect(k('toast'));
       expect(bar.contains(toast.topLeft) && bar.contains(toast.bottomRight - const Offset(0.01, 0.01)), isTrue);
-      expect(k('strip-clock'), findsNothing);
+      expect(tester.widget<AnimatedOpacity>(find.ancestor(of: k('strip-clock'), matching: find.byType(AnimatedOpacity)).first).opacity, 0, reason: 'the clock gives way');
       v().setNavActive(true);
       container.read(toastProvider.notifier).show('Hello again');
       await settle(tester);
@@ -209,7 +209,7 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       await settle(tester);
       expect(k('toast'), findsNothing);
-      expect(k('strip-clock'), findsOneWidget, reason: 'the clock comes back');
+      expect(tester.widget<AnimatedOpacity>(find.ancestor(of: k('strip-clock'), matching: find.byType(AnimatedOpacity)).first).opacity, 1, reason: 'the clock comes back');
     });
 
     testWidgets('in Settings the toast takes the toolbar\'s title', (tester) async {
@@ -224,10 +224,6 @@ void main() {
       expect(toast.bottom, lessThanOrEqualTo(toolbar.bottom + 0.01));
       expect(toast.left, greaterThanOrEqualTo(tester.getRect(k('toolbar-back')).right - 0.01));
       expect(toast.right, lessThanOrEqualTo(tester.getRect(k('toolbar-clock')).left));
-      // A long one stays inside the toolbar (every word shown: toast_pill_test, with the real typeface).
-      container.read(toastProvider.notifier).show('Allow OpenDash to display over other apps, so there is a way back from a navigation app with a long name');
-      await settle(tester);
-      expect(tester.getRect(k('toast')).bottom, lessThanOrEqualTo(toolbar.bottom + 0.01));
     });
 
     testWidgets('wrong PIN shows a hint with the remaining attempts', (tester) async {

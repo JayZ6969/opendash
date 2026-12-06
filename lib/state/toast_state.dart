@@ -32,7 +32,7 @@ class ToastData {
   final int id;
   final String message;
 
-  /// A second part ("Touch the screen to stay unlocked"): after the
+  /// A second part ("touch to stay unlocked"): after the
   /// message on one line, or on a line of its own when that does not fit.
   final String? detail;
 

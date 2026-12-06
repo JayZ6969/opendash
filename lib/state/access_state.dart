@@ -523,9 +523,9 @@ class AccessNotifier extends Notifier<AccessView> {
   /// What the rider is told when the helper's install did not finish;
   /// null when there is nothing to say (installed, or they said no).
   static String? helperInstallToast(HelperInstall result, String retry) => switch (result) {
-        HelperInstall.waiting => "Android's install screen was closed. Tap $retry to open it again.",
-        HelperInstall.refused => 'Android did not install OpenDash Helper. Tap $retry to try again.',
-        HelperInstall.failed => "OpenDash Helper's install could not start. Tap $retry to try again.",
+        HelperInstall.waiting => 'Install screen closed. Tap $retry to reopen',
+        HelperInstall.refused => 'Helper not installed. Tap $retry to retry',
+        HelperInstall.failed => "Helper install didn't start. Tap $retry",
         HelperInstall.installed || HelperInstall.cancelled => null,
       };
 
