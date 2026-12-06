@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants.dart';
 import '../models/scooter_model.dart';
@@ -12,6 +13,7 @@ import '../models/version_text.dart';
 import '../services/analytics_logger.dart';
 import '../services/log_privacy.dart';
 import '../services/prefs_service.dart';
+import '../state/backup_controls.dart';
 import '../state/hill_hold_calibration.dart';
 import '../state/passcode_state.dart';
 import '../state/presence_hold.dart';
@@ -926,6 +928,23 @@ class AidlVehicleNotifier extends VehicleNotifier {
     _highBeamOverride = on;
     PrefsService.setBool(PrefsKeys.highBeamOverride, on);
   }
+
+  /// One PARTY_MODE_HIGH_BEAM_OFF that may go out with the backup off:
+  /// the one that puts out a lamp OpenDash lit itself.
+  bool _beamOffOwed = false;
+
+  /// A high beam OpenDash lit is put out (LOCK, the smart headlight
+  /// resuming, the backup turned off): the override ends and Off goes out
+  /// once. The caller says what the beam shows now.
+  bool _putOutOurBeam(String source) {
+    if (!_highBeamOverride) return false;
+    _setHighBeamOverride(false);
+    _highBeamCheck?.cancel();
+    logEvent('hhmis', 'high_beam_override', {'on': false, 'source': source});
+    _beamOffOwed = true;
+    _void(HhmisCmd.highBeamOff);
+    return true;
+  }
   int _volumeSteps = defaultVolumeSteps;
   int? _volumeIndex;
   int? _volumeSentIndex;
@@ -1016,6 +1035,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (_smartHeadlightPaused || _smartOffIsOurs) _smartHeadlightOn = true;
     _highBeamOverride = PrefsService.getBool(PrefsKeys.highBeamOverride, false);
     if (_highBeamOverride) logEvent('hhmis', 'high_beam_override', {'on': true, 'source': 'restored'});
+    ref.listen(backupControlsProvider.select((b) => b.contains(BackupControl.highBeam)), (_, on) {
+      if (on || !_putOutOurBeam('backup_off')) return;
+      state = state.copyWith(highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true);
+    });
     final knownFeatures = _savedFeatureAvailability();
     if (knownFeatures.isNotEmpty) {
       logEvent('hhmis', 'feature_available_seed', {'features': knownFeatures});
@@ -1736,12 +1759,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         });
         next = next.copyWith(highBeam: false);
       } else if (delta['INT_VEHICLE_STATE'] == HhmisCmd.vehicleStateLock) {
-        _setHighBeamOverride(false);
-        logEvent('hhmis', 'high_beam_override', {
-          'on': false,
-          'source': 'lock',
-        });
-        _void(HhmisCmd.highBeamOff);
+        _putOutOurBeam('lock');
         next = next.copyWith(
           highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
         );
@@ -1762,6 +1780,11 @@ class AidlVehicleNotifier extends VehicleNotifier {
     state = next;
     _part(6);
     if (bound) _sendPendingBrightness();
+    // A beam an older dashboard (or this one before the backup was turned
+    // off) lit and never put out: with no key left to put it out, now.
+    if (bound && !beamBackupOn && _putOutOurBeam('backup_off')) {
+      state = state.copyWith(highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true);
+    }
     if (movedOff) _endNoticeHoldOnMoveOff();
     _applyCallbacks(delta);
     if (smartMirrorChanged) {
@@ -2869,13 +2892,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void _resumeSmartHeadlight(String source) {
     if (!_smartHeadlightPaused) return;
     _setSmartHeadlightPaused(false, source);
-    if (_highBeamOverride) {
-      _setHighBeamOverride(false);
-      logEvent('hhmis', 'high_beam_override', {
-        'on': false,
-        'source': 'smart_resume',
-      });
-      _void(HhmisCmd.highBeamOff);
+    if (_putOutOurBeam('smart_resume')) {
       state = state.copyWith(
         highBeam: _lastRaw['BOOL_HIGH_BEAM_STATUS'] == true,
       );
@@ -3893,6 +3910,16 @@ class AidlVehicleNotifier extends VehicleNotifier {
       logEvent('hhmis', 'cmd_refused', {'cmd': cmd, 'method': method});
       return (ok: false, rejected: false, held: null);
     }
+    // The handlebar switch knows nothing of these: only with the backup
+    // on, or the one Off that puts out a beam of ours.
+    if (cmd == HhmisCmd.highBeamOn || cmd == HhmisCmd.highBeamOff) {
+      final owed = cmd == HhmisCmd.highBeamOff && _beamOffOwed;
+      _beamOffOwed = false;
+      if (!owed && !beamBackupOn) {
+        logEvent('hhmis', 'cmd_refused', {'cmd': cmd, 'method': method, 'why': 'backup_off'});
+        return (ok: false, rejected: false, held: null);
+      }
+    }
     final seq = ++_seq;
     final started = AnalyticsLogger.instance.monoMicros;
     logEvent('hhmis', 'cmd_send', {
@@ -4533,6 +4560,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// park, lock or long-press.
   @override
   void toggleHighBeam() {
+    if (!beamBackupOn) {
+      logEvent('hhmis', 'high_beam_refused', {'why': 'backup_off'});
+      return;
+    }
     if (state.smartHeadlight == SmartHeadlight.auto &&
         state.highBeam &&
         !_highBeamOverride) {

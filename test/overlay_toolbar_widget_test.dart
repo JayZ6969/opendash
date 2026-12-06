@@ -24,11 +24,15 @@ import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/active_theme.dart';
 
 import 'themes/host_test_themes.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 // The round-key edge panel: Classic's until its quick controls moved to the
 // top, an engine option now, run on a test theme that keeps it.
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   late ProviderContainer container;
   VehicleNotifier v() => container.read(vehicleProvider.notifier);
   Finder k(String id) => find.byKey(ValueKey(id));

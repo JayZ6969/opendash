@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
 import 'support.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// What the dashboard puts on the glass, by key, with Classic's cluster and
 /// the right edge's panel (the host test themes'). Nothing in this list may
@@ -960,6 +961,9 @@ final choiceOnly = <String, bool Function(DashSkin)>{
 final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUpAll(loadDashFonts);
   setUp(() => whatsNewVersion = '0.4.0');
   tearDown(() => whatsNewVersion = appVersion);

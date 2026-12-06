@@ -9,8 +9,12 @@ import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/overlay_state.dart';
 import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   void withApp(void Function(FakeAsync async, ProviderContainer c, VehicleNotifier v) body) {
     fakeAsync((async) {
       final c = ProviderContainer();

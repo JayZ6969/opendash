@@ -220,6 +220,11 @@ abstract final class PrefsKeys {
   /// not put it out yet.
   static const highBeamOverride = 'highBeamOverride';
 
+  /// Settings → Riding → Backup controls: the on-screen stand-ins for a
+  /// broken handlebar switch that are on, as a comma-separated list of
+  /// `BackupControl` names. The scooter's, not a rider's.
+  static const backupControls = 'backupControls';
+
   /// The vehicle's stored "smart headlight off" was written by a pause of
   /// ours and has not yet been seen replaced by "on".
   static const smartHeadlightOffIsOurs = 'smartHeadlightOffIsOurs';

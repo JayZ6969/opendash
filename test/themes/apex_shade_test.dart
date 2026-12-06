@@ -27,6 +27,7 @@ import 'package:opendash/themes/registry.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
 import '../conformance/support.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// The lockout, held where a test puts it: the shade's gates can be seen
 /// with the scooter still on the dashboard's stopped screen.
@@ -77,6 +78,9 @@ String text(String key) => (k(key).evaluate().single.widget as Text).data!;
 const cards = ['shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings', 'shade-appearance'];
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUpAll(loadDashFonts);
   setUp(AnalyticsLogger.instance.resetForTest);
 
