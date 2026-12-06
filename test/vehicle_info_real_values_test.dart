@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/unfold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/models/scooter_model.dart';
 import 'package:opendash/models/vehicle_data.dart';
@@ -72,6 +73,8 @@ void main() {
     ));
     container = ProviderScope.containerOf(tester.element(find.byType(SingleChildScrollView)));
     await send(tester, {'_unlocked': true, 'INT_VEHICLE_SPEED': 0});
+
+    await unfoldAll(tester);
   }
 
   String logText() => jsonEncode([

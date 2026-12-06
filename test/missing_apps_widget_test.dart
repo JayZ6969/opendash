@@ -180,9 +180,9 @@ void main() {
         final platform = off();
         final c = await boot(tester, theme, platform);
         c.read(settingsScreenOpenProvider.notifier).open();
-        c.read(settingsSectionProvider.notifier).set(SettingsSection.developer);
-        await settle(tester);
-        for (final id in ['open-stock', 'restart-stock']) {
+        for (final (id, page) in [('open-stock', SettingsSection.developer), ('restart-stock', SettingsSection.help)]) {
+          c.read(settingsSectionProvider.notifier).set(page);
+          await settle(tester);
           await tester.ensureVisible(k('recovery-card-$id'));
           await settle(tester);
           expect(find.descendant(of: k('recovery-card-$id'), matching: find.text(reason)), findsOneWidget, reason: id);
@@ -191,6 +191,8 @@ void main() {
         }
         expect(platform.launched, isEmpty);
         expect(toast(c), isNot(contains('Could not')));
+        c.read(settingsSectionProvider.notifier).set(SettingsSection.developer);
+        await settle(tester);
         expect(find.descendant(of: k('recovery-card-stop-stock'), matching: find.text(reason)), findsNothing);
       });
     });

@@ -249,7 +249,10 @@ void main() {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      await tester.tap(k('section-vehicleInfo'));
+      await tester.tap(k('section-myScooter'));
+      await settle(tester);
+      await tester.ensureVisible(k('software-versions'));
+      await tester.tap(find.text('Software versions'));
       await settle(tester);
       final data = container.read(vehicleProvider);
       for (final (label, value) in data.firmwareVersions) {
@@ -289,6 +292,10 @@ void main() {
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
       await tester.tap(k('section-connectivity'));
+      await settle(tester);
+      expect(find.text('Wi-Fi address (MAC)'), findsNothing, reason: 'folded under Details');
+      await tester.ensureVisible(k('fold-connectivity-details'));
+      await tester.tap(k('fold-connectivity-details'));
       await settle(tester);
       final data = container.read(vehicleProvider);
       expect(find.text(data.wifiMac), findsOneWidget);

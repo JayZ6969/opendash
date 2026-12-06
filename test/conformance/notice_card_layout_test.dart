@@ -93,7 +93,7 @@ void main() {
       (d) async {
         d.container.read(settingsScreenOpenProvider.notifier).open();
         await d.settle();
-        d.container.read(settingsSectionProvider.notifier).set(SettingsSection.about);
+        d.container.read(settingsSectionProvider.notifier).set(SettingsSection.help);
         await d.settle();
         await d.tester.ensureVisible(find.byKey(const ValueKey('about-follow')));
         await d.settle();

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/theme_offer.dart';
 
-import '../../state/apps_state.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/firmware_state.dart';
 import '../../state/ota_shield_state.dart';
@@ -17,16 +16,15 @@ import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
 import '../../theme/tokens.dart';
 import 'change_passcode_screen.dart';
-import 'sections/about_section.dart';
+import 'sections/general_section.dart';
+import 'sections/help_section.dart';
 import 'sections/connectivity_section.dart';
 import 'sections/developer_section.dart';
 import 'sections/display_section.dart';
-import 'sections/profile_section.dart';
 import 'sections/riding_section.dart';
 import 'sections/sound_section.dart';
 import 'sections/vehicle_info_section.dart';
 import 'widgets.dart';
-import '../../widgets/status_bar/status_icons.dart';
 import '../../services/analytics_logger.dart';
 
 /// Full-screen settings overlay: sidebar on the left, scrolling content on
@@ -63,16 +61,30 @@ class _Body extends ConsumerWidget {
     final prompt = ref.watch(ridingSettingsProvider.select((s) => s.hillHoldPrompt));
     final standPrompt = ref.watch(ridingSettingsProvider.select((s) => s.standBypassPrompt));
     final vacationPrompt = ref.watch(ridingSettingsProvider.select((s) => s.vacationPrompt));
-    final changeOpen = ref.watch(changePasscodeOpenProvider);
+    final offPrompt = ref.watch(ridingSettingsProvider.select((s) => s.offPrompt));
     final riding = ref.read(ridingSettingsProvider.notifier);
     final updateAvailable = ref.watch(otaProvider.select((o) => o.bell));
     final firmwareNews = ref.watch(firmwareProvider.select((f) => f.bell));
     final shieldAlert = ref.watch(otaShieldAlertProvider.select((a) => a.bell));
     final themeDot = ref.watch(themeDotProvider);
     // The theme list is on the Display page: open, it has been seen.
-    if (themeDot && section == SettingsSection.display && !changeOpen) {
+    if (themeDot && section == SettingsSection.display) {
       Future.microtask(ref.read(themeDotProvider.notifier).seen);
     }
+
+    Widget item(SettingsSection s) => SettingsRailItem(
+          key: ValueKey('section-${s.name}'),
+          label: s.label,
+          active: s == section,
+          // A theme offered and put off: here until it is looked at.
+          badge: (s == SettingsSection.display && themeDot) || (s == SettingsSection.help && (updateAvailable || firmwareNews || shieldAlert)),
+          badgeKey: s == SettingsSection.display ? 'display-badge' : 'updates-badge',
+          onTap: () {
+            uiTap('settings-nav', {'section': s.name});
+            ref.read(changePasscodeOpenProvider.notifier).close();
+            ref.read(settingsSectionProvider.notifier).set(s);
+          },
+        );
 
     return ColoredBox(
       key: const ValueKey('settings-body'),
@@ -92,64 +104,23 @@ class _Body extends ConsumerWidget {
               child: Column(
                 children: [
                   for (final s in SettingsSection.values)
-                    SettingsRailItem(
-                      key: ValueKey('section-${s.name}'),
-                      label: s.label,
-                      active: s == section && !changeOpen,
-                      // A theme offered and put off: here until it is looked at.
-                      badge: s == SettingsSection.display && themeDot,
-                      badgeKey: 'display-badge',
-                      onTap: () {
-                        uiTap('settings-nav', {'section': s.name});
-                        ref.read(changePasscodeOpenProvider.notifier).close();
-                        ref.read(settingsSectionProvider.notifier).set(s);
-                      },
-                    ),
+                    if (s != SettingsSection.developer) item(s),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(DashSpace.gutter, 6, 24, 6),
+                    child: Divider(color: DashColors.slate, height: 1, thickness: 1),
+                  ),
+                  // Opens a screen of its own, so the › tells it from the
+                  // entries that swap the pane.
                   SettingsRailItem(
                     key: const ValueKey('section-diagnostics'),
-                    label: 'Diagnostics',
-                    icon: Icons.monitor_heart_outlined,
+                    label: 'Diagnostics ›',
                     active: false,
                     onTap: () {
                       uiTap('settings-nav', {'section': 'diagnostics'});
                       ref.read(diagnosticsOpenProvider.notifier).open();
                     },
                   ),
-                  SettingsRailItem(
-                    key: const ValueKey('section-updates'),
-                    label: 'Updates',
-                    icon: Icons.system_update_alt_rounded,
-                    active: false,
-                    badge: updateAvailable || firmwareNews || shieldAlert,
-                    onTap: () {
-                      uiTap('settings-nav', {'section': 'updates'});
-                      ref.read(otaScreenOpenProvider.notifier).open();
-                    },
-                  ),
-                  SettingsRailItem(
-                    key: const ValueKey('section-apps'),
-                    label: 'Apps',
-                    glyph: (c) => AppsIcon(color: c),
-                    active: false,
-                    onTap: () {
-                      uiTap('settings-nav', {'section': 'apps'});
-                      ref.read(appLauncherOpenProvider.notifier).open();
-                    },
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(DashSpace.gutter, 6, 24, 6),
-                    child: Divider(color: DashColors.slate, height: 1, thickness: 1),
-                  ),
-                  SettingsRailItem(
-                    key: const ValueKey('section-passcode'),
-                    label: 'Change Passcode',
-                    icon: Icons.lock_outline_rounded,
-                    active: changeOpen,
-                    onTap: () {
-                      uiTap('settings-nav', {'section': 'passcode'});
-                      ref.read(changePasscodeOpenProvider.notifier).open();
-                    },
-                  ),
+                  item(SettingsSection.developer),
                 ],
               ),
             ),
@@ -179,13 +150,15 @@ class _Body extends ConsumerWidget {
                       key: ValueKey(section),
                       padding: const EdgeInsets.fromLTRB(48, 16, 72, 48),
                       child: switch (section) {
-                        SettingsSection.display => const DisplaySection(),
-                        SettingsSection.profile => const ProfileSection(),
-                        SettingsSection.sound => const SoundSection(),
                         SettingsSection.riding => const RidingSection(),
+                        SettingsSection.safety => const SafetySection(),
+                        SettingsSection.lights => const LightsSection(),
+                        SettingsSection.display => const DisplaySection(),
+                        SettingsSection.sound => const SoundSection(),
                         SettingsSection.connectivity => const ConnectivitySection(),
-                        SettingsSection.vehicleInfo => const VehicleInfoSection(),
-                        SettingsSection.about => const AboutSection(),
+                        SettingsSection.general => const GeneralSection(),
+                        SettingsSection.myScooter => const MyScooterSection(),
+                        SettingsSection.help => const HelpSection(),
                         SettingsSection.developer => const DeveloperSection(),
                       },
                     ),
@@ -198,7 +171,7 @@ class _Body extends ConsumerWidget {
           if (prompt)
             Positioned.fill(
               child: ConfirmCard(
-                title: 'Hill Hold Assist',
+                title: 'Hill hold assist',
                 titleColor: DashColors.warning,
                 body: 'Hill hold may not prevent rollback on steep grades. Always use the brakes.',
                 primaryLabel: 'I understand',
@@ -234,6 +207,22 @@ class _Body extends ConsumerWidget {
                 onPrimary: ref.read(recoveryPanelProvider.notifier).confirmRestartStock,
                 secondaryLabel: 'Cancel',
                 onSecondary: ref.read(recoveryPanelProvider.notifier).cancelRestartStock,
+              ),
+            ),
+          if (offPrompt != null)
+            Positioned.fill(
+              child: ConfirmCard(
+                key: const ValueKey('feature-off-prompt'),
+                title: 'Turn off ${offPrompt.label.toLowerCase()}?',
+                titleColor: DashColors.warning,
+                body: offPromptBody(offPrompt),
+                primaryLabel: 'Turn off',
+                width: 520,
+                primaryColor: DashColors.warning,
+                onPrimary: riding.confirmOff,
+                secondaryLabel: 'Keep it on',
+                onSecondary: riding.dismissOffPrompt,
+                onDismiss: riding.dismissOffPrompt,
               ),
             ),
           if (vacationPrompt)

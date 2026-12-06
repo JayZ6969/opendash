@@ -60,7 +60,7 @@ void main() {
       await settle(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      await tester.tap(k('section-about'));
+      await tester.tap(k('section-help'));
       await settle(tester);
       expect(find.descendant(of: k('about-title'), matching: find.text('OpenDash'), matchRoot: true), findsOneWidget);
       expect(find.text('Open-source replacement dashboard for electric scooters'), findsOneWidget);

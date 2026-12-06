@@ -142,7 +142,7 @@ void main() {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      await tester.tap(k('section-riding'));
+      await tester.tap(k('section-lights'));
       await settle(tester);
       expect(k('riding-autoTurnOff'), findsOneWidget, reason: 'the toggle the vehicle honours stays');
       await tester.scrollUntilVisible(k('riding-takeMeHome'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);

@@ -214,6 +214,12 @@ class DashIsland extends Notifier<IslandModel?> {
   /// sent the key, and keeps dragging on any travel as it always has.
   bool get _pullsUnderstood => !_helperDraws || _helperVersion >= sheetSince;
 
+  /// OpenDash Helper draws the island over apps now.
+  bool get helperDraws => _helperDraws;
+
+  /// A replayed island guide would be drawn ([_guide]).
+  bool get guideCanShow => _helperDraws && _helperVersion >= sheetSince;
+
   /// All apps opens the Apps sheet over the app, not the dash: only where
   /// whoever draws the island knows the `sheet` state (an older helper
   /// would draw its island over the sheet).
@@ -1407,7 +1413,7 @@ class DashIsland extends Notifier<IslandModel?> {
 
   Map<String, Object?>? _guide(bool not, {bool row = false}) {
     final step = ref.read(islandGuideProvider);
-    if (not || step == null || !_helperDraws || _helperVersion < sheetSince) return null;
+    if (not || step == null || !guideCanShow) return null;
     return {
       'step': step.name,
       'index': step.index + 1,

@@ -21,19 +21,30 @@ import '../services/analytics_logger.dart';
 import 'auto_brightness.dart';
 import 'control_panel.dart';
 
+/// The rail, top to bottom. [developer] ("Advanced") sits apart at the
+/// bottom, under Diagnostics.
 enum SettingsSection {
-  display('Display'),
-  profile('Profile'),
-  sound('Sound'),
   riding('Riding'),
-  connectivity('Connectivity'),
-  vehicleInfo('Vehicle Info'),
-  about('About'),
-  developer('Developer');
+  safety('Safety & security'),
+  lights('Lights'),
+  display('Display'),
+  sound('Sound'),
+  connectivity('Connections'),
+  general('General'),
+  myScooter('My scooter'),
+  help('Help & updates'),
+  developer('Advanced');
 
   const SettingsSection(this.label);
   final String label;
+
+  /// Where Settings opens: brightness and themes are what riders come for.
+  static const opensOn = display;
 }
+
+/// What the rider reads when Settings will not open, or closes, because the
+/// scooter is moving or its speed cannot be trusted.
+const settingsStoppedMessage = 'Settings opens when the scooter is stopped';
 
 
 /// Shared auto-close wiring for full-screen overlays: riding (or a speed
@@ -76,12 +87,23 @@ final settingsScreenOpenProvider =
 class SettingsScreenOpen extends Notifier<bool> {
   @override
   bool build() {
-    autoCloseOverlay(ref, close);
+    // A ride closing it says why, as a refused open does.
+    onRidingLockout(ref, () {
+      if (state) _sayStopped();
+      close();
+    });
+    autoCloseOverlay(ref, close, onRiding: false);
     return false;
   }
 
+  void _sayStopped() => ref.read(toastProvider.notifier).show(settingsStoppedMessage, type: ToastType.warning);
+
   void open() {
-    if (ridingOrLocked(ref)) return;
+    if (ridingOrLocked(ref)) {
+      // Locked, the lock screen is in front and says enough.
+      if (!ref.read(vehicleProvider).locked) _sayStopped();
+      return;
+    }
     closeAllOverlays(ref, self: settingsScreenOpenProvider, keepSettings: true);
     state = true;
   }
@@ -89,7 +111,7 @@ class SettingsScreenOpen extends Notifier<bool> {
   /// Visits are brief and hours apart, so the next one starts at the top.
   void close() {
     state = false;
-    ref.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    ref.read(settingsSectionProvider.notifier).set(SettingsSection.opensOn);
     ref.read(changePasscodeOpenProvider.notifier).close();
   }
 }
@@ -138,7 +160,7 @@ final settingsSectionProvider =
 
 class SettingsSectionNotifier extends Notifier<SettingsSection> {
   @override
-  SettingsSection build() => SettingsSection.display;
+  SettingsSection build() => SettingsSection.opensOn;
   void set(SettingsSection s) => state = s;
 }
 

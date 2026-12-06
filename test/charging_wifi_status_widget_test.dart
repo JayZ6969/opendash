@@ -95,7 +95,7 @@ void main() {
     container.read(vehicleProvider.notifier).setBatteryHealth(true);
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
-    await tester.tap(k('section-vehicleInfo'));
+    await tester.tap(k('section-myScooter'));
     await settle(tester);
     await tester.ensureVisible(k('soh-row'));
     await settle(tester);
@@ -187,7 +187,9 @@ void main() {
     await pumpApp(tester);
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
-    await tester.tap(k('section-about'));
+    await tester.tap(k('section-help'));
+    await settle(tester);
+    await tester.ensureVisible(k('about-licenses'));
     await settle(tester);
     await tester.tap(k('about-licenses'));
     await settle(tester);

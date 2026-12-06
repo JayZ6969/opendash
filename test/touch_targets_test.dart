@@ -231,10 +231,10 @@ void main() {
         greaterThanOrEqualTo(DashTouch.min),
       );
       expect(
-        tester.getSize(k('section-profile')).height,
+        tester.getSize(k('section-myScooter')).height,
         greaterThanOrEqualTo(52),
       );
-      await tester.tap(k('section-profile'));
+      await tester.tap(k('section-myScooter'));
       await settle(tester);
       expect(
         tester.getSize(find.byType(KeyValueRow).first).height,
@@ -254,7 +254,7 @@ void main() {
         tester.getSize(find.byType(ToggleRow).first).height,
         greaterThanOrEqualTo(DashTouch.control),
       );
-      await tester.tap(k('section-display'));
+      await tester.tap(k('section-general'));
       await settle(tester);
       final chip = find
           .descendant(
@@ -262,7 +262,7 @@ void main() {
             matching: find.byType(AnimatedContainer),
           )
           .first;
-      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(DashTouch.control));
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

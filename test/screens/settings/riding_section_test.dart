@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/screens/settings/sections/custom_ride_card.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -67,17 +68,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> openRiding(WidgetTester tester, {String? software}) async {
+  Future<void> openRiding(WidgetTester tester, {String? software, SettingsSection section = SettingsSection.riding}) async {
     await pumpApp(tester, software: software);
     container.read(settingsScreenOpenProvider.notifier).open();
-    container.read(settingsSectionProvider.notifier).set(SettingsSection.riding);
+    container.read(settingsSectionProvider.notifier).set(section);
     await settle(tester);
   }
 
+  /// Riding's toggles live on three pages now.
+  SettingsSection pageOf(String id) => switch (id) {
+        'tamper' || 'motorCutOff' || 'proximityUnlock' || 'fallDetection' || 'vacationMode' || 'sideStandCutOff' || 'sensitivity' || 'alarmSound' => SettingsSection.safety,
+        'smartHeadlight' || 'smartDrl' || 'takeMeHome' || 'autoHeadlight' || 'autoTurnOff' => SettingsSection.lights,
+        _ => SettingsSection.riding,
+      };
+
+  Future<Finder> on(WidgetTester tester, String id) async {
+    container.read(settingsSectionProvider.notifier).set(pageOf(id));
+    await settle(tester);
+    return k('riding-$id');
+  }
+
   testWidgets('tyre pressure: the estimate and its switch on MoveOS 5 only', (tester) async {
-    await openRiding(tester, software: 'gen1-moveos4-4.6.14');
+    await openRiding(tester, software: 'gen1-moveos4-4.6.14', section: SettingsSection.safety);
     expect(k('riding-tyrePressure'), findsNothing);
-    await openRiding(tester, software: 'gen3-moveos5-7.1.30');
+    await openRiding(tester, software: 'gen3-moveos5-7.1.30', section: SettingsSection.safety);
     expect(k('riding-tyrePressure'), findsOneWidget);
     expect((tester.widget(k('riding-tyrePressure-status')) as Text).data, 'No estimate yet');
     v().put((d) => d.copyWith(tyrePressureLow: () => true));
@@ -112,7 +126,7 @@ void main() {
   testWidgets('a feature the scooter reports as not available drops out; unknown ones stay', (tester) async {
     await openRiding(tester);
     for (final id in ['adaptivePowerBoost', 'tamper', 'motorCutOff', 'smartHeadlight', 'proximityUnlock', 'hillHold']) {
-      expect(k('riding-$id'), findsOneWidget, reason: '$id before HHMIS has said anything');
+      expect(await on(tester, id), findsOneWidget, reason: '$id before HHMIS has said anything');
     }
     // What a Gen 1 scooter on 4.6.14 reports.
     v().put((d) => d.copyWith(featureAvailable: const {
@@ -128,16 +142,16 @@ void main() {
         }));
     await settle(tester);
     for (final id in ['adaptivePowerBoost', 'tamper', 'motorCutOff', 'proximityUnlock']) {
-      expect(k('riding-$id'), findsNothing, reason: id);
+      expect(await on(tester, id), findsNothing, reason: id);
     }
-    expect(k('riding-smartHeadlight'), findsOneWidget, reason: 'the VCU acts on it whatever the flag says');
+    expect(await on(tester, 'smartHeadlight'), findsOneWidget, reason: 'the VCU acts on it whatever the flag says');
     for (final id in ['hillHold', 'fallDetection', 'smartDrl', 'takeMeHome', 'autoHeadlight', 'vacationMode']) {
-      expect(k('riding-$id'), findsOneWidget, reason: id);
+      expect(await on(tester, id), findsOneWidget, reason: id);
     }
-    expect(k('riding-sensitivity'), findsNothing, reason: 'rides with tow/tamper');
-    expect(k('riding-alarmSound'), findsOneWidget);
+    expect(await on(tester, 'sensitivity'), findsNothing, reason: 'rides with tow/tamper');
+    expect(await on(tester, 'alarmSound'), findsOneWidget);
     expect(k('riding-autoLock'), findsNothing, reason: 'hidden for the public beta');
-    expect(k('riding-regenMode'), findsOneWidget);
+    expect(await on(tester, 'regenMode'), findsOneWidget);
 
     v().put((d) => d.copyWith(featureAvailable: {...d.featureAvailable, 'regen': false}));
     await settle(tester);
@@ -145,7 +159,7 @@ void main() {
   });
 
   testWidgets('alarm sound is a two-way picker; sensitivity sits under tow/tamper', (tester) async {
-    await openRiding(tester);
+    await openRiding(tester, section: SettingsSection.safety);
     expect(find.text('Alert 1', skipOffstage: false), findsOneWidget);
     expect(find.text('Alert 2', skipOffstage: false), findsOneWidget);
     expect(find.text('Silent', skipOffstage: false), findsNothing);
@@ -183,7 +197,7 @@ void main() {
   });
 
   testWidgets('with a charger plugged the vacation row is greyed and says why', (tester) async {
-    await openRiding(tester);
+    await openRiding(tester, section: SettingsSection.safety);
     v().put((d) => d.copyWith(vacationAllowed: () => false));
     await settle(tester);
     final row = tester.widget<ToggleRow>(k('riding-vacationMode'));
@@ -246,7 +260,7 @@ void main() {
     await settle(tester);
     expect(k('riding-brakeByWire'), findsOneWidget);
     expect(find.text('Brake by wire strength', skipOffstage: false), findsOneWidget);
-    expect(find.text('Medium regen, up to 10% more range', skipOffstage: false), findsOneWidget);
+    expect(find.text('Medium motor braking, up to 10% more range', skipOffstage: false), findsOneWidget);
     final shown = <String>[];
     container.listen(toastProvider, (_, t) {
       if (t != null) shown.add(t.message);
@@ -257,7 +271,7 @@ void main() {
     await settle(tester);
     expect(v().bbw, [0]);
     expect(shown.last, 'Brake by wire set to Off');
-    expect(find.text('No regen, no extra range', skipOffstage: false), findsOneWidget);
+    expect(find.text('No motor braking, no extra range', skipOffstage: false), findsOneWidget);
     expect(AnalyticsLogger.instance.recent('ui', 'tap').map((e) => (e['data']! as Map)['target']), contains('riding-brakeByWire'));
     v().bbwAnswer = false;
     await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('High')));
@@ -265,7 +279,12 @@ void main() {
     expect(shown.last, "Couldn't set brake by wire. Try again");
     v().put((d) => d.copyWith(vehicleState: VehicleState.ready));
     await settle(tester);
-    expect(k('riding-brakeByWire'), findsNothing, reason: 'stock shows it in PARK only');
+    expect(k('riding-brakeByWire'), findsOneWidget, reason: 'out of PARK it stays, disabled, and says why');
+    expect(find.text('Change this in Park.', skipOffstage: false), findsOneWidget);
+    v().bbw.clear();
+    await tester.tap(find.descendant(of: k('riding-brakeByWire'), matching: find.text('Low')), warnIfMissed: false);
+    await settle(tester);
+    expect(v().bbw, isEmpty, reason: 'stock changes it in PARK only');
   });
 
   testWidgets('no brake by wire row where the software has no command for it', (tester) async {
@@ -288,5 +307,14 @@ void main() {
     expect(container.read(settingsScreenOpenProvider), isTrue);
     expect(container.read(settingsSectionProvider), SettingsSection.riding);
     expect(k('riding-brakeByWire'), findsOneWidget);
+  });
+
+  testWidgets('regen reads from none to the most, as on the DIY card', (tester) async {
+    await openRiding(tester);
+    Offset at(RegenMode m) => tester.getTopLeft(find.descendant(of: k('riding-regenMode'), matching: find.text(m.label)));
+    // In reading order: the chips may wrap.
+    final byPlace = [for (final m in RegenMode.values) m]
+      ..sort((a, b) => at(a).dy != at(b).dy ? at(a).dy.compareTo(at(b).dy) : at(a).dx.compareTo(at(b).dx));
+    expect([for (final m in byPlace) m.label], [for (final i in [0, 1, 2, 3]) CustomRideCard.regenLabels[i]]);
   });
 }

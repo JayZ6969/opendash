@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/unfold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/constants.dart';
 import 'package:opendash/models/vehicle_data.dart';
@@ -92,6 +93,8 @@ void main() {
     ));
     container = ProviderScope.containerOf(tester.element(find.byWidget(child)));
     await tester.pump();
+
+    await unfoldAll(tester);
   }
 
   Future<void> send(WidgetTester tester, Map<String, Object?> batch) async {
@@ -159,7 +162,7 @@ void main() {
       expect(k('wifi-scan'), findsOneWidget);
       expect(k('bt-toggle'), findsOneWidget);
       expect(k('wifi-android-settings'), findsNothing);
-      expect(find.text('BT MAC'), findsOneWidget);
+      expect(find.text('Bluetooth address'), findsOneWidget);
     });
 
     testWidgets('head unit: no mock networks or switches; real link state, IP and names', (tester) async {
@@ -170,21 +173,22 @@ void main() {
       expect(k('bt-toggle'), findsNothing);
       expect(find.text('Not connected'), findsOneWidget);
       expect(find.text('No phone connected'), findsOneWidget);
-      expect(find.text('IP Address'), findsNothing, reason: 'blank rows are hidden');
-      expect(find.text('BT MAC'), findsNothing);
-      expect(find.text('Scooter BT Name'), findsNothing);
+      expect(find.text('IP address'), findsNothing, reason: 'blank rows are hidden');
+      expect(find.text('Bluetooth address'), findsNothing);
+      expect(find.text('Bluetooth name'), findsNothing);
 
       await send(tester, {'_wifi': true, '_ip': '192.168.4.20', '_btDevice': 'Pixel 8', '_bt': true, '_btName': 'bluebird'});
       expect(find.text('Online'), findsOneWidget);
       expect(find.text('192.168.4.20'), findsOneWidget);
       expect(find.descendant(of: k('bt-status'), matching: find.text('Pixel 8')), findsOneWidget);
       expect(find.descendant(of: k('bt-scooter-name'), matching: find.text('bluebird')), findsOneWidget);
-      expect(find.text('BT MAC'), findsNothing, reason: 'not readable by a non-system app');
+      expect(find.text('Bluetooth address'), findsNothing, reason: 'not readable by a non-system app');
     });
 
     testWidgets('head unit: Android Settings opens behind the passcode gate', (tester) async {
       await pump(tester, const ConnectivitySection(), live: true);
       await send(tester, {'_connected': true, 'INT_VEHICLE_STATE': 3});
+      await tester.ensureVisible(k('wifi-android-settings'));
       await tester.tap(find.descendant(of: k('wifi-android-settings'), matching: find.text('Open Android Settings')));
       await tester.pump();
       expect(container.read(passcodeGateProvider).open, isTrue);
@@ -334,7 +338,7 @@ void main() {
       await pump(tester, const VehicleInfoSection(), live: true);
       expect(find.text('Dashboard'), findsOneWidget);
       expect(find.text(appVersion), findsOneWidget);
-      for (final label in ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Body Control Module', 'VIN', 'SIM Card (ICCID)']) {
+      for (final label in ['MoveOS', 'Vehicle Software', 'Vehicle Data Protocol', 'Body Control Module', 'VIN', 'SIM card (ICCID)']) {
         expect(find.text(label), findsNothing, reason: label);
       }
       await send(tester, {'_moveOs': '4.6.14', '_vdp': '2.3.1', '_hwInfo_6': 'MA3LRDE43P0001234'});
@@ -342,7 +346,7 @@ void main() {
       expect(find.text('4.6.14'), findsOneWidget);
       expect(find.text('Vehicle Data Protocol'), findsOneWidget);
       expect(find.text('Vehicle Software'), findsNothing);
-      expect(find.text('SIM Card (ICCID)'), findsNothing, reason: 'the ICCID is not readable on Android 10');
+      expect(find.text('SIM card (ICCID)'), findsNothing, reason: 'the ICCID is not readable on Android 10');
       expect(find.text('•••• 1234'), findsOneWidget);
       expect(find.text('MA3LRDE43P0001234'), findsNothing);
     });

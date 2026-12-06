@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/app_catalog.dart';
 import '../../state/settings_state.dart';
 import '../../state/view_keep.dart';
+import '../../themes/registry.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -25,8 +26,19 @@ final licensePackagesProvider = FutureProvider<List<(String, List<String>)>>((re
     }
   }
   final names = byPackage.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return [...offeredApps(), for (final n in names) (n, byPackage[n]!)];
+  return [...offeredApps(), ...themeCredits(), for (final n in names) (n, byPackage[n]!)];
 });
+
+/// Who made each theme and under which licence: the theme cards no longer
+/// say it, so it is here.
+List<(String, List<String>)> themeCredits() => [
+      for (final t in themeRegistry)
+        if (t.credits case final c?)
+          (
+            '${t.name} theme',
+            ['By ${c.author}.\n\nLicence: ${c.license}${c.note == null ? '' : '\n\n${c.note}'}'],
+          ),
+    ];
 
 /// The apps the Apps screen can install, listed ahead of the packages. They
 /// are not part of OpenDash and no copy of them is shipped with it: each is

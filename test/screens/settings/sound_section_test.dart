@@ -20,27 +20,31 @@ void main() {
 
   testWidgets('the mock shows every control', (tester) async {
     await pump(tester, live: false);
-    expect(find.text('Motor Sound'), findsOneWidget);
+    expect(find.text('Motor sound volume'), findsOneWidget);
     expect(find.text('Motor Volume'), findsNothing);
-    expect(find.text('Chime Volume'), findsOneWidget);
-    expect(find.text('Sound Volume'), findsOneWidget);
-    expect(find.text('System Sound'), findsOneWidget);
+    expect(find.text('Chime volume'), findsOneWidget);
+    expect(find.text('Sound volume'), findsOneWidget);
+    expect(find.text('System sound'), findsOneWidget);
     expect(find.byKey(const ValueKey('param-bolt-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('sound-reset')), findsOneWidget);
     expect(find.byKey(const ValueKey('sound-mood-note')), findsNothing);
+    expect(find.text('MOTOR SOUND'), findsOneWidget);
+    expect(find.text('Bite and Analog / Cyber are kept on this screen only. The scooter has no command for them, so they do not change the sound it plays.'),
+        findsOneWidget);
+    expect(find.text('50%'), findsWidgets, reason: 'volumes carry their unit');
   });
 
   testWidgets('on the scooter only what HHMIS carries is shown', (tester) async {
     await pump(tester, live: true);
     expect(find.byKey(const ValueKey('preset-bolt')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-eclipse')), findsOneWidget);
-    expect(find.text('Media Volume'), findsOneWidget, reason: 'music and calls, as stock\'s Sounds page');
-    expect(find.text('Motor Sound'), findsOneWidget);
+    expect(find.text('Media volume'), findsOneWidget, reason: 'music and calls, as stock\'s Sounds page');
+    expect(find.text('Motor sound volume'), findsOneWidget);
     expect(find.text('Motor Volume'), findsNothing);
-    expect(find.text('Chime Volume'), findsOneWidget);
+    expect(find.text('Chime volume'), findsOneWidget);
     expect(find.byKey(const ValueKey('sound-mood-note')), findsOneWidget);
-    expect(find.text('Sound Volume'), findsNothing);
-    expect(find.text('System Sound'), findsNothing);
+    expect(find.text('Sound volume'), findsNothing);
+    expect(find.text('System sound'), findsNothing);
     expect(find.byKey(const ValueKey('param-bolt-0')), findsNothing);
     expect(find.byKey(const ValueKey('sound-reset')), findsNothing);
     expect(find.byKey(const ValueKey('engine-sound-switch')), findsNothing, reason: 'stock\'s switch reaches nothing; the slider is the switch');
@@ -59,7 +63,7 @@ void main() {
     expect(slider().display, 'Off');
     n.setMotorVolume(50);
     await tester.pump();
-    expect(slider().display, isNull);
+    expect(slider().display, '50%');
     expect(slider().value, 50);
   });
 }

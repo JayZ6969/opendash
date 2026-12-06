@@ -234,7 +234,7 @@ void main() {
       expect(s0.regenMode, RegenMode.standard);
       n.setFeature(RidingFeature.adaptivePowerBoost, false);
       expect(c.read(ridingSettingsProvider).isOn(RidingFeature.adaptivePowerBoost), isFalse);
-      expect(c.read(toastProvider)!.message, 'Adaptive Power Boost disabled');
+      expect(c.read(toastProvider)!.message, 'Adaptive power boost disabled');
       n.setRegenMode(RegenMode.off);
       expect(c.read(ridingSettingsProvider).regenMode, RegenMode.off);
       n.setAlarmSound(AlarmSound.alert2);

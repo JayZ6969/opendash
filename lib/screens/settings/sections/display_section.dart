@@ -2,14 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/active_theme.dart';
-import '../../../state/apps_state.dart';
-import '../../../state/shortcut_key.dart';
-import '../../../state/theme_offer.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../state/format_settings.dart';
-import '../../../state/island_guide.dart';
-import '../../../state/toast_state.dart';
 import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
@@ -42,9 +37,7 @@ class DisplaySection extends ConsumerWidget {
     final styles = ref.watch(dayNightStylesProvider);
     final skin = ref.watch(activeSkinProvider);
     final use24 = ref.watch(use24HourProvider);
-    final dateOrder = ref.watch(dateOrderProvider);
-    final useMiles = ref.watch(useMilesProvider);
-    final useF = ref.watch(useFahrenheitProvider);
+    String time(TimeOfDay t) => formatTime(t, use24Hour: use24);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,11 +46,12 @@ class DisplaySection extends ConsumerWidget {
         ToggleRow(
           key: const ValueKey('display-autoBrightness'),
           label: RidingFeature.autoBrightness.label,
-          // Keep the current behavior with the feature description in one line.
-          caption: autoBrightnessCaption(on: autoBrightnessOn, level: brightness),
+          // What it does; the level now is said once, under the sliders.
+          caption: RidingFeature.autoBrightness.caption,
           value: autoBrightnessOn,
           onChanged: (on) => ref.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.autoBrightness, on),
         ),
+        const SizedBox(height: 8),
         if (!autoBrightnessOn)
           SliderRow(
             label: 'Brightness',
@@ -106,13 +100,13 @@ class DisplaySection extends ConsumerWidget {
               Appearance.light => skin.hasDay ? 'The light style, day and night.' : '${skin.name} has no light style: it looks the same either way.',
               Appearance.dark => 'The dark style, day and night.',
               Appearance.auto => switch (schedule) {
-                  _Schedule.sun => 'Light from sunrise (${_hhmm(bounds.light)}), dark from sunset (${_hhmm(bounds.dark)}).',
-                  _Schedule.custom => 'Light from ${_hhmm(auto.lightAfter)}, dark from ${_hhmm(auto.darkAfter)}.',
+                  _Schedule.sun => 'Light from sunrise (${time(bounds.light)}), dark from sunset (${time(bounds.dark)}).',
+                  _Schedule.custom => 'Light from ${time(auto.lightAfter)}, dark from ${time(auto.darkAfter)}.',
                   _Schedule.sensor => "The scooter's light sensor decides: light in daylight, dark when it gets dark.",
                 },
             },
             key: const ValueKey('appearance-description'),
-            style: DashText.caption(18, color: DashColors.ash),
+            style: DashText.caption(20, color: DashColors.ash),
           ),
         ),
         AnimatedSize(
@@ -166,7 +160,7 @@ class DisplaySection extends ConsumerWidget {
                           child: Text(
                             "This scooter's light sensor hasn't shown usable readings yet. Sunset to sunrise decides instead.",
                             key: const ValueKey('auto-theme-sensor-note'),
-                            style: DashText.caption(18, color: DashColors.warning),
+                            style: DashText.caption(20, color: DashColors.warning),
                           ),
                         ),
                     ],
@@ -206,154 +200,17 @@ class DisplaySection extends ConsumerWidget {
             onPick: ref.read(dayNightStylesProvider.notifier).setNight,
           ),
         ],
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: GestureDetector(
-            key: const ValueKey('theme-guide-replay'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              ref.read(settingsScreenOpenProvider.notifier).close();
-              ref.read(themeGuideProvider.notifier).replay();
-            },
-            child: SizedBox(
-              height: DashTouch.row,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Show where things are on ${skin.name}', style: DashText.value(20, color: DashColors.bone)),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        const SectionHeader('Shortcut key'),
-        const _ShortcutChoice(),
-        const SizedBox(height: 24),
-        const SectionHeader('Island'),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Island guide', style: DashText.value(22)),
-                  const SizedBox(height: 4),
-                  Text('Shows again how to tap, pull, tuck and move the island over an app.',
-                      style: DashText.caption(18, color: DashColors.ash)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 20),
-            PrimaryButton(
-              'Replay',
-              key: const ValueKey('settings-island-guide'),
-              onTap: () {
-                ref.read(islandGuideProvider.notifier).replay();
-                ref.read(toastProvider.notifier).show('The guide shows next time the island is over an app');
-              },
-            ),
-          ],
-        ),
         const SizedBox(height: 24),
         const SectionHeader('Custom accents'),
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text('For the style on screen now.', style: DashText.caption(18, color: DashColors.ash)),
+          child: Text('For the style on screen now.', style: DashText.caption(20, color: DashColors.ash)),
         ),
         const AccentPicker(),
-        // Set once and left alone, so they sit under the theme, which the
-        // rider comes here to change.
-        const SettingsDivider(),
-        const SectionHeader('Formats'),
-        Text('Time format', style: DashText.caption(18)),
-        const SizedBox(height: 8),
-        ChipRow<bool>(
-          key: const ValueKey('time-format'),
-          options: const [false, true],
-          value: use24,
-          label: (v) => v ? '24-hour' : '12-hour',
-          onSelected: ref.read(use24HourProvider.notifier).set,
-        ),
-        const SizedBox(height: 16),
-        Text('Lock screen date', style: DashText.caption(18)),
-        const SizedBox(height: 8),
-        ChipRow<DateOrder>(
-          key: const ValueKey('date-format'),
-          options: DateOrder.values,
-          value: dateOrder,
-          label: (o) => o.label,
-          onSelected: ref.read(dateOrderProvider.notifier).set,
-        ),
-        const SizedBox(height: 16),
-        Text('Distance', style: DashText.caption(18)),
-        const SizedBox(height: 8),
-        ChipRow<bool>(
-          key: const ValueKey('distance-unit'),
-          options: const [false, true],
-          value: useMiles,
-          label: distanceUnit,
-          onSelected: ref.read(useMilesProvider.notifier).set,
-        ),
-        const SizedBox(height: 16),
-        Text('Temperature', style: DashText.caption(18)),
-        const SizedBox(height: 8),
-        ChipRow<bool>(
-          key: const ValueKey('temp-unit'),
-          options: const [false, true],
-          value: useF,
-          label: tempUnit,
-          onSelected: ref.read(useFahrenheitProvider.notifier).set,
-        ),
       ],
     );
   }
 }
-
-/// The app on the dashboard's shortcut key, each choice saying whether it is
-/// on the head unit; one that is not may still be chosen (the key offers to
-/// get it).
-class _ShortcutChoice extends ConsumerWidget {
-  const _ShortcutChoice();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shown = ref.watch(shortcutAppProvider);
-    final status = ref.watch(appManagerProvider);
-    final choices = ref.watch(shortcutChoicesProvider);
-    final skin = ref.watch(activeSkinProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ChipRow<String>(
-          key: const ValueKey('shortcut-key-choice'),
-          options: [for (final a in choices) a.id, shortcutNone],
-          value: shown?.id ?? shortcutNone,
-          label: (id) {
-            if (id == shortcutNone) return 'None';
-            final a = choices.firstWhere((a) => a.id == id);
-            // Two apps can share a plain name (Brave and DuckDuckGo are both
-            // "Browser"): the picker says which.
-            final twin = choices.where((o) => o.name == a.name).length > 1;
-            final name = twin ? '${a.name} (${a.appName})' : a.name;
-            return (status[id]?.present ?? false) ? name : '$name, not installed';
-          },
-          onSelected: ref.read(shortcutChoiceProvider.notifier).choose,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 4),
-          child: Text(
-            'One tap on the dashboard, ${skin.id == 'classic' ? 'beside the trunk' : 'in the bottom row'}. '
-            '${_andList([for (final a in choices) if (a.usableWhileRiding) a.name])} open on the move too, the others when stopped.',
-            key: const ValueKey('shortcut-key-description'),
-            style: DashText.caption(18, color: DashColors.ash),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-String _andList(List<String> names) =>
-    names.length < 2 ? names.join() : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 class _BrightnessNote extends StatelessWidget {
   const _BrightnessNote(this.text);
@@ -363,7 +220,7 @@ class _BrightnessNote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         key: const ValueKey('auto-brightness-note'),
         padding: const EdgeInsets.only(top: 6),
-        child: Text(text, style: DashText.caption(18, color: DashColors.ash)),
+        child: Text(text, style: DashText.caption(20, color: DashColors.ash)),
       );
 }
 
@@ -377,4 +234,3 @@ enum _Schedule {
   final String label;
 }
 
-String _hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

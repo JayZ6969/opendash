@@ -6,15 +6,14 @@ import '../../../models/app_catalog.dart';
 import '../../../models/wifi_name.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
-import '../../../state/access_state.dart';
 import '../../../state/apps_state.dart';
-import '../../../state/riding_lockout.dart';
 import '../../../state/media_state.dart';
 import '../../../state/wifi_name_state.dart';
 import '../../../state/wifi_state.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../../../widgets/status_bar/status_icons.dart';
+import '../settings_look.dart';
 import '../widgets.dart';
 import '../../../theme/tokens.dart';
 
@@ -50,21 +49,15 @@ class ConnectivitySection extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 6),
-        Text("Android's Wi-Fi list. Tapping the status bar's Wi-Fi icon opens it too.", style: DashText.caption(18, color: DashColors.ash)),
+        Text("Android's Wi-Fi list. Tapping the status bar's Wi-Fi icon opens it too.", style: DashText.caption(20, color: DashColors.ash)),
         const SizedBox(height: 12),
-        if (wifiMac.isNotEmpty) KeyValueRow('Wi-Fi MAC', wifiMac),
-        if (ip.isNotEmpty) KeyValueRow('IP Address', ip, key: const ValueKey('wifi-ip')),
-        if (live) ...[
-          const SizedBox(height: 8),
-          const _AndroidSettingsButton(ValueKey('wifi-android-settings'), 'Everything else about Wi-Fi is in Android Settings.'),
+        if (live)
           const _SystemPageButton(
             ValueKey('hotspot-settings'),
             page: 'hotspot',
             label: 'Hotspot',
             caption: "The scooter's own hotspot: switch it on or off and set its password. The arrow at the top of that page comes back here.",
           ),
-          const _AccessButton(),
-        ],
         const SettingsDivider(),
         const SectionHeader('Bluetooth'),
         // On the head unit this row only reports; the controls are on the
@@ -93,15 +86,32 @@ class ConnectivitySection extends ConsumerWidget {
         ],
         const SizedBox(height: 8),
         PrimaryButton(
-          'Manage Devices',
+          'Manage devices ›',
           key: const ValueKey('manage-devices'),
           onTap: ref.read(btScreenOpenProvider.notifier).open,
         ),
-        const SizedBox(height: 12),
-        // The adapter address reads 02:00:00:00:00:00 for a non-system app,
-        // so the head unit never fills it.
-        if (btMac.isNotEmpty) KeyValueRow('BT MAC', btMac),
-        if (adapterName.isNotEmpty) KeyValueRow('Scooter BT Name', adapterName, key: const ValueKey('bt-scooter-name')),
+        const SettingsDivider(),
+        // Addresses and names a rider seldom needs: folded away.
+        FoldRow(
+          key: const ValueKey('connectivity-details'),
+          id: 'connectivity-details',
+          label: 'Details',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (wifiMac.isNotEmpty) KeyValueRow('Wi-Fi address (MAC)', wifiMac),
+              if (ip.isNotEmpty) KeyValueRow('IP address', ip, key: const ValueKey('wifi-ip')),
+              // The adapter address reads 02:00:00:00:00:00 for a non-system
+              // app, so the head unit never fills it.
+              if (btMac.isNotEmpty) KeyValueRow('Bluetooth address', btMac),
+              if (adapterName.isNotEmpty) KeyValueRow('Bluetooth name', adapterName, key: const ValueKey('bt-scooter-name')),
+              if (live) ...[
+                const SizedBox(height: 8),
+                const _AndroidSettingsButton(ValueKey('wifi-android-settings'), 'Everything else about Wi-Fi and Bluetooth is in Android Settings.'),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -150,7 +160,7 @@ class _MockWifi extends ConsumerWidget {
                                 child: CircularProgressIndicator(strokeWidth: 2, color: DashColors.ash),
                               ),
                               const SizedBox(width: 12),
-                              Text('Scanning…', key: const ValueKey('wifi-scanning'), style: DashText.caption(18, color: DashColors.bone)),
+                              Text('Scanning…', key: const ValueKey('wifi-scanning'), style: DashText.caption(20, color: DashColors.bone)),
                             ],
                           )
                         : PrimaryButton('Scan for networks', key: const ValueKey('wifi-scan'), onTap: w.scan),
@@ -205,7 +215,7 @@ class _LiveWifiState extends ConsumerState<_LiveWifi> {
           text: !on ? 'Not connected' : (name.known ? name.ssid : 'Online'),
           icon: on && name.known && name.level != null ? WifiIcon(key: const ValueKey('wifi-signal'), on: true, level: name.level) : null,
         ),
-        if (hint != null) Text(hint, key: const ValueKey('wifi-name-hint'), style: DashText.caption(18, color: DashColors.ash)),
+        if (hint != null) Text(hint, key: const ValueKey('wifi-name-hint'), style: DashText.caption(20, color: DashColors.ash)),
       ],
     );
   }
@@ -252,7 +262,7 @@ class _AndroidSettingsButton extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 6),
-          Text(caption, style: DashText.caption(18, color: DashColors.ash)),
+          Text(caption, style: DashText.caption(20, color: DashColors.ash)),
           const SizedBox(height: 12),
         ],
       );
@@ -276,45 +286,10 @@ class _SystemPageButton extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 6),
-          Text(caption, style: DashText.caption(18, color: DashColors.ash)),
+          Text(caption, style: DashText.caption(20, color: DashColors.ash)),
           const SizedBox(height: 12),
         ],
       );
-}
-
-/// What OpenDash has been allowed by Android, and the prompt to allow the
-/// rest: the same one the Apps screen shows before an app opens.
-class _AccessButton extends ConsumerWidget {
-  const _AccessButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final view = ref.watch(accessProvider);
-    final off = view.missing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PrimaryButton(
-          'OpenDash access',
-          key: const ValueKey('access-review'),
-          onTap: () {
-            uiTap('access-review');
-            if (ref.read(ridingLockoutProvider)) return;
-            ref.read(accessProvider.notifier).review();
-          },
-        ),
-        const SizedBox(height: 6),
-        Text(
-          off.isEmpty
-              ? 'Everything OpenDash needs from Android is allowed: showing over other apps, installing apps, music from CarPlay and Android Auto, knowing which app is in front, and being the home app.'
-              : 'Off: ${off.map((a) => a.label).join(', ')}. Tap to allow.',
-          key: const ValueKey('access-status'),
-          style: DashText.caption(18, color: off.isEmpty ? DashColors.ash : DashColors.warning),
-        ),
-        const SizedBox(height: 12),
-      ],
-    );
-  }
 }
 
 class _NetworkRow extends StatelessWidget {
@@ -362,8 +337,8 @@ class _Badge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(
           border: Border.all(color: color, width: 1.5),
-          borderRadius: BorderRadius.circular(DashRadius.chip),
+          borderRadius: BorderRadius.circular(SettingsLook.of(context).radius ?? DashRadius.chip),
         ),
-        child: Text(text, style: DashText.caption(18, color: color)),
+        child: Text(text, style: DashText.caption(20, color: color)),
       );
 }

@@ -187,7 +187,7 @@ void main() {
     await pumpApp(tester);
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
-    await tester.tap(k('section-about'));
+    await tester.tap(k('section-help'));
     await settle(tester);
     expect(find.text('MoveOS+ Unlocked'), findsNothing);
     expect(find.text('Open-source replacement dashboard for electric scooters'), findsOneWidget);

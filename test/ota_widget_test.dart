@@ -52,8 +52,11 @@ void main() {
   Future<void> openUpdates(WidgetTester tester) async {
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
-    await tester.ensureVisible(k('section-updates'));
-    await tester.tap(k('section-updates'));
+    await tester.tap(k('section-help'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(k('help-updates'));
+    await tester.pump();
+    await tester.tap(k('help-updates'));
     await settle(tester);
   }
 
@@ -71,7 +74,7 @@ void main() {
     expect(container.read(settingsScreenOpenProvider), isTrue, reason: 'settings stays underneath');
     expect(find.text('OpenDash is up to date'), findsOneWidget);
     expect(find.text('Not checked yet'), findsOneWidget);
-    expect(find.textContaining('build 100'), findsOneWidget);
+    expect(find.descendant(of: find.byType(OtaScreen), matching: find.textContaining('build 100')), findsOneWidget);
     expect(find.text('Scooter firmware'), findsOneWidget);
     for (final gone in ['MoveOS', 'Last updated', 'Restart Now', 'Simulated']) {
       expect(find.textContaining(gone), findsNothing, reason: gone);
@@ -112,8 +115,11 @@ void main() {
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
     expect(k('updates-badge'), findsOneWidget);
-    await tester.ensureVisible(k('section-updates'));
-    await tester.tap(k('section-updates'));
+    await tester.tap(k('section-help'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(k('help-updates'));
+    await tester.pump();
+    await tester.tap(k('help-updates'));
     await settle(tester);
     container.read(otaScreenOpenProvider.notifier).close();
     container.read(settingsScreenOpenProvider.notifier).open();

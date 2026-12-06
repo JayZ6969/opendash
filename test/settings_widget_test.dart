@@ -68,7 +68,11 @@ void main() {
     expect(container.read(soundSettingsProvider).preset, SoundPreset.vintage);
     await settle(tester);
     expect(find.text('Age'), findsOneWidget);
-    await tester.tap(k('section-vehicleInfo'));
+    await tester.tap(k('section-myScooter'));
+    await settle(tester);
+    expect(find.text('MoveOS'), findsNothing, reason: 'the versions are folded away');
+    await tester.ensureVisible(k('software-versions'));
+    await tester.tap(find.text('Software versions'));
     await settle(tester);
     expect(find.text('MoveOS'), findsOneWidget);
     expect(find.text('•••• 2408'), findsOneWidget);
@@ -82,20 +86,20 @@ void main() {
     expect(find.byType(RidingSection), findsOneWidget);
     await tester.tap(find.descendant(of: k('riding-hillHold'), matching: find.text('Hill hold assist')), warnIfMissed: false);
     await settle(tester);
-    expect(find.text('Hill Hold Assist'), findsNothing, reason: 'only the switch is the target, not the row');
+    expect(find.text('I understand'), findsNothing, reason: 'only the switch is the target, not the row');
     await tester.tap(find.descendant(of: k('riding-hillHold'), matching: find.byType(DashSwitch)), warnIfMissed: false);
     await settle(tester);
-    expect(find.text('Hill Hold Assist'), findsOneWidget);
+    expect(find.text('I understand'), findsOneWidget);
     await tester.tap(find.text('I understand'));
     await settle(tester);
     expect(container.read(ridingSettingsProvider).isOn(RidingFeature.hillHold), isTrue);
-    expect(find.text('Hill Hold Assist'), findsNothing);
+    expect(find.text('I understand'), findsNothing);
   });
 
   testWidgets('riding section: Backup controls, explained, the high beam off until switched on', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await tester.tap(k('section-riding'));
+    await tester.tap(k('section-lights'));
     await settle(tester);
     await tester.scrollUntilVisible(k('riding-backup-highBeam'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
     await settle(tester);
@@ -110,7 +114,7 @@ void main() {
   testWidgets('riding section: the side stand bypass asks for the passcode first', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await tester.tap(k('section-riding'));
+    await tester.tap(k('section-safety'));
     await settle(tester);
     await tester.ensureVisible(k('riding-sideStandCutOff'));
     await settle(tester);
@@ -133,11 +137,14 @@ void main() {
     expect(container.read(btScreenOpenProvider), isTrue);
   });
 
-  testWidgets('change passcode from the sidebar', (tester) async {
+  testWidgets('change passcode from Safety & security', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await tester.ensureVisible(k('section-passcode'));
-      await tester.tap(k('section-passcode'));
+    await tester.tap(k('section-safety'));
+    await settle(tester);
+    await tester.ensureVisible(k('safety-change-passcode'));
+    await settle(tester);
+    await tester.tap(k('safety-change-passcode'));
     await settle(tester);
     expect(k('passcode-step-verify'), findsOneWidget);
     await tester.tap(k('toolbar-back'));
