@@ -128,6 +128,7 @@ abstract final class RiderPrefs {
     PrefsKeys.usagePingWeek,
     PrefsKeys.usagePingCounted,
     PrefsKeys.usagePingPreparingSeen,
+    PrefsKeys.usagePingWeekCode,
     PrefsKeys.busLog,
     PrefsKeys.busLogMinutesLeft,
     PrefsKeys.storageWarned,

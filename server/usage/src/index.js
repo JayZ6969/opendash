@@ -10,10 +10,19 @@
 // - a ping must be for this week, so they cannot be made in advance;
 // - one address may send only a few a minute (Cloudflare's rate limiter,
 //   which keys on the address in memory and keeps nothing);
+// - a correction (below) is proved like any ping, and its proof taken once;
 // - the stats count apart versions that were never released, and flag a
 //   week far above the ones before it.
 
 const BITS = 22;
+
+// A random code the app makes for each ISO week, never for two, from
+// nothing about the scooter or the rider (OpenDash 0.6 on). The week's first
+// ping with it is a row; a later ping with the same code and `new` false is
+// a correction: it brings that row up to date (an OpenDash or firmware
+// update in the week) instead of being counted again. Old apps send none.
+const CODE = /^[0-9a-f]{32}$/;
+export const MAX_CORRECTIONS = 3;
 const REPO = 'abhijithvijayan/opendash';
 const WEEK = /^\d{4}-W\d{2}$/;
 const TEXT = /^[\w .()+-]{0,40}$/;
@@ -60,6 +69,12 @@ function weeksNow(now) {
   return new Set([now - 3 * DAY, now - DAY, now, now + DAY].map(isoWeek));
 }
 
+// A correction is sent as soon as the change is seen: only this week, a day
+// either side for the scooter's local date.
+function weeksCurrent(now) {
+  return new Set([now - DAY, now, now + DAY].map(isoWeek));
+}
+
 export function leadingZeroBits(bytes) {
   let bits = 0;
   for (const b of bytes) {
@@ -98,6 +113,7 @@ export async function check(raw, now) {
     // Optional: apps before it was added don't send it.
     android: b.android === undefined ? '' : text(b.android),
     theme: b.theme === undefined ? '' : text(b.theme, THEME),
+    wcode: b.wcode === undefined ? '' : typeof b.wcode === 'string' && CODE.test(b.wcode) ? b.wcode : null,
     // The firmware build name runs long; the end is the most specific part.
     ...Object.fromEntries(HARDWARE.map((k) => [k, b[k] === undefined ? '' : text(b[k], k === 'fw' ? LONG : TEXT)])),
     ...Object.fromEntries(Object.entries(STORAGE).map(([k, pattern]) => [k, b[k] === undefined ? '' : text(b[k], pattern)])),
@@ -107,7 +123,31 @@ export async function check(raw, now) {
   if (b.v !== 2 || Object.values(row).some((x) => x === null) || !row.app || !row.stock) return null;
   const p = await proof(outer.ping, outer.n);
   if (p.bits < BITS) return null;
-  return { ...row, proof: p.hex };
+  return { ...row, proof: p.hex, current: weeksCurrent(now).has(row.week) };
+}
+
+// What a correction may change: everything the app reports, never the week,
+// `new`, the code, the country or when the row came in.
+const CHANGEABLE = ['app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'theme', ...HARDWARE, ...Object.keys(STORAGE)];
+
+// 409: nothing to do (a first ping sent again, or nothing changed);
+// 400: not this week; 403: this install has had its corrections this week.
+async function correct(env, row, known) {
+  if (row.new || CHANGEABLE.every((c) => known[c] === row[c])) return 409;
+  if (!row.current) return 400;
+  if (known.corrections >= MAX_CORRECTIONS) return 403;
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO correction_proofs (proof, week) VALUES (?, ?)').bind(row.proof, row.week),
+      env.DB.prepare(
+        `UPDATE pings SET ${CHANGEABLE.map((c) => `${c} = ?`).join(', ')}, corrections = corrections + 1 WHERE week = ? AND wcode = ? AND corrections < ?`,
+      ).bind(...CHANGEABLE.map((c) => row[c]), row.week, row.wcode, MAX_CORRECTIONS),
+    ]);
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) return 409;
+    throw e;
+  }
+  return 204;
 }
 
 async function ping(request, env) {
@@ -120,8 +160,14 @@ async function ping(request, env) {
   // Which deployment took it (the VIA var): the address in released apps
   // changed once, after forks had copied the old one.
   const via = text(env.VIA ?? '') ?? '';
+  if (row.wcode) {
+    const known = await env.DB.prepare(`SELECT corrections, ${CHANGEABLE.join(', ')} FROM pings WHERE week = ? AND wcode = ?`)
+      .bind(row.week, row.wcode)
+      .first();
+    if (known) return new Response(null, { status: await correct(env, row, known) });
+  }
   try {
-    const columns = ['week', 'new', 'app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'theme', ...HARDWARE, ...Object.keys(STORAGE)];
+    const columns = ['week', 'new', 'wcode', ...CHANGEABLE];
     await env.DB.prepare(
       `INSERT INTO pings (${columns.join(', ')}, country, proof, via) VALUES (${columns.map(() => '?').join(', ')}, ?, ?, ?)`,
     )
@@ -160,7 +206,7 @@ async function stats(request, env) {
   const released = await releasedVersions();
   const inReleased = released?.length ? `app IN (${released.map(() => '?').join(',')})` : '0';
   const weeks = await all(
-    `SELECT week, COUNT(*) AS users, SUM(new) AS new, SUM(${inReleased}) AS released FROM pings GROUP BY week ORDER BY week DESC LIMIT 27`,
+    `SELECT week, COUNT(*) AS users, SUM(new) AS new, SUM(${inReleased}) AS released, SUM(corrections > 0) AS corrected FROM pings GROUP BY week ORDER BY week DESC LIMIT 27`,
     ...(released ?? []),
   );
   // A week far above the four before it is worth a look before it is believed.

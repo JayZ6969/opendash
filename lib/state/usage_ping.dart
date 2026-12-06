@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,13 @@ final usagePingProvider = NotifierProvider<UsagePing, bool>(UsagePing.new);
 /// which scooter model and software ([usagePayload]). It carries no
 /// identifier: weekly users are the rows of a week, installs the rows
 /// marked `new`. On until the rider turns it off.
+///
+/// Each week's first ping carries a random code made for that week only
+/// ([makeCode]): when OpenDash or the scooter's software changes later in
+/// the week ([correctionKeys]), a correction with the same code and `new`
+/// false brings the week's row up to date instead of waiting a week, at
+/// most [maxCorrections] times. The code says nothing beyond "the same
+/// install, this week", and is replaced when the week ends.
 class UsagePing extends Notifier<bool> {
   /// The first try waits for the scooter to have said what it is. It was
   /// ten minutes, and starts again with every start of OpenDash: a rider
@@ -51,6 +59,19 @@ class UsagePing extends Notifier<bool> {
   /// How long the companion is given between saying it is about to stage
   /// a ping and staging it, before the scooter sends its own.
   static const preparingFor = Duration(minutes: 10);
+
+  /// The server takes as many (`server/usage`, `MAX_CORRECTIONS`).
+  static const maxCorrections = 3;
+
+  /// A fresh week code: 16 random bytes from the platform's secure source,
+  /// as hex. Never from anything about the scooter or the rider.
+  @visibleForTesting
+  static String Function() makeCode = secureCode;
+
+  static String secureCode() {
+    final r = Random.secure();
+    return [for (var i = 0; i < 16; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
 
   /// Only from a real scooter, and only once the server exists.
   @visibleForTesting
@@ -81,15 +102,20 @@ class UsagePing extends Notifier<bool> {
     if (on) {
       _schedule(firstAfter);
     } else {
+      PrefsService.remove(PrefsKeys.usagePingWeekCode);
       unawaited(_platform.companionUsagePendingClear());
     }
   }
 
   /// The consent and anonymous scooter facts the companion needs to submit
   /// the first ping from the phone's network after an install.
+  /// With this week's code once the clock is trusted, and the week it is
+  /// for (`wcode_week`): a companion sends it only for that week.
   Map<String, Object?> companionConfig() {
     final device = ref.read(platformServiceProvider).deviceInfo();
+    final week = TrustedClock.trusted ? isoWeek(TrustedClock.now()) : null;
     return {
+      'wcode_week': ?week,
       'enabled': state,
       'counted': ref.read(usageCountedProvider),
       'url': usagePingUrl,
@@ -102,8 +128,33 @@ class UsagePing extends Notifier<bool> {
         theme: ref.read(storedThemeIdProvider),
         device: device,
         storage: ref.read(storageWearProvider),
+        wcode: week == null ? '' : _codeFor(week),
       ),
     };
+  }
+
+  /// This week's code and what the server has for it: `sent`, the
+  /// [correctionKeys] of the ping it counted with this code (absent until
+  /// then, and for a week counted without it), and `fixes`, the corrections
+  /// it has taken.
+  Map<String, Object?>? _weekCode() {
+    try {
+      final v = jsonDecode(PrefsService.getString(PrefsKeys.usagePingWeekCode, ''));
+      if (v is Map<String, Object?> && v['week'] is String && v['code'] is String) return v;
+    } on FormatException {
+      // Nothing stored, or damaged: a new code.
+    }
+    return null;
+  }
+
+  void _saveWeekCode(Map<String, Object?> v) => PrefsService.setString(PrefsKeys.usagePingWeekCode, jsonEncode(v));
+
+  String _codeFor(String week) {
+    final v = _weekCode();
+    if (v != null && v['week'] == week) return v['code'] as String;
+    final code = makeCode();
+    _saveWeekCode({'week': week, 'code': code, 'fixes': 0});
+    return code;
   }
 
   void _schedule(Duration after) {
@@ -141,11 +192,16 @@ class UsagePing extends Notifier<bool> {
       return;
     }
     final week = isoWeek(TrustedClock.now());
+    if (_weekCode() case final v? when v['week'] != week) PrefsService.remove(PrefsKeys.usagePingWeekCode);
+    _sending = true;
     if (PrefsService.getString(PrefsKeys.usagePingWeek, '') == week) {
-      _schedule(lookAgainAfter);
+      try {
+        await _correctIfDue(week);
+      } finally {
+        _sending = false;
+      }
       return;
     }
-    _sending = true;
     try {
       // Turned off while the handoff was on its way: nothing of ours goes.
       if (await _takeHandoff() || !state) return;
@@ -196,6 +252,7 @@ class UsagePing extends Notifier<bool> {
       'week': staged.week,
     });
     if (ok) {
+      _countedStaged(staged);
       PrefsService.setString(PrefsKeys.usagePingWeek, staged.week);
       ref.read(usageCountedProvider.notifier).mark();
       await _platform.companionUsagePendingClear();
@@ -236,25 +293,93 @@ class UsagePing extends Notifier<bool> {
     return age >= 0 && age < preparingFor.inMilliseconds;
   }
 
-  Future<void> _sendOwn(String week) async {
-    final counted = ref.read(usageCountedProvider);
+  /// A staged ping that carried our code for its week lets that week be
+  /// corrected; our code staged for another week is dropped, never used
+  /// for two.
+  void _countedStaged(({String body, String week, bool accepted}) staged) {
+    final v = _weekCode();
+    if (v == null) return;
+    Object? inner;
+    try {
+      inner = jsonDecode((jsonDecode(staged.body) as Map)['ping'] as String);
+    } on FormatException {
+      inner = null;
+    }
+    if (inner is! Map || inner['wcode'] != v['code']) return;
+    if (v['week'] != staged.week) {
+      PrefsService.remove(PrefsKeys.usagePingWeekCode);
+      return;
+    }
+    _saveWeekCode({...v, 'sent': _facts(inner), 'fixes': 0});
+  }
+
+  Future<Map<String, Object?>?> _payload(String week, {required bool isNew, required String wcode}) async {
     final device = _platform.deviceInfo();
     // Sent before the first scheduled read: read it now.
     final storage = ref.read(storageWearProvider) ?? await StorageWearNotifier.read().catchError((_) => const StorageWear());
-    if (!ref.mounted) return;
-    final body = jsonEncode(
-      usagePayload(
-        week: week,
-        isNew: !counted,
-        v: ref.read(vehicleProvider),
-        software: ref.read(scooterCapabilitiesProvider).software,
-        android: device['release'] ?? '',
-        theme: ref.read(storedThemeIdProvider),
-        device: device,
-        storage: storage,
-      ),
+    if (!ref.mounted) return null;
+    return usagePayload(
+      week: week,
+      isNew: isNew,
+      v: ref.read(vehicleProvider),
+      software: ref.read(scooterCapabilitiesProvider).software,
+      android: device['release'] ?? '',
+      theme: ref.read(storedThemeIdProvider),
+      device: device,
+      storage: storage,
+      wcode: wcode,
     );
-    final status = await _platform.usagePing(usagePingUrl, body);
+  }
+
+  /// After this week's ping: a correction when a [correctionKeys] field has
+  /// changed since, and none of them has gone blank (a model not yet
+  /// reported again after a restart is waited for, never sent as '').
+  Future<void> _correctIfDue(String week) async {
+    final v = _weekCode();
+    final sent = v?['sent'];
+    final fixes = v?['fixes'] is int ? v!['fixes'] as int : maxCorrections;
+    if (v == null || v['week'] != week || sent is! Map || fixes >= maxCorrections) {
+      _schedule(lookAgainAfter);
+      return;
+    }
+    final payload = await _payload(week, isNew: false, wcode: v['code'] as String);
+    if (payload == null) return;
+    final changed = [
+      for (final k in correctionKeys)
+        if (payload[k] != sent[k]) k,
+    ];
+    if (changed.isEmpty || changed.any((k) => payload[k] == '' || payload[k] == 0)) {
+      _schedule(lookAgainAfter);
+      return;
+    }
+    final status = await _platform.usagePing(usagePingUrl, jsonEncode(payload));
+    if (!ref.mounted) return;
+    final ok = (status >= 200 && status < 300) || status == 409;
+    logEvent('usage', 'ping', {
+      'ok': ok,
+      'status': status,
+      'week': week,
+      'new': false,
+      'correction': true,
+      'changed': changed,
+    });
+    // 403: the server has taken its corrections for the week; any other
+    // refusal will not change either.
+    final refused = status >= 400 && status < 500 && status != 408 && status != 429;
+    if (!ok && !refused) {
+      _schedule(retryAfter);
+      return;
+    }
+    _saveWeekCode({...v, 'sent': ok ? _facts(payload) : sent, 'fixes': ok ? fixes + 1 : maxCorrections});
+    _schedule(lookAgainAfter);
+  }
+
+  Future<void> _sendOwn(String week) async {
+    final counted = ref.read(usageCountedProvider);
+    final wcode = _codeFor(week);
+    final payload = await _payload(week, isNew: !counted, wcode: wcode);
+    if (payload == null) return;
+    final status = await _platform.usagePing(usagePingUrl, jsonEncode(payload));
     if (!ref.mounted) return;
     // 409: the server already has this proof, from a send whose answer was lost.
     final ok = (status >= 200 && status < 300) || status == 409;
@@ -269,10 +394,20 @@ class UsagePing extends Notifier<bool> {
       return;
     }
     PrefsService.setString(PrefsKeys.usagePingWeek, week);
+    _saveWeekCode({'week': week, 'code': wcode, 'sent': _facts(payload), 'fixes': 0});
     ref.read(usageCountedProvider.notifier).mark();
     _schedule(lookAgainAfter);
   }
 }
+
+/// What a correction is sent for: an OpenDash update, a firmware update
+/// (stock service, MoveOS, Android, firmware build, security patch), or
+/// the model and generation once known. Not the theme or the eMMC: they
+/// change more often than releases and would use up the corrections; a
+/// correction carries their current values all the same.
+const correctionKeys = ['app', 'build', 'gen', 'model', 'moveos', 'stock', 'android', 'fw', 'patch'];
+
+Map<String, Object?> _facts(Map payload) => {for (final k in correctionKeys) k: payload[k]};
 
 /// Whether this install has been counted once. A provider because
 /// `accepts.json` repeats it to the companion, which must hear when it
@@ -321,7 +456,7 @@ final _weekShape = RegExp(r'^\d{4}-W\d{2}$');
 }
 
 /// Everything the ping says. Nothing that tells one rider or scooter from
-/// another: no VIN, serial, name, address, place or ID of any kind.
+/// another: no VIN, serial, name, address, place or lasting ID of any kind.
 Map<String, Object?> usagePayload({
   required String week,
   required bool isNew,
@@ -331,12 +466,15 @@ Map<String, Object?> usagePayload({
   String theme = 'classic',
   Map<String, String> device = const {},
   StorageWear? storage,
+  String wcode = '',
 }) {
   final known = v.hhmisBacked;
   return {
     'v': 2,
     'week': week,
     'new': isNew,
+    // This install's random code for this week only (UsagePing.makeCode).
+    if (wcode.isNotEmpty) 'wcode': wcode,
     'app': appVersion,
     'build': BuildInfo.number ?? 0,
     'gen': generationFor(software, android: android, screen: hardwareFacts(device)['screen'] ?? '', vehicleType: known ? v.vehicleType : null),

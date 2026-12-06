@@ -274,11 +274,13 @@ abstract final class PrefsKeys {
   /// `usagePing` on until turned off, `usagePingWeek` the ISO week last
   /// counted, `usagePingCounted` this install has been counted once,
   /// `usagePingPreparingSeen` when (ms) a companion marker dated ahead of
-  /// our clock was first seen.
+  /// our clock was first seen, `usagePingWeekCode` this week's random code
+  /// and what the server has for it (JSON, replaced when the week ends).
   static const usagePing = 'usagePing';
   static const usagePingWeek = 'usagePingWeek';
   static const usagePingCounted = 'usagePingCounted';
   static const usagePingPreparingSeen = 'usagePingPreparingSeen';
+  static const usagePingWeekCode = 'usagePingWeekCode';
 
   /// Auto theme's last decision and when, `light|<ms>` or `dark|<ms>`: it switches the theme
   /// only when that decision changes, so a theme the rider picks holds

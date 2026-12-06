@@ -4,8 +4,33 @@ The Cloudflare Worker behind OpenDash's anonymous usage counts. It stores
 each weekly ping as one row in a D1 database: the ISO week, whether it is
 the first ping after an install, the OpenDash version and build, the
 scooter's generation, model, MoveOS and stock service versions, the head
-unit's Android version, and the country Cloudflare saw the request from. No identifier and no IP address
+unit's Android version, and the country Cloudflare saw the request from. No lasting identifier and no IP address
 is stored.
+
+## Corrections within a week
+
+From OpenDash 0.6 on, each ping carries `wcode`, a random code the app makes
+afresh for each ISO week (32 hex characters, never reused for another
+week, from nothing about the scooter or the rider). The week's first ping
+with a code is a row. A later ping with the same code and `new` false is a
+correction: the row's app, build, scooter and head unit fields are updated
+in place (never `week`, `new`, `country`, `via` or `at`), and its
+`corrections` counter goes up, so a release's adoption shows within the
+week it ships without a second row. A correction:
+
+- must name the current week (a day either side), where a first ping may
+  be up to three days late (400 otherwise);
+- carries its own proof of work, each taken once (`correction_proofs`), so
+  a replay cannot put an older version back (409);
+- is refused once the row has had 3 (403), and does nothing when nothing
+  changed or `new` is true, as when a first ping is sent again after a lost
+  answer (409, not a second row).
+
+Pings without a code (apps before 0.6) are rows as before. Weekly users
+are still rows per week and installs rows with `new`; `/v1/stats` adds
+`corrected`, the rows of a week that took a correction. The one thing the
+server learns that it did not before: that one install changed version
+within a week.
 
 ## Fakes
 
@@ -39,7 +64,8 @@ npx wrangler d1 execute opendash-usage --remote --file schema.sql
 # An existing database made before the Android column:
 #   npx wrangler d1 execute opendash-usage --remote --file migrations-0002-android.sql
 # Each later migrations-000N-*.sql once, in order, before deploying the
-# Worker that writes its column (0005: the theme in use; 0006: the eMMC).
+# Worker that writes its column (0005: the theme in use; 0006: the eMMC;
+# 0007: the week code, corrections and correction_proofs).
 npx wrangler secret put STATS_TOKEN --name "$USAGE_WORKER"   # any long random string; keep it, it cannot be read back
 npx wrangler deploy --name "$USAGE_WORKER" --var VIA:v2
 ```

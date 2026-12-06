@@ -15,6 +15,7 @@ import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/services/storage_wear.dart';
+import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/storage_wear_state.dart';
 import 'package:opendash/state/usage_ping.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,8 +50,10 @@ void main() {
             name: 'gen1-moveos4-hhmis-4.6.14',
           ),
           android: '10',
+          wcode: 'c' * 32,
         );
         expect(p.keys.toSet(), {
+          'wcode',
           'v',
           'week',
           'new',
@@ -255,6 +258,7 @@ void main() {
           'build_id': 'y' * 200,
         },
         storage: const StorageWear(chip: 'ABCDEFGHIJKL', made: '12/2030', lifeA: 11, lifeB: 11, preEol: 3),
+        wcode: 'f' * 32,
       );
       final request = jsonEncode({'ping': jsonEncode(worst), 'n': 99999999});
       expect(utf8.encode(request).length, lessThanOrEqualTo(usagePingMaxBytes), reason: request);
@@ -549,6 +553,171 @@ void main() {
       container.invalidate(vehicleProvider);
       await ping().sendIfDue();
       expect(platform.usagePings, isEmpty);
+    });
+
+    group('week code', () {
+      List<Map> pingEvents() => [for (final e in AnalyticsLogger.instance.recent('usage', 'ping')) e['data'] as Map];
+      setUp(() {
+        BuildInfo.number = 100;
+        var n = 0;
+        UsagePing.makeCode = () => (++n).toRadixString(16).padLeft(32, '0');
+      });
+      tearDown(() {
+        BuildInfo.number = null;
+        UsagePing.makeCode = UsagePing.secureCode;
+      });
+
+      test('the real code is 32 hex characters, a new one each time', () {
+        final a = UsagePing.secureCode(), b = UsagePing.secureCode();
+        expect(a, matches(RegExp(r'^[0-9a-f]{32}$')));
+        expect(a, isNot(b));
+      });
+
+      test('each week\'s first ping carries that week\'s code; the next week has a new one', () async {
+        await ping().sendIfDue();
+        await ping().sendIfDue();
+        TrustedClock.wall = () => DateTime(2026, 12, 2, 9);
+        await ping().sendIfDue();
+        expect(sent().map((p) => (p['week'], p['wcode'])), [
+          ('2026-W48', '1'.padLeft(32, '0')),
+          ('2026-W49', '2'.padLeft(32, '0')),
+        ]);
+      });
+
+      test('an update within the week sends a correction with the same code, never marked new', () async {
+        await ping().sendIfDue();
+        BuildInfo.number = 101;
+        container.invalidate(usagePingProvider);
+        await ping().sendIfDue();
+        expect(sent().map((p) => (p['wcode'], p['new'], p['build'])), [
+          ('1'.padLeft(32, '0'), true, 100),
+          ('1'.padLeft(32, '0'), false, 101),
+        ]);
+        await ping().sendIfDue();
+        expect(sent(), hasLength(2), reason: 'nothing more has changed');
+        final e = pingEvents().last;
+        expect(e, containsPair('correction', true));
+        expect(e['changed'], ['build']);
+        expect(e.values.join(' '), isNot(contains('1'.padLeft(32, '0'))), reason: 'the code is never logged');
+      });
+
+      test('a firmware update within the week is a correction too', () async {
+        await ping().sendIfDue();
+        stock = '5.0.5';
+        container.invalidate(vehicleProvider);
+        await ping().sendIfDue();
+        expect(sent().map((p) => (p['new'], p['stock'])), [(true, '5.0.4'), (false, '5.0.5')]);
+      });
+
+      test('a theme change alone is no correction', () async {
+        await ping().sendIfDue();
+        container.read(storedThemeIdProvider.notifier).set('apex');
+        await ping().sendIfDue();
+        expect(sent(), hasLength(1));
+      });
+
+      test('a correction never blanks what the first ping said', () async {
+        await ping().sendIfDue();
+        typeKnown = false;
+        container.invalidate(vehicleProvider);
+        BuildInfo.number = 101;
+        await ping().sendIfDue();
+        expect(sent().map((p) => p['build']), [100], reason: 'the model is not known yet: waits');
+        typeKnown = true;
+        container.invalidate(vehicleProvider);
+        await ping().sendIfDue();
+        expect(sent().map((p) => (p['build'], p['model'])), [(100, 'S1 Pro'), (101, 'S1 Pro')]);
+      });
+
+      test('at most three corrections a week; the next week starts again', () async {
+        await ping().sendIfDue();
+        for (var b = 101; b <= 105; b++) {
+          BuildInfo.number = b;
+          await ping().sendIfDue();
+        }
+        expect(sent().map((p) => p['build']), [100, 101, 102, 103]);
+        TrustedClock.wall = () => DateTime(2026, 12, 2, 9);
+        await ping().sendIfDue();
+        BuildInfo.number = 106;
+        await ping().sendIfDue();
+        expect(sent().skip(4).map((p) => (p['new'], p['build'], p['wcode'])), [
+          (false, 105, '2'.padLeft(32, '0')),
+          (false, 106, '2'.padLeft(32, '0')),
+        ]);
+      });
+
+      test('a failed correction is tried again; one the server refuses ends the week\'s corrections', () async {
+        await ping().sendIfDue();
+        BuildInfo.number = 101;
+        platform.usagePingStatus = 0;
+        await ping().sendIfDue();
+        platform.usagePingStatus = 403;
+        await ping().sendIfDue();
+        platform.usagePingStatus = 204;
+        BuildInfo.number = 102;
+        await ping().sendIfDue();
+        expect(sent().map((p) => p['build']), [100, 101, 101]);
+      });
+
+      test('nothing is corrected while the clock cannot be trusted', () async {
+        await ping().sendIfDue();
+        BuildInfo.number = 101;
+        TrustedClock.debugSetLastGood(DateTime(2026, 11, 25, 10));
+        TrustedClock.wall = () => DateTime(2024, 3, 1);
+        await ping().sendIfDue();
+        expect(sent(), hasLength(1));
+      });
+
+      test('turned off, the code is forgotten', () async {
+        await ping().sendIfDue();
+        ping().set(false);
+        expect(PrefsService.getString(PrefsKeys.usagePingWeekCode, ''), '');
+      });
+
+      String stagedWith(Map<String, Object?> inner, {String week = '2026-W48'}) => jsonEncode({
+        'body': jsonEncode({'ping': jsonEncode(inner), 'n': 4}),
+        'week': week,
+      });
+
+      test('the companion is given this week\'s code, and only once the clock is trusted', () {
+        final config = ping().companionConfig();
+        expect(config['wcode_week'], '2026-W48');
+        expect((config['payload'] as Map)['wcode'], '1'.padLeft(32, '0'));
+        TrustedClock.debugSetLastGood(DateTime(2026, 11, 25, 10));
+        TrustedClock.wall = () => DateTime(2024, 3, 1);
+        final untrusted = ping().companionConfig();
+        expect(untrusted.containsKey('wcode_week'), isFalse);
+        expect((untrusted['payload'] as Map).containsKey('wcode'), isFalse);
+      });
+
+      test('a staged ping with this week\'s code: a later update corrects its row', () async {
+        final payload = Map<String, Object?>.from(ping().companionConfig()['payload'] as Map);
+        platform.usagePending = stagedWith({...payload, 'week': '2026-W48', 'new': true});
+        await ping().sendIfDue();
+        expect(platform.usageRequests, hasLength(1));
+        BuildInfo.number = 101;
+        await ping().sendIfDue();
+        expect(sent().single, containsPair('wcode', '1'.padLeft(32, '0')));
+        expect(sent().single, containsPair('new', false));
+        expect(sent().single, containsPair('build', 101));
+      });
+
+      test('a staged ping without our code (an older companion): nothing to correct this week', () async {
+        platform.usagePending = stagedWith({'v': 2, 'week': '2026-W48', 'new': true, 'app': appVersion, 'build': 100});
+        await ping().sendIfDue();
+        BuildInfo.number = 101;
+        await ping().sendIfDue();
+        expect(sent(), isEmpty);
+      });
+
+      test('our code staged for another week is never used again', () async {
+        final payload = Map<String, Object?>.from(ping().companionConfig()['payload'] as Map);
+        platform.usagePending = stagedWith({...payload, 'week': '2026-W47', 'new': true}, week: '2026-W47');
+        await ping().sendIfDue();
+        expect(PrefsService.getString(PrefsKeys.usagePingWeekCode, ''), '');
+        await ping().sendIfDue();
+        expect(sent().single['wcode'], '2'.padLeft(32, '0'), reason: 'the phone sent it for its own week');
+      });
     });
 
     test('nothing off a real scooter', () async {
