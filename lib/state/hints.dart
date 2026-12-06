@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -159,13 +160,19 @@ class Hints extends Notifier<HintBook> {
       _parkCounted = true;
       if (state.parks < parksFirst) {
         PrefsService.setInt(PrefsKeys.hintsParks, state.parks + 1);
-        state = state.copy(parks: state.parks + 1);
+        // After this frame: the providers that read the book are rebuilding
+        // in it, and a second rebuild trips Riverpod's debug check (2026-12-07).
+        scheduleMicrotask(() {
+          if (ref.mounted) state = state.copy(parks: state.parks + 1);
+        });
       }
     });
     ref.listen(vehicleProvider.select((v) => v.locked), (was, locked) {
       if (was != true || locked || state.shown == 0 || state.unlocks >= unlockSpacing) return;
       PrefsService.setInt(PrefsKeys.hintsUnlocks, state.unlocks + 1);
-      state = state.copy(unlocks: state.unlocks + 1);
+      scheduleMicrotask(() {
+        if (ref.mounted) state = state.copy(unlocks: state.unlocks + 1);
+      });
     });
     return HintBook(
       used: PrefsService.getInt(PrefsKeys.hintsUsed, 0),

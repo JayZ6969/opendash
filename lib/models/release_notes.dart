@@ -87,6 +87,22 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.7': ReleaseNotes('0.6.0-beta.7', [
+    ReleaseNote('status-messages', "Messages now show in the status bar, in the clock's place, the same on every theme.",
+        kind: NoteKind.improved),
+    ReleaseNote('lock-in-park', 'Lock works only in Park now, never with the motor on.',
+        kind: NoteKind.fixed),
+    ReleaseNote('apps-everywhere', 'One Apps key over every app when stopped, and a Dashboard tile to get back.',
+        kind: NoteKind.improved, showMe: ShowMe.apps),
+    ReleaseNote('chime-real', 'Lock and unlock sounds now really follow the level you set.',
+        kind: NoteKind.fixed),
+    ReleaseNote('handlebar-lock', 'If the handlebar stays free after locking, the lock screen says so and can lock it.',
+        kind: NoteKind.added),
+    ReleaseNote('download-why', 'A failed app download now says why, with Retry on the app.',
+        kind: NoteKind.improved),
+    ReleaseNote('new-rider', 'Riders you add start with your look but safe settings, and get their own tour.',
+        kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.6': ReleaseNotes('0.6.0-beta.6', [
     ReleaseNote('settings-regrouped', 'Settings is regrouped into Riding, Safety, Lights, Display and more, in plain words.',
         kind: NoteKind.improved),

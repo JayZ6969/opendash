@@ -944,7 +944,10 @@ class _Tile extends ConsumerWidget {
     // the name (20 px, the floor) does not.
     return LayoutBuilder(builder: (context, box) {
     final size = (box.maxHeight - _labelRoom).clamp(48.0, AppsSheet.icon);
-    final icon = app.installed != null || entry == null
+    // The way back: the gauge the island's Dashboard key shows, not a
+    // letter (OpenDash is not in Android's own list of app icons).
+    final dashboard = identical(app, AppsSheet.dashboardTile);
+    final icon = !dashboard && (app.installed != null || entry == null)
         ? InstalledAppIcon(app.package ?? app.id, label: app.label, size: size)
         : Container(
             width: size,
@@ -954,7 +957,11 @@ class _Tile extends ConsumerWidget {
               borderRadius: BorderRadius.circular(DashRadius.button),
               border: Border.all(color: theme.slate, width: 1.5),
             ),
-            child: Center(child: AppIcon(app: entry, color: theme.bone, size: size * 52 / AppsSheet.icon)),
+            child: Center(
+              child: dashboard
+                  ? Icon(Icons.speed_rounded, key: const ValueKey('apps-tile-dashboard-icon'), color: theme.bone, size: size * 52 / AppsSheet.icon)
+                  : AppIcon(app: entry!, color: theme.bone, size: size * 52 / AppsSheet.icon),
+            ),
           );
     return GestureDetector(
       key: ValueKey('apps-tile-${app.id}'),
