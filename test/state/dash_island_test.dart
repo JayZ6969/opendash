@@ -1266,6 +1266,21 @@ void main() {
       });
     });
 
+    test('over a non-ride app, where only the row is drawn, the steps speak of the row', () {
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      island((async, c, b, platform, v) {
+        helper5(b);
+        platform.setInstalled(weather.package);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        expect(guide(b)!['text'], GuideStep.tap.navText);
+        expect(guide(b)!['text'], isNot(contains('island')));
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(islandGuideProvider), GuideStep.pullDown);
+      });
+    });
+
     test('not over an alert that holds the island', () {
       island((async, c, b, platform, v) {
         helper5(b);

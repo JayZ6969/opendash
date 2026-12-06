@@ -6,14 +6,18 @@ import '../services/prefs_service.dart';
 /// The island guide's steps, in order, in OpenDash's own words. Drawn by
 /// OpenDash Helper around its live island and row (`GuideMarks.kt`).
 enum GuideStep {
-  tap('Tap the island for hazard, high beam and more'),
-  pullDown('Pull it down for all your apps'),
-  pullUp('Pull it up to tuck it away'),
-  hold('Press and hold, then drag to move it'),
-  nav('Dashboard and Back are always here');
+  tap('Tap the island for hazard, high beam and more', 'Tap More for all your apps'),
+  pullDown('Pull it down for all your apps', 'Or pull this row down for them'),
+  pullUp('Pull it up to tuck it away', 'Pull the row up to tuck it away'),
+  hold('Press and hold, then drag to move it', 'Press and hold the row, then drag to move it'),
+  nav('Dashboard and Back are always here', 'Dashboard and Back are always here');
 
-  const GuideStep(this.text);
+  const GuideStep(this.text, this.navText);
   final String text;
+
+  /// Over an app that is not for riding only the row is drawn (Dashboard,
+  /// Back, More): the step as it reads there.
+  final String navText;
 }
 
 final islandGuideProvider = NotifierProvider<IslandGuide, GuideStep?>(IslandGuide.new);

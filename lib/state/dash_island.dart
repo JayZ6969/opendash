@@ -887,7 +887,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // A step of the guide, drawn by the helper round its island and row:
       // only a helper that knows it, over an app, stopped, nothing holding
       // the island.
-      'guide': _guide(diagnostics || moving || tucked || sheetUp || _held || attention != null),
+      'guide': _guide(diagnostics || moving || tucked || sheetUp || _held || attention != null, row: showControls),
       // The way to every app, from the open panel; stopped only.
       'allApps': !diagnostics && !moving && !_held,
     };
@@ -1233,6 +1233,8 @@ class DashIsland extends Notifier<IslandModel?> {
           _setPanelOpen(true, 'tap');
         }
       case 'more' when !ref.read(ridingLockoutProvider) && sheetOverApps && model.state == 'controls':
+        // The row's step 1 is a tap on More.
+        if (model.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('tap');
         uiTap('island-all-apps', {'from': 'helper_more'});
         _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
       case 'more' when !ref.read(ridingLockoutProvider):
@@ -1367,14 +1369,14 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.read(appLauncherOpenProvider.notifier).open();
   }
 
-  Map<String, Object?>? _guide(bool not) {
+  Map<String, Object?>? _guide(bool not, {bool row = false}) {
     final step = ref.read(islandGuideProvider);
     if (not || step == null || !_helperDraws || _helperVersion < sheetSince) return null;
     return {
       'step': step.name,
       'index': step.index + 1,
       'of': GuideStep.values.length,
-      'text': step.text,
+      'text': row ? step.navText : step.text,
       'next': 'Next',
       'skip': 'Skip',
     };
