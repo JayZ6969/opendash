@@ -227,6 +227,7 @@ void main() {
     await t.pump();
     expect(tileIds(t).first, 'apps-tile-dashboard');
     expect(find.descendant(of: k('apps-tile-dashboard'), matching: find.text('Dashboard')), findsOneWidget);
+    expect(find.descendant(of: k('apps-tile-dashboard'), matching: k('apps-tile-dashboard-icon')), findsOneWidget, reason: 'the gauge, not a letter');
     await t.longPress(k('apps-tile-dashboard'));
     await t.pump();
     expect(k('app-remove-dialog'), findsNothing, reason: 'OpenDash is not removed from its own sheet');
