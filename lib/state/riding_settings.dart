@@ -508,7 +508,7 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
     ref.read(toastProvider.notifier).show(standBypassIgnoredMessage, type: ToastType.warning, duration: const Duration(seconds: 6));
   }
 
-  static const standBypassIgnoredMessage = "This scooter doesn't allow the side stand bypass. Sensor back on";
+  static const standBypassIgnoredMessage = 'Side stand bypass not allowed: sensor back on';
 
   /// Dev panel: sets a feature without the passcode gate or warning.
   void forceFeature(RidingFeature f, bool on) => _apply(f, on);

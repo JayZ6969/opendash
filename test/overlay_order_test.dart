@@ -28,6 +28,8 @@ import 'package:opendash/state/firmware_state.dart';
 import 'package:opendash/widgets/overlays/passcode_gate_overlay.dart';
 import 'package:opendash/widgets/overlays/restart_confirm_overlay.dart';
 import 'package:opendash/widgets/overlays/toast_overlay.dart';
+import 'package:opendash/state/toast_state.dart';
+import 'package:opendash/theme/tokens.dart';
 import 'helpers/stock.dart';
 
 void main() {
@@ -98,24 +100,80 @@ void main() {
     expect(k('fw-installing'), findsOneWidget);
   });
 
-  testWidgets('the idle-lock warning shows over an open screen, takes no touches, and goes on its own', (tester) async {
+  // 2026-12-06: the countdown is the strip's (or a menu's toolbar's)
+  // message, not a pill of its own at y 692; it outranks a toast, which
+  // waits for it.
+  testWidgets('the idle-lock countdown takes the toolbar\'s title over an open screen, takes no touches, and goes on its own', (tester) async {
     await pumpReady(tester);
     container.read(settingsScreenOpenProvider.notifier).open();
     await settle(tester);
     expect(k('idle-lock-warning'), findsNothing);
     v().idleLockIn.value = 8;
-    await tester.pump();
+    await settle(tester);
     expect(k('idle-lock-warning'), findsOneWidget);
-    expect(find.text('Locking in 8 s'), findsOneWidget);
-    expect(find.text('Touch the screen to stay unlocked'), findsOneWidget);
+    final toolbar = tester.getRect(k('overlay-toolbar'));
+    // In the title's place (the test font is wide: it may take its two-line fallback).
+    expect(tester.getRect(k('idle-lock-warning')).top, inInclusiveRange(toolbar.top, toolbar.center.dy));
+    expect(find.textContaining('Locking in 8 s', findRichText: true), findsOneWidget);
+    expect(find.textContaining('touch to stay unlocked', findRichText: true), findsOneWidget);
     expect(find.ancestor(of: k('idle-lock-warning'), matching: find.byType(IgnorePointer)), findsWidgets);
     expect(k('settings-body'), findsOneWidget, reason: 'the screen stays up underneath');
+    // A toast during the countdown waits for it.
+    container.read(toastProvider.notifier).show('Appearance: Dark');
+    v().idleLockIn.value = 7;
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.textContaining('Locking in 7 s', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Appearance: Dark', findRichText: true), findsNothing);
     v().idleLockIn.value = 0;
     await tester.pump();
-    expect(find.text('Locking'), findsOneWidget);
+    expect(find.textContaining('Locking', findRichText: true), findsWidgets);
     v().idleLockIn.value = null;
-    await tester.pump();
+    await settle(tester);
     expect(k('idle-lock-warning'), findsNothing);
+    expect(find.textContaining('Appearance: Dark', findRichText: true), findsOneWidget, reason: 'the toast that waited');
+  });
+
+  testWidgets('the stand hint outranks news, not a warning', (tester) async {
+    await pumpReady(tester);
+    container.read(toastProvider.notifier).show('Trunk opened');
+    v().standUpHint.value = true;
+    await settle(tester);
+    expect(k('stand-up-hint'), findsOneWidget);
+    container.read(toastProvider.notifier).show('Stop to open the trunk', type: ToastType.warning);
+    await settle(tester);
+    expect(k('stand-up-hint'), findsNothing);
+    expect(k('toast'), findsOneWidget);
+    v().standUpHint.value = false;
+  });
+
+  testWidgets('a message opens as a capsule over the fading clock, morphs into the next, and closes back into the clock', (tester) async {
+    await pumpReady(tester);
+    container.read(toastProvider.notifier).dismiss();
+    await settle(tester);
+    double clock() => tester.widget<AnimatedOpacity>(find.ancestor(of: k('strip-clock'), matching: find.byType(AnimatedOpacity)).first).opacity;
+    double width() => k('toast').evaluate().isEmpty ? 0 : tester.getSize(k('toast')).width;
+    expect(clock(), 1);
+    container.read(toastProvider.notifier).show('Hill hold on');
+    await tester.pump();
+    await tester.pump(DashMotion.normal ~/ 3);
+    final opening = width();
+    expect(opening, greaterThan(0));
+    expect(clock(), 0, reason: 'the clock fades out under it');
+    await tester.pump(DashMotion.normal);
+    final open = width();
+    expect(open, greaterThan(opening), reason: 'it grew to the message');
+    // A longer message: the capsule widens from where it is, never closing.
+    container.read(toastProvider.notifier).show('Park on level ground to turn on hill hold');
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(DashMotion.normal ~/ 5);
+      expect(width(), greaterThanOrEqualTo(open - 0.5));
+    }
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(MessageCapsule.close);
+    await tester.pump(DashMotion.normal);
+    expect(width(), 0);
+    expect(clock(), 1, reason: 'the clock is back');
   });
 
   group('phone pairing prompt', () {

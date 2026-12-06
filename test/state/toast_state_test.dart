@@ -84,7 +84,7 @@ void main() {
     expect(c.read(toastProvider)!.type, ToastType.warning);
     v.setSpeed(0);
     v.lockScooter();
-    expect(c.read(toastProvider)!.message, 'Scooter locked');
+    expect(c.read(toastProvider)!.message, isNot('Scooter locked'), reason: 'the lock screen says it');
     c.dispose();
   });
 }

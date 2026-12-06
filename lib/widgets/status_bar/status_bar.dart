@@ -23,6 +23,9 @@ import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, T
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
+import '../overlays/toast_overlay.dart';
+import '../overlays/alert_overlay.dart';
+import '../../state/strip_edge.dart';
 import '../../theme/colors.dart';
 import '../../theme/signal_colors.dart';
 import '../../theme/dash_theme.dart';
@@ -35,11 +38,16 @@ import '../debug/bookmark_gesture.dart';
 import '../../services/analytics_logger.dart';
 
 /// 72px strip across the top of every screen. Tell-tales on the left, clock
-/// in the centre, connectivity on the right.
+/// in the centre (a toast in its place while one shows), connectivity on
+/// the right.
 class StatusBar extends ConsumerWidget {
   const StatusBar({super.key, this.arrows = true});
 
   static const height = 72.0;
+
+  /// A message's capsule in the clock's place, 12 px clear of the strip's
+  /// edges.
+  static const capsuleHeight = 48.0;
 
   /// False when the strip lies along the bottom: the turn signals stay in
   /// the top corners ([TurnCorners]).
@@ -102,10 +110,17 @@ class StatusBar extends ConsumerWidget {
       ridingSettingsProvider.select((s) => s.isOn(RidingFeature.predictedRange)),
     );
     final leftSwitchFailed = ref.watch(leftSwitchFailureProvider);
+    // A toast takes the clock's place while it shows, in all the room
+    // between the two groups (`messageSpotProvider`).
+    final bannerUp = ref.watch(alertBannerShiftProvider) > 0;
+    final atBottom = ref.watch(stripAtBottomProvider);
+    final message = !telltalesHere && ref.watch(messageSpotProvider) == MessageSpot.strip ? ref.watch(shownMessageProvider) : null;
 
     return SizedBox(
       height: height,
       child: Stack(
+        // A message that needs two lines grows past the strip.
+        clipBehavior: Clip.none,
         children: [
           if (arrows) const Positioned.fill(child: TurnCorners()),
           Positioned.fill(
@@ -198,7 +213,25 @@ class StatusBar extends ConsumerWidget {
             // A theme may put the tell-tales here instead (`TelltaleAnchor`).
             child: telltalesHere
                 ? const SizedBox(height: height, child: Center(widthFactor: 1, child: RepaintBoundary(child: TelltaleStrip(cellHeight: height))))
-                : _StripClock(time: time, color: theme.bone),
+                : Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      MessageAway(away: message != null, child: _StripClock(key: const ValueKey('strip-clock'), time: time, color: theme.bone)),
+                      MessageCapsule(
+                        message: message,
+                        size: DashType.ridingValue,
+                        floor: DashType.ridingValue,
+                        height: capsuleHeight,
+                        // It opens from the clock's own width and closes to
+                        // it, so no digit shows past its edge.
+                        from: (TextPainter(text: TextSpan(text: time, style: DashText.clock), textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)..layout()).width +
+                            2 * _StripClock.padding,
+                        // Two lines only as a last resort, and never onto a banner.
+                        growth: bannerUp ? null : atBottom ? CapsuleGrowth.up : CapsuleGrowth.down,
+                      ),
+                    ],
+                  ),
           ),
           LayoutId(
             id: _Slot.right,
@@ -369,7 +402,7 @@ class _StripLayout extends MultiChildLayoutDelegate {
 /// The time in the strip, made smaller when the room [_StripLayout] gives
 /// it is short, and left out when even the text floor would not fit.
 class _StripClock extends StatelessWidget {
-  const _StripClock({required this.time, required this.color});
+  const _StripClock({super.key, required this.time, required this.color});
   final String time;
   final Color color;
 

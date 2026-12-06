@@ -39,6 +39,10 @@ abstract final class PrefsKeys {
   /// The island guide's next step (0-5; 5: done or skipped).
   static const islandGuide = 'island.guide';
 
+  /// When each rider was last greeted (`GreetingNotifier`): at most
+  /// `GreetingNotifier.ridersKept` entries of a short hash and a time.
+  static const greetedAt = 'greeting.greetedAt';
+
   /// The island's Back was on once: Android drops an accessibility service
   /// when its app is force-stopped (the companion app does that), so it is
   /// asked about again at start while this holds.

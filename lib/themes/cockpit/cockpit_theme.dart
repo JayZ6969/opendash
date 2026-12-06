@@ -100,8 +100,6 @@ class CockpitTheme extends DashSkin {
         badge: BadgePlace(top: CockpitLayout.badgeTop, onCharging: true),
         // Under the media keys, at a calm stop only.
         noticeAt: Offset(480, CockpitLayout.noticeTop),
-        // Over the emblem, clear of the speed and the bottom row's readouts.
-        messageAt: MessagePlace(top: CockpitLayout.messageTop),
       );
 
   @override
@@ -152,7 +150,6 @@ abstract final class CockpitLayout {
   static const centerLeft = 445.0;
   static const centerWidth = 390.0;
   static const emblemTop = 92.0;
-  static const messageTop = 92.0;
   static const badgeTop = 132.0;
   /// Raised position when nav or media is active (clear of top alert bar).
   static const speedTop = 184.0;

@@ -418,7 +418,7 @@ class FirmwareNotifier extends Notifier<FirmwareState> {
     PrefsService.setBool(PrefsKeys.fwRestored, true);
     final ok = await ref.read(vehicleProvider.notifier).sendStockAutoDownload(value);
     logEvent('fw', 'autodl', {'value': value, 'source': 'sent', 'first_seen': state.autoDownloadFirst, 'ok': ok, 'restore': true});
-    if (!ok) _toast('Scooter not connected. Stock auto-download was not changed');
+    if (!ok) _toast('Scooter not connected: auto-download unchanged');
   }
 
   /// Takes firmware control back after a restore.

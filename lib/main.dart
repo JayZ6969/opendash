@@ -104,8 +104,6 @@ import 'widgets/overlays/bt_pairing_overlay.dart';
 import 'widgets/overlays/call_overlay.dart';
 import 'widgets/overlays/connection_badge.dart';
 import 'widgets/overlays/error_overlay.dart';
-import 'widgets/overlays/idle_lock_warning.dart';
-import 'widgets/overlays/memory_restart_notice.dart';
 import 'state/memory_guard.dart';
 import 'widgets/overlays/firmware_overlays.dart';
 import 'state/firmware_state.dart';
@@ -117,7 +115,6 @@ import 'widgets/overlays/passcode_gate_overlay.dart';
 import 'widgets/overlays/restart_confirm_overlay.dart';
 import 'widgets/overlays/soh_dialog.dart';
 import 'widgets/overlays/toast_overlay.dart';
-import 'widgets/overlays/touch_lost_notice.dart';
 import 'state/touch_watch.dart';
 import 'widgets/overlays/trip_reset_dialog.dart';
 import 'widgets/overlays/volume_overlay.dart';
@@ -665,6 +662,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
     // still opens the strip.
     final panelHere = ref.watch(screenStateProvider.select((s) => const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(s)));
     final handle = pulls && panelHere && !ref.watch(controlPanelOpenProvider);
+    final message = ref.watch(messageSpotProvider) == MessageSpot.strip && ref.watch(shownMessageProvider) != null;
     final light = ref.watch(uiThemeProvider.select((t) => t.isLight));
     void open() {
       uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
@@ -720,8 +718,10 @@ class _ChromeState extends ConsumerState<_Chrome> {
                             left: (pull == QuickControlsPull.topRightPull ? 960 : 640) - EdgeHandle.width / 2,
                             child: IgnorePointer(
                               child: AnimatedOpacity(
-                                duration: DashMotion.normal,
-                                opacity: handle ? 1 : 0,
+                                duration: message ? DashMotion.fast : DashMotion.normal,
+                                // Out of the way of a message's capsule in
+                                // the strip; the pull still works.
+                                opacity: handle && !message ? 1 : 0,
                                 child: EdgeHandle(key: const ValueKey('pull-handle'), light: light),
                               ),
                             ),
@@ -830,8 +830,6 @@ class _Root extends ConsumerWidget {
           const FirmwareInstallOverlay(),
           const AutoParkModal(),
           const SafetyOverlay(),
-          const TouchLostNotice(),
-          const MemoryRestartNoticeOverlay(),
           const ToastOverlay(),
           if (devPanel) const DevPanel(),
         ],
@@ -955,8 +953,8 @@ class _Root extends ConsumerWidget {
           //      open (it shows whether or not the Bluetooth screen is up),
           //      optional like the rest, so the error screen covers it.
           //      Never drawn while riding, never mounted over the lock screen.
-          //      Then the idle-lock warning: a strip over whatever screen is
-          //      open, under the error screen; it takes no touches.
+          //      The idle-lock countdown is the strip's or the toolbar's
+          //      message (`shownMessageProvider`).
           //   3. Error screen: opaque, covers every optional modal. Then the
           //      firmware-install notice ("Scooter firmware is installing. Do
           //      not ride."): opaque, over everything below it, the error
@@ -977,8 +975,11 @@ class _Root extends ConsumerWidget {
           //      is the one thing to deal with while it is up. Mounted on the
           //      sleep screen too (raising one wakes it). One at a time:
           //      accident, then fall, then alarm (safetyScreenProvider).
-          //   7. Toast, so a recovery tap on the error screen (open trunk)
-          //      still answers, and "Alert deactivated" is seen.
+          //   7. Toast as a pill where no strip carries it (the lock screen,
+          //      the error screen and the other full-screen covers), so a
+          //      recovery tap on the error screen (open trunk) still answers
+          //      and "Alert deactivated" is seen. Elsewhere the status strip
+          //      or the menu toolbar shows it (`messageSpotProvider`).
           //   8. Dev panel, mock provider only.
           if (screen != ScreenState.locked) const ServiceModeScreen(),
           if (optional) ...[
@@ -987,7 +988,6 @@ class _Root extends ConsumerWidget {
             const RestartConfirmOverlay(),
           ],
           if (showChrome) const PhonePairingOverlay(),
-          if (showChrome) const IdleLockWarning(),
           const ErrorOverlay(),
           // Opened from the error and start-up screens, so above them; under
           // the firmware-install notice and every safety overlay.
@@ -1002,7 +1002,6 @@ class _Root extends ConsumerWidget {
             const IncomingCallOverlay(),
           ],
           const SafetyOverlay(),
-          const TouchLostNotice(),
           const ToastOverlay(),
           if (devPanel) const IslandPreview(),
           if (devPanel) const DevPanel(),

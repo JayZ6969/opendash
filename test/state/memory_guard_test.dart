@@ -172,7 +172,7 @@ void main() {
       p.memoryRestart = (rssMb: 912, agoS: [40]);
       c.read(memoryGuardProvider.notifier).reportLastRestart();
       async.flushMicrotasks();
-      expect(c.read(toastProvider)?.message, 'OpenDash restarted to free memory (it was using 912 MB)');
+      expect(c.read(toastProvider)?.message, 'Restarted to free memory (was using 912 MB)');
       expect((outcomes('memory_restart_done').single as Map)['was_mb'], 912);
       c.read(memoryGuardProvider.notifier).reportLastRestart();
       async.flushMicrotasks();

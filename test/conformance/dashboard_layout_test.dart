@@ -22,6 +22,7 @@ import 'package:opendash/state/trip_readout.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/screens/locked/keypad.dart';
+import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
@@ -33,6 +34,7 @@ import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
 import 'package:opendash/widgets/panel/widget_panel.dart' show PageDots;
+import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
@@ -1577,14 +1579,42 @@ const lockRegions = [
   'lock-version',
   'lock-heading',
   'lock-not-connected',
+  'lock-handlebar',
+  'lock-handlebar-key',
   'connection-badge',
 ];
 
 const lockTaps = {
   'lock-emergency': (DashTouch.critical, DashTouch.critical),
+  'lock-handlebar-key': (DashTouch.min, DashTouch.min),
   'lock-stock': (DashTouch.min, DashTouch.min),
   'lock-brightness': (DashTouch.min, DashTouch.min),
 };
+
+/// 2026-12-06: on the lock screen a message takes the heading's place over
+/// the keypad column, 24 px clear of the dots, every word shown, on nothing
+/// the face or core draws; the heading comes back after it.
+Future<void> lockMessage(WidgetTester tester, Dash d, String message) async {
+  d.container.read(toastProvider.notifier).show(message);
+  await d.settle();
+  final r = d.rect('toast');
+  expect(r, isNotNull);
+  expect(d.rect('lock-heading'), isNull, reason: 'the heading gives way');
+  final scale = 1280 / (d.profile.pixels.width / (d.profile.dpi / 160));
+  final k = tester.getRect(find.byType(Keypad));
+  final dots = tester.getRect(find.byType(PinDots));
+  final centre = k.center.dx * scale;
+  expect(r!.left, greaterThanOrEqualTo(centre - LockedScreen.messageWidth / 2 - 0.5));
+  expect(r.right, lessThanOrEqualTo(centre + LockedScreen.messageWidth / 2 + 0.5));
+  expect((r.center.dx - centre).abs(), lessThan(1), reason: 'centred over the keypad');
+  expect(r.bottom, lessThanOrEqualTo(dots.top * scale - 24 + 0.5));
+  expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('toast-text'))).didExceedMaxLines, isFalse, reason: message);
+  expect(d.overlaps([...lockRegions, 'toast']), isEmpty);
+  expect(d.textUnder(DashType.floor), isEmpty);
+  d.container.read(toastProvider.notifier).dismiss();
+  await d.settle();
+  expect(d.rect('lock-heading'), isNotNull, reason: 'the heading is back');
+}
 
 /// 2026-11-30 cross-check: core's "Reconnecting…" badge sat on Apex's MAPS
 /// key, a toast on Classic's time to full, and the lock screen and Classic's
@@ -1628,6 +1658,47 @@ void noticesAndLock() {
           expect(d.overlaps([...regionsFor[theme.id]!, 'connection-badge']), isEmpty);
         });
 
+        // 2026-12-06: locked with the handlebar free, said on the lock
+        // screen beside Emergency, with Lock handlebar, on every face.
+        testWidgets('${theme.id}: the lock screen with the handlebar free at ${profile.name}', (tester) async {
+          final d = await Dash.boot(tester, profile, theme: theme);
+          d.vehicle.setCharging(true);
+          await d.settle();
+          d.vehicle.setLocked(true);
+          await tester.pump(const Duration(seconds: 6));
+          await d.settle();
+          final emergency = d.rect('lock-emergency')!;
+          d.vehicle.debugSetHandlebarFree(true);
+          await d.settle();
+          expect(tester.takeException(), isNull);
+          // Emergency never moves; Lock handlebar stands beside it, at its
+          // height and on its line, with the words above the key.
+          expect(d.rect('lock-emergency'), emergency);
+          final key = d.rect('lock-handlebar-key')!;
+          expect(key.top, closeTo(emergency.top, 0.5));
+          expect(key.bottom, closeTo(emergency.bottom, 0.5));
+          expect(d.rect('lock-handlebar')!.bottom, lessThanOrEqualTo(key.top + 0.5));
+          expect(d.rect('lock-handlebar'), isNotNull);
+          expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('lock-handlebar'))).didExceedMaxLines, isFalse);
+          expect(d.overlaps(lockRegions), isEmpty);
+          expect(d.offCanvas(lockRegions), isEmpty);
+          expect(d.textUnder(DashType.floor), isEmpty);
+          final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+          final k = tester.getRect(find.byType(Keypad));
+          expect(d.rect('lock-handlebar-key')!.right, lessThanOrEqualTo(k.left * scale - LockStyle.keypadClearance + 0.5));
+          for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
+            final r = d.rect(id);
+            if (r == null) continue;
+            expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+            expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+          }
+          await lockMessage(tester, d, 'Stop to lock the handlebar');
+          await lockMessage(tester, d, "The scooter didn't unlock. Wake it and try again");
+          await tester.tap(find.byKey(const ValueKey('lock-handlebar-key')));
+          await d.settle();
+          expect(d.rect('lock-handlebar'), isNull, reason: "the mock's handlebar locks");
+        });
+
         for (final connected in [true, false]) {
           testWidgets('${theme.id}: the lock screen${connected ? '' : ', not connected'} at ${profile.name}', (tester) async {
             final d = await Dash.boot(tester, profile, theme: theme);
@@ -1662,14 +1733,54 @@ void noticesAndLock() {
               expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
               expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
             }
+            if (connected) await lockMessage(tester, d, 'Enter the passcode to unlock');
+          });
+        }
+
+        // The idle lock's countdown and the stand hint, once a pill at y 692:
+        // the strip's message now, parked and riding.
+        for (final riding in [false, true]) {
+          testWidgets('${theme.id}: the idle-lock countdown in the strip${riding ? ', riding' : ''} at ${profile.name}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            if (riding) {
+              d.vehicle
+                ..setVehicleState(VehicleState.ready)
+                ..setSideStand(false)
+                ..setSpeed(30);
+            }
+            d.container.read(toastProvider.notifier).dismiss();
+            await d.settle();
+            final box = tester.renderObject<RenderBox>(find.byType(StatusBar));
+            final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+            final strip = Rect.fromPoints(box.localToGlobal(Offset.zero) * scale, box.localToGlobal(box.size.bottomRight(Offset.zero)) * scale).inflate(0.5);
+            for (final (id, raise) in [
+              ('idle-lock-warning', () => d.vehicle.idleLockIn.value = 12),
+              ('stand-up-hint', () {
+                d.vehicle.idleLockIn.value = null;
+                d.vehicle.standUpHint.value = true;
+              }),
+            ]) {
+              raise();
+              await d.settle();
+              final r = d.rect(id);
+              expect(r, isNotNull, reason: id);
+              expect(strip.contains(r!.topLeft) && strip.contains(r.bottomRight), isTrue, reason: '$id $r outside the strip $strip');
+              expect(tester.renderObject<RenderParagraph>(find.byKey(const ValueKey('toast-text'))).didExceedMaxLines, isFalse, reason: id);
+              expect(d.overlaps([...regionsFor[theme.id]!.where((r) => r != 'ctl-surface'), id]).where((o) => o.startsWith(id) || o.contains(' over $id')), isEmpty);
+              expect(d.textUnder(DashType.floor), isEmpty);
+            }
+            d.vehicle.standUpHint.value = false;
+            await d.settle();
           });
         }
       }
     }
 
     // 2026-12-06 audit R1: on the Motion themes a toast on the move lay on
-    // the nav card's turn instruction. Every theme, light and dark, both
-    // panels: riding with nav, a toast, and neither on the other.
+    // the nav card's turn instruction. Since 2026-12-06 a toast takes the
+    // clock's place in the status strip. Every theme, light and dark, both
+    // panels: riding with nav, a toast inside the strip, on nothing the
+    // theme draws, the nav card or the banner, short and long.
     for (final theme in conformanceThemes) {
       for (final palette in theme.id == classicTheme.id ? [null] : [theme.defaultNight, theme.defaultDay!]) {
         for (final profile in profiles) {
@@ -1686,21 +1797,32 @@ void noticesAndLock() {
               ..setFaultCode('P0A1F');
             await d.settle();
             await tester.pump(const Duration(seconds: 2));
-            d.container.read(toastProvider.notifier).show('Hazard lights on');
-            await d.settle();
-            expect(tester.takeException(), isNull);
-            final toast = d.rect('toast');
-            expect(toast, isNotNull);
-            final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
-            expect(cards, isNotEmpty, reason: 'a nav card on the dash');
-            for (final (id, r) in cards) {
-              expect(toast!.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
+            final box = tester.renderObject<RenderBox>(find.byType(StatusBar));
+            final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
+            final strip = Rect.fromPoints(box.localToGlobal(Offset.zero) * scale, box.localToGlobal(box.size.bottomRight(Offset.zero)) * scale);
+            for (final message in const ['Hazard lights on', 'Park on level ground to turn on hill hold', "The scooter didn't unlock. Wake it and try again"]) {
+              d.container.read(toastProvider.notifier).show(message);
+              await d.settle();
+              expect(tester.takeException(), isNull);
+              final toast = d.rect('toast');
+              expect(toast, isNotNull);
+              expect(strip.inflate(0.5).contains(toast!.topLeft) && strip.inflate(0.5).contains(toast.bottomRight), isTrue, reason: 'toast $toast outside the strip $strip');
+              expect(d.rect('strip-clock'), isNull, reason: 'the toast takes the clock\'s place');
+              final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
+              expect(cards, isNotEmpty, reason: 'a nav card on the dash');
+              for (final (id, r) in cards) {
+                expect(toast.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
+              }
+              // A closed top-right panel lies clipped under the strip: its box, not what is seen.
+              expect(d.overlaps([...regionsFor[theme.id]!.where((r) => r != 'ctl-surface'), 'toast']).where((o) => o.startsWith('toast') || o.contains(' over toast')), isEmpty);
+              expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
+              expect(d.themeTextUnderCore(), isEmpty);
+              // R4: what is read on the move at the riding floor, every word of it.
+              final text = find.byKey(const ValueKey('toast-text'));
+              expect(tester.widget<Text>(text).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+              expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: message);
             }
-            expect(d.offCanvas(['toast']), isEmpty);
-            expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
-            // R4: what is read on the move at the riding floor; the banner's
-            // instruction on up to two lines, inside the banner.
-            expect(tester.widget<Text>(find.byKey(const ValueKey('toast-text'))).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            // The banner's instruction on up to two lines, inside the banner.
             final body = tester.widget<Text>(find.byKey(const ValueKey('alert-body')));
             expect(body.style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
             expect(body.maxLines, 2);
@@ -1722,6 +1844,7 @@ void noticesAndLock() {
         d.container.read(toastProvider.notifier).show('Bluetooth connected: a phone with a long name');
         await d.settle();
         expect(d.rect('toast'), isNotNull);
+        expect(d.rect('toast')!.bottom, lessThanOrEqualTo(StatusBar.height + 0.5), reason: 'in the strip');
         expect(d.rect('charge-to-full'), isNotNull);
         expect(d.overlaps(['toast', ...chargingRegions]), isEmpty);
       });

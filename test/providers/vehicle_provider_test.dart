@@ -1938,7 +1938,8 @@ void main() {
     h.notifier.autoPark();
     await Future<void>.delayed(Duration.zero);
     expect(h.calls, ['sendIntCmd {cmd: ${HhmisCmd.sideStandStatus}, value: ${HhmisCmd.sideStandLockNow}}']);
-    expect(h.container.read(toastProvider)?.message, 'Locking', reason: 'the vehicle state echo confirms the lock, not the send');
+    // No "Locking" toast (2026-12-06): the countdown and the lock screen say it.
+    expect(h.container.read(toastProvider), isNull);
     expect(HhmisCmd.sideStandStatus, 'INT_SIDE_STAND_STATUS');
     expect(HhmisCmd.sideStandLockNow, 1);
     expect(HhmisCmd.sideStandRideNow, 0);
@@ -2970,7 +2971,8 @@ void main() {
           expect(h.state.pendingLock, isNull);
           expect(h.state.lockFailedAtMicros, isNull);
           expect(data(events('safety', 'lock_confirmed').single)['after_failure'], isTrue);
-          expect(h.container.read(toastProvider)?.message, 'Scooter locked');
+          expect(h.container.read(toastProvider)?.message, isNot('Scooter locked'), reason: 'the lock screen says it');
+          expect(h.state.handlebarFree, isFalse, reason: 'the late echo was "locked"');
         });
       });
 
@@ -2982,9 +2984,98 @@ void main() {
           h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 4});
           expect(h.state.lockFailedAtMicros, isNotNull);
           expect(data(events('safety', 'lock_rejected').single), {'source': 'userLock', 'took_ms': 600});
-          expect(h.container.read(toastProvider)?.message, 'Steering lock failed');
+          expect(h.container.read(toastProvider), isNull, reason: 'no toast under the lock screen coming in');
           async.elapse(AidlVehicleNotifier.lockEchoTimeout);
           expect(events('safety', 'lock_timeout'), isEmpty, reason: 'one failure, not two');
+        });
+      });
+
+      // 2026-12-06 log: lock_rejected then lock_confirmed after_failure, and
+      // "Steering lock failed" flashed under the incoming lock screen.
+      group('locked with the handlebar free', () {
+        void lockWithFreeHandlebar(FakeAsync async, _Harness h) {
+          h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
+          h.notifier.lockScooter();
+          async.elapse(const Duration(milliseconds: 600));
+          h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 4});
+          async.elapse(const Duration(seconds: 1));
+          h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+          // The lock's own 3 s re-check is over.
+          async.elapse(AidlVehicleNotifier.esclFailDebounce);
+        }
+
+        test('the lock screen says so, with no toast', () {
+          onFakeClock((async, h) {
+            lockWithFreeHandlebar(async, h);
+            expect(h.state.locked, isTrue);
+            expect(h.state.handlebarFree, isTrue);
+            expect(data(events('safety', 'lock_confirmed').single)['after_failure'], isTrue);
+            expect(h.container.read(toastProvider), isNull);
+          });
+        });
+
+        test('Lock handlebar sends CTA_LOCK, logged; "locked" clears the line', () {
+          onFakeClock((async, h) {
+            lockWithFreeHandlebar(async, h);
+            h.calls.clear();
+            h.notifier.lockHandlebar();
+            async.flushMicrotasks();
+            expect(h.calls, ['sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: 0}']);
+            expect(data(events('safety', 'escl_retry').single), {'cmd': 'INT_ESCL_LOCK_CMD', 'value': 0});
+            h.notifier.onEvent({'INT_VEHICLE_ESCL_STATUS': 3});
+            expect(h.state.handlebarFree, isFalse);
+            async.elapse(AidlVehicleNotifier.esclFailDebounce);
+            expect(h.calls.where((c) => c.contains('CHIME')), isEmpty, reason: 'locked: no re-check');
+          });
+        });
+
+        test('still failed after 3 s: CTA_IGNORE and the negative chime, as stock; the line stays', () {
+          onFakeClock((async, h) {
+            lockWithFreeHandlebar(async, h);
+            h.notifier.lockHandlebar();
+            async.flushMicrotasks();
+            h.calls.clear();
+            async.elapse(AidlVehicleNotifier.esclFailDebounce);
+            expect(h.calls, [
+              'sendIntCmd {cmd: INT_ESCL_LOCK_CMD, value: ${HhmisCmd.esclIgnoreValue}}',
+              'sendIntCmd {cmd: ${HhmisCmd.playChime}, value: ${HhmisCmd.chimeNegative}}',
+            ]);
+            expect(h.state.handlebarFree, isTrue);
+          });
+        });
+
+        test('the unlock clears the line', () {
+          onFakeClock((async, h) {
+            lockWithFreeHandlebar(async, h);
+            h.notifier.onEvent({'INT_VEHICLE_STATE': 3, '_unlocked': true});
+            expect(h.state.locked, isFalse);
+            expect(h.state.handlebarFree, isFalse);
+          });
+        });
+
+        test('nothing goes unless locked with the handlebar free, in Park and proven stopped', () {
+          onFakeClock((async, h) {
+            h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 3});
+            h.calls.clear();
+            h.notifier.lockHandlebar();
+            async.flushMicrotasks();
+            expect(h.calls, isEmpty, reason: 'not locked');
+            lockWithFreeHandlebar(async, h);
+            h.calls.clear();
+            h.notifier.onEvent({'INT_VEHICLE_SPEED': 12});
+            h.notifier.lockHandlebar();
+            async.flushMicrotasks();
+            expect(h.calls.where((c) => c.contains('INT_ESCL_LOCK_CMD')), isEmpty, reason: 'moving');
+            expect(events('safety', 'escl_retry'), isEmpty);
+          });
+        });
+
+        test('a first ESCL 4 at bind while locked is yesterday\'s, not a line', () {
+          onFakeClock((async, h) {
+            h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 0, 'INT_VEHICLE_ESCL_STATUS': 4});
+            expect(h.state.locked, isTrue);
+            expect(h.state.handlebarFree, isFalse);
+          });
         });
       });
 

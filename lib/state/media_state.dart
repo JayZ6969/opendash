@@ -34,7 +34,11 @@ class BtWatcher extends Notifier<bool> {
       final toast = ref.read(toastProvider.notifier);
       final projecting =
           (ref.read(outsideAppProvider)?.projection ?? false) || (ref.read(projectionResumeProvider)?.projection ?? false);
-      if (connected) {
+      if (ref.read(btSettingsProvider.notifier).switchedForLock) {
+        // OpenDash switched Bluetooth off at the lock, or on at the unlock:
+        // the lock screen, or the rider's own unlock, already says so.
+        logEvent('bt', connected ? 'connect_quiet' : 'disconnect_quiet', {'reason': 'bt_lock'});
+      } else if (connected) {
         toast.show(name.isEmpty ? 'Bluetooth connected' : 'Bluetooth connected: $name',
             type: ToastType.success, logAs: 'Bluetooth connected');
       } else if (projecting) {

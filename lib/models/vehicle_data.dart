@@ -739,6 +739,7 @@ class VehicleData {
     this.sideStandAlertHeld = false,
     this.unplugToRideWarning = false,
     this.lockFailedWarning = false,
+    this.handlebarFree = false,
     this.notice,
     this.unlockFailedWarning = false,
     this.rangeEco = 0,
@@ -1048,6 +1049,11 @@ class VehicleData {
   // and clears them after a few seconds; the alert list reads them.
   final bool unplugToRideWarning;
   final bool lockFailedWarning;
+
+  /// Locked, but the steering lock said "lock failed" (ESCL 4) and has not
+  /// said "locked" since: the lock screen says so and offers Lock handlebar.
+  /// Clears at "locked" (ESCL 3) or at the unlock.
+  final bool handlebarFree;
   final VehicleNotice? notice;
   final bool unlockFailedWarning;
 
@@ -1882,6 +1888,7 @@ class VehicleData {
     bool? sideStandAlertHeld,
     bool? unplugToRideWarning,
     bool? lockFailedWarning,
+    bool? handlebarFree,
     bool? unlockFailedWarning,
     int? rangeEco,
     int? rangeNormal,
@@ -2089,6 +2096,7 @@ class VehicleData {
       sideStandAlertHeld: sideStandAlertHeld ?? this.sideStandAlertHeld,
       unplugToRideWarning: unplugToRideWarning ?? this.unplugToRideWarning,
       lockFailedWarning: lockFailedWarning ?? this.lockFailedWarning,
+      handlebarFree: handlebarFree ?? this.handlebarFree,
       unlockFailedWarning: unlockFailedWarning ?? this.unlockFailedWarning,
       rangeEco: rangeEco ?? this.rangeEco,
       rangeNormal: rangeNormal ?? this.rangeNormal,
@@ -2288,7 +2296,7 @@ class VehicleData {
     parkAssist,
     sideStandAlertHeld,
     unplugToRideWarning,
-    lockFailedWarning, unlockFailedWarning, notice,
+    lockFailedWarning, handlebarFree, unlockFailedWarning, notice,
     rangeEco, rangeNormal, rangeSport,
     rangeHyper,
     isHyperCharger,

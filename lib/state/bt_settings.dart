@@ -151,6 +151,21 @@ final btSettingsProvider = NotifierProvider<BtSettingsNotifier, BtSettings>(
 /// the phone picks it, and the code arrives here to be confirmed. Stock has
 /// no list of nearby devices and HSSS no call that starts a bond.
 class BtSettingsNotifier extends Notifier<BtSettings> {
+  int? _lockSwitchedMicros;
+
+  /// How long after OpenDash switched Bluetooth for a lock or an unlock a
+  /// phone leaving or coming back is that switch's doing: the phone comes
+  /// back some seconds after the adapter does.
+  static const lockSwitchQuiet = Duration(seconds: 15);
+
+  /// True within [lockSwitchQuiet] of [_applyLock] switching Bluetooth: the
+  /// phone dropping at a lock and returning at an unlock is no news
+  /// (2026-12-06 log: 12 toasts in 45 minutes).
+  bool get switchedForLock {
+    final at = _lockSwitchedMicros;
+    return at != null && AnalyticsLogger.instance.monoMicros - at < lockSwitchQuiet.inMicroseconds;
+  }
+
   /// Stock rejects an unanswered request after 10 s
   /// (`BTInfoManager.enablePairingPopUp`).
   static const pairingTimeout = Duration(seconds: 10);
@@ -667,6 +682,7 @@ class HsssBtSettingsNotifier extends BtSettingsNotifier {
     _lockApplied = lock;
     if (!_riderOn) return;
     logEvent('bt', 'bt_lock', {'on': lock});
+    _lockSwitchedMicros = AnalyticsLogger.instance.monoMicros;
     await sendPower(!lock);
     if (!lock && ref.mounted) _reconnectLast();
   }

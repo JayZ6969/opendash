@@ -937,7 +937,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (!app.pinned) {
       logEvent('apps', 'install_refused', {'id': app.id, 'reason': 'unpinned'});
       toast.show(
-        '${app.name} is unverified: no signing key on record, not installing',
+        '${app.name} is unverified: not installing',
         type: ToastType.warning,
       );
       return;
@@ -1343,7 +1343,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         return;
       }
       toast.show(
-        'Not opening ${overlayWait.$1.name}: without the permission there is no way back',
+        'Not opening ${overlayWait.$1.name}: no way back yet',
         type: ToastType.warning,
       );
     }
@@ -1621,7 +1621,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     final toast = ref.read(toastProvider.notifier);
     if (refuseUnlessStopped(ref, ref.read(vehicleProvider), 'app_launch', 'Stop to open apps')) return;
     if (!platform.canDrawOverlays()) {
-      toast.show('Allow OpenDash to display over other apps, so there is a way back');
+      toast.show('Allow display over apps, for a way back');
       await tracedPlatformCall('openOverlayPermissionSettings', platform.openOverlayPermissionSettings);
       return;
     }
@@ -1742,7 +1742,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     )) {
       _awaitingOverlay = (app, start);
       toast.show(
-        'Allow OpenDash to display over other apps, so there is a way back from ${app.name}',
+        'Allow display over apps to return from ${app.name}',
       );
       await tracedPlatformCall(
         'openOverlayPermissionSettings',
@@ -1769,7 +1769,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
         _outside = _systemFlow('system-notification_access', 'Music access');
         logEvent('apps', 'music_access', {'stage': 'asked', 'id': app.id});
         toast.show(
-          'Allow "OpenDash: music from CarPlay and Android Auto" to see ${app.name}\'s music on the dashboard, then come back',
+          'Allow OpenDash music access for ${app.name}',
         );
         return;
       }

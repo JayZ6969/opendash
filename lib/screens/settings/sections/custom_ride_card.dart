@@ -60,7 +60,7 @@ class _CustomRideCardState extends ConsumerState<CustomRideCard> {
       case false:
         toast.show('The scooter did not take the changes', type: ToastType.warning);
       case null:
-        toast.show('The scooter did not answer. Check the values after the next unlock', type: ToastType.warning);
+        toast.show('No answer. Check the values after unlocking', type: ToastType.warning);
     }
     setState(() => _busy = false);
   }

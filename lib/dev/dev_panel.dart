@@ -304,7 +304,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             _Toggle(label: 'Low beam', value: v.lowBeam, onChanged: n.setLowBeam),
             _Toggle(label: 'High beam', value: v.highBeam, onChanged: n.setHighBeam),
             _Toggle(label: 'Side stand', value: v.sideStand, onChanged: n.setSideStand),
-            // The two strips of `IdleLockWarning`, which only a real scooter
+            // The idle-lock countdown and stand hint (the strip's message), which only a real scooter
             // raises: here to look at them.
             ValueListenableBuilder<int?>(
               valueListenable: n.idleLockIn,

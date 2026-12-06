@@ -675,11 +675,11 @@ class OtaNotifier extends Notifier<OtaData> {
         !answered
             ? 'Could not reach GitHub'
             : unread != null
-            ? 'Could not read OpenDash $unread from GitHub. Try again in a minute.'
+            ? "Couldn't read OpenDash $unread. Try again soon"
             : state.offered
             ? 'OpenDash ${state.versionName} is available'
             : skippedOnly
-            ? 'Nothing newer than OpenDash ${state.versionName}, which you skipped'
+            ? 'Nothing newer than the skipped ${state.versionName}'
             : 'OpenDash is up to date',
         warning: !answered || unread != null,
       );

@@ -638,7 +638,7 @@ void main() {
           n.setUpHelper(retry: 'Update');
           async.flushMicrotasks();
           expect(platform.helperInstalls, 1);
-          expect(c.read(toastProvider)!.message, "Android's install screen was closed. Tap Update to open it again.");
+          expect(c.read(toastProvider)!.message, 'Install screen closed. Tap Update to reopen');
           expect(AnalyticsLogger.instance.recent('access', 'grant'), isEmpty);
 
           platform.onInstallHelper = null;
@@ -664,7 +664,7 @@ void main() {
           platform.onInstallHelper = () async => HelperInstall.refused;
           n.setUpHelper();
           async.flushMicrotasks();
-          expect(c.read(toastProvider)!.message, 'Android did not install OpenDash Helper. Tap Install to try again.');
+          expect(c.read(toastProvider)!.message, 'Helper not installed. Tap Install to retry');
         });
       });
     });
