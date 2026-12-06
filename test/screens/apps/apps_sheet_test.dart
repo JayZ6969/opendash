@@ -266,6 +266,17 @@ void main() {
     expect(tileIds(t).length, 1);
   });
 
+  testWidgets('a tap outside the search field puts the keyboard away', (t) async {
+    await pumpSheet(t);
+    await t.tap(k('apps-sheet-search'));
+    await t.pump();
+    final field = t.widget<TextField>(k('apps-sheet-search-field'));
+    expect(field.focusNode!.hasFocus, isTrue);
+    await t.tapAt(t.getCenter(k('apps-sheet-search')) + const Offset(0, 300));
+    await t.pump();
+    expect(field.focusNode!.hasFocus, isFalse);
+  });
+
   testWidgets('a long Recent row scrolls within its space, beside Close all', (t) async {
     await pumpSheet(t, recent: RecentRead(apps: [for (var i = 1; i <= 6; i++) RecentApp('org.app$i', 100 - i)]));
     expect(t.takeException(), isNull);

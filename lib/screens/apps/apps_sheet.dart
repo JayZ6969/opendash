@@ -386,6 +386,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                       key: const ValueKey('apps-sheet-search-field'),
                       controller: _search,
                       focusNode: _searchFocus,
+                      // On touch Flutter keeps the field focused when the
+                      // finger lands elsewhere, and the keyboard stays over
+                      // the grid; the tap itself still reaches what it hit.
+                      onTapOutside: (_) => _searchFocus.unfocus(),
                       onChanged: (_) => setState(() {
                         _page = 0;
                         if (_pages.hasClients) _pages.jumpToPage(0);
