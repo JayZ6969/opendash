@@ -1308,9 +1308,6 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
 
-  /// Stock's `BOOL_ENGINE_SOUND`, sent beside motor volume 0 / back.
-  void setEngineSound(bool on) {}
-
   /// The battery-health card is on screen: stock acknowledges HHMIS's saved
   /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
   void acknowledgeHealthPopup() {}

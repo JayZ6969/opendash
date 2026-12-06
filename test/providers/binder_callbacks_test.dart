@@ -646,40 +646,47 @@ void main() {
       h.dispose();
     });
 
-    test('engine sound off is motor volume 0 (what every HHMIS acts on) plus stock\'s BOOL_ENGINE_SOUND; on restores the last level', () async {
+    test('the Motor Sound slider is the switch: down to 0 sends 0 and reads off, BOOL_ENGINE_SOUND is never sent', () async {
       final h = _Harness();
       h.notifier.onEvent({'_connected': true, '_motorVolume': 5});
-      expect(h.container.read(soundSettingsProvider).engineSoundOn, isTrue);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isTrue);
       final n = h.container.read(soundSettingsProvider.notifier);
-      n.setEngineSound(false);
+      n.setMotorVolume(0);
       await Future<void>.delayed(Duration.zero);
-      expect(h.calls, ['setMotorVolume 0', 'sendBoolCmd BOOL_ENGINE_SOUND=false']);
-      expect(h.container.read(soundSettingsProvider).engineSoundOn, isFalse);
+      expect(h.calls, ['setMotorVolume 0']);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isFalse);
       h.calls.clear();
-      n.setEngineSound(true);
+      n.setMotorVolume(60);
       await Future<void>.delayed(Duration.zero);
-      expect(h.calls, ['setMotorVolume 10', 'sendBoolCmd BOOL_ENGINE_SOUND=true']);
-      expect(h.container.read(soundSettingsProvider).motorVolume, SoundSettingsNotifier.percentOfStored(5));
-      expect(_events('settings', 'engine_sound'), hasLength(2));
+      expect(h.calls, ['setMotorVolume ${SoundSettingsNotifier.vehicleLevel(60)}']);
+      expect(h.calls.any((c) => c.contains('ENGINE_SOUND')), isFalse);
       h.dispose();
     });
 
-    test('the switch follows the scooter: a stored 0 reads as off, a later level as on', () {
+    test('a slider position the scooter hears as 0 reads off', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, '_motorVolume': 5});
+      final n = h.container.read(soundSettingsProvider.notifier);
+      n.setMotorVolume(3);
+      await Future<void>.delayed(Duration.zero);
+      expect(SoundSettingsNotifier.vehicleLevel(3), 0);
+      expect(h.calls, ['setMotorVolume 0']);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isFalse, reason: 'the 2026-12-06 log: on, but silent');
+      h.calls.clear();
+      n.setMotorVolume(4);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, ['setMotorVolume 1']);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isTrue, reason: 'HHMIS rounds 1 / 2 up to an audible 1');
+      h.dispose();
+    });
+
+    test('Motor Sound follows the scooter: a stored 0 reads off, a later level on', () {
       final h = _Harness();
       h.notifier.onEvent({'_connected': true, '_motorVolume': 0});
-      expect(h.container.read(soundSettingsProvider).engineSoundOn, isFalse);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isFalse);
       h.notifier.onEvent({'_motorVolume': 3});
-      expect(h.container.read(soundSettingsProvider).engineSoundOn, isTrue);
+      expect(h.container.read(soundSettingsProvider).motorSoundOn, isTrue);
       expect(h.calls, isEmpty);
-      h.dispose();
-    });
-
-    test('switching it on with nothing remembered uses the default level', () async {
-      final h = _Harness();
-      h.notifier.onEvent({'_connected': true, '_motorVolume': 0});
-      h.container.read(soundSettingsProvider.notifier).setEngineSound(true);
-      await Future<void>.delayed(Duration.zero);
-      expect(h.calls.first, 'setMotorVolume ${SoundSettingsNotifier.vehicleLevel(const SoundSettings().motorVolume)}');
       h.dispose();
     });
 
