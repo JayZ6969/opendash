@@ -9,6 +9,7 @@ import '../../state/toast_state.dart';
 import '../../themes/engine/theme_api.dart' show NavPlacement;
 import '../status_bar/overlay_toolbar.dart';
 import 'alert_overlay.dart';
+import '../status_bar/status_bar.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../theme/tokens.dart';
@@ -32,7 +33,11 @@ final messagePlaceProvider = Provider<({double top, double centerX})>((ref) {
   final dashboard = const {ScreenState.parked, ScreenState.ready, ScreenState.riding}.contains(screen) && ref.watch(overlayTitleProvider) == null;
   final navActive = ref.watch(vehicleProvider.select((v) => v.navActive));
   final navBar = navActive && host.nav == NavPlacement.bar;
-  if (themed != null && dashboard && !navBar) return (top: themed.top, centerX: themed.centerX);
+  if (themed != null && dashboard && !navBar) {
+    // Never on the alert banner: a place near the top drops under it.
+    final under = StatusBar.height + ref.watch(alertBannerShiftProvider) + ToastOverlay.underToolbar;
+    return (top: themed.top < under && ref.watch(alertBannerShiftProvider) > 0 ? under : themed.top, centerX: themed.centerX);
+  }
   return (top: navBar ? ToastOverlay.topWithNav : ToastOverlay.top, centerX: 640.0);
 });
 

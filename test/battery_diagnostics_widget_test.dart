@@ -13,13 +13,8 @@ import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/colors.dart';
-import 'package:opendash/theme/dash_theme.dart';
-import 'package:opendash/theme/signal_colors.dart';
 import 'package:opendash/theme/tokens.dart';
-import 'package:opendash/widgets/indicators/telltale_icons.dart';
-import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 
 void main() {

@@ -264,7 +264,7 @@ void main() {
       v().openTrunk();
       await settle(tester);
       expect(container.read(vehicleProvider).trunkOpen, isFalse, reason: 'the seat stays shut at 40 km/h');
-      expect(find.text('Stop to open the boot'), findsOneWidget);
+      expect(find.text('Stop to open the trunk'), findsOneWidget);
       v().setSpeed(0);
       container.read(appErrorProvider.notifier).report(StateError('boom'));
       await settle(tester);
@@ -276,7 +276,7 @@ void main() {
       await tester.tap(k('error-trunk'));
       await settle(tester);
       expect(container.read(vehicleProvider).trunkOpen, isTrue);
-      expect(find.text('Boot opened'), findsOneWidget);
+      expect(find.text('Trunk opened'), findsOneWidget);
     });
 
     testWidgets('safe mode opens the trunk', (tester) async {

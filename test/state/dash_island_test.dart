@@ -1514,7 +1514,7 @@ void main() {
       });
     });
 
-    test('Open boot disappears once open and a delayed second tap does nothing', () {
+    test('Open trunk disappears once open and a delayed second tap does nothing', () {
       island((async, c, b, platform, v) {
         open(async, c, auto);
         b.emit('tap', {'id': 'row'});
@@ -2438,7 +2438,7 @@ void main() {
         open(async, c, auto);
         c
             .read(toastProvider.notifier)
-            .show('Stop to open the boot', type: ToastType.warning);
+            .show('Stop to open the trunk', type: ToastType.warning);
         expect(b.sets.last['state'], 'attention');
         expect((b.sets.last['att']! as Map)['badge'], '!');
         b.emit('tap', {'id': 'att'});

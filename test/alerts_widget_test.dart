@@ -172,10 +172,10 @@ void main() {
       await pumpApp(tester);
       v().toggleTrunk();
       await settle(tester);
-      expect(find.text('Boot opened'), findsOneWidget);
+      expect(find.text('Trunk opened'), findsOneWidget);
       v().setDriveMode(DriveMode.eco);
       await settle(tester);
-      expect(find.text('Boot opened'), findsNothing);
+      expect(find.text('Trunk opened'), findsNothing);
       expect(find.text('Drive mode: ECO'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await settle(tester);

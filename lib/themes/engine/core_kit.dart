@@ -1332,6 +1332,7 @@ class _ClassicParts implements ClassicParts {
             builder: (context, ref, _) => PowerBar(
               power: ref.watch(vehicleProvider.select((v) => v.power)),
               limited: ref.watch(powerViewProvider.select((p) => p.limited)),
+              parked: ref.watch(vehicleProvider.select((v) => v.vehicleState == VehicleState.parked)),
               maxPower: ref.watch(vehicleProvider.select(powerBarMaxFor)),
               maxRegen: ref.watch(vehicleProvider.select(regenBarMaxFor)),
               accent: ref.watch(accentProvider),

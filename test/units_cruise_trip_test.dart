@@ -325,16 +325,15 @@ void main() {
       expect(find.text('mi range'), findsOneWidget);
     });
 
-    testWidgets('now playing shows a letter tile with art and a note without', (tester) async {
+    testWidgets('now playing shows a music note, never the title\'s first letter (it read as a gear)', (tester) async {
       await pumpApp(tester);
       v().setMediaPlaying(true);
       await settle(tester);
-      expect(find.descendant(of: k('np-letter'), matching: find.text('N'), matchRoot: true), findsOneWidget);
-      expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+      expect(find.descendant(of: k('np-art'), matching: find.byIcon(Icons.music_note_rounded)), findsOneWidget);
+      expect(find.descendant(of: k('np-art'), matching: find.text('N')), findsNothing);
       v().setAlbumArt('');
       await settle(tester);
-      expect(k('np-letter'), findsNothing);
-      expect(find.byIcon(Icons.music_note_rounded), findsOneWidget);
+      expect(find.descendant(of: k('np-art'), matching: find.byIcon(Icons.music_note_rounded)), findsOneWidget);
     });
 
     testWidgets('emergency sheet lists the support number and toasts it on tap', (tester) async {

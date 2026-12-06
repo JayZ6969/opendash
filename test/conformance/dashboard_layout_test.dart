@@ -1526,6 +1526,7 @@ const lockRegions = [
   'lock-stock',
   'lock-brightness',
   'lock-version',
+  'lock-heading',
   'lock-not-connected',
   'connection-badge',
 ];
@@ -1589,6 +1590,9 @@ void noticesAndLock() {
             await d.settle();
             expect(tester.takeException(), isNull);
             expect(d.rect('lock-time'), isNotNull);
+            // Core's words over the dots on every face; the reason in their
+            // place while the scooter cannot be reached.
+            expect(d.rect('lock-heading') != null, connected);
             if (!connected) {
               expect(d.rect('lock-stock'), isNotNull);
               expect(d.rect('connection-badge'), isNotNull);
@@ -1600,7 +1604,7 @@ void noticesAndLock() {
             final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
             final k = tester.getRect(find.byType(Keypad));
             final keypad = Rect.fromLTRB(k.left * scale, k.top * scale, k.right * scale, k.bottom * scale);
-            for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
+            for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-heading', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
               if (d.rect(r) case final rect?) expect(rect.right, lessThanOrEqualTo(keypad.left - LockStyle.keypadClearance + 0.5), reason: r);
             }
             for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
@@ -1628,7 +1632,9 @@ void noticesAndLock() {
               ..setMediaPlaying(true)
               ..setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m')
               ..setSideStand(false)
-              ..setSpeed(52);
+              ..setSpeed(52)
+              ..setFault(true)
+              ..setFaultCode('P0A1F');
             await d.settle();
             await tester.pump(const Duration(seconds: 2));
             d.container.read(toastProvider.notifier).show('Hazard lights on');
@@ -1643,6 +1649,14 @@ void noticesAndLock() {
             }
             expect(d.offCanvas(['toast']), isEmpty);
             expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
+            // R4: what is read on the move at the riding floor; the banner's
+            // instruction on up to two lines, inside the banner.
+            expect(tester.widget<Text>(find.byKey(const ValueKey('toast-text'))).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            final body = tester.widget<Text>(find.byKey(const ValueKey('alert-body')));
+            expect(body.style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            expect(body.maxLines, 2);
+            final banner = d.rect('alert-banner')!;
+            expect(banner.contains(d.rect('alert-body')!.bottomRight - const Offset(0.5, 0.5)), isTrue);
           });
         }
       }

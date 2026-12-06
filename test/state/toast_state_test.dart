@@ -47,11 +47,11 @@ void main() {
     final c = ProviderContainer();
     c.listen(toastProvider, (_, _) {});
     final t = c.read(toastProvider.notifier);
-    t.show('Opening boot');
+    t.show('Opening trunk');
     t.show('Connected to HomeNet', logAs: 'Connected to <ssid>');
     t.show('x' * 200, type: ToastType.warning);
     final logged = AnalyticsLogger.instance.recent('ui', 'toast').map((e) => e['data']! as Map).toList();
-    expect(logged[0], {'message': 'Opening boot', 'type': 'info'});
+    expect(logged[0], {'message': 'Opening trunk', 'type': 'info'});
     expect(logged[1], {'message': 'Connected to <ssid>', 'type': 'info'});
     expect(logged[2], {'message': 'x' * ToastNotifier.logCap, 'type': 'warning'});
     expect(c.read(toastProvider)!.message, hasLength(200), reason: 'only the log line is cut');
@@ -75,7 +75,7 @@ void main() {
     v.setDriveMode(DriveMode.sport);
     expect(c.read(toastProvider)!.message, 'Drive mode: SPORT');
     v.toggleTrunk();
-    expect(c.read(toastProvider)!.message, 'Boot opened');
+    expect(c.read(toastProvider)!.message, 'Trunk opened');
     expect(c.read(toastProvider)!.type, ToastType.success);
     v.toggleHighBeam();
     expect(c.read(toastProvider)!.message, 'High beam on');

@@ -1694,10 +1694,10 @@ void main() {
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 3});
-      expect(shown, ['Boot open', 'Boot closed']);
+      expect(shown, ['Trunk open', 'Trunk closed']);
       h.notifier.onEvent({'INT_VEHICLE_STATE': 6});
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});
-      expect(shown.last, 'Boot open');
+      expect(shown.last, 'Trunk open');
       h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'INT_VEHICLE_SPEED': 20});
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 3});
       h.notifier.onEvent({'INT_VEHICLE_TRUNK_STATUS': 2});

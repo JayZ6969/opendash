@@ -6,7 +6,6 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/active_theme.dart';
-import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';

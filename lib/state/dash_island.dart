@@ -883,7 +883,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'controls': [
         {'id': 'hazard', 'label': 'Hazard', 'on': v.hazard, 'enabled': true},
         if (beamKey) {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
-        if (canOpenBoot) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
+        if (canOpenBoot) {'id': 'trunk', 'label': 'Open trunk', 'on': false, 'enabled': true},
       ],
       // Android's Back for the app in front: the head unit has no button
       // for it. Stopped only, as the apps are. Shown whether or not
