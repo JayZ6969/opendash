@@ -941,8 +941,12 @@ class DashIsland extends Notifier<IslandModel?> {
       'navBack': !diagnostics && !moving,
       // The expanded panel replaces the helper row and owns its Dashboard action.
       'wayBack': true,
+      // Only the way back to the app another screen is over (2026-12-06):
+      // with Hazard, Trunk, Back, Dashboard and up to three recent apps the
+      // keys shrank and their names were cut off. The Apps sheet, one key
+      // away, has every app and a Recent row.
       'apps': [
-        if (!diagnostics) for (final a in _switchable(app)) {'id': a.id, 'label': a.chipName},
+        if (!diagnostics) for (final a in _switchable(app).take(1).where((a) => a.id == app.id)) {'id': a.id, 'label': a.chipName},
       ],
       // A step of the guide, drawn by the helper round its island and row:
       // only a helper that knows it, over an app, stopped, nothing holding

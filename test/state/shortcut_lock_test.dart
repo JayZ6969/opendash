@@ -138,4 +138,26 @@ void main() {
       expect(results(), ['refused']);
     });
   });
+
+  test('READY at a standstill is not Park: neither the key nor the shade locks (2026-12-06 log)', () {
+    live((async, c, v) {
+      v.setVehicleState(VehicleState.ready);
+      v.setSpeed(0);
+      async.elapse(const Duration(seconds: 3));
+      final lock = c.read(shortcutLockProvider.notifier);
+      lock.tap();
+      expect(c.read(shortcutLockProvider), isFalse, reason: 'it does not arm');
+      expect(results().last, 'refused');
+      expect(toast(c), 'Switch to Park to lock the scooter');
+      c.read(lockingProvider.notifier).start();
+      expect(c.read(lockingProvider), isFalse);
+      expect(v.locks, 0);
+      v.setVehicleState(VehicleState.parked);
+      async.elapse(const Duration(seconds: 3));
+      c.read(lockingProvider.notifier).start();
+      expect(c.read(lockingProvider), isTrue);
+      async.elapse(const Duration(seconds: 5));
+      expect(v.locks, 1, reason: 'in Park it locks as before');
+    });
+  });
 }

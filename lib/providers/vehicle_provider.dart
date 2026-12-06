@@ -4207,6 +4207,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     )) {
       return;
     }
+    if (source == LockSource.userLock && refuseUnlessParked(ref, state, source.name)) return;
     // Hazards off with the lock, as stock's vacation flow does before its
     // lock (SettingsInfoManager on ACTION_LOCKSCOOTER, the vacation popup's
     // button): a lock that leaves them flashing drains the battery.
@@ -4258,6 +4259,10 @@ class AidlVehicleNotifier extends VehicleNotifier {
           _lockCanCheck = Timer(canLockEchoWait, () {
             _lockCanCheck = null;
             if (state.pendingLock != attempt || state.lockFailedAtMicros != null || !state.provenStopped) return;
+            if (source == LockSource.userLock && !lockStateAllowed(state)) {
+              logEvent('safety', 'lock_fallback_dropped', {'state': state.vehicleState.name});
+              return;
+            }
             logEvent('safety', 'lock_can_unconfirmed', {'via': can.via});
             _send('sendIntCmd', {'cmd': cmd, 'value': value});
           });
