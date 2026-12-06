@@ -138,6 +138,7 @@ class OutsideAppsNotifier extends Notifier<OutsideApps> {
   /// One read at a time; one asked for during it runs after it, as the
   /// first may have been answered before an uninstall went through.
   Future<void> refresh() async {
+    if (!ref.mounted) return;
     if (_reading) {
       _again = true;
       return;
