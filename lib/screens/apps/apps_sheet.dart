@@ -27,6 +27,7 @@ import '../../theme/dash_theme.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../state/strip_edge.dart';
+import '../../state/view_keep.dart';
 import '../../widgets/controls/edge_swipe.dart';
 import '../../widgets/status_bar/status_bar.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -60,11 +61,11 @@ class AppsSheet extends ConsumerStatefulWidget {
 }
 
 class _AppsSheetState extends ConsumerState<AppsSheet> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: _kept?.readState(context, identifier: 'apps-search') as String?);
   final _searchFocus = FocusNode();
-  final _pages = PageController();
-  late AppsGroup _group = _startGroup();
-  int _page = 0;
+  late final _pages = PageController(initialPage: _page);
+  late AppsGroup _group = _kept?.readState(context, identifier: 'apps-group') as AppsGroup? ?? _startGroup();
+  late int _page = _kept?.readState(context, identifier: 'apps-page') as int? ?? 0;
 
   CatalogApp? _confirmApp;
   int? _confirmSize;
@@ -76,6 +77,12 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   String? _scrolledTo;
 
   bool get _overApp => widget.surface == AppSurface.overlay;
+
+  /// The group, page and search, kept across a theme switch's remount
+  /// (`DashAppsSheet`'s `ViewKeep`); over another app there is none. Held
+  /// from the first build: a sheet fading out writes to the bucket it was
+  /// opened with, not the next opening's.
+  late final PageStorageBucket? _kept = _overApp ? null : PageStorage.maybeOf(context);
   late final AppIconCache _icons = ref.read(appIconCacheProvider);
 
   AppsGroup _startGroup() {
@@ -225,6 +232,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    _kept
+      ?..writeState(context, _group, identifier: 'apps-group')
+      ..writeState(context, _page, identifier: 'apps-page')
+      ..writeState(context, _search.text, identifier: 'apps-search');
     // Asked for one app's card (the dashboard's "Get Maps"): the Store.
     ref.listen(appsFocusProvider, (_, focus) {
       if (focus != null) setState(() => _group = AppsGroup.store);
@@ -285,7 +296,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                       child: query.trim().isEmpty && group == AppsGroup.store
                           ? _store(statuses, catalog, beta)
                           : query.trim().isEmpty && group == AppsGroup.notTrusted && outside.warned.isNotEmpty
-                              ? SingleChildScrollView(child: WarnedAppsList(apps: outside.warned))
+                              ? SingleChildScrollView(key: const PageStorageKey('apps-warned'), child: WarnedAppsList(apps: outside.warned))
                               : _grid(theme, shownIn(apps, group, query)),
                     ),
                   ],
@@ -391,6 +402,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           const SizedBox(width: 20),
           Expanded(
             child: ListView(
+              key: const PageStorageKey('apps-recent'),
               scrollDirection: Axis.horizontal,
               children: [
                 for (final r in recent) ...[
@@ -570,6 +582,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
       builder: (context, box) {
         final width = (box.maxWidth - 2 * gap) / 3;
         return SingleChildScrollView(
+          key: const PageStorageKey('apps-store'),
           physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(
@@ -999,40 +1012,44 @@ class DashAppsSheet extends ConsumerWidget {
     final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
     final bottom = ref.watch(stripAtBottomProvider);
     void close() => ref.read(appLauncherOpenProvider.notifier).close();
-    return AnimatedSwitcher(
-      duration: DashMotion.fast,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, anim) => FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
-      ),
-      child: !open
-          ? const SizedBox.shrink()
-          : Stack(
-              key: const ValueKey('dash-apps-sheet'),
-              fit: StackFit.expand,
-              children: [
-                AppsSheetBackdrop(surface: AppSurface.dash, onTap: close),
-                // Clear of the status strip, which stays over every page.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: shift + (bottom ? 0 : StatusBar.height - AppsSheet.margin),
-                  bottom: bottom ? StatusBar.height - AppsSheet.margin : 0,
-                  child: EdgeSwipe(
-                    target: 'apps-swipe-down',
-                    down: true,
-                    claim: true,
-                    onSwipe: () {
-                      uiSwipe('apps-swipe-down');
-                      close();
-                    },
-                    child: const AppsSheet(surface: AppSurface.dash),
+    return ViewKeep(
+      id: 'apps',
+      reset: open,
+      child: AnimatedSwitcher(
+        duration: DashMotion.fast,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
+        ),
+        child: !open
+            ? const SizedBox.shrink()
+            : Stack(
+                key: const ValueKey('dash-apps-sheet'),
+                fit: StackFit.expand,
+                children: [
+                  AppsSheetBackdrop(surface: AppSurface.dash, onTap: close),
+                  // Clear of the status strip, which stays over every page.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: shift + (bottom ? 0 : StatusBar.height - AppsSheet.margin),
+                    bottom: bottom ? StatusBar.height - AppsSheet.margin : 0,
+                    child: EdgeSwipe(
+                      target: 'apps-swipe-down',
+                      down: true,
+                      claim: true,
+                      onSwipe: () {
+                        uiSwipe('apps-swipe-down');
+                        close();
+                      },
+                      child: const AppsSheet(surface: AppSurface.dash),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

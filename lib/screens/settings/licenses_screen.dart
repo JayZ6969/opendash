@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/app_catalog.dart';
 import '../../state/settings_state.dart';
+import '../../state/view_keep.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -74,7 +75,7 @@ class LicensesScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: open ? const _Body() : const SizedBox.shrink(),
+      child: ViewKeep(id: 'licenses', reset: open, child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -100,6 +101,7 @@ class _Body extends ConsumerWidget {
                 loading: () => Center(child: Text('Reading licences…', style: DashText.caption(18))),
                 error: (_, _) => Center(child: Text('Licences could not be read', style: DashText.caption(18))),
                 data: (list) => ListView.builder(
+                  key: const PageStorageKey('licenses-list'),
                   itemCount: list.length,
                   itemExtent: 72,
                   itemBuilder: (context, i) {
@@ -146,6 +148,7 @@ class _LicenseDetail extends StatelessWidget {
           const SizedBox(height: 12),
           Expanded(
             child: ListView.separated(
+              key: PageStorageKey('licenses-$package'),
               itemCount: texts.length,
               separatorBuilder: (_, _) => const SettingsDivider(),
               itemBuilder: (context, i) => Text(texts[i], style: DashText.caption(18, color: DashColors.bone)),

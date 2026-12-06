@@ -13,6 +13,7 @@ import '../indicators/trip_strip.dart';
 import 'nav_bar.dart';
 import '../../state/theme_state.dart';
 import '../../state/whats_new.dart';
+import '../../state/view_keep.dart';
 import '../../theme/colors.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/modal.dart';
@@ -89,6 +90,10 @@ class WhatsNewOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(whatsNewListProvider);
+    return ViewKeep(id: 'whats-new', reset: open, child: _shown(ref, open));
+  }
+
+  Widget _shown(WidgetRef ref, ReleaseNotes? open) {
     if (open != null) return _List(open);
     if (!ref.watch(whatsNewTurnProvider)) return const SizedBox.shrink();
     if (ref.watch(whatsNewReturnProvider) case final visit?) return _Return(visit.notes);
@@ -262,6 +267,7 @@ class _List extends ConsumerWidget {
                   const SizedBox(height: 12),
                   Flexible(
                     child: SingleChildScrollView(
+                      key: const PageStorageKey('whats-new-notes'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
