@@ -5,6 +5,7 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -109,7 +110,9 @@ void main() {
     });
 
     testWidgets('the shortcut, GET MAPS, still stands back on the move', (tester) async {
-      await boot(tester, themeById('apex'));
+      final c = await boot(tester, themeById('apex'));
+      c.read(shortcutChoiceProvider.notifier).choose('maps');
+      await tester.pump(const Duration(milliseconds: 600));
       expect(keyStrength(tester, k('shortcut-key')), lessThan(1));
     });
   });

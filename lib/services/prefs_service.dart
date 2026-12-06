@@ -145,7 +145,7 @@ abstract final class PrefsKeys {
   static const themeWithdrawnPending = 'theme.withdrawnPending';
   static const use24h = 'use24h';
 
-  /// The dashboard's shortcut key: a catalog app id, or `none`. Unset
+  /// The dashboard's shortcut key: a catalog app id, `lock` or `none`. Unset
   /// until the rider chooses (`lib/state/shortcut_key.dart`).
   static const shortcutKey = 'shortcutKey';
   static const useMiles = 'useMiles';

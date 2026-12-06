@@ -11,6 +11,7 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/locked/keypad.dart';
+import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -170,6 +171,7 @@ void main() {
 
   testWidgets('the shortcut (GET MAPS) refuses on the move; APPS opens Apps at a stop', (tester) async {
     final c = await boot(tester);
+    c.read(shortcutChoiceProvider.notifier).choose('maps');
     ride(c, 25);
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('shortcut-key')));
