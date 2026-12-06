@@ -126,6 +126,7 @@ abstract final class RiderPrefs {
     PrefsKeys.busLog,
     PrefsKeys.busLogMinutesLeft,
     PrefsKeys.storageWarned,
+    PrefsKeys.noticesSeen,
     PrefsKeys.tripHintDone,
     PrefsKeys.termsAccepted,
     PrefsKeys.termsAcceptedVia,
