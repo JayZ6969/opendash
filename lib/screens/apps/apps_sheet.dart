@@ -1057,8 +1057,32 @@ class DashAppsSheet extends ConsumerWidget {
 /// The root over another app: the one engine draws only this, on
 /// transparent, laid out on the 1280x768 canvas like the dash. A tap on
 /// the tint beside the sheet closes it.
-class OverlayAppsSheet extends ConsumerWidget {
+/// Built by the app's root, outside its Navigator: the Overlay here is
+/// what the search field's text selection needs above it.
+class OverlayAppsSheet extends StatefulWidget {
   const OverlayAppsSheet({super.key});
+
+  @override
+  State<OverlayAppsSheet> createState() => _OverlayAppsSheetState();
+}
+
+class _OverlayAppsSheetState extends State<OverlayAppsSheet> {
+  final _entry = OverlayEntry(builder: (_) => const _OverlaySheetBody());
+
+  @override
+  void dispose() {
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
+}
+
+class _OverlaySheetBody extends ConsumerWidget {
+  const _OverlaySheetBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Material(

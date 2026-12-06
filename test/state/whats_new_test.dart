@@ -187,6 +187,7 @@ void main() {
     await tester.pump();
     final i = indexOf('themes');
     expect(find.descendant(of: find.byKey(ValueKey('whats-new-show-$i')), matching: find.text('Try Apex')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-$i')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-$i')));
     await tester.pump();
     expect(c.read(themeTrialProvider)?.to, 'apex');
@@ -269,6 +270,7 @@ void main() {
     final c = await boot(tester);
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump();
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(settingsScreenOpenProvider), isTrue);
@@ -277,6 +279,7 @@ void main() {
 
     c.read(whatsNewListProvider.notifier).open(via: 'about');
     await tester.pump();
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(diagnosticsOpenProvider), isTrue);
@@ -289,6 +292,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('whats-new-open')));
     await tester.pump();
     expect(find.byKey(const ValueKey('whats-new-left')), findsNothing, reason: 'nothing seen yet: no count');
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('connectivity')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(settingsScreenOpenProvider), isTrue);
@@ -313,6 +317,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('whats-new-left'))).data, '${leftAfter(c, {'connectivity'})} left');
 
     // A second line: Diagnostics this time, and back again.
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('true-range')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(c.read(diagnosticsOpenProvider), isTrue);
@@ -343,6 +348,7 @@ void main() {
     c.read(whatsNewListProvider.notifier).open(via: 'card');
     await tester.pump();
     // The trip page is on the dash itself: the way back is there at once.
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(list, findsNothing);
@@ -435,6 +441,7 @@ void main() {
     AnalyticsLogger.instance.resetForTest();
     c.read(whatsNewListProvider.notifier).open(via: 'card');
     await tester.pump();
+    await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
     await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('trip')}')));
     await tester.pump(const Duration(seconds: 1));
     expect(c.read(widgetPageProvider), 2);
@@ -450,6 +457,7 @@ void main() {
       final c = await boot(tester);
       c.read(whatsNewListProvider.notifier).open(via: 'card');
       await tester.pump();
+      await tester.ensureVisible(find.byKey(ValueKey('whats-new-show-${indexOf('quick-controls')}')));
       await tester.tap(find.byKey(ValueKey('whats-new-show-${indexOf('quick-controls')}')));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));

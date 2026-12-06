@@ -4,13 +4,16 @@ import '../services/analytics_logger.dart';
 import '../services/prefs_service.dart';
 
 /// The island guide's steps, in order, in OpenDash's own words. Drawn by
-/// OpenDash Helper around its live island and row (`GuideMarks.kt`).
+/// OpenDash Helper around its live island and row (`GuideMarks.kt`), in
+/// two lines at most.
 enum GuideStep {
-  tap('Tap the island for hazard, high beam and more'),
+  tap('Tap the island for hazard and more'),
   pullDown('Pull it down for all your apps'),
   pullUp('Pull it up to tuck it away'),
   hold('Press and hold, then drag to move it'),
-  nav('Dashboard and Back are always here');
+  // The closing tip: the high beam key is a backup control, off until a
+  // rider with a broken handlebar switch turns it on.
+  nav('Dashboard and Back stay. Broken switch? Riding → Backup controls');
 
   const GuideStep(this.text);
   final String text;

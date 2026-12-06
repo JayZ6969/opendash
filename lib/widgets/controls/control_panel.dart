@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/active_theme.dart';
+import '../../state/backup_controls.dart';
 import '../../themes/engine/theme_api.dart' show QuickControlsPull, StripEdge, TelltaleAnchor;
 
 import '../../models/vehicle_data.dart';
@@ -313,6 +314,9 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
   final hazardAvailable = ref.watch(
     scooterCapabilitiesProvider.select((c) => c.hazard),
   );
+  // Only for a broken handlebar switch, once the rider turns it on
+  // (Settings → Riding → Backup controls): it fights a working one.
+  final beamKey = ref.watch(backupControlsProvider.select((b) => b.contains(BackupControl.highBeam)));
   final n = ref.read(vehicleProvider.notifier);
   return [
     if (!charging)
@@ -332,15 +336,15 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
             },
             icon: (fg) => Icon(Icons.warning_amber_rounded, size: 42, color: fg),
           ),
-        // Always there, so the high beam is never a trip to another app
-        // away (2026-11-30: the owner's handlebar button is broken, and
-        // every pull at a stop found no key). With the lamp lit it switches
+        // A backup control (2026-11-30: the owner's handlebar button is
+        // broken, and every pull at a stop found no key; 2026-12-06: off by
+        // default, since it fights a working switch). With the lamp lit it switches
         // the high beam, or pauses a smart headlight that holds it. With
         // the lamp out the only thing it moves is the smart headlight: a
         // pause for the ride ahead, or its end. The DRL switch it also was
         // before riding never moved the lamp (on Gen 1 and on MoveOS 5),
         // and the indicators are the handlebar's.
-        if (headlamp)
+        if (beamKey && headlamp)
           QuickKey(
             id: 'ctl-beam',
             active: true,
@@ -363,7 +367,7 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
                 : null,
             icon: (fg) => BeamIcon(high: highBeam, on: true, color: fg),
           )
-        else
+        else if (beamKey)
           QuickKey(
             id: 'ctl-beam',
             enabled: smartHeadlight != SmartHeadlight.off,

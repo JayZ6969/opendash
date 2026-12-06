@@ -31,6 +31,7 @@ import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// The mock is never "HHMIS-backed", so its speed is always trusted; this
 /// one can be told the feed went away.
@@ -89,6 +90,9 @@ Map<Object?, Object?>? _lockLine(Map<String, Object?> model) {
 }
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUp(AnalyticsLogger.instance.resetForTest);
 
   final auto = appCatalog.firstWhere((a) => a.id == 'android-auto');
@@ -784,6 +788,19 @@ void main() {
       });
     });
 
+    test('a tab tucked to the bottom comes back on a pull up, and only that way', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'tucked', reason: 'down runs into the bottom edge');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'tucked', 'to': 'compact'});
+      });
+    });
+
     test('a pull from the helper reaches Dart as a gesture', () {
       island((async, c, b, platform, v) {
         helper5(b);
@@ -1268,6 +1285,23 @@ void main() {
         );
         async.elapse(DashIsland.panelAutoClose);
         expect(b.sets.last['state'], 'compact');
+      });
+    });
+
+    test('the high beam key is there only with its backup control on, and a stray tap does nothing', () {
+      BackupControls.debugInitial = null;
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'trunk']);
+        b.emit('tap', {'id': 'highBeam'});
+        expect(c.read(vehicleProvider).highBeam, isFalse);
+        expect(_logged('ui', 'tap').where((e) => e['target'] == 'island-high-beam'), isEmpty);
+        c.read(backupControlsProvider.notifier).set(BackupControl.highBeam, true);
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'highBeam', 'trunk']);
+        b.emit('tap', {'id': 'highBeam'});
+        expect(c.read(vehicleProvider).highBeam, isTrue);
       });
     });
 

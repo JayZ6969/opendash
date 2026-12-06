@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../themes/host_test_themes.dart';
 import 'support.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// What the dashboard puts on the glass, by key, with Classic's cluster and
 /// the right edge's panel (the host test themes'). Nothing in this list may
@@ -68,6 +69,9 @@ const regions = [
   'dot-1',
   'dot-2',
   'ctl-handle',
+  // Core's edge handles (`EdgeHandle`): the pills that mark the pulls.
+  'apps-handle',
+  'pull-handle',
   'battery-ring',
   'nav-close',
   'nav-totals',
@@ -202,6 +206,8 @@ const apexRegions = [
   // The time keeps the strip's middle; the tell-tales follow the lamps
   // (`TelltaleAnchor.statusLeft`), every one of them clear of it.
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'tt-cruise',
   'tt-hillHold',
   'tt-apb',
@@ -449,6 +455,8 @@ bool underEdgePanel(Dash d, Rect? panel, String r) =>
 const motionThemeIds = ['pulse', 'ember', 'blades', 'ribbon', 'terrain'];
 final motionRegions = [
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'status-apps',
   'status-settings',
   'status-wifi',
@@ -509,6 +517,8 @@ final motionTaps = {
 /// its keys, readouts, nav and media, and its charging face.
 const cockpitRegions = [
   'status-clock',
+  'apps-handle',
+  'pull-handle',
   'tt-cruise',
   'tt-hillHold',
   'tt-apb',
@@ -960,6 +970,9 @@ final choiceOnly = <String, bool Function(DashSkin)>{
 final conformanceThemes = [...themeRegistry, ...hostTestThemes];
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUpAll(loadDashFonts);
   setUp(() => whatsNewVersion = '0.4.0');
   tearDown(() => whatsNewVersion = appVersion);

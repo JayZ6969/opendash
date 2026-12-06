@@ -24,6 +24,7 @@ import 'apps_sheet_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
 import 'format_settings.dart';
+import 'backup_controls.dart';
 import 'island_guide.dart';
 import 'last_known.dart';
 import 'prompt_surface.dart';
@@ -244,6 +245,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(vehicleProvider.select(_shown));
     on(rangeReadoutProvider);
     on(useMilesProvider);
+    on(backupControlsProvider);
     ref.listen(ridingLockoutProvider, (_, moving) {
       _panelOpen = false;
       _panelTimer?.cancel();
@@ -731,6 +733,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // As the dashboard's key: a boot that reads open or unknown may be a
     // stale latch (2026-12-01), so only one known to be open hides it.
     final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
+    // A stand-in for a broken handlebar switch, only once the rider has
+    // turned it on (Settings → Riding → Backup controls).
+    final beamKey = ref.read(backupControlsProvider).contains(BackupControl.highBeam);
     final speedShown = v.speedTrusted;
     final useMiles = ref.read(useMilesProvider);
     // The dashboard's figure (True Range once learned), not the VCU's.
@@ -869,7 +874,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'att': attention,
       'controls': [
         {'id': 'hazard', 'label': 'Hazard', 'on': v.hazard, 'enabled': true},
-        {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
+        if (beamKey) {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
         if (canOpenBoot) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
       ],
       // Android's Back for the app in front: the head unit has no button
@@ -1155,7 +1160,7 @@ class DashIsland extends Notifier<IslandModel?> {
         if (model == null || ref.read(vehicleProvider).locked) return;
         final kind = args['kind'] as String? ?? '';
         final before = model.content['guide'] != null;
-        _gesture(kind, model);
+        _gesture(kind, model, fromBottom: args['edge'] == 'bottom');
         if (before) ref.read(islandGuideProvider.notifier).heard(kind);
       case 'guide':
         if (model?.content['guide'] == null) return;
@@ -1241,7 +1246,7 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'hazard':
         uiTap('island-hazard');
         vehicle.toggleHazard();
-      case 'highBeam':
+      case 'highBeam' when ref.read(backupControlsProvider).contains(BackupControl.highBeam):
         uiTap('island-high-beam');
         vehicle.toggleHighBeam();
       case 'trunk' when model.content['trunk'] == true:
@@ -1303,7 +1308,7 @@ class DashIsland extends Notifier<IslandModel?> {
   /// A pull or a hold Kotlin recognised on the island or its tab
   /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
   /// Apps sheet; up closes the panel, then tucks.
-  void _gesture(String kind, IslandModel model) {
+  void _gesture(String kind, IslandModel model, {bool fromBottom = false}) {
     final from = model.state;
     if (kind == 'hold') {
       logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
@@ -1319,7 +1324,10 @@ class DashIsland extends Notifier<IslandModel?> {
       return;
     }
     switch ((kind, from)) {
-      case ('pull_down', 'tucked'):
+      // Away from the edge it is tucked to: down from the top, up from the
+      // bottom.
+      case ('pull_down', 'tucked') when !fromBottom:
+      case ('pull_up', 'tucked') when fromBottom:
         _resetTuck(false);
         uiTap('island-untuck', {'from': 'pull'});
         _sync('untuck');
