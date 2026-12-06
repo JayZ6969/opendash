@@ -193,6 +193,26 @@ void main() {
     expect(k('apps-sheet-recent'), findsNothing, reason: 'nothing left to show');
   });
 
+  testWidgets('a flagged app in Recent goes through the passcode and the warning, never one tap past them', (t) async {
+    final (c, platform) = await pumpSheet(t, recent: const RecentRead(apps: [RecentApp('com.mod.hmi', 30)]));
+    c.read(vehicleProvider.notifier).setLocked(false);
+    await t.tap(k('apps-recent-com.mod.hmi'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(platform.launched, isEmpty);
+    expect(c.read(outsideAppProvider), isNull);
+    expect(c.read(passcodeGateProvider).open, isTrue);
+  });
+
+  testWidgets('a flagged app is refused on any way in but the warning', (t) async {
+    final (c, platform) = await pumpSheet(t);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    await c.read(appManagerProvider.notifier).launchOutside(const InstalledApp(package: 'com.mod.hmi', label: 'Mod Home'), id: 'recent');
+    expect(platform.launched, isEmpty);
+    expect(c.read(outsideAppProvider), isNull);
+    expect(AnalyticsLogger.instance.recent('apps', 'flagged_launch_refused').single['data'], {'via': 'recent'});
+  });
+
   testWidgets('no Recent row without usage access', (t) async {
     await pumpSheet(t, recent: null);
     expect(k('apps-sheet-recent'), findsNothing);
