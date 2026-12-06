@@ -180,6 +180,17 @@ class MockPlatformService implements PlatformService {
   @override
   Future<({String? path, String? text, bool denied, bool missing})> readTechPackConfig() async => techPackConfig;
 
+  final stockConfigs = <String, String>{};
+
+  @override
+  Future<({String? path, String? text, bool denied, bool missing})> readStockConfig(List<String> paths) async {
+    for (final p in paths) {
+      final text = stockConfigs[p];
+      if (text != null) return (path: p, text: text, denied: false, missing: false);
+    }
+    return (path: null, text: null, denied: false, missing: true);
+  }
+
   @override
   Future<bool> openNotificationAccessSettings() async {
     systemPages.add('notification_access');

@@ -65,6 +65,11 @@ class StockProfile {
   static const techPackListV2 = 'featureListV2';
   String get techPackFeatureList => techPackListV1;
 
+  /// Where this software's dashboard finds `som_application_config.json`
+  /// (`COTAConfigurationManager.readSOMConfig`), data copy first.
+  List<String> get somApplicationConfigPaths =>
+      const ['/data/ola/config/som_application_config.json', '/vendor/etc/config/som_application_config.json'];
+
   /// Whether this software's dashboard puts regen back to Default when the
   /// scooter withdraws the levels (INT_TECH_PACH_REGEN not 1): 4.6.14 and
   /// 7.1.30 do; 5.0.x holds them available whatever it says.
@@ -359,6 +364,10 @@ class Service7Profile extends MoveOs5Profile {
 
   @override
   String? get smartParkCommand => 'SMART_PARK_TOGGLE';
+
+  @override
+  List<String> get somApplicationConfigPaths =>
+      const ['/data/vendor/ola/config/som_application_config.json', '/vendor/etc/ola/config/som_application_config.json'];
 
   // 7.1.30's tech-pack classes are 4.6.14's.
   @override

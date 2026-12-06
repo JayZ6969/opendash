@@ -27,4 +27,11 @@ class TechPackFileTest {
     fun `neither copy`() {
         assertEquals(emptyMap<String, Any?>(), TechPackFile.read({ false }) { "" })
     }
+
+    @Test
+    fun `the scooter config, per generation, and nothing outside the known files`() {
+        val gen3 = listOf("/data/vendor/ola/config/som_application_config.json", "/vendor/etc/ola/config/som_application_config.json")
+        assertEquals(gen3[1], TechPackFile.read(gen3, { it.startsWith("/vendor") }) { "{}" }["path"])
+        assertEquals(emptyMap<String, Any?>(), TechPackFile.read(listOf("/data/data/x/secret.json"), { true }) { "{}" })
+    }
 }

@@ -27,6 +27,7 @@ class ScooterCapabilities {
     this.vehicleType,
     this.diagnosticsAbsent = const {},
     this.techPack = TechPack.unread,
+    this.tpmsConfig,
   });
 
   final StockIdentity? software;
@@ -41,6 +42,9 @@ class ScooterCapabilities {
   /// `tech_pack_config.json` as this software's dashboard acts on it
   /// (`techPackProvider`); unread allows everything.
   final TechPack techPack;
+
+  /// `som_application_config.json`'s tyre pressure switch; null undecided.
+  final bool? tpmsConfig;
 
   /// 5.0.x hides the custom ride mode when the tech pack has DIY_MODE off
   /// (`SettingsInfoManager.sendCustomRideBasedOnProfile`, after the data
@@ -101,7 +105,7 @@ class ScooterCapabilities {
   /// MoveOS 5's tyre pressure estimate and its alert switch.
   bool get tpms {
     final cmd = StockProfile.of(software).tpmsToggleCommand;
-    return software == null || (cmd != null && sends(cmd));
+    return tpmsConfig != false && (software == null || (cmd != null && sends(cmd)));
   }
 
   bool get hyper => StockProfile.of(software).showsHyper(vehicleType);
@@ -148,5 +152,6 @@ final scooterCapabilitiesProvider = Provider<ScooterCapabilities>((ref) {
     vehicleType: type,
     diagnosticsAbsent: ref.watch(diagnosticsAbsentProvider),
     techPack: ref.watch(techPackProvider),
+    tpmsConfig: ref.watch(somTpmsProvider),
   );
 });

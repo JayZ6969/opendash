@@ -8,6 +8,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/stock_profile.dart';
 import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/services/bt_bridge.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/services/recovery_service.dart';
@@ -39,15 +40,34 @@ class _Shell implements RecoveryClient {
   Future<void> shutdown() async {}
 }
 
+class _Hpms extends BtBridge {
+  final sent = <Object?>[];
+
+  @override
+  Stream<dynamic> events() => const Stream.empty();
+
+  @override
+  Future<Object?> invoke(String method, [Object? args]) async {
+    if (method == 'hpmsTechPack') {
+      final list = (args! as Map)['features'] as List;
+      sent.add(list);
+      return list.length;
+    }
+    return null;
+  }
+}
+
 class _Scooter {
   _Scooter(String software, {required this.platform}) {
     container = ProviderContainer(overrides: [
       platformServiceProvider.overrideWithValue(platform),
+      btBridgeProvider.overrideWithValue(hpms),
       vehicleProvider.overrideWith(() => AidlVehicleNotifier(
             identity: stockIdentity(software),
             events: events.stream,
             invoke: (method, args) async {
               if (args is Map && args['cmd'] == 'REGEN_SETTINGS_UPDATE') calls.add('REGEN_SETTINGS_UPDATE=${args['value']}');
+              if (args is Map && args['cmd'] == 'TPMS_TOGGLE') calls.add('TPMS_TOGGLE=${args['value']}');
               return true;
             },
           )),
@@ -57,6 +77,7 @@ class _Scooter {
   }
 
   final MockPlatformService platform;
+  final hpms = _Hpms();
   final events = StreamController<dynamic>();
   final calls = <String>[];
   late final ProviderContainer container;
@@ -185,6 +206,86 @@ void main() {
       expect(four.container.read(vehicleProvider).regenMode, RegenMode.standard);
       s.dispose();
       four.dispose();
+    });
+  });
+
+  group('handed to the profile service as 5.0.x does', () {
+    test('every feature read, with on or off, after each read; 4.6.14 and 7.1.30 send nothing', () async {
+      final file = _file(_v2, {'DIY_MODE': 'OFF_EXPIRED', 'MOODS': 'ON_TRIAL'});
+      final s = _Scooter('gen1-moveos5-5.0.2', platform: MockPlatformService()
+        ..techPackConfig = (path: '/data/ola/config/tech_pack_config.json', text: file, denied: false, missing: false));
+      await s.unlock();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.hpms.sent, [
+        [
+          ['DIY_MODE', false],
+          ['MOODS', true],
+        ],
+      ]);
+      expect(AnalyticsLogger.instance.recent('tech_pack', 'sent_to_profile').single['data'], {'count': 2});
+      for (final sw in ['gen1-moveos4-4.6.14', 'gen3-moveos5-7.1.30']) {
+        final o = _Scooter(sw, platform: MockPlatformService()
+          ..techPackConfig = (path: '/data/ola/config/tech_pack_config.json', text: _file(_v1, {'HILL_HOLD': 'ON_FREE'}), denied: false, missing: false));
+        await o.unlock();
+        await Future<void>.delayed(Duration.zero);
+        expect(o.hpms.sent, isEmpty, reason: sw);
+        o.dispose();
+      }
+      s.dispose();
+    });
+
+    test('a file that is there but not JSON goes as an empty list, as stock; no file sends nothing', () async {
+      final s = _Scooter('gen2-moveos5-5.0.4', platform: MockPlatformService()
+        ..techPackConfig = (path: '/data/ola/config/tech_pack_config.json', text: 'garbage', denied: false, missing: false));
+      await s.unlock();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.hpms.sent, [[]]);
+      final none = _Scooter('gen2-moveos5-5.0.4', platform: MockPlatformService());
+      await none.unlock();
+      await Future<void>.delayed(Duration.zero);
+      expect(none.hpms.sent, isEmpty);
+      s.dispose();
+      none.dispose();
+    });
+  });
+
+  group('tyre pressure off in the scooter\'s config (enable_tpms_feature)', () {
+    String som(Map<String, Object?> hmi) => jsonEncode({'HMI': hmi});
+
+    test('the flag as stock reads it: missing counts as off, an AI auto-indicator config skips it, unreadable leaves it', () {
+      expect(SomConfig.tpmsAllowed(som({'enable_tpms_feature': true})), isTrue);
+      expect(SomConfig.tpmsAllowed(som({'enable_tpms_feature': false})), isFalse);
+      expect(SomConfig.tpmsAllowed(som({})), isFalse);
+      expect(SomConfig.tpmsAllowed(som({'enable_tpms_feature': false, 'enableAiAutoIndicatorOff': true})), isNull);
+      expect(SomConfig.tpmsAllowed('not json'), isNull);
+      expect(SomConfig.tpmsAllowed(null), isNull);
+    });
+
+    test('each software reads its own path', () {
+      expect(const MoveOs5Profile().somApplicationConfigPaths.first, '/data/ola/config/som_application_config.json');
+      expect(const Service7Profile().somApplicationConfigPaths.first, '/data/vendor/ola/config/som_application_config.json');
+    });
+
+    test('off: the readout goes and the alert is switched off, as stock does', () async {
+      final platform = MockPlatformService()
+        ..stockConfigs['/data/ola/config/som_application_config.json'] = som({'enable_tpms_feature': false});
+      final s = _Scooter('gen1-moveos5-5.0.2', platform: platform);
+      await s.unlock();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.container.read(scooterCapabilitiesProvider).tpms, isFalse);
+      expect(s.calls, contains('TPMS_TOGGLE=0'));
+      expect(AnalyticsLogger.instance.recent('tech_pack', 'som_config').single['data'], containsPair('tpms', false));
+      s.dispose();
+    });
+
+    test('unreadable: nothing hidden, and the log says why', () async {
+      final s = _Scooter('gen1-moveos5-5.0.2', platform: MockPlatformService());
+      await s.unlock();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.container.read(scooterCapabilitiesProvider).tpms, isTrue);
+      expect(s.calls, isNot(contains('TPMS_TOGGLE=0')));
+      expect((AnalyticsLogger.instance.recent('tech_pack', 'som_config').single['data'] as Map)['why'], 'missing');
+      s.dispose();
     });
   });
 }

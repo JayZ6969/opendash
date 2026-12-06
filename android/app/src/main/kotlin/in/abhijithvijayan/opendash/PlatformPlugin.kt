@@ -141,7 +141,9 @@ class PlatformPlugin private constructor(
             }.start()
             "scooterMode" -> result.success(systemProp(SCOOTER_MODE))
             "readTechPackConfig" -> Thread {
-                val answer = TechPackFile.readDevice()
+                @Suppress("UNCHECKED_CAST")
+                val paths = (call.arguments as? List<String>) ?: TechPackFile.PATHS
+                val answer = TechPackFile.readDevice(paths)
                 activity.runOnUiThread { result.success(answer) }
             }.start()
             "openWifiPanel" ->

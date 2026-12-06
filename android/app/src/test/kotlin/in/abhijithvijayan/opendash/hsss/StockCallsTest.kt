@@ -67,6 +67,19 @@ class StockCallsTest {
     }
 
     @Test
+    fun `the tech-pack list goes only with numbers read from the scooter, cut at a name it does not know`() {
+        val list = listOf("DIY_MODE" to false, "MOODS" to true, "NOT_A_FEATURE" to false, "CALLING" to true)
+        assertThrows(NoSuchMethodException::class.java) { HpmsCalls.techPackFeatures(HpmsCalls.resolve(null), list) }
+        val read = HpmsCalls.resolve(
+            mapOf(
+                HpmsCalls.SERVICE to mapOf("sendTechPackFeatures" to 56),
+                HpmsCalls.TECH_PACK_FEATURES to mapOf("DIY_MODE" to 21, "MOODS" to 53, "CALLING" to 34),
+            ),
+        )
+        assertEquals(56 to listOf("DIY_MODE" to false, "MOODS" to true), HpmsCalls.techPackFeatures(read, list))
+    }
+
+    @Test
     fun `the fence pushes are subscribed to only with numbers read from the scooter`() {
         assertThrows(NoSuchMethodException::class.java) { HpmsCalls.fenceSubscription(HpmsCalls.resolve(null)) }
         val read = HpmsCalls.resolve(

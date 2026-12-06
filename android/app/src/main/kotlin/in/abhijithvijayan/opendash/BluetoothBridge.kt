@@ -160,6 +160,12 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
             "profileUpdateString" -> profile.updateString(call.argument<String>("cmd")!!, call.argument<String>("value")!!) { error ->
                 if (error == null) result.success(true) else result.error("hpms_error", error, null)
             }
+            "hpmsTechPack" -> {
+                val raw = call.argument<List<List<Any?>>>("features").orEmpty()
+                profile.sendTechPack(raw.map { it[0] as String to (it[1] as Boolean) }) { count, error ->
+                    if (error == null) result.success(count) else result.error("hpms_error", error, null)
+                }
+            }
             "hpmsSubscribeFences" -> {
                 profile.subscribeFences { kind, on, fresh ->
                     events?.success(mapOf("fence" to mapOf("kind" to kind, "on" to on, "fresh" to fresh)))

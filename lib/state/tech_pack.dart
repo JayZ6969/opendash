@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/mock_provider.dart';
 import '../providers/stock_profile.dart';
 import '../services/analytics_logger.dart';
+import '../services/bt_bridge.dart';
 import '../services/platform_provider.dart';
 import '../services/recovery_service.dart';
 
@@ -90,15 +91,26 @@ class TechPackNotifier extends Notifier<TechPack> {
     final software = ref.read(vehicleProvider.notifier).software.value;
     if (software == null || _reading) return;
     _reading = true;
+    final profile = StockProfile.of(software);
     try {
-      final list = StockProfile.of(software).techPackFeatureList;
-      var source = 'file';
-      var answer = await ref.read(platformServiceProvider).readTechPackConfig();
-      String? text = answer.text;
-      if (text == null && answer.denied && answer.path != null) {
-        source = 'diagnostics';
-        text = await recoveryService.readTechPackConfig(answer.path!);
-      }
+      await _techPack(profile);
+      if (profile.tpmsToggleCommand != null) await _somConfig(profile);
+    } finally {
+      _reading = false;
+    }
+  }
+
+  Future<String?> _text(({String? path, String? text, bool denied, bool missing}) answer) async {
+    if (answer.text != null || !answer.denied || answer.path == null) return answer.text;
+    return recoveryService.readTechPackConfig(answer.path!);
+  }
+
+  Future<void> _techPack(StockProfile profile) async {
+    try {
+      final list = profile.techPackFeatureList;
+      final answer = await ref.read(platformServiceProvider).readTechPackConfig();
+      final text = await _text(answer);
+      final source = answer.text != null ? 'file' : 'diagnostics';
       final parsed = text == null ? null : TechPack.parse(text, list: list, source: source);
       final next = parsed ?? TechPack.unread;
       logEvent('tech_pack', 'read', {
@@ -109,11 +121,77 @@ class TechPackNotifier extends Notifier<TechPack> {
         'features': parsed?.features.length,
         'disabled': next.disabled,
       });
-      if (ref.mounted) state = next;
+      if (!ref.mounted) return;
+      state = next;
+      // 5.0.x hands HPMS what it read after every read of a file that is
+      // there, an empty list when it was not JSON (`sendTechPackDetails`).
+      if (list == StockProfile.techPackListV2 && text != null) await _sendToProfile(parsed ?? TechPack.unread);
     } on PlatformException catch (e) {
       logEvent('tech_pack', 'read', {'source': 'none', 'why': e.code});
-    } finally {
-      _reading = false;
     }
   }
+
+  Future<void> _sendToProfile(TechPack pack) async {
+    try {
+      final count = await ref.read(btBridgeProvider).invoke('hpmsTechPack', {
+        'features': [
+          for (final e in pack.features.entries) [e.key, e.value != TechPackState.disabled],
+        ],
+      });
+      logEvent('tech_pack', 'sent_to_profile', {'count': count});
+    } catch (e) {
+      logEvent('tech_pack', 'sent_to_profile', {'error': e is PlatformException ? e.code : e.runtimeType.toString()});
+    }
+  }
+
+  Future<void> _somConfig(StockProfile profile) async {
+    try {
+      final answer = await ref.read(platformServiceProvider).readStockConfig(profile.somApplicationConfigPaths);
+      final text = await _text(answer);
+      final tpms = SomConfig.tpmsAllowed(text);
+      logEvent('tech_pack', 'som_config', {
+        'path': answer.path,
+        'tpms': tpms,
+        'why': text != null ? null : answer.missing ? 'missing' : 'unreadable',
+      });
+      if (!ref.mounted) return;
+      ref.read(somTpmsProvider.notifier).set(tpms);
+      if (tpms == false) ref.read(vehicleProvider.notifier).tpmsOffByConfig();
+    } on PlatformException catch (e) {
+      logEvent('tech_pack', 'som_config', {'why': e.code});
+    }
+  }
+}
+
+/// `som_application_config.json`'s `HMI.enable_tpms_feature`, as 5.0.x and
+/// 7.1.30 apply it (`SettingsInfoManager.onCotaConfigUpdate` /
+/// `handleTPMSVisibility`): null when nothing is decided (no file, not
+/// JSON, or `enableAiAutoIndicatorOff` on, in which case stock never gets
+/// to the tyre check), false when off or missing (a missing key reads as
+/// false there).
+abstract final class SomConfig {
+  static bool? tpmsAllowed(String? text) {
+    if (text == null) return null;
+    Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+    final hmi = json is Map ? json['HMI'] : null;
+    if (hmi is! Map) return false;
+    if (hmi['enableAiAutoIndicatorOff'] == true) return null;
+    final on = hmi['enable_tpms_feature'];
+    return on is bool ? on : false;
+  }
+}
+
+final somTpmsProvider = NotifierProvider<SomTpms, bool?>(SomTpms.new);
+
+/// Whether the scooter's config allows tyre pressure; null until read.
+class SomTpms extends Notifier<bool?> {
+  @override
+  bool? build() => null;
+
+  void set(bool? allowed) => state = allowed;
 }

@@ -220,6 +220,26 @@ class ProfileManagerClient(private val context: Context) {
         }
     }
 
+    /// Main thread: [HpmsCalls.SEND_TECH_PACK], as `writeTypedList` of
+    /// `TechPackFeatureStatus` (name, enabled byte). [done] gets how many
+    /// went, or null and what went wrong.
+    fun sendTechPack(features: List<Pair<String, Boolean>>, done: (Int?, String?) -> Unit) {
+        var sent: Int? = null
+        call(TIMEOUT_MS, { error -> done(if (error == null) sent else null, error) }) { service, finish ->
+            val (code, list) = HpmsCalls.techPackFeatures(calls(), features)
+            transact(service, code) {
+                writeInt(list.size)
+                for ((name, on) in list) {
+                    writeInt(1)
+                    writeString(name)
+                    writeByte(if (on) 1 else 0)
+                }
+            }
+            sent = list.size
+            finish(null)
+        }
+    }
+
     private var fenceConnection: ServiceConnection? = null
 
     /// Main thread. Subscribes to HPMS's fence pushes, as the stock

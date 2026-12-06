@@ -156,10 +156,18 @@ class RecoveryService {
     return _run(const ['reboot'], name: 'reboot_scooter');
   }
 
-  /// Read-only: `tech_pack_config.json` when this app may not read it
-  /// itself. Only the two paths the stock dashboard reads; null when the
+  /// Read-only: `tech_pack_config.json` or `som_application_config.json`
+  /// when this app may not read it itself. Only the paths the stock
+  /// dashboards read; null when the
   /// diagnostics service did not answer.
-  static const techPackPaths = {'/data/ola/config/tech_pack_config.json', '/vendor/etc/config/tech_pack_config.json'};
+  static const techPackPaths = {
+    '/data/ola/config/tech_pack_config.json',
+    '/vendor/etc/config/tech_pack_config.json',
+    '/data/ola/config/som_application_config.json',
+    '/vendor/etc/config/som_application_config.json',
+    '/data/vendor/ola/config/som_application_config.json',
+    '/vendor/etc/ola/config/som_application_config.json',
+  };
 
   Future<String?> readTechPackConfig(String path) async {
     if (!techPackPaths.contains(path) || executeAbsent) return null;

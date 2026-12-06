@@ -227,6 +227,23 @@ object HpmsCalls {
     const val TIME_FENCE_DATA = "sendTimeFenceData"
     const val GEO_FENCE_DATA = "sendGeoFenceData"
 
+    /// 5.0.x's dashboard hands HPMS every feature it read from
+    /// `tech_pack_config.json` with whether it is on
+    /// (`ProfileManagerServiceSingle.sendTechPackDetails`), and HPMS resets
+    /// the stored settings of the ones that are off. Names go as
+    /// `TechPackFeatures` names; only with numbers read from the scooter.
+    const val SEND_TECH_PACK = "sendTechPackFeatures"
+    const val TECH_PACK_FEATURES = "TechPackFeatures"
+
+    /// [SEND_TECH_PACK]'s code and the list as it may go: cut at the first
+    /// name this HPMS does not know, as 5.0.x stops reading the file there
+    /// (an unknown name would throw inside HPMS).
+    fun techPackFeatures(calls: StockCalls, features: List<Pair<String, Boolean>>): Pair<Int, List<Pair<String, Boolean>>> {
+        val code = calls.need(SERVICE, SEND_TECH_PACK)
+        val known = features.takeWhile { calls.code(TECH_PACK_FEATURES, it.first) != null }
+        return code to known
+    }
+
     /// [SUBSCRIBE]'s code and the two push codes (time, geo).
     fun fenceSubscription(calls: StockCalls): Triple<Int, Int, Int> = Triple(
         calls.need(SERVICE, SUBSCRIBE),

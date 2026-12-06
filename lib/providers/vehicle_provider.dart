@@ -2077,6 +2077,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
   }
 
+  /// `handleTPMSVisibility`: with the feature off in the config, stock
+  /// sends TPMS_TOGGLE 0 whatever the scooter is doing.
+  @override
+  void tpmsOffByConfig() {
+    final cmd = profile.tpmsToggleCommand;
+    if (cmd == null || !capabilities.sends(cmd) || state.tpmsOn == false) return;
+    logEvent('tech_pack', 'tpms_off_by_config', const {});
+    _int(cmd, 0);
+    state = state.copyWith(tpmsOn: () => false);
+  }
+
   @override
   void setTyrePressureAlerts(bool on) {
     if (!capabilities.tpms) return;
