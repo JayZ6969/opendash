@@ -102,7 +102,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     _shownMicros;
     _icons;
     _searchFocus.addListener(() => ref.read(appsSearchFocusProvider.notifier).set(_searchFocus.hasFocus));
-    Future.microtask(() {
+    // Over an app, after the window's first frame is on screen: the reads
+    // (a JNI usage query among them) would otherwise run while it is made.
+    final overlaid = ref.read(appSurfaceProvider) == AppSurface.overlay;
+    (overlaid ? overlayShown() : Future<void>.microtask(() {})).then((_) {
       if (!mounted) return;
       ref.read(appManagerProvider.notifier).refresh();
       ref.read(accessProvider.notifier).refresh();
@@ -814,17 +817,22 @@ class _Tile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);
     final entry = app.entry;
+    // A banner over the dash pushes the sheet down and leaves a row a
+    // little less than the full icon and its name: the icon gives way,
+    // the name (20 px, the floor) does not.
+    return LayoutBuilder(builder: (context, box) {
+    final size = (box.maxHeight - _labelRoom).clamp(48.0, AppsSheet.icon);
     final icon = app.installed != null || entry == null
-        ? InstalledAppIcon(app.package ?? app.id, label: app.label, size: AppsSheet.icon)
+        ? InstalledAppIcon(app.package ?? app.id, label: app.label, size: size)
         : Container(
-            width: AppsSheet.icon,
-            height: AppsSheet.icon,
+            width: size,
+            height: size,
             decoration: BoxDecoration(
               color: theme.ink,
               borderRadius: BorderRadius.circular(DashRadius.button),
               border: Border.all(color: theme.slate, width: 1.5),
             ),
-            child: Center(child: AppIcon(app: entry, color: theme.bone, size: 52)),
+            child: Center(child: AppIcon(app: entry, color: theme.bone, size: size * 52 / AppsSheet.icon)),
           );
     return GestureDetector(
       key: ValueKey('apps-tile-${app.id}'),
@@ -834,8 +842,8 @@ class _Tile extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SizedBox(
-            width: AppsSheet.icon + 16,
-            height: AppsSheet.icon,
+            width: size + 16,
+            height: size,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
@@ -865,7 +873,11 @@ class _Tile extends ConsumerWidget {
         ],
       ),
     );
+    });
   }
+
+  /// The gap and one line of the 20 px name under the icon.
+  static const _labelRoom = 8.0 + 28.0;
 }
 
 class _Button extends ConsumerWidget {
@@ -1040,8 +1052,32 @@ class DashAppsSheet extends ConsumerWidget {
 /// The root over another app: the one engine draws only this, on
 /// transparent, laid out on the 1280x768 canvas like the dash. A tap on
 /// the tint beside the sheet closes it.
-class OverlayAppsSheet extends ConsumerWidget {
+/// Built by the app's root, outside its Navigator: the Overlay here is
+/// what the search field's text selection needs above it.
+class OverlayAppsSheet extends StatefulWidget {
   const OverlayAppsSheet({super.key});
+
+  @override
+  State<OverlayAppsSheet> createState() => _OverlayAppsSheetState();
+}
+
+class _OverlayAppsSheetState extends State<OverlayAppsSheet> {
+  final _entry = OverlayEntry(builder: (_) => const _OverlaySheetBody());
+
+  @override
+  void dispose() {
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
+}
+
+class _OverlaySheetBody extends ConsumerWidget {
+  const _OverlaySheetBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Material(

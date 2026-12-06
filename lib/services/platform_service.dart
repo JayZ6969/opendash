@@ -40,28 +40,41 @@ class PackageChange {
 /// An app brought to the front, and when (Android's wall clock, ms): only
 /// compared with other such times, never shown or used to decide by time.
 class RecentApp {
-  const RecentApp(this.package, this.at);
+  const RecentApp(this.package, this.at, {this.launchable = true});
   final String package;
   final int at;
+
+  /// It has a launcher entry: Android's own pages (the permission
+  /// controller) do not.
+  final bool launchable;
 }
 
 /// What `recentApps` read: the apps brought to the front since boot, the
 /// default keyboard and the home app.
 class RecentRead {
-  const RecentRead({required this.apps, this.ime, this.launcher});
+  const RecentRead({required this.apps, this.ime, this.launcher, this.homes = const {}, this.boot});
   final List<RecentApp> apps;
   final String? ime;
   final String? launcher;
+
+  /// Every app with a home screen, the default one or not.
+  final Set<String> homes;
+
+  /// Android's boot count: what was closed in another boot is forgotten.
+  final int? boot;
 
   static RecentRead? fromMap(Object? m) {
     if (m is! Map) return null;
     return RecentRead(
       apps: [
         for (final a in (m['apps'] as List?) ?? const [])
-          if (a is Map && a['package'] is String && a['at'] is int) RecentApp(a['package'] as String, a['at'] as int),
+          if (a is Map && a['package'] is String && a['at'] is int)
+            RecentApp(a['package'] as String, a['at'] as int, launchable: a['launchable'] != false),
       ],
       ime: m['ime'] as String?,
       launcher: m['launcher'] as String?,
+      homes: {for (final h in (m['homes'] as List?) ?? const []) if (h is String) h},
+      boot: m['boot'] as int?,
     );
   }
 }

@@ -1,0 +1,171 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/catalog_format.dart';
+
+/// Notices and links in the signed catalogue: each read on its own, so a
+/// bad one is dropped and never costs the file.
+void main() {
+  const good = <String, Object?>{
+    'id': 'fix-0.6.1',
+    'kind': 'critical',
+    'title': 'Update OpenDash now',
+    'body': 'A bug in 0.6.0 can leave the lock screen stuck. 0.6.1 fixes it.',
+    'action': {'type': 'update', 'label': 'Open Updates'},
+    'minVersion': '0.6.0',
+    'maxVersion': '0.6.0',
+    'channels': ['stable', 'beta'],
+    'generations': [1, 2],
+    'moveos': [4, 5],
+    'from': '2026-12-10',
+    'until': '2026-12-31T18:00:00Z',
+    'repeat': 'untilVersion',
+    'fixedIn': '0.6.1',
+  };
+  String? reason(Map<String, Object?> e) => readNotice(e, 0).reason;
+
+  test('a full notice reads, every field', () {
+    final n = readNotice(good, 3).notice!;
+    expect(n.id, 'fix-0.6.1');
+    expect(n.kind, 'critical');
+    expect(n.order, 3);
+    expect(n.action!.type, 'update');
+    expect(n.action!.label, 'Open Updates');
+    expect(n.minVersion, '0.6.0');
+    expect(n.channels, ['stable', 'beta']);
+    expect(n.generations, [1, 2]);
+    expect(n.moveos, [4, 5]);
+    expect(n.from, DateTime(2026, 12, 10));
+    expect(n.until, DateTime.utc(2026, 12, 31, 18).add(const Duration(milliseconds: 1)));
+    expect(n.fixedIn, '0.6.1');
+    expect(n.once, isFalse);
+  });
+
+  test('the least a notice needs: id, kind, title, body; once by default', () {
+    final n = readNotice({'id': 'a', 'kind': 'info', 'title': 'T', 'body': 'B'}, 0).notice!;
+    expect(n.once, isTrue);
+    expect(n.action, isNull);
+    expect(n.channels, isNull);
+  });
+
+  test('a day alone for until is the whole of that day', () {
+    final n = readNotice({...good, 'until': '2026-12-31'}, 0).notice!;
+    expect(n.until, DateTime(2027, 1, 1));
+  });
+
+  test('fields it does not know are ignored', () {
+    expect(reason({...good, 'colour': 'red', 'priority': 9}), isNull);
+  });
+
+  group('drops, with the reason', () {
+    final cases = <String, (Map<String, Object?>, String)>{
+      'not a map': (const {}, 'id'),
+      'no id': ({...good}..remove('id'), 'id'),
+      'an id with spaces or capitals': ({...good, 'id': 'Big News'}, 'id'),
+      'an unknown kind': ({...good, 'kind': 'promo'}, 'kind'),
+      'no kind': ({...good}..remove('kind'), 'kind'),
+      'a title past 60': ({...good, 'title': 'x' * 61}, 'title'),
+      'an empty title': ({...good, 'title': '  \u0007 '}, 'title'),
+      'a body past 280': ({...good, 'body': 'x' * 281}, 'body'),
+      'a body that is not text': ({...good, 'body': 3}, 'body'),
+      'HTML in the body': ({...good, 'body': 'Read <a href="x">this</a>'}, 'markup'),
+      'an entity in the title': ({...good, 'title': 'Fish &amp; chips'}, 'markup'),
+      'an http link': ({...good, 'action': {'type': 'link', 'label': 'Read', 'url': 'http://example.org/x'}}, 'action'),
+      'a link with a password': ({...good, 'action': {'type': 'link', 'label': 'Read', 'url': 'https://a:b@example.org'}}, 'action'),
+      'a link with no address': ({...good, 'action': {'type': 'link', 'label': 'Read'}}, 'action'),
+      'a label past 24': ({...good, 'action': {'type': 'update', 'label': 'x' * 25}}, 'action'),
+      'an action no build knows': ({...good, 'action': {'type': 'install', 'label': 'Go'}}, 'action'),
+      'an action that is not a map': ({...good, 'action': 'update'}, 'action'),
+      'a version that is not one': ({...good, 'minVersion': 'latest'}, 'version'),
+      'a channel no build knows': ({...good, 'channels': ['nightly']}, 'channels'),
+      'an empty channel list': ({...good, 'channels': <String>[]}, 'channels'),
+      'a generation as text': ({...good, 'generations': ['1']}, 'generations'),
+      'a MoveOS as text': ({...good, 'moveos': '5'}, 'moveos'),
+      'a date that is not one': ({...good, 'from': 'tomorrow'}, 'dates'),
+      'until before from': ({...good, 'from': '2026-12-31', 'until': '2026-12-01'}, 'dates'),
+      'untilVersion without fixedIn': ({...good}..remove('fixedIn'), 'repeat'),
+      'fixedIn on a once notice': ({...good, 'repeat': 'once'}, 'repeat'),
+      'a repeat no build knows': ({...good, 'repeat': 'daily'}, 'repeat'),
+    };
+    for (final MapEntry(key: name, value: (e, why)) in cases.entries) {
+      test(name, () => expect(reason(e), why));
+    }
+  });
+
+  test('hidden characters are taken out; a title is one line, a body keeps its breaks', () {
+    final n = readNotice({
+      ...good,
+      'title': 'Up\u202Edate\u200B\nnow\u0000',
+      'body': 'One.\r\n\n\n\nTwo\u2066.',
+    }, 0).notice!;
+    expect(n.title, 'Update now');
+    expect(n.body, 'One.\n\nTwo.');
+  });
+
+  test('length counts characters, not bytes', () {
+    expect(reason({...good, 'title': 'é' * 60}), isNull);
+  });
+
+  test('readNotices keeps the good, drops the rest by id and reason, and an id used twice', () {
+    final r = readNotices([
+      good,
+      {...good, 'kind': 'promo', 'id': 'b'},
+      {...good, 'title': 'Again'},
+      'nonsense',
+      {'id': 'Not An Id'},
+    ]);
+    expect(r.notices.map((n) => n.id), ['fix-0.6.1']);
+    expect(r.dropped, [('b', 'kind'), ('fix-0.6.1', 'duplicate'), (null, 'shape'), (null, 'id')]);
+  });
+
+  group('the file', () {
+    final base = <String, Object?>{'schema': 1, 'issued': 1, 'apps': []};
+
+    test('a file with notices and links reads as schema 1: no build is turned away', () {
+      final doc = parseCatalog(jsonEncode({
+        ...base,
+        'notices': [good],
+        'links': {'youtube': 'https://www.youtube.com/@x', 'instagram': 'https://www.instagram.com/y'},
+      }))!;
+      expect(doc.schema, 1);
+      expect(kCatalogMaxSchema, 1, reason: 'notices are a field older builds ignore, never a schema bump');
+      expect(readNotices(doc.notices).notices, hasLength(1));
+      expect(doc.links, {'youtube': 'https://www.youtube.com/@x', 'instagram': 'https://www.instagram.com/y'});
+    });
+
+    test('notices or links of the wrong shape cost nothing else in the file', () {
+      final doc = parseCatalog(jsonEncode({...base, 'apps': [{'id': 'a'}], 'notices': 'soon', 'links': ['x']}))!;
+      expect(doc.apps, hasLength(1));
+      expect(doc.notices, isEmpty);
+      expect(doc.links, isEmpty);
+    });
+
+    test('a link that is not https, or a name no build shows, is left out', () {
+      expect(readLinks({'youtube': 'http://youtube.com/x', 'instagram': 'https://www.instagram.com/y', 'tiktok': 'https://t.example'}),
+          {'instagram': 'https://www.instagram.com/y'});
+      expect(readLinks(null), isEmpty);
+    });
+
+    test('a build before notices reads the same apps from a file with them', () {
+      final apps = [{'id': 'a', 'name': 'A'}];
+      final without = parseCatalog(jsonEncode({...base, 'apps': apps}))!;
+      final withThem = parseCatalog(jsonEncode({...base, 'apps': apps, 'notices': [good, 'junk'], 'links': {'x': 1}}))!;
+      expect(withThem.apps, without.apps);
+      expect(withThem.themes, without.themes);
+      expect(withThem.flagged, without.flagged);
+    });
+
+    test('the example notices in the test fixture all read', () {
+      final doc = parseCatalog(File('test/fixtures/catalog/notices.json').readAsStringSync())!;
+      final r = readNotices(doc.notices);
+      expect(r.dropped, isEmpty);
+      expect(r.notices.map((n) => n.kind).toSet(), kNoticeKinds.toSet(), reason: 'one example of each kind');
+    });
+
+    test('the build carries the project\'s two pages for when the catalogue names none', () {
+      expect(kDefaultFollowLinks.keys.toSet(), kFollowLinkNames.toSet());
+      expect(readLinks(kDefaultFollowLinks), kDefaultFollowLinks);
+    });
+  });
+}

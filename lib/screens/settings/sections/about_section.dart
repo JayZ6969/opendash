@@ -11,6 +11,7 @@ import '../../../state/settings_state.dart';
 import '../../../state/whats_new.dart';
 import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
+import '../../../widgets/follow_codes.dart';
 import '../widgets.dart';
 
 class AboutSection extends ConsumerStatefulWidget {
@@ -97,6 +98,20 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
             style: DashText.caption(18, color: DashColors.ash),
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 32),
+          Text('Follow updates', key: const ValueKey('about-follow-title'), style: DashText.title(26)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 560,
+            child: Text(
+              'OpenDash is free and open source, built by a small community. New features, fixes and ride videos are posted here.',
+              key: const ValueKey('about-follow-text'),
+              style: DashText.caption(20, color: DashColors.bone),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FollowCodes(key: const ValueKey('about-follow'), from: 'about', size: 160, text: DashColors.bone, muted: DashColors.ash),
           const SizedBox(height: 40),
           Row(
             mainAxisSize: MainAxisSize.min,

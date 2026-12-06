@@ -24,6 +24,7 @@ import 'apps_sheet_state.dart';
 import 'apps_state.dart';
 import 'crash_recovery.dart';
 import 'format_settings.dart';
+import 'backup_controls.dart';
 import 'island_guide.dart';
 import 'last_known.dart';
 import 'prompt_surface.dart';
@@ -244,6 +245,7 @@ class DashIsland extends Notifier<IslandModel?> {
     on(vehicleProvider.select(_shown));
     on(rangeReadoutProvider);
     on(useMilesProvider);
+    on(backupControlsProvider);
     ref.listen(ridingLockoutProvider, (_, moving) {
       _panelOpen = false;
       _panelTimer?.cancel();
@@ -731,6 +733,9 @@ class DashIsland extends Notifier<IslandModel?> {
     // As the dashboard's key: a boot that reads open or unknown may be a
     // stale latch (2026-12-01), so only one known to be open hides it.
     final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
+    // A stand-in for a broken handlebar switch, only once the rider has
+    // turned it on (Settings → Riding → Backup controls).
+    final beamKey = ref.read(backupControlsProvider).contains(BackupControl.highBeam);
     final speedShown = v.speedTrusted;
     final useMiles = ref.read(useMilesProvider);
     // The dashboard's figure (True Range once learned), not the VCU's.
@@ -752,8 +757,10 @@ class DashIsland extends Notifier<IslandModel?> {
                 : null) &&
         ref.read(overlaySheetProvider) != null;
     _held = holding || lockIn != null || !live;
+    // A guide step on screen waits for the rider: no idle tuck under it.
+    final guideUp = !_tucked && _guide(diagnostics || moving || sheetUp || _held || attention != null) != null;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
-        lockIn == null && _volume == null && _toast == null && !sheetUp);
+        lockIn == null && _volume == null && _toast == null && !sheetUp, waiting: guideUp);
     final showControls = !tucked && lockIn == null && helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
@@ -856,7 +863,8 @@ class DashIsland extends Notifier<IslandModel?> {
                           ? {'text': 'Tap for more'}
                           : null,
       // A small handle on the closed island: a tap on the row opens it.
-      'opens': live && !_panelOpen && attention == null,
+      // None on the move (spec 5.7).
+      'opens': live && !moving && !_panelOpen && attention == null,
       'left': live && (v.turnLeft || v.hazard),
       'right': live && (v.turnRight || v.hazard),
       // One tap when stopped, as on the dashboard's own boot button.
@@ -869,7 +877,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'att': attention,
       'controls': [
         {'id': 'hazard', 'label': 'Hazard', 'on': v.hazard, 'enabled': true},
-        {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
+        if (beamKey) {'id': 'highBeam', 'label': 'High beam', 'on': v.highBeam, 'enabled': true},
         if (canOpenBoot) {'id': 'trunk', 'label': 'Open boot', 'on': false, 'enabled': true},
       ],
       // Android's Back for the app in front: the head unit has no button
@@ -885,7 +893,7 @@ class DashIsland extends Notifier<IslandModel?> {
       // A step of the guide, drawn by the helper round its island and row:
       // only a helper that knows it, over an app, stopped, nothing holding
       // the island.
-      'guide': _guide(diagnostics || moving || tucked || sheetUp || _held || attention != null),
+      'guide': _guide(diagnostics || moving || tucked || sheetUp || _held || attention != null, row: showControls),
       // The way to every app, from the open panel; stopped only.
       'allApps': !diagnostics && !moving && !_held,
     };
@@ -1140,6 +1148,9 @@ class DashIsland extends Notifier<IslandModel?> {
         if (_panelOpen) _armPanelClose();
         _sync('drag');
       case 'touch':
+        // The finger lands on an island holding an alert or a countdown:
+        // the touch wakes it, but the pull it becomes acts on nothing.
+        _touchedHeld = _held;
         _resetTuck(_tucked);
         if (_panelOpen) _armPanelClose();
         // A finger on the island that is not (yet) a tap: a drag, say.
@@ -1155,7 +1166,9 @@ class DashIsland extends Notifier<IslandModel?> {
         if (model == null || ref.read(vehicleProvider).locked) return;
         final kind = args['kind'] as String? ?? '';
         final before = model.content['guide'] != null;
-        _gesture(kind, model);
+        final heldAtTouch = _touchedHeld;
+        _touchedHeld = false;
+        _gesture(kind, model, heldAtTouch: heldAtTouch, fromBottom: args['edge'] == 'bottom');
         if (before) ref.read(islandGuideProvider.notifier).heard(kind);
       case 'guide':
         if (model?.content['guide'] == null) return;
@@ -1231,6 +1244,8 @@ class DashIsland extends Notifier<IslandModel?> {
           _setPanelOpen(true, 'tap');
         }
       case 'more' when !ref.read(ridingLockoutProvider) && sheetOverApps && model.state == 'controls':
+        // The row's step 1 is a tap on More.
+        if (model.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('tap');
         uiTap('island-all-apps', {'from': 'helper_more'});
         _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
       case 'more' when !ref.read(ridingLockoutProvider):
@@ -1241,7 +1256,7 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'hazard':
         uiTap('island-hazard');
         vehicle.toggleHazard();
-      case 'highBeam':
+      case 'highBeam' when ref.read(backupControlsProvider).contains(BackupControl.highBeam):
         uiTap('island-high-beam');
         vehicle.toggleHighBeam();
       case 'trunk' when model.content['trunk'] == true:
@@ -1303,13 +1318,13 @@ class DashIsland extends Notifier<IslandModel?> {
   /// A pull or a hold Kotlin recognised on the island or its tab
   /// (`IslandGesture.kt`). One step per pull: compact, panel, then the
   /// Apps sheet; up closes the panel, then tucks.
-  void _gesture(String kind, IslandModel model) {
+  void _gesture(String kind, IslandModel model, {bool heldAtTouch = false, bool fromBottom = false}) {
     final from = model.state;
     if (kind == 'hold') {
       logEvent('island', 'gesture', {'kind': kind, 'from': from, 'to': from});
       return;
     }
-    if (model.content['pulls'] != true) {
+    if (model.content['pulls'] != true || heldAtTouch) {
       final why = ref.read(ridingLockoutProvider)
           ? 'moving'
           : !dataLive(ref.read(vehicleProvider))
@@ -1319,7 +1334,10 @@ class DashIsland extends Notifier<IslandModel?> {
       return;
     }
     switch ((kind, from)) {
-      case ('pull_down', 'tucked'):
+      // Away from the edge it is tucked to: down from the top, up from the
+      // bottom.
+      case ('pull_down', 'tucked') when !fromBottom:
+      case ('pull_up', 'tucked') when fromBottom:
         _resetTuck(false);
         uiTap('island-untuck', {'from': 'pull'});
         _sync('untuck');
@@ -1365,14 +1383,14 @@ class DashIsland extends Notifier<IslandModel?> {
     ref.read(appLauncherOpenProvider.notifier).open();
   }
 
-  Map<String, Object?>? _guide(bool not) {
+  Map<String, Object?>? _guide(bool not, {bool row = false}) {
     final step = ref.read(islandGuideProvider);
     if (not || step == null || !_helperDraws || _helperVersion < sheetSince) return null;
     return {
       'step': step.name,
       'index': step.index + 1,
       'of': GuideStep.values.length,
-      'text': step.text,
+      'text': row ? step.navText : step.text,
       'next': 'Next',
       'skip': 'Skip',
     };
@@ -1389,6 +1407,8 @@ class DashIsland extends Notifier<IslandModel?> {
     });
   }
 
+  bool _touchedHeld = false;
+
   void _resetTuck(bool tucked) {
     _tuckTimer?.cancel();
     _tuckTimer = null;
@@ -1397,9 +1417,12 @@ class DashIsland extends Notifier<IslandModel?> {
 
   // Only interactions extend the idle period. Vehicle samples can arrive
   // many times a second and must never keep a quiet menu on screen.
-  bool _quietTab(bool eligible) {
+  bool _quietTab(bool eligible, {bool waiting = false}) {
     if (!eligible || _carried) {
       _resetTuck(false);
+    } else if (waiting) {
+      _tuckTimer?.cancel();
+      _tuckTimer = null;
     } else if (!_tucked) {
       _tuckTimer ??= Timer(tuckAfter, () {
         _tuckTimer = null;

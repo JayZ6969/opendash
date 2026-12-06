@@ -111,7 +111,7 @@ class IslandWindow(
         const val BOOT = IslandRow.BOOT
         const val W_ATTENTION = 560f
         const val W_ACTION = 600f
-        const val W_EXPANDED = 680f
+        const val W_EXPANDED = IslandRow.PANEL_MAX
         const val H_ATTENTION = 96f
         const val H_ACTION = 120f
         const val H_EXPANDED = 220f
@@ -374,8 +374,8 @@ class IslandWindow(
         val a = att()
         when {
             bool("tucked") -> {
-                targetW = IslandTab.HIT_WIDTH - 2 * M
-                targetH = IslandTab.HIT_HEIGHT - 2 * M
+                targetW = IslandTab.BAND_WIDTH - 2 * M
+                targetH = IslandTab.BAND_DEPTH - 2 * M
             }
             // The window stays (OpenDash's is what tells the scooter the
             // rider is there, BackgroundTouch), draws no island and, with
@@ -482,7 +482,9 @@ class IslandWindow(
         val (ww, wh) = scale.window(width, height, aw, ah, M, GAP)
         params.width = ww
         params.height = wh
-        val inset = scale.px(EDGE - M)
+        // The tab's band reaches the edge: Android keeps the window under
+        // the status bar while that shows over the app.
+        val inset = if (bool("tucked")) 0 else scale.px(EDGE - M)
         params.x = when (snap[1]) {
             'l' -> inset
             'r' -> screen.x - ww - inset
@@ -526,6 +528,12 @@ class IslandWindow(
             at[1] - params.y
         } else {
             0
+        }
+        if (bool("tucked")) {
+            val b = IslandTab.band(scale.design(screen.x.toFloat()), scale.design(screen.y.toFloat()), snap, 0f)
+            val top = scale.px(b.top) + shift
+            host.placed(Rect(scale.px(b.left), top, scale.px(b.right), top + scale.px(IslandTab.BAND_DEPTH.toFloat())), holding(model))
+            return
         }
         val y = (if (snap[0] == 'b') screen.y - edge - vh else edge) + shift
         host.placed(Rect(x, y, x + vw, y + vh), holding(model))
@@ -597,25 +605,15 @@ class IslandWindow(
         val hair = alpha(bone, 0.12f)
 
         if (bool("tucked")) {
-            val hitLeft = when (snap[1]) {
-                'l' -> 0
-                'r' -> width.toInt() - IslandTab.HIT_WIDTH
-                else -> (width.toInt() - IslandTab.HIT_WIDTH) / 2
-            }
-            val bottom = snap[0] == 'b'
-            val hitTop = if (bottom) height.toInt() - IslandTab.HIT_HEIGHT else 0
-            val left = when (snap[1]) {
-                'l' -> hitLeft
-                'r' -> hitLeft + IslandTab.HIT_WIDTH - IslandTab.WIDTH
-                else -> hitLeft + (IslandTab.HIT_WIDTH - IslandTab.WIDTH) / 2
-            }
-            val top = if (bottom) height.toInt() - IslandTab.HEIGHT else hitTop + tabPull.toInt()
+            // The window is laid out under the status bar when that shows,
+            // so the band's top in it is its own top.
+            val band = IslandTab.band(width, height, snap, 0f)
+            val pill = IslandTab.pill(band, snap, tabPull)
             val tab = if (light) lightTab else darkTab
-            tab.setBounds(left, top, left + IslandTab.WIDTH, top + IslandTab.HEIGHT)
+            tab.setBounds(pill.left.toInt(), pill.top.toInt(), pill.right.toInt(), pill.bottom.toInt())
             tab.draw(canvas)
             hits.clear()
-            hits.add(RectF(hitLeft.toFloat(), hitTop.toFloat(),
-                (hitLeft + IslandTab.HIT_WIDTH).toFloat(), (hitTop + IslandTab.HIT_HEIGHT).toFloat()) to "untuck")
+            hits.add(RectF(band.left, band.top, band.right, band.bottom) to "untuck")
             draws++
             maxDrawNanos = max(maxDrawNanos, System.nanoTime() - started)
             return
@@ -960,8 +958,11 @@ class IslandWindow(
         val count = navCount()
         if (count == 0) return
         val dashboard = model["wayBack"] != false
-        val weights = count + if (dashboard) 0.3f else 0f
-        val unit = (inner - gap * (count - 1)) / weights
+        text.typeface = label
+        text.textSize = 22f
+        val allAppsGlyph = 18f
+        val allAppsNeed = if (bool("allApps")) text.measureText("All apps") + allAppsGlyph + 8f + 24f else 0f
+        val (unit, allAppsW) = IslandRow.navKeys(inner, gap, count, dashboard, allAppsNeed)
         var x = x0 + 18f
         val top = y0 + 130f
         if (dashboard) {
@@ -1012,15 +1013,15 @@ class IslandWindow(
         }
         // Every app: Dart opens the Apps sheet.
         if (bool("allApps")) {
-            tmp.set(x, top, x + unit, top + 72f)
+            tmp.set(x, top, x + allAppsW, top + 72f)
             fill.color = alpha(bone, 0.09f)
             canvas.drawRoundRect(tmp, 20f, 20f, fill)
             stroke.strokeWidth = 1f
             stroke.color = hair
             canvas.drawRoundRect(tmp, 20f, 20f, stroke)
             text.color = bone
-            val glyph = 18f
-            val word = TextUtils.ellipsize("All apps", text, unit - glyph - 24f, TextUtils.TruncateAt.END).toString()
+            val glyph = allAppsGlyph
+            val word = TextUtils.ellipsize("All apps", text, allAppsW - glyph - 24f, TextUtils.TruncateAt.END).toString()
             val left = tmp.centerX() - (glyph + 8f + text.measureText(word)) / 2
             grid(canvas, left, tmp.centerY() - glyph / 2, glyph, bone)
             canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)
@@ -1239,7 +1240,9 @@ class IslandWindow(
         }
         if (!drawn) return true
         if (tucked) {
-            tabPull = if (snap[0] == 'b') 0f else IslandGesture.stretch(max(0f, dy), ROW - IslandTab.HEIGHT)
+            // The pill follows a pull away from its edge, inside the band.
+            val room = (IslandTab.BAND_DEPTH - 2 * IslandTab.INSET - IslandTab.HEIGHT).toFloat()
+            tabPull = if (snap[0] == 'b') -IslandGesture.stretch(max(0f, -dy), room) else IslandGesture.stretch(max(0f, dy), room)
         } else {
             h = stretchBase + IslandGesture.stretch(dy, if (dy > 0) downStep() else stretchBase - IslandTab.HEIGHT)
             placeAttachment()

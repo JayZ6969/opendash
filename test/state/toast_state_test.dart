@@ -6,8 +6,12 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   test('show, auto-dismiss and replace', () {
     fakeAsync((async) {
       final c = ProviderContainer();

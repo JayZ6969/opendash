@@ -12,7 +12,6 @@ import 'app_surface.dart';
 import 'apps_state.dart';
 import 'outside_apps.dart';
 import 'prompt_surface.dart';
-import 'recent_apps.dart';
 import 'riding_lockout.dart';
 
 /// The Apps sheet opens over other apps in OpenDash's overlay window
@@ -145,7 +144,6 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
       logEvent('apps', 'sheet_refused', {'reason': refused});
       return false;
     }
-    unawaited(ref.read(recentAppsProvider.notifier).refresh());
     var ok = false;
     try {
       ok = await ref.read(platformServiceProvider).openAppsOverlay();

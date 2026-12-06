@@ -31,6 +31,7 @@ import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/dash_theme.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 /// The mock is never "HHMIS-backed", so its speed is always trusted; this
 /// one can be told the feed went away.
@@ -89,6 +90,9 @@ Map<Object?, Object?>? _lockLine(Map<String, Object?> model) {
 }
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUp(AnalyticsLogger.instance.resetForTest);
 
   final auto = appCatalog.firstWhere((a) => a.id == 'android-auto');
@@ -784,6 +788,19 @@ void main() {
       });
     });
 
+    test('a tab tucked to the bottom comes back on a pull up, and only that way', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'tucked', reason: 'down runs into the bottom edge');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'tucked', 'to': 'compact'});
+      });
+    });
+
     test('a pull from the helper reaches Dart as a gesture', () {
       island((async, c, b, platform, v) {
         helper5(b);
@@ -1128,6 +1145,28 @@ void main() {
       });
     });
 
+    test('a pull on an island holding the lock countdown wakes it, and does nothing else', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 5));
+        b.emit('outside', {});
+        async.elapse(AidlVehicleNotifier.idleLockAfter - AidlVehicleNotifier.idleLockWarning + const Duration(seconds: 1));
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking in '));
+        b.emit('touch', {});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        async.flushMicrotasks();
+        expect(_lockLine(b.sets.last), isNull, reason: 'the touch is a sign of the rider');
+        expect(platform.overlayCalls, isEmpty);
+        expect(b.sets.last['state'], isNot('panel'));
+        expect(_logged('island', 'gesture').last, containsPair('why', 'held'));
+      });
+    });
+
     test('touches on the sheet are signs of the rider: no countdown while browsing', () {
       island((async, c, b, platform, v) {
         AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
@@ -1241,6 +1280,46 @@ void main() {
       });
     });
 
+    test('a step waits for the rider: no idle tuck while it shows, and the tuck comes back after', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter * 3);
+        expect(b.sets.last['state'], isNot('tucked'));
+        expect(guide(b)!['step'], 'tap');
+        b.emit('guide', {'choice': 'skip'});
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('a pull up during the guide still tucks', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        c.read(islandGuideProvider.notifier).next();
+        c.read(islandGuideProvider.notifier).next();
+        open(async, c, auto);
+        expect(guide(b)!['step'], 'pullUp');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('over a non-ride app, where only the row is drawn, the steps speak of the row', () {
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      island((async, c, b, platform, v) {
+        helper5(b);
+        platform.setInstalled(weather.package);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        expect(guide(b)!['text'], GuideStep.tap.navText);
+        expect(guide(b)!['text'], isNot(contains('island')));
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(islandGuideProvider), GuideStep.pullDown);
+      });
+    });
+
     test('not over an alert that holds the island', () {
       island((async, c, b, platform, v) {
         helper5(b);
@@ -1268,6 +1347,23 @@ void main() {
         );
         async.elapse(DashIsland.panelAutoClose);
         expect(b.sets.last['state'], 'compact');
+      });
+    });
+
+    test('the high beam key is there only with its backup control on, and a stray tap does nothing', () {
+      BackupControls.debugInitial = null;
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'trunk']);
+        b.emit('tap', {'id': 'highBeam'});
+        expect(c.read(vehicleProvider).highBeam, isFalse);
+        expect(_logged('ui', 'tap').where((e) => e['target'] == 'island-high-beam'), isEmpty);
+        c.read(backupControlsProvider.notifier).set(BackupControl.highBeam, true);
+        expect((b.sets.last['controls'] as List).cast<Map>().map((c) => c['id']), ['hazard', 'highBeam', 'trunk']);
+        b.emit('tap', {'id': 'highBeam'});
+        expect(c.read(vehicleProvider).highBeam, isTrue);
       });
     });
 
@@ -1863,10 +1959,11 @@ void main() {
         ride(v);
         open(async, c, auto);
         expect(b.sets.last['sub'], isNull);
-        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
+        expect(b.sets.last['opens'], isFalse, reason: 'no grabber on the move (spec 5.7)');
         v.setSpeed(0);
         v.setVehicleState(VehicleState.parked);
         expect(b.sets.last['sub'], {'text': 'Tap for more'});
+        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['opens'], isFalse);
         b.emit('tap', {'id': 'row'});

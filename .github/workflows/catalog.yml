@@ -1,4 +1,5 @@
-# Signs catalog/catalog.json, the list of apps OpenDash offers, and publishes it
+# Signs catalog/catalog.json, the list of apps OpenDash offers (and its themes,
+# flagged apps, notices to riders and the project's links), and publishes it
 # with its signature on GitHub Pages:
 #
 #     https://<owner>.github.io/<repo>/catalog/v1/catalog.json

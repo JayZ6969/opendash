@@ -7,6 +7,7 @@ import 'package:opendash/screens/settings/widgets.dart';
 import 'package:opendash/screens/settings/sections/riding_section.dart';
 import 'package:opendash/screens/settings/sections/sound_section.dart';
 import 'package:opendash/state/media_state.dart';
+import 'package:opendash/state/backup_controls.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
@@ -89,6 +90,21 @@ void main() {
     await settle(tester);
     expect(container.read(ridingSettingsProvider).isOn(RidingFeature.hillHold), isTrue);
     expect(find.text('Hill Hold Assist'), findsNothing);
+  });
+
+  testWidgets('riding section: Backup controls, explained, the high beam off until switched on', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    await tester.tap(k('section-riding'));
+    await settle(tester);
+    await tester.scrollUntilVisible(k('riding-backup-highBeam'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
+    await settle(tester);
+    expect(find.descendant(of: k('riding-backup'), matching: find.text('BACKUP CONTROLS')), findsOneWidget);
+    expect(find.descendant(of: k('riding-backup'), matching: find.textContaining('handlebar switch')), findsOneWidget);
+    expect(container.read(backupControlsProvider), isEmpty);
+    await tester.tap(find.descendant(of: k('riding-backup-highBeam'), matching: find.byType(DashSwitch)), warnIfMissed: false);
+    await settle(tester);
+    expect(container.read(backupControlsProvider), {BackupControl.highBeam});
   });
 
   testWidgets('riding section: the side stand bypass asks for the passcode first', (tester) async {

@@ -27,6 +27,9 @@ class StockProfile {
   /// For the log.
   String get name => 'moveOs4';
 
+  /// The MoveOS a rider would name: a Gen 3's service 7.x is MoveOS 5.
+  int get moveOs => 4;
+
   /// The `INT_BOOST_HYPER_CHARGE_STATUS` values, as this software sends
   /// them, at which its dashboard asks the profile service whether the
   /// session may be paid for: boost and hyper (4.6.14
@@ -185,6 +188,9 @@ class MoveOs5Profile extends StockProfile {
 
   @override
   String get name => 'moveOs5';
+
+  @override
+  int get moveOs => 5;
 
   /// The ordinary charger too (5.0.2 `ChargingPaymentInfoManager.
   /// setChargingStatus`, 7.1.30 `BatteryInfoManager`).
