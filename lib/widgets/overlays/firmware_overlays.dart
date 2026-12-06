@@ -42,7 +42,7 @@ class FirmwareInstallOverlay extends ConsumerWidget {
                 const SizedBox(height: 24),
                 Text(
                   'The scooter restarts by itself when the install finishes.',
-                  style: DashText.caption(18),
+                  style: DashText.caption(DashType.floor),
                   textAlign: TextAlign.center,
                 ),
               ],

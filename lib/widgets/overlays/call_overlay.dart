@@ -161,7 +161,7 @@ class ActiveCallBar extends ConsumerWidget {
                     // A long name gives way: the end key stays on the glass.
                     Flexible(child: Text(caller, style: DashText.value(22), maxLines: 1, overflow: TextOverflow.ellipsis)),
                     const SizedBox(width: 12),
-                    Text(formatCallDuration(duration), style: DashText.caption(18)),
+                    Text(formatCallDuration(duration), style: DashText.caption(DashType.floor)),
                     const Spacer(),
                     if (callVolume != null) ...[
                       Row(

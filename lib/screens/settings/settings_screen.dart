@@ -195,20 +195,44 @@ class _Body extends ConsumerWidget {
                 onSecondary: riding.dismissStandBypassPrompt,
               ),
             ),
-          if (ref.watch(recoveryPanelProvider))
+          if (ref.watch(recoveryPanelProvider) case final ask?)
             Positioned.fill(
-              child: ConfirmCard(
-                key: const ValueKey('recovery-restart-stock-confirm'),
-                width: 520,
-                title: 'Restart stock dashboard?',
-                body: 'Stops the original stock dashboard, starts it again and leaves it in front.\n\n'
-                    'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
-                    'If it is not there, open stock Settings → Reboot Scooter.',
-                primaryLabel: 'Restart stock',
-                onPrimary: ref.read(recoveryPanelProvider.notifier).confirmRestartStock,
-                secondaryLabel: 'Cancel',
-                onSecondary: ref.read(recoveryPanelProvider.notifier).cancelRestartStock,
-              ),
+              child: switch (ask) {
+                RecoveryAsk.restart => ConfirmCard(
+                    key: const ValueKey('recovery-restart-stock-confirm'),
+                    width: 520,
+                    title: 'Restart stock dashboard?',
+                    body: 'Stops the original stock dashboard, starts it again and leaves it in front.\n\n'
+                        'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
+                        'If it is not there, open stock Settings → Reboot Scooter.',
+                    primaryLabel: 'Restart stock',
+                    onPrimary: ref.read(recoveryPanelProvider.notifier).confirm,
+                    secondaryLabel: ConfirmCard.cancelLabel,
+                    onSecondary: ref.read(recoveryPanelProvider.notifier).cancel,
+                  ),
+                RecoveryAsk.stop => ConfirmCard(
+                    key: const ValueKey('recovery-stop-stock-confirm'),
+                    width: 520,
+                    title: 'Stop stock dashboard?',
+                    body: 'Closes the stock dashboard if it is still running behind OpenDash. OpenDash stays on screen.',
+                    primaryLabel: 'Stop it',
+                    onPrimary: ref.read(recoveryPanelProvider.notifier).confirm,
+                    secondaryLabel: ConfirmCard.cancelLabel,
+                    onSecondary: ref.read(recoveryPanelProvider.notifier).cancel,
+                  ),
+                RecoveryAsk.open => ConfirmCard(
+                    key: const ValueKey('recovery-open-stock-confirm'),
+                    width: 520,
+                    title: 'Open stock dashboard?',
+                    body: 'Puts the stock dashboard in front of OpenDash.\n\n'
+                        'To return to OpenDash: tap "← OpenDash" at the top of the screen. '
+                        'If it is not there, open stock Settings → Reboot Scooter.',
+                    primaryLabel: 'Open it',
+                    onPrimary: ref.read(recoveryPanelProvider.notifier).confirm,
+                    secondaryLabel: ConfirmCard.cancelLabel,
+                    onSecondary: ref.read(recoveryPanelProvider.notifier).cancel,
+                  ),
+              },
             ),
           if (offPrompt != null)
             Positioned.fill(

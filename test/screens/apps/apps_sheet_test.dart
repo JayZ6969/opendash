@@ -19,6 +19,7 @@ import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/outside_apps.dart';
 
+import '../../conformance/support.dart' show loadDashFonts;
 import '../../helpers/test_icons.dart';
 
 const _key = 'abababababababababababababababababababababababababababababababab';
@@ -87,6 +88,10 @@ Future<(ProviderContainer, MockPlatformService)> pumpSheet(
 }
 
 void main() {
+  // The real typeface: the test font's square glyphs make the group chips
+  // wider than the sheet once System and Not trusted are both there.
+  setUpAll(loadDashFonts);
+
   testWidgets('over the dash: no Dashboard or Back, search and Close always', (t) async {
     await pumpSheet(t);
     expect(k('apps-sheet-dashboard'), findsNothing);
@@ -132,6 +137,20 @@ void main() {
     await t.tap(k('apps-group-music'));
     await t.pump();
     expect(tileIds(t).toList(), ['apps-tile-org.videolan.vlc']);
+  });
+
+  testWidgets('System holds Android Settings and the stock dashboard; Tools does not', (t) async {
+    await pumpSheet(t);
+    await t.tap(k('apps-group-system'));
+    await t.pump();
+    final system = tileIds(t).toSet();
+    expect(system, isNotEmpty);
+    for (final id in system) {
+      expect(systemAppIds.any((s) => id == 'apps-tile-$s'), isTrue, reason: id);
+    }
+    await t.tap(k('apps-group-tools'));
+    await t.pump();
+    expect(tileIds(t).toSet().intersection(system), isEmpty);
   });
 
   testWidgets('Not trusted shows only when present, and its apps carry the mark everywhere', (t) async {

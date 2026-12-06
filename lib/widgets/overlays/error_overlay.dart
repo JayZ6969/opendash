@@ -45,7 +45,7 @@ class ErrorOverlay extends ConsumerWidget {
                     Text(
                       error,
                       key: const ValueKey('error-summary'),
-                      style: DashText.caption(18),
+                      style: DashText.caption(DashType.floor),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -69,7 +69,7 @@ class ErrorOverlay extends ConsumerWidget {
                     ),
                     if (stockMissing != null) ...[
                       const SizedBox(height: 16),
-                      Text(StockMissing.text(stockMissing), key: const ValueKey('error-stock-missing'), style: DashText.caption(18)),
+                      Text(StockMissing.text(stockMissing), key: const ValueKey('error-stock-missing'), style: DashText.caption(DashType.floor)),
                     ],
                   ],
                 ),
@@ -79,7 +79,7 @@ class ErrorOverlay extends ConsumerWidget {
               left: 0,
               right: 0,
               bottom: 24,
-              child: Text('$appName v$appVersion', key: const ValueKey('error-version'), style: DashText.caption(18), textAlign: TextAlign.center),
+              child: Text('$appName v$appVersion', key: const ValueKey('error-version'), style: DashText.caption(DashType.floor), textAlign: TextAlign.center),
             ),
           ],
         ),

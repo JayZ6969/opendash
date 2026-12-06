@@ -106,7 +106,7 @@ void main() {
       (c) => c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.vacationMode, true),
     ),
     'Restart stock dashboard prompt': (
-      (c) => c.read(recoveryPanelProvider),
+      (c) => c.read(recoveryPanelProvider) != null,
       (c) => c.read(recoveryPanelProvider.notifier).askRestartStock(),
     ),
     'Phone pairing request': (

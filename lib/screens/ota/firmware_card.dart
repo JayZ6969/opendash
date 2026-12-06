@@ -74,14 +74,14 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
           const SizedBox(height: 6),
           Text(
             'From Ola. OpenDash never downloads or installs it.',
-            style: DashText.caption(18),
+            style: DashText.caption(DashType.floor),
           ),
           const SizedBox(height: 16),
           if (fw.restored) ...[
             Text(
               'Stock update settings are restored. OpenDash is no longer keeping firmware updates off. If OTA Shield is blocking them, turn its block off in OTA Shield too.',
               key: const ValueKey('fw-restored'),
-              style: DashText.caption(18, color: DashColors.bone),
+              style: DashText.caption(DashType.floor, color: DashColors.bone),
             ),
             const SizedBox(height: 16),
             PrimaryButton(
@@ -108,7 +108,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
               fw.mode == FirmwareMode.off
                   ? 'Updates are not installed, and you are not asked.'
                   : 'You are told when Ola offers an update. Installing one happens in the stock dashboard.',
-              style: DashText.caption(18),
+              style: DashText.caption(DashType.floor),
             ),
           ],
           const SizedBox(height: 8),
@@ -126,7 +126,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
               child: Text(
                 ['A controller\'s firmware version changed', ?firmwareDate(change.atMs)].join(' on '),
                 key: const ValueKey('fw-ecu-changed'),
-                style: DashText.caption(18),
+                style: DashText.caption(DashType.floor),
               ),
             ),
           if (!fw.restored && fw.mode == FirmwareMode.ask) ...[
@@ -156,7 +156,7 @@ class _FirmwareCardState extends ConsumerState<FirmwareCard> {
                   children: [
                     Text(
                       'The stock dashboard\'s auto-download goes back to how OpenDash found it, and OpenDash stops keeping firmware updates off. OTA Shield\'s block, if it is on, stays until you turn it off in OTA Shield.',
-                      style: DashText.caption(18, color: DashColors.bone),
+                      style: DashText.caption(DashType.floor, color: DashColors.bone),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -226,15 +226,15 @@ class _Offer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(notice.version.isEmpty ? 'Firmware update' : notice.version, style: DashText.title(22)),
-          if (size.isNotEmpty) Text(size, style: DashText.caption(18)),
+          if (size.isNotEmpty) Text(size, style: DashText.caption(DashType.floor)),
           if (notice.kind == 'download_done')
-            Text('Downloaded, not installed', style: DashText.caption(18))
+            Text('Downloaded, not installed', style: DashText.caption(DashType.floor))
           else if (notice.kind == 'install_failed')
-            Text('The last install failed', style: DashText.caption(18, color: DashColors.warning)),
-          if (why != null) Text(why, style: DashText.caption(18)),
+            Text('The last install failed', style: DashText.caption(DashType.floor, color: DashColors.warning)),
+          if (why != null) Text(why, style: DashText.caption(DashType.floor)),
           if (notice.notes.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('What Ola says is new', style: DashText.caption(18)),
+            Text('What Ola says is new', style: DashText.caption(DashType.floor)),
             const SizedBox(height: 6),
             for (final note in notice.notes)
               Padding(
@@ -242,8 +242,8 @@ class _Offer extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('•  ', style: DashText.caption(18, color: DashColors.bone)),
-                    Expanded(child: Text(note, style: DashText.caption(18, color: DashColors.bone))),
+                    Text('•  ', style: DashText.caption(DashType.floor, color: DashColors.bone)),
+                    Expanded(child: Text(note, style: DashText.caption(DashType.floor, color: DashColors.bone))),
                   ],
                 ),
               ),
@@ -274,7 +274,7 @@ class FirmwareAckPage extends ConsumerWidget {
     final n = ref.read(firmwareProvider.notifier);
     final headUnit = ref.watch(vehicleProvider.select((v) => v.huVersion));
     final stockMissing = ref.watch(stockMissingProvider);
-    final body = DashText.caption(18, color: DashColors.bone);
+    final body = DashText.caption(DashType.floor, color: DashColors.bone);
     return Column(
       key: const ValueKey('fw-ack'),
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -509,6 +509,9 @@ class ModeRange {
 
 enum ChargerKind { standard, boost, hyper }
 
+/// What `ModeView.label` says while the scooter is on the charger.
+const chargingModeLabel = 'CHARGING';
+
 /// The charging screen, as core decides it.
 class ChargingView {
   const ChargingView({
@@ -536,6 +539,11 @@ class ChargingView {
   /// Core's status line, as on the lock screen ("Hypercharging",
   /// "Charging slowly", "Charged. Safe to unplug").
   final String status;
+
+  /// [status] where it says more than the mode's [chargingModeLabel], for a
+  /// face that shows the mode beside it; null for plain charging, which
+  /// the mode already says.
+  String? get statusBesideMode => status.toUpperCase() == chargingModeLabel ? null : status;
 
   /// Energy is going in: not complete, not waiting on the charger.
   final bool charging;

@@ -140,6 +140,10 @@ void main() {
     await openFor(tester, 'stop-stock');
     shell.executed.clear();
     await tapButton(tester, 'stop-stock');
+    expect(k('recovery-stop-stock-confirm'), findsOneWidget);
+    expect(shell.executed, isEmpty, reason: 'asks first');
+    await tester.tap(find.text('Stop it'));
+    await settle(tester);
     expect(shell.executed, [_forceStop]);
     expect(toast(), 'Stock dashboard stopped');
     await tester.pump(const Duration(seconds: 4));
@@ -166,6 +170,23 @@ void main() {
     await settle(tester);
     expect(k('recovery-restart-stock-confirm'), findsNothing);
     expect(shell.executed, isEmpty);
+  });
+
+  testWidgets('Stop and Open stock ask first; Cancel or a tap outside sends nothing', (tester) async {
+    for (final id in ['stop-stock', 'open-stock']) {
+      await openFor(tester, id);
+      await tapButton(tester, id);
+      expect(k('recovery-$id-confirm'), findsOneWidget);
+      await tester.tapAt(tester.getRect(k('recovery-$id-confirm')).bottomCenter - const Offset(0, 30));
+      await settle(tester);
+      expect(k('recovery-$id-confirm'), findsNothing);
+      await tapButton(tester, id);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(k('recovery-$id-confirm'), findsNothing);
+      expect(shell.executed, isEmpty);
+      expect(container.read(outsideAppProvider), isNull);
+    }
   });
 
   testWidgets('confirming calls the service: force-stop, start, then the return pill', (tester) async {
@@ -197,6 +218,10 @@ void main() {
   testWidgets('Open stock dashboard launches through Apps, with the way back', (tester) async {
     await openFor(tester, 'open-stock');
     await tapButton(tester, 'open-stock');
+    expect(k('recovery-open-stock-confirm'), findsOneWidget);
+    expect(shell.executed, isEmpty, reason: 'asks first');
+    await tester.tap(find.text('Open it'));
+    await settle(tester);
     expect(shell.executed, [_start]);
     expect(container.read(outsideAppProvider)?.id, 'stock-dashboard');
   });
@@ -238,7 +263,7 @@ void main() {
         await tester.pump();
       }
       expect(shell.executed, isEmpty);
-      expect(container.read(recoveryPanelProvider), isFalse);
+      expect(container.read(recoveryPanelProvider), isNull);
       expect(AnalyticsLogger.instance.recent('recovery'), isEmpty);
       expect(container.read(outsideAppProvider), isNull);
       // The taps never reached the panel: the buttons themselves are off.
@@ -255,7 +280,7 @@ void main() {
       await panel.stopStock();
       await panel.openStock();
       panel.askRestartStock();
-      expect(container.read(recoveryPanelProvider), isFalse);
+      expect(container.read(recoveryPanelProvider), isNull);
       expect(shell.executed, isEmpty);
     });
 
@@ -263,11 +288,11 @@ void main() {
       await pumpSection(tester);
       final panel = container.read(recoveryPanelProvider.notifier);
       panel.askRestartStock();
-      expect(container.read(recoveryPanelProvider), isTrue);
+      expect(container.read(recoveryPanelProvider), RecoveryAsk.restart);
       container.read(vehicleProvider.notifier).setSpeed(12);
       await tester.pump();
-      expect(container.read(recoveryPanelProvider), isFalse);
-      await panel.confirmRestartStock();
+      expect(container.read(recoveryPanelProvider), isNull);
+      await panel.confirm();
       expect(shell.executed, isEmpty);
     });
 

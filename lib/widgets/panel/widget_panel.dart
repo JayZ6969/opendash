@@ -438,7 +438,7 @@ class BatteryPage extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Text(
                           '${toDisplayTemp(batteryTemp, useF)}°',
-                          style: DashText.caption(18, color: tempTint),
+                          style: DashText.caption(DashType.floor, color: tempTint),
                         ),
                       ],
                     ),
@@ -524,7 +524,7 @@ class DataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelWidget = Text(
       label,
-      style: DashText.caption(18, color: labelColor),
+      style: DashText.caption(DashType.floor, color: labelColor),
     );
     final valueRow = Row(
       mainAxisSize: MainAxisSize.min,
@@ -544,7 +544,7 @@ class DataCard extends StatelessWidget {
         else
           Text('—', style: DashText.value(valueSize, color: DashColors.bone)),
         const SizedBox(width: 6),
-        Text(unit, style: DashText.caption(18)),
+        Text(unit, style: DashText.caption(DashType.floor)),
         if (badge != null) ...[
           const SizedBox(width: 8),
           Text(

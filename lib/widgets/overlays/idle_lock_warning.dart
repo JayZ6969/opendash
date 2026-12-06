@@ -70,7 +70,7 @@ class IdleLockWarning extends ConsumerWidget {
                   children: [
                     Text(lead, style: DashText.value(20, color: leadColor)),
                     const SizedBox(width: 14),
-                    Text(rest, style: DashText.caption(18, color: DashColors.bone)),
+                    Text(rest, style: DashText.caption(DashType.floor, color: DashColors.bone)),
                   ],
                 ),
               ),

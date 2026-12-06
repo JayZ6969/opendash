@@ -193,7 +193,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
           child: Text(
             'v$appVersion',
             key: const ValueKey('lock-version'),
-            style: DashText.caption(18, color: DashColors.ash.withValues(alpha: 0.3)),
+            style: DashText.caption(DashType.floor, color: DashColors.ash.withValues(alpha: 0.3)),
           ),
         ),
         if (_emergency)
@@ -252,7 +252,7 @@ class _WrongPinHintState extends State<_WrongPinHint> {
       child: Text(
         text,
         key: const ValueKey('wrong-pin-hint'),
-        style: DashText.caption(18, color: DashColors.critical),
+        style: DashText.caption(DashType.floor, color: DashColors.critical),
         textAlign: TextAlign.center,
       ),
     );
@@ -284,7 +284,7 @@ class _StockWayOut extends ConsumerWidget {
             padding: const EdgeInsets.only(left: 16),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
-              child: Text(StockMissing.text(missing), key: const ValueKey('lock-stock-missing'), style: DashText.caption(18)),
+              child: Text(StockMissing.text(missing), key: const ValueKey('lock-stock-missing'), style: DashText.caption(DashType.floor)),
             ),
           );
         }

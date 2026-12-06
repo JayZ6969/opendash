@@ -162,7 +162,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                             key: ValueKey('app-name-${app.id}'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: DashText.caption(18, color: theme.ash),
+                            style: DashText.caption(DashType.floor, color: theme.ash),
                           ),
                         ],
                       ],
@@ -178,7 +178,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                 key: ValueKey('app-description-${app.id}'),
                 maxLines: held ? 2 : 3,
                 overflow: TextOverflow.ellipsis,
-                style: DashText.caption(18, color: theme.ash),
+                style: DashText.caption(DashType.floor, color: theme.ash),
               ),
               const Spacer(),
               if (!revoked && !held && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
@@ -200,7 +200,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                   key: ValueKey('app-revoked-${app.id}'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(18, color: DashColors.warning),
+                  style: DashText.caption(DashType.floor, color: DashColors.warning),
                 )
               else ...[
               if (held)
@@ -209,7 +209,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                   key: ValueKey('app-held-${app.id}'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(18, color: DashColors.warning),
+                  style: DashText.caption(DashType.floor, color: DashColors.warning),
                 ),
               // Said only once GitHub has answered with nothing to offer.
               if (held && widget.noFixYet && status == AppStatus.installed)
@@ -217,7 +217,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                   "A fixed version isn't out yet",
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(18, color: theme.ash),
+                  style: DashText.caption(DashType.floor, color: theme.ash),
                 ),
               if (goBack != null)
                 SizedBox(
@@ -298,7 +298,7 @@ class _Tag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: color)),
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(DashType.floor, color: color)),
           ),
         ],
       ),
@@ -320,11 +320,11 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (comingSoon) return Text('Coming soon', style: DashText.caption(18, color: DashColors.ash));
-    if (unverified) return Text('Unverified', style: DashText.caption(18, color: DashColors.warning));
+    if (comingSoon) return Text('Coming soon', style: DashText.caption(DashType.floor, color: DashColors.ash));
+    if (unverified) return Text('Unverified', style: DashText.caption(DashType.floor, color: DashColors.warning));
     if (shield case final running?) {
       return Text(running ? 'Blocking updates' : 'Not blocking',
-          key: const ValueKey('shield-tile-status'), style: DashText.caption(18, color: running ? DashColors.eco : DashColors.warning));
+          key: const ValueKey('shield-tile-status'), style: DashText.caption(DashType.floor, color: running ? DashColors.eco : DashColors.warning));
     }
     final (label, color) = switch (status) {
       AppStatus.notInstalled => ('Not installed', DashColors.ash),
@@ -335,7 +335,7 @@ class _StatusLine extends StatelessWidget {
       AppStatus.installed => ('Installed', DashColors.eco),
       AppStatus.updateAvailable => (newerVersion == null ? 'Update available' : 'Update: $newerVersion', DashColors.warning),
     };
-    return Text(label, style: DashText.caption(18, color: color));
+    return Text(label, style: DashText.caption(DashType.floor, color: color));
   }
 }
 

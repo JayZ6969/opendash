@@ -202,6 +202,7 @@ class HostChoices {
     this.nav = NavPlacement.bar,
     this.lock = const LockStyle(),
     this.settings = const SettingsStyle(),
+    this.chrome = const ChromeStyle(),
     this.shade,
     this.volume = const VolumeLook(),
     this.badge,
@@ -217,6 +218,7 @@ class HostChoices {
   final NavPlacement nav;
   final LockStyle lock;
   final SettingsStyle settings;
+  final ChromeStyle chrome;
 
   /// Null: core's quick keys alone (one band from the top, or the edge
   /// panel). A [ShadeStyle]: the cards and brightness with them, as core's
@@ -580,6 +582,33 @@ class SettingsStyle {
   final bool filled;
 
   bool get isCore => fontFamily == null && !upperCase && accent == PaletteRole.bone && header == PaletteRole.ash && radius == null && !slanted && !filled;
+}
+
+/// How core's chrome over every screen reads: the alert banner, toasts and
+/// the overlay toolbar's title. The words, sizes, colours and places stay
+/// core's, and so do the riding floors.
+class ChromeStyle {
+  const ChromeStyle({this.fontFamily, this.upperCase = false});
+
+  /// A bundled family; null keeps Archivo.
+  final String? fontFamily;
+
+  /// Titles and labels in capitals. A message (the banner's instruction, a
+  /// toast) keeps its case: it is a sentence read on the move.
+  final bool upperCase;
+
+  String cased(String s) => upperCase ? s.toUpperCase() : s;
+
+  /// [core] in the theme's family at [core]'s size; [core] itself where the
+  /// theme keeps Archivo.
+  TextStyle text(TextStyle core, {bool bold = true}) => fontFamily == null
+      ? core
+      : core.copyWith(
+          fontFamily: fontFamily,
+          fontVariations: const [],
+          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+          letterSpacing: upperCase && bold ? 1 : 0,
+        );
 }
 
 /// What a cluster gets from core: ready-made parts it places. Each part

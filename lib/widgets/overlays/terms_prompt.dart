@@ -90,7 +90,7 @@ class _CardState extends ConsumerState<_Card> {
         const SizedBox(height: 12),
         Text(
           'OpenDash can\'t be used without accepting them. The stock dashboard will open instead, and OpenDash will ask again the next time it is on screen.',
-          style: DashText.caption(18, color: DashColors.bone),
+          style: DashText.caption(DashType.floor, color: DashColors.bone),
         ),
         const SizedBox(height: 24),
         SizedBox(
@@ -144,7 +144,7 @@ class _CardState extends ConsumerState<_Card> {
                             for (final p in termsText)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 14),
-                                child: Text(p, style: DashText.caption(18, color: DashColors.bone)),
+                                child: Text(p, style: DashText.caption(DashType.floor, color: DashColors.bone)),
                               ),
                           ],
                         ),

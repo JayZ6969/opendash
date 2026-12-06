@@ -650,15 +650,15 @@ void main() {
         c.listen(recoveryPanelProvider, (_, _) {});
         final p = c.read(recoveryPanelProvider.notifier);
         p.askRestartStock();
-        expect(c.read(recoveryPanelProvider), isTrue);
+        expect(c.read(recoveryPanelProvider), RecoveryAsk.restart);
         v.stale(true);
-        expect(c.read(recoveryPanelProvider), isFalse);
+        expect(c.read(recoveryPanelProvider), isNull);
         expect(_cancels(), [{'flow': 'recovery_restart_stock', 'reason': 'stale'}]);
         p.stopStock();
         p.askRestartStock();
         async.flushMicrotasks();
         expect(shell.executed, isEmpty);
-        expect(c.read(recoveryPanelProvider), isFalse);
+        expect(c.read(recoveryPanelProvider), isNull);
         expect(_refusals().map((r) => r['flow']), ['recovery_stop-stock', 'recovery_restart-stock']);
         v.stale(false);
         p.stopStock();

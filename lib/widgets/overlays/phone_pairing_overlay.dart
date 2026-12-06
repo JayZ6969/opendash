@@ -59,7 +59,7 @@ class PhonePairingOverlay extends ConsumerWidget {
                         code.isEmpty
                             ? 'Confirm the pairing on the phone as well'
                             : 'Check that the phone shows this same code',
-                        style: DashText.caption(18),
+                        style: DashText.caption(DashType.floor),
                         textAlign: TextAlign.center,
                       ),
                       if (code.isNotEmpty) ...[
@@ -109,7 +109,7 @@ class PhonePairingOverlay extends ConsumerWidget {
                       Text('Pairing failed',
                           key: const ValueKey('phone-pairing-failed'), style: DashText.title(22, color: DashColors.warning)),
                       const SizedBox(height: 10),
-                      Text('Start the pairing again from the phone.', style: DashText.caption(18), textAlign: TextAlign.center),
+                      Text('Start the pairing again from the phone.', style: DashText.caption(DashType.floor), textAlign: TextAlign.center),
                       const SizedBox(height: 24),
                       _Button(
                         key: const ValueKey('phone-pairing-failed-ok'),

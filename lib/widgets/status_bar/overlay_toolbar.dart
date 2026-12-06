@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
 import '../../screens/settings/widgets.dart';
+import '../../state/active_theme.dart';
 import '../../state/overlay_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/settings_state.dart';
@@ -50,6 +51,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
     // Change passcode is a sub-screen of settings; this is its only back arrow.
     final changeOpen = ref.watch(changePasscodeOpenProvider);
     final theme = ref.watch(uiThemeProvider);
+    final chrome = ref.watch(activeSkinProvider.select((t) => t.host.chrome));
     // The back target normally hangs 16px below the strip, where a thumb
     // overshoots; under an alert banner it stays inside the strip so the
     // banner keeps every tap that lands on it.
@@ -72,9 +74,9 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                 children: [
                   Center(
                     child: Text(
-                      title,
+                      chrome.cased(title),
                       key: const ValueKey('toolbar-title'),
-                      style: DashText.value(22, color: theme.bone),
+                      style: chrome.text(DashText.value(22, color: theme.bone)),
                     ),
                   ),
                   Positioned(
@@ -83,7 +85,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                     bottom: 0,
                     child: Row(
                       children: [
-                        Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(18, color: theme.ash)),
+                        Text(time, key: const ValueKey('toolbar-clock'), style: DashText.caption(DashType.floor, color: theme.ash)),
                         const SizedBox(width: 16),
                         SignalIcon(bars: bars, none: bars == 0),
                         const SizedBox(width: 8),
@@ -92,7 +94,7 @@ class _OverlayToolbarState extends ConsumerState<OverlayToolbar> {
                         const SizedBox(width: 16),
                         BatteryIcon(soc: soc ?? 0, height: 16, color: theme.ash),
                         const SizedBox(width: 6),
-                        Text(soc == null ? '—' : '$soc%', key: const ValueKey('toolbar-battery'), style: DashText.caption(18, color: theme.ash)),
+                        Text(soc == null ? '—' : '$soc%', key: const ValueKey('toolbar-battery'), style: DashText.caption(DashType.floor, color: theme.ash)),
                       ],
                     ),
                   ),

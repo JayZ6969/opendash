@@ -38,7 +38,7 @@ class BtPairingOverlay extends ConsumerWidget {
                 const SizedBox(height: 10),
                 Text('Pair a device', style: DashText.title(22), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text('Enter this code on your device:', style: DashText.caption(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Enter this code on your device:', style: DashText.caption(DashType.floor), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,

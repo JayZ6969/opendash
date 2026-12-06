@@ -6,6 +6,7 @@ import '../../state/settings_state.dart';
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
+import '../../state/active_theme.dart';
 import '../../state/alert_state.dart';
 import '../../state/hints.dart';
 import '../../state/scooter_restart.dart';
@@ -123,6 +124,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
       AlertPriority.info => DashColors.bone,
     };
     final cycle = ref.read(alertCycleProvider.notifier);
+    final chrome = ref.watch(activeSkinProvider.select((t) => t.host.chrome));
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -168,14 +170,15 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.alert.title, style: DashText.title(28, color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(chrome.cased(widget.alert.title),
+                      key: const ValueKey('alert-title'), style: chrome.text(DashText.title(28, color: color)), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(
                     widget.alert.body,
                     key: const ValueKey('alert-body'),
                     // Read on the move: the riding floor, and room for the
                     // fault's instruction on a second line (88 = 28 + 2 + 2 x 26).
-                    style: DashText.caption(DashType.ridingValue, color: DashColors.bone),
+                    style: chrome.text(DashText.caption(DashType.ridingValue, color: DashColors.bone), bold: false),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -198,7 +201,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('${widget.position} of ${widget.count}', style: DashText.caption(20)),
+                      Text(chrome.cased('${widget.position} of ${widget.count}'), style: chrome.text(DashText.caption(DashType.floor), bold: false)),
                       Icon(Icons.chevron_right_rounded, size: 28, color: DashColors.ash),
                     ],
                   ),
@@ -219,7 +222,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                     borderRadius: BorderRadius.circular(DashTouch.control / 2),
                     border: Border.all(color: color, width: 1.5),
                   ),
-                  child: Text(action.label, style: DashText.value(20, color: color)),
+                  child: Text(chrome.cased(action.label), style: chrome.text(DashText.value(DashType.floor, color: color))),
                 ),
               ),
               if (priority != AlertPriority.warning || action.closes) const SizedBox(width: 16),

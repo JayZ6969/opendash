@@ -98,6 +98,12 @@ void main() {
     expect(key('apex-charging'), findsOneWidget);
     expect(key('charge-label'), findsNothing);
     expect(text('apex-hero'), '${c.read(vehicleProvider).batterySoc}');
+    expect(find.descendant(of: key('apex-charging'), matching: find.text('CHARGING')), findsOneWidget,
+        reason: 'the badge says it; the status line under the band does not repeat it');
+    expect(text('apex-charge-status'), isNot(contains('CHARGING')));
+    c.read(vehicleProvider.notifier).setChargerState(ChargingState.notCharging);
+    await settle(tester);
+    expect(text('apex-charge-status'), contains('NOT CHARGING'), reason: 'a status that says more still shows');
   });
 
   testWidgets('Classic\'s charging screen is unchanged', (tester) async {

@@ -323,7 +323,7 @@ class DiagLine extends StatelessWidget {
               width: labelWidth,
               child: Padding(
                 padding: const EdgeInsets.only(right: 16),
-                child: Text(label, style: DashText.caption(18).copyWith(height: _line / 18)),
+                child: Text(label, style: DashText.caption(DashType.floor).copyWith(height: _line / 18)),
               ),
             ),
             Expanded(child: Text(value, style: DashText.value(18).copyWith(height: _line / 18))),

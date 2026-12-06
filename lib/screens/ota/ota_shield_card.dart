@@ -81,7 +81,7 @@ class OtaShieldCard extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             'By OTA Shield, a separate app from its own developer. It needs root on the head unit. OpenDash shows what it reports and can start it; turning it off is done in OTA Shield.',
-            style: DashText.caption(18),
+            style: DashText.caption(DashType.floor),
           ),
           const SizedBox(height: 14),
           Text(headline, key: const ValueKey('shield-status'), style: DashText.title(20, color: color)),
@@ -89,7 +89,7 @@ class OtaShieldCard extends ConsumerWidget {
           if (!installed)
             Text(
               'Install it from Apps, open it and tap Activate. Its status then shows here.',
-              style: DashText.caption(18),
+              style: DashText.caption(DashType.floor),
             )
           else if (report != null && report.running) ...[
             KeyValueRow('Messages blocked', '${report.blocked ?? '-'}', key: const ValueKey('shield-blocked')),
@@ -102,21 +102,21 @@ class OtaShieldCard extends ConsumerWidget {
             Text(
               'OTA Shield could not start its block, so it shut the scooter off from Ola\'s cloud to keep updates out. The Ola app and cloud features do not work until the block is activated.',
               key: const ValueKey('shield-failsafe-hint'),
-              style: DashText.caption(18),
+              style: DashText.caption(DashType.floor),
             )
           else if (activating)
-            Text(_stepText(service?.currentStep), key: const ValueKey('shield-step'), style: DashText.caption(18))
+            Text(_stepText(service?.currentStep), key: const ValueKey('shield-step'), style: DashText.caption(DashType.floor))
           else if (report != null)
             Text(
               service == null
                   ? 'OTA Shield is installed but its blocker is not running, so Ola can send updates. Open it and activate the block.'
                   : 'OTA Shield is installed but its blocker is not running, so Ola can send updates.',
               key: const ValueKey('shield-off-hint'),
-              style: DashText.caption(18),
+              style: DashText.caption(DashType.floor),
             ),
           if (error != null && !(report?.running ?? false)) ...[
             const SizedBox(height: 8),
-            Text(service?.activation == 'failed' ? 'Last try failed: $error' : error, key: const ValueKey('shield-error'), style: DashText.caption(18, color: DashColors.warning)),
+            Text(service?.activation == 'failed' ? 'Last try failed: $error' : error, key: const ValueKey('shield-error'), style: DashText.caption(DashType.floor, color: DashColors.warning)),
           ],
           const SizedBox(height: 14),
           if (!installed)

@@ -40,7 +40,7 @@ class EmergencySheet extends ConsumerWidget {
                 children: [
                   Text('Emergency', style: DashText.title(32, color: DashColors.critical)),
                   const SizedBox(height: 6),
-                  Text('If you found this scooter, contact the owner.', style: DashText.caption(18)),
+                  Text('If you found this scooter, contact the owner.', style: DashText.caption(DashType.floor)),
                   const SizedBox(height: 28),
                   if (owner.isNotEmpty) _Field(key: const ValueKey('emergency-owner'), label: 'Owner', value: owner),
                   const _Field(label: 'Emergency number', value: emergencyNumber),
@@ -94,7 +94,7 @@ class _Field extends StatelessWidget {
         height: DashTouch.min,
         child: Row(
           children: [
-            SizedBox(width: 200, child: Text(label, style: DashText.caption(18))),
+            SizedBox(width: 200, child: Text(label, style: DashText.caption(DashType.floor))),
             Expanded(child: Text(value, style: DashText.value(24, color: onTap == null ? null : DashColors.normal))),
           ],
         ),

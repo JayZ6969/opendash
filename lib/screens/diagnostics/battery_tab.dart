@@ -150,79 +150,58 @@ class BatteryTab extends ConsumerWidget {
                 key: ValueKey('diag-battery-no-bus')),
             const SizedBox(height: BatteryTab.gap),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: DiagStatTile(
-                  key: const ValueKey('diag-capacity'), infoId: capacityInfo,
-                  label: capacityLabel + layout,
-                  value: capacityValue,
-                  color: DashColors.bone,
-                ),
-              ),
-              const SizedBox(width: gap),
-              Expanded(
-                child: DiagStatTile(
-                  key: const ValueKey('diag-spread'), infoId: 'spread',
-                  label: 'Cell spread',
-                  value: spread == null ? '—' : '${spread.round()} mV',
-                  color: spread == null ? DashColors.ash : spread <= 20 ? DashColors.eco : spread <= 40 ? DashColors.warning : DashColors.critical,
-                ),
-              ),
-              const SizedBox(width: gap),
-              Expanded(
-                child: DiagStatTile(
-                  key: const ValueKey('diag-avg'), infoId: 'avg',
-                  label: 'Average cell',
-                  value: d.cellAvgV == null ? '—' : '${d.cellAvgV!.toStringAsFixed(3)} V',
-                  color: DashColors.bone,
-                ),
-              ),
-              const SizedBox(width: gap),
-              Expanded(
-                child: Builder(builder: (_) {
-                  final t = balanceTile(d);
-                  return DiagStatTile(key: const ValueKey('diag-balance'), infoId: 'balance', label: t.label, value: t.value, color: t.color);
-                }),
-              ),
-            ],
-          ),
-          if (cycles != null) ...[
-            const SizedBox(height: gap),
-            _tileRow([
+          _tileGrid([
+            DiagStatTile(
+              key: const ValueKey('diag-capacity'), infoId: capacityInfo,
+              label: capacityLabel + layout,
+              value: capacityValue,
+              color: DashColors.bone,
+            ),
+            DiagStatTile(
+              key: const ValueKey('diag-spread'), infoId: 'spread',
+              label: 'Cell spread',
+              value: spread == null ? '—' : '${spread.round()} mV',
+              color: spread == null ? DashColors.ash : spread <= 20 ? DashColors.eco : spread <= 40 ? DashColors.warning : DashColors.critical,
+            ),
+            DiagStatTile(
+              key: const ValueKey('diag-avg'), infoId: 'avg',
+              label: 'Average cell',
+              value: d.cellAvgV == null ? '—' : '${d.cellAvgV!.toStringAsFixed(3)} V',
+              color: DashColors.bone,
+            ),
+            Builder(builder: (_) {
+              final t = balanceTile(d);
+              return DiagStatTile(key: const ValueKey('diag-balance'), infoId: 'balance', label: t.label, value: t.value, color: t.color);
+            }),
+            if (cycles != null)
               DiagStatTile(
                 key: const ValueKey('diag-cycles'), infoId: 'cycles',
                 label: 'Charge cycles',
                 value: '$cycles',
                 color: DashColors.bone,
               ),
-            ]),
-          ],
-          if (chargeRate != null || to80 != '—' || toFull != '—') ...[
-            const SizedBox(height: gap),
-            _tileRow([
-              if (chargeRate != null)
-                DiagStatTile(
-                  key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
-                  label: 'Charge rate',
-                  value: '$chargeRate%',
-                  color: DashColors.eco,
-                ),
-              if (to80 != '—')
-                DiagStatTile(
-                  key: const ValueKey('diag-eta-80'),
-                  label: 'To 80%',
-                  value: to80,
-                  color: DashColors.bone,
-                ),
+            if (chargeRate != null)
+              DiagStatTile(
+                key: const ValueKey('diag-charge-rate'), infoId: 'charge-rate',
+                label: 'Charge rate',
+                value: '$chargeRate%',
+                color: DashColors.eco,
+              ),
+            if (to80 != '—')
+              DiagStatTile(
+                key: const ValueKey('diag-eta-80'),
+                label: 'To 80%',
+                value: to80,
+                color: DashColors.bone,
+              ),
+            if (chargeRate != null || to80 != '—' || toFull != '—')
               DiagStatTile(
                 key: const ValueKey('diag-eta-full'),
                 label: 'To full',
                 value: toFull,
                 color: DashColors.bone,
               ),
-            ]),
-          ],
+          ]),
           if (trueRangeOn) ...[
             const SizedBox(height: gap),
             Row(
@@ -331,15 +310,28 @@ class BatteryTab extends ConsumerWidget {
   }
 }
 
-/// A row of stat tiles on the four-column grid, short rows padded out.
-Widget _tileRow(List<Widget> tiles) => Row(
-      children: [
-        for (var i = 0; i < 4; i++) ...[
-          if (i > 0) const SizedBox(width: BatteryTab.gap),
-          Expanded(child: i < tiles.length ? tiles[i] : const SizedBox.shrink()),
-        ],
+/// Stat tiles in rows of at most four, shared out evenly (five go 3 + 2),
+/// so no tile stands alone on a row.
+Widget _tileGrid(List<Widget> tiles) {
+  final rows = (tiles.length / 4).ceil();
+  final base = tiles.length ~/ rows, extra = tiles.length % rows;
+  var at = 0;
+  return Column(
+    children: [
+      for (var r = 0; r < rows; r++) ...[
+        if (r > 0) const SizedBox(height: BatteryTab.gap),
+        Row(
+          children: [
+            for (var i = 0, n = base + (r < extra ? 1 : 0); i < n; i++) ...[
+              if (i > 0) const SizedBox(width: BatteryTab.gap),
+              Expanded(child: tiles[at++]),
+            ],
+          ],
+        ),
       ],
-    );
+    ],
+  );
+}
 
 /// The cycle count, when the distance ridden allows it: a pack cannot
 /// have gone further per cycle than a full charge takes it. The bound is
@@ -393,7 +385,7 @@ class _ValueRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 26),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: DashText.caption(18))),
+          Expanded(child: Text(label, style: DashText.caption(DashType.floor))),
           const SizedBox(width: 12),
           Text(value, style: DashText.value(18, color: color ?? DashColors.bone)),
         ],
@@ -424,9 +416,9 @@ class DiagStatTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: DashText.caption(18))),
+              Expanded(child: Text(label, style: DashText.caption(DashType.floor))),
               if (info != null)
-                Text('ⓘ', style: DashText.caption(18, color: DashColors.ash.withValues(alpha: 0.7))),
+                Text('ⓘ', style: DashText.caption(DashType.floor, color: DashColors.ash.withValues(alpha: 0.7))),
             ],
           ),
           Expanded(
@@ -464,7 +456,7 @@ class _Card extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title.toUpperCase(), style: DashText.caption(18).copyWith(letterSpacing: 1.2)),
+          Text(title.toUpperCase(), style: DashText.caption(DashType.floor).copyWith(letterSpacing: 1.2)),
           const SizedBox(height: 8),
           child,
         ],
@@ -508,7 +500,7 @@ class _RideHistoryTable extends StatelessWidget {
     final recent = segments.length > 10 ? segments.sublist(segments.length - 10) : segments;
     final reversed = recent.reversed.toList();
     final hStyle = TextStyle(fontSize: DashType.floor, fontWeight: FontWeight.w500, color: DashColors.ash, fontFeatures: [FontFeature.tabularFigures()]);
-    final vStyle = DashText.caption(18, color: DashColors.bone);
+    final vStyle = DashText.caption(DashType.floor, color: DashColors.bone);
     // Columns share the card's width. They were fixed widths sized for a
     // smaller type: at 18 px "Distance" and the mode names broke mid-word
     // into the row below, in a third of the card.
@@ -577,7 +569,7 @@ class _CellSpreadTrend extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            Text('${points.last.round()} mV', style: DashText.caption(18, color: DashColors.bone)),
+            Text('${points.last.round()} mV', style: DashText.caption(DashType.floor, color: DashColors.bone)),
             if (trending) ...[
               const SizedBox(width: 6),
               Text('↑', style: DashText.value(18, color: DashColors.warning)),

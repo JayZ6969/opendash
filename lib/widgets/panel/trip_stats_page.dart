@@ -282,7 +282,7 @@ class _StatRow extends StatelessWidget {
         Flexible(
           child: Text(
             unit,
-            style: DashText.caption(18),
+            style: DashText.caption(DashType.floor),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
