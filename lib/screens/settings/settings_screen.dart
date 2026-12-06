@@ -8,6 +8,7 @@ import '../../state/firmware_state.dart';
 import '../../state/ota_shield_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/recovery_panel.dart';
+import '../../state/rider_state.dart';
 import '../../state/riding_settings.dart';
 import '../../state/settings_state.dart';
 import '../../state/view_keep.dart';
@@ -223,6 +224,19 @@ class _Body extends ConsumerWidget {
                 secondaryLabel: 'Keep it on',
                 onSecondary: riding.dismissOffPrompt,
                 onDismiss: riding.dismissOffPrompt,
+              ),
+            ),
+          if (ref.watch(riderResetPromptProvider))
+            Positioned.fill(
+              child: ConfirmCard(
+                key: const ValueKey('rider-reset-confirm'),
+                width: 520,
+                title: 'Reset your settings?',
+                body: 'Your theme, sounds and other choices go back to defaults. The scooter\'s own settings stay.',
+                primaryLabel: 'Reset',
+                onPrimary: ref.read(riderResetPromptProvider.notifier).confirm,
+                secondaryLabel: ConfirmCard.cancelLabel,
+                onSecondary: ref.read(riderResetPromptProvider.notifier).cancel,
               ),
             ),
           if (vacationPrompt)

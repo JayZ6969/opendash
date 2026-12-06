@@ -13,13 +13,17 @@ import 'active_theme.dart';
 import 'auto_brightness.dart';
 import 'format_settings.dart';
 import 'greeting_state.dart';
+import 'hints.dart';
 import 'island_guide.dart';
+import 'riding_lockout.dart';
 import 'riding_settings.dart';
 import 'settings_state.dart';
 import 'shortcut_key.dart';
 import 'sound_settings.dart';
 import 'temp_readout.dart';
+import 'theme_offer.dart';
 import 'theme_state.dart';
+import 'toast_state.dart';
 import 'trip_readout.dart';
 
 /// True while the dash waits on the lock screen for the rider who just
@@ -131,6 +135,19 @@ class RiderNotifier extends Notifier<bool> {
     _hold = Timer(settle, _release);
   }
 
+  /// Settings → My scooter → Start over: the rider in use back to the
+  /// app's defaults (`PrefsService.resetRider`), never the owner's. Sends
+  /// nothing to the scooter.
+  Future<void> resetToDefaults() async {
+    if (ref.read(ridingLockoutProvider)) return;
+    final owner = PrefsService.getString(PrefsKeys.riderOwner, '');
+    await PrefsService.resetRider();
+    logEvent('rider', 'reset', {'owner': owner.isNotEmpty && PrefsService.rider == owner});
+    if (!ref.mounted) return;
+    _reload();
+    ref.read(toastProvider.notifier).show('Your settings are back to defaults');
+  }
+
   /// Every notifier that reads a per-rider key when it is built.
   void _reload() {
     for (final p in <ProviderOrFamily>[
@@ -151,12 +168,57 @@ class RiderNotifier extends Notifier<bool> {
       tempsAllProvider,
       tripShowsRideProvider,
       islandGuideProvider,
+      hintsOnProvider,
+      welcomeTourProvider,
     ]) {
       ref.invalidate(p);
     }
+    ref.read(riderEpochProvider.notifier).bump();
     // The level the scooter replayed for this rider before they were known
     // went into the last rider's store.
     final level = ref.read(vehicleProvider).vehicleBrightness;
     if (level != null) ref.read(brightnessProvider.notifier).mirror(level);
+  }
+}
+
+/// Counts each change of the settings on screen, for a notifier that
+/// [RiderNotifier] cannot invalidate because it hangs off the rider's hold
+/// (`hintsProvider`, through the screen state).
+final riderEpochProvider = NotifierProvider<RiderEpoch, int>(RiderEpoch.new);
+
+class RiderEpoch extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+/// The "Start over with default settings" confirm is up. Closed by a lock
+/// or a ride; confirming re-checks the stop.
+final riderResetPromptProvider = NotifierProvider<RiderResetPrompt, bool>(RiderResetPrompt.new);
+
+class RiderResetPrompt extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(ridingLockoutProvider, (_, riding) {
+      if (riding) state = false;
+    });
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      if (locked) state = false;
+    });
+    return false;
+  }
+
+  void ask() {
+    if (ref.read(ridingLockoutProvider)) return;
+    state = true;
+  }
+
+  void cancel() => state = false;
+
+  Future<void> confirm() async {
+    if (!state) return;
+    state = false;
+    await ref.read(riderProvider.notifier).resetToDefaults();
   }
 }

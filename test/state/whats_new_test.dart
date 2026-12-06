@@ -240,6 +240,27 @@ void main() {
     }
   });
 
+  testWidgets('every line starts at the same x, whatever its kind, and each tag fits its word', (tester) async {
+    await prefs({PrefsKeys.whatsNewSeen: '0', PrefsKeys.usagePingCounted: true});
+    final c = await boot(tester);
+    c.read(whatsNewListProvider.notifier).open(via: 'about');
+    await tester.pump();
+    final items = notesFor(whatsNewVersion)!.items;
+    expect(items.map((n) => n.kind).toSet().length, greaterThan(1), reason: 'needs two kinds to compare');
+    final starts = <double>{};
+    final widths = <double>{};
+    for (final (i, n) in items.indexed) {
+      final tag = find.byKey(ValueKey('whats-new-kind-$i'));
+      if (tag.evaluate().isEmpty) continue;
+      widths.add(tester.getSize(tag).width);
+      starts.add(tester.getTopLeft(find.byKey(ValueKey('whats-new-line-$i'))).dx);
+      final word = find.descendant(of: tag, matching: find.text(n.kind.word));
+      expect(tester.getSize(word).width, lessThanOrEqualTo(tester.getSize(tag).width - 20), reason: n.kind.word);
+    }
+    expect(widths, hasLength(1));
+    expect(starts, hasLength(1));
+  });
+
   testWidgets('what was seen outlives a restart: the way back, then the ticks', (tester) async {
     await prefs({
       PrefsKeys.whatsNewSeen: '0',

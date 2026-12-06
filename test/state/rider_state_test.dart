@@ -15,6 +15,7 @@ import 'package:opendash/state/rider_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/theme_offer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/stock.dart';
@@ -45,7 +46,10 @@ class _Scooter {
       vehicleProvider.overrideWith(() => AidlVehicleNotifier(
             identity: stockIdentity('gen1-moveos5-5.0.2'),
             events: const Stream.empty(),
-            invoke: (method, args) async => true,
+            invoke: (method, args) async {
+              sent.add(method);
+              return true;
+            },
           )),
     ]);
     container.listen(screenStateProvider, (_, _) {});
@@ -56,6 +60,7 @@ class _Scooter {
 
   final FakeAsync async;
   final hpms = _Hpms();
+  final sent = <String>[];
   late final ProviderContainer container;
 
   AidlVehicleNotifier get vehicle => container.read(vehicleProvider.notifier) as AidlVehicleNotifier;
@@ -217,6 +222,85 @@ void main() {
       expect(lines, isNotEmpty);
       expect(lines.toString(), isNot(contains('bb02')));
       expect(lines.toString(), isNot(contains('SECONDARY')));
+    });
+  });
+
+  test('a new rider gets the welcome tour; the owner who has seen it does not', () {
+    fakeAsync((async) {
+      final s = _Scooter(async);
+      s.unlock();
+      s.answer('aa01', 'OWNER');
+      expect(s.container.read(welcomeTourProvider), isFalse);
+      s.lock();
+      s.unlock();
+      s.answer('bb02', 'SECONDARY');
+      expect(s.container.read(welcomeTourProvider), isTrue);
+    });
+  });
+
+  group('start over with default settings', () {
+    _Scooter asRider(FakeAsync async) {
+      final s = _Scooter(async);
+      s.unlock();
+      s.answer('aa01', 'OWNER');
+      s.lock();
+      s.unlock();
+      s.answer('bb02', 'SECONDARY');
+      s.wait(RiderNotifier.settle);
+      s.container.listen(riderResetPromptProvider, (_, _) {});
+      return s;
+    }
+
+    test('the rider in use goes back to the app\'s defaults, the owner keeps theirs, and nothing is sent', () {
+      fakeAsync((async) {
+        final s = asRider(async);
+        s.container.read(ridingSettingsProvider.notifier);
+        expect(s.container.read(use24HourProvider), isTrue, reason: 'the owner\'s, copied');
+        s.sent.clear();
+        s.container.read(riderResetPromptProvider.notifier).ask();
+        expect(s.container.read(riderResetPromptProvider), isTrue);
+        s.container.read(riderResetPromptProvider.notifier).confirm();
+        async.flushMicrotasks();
+        expect(s.container.read(riderResetPromptProvider), isFalse);
+        expect(s.container.read(use24HourProvider), isFalse, reason: 'the app\'s default');
+        expect(s.container.read(ridingSettingsProvider).speedLimitEnabled, isTrue);
+        expect(s.container.read(welcomeTourProvider), isTrue);
+        expect(s.sent, isEmpty, reason: 'no vehicle command');
+        expect(AnalyticsLogger.instance.recent('rider', 'reset').single['data'], {'owner': false});
+
+        s.lock();
+        s.unlock();
+        s.answer('aa01', 'OWNER');
+        expect(s.container.read(use24HourProvider), isTrue, reason: 'the owner\'s own');
+      });
+    });
+
+    test('not while riding, and a ride closes the confirm', () {
+      fakeAsync((async) {
+        final s = asRider(async);
+        s.container.read(riderResetPromptProvider.notifier).ask();
+        s.vehicle.onEvent({'INT_VEHICLE_SPEED': 20});
+        async.flushMicrotasks();
+        expect(s.container.read(riderResetPromptProvider), isFalse);
+        s.container.read(riderResetPromptProvider.notifier).ask();
+        expect(s.container.read(riderResetPromptProvider), isFalse);
+        s.container.read(riderProvider.notifier).resetToDefaults();
+        async.flushMicrotasks();
+        expect(AnalyticsLogger.instance.recent('rider', 'reset'), isEmpty);
+        expect(s.container.read(use24HourProvider), isTrue);
+      });
+    });
+
+    test('Cancel changes nothing', () {
+      fakeAsync((async) {
+        final s = asRider(async);
+        s.container.read(riderResetPromptProvider.notifier).ask();
+        s.container.read(riderResetPromptProvider.notifier).cancel();
+        async.flushMicrotasks();
+        expect(s.container.read(riderResetPromptProvider), isFalse);
+        expect(s.container.read(use24HourProvider), isTrue);
+        expect(AnalyticsLogger.instance.recent('rider', 'reset'), isEmpty);
+      });
     });
   });
 
