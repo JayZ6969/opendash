@@ -121,3 +121,171 @@ test('a firmware build name may be up to 80 characters; the other fields 40', as
   const board = payload({ board: 'x'.repeat(41) });
   assert.equal(await check(JSON.stringify({ ping: board, n: solve(board, 22) }), NOW), null);
 });
+
+// A D1 over Node's own SQLite, with schema.sql: what the Worker's SQL does,
+// not what a stub was told to answer.
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+
+const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
+
+function d1(sql = schema) {
+  const db = new DatabaseSync(':memory:');
+  db.exec(sql);
+  const stmt = (text, args = []) => ({
+    bind: (...a) => stmt(text, a),
+    run: async () => ({ meta: { changes: Number(db.prepare(text).run(...args).changes) } }),
+    first: async () => db.prepare(text).get(...args) ?? null,
+    all: async () => ({ results: db.prepare(text).all(...args) }),
+    exec: () => db.prepare(text).run(...args),
+  });
+  return {
+    db,
+    prepare: (text) => stmt(text),
+    batch: async (list) => {
+      db.exec('BEGIN');
+      try {
+        const out = list.map((s) => s.exec());
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+}
+
+const CODE = 'a'.repeat(32);
+
+async function post(DB, o, at = NOW) {
+  const ping = payload(o);
+  const body = JSON.stringify({ ping, n: solve(ping, 22) });
+  const now = Date.now;
+  Date.now = () => at;
+  try {
+    return (await worker.fetch(new Request('https://w/v1/ping', { method: 'POST', body }), { DB, VIA: 'v2' })).status;
+  } finally {
+    Date.now = now;
+  }
+}
+
+const rows = (DB) => DB.db.prepare('SELECT week, new, app, build, stock, theme, wcode, corrections FROM pings ORDER BY rowid').all().map((r) => ({ ...r }));
+
+async function statsOf(DB) {
+  const env = { DB, STATS_TOKEN: 't' };
+  const fetch0 = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ tag_name: 'v0.2.0' }, { tag_name: 'v0.2.1' }]));
+  try {
+    return await (await worker.fetch(new Request('https://w/v1/stats', { headers: { authorization: 'Bearer t' } }), env)).json();
+  } finally {
+    globalThis.fetch = fetch0;
+  }
+}
+
+test('a week code is 32 lowercase hex or absent; anything else is refused', async () => {
+  const ok = payload({ wcode: CODE });
+  assert.equal((await check(JSON.stringify({ ping: ok, n: solve(ok, 22) }), NOW)).wcode, CODE);
+  const old = payload();
+  assert.equal((await check(JSON.stringify({ ping: old, n: solve(old, 22) }), NOW)).wcode, '');
+  for (const bad of ['A'.repeat(32), 'a'.repeat(31), 'a'.repeat(33), 'g'.repeat(32), '', 7]) {
+    const odd = payload({ wcode: bad });
+    assert.equal(await check(JSON.stringify({ ping: odd, n: solve(odd, 22) }), NOW), null, String(bad));
+  }
+});
+
+test('the first ping of a week with a code is a row; a correction updates it, never marks it new', async () => {
+  const DB = d1();
+  assert.equal(await post(DB, { wcode: CODE }), 204);
+  assert.equal(await post(DB, { wcode: CODE, new: false, app: '0.2.1', build: 1620, stock: '5.0.2', theme: 'apex' }), 204);
+  assert.deepEqual(rows(DB), [{ week: '2026-W48', new: 1, app: '0.2.1', build: 1620, stock: '5.0.2', theme: 'apex', wcode: CODE, corrections: 1 }]);
+});
+
+test('a first ping sent again (its answer lost, a fresh proof) is not a second row', async () => {
+  const DB = d1();
+  assert.equal(await post(DB, { wcode: CODE }), 204);
+  assert.equal(await post(DB, { wcode: CODE }), 409);
+  assert.equal(await post(DB, { wcode: CODE, new: false }), 409, 'nothing changed: not a correction');
+  assert.equal(rows(DB).length, 1);
+  assert.equal(rows(DB)[0].corrections, 0);
+});
+
+test('at most three corrections per install per week', async () => {
+  const DB = d1();
+  await post(DB, { wcode: CODE });
+  for (const build of [1, 2, 3]) assert.equal(await post(DB, { wcode: CODE, new: false, build }), 204);
+  assert.equal(await post(DB, { wcode: CODE, new: false, build: 4 }), 403);
+  assert.deepEqual([rows(DB)[0].build, rows(DB)[0].corrections], [3, 3]);
+});
+
+test('a correction must be for the current week', async () => {
+  const DB = d1();
+  await post(DB, { wcode: CODE });
+  const later = Date.UTC(2026, 11, 3, 9);
+  assert.equal(await post(DB, { wcode: CODE, new: false, build: 9 }, later), 400, 'a ping may come in late; a correction may not');
+  assert.equal(rows(DB)[0].build, 1612);
+});
+
+test('a correction is proved, and its proof is taken once', async () => {
+  const DB = d1();
+  await post(DB, { wcode: CODE });
+  const ping = payload({ wcode: CODE, new: false, build: 2 });
+  let weak = 0;
+  while (leadingZeroBits(createHash('sha256').update(`${ping}:${weak}`).digest()) >= 22) weak++;
+  const send = async (n) => {
+    const now = Date.now;
+    Date.now = () => NOW;
+    try {
+      return (await worker.fetch(new Request('https://w/v1/ping', { method: 'POST', body: JSON.stringify({ ping, n }) }), { DB })).status;
+    } finally {
+      Date.now = now;
+    }
+  };
+  assert.equal(await send(weak), 400);
+  const n = solve(ping, 22);
+  assert.equal(await send(n), 204);
+  await post(DB, { wcode: CODE, new: false, build: 3 });
+  assert.equal(await send(n), 409, 'a replayed correction cannot put an older version back');
+  assert.equal(rows(DB)[0].build, 3);
+});
+
+test('the same code another week is another row; codes of two installs are two rows', async () => {
+  const DB = d1();
+  await post(DB, { wcode: CODE });
+  await post(DB, { wcode: 'b'.repeat(32) });
+  await post(DB, { wcode: CODE, week: '2026-W49' }, Date.UTC(2026, 11, 1, 9));
+  assert.equal(rows(DB).length, 3);
+});
+
+test('old clients without a code are counted as before, every ping a row', async () => {
+  const DB = d1();
+  assert.equal(await post(DB, {}), 204);
+  assert.equal(await post(DB, { new: false }), 204);
+  assert.deepEqual(rows(DB).map((r) => [r.wcode, r.corrections]), [['', 0], ['', 0]]);
+});
+
+test('corrections count nothing twice: users, installs and versions as rows of the week', async () => {
+  const DB = d1();
+  await post(DB, { wcode: CODE });
+  await post(DB, { wcode: CODE, new: false, app: '0.2.1' });
+  await post(DB, { wcode: CODE, new: false, app: '0.2.1', theme: 'apex' });
+  await post(DB, { new: false });
+  const s = await statsOf(DB);
+  assert.equal(s.installs, 1);
+  assert.deepEqual([s.weekly[0].users, s.weekly[0].new, s.weekly[0].corrected], [2, 1, 1]);
+  assert.deepEqual([...s.latestWeek.versions].sort((a, b) => a.app.localeCompare(b.app)), [{ app: '0.2.0', n: 1 }, { app: '0.2.1', n: 1 }]);
+});
+
+test('migration 0007 brings a database made before it to schema.sql', () => {
+  const before = schema
+    .split('\n')
+    .filter((l) => !/wcode|corrections|correction_proofs/.test(l))
+    .join('\n');
+  const old = d1(before).db;
+  old.exec(readFileSync(new URL('./migrations-0007-week-code.sql', import.meta.url), 'utf8'));
+  const shape = (db) => ({
+    cols: db.prepare('PRAGMA table_info(pings)').all().map((c) => `${c.name} ${c.type} ${c.notnull} ${c.dflt_value}`).sort(),
+    objects: db.prepare("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all().map((o) => `${o.type} ${o.name}`),
+  });
+  assert.deepEqual(shape(old), shape(d1().db));
+});

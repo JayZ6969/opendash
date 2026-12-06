@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS pings (
   at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   proof    TEXT,                      -- SHA-256 of the ping's proof of work, taken once
   via      TEXT    NOT NULL DEFAULT '', -- which deployment took it: legacy, v2; '' before
+  -- The install's random code for this week (0.6 on), '' before: links the
+  -- week's corrections to its row and nothing beyond the week.
+  wcode    TEXT    NOT NULL DEFAULT '',
+  corrections INTEGER NOT NULL DEFAULT 0, -- times the row was brought up to date this week
   -- The head unit (0.3.5 on), '' before: the same on every unit of a model and firmware.
   screen   TEXT    NOT NULL DEFAULT '', -- 1280x768
   density  TEXT    NOT NULL DEFAULT '', -- in use (wm density)
@@ -35,3 +39,6 @@ CREATE TABLE IF NOT EXISTS pings (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS pings_proof ON pings (proof);
 CREATE INDEX IF NOT EXISTS pings_week ON pings (week);
+CREATE UNIQUE INDEX IF NOT EXISTS pings_week_wcode ON pings (week, wcode) WHERE wcode != '';
+-- The proofs of corrections, each taken once (the row keeps its first ping's).
+CREATE TABLE IF NOT EXISTS correction_proofs (proof TEXT PRIMARY KEY, week TEXT NOT NULL);
