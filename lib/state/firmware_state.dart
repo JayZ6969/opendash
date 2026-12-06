@@ -53,7 +53,7 @@ abstract final class FirmwareAck {
         ),
         (
           'Firmware updates stay off in OpenDash afterwards.',
-          ' Check Settings → Updates when the scooter is back.',
+          ' Check Settings → Help & updates when the scooter is back.',
         ),
       ];
 

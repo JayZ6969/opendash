@@ -267,7 +267,7 @@ void main() {
     GuideLine('Swipe up from the bottom: your apps'),
     GuideLine('Swipe the right panel: battery, motor, trip'),
     GuideLine('Mode: on the ladder at the left; change it on the handlebar'),
-    GuideLine('Shortcut key: choose it in Settings → Display'),
+    GuideLine('Shortcut key: choose it in Settings → General'),
   ];
 
   testWidgets('switching back and forth tours each theme once; a tour that changed since is shown again', (tester) async {
@@ -309,7 +309,7 @@ void main() {
         GuideLine('Swipe up from the bottom, or APPS: your apps', moved: true),
         GuideLine('Swipe the right panel: battery, performance, today'),
         GuideLine('Mode: on the badge; change it on the handlebar'),
-        GuideLine('Shortcut key: choose it in Settings → Display'),
+        GuideLine('Shortcut key: choose it in Settings → General'),
         GuideLine('Navigation: the next turn shows on the dash', moved: true),
       ]);
     });
