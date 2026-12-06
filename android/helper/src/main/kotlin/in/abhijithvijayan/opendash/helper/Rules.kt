@@ -87,8 +87,11 @@ object Rules {
         // Modern OpenDash manages idle time, including for navigation-only models.
         val islandManagesTuck: Boolean = false,
         val islandTucked: Boolean = false,
-        /// A parked, non-ride app shows the row's Apps key.
-        val islandExpandable: Boolean = false,
+        /// OpenDash has an island model up for the app in front
+        /// ([HelperContract.K_ISLAND_UP]), whoever draws it, ghost or not.
+        /// An OpenDash from before the key never says so; there
+        /// [islandShowing] stands for it.
+        val islandUp: Boolean = false,
         /// The model's panel lists Dashboard (OpenDash does on the move).
         val islandOffersDashboard: Boolean = false,
         /// Since OpenDash last said anything.
@@ -178,7 +181,9 @@ object Rules {
             // Apps opens OpenDash's Apps sheet, the same key over every app
             // at a stop, ride apps included: over CarPlay the owner looked for
             // it and it was only inside the island's panel (2026-12-06).
-            if (!i.moving && (if (draws) !i.islandGhost || i.islandExpandable else showing)) add(Button.APPS)
+            // Whoever draws the island: a ghost one OpenDash draws itself
+            // (its window places nothing) has a model up all the same.
+            if (!i.moving && (draws || i.islandUp || i.islandShowing)) add(Button.APPS)
             if (i.portrait && i.lockSettled) add(Button.ROTATE)
         }
         return row(i, Body.NONE, buttons, under = showing, island = draws, stale = stale)

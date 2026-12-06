@@ -37,12 +37,25 @@ class RulesTest {
         assertEquals(listOf(Button.DASHBOARD), row(alive(carplay).copy(islandShowing = true, moving = true)).buttons)
         assertEquals(
             listOf(Button.DASHBOARD, Button.BACK, Button.APPS),
-            row(handed(settings).copy(islandGhost = true, islandExpandable = true)).buttons,
+            row(handed(settings).copy(islandGhost = true)).buttons,
         )
         assertEquals("the same Apps key over a ride app", listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(handed()).buttons)
         assertFalse(Button.APPS in row(alive()).buttons)
         assertFalse(Button.APPS in row(handed().copy(moving = true)).buttons)
-        assertFalse(Button.APPS in row(handed(settings).copy(islandGhost = true, islandExpandable = true, moving = true)).buttons)
+        assertFalse(Button.APPS in row(handed(settings).copy(islandGhost = true, moving = true)).buttons)
+    }
+
+    @Test
+    fun theAppsKeyFollowsTheModelWhoeverDrawsTheIsland() {
+        // OpenDash draws a ghost itself (the helper has no model yet): its
+        // window places nothing, so only island_up says a model is up.
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(alive(settings).copy(islandUp = true)).buttons)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), row(alive(carplay).copy(islandUp = true)).buttons)
+        assertFalse("not on the move", Button.APPS in row(alive(settings).copy(islandUp = true, moving = true)).buttons)
+        assertFalse("no model, no Apps", Button.APPS in row(alive(settings)).buttons)
+        // The helper draws it: a ghost and a body alike.
+        assertEquals(row(handed(settings).copy(islandGhost = true)).buttons, row(alive(settings).copy(islandUp = true)).buttons)
+        assertEquals(row(handed(carplay)).buttons, row(alive(carplay).copy(islandUp = true)).buttons)
     }
 
     @Test
@@ -240,7 +253,7 @@ class RulesTest {
     fun overAndroidsOwnScreensTheRowAloneIsTheObjectAndStillDrags() {
         // Dart's ghost: no island body, the row is the way back; it stays in
         // the island's window so it drags and snaps (it could not, alone).
-        val r = row(handed(settings).copy(islandGhost = true, islandExpandable = true))
+        val r = row(handed(settings).copy(islandGhost = true))
         assertTrue(r.island)
         assertFalse(r.underIsland)
         assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), r.buttons)

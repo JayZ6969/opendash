@@ -100,6 +100,10 @@ class HelperService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // As helper_service.xml says, and also here: after an update Android
+        // keeps the old file's 100 ms until the service is turned on again
+        // (api29_test, 2026-12-07).
+        serviceInfo = serviceInfo?.apply { notificationTimeout = 0 }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         Recovery.init(this)
         ignored = buildSet {
@@ -251,7 +255,7 @@ class HelperService : AccessibilityService() {
             islandGhost = model?.get("ghost") == true,
             islandManagesTuck = model?.get("autoTuck") == true,
             islandTucked = model?.get("tucked") == true,
-            islandExpandable = model?.get("expandable") == true,
+            islandUp = model != null || s.getBoolean(HelperContract.K_ISLAND_UP, false),
             islandOffersDashboard = model?.get("wayBack") == true || (model?.get("apps") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("id") == "dashboard" },
             silentMs = now - Hub.lastHeard,
             islandSheet = model?.get("state") == "sheet",

@@ -53,11 +53,15 @@ class _PasscodeGateOverlayState extends ConsumerState<PasscodeGateOverlay> {
     final style = ref.watch(activeSkinProvider.select((s) => s.host.lock));
     final keys = style.keypadRect;
 
+    // The purpose already asks for the passcode ("Enter passcode to open
+    // Android Settings"); a second "Enter your passcode" under it said it
+    // again. The line is kept, empty, so the title does not move when a
+    // wrong passcode fills it.
     final hint = gate.lockedOut
         ? 'Try again in ${formatCountdown(gate.lockoutRemaining(DateTime.now()))}'
         : gate.failed
             ? 'Wrong passcode'
-            : 'Enter your passcode';
+            : '';
     final hintColor = gate.lockedOut || gate.failed ? DashColors.critical : DashColors.ash;
     final dots = gate.failed ? DashColors.critical : style.accent?.of(DashColors.current) ?? DashColors.parked;
 
