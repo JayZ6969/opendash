@@ -11,7 +11,7 @@ abstract final class PrefsKeys {
 
   /// Per-rider settings (`RiderPrefs`): the namespace in use, so a start
   /// shows the last rider's; the owner's rider key; the namespaces whose
-  /// first copy of the owner's settings has been made, comma separated;
+  /// first seeding from the owner's settings has been made, comma separated;
   /// the namespace plain settings from before were copied into, set only
   /// between that copy and the plain copies' removal.
   static const riderLast = 'rider.last';
@@ -92,9 +92,9 @@ abstract final class PrefsKeys {
   /// theme kept again is toured only if its tour has changed since.
   static const themeGuided = 'theme.guided';
 
-  /// False from a fresh install's first start until its welcome tour (the
-  /// theme guide, `WelcomeTour`) is closed; absent (an older install) is
-  /// seen.
+  /// False from a fresh install's first start, and from a new rider's
+  /// first unlock, until the welcome tour (the theme guide, `WelcomeTour`)
+  /// is closed; absent (an older install) is seen.
   static const welcomeTourSeen = 'tour.welcomeSeen';
 
   /// Settings → General → Guides → Tips (`lib/state/hints.dart`).
@@ -417,7 +417,11 @@ class PrefsService {
     if (resumed == null) {
       final owner = _owner(prefs);
       final to = owner ?? RiderPrefs.pending;
-      await _copy(prefs, plain.map((k) => (k, RiderPrefs.storedAs(to, k))));
+      // Every rider known so far saw the plain value (a key made per rider
+      // after they were first seen): each keeps it.
+      for (final ns in {to, ..._known}) {
+        await _copy(prefs, plain.map((k) => (k, RiderPrefs.storedAs(ns, k))));
+      }
       if (owner != null) await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
       if (!_valid(prefs, prefs.getString(PrefsKeys.riderLast))) await prefs.setString(PrefsKeys.riderLast, to);
       await prefs.setString(PrefsKeys.riderMigrating, to);
@@ -500,18 +504,50 @@ class PrefsService {
   }
 
   /// Reads and writes [namespace]'s settings from now on. A rider never
-  /// seen before starts with a copy of the owner's, or of those held for
-  /// the owner while none is known.
+  /// seen before is seeded (`RiderPrefs.seed`) from the owner's, or from
+  /// those held for the owner while none is known.
   static Future<void> useRider(String namespace) async {
     final prefs = _prefs;
     _rider = namespace;
     if (prefs == null) return;
     if (namespace != RiderPrefs.pending && !_known.contains(namespace)) {
       final from = _knownOwner(prefs) ?? RiderPrefs.pending;
-      if (from != namespace) await _copyRider(prefs, from, namespace);
+      if (from != namespace) {
+        await _copy(prefs, [
+          for (final k in _keysOf(prefs, from))
+            if (RiderPrefs.seedOf(k) == RiderSeed.fromOwner) ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(namespace)}$k'),
+        ]);
+        await _writeFresh(prefs, namespace);
+      }
       await prefs.setString(PrefsKeys.ridersKnown, {..._known, namespace}.join(','));
     }
     await prefs.setString(PrefsKeys.riderLast, namespace);
+  }
+
+  /// The rider in use back to the app's defaults, protections on and
+  /// guides unseen; the scooter's own switches stay as it replayed them.
+  static Future<void> resetRider() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    final p = RiderPrefs.prefix(_rider);
+    for (final k in _keysOf(prefs, _rider).toList()) {
+      if (RiderPrefs.seedOf(k) != RiderSeed.scooter) await prefs.remove('$p$k');
+    }
+    await _writeFresh(prefs, _rider);
+  }
+
+  static Future<void> _writeFresh(SharedPreferences prefs, String namespace) async {
+    for (final MapEntry(:key, :value) in RiderPrefs.freshValues.entries) {
+      final to = RiderPrefs.storedAs(namespace, key);
+      switch (value) {
+        case bool b:
+          await prefs.setBool(to, b);
+        case int i:
+          await prefs.setInt(to, i);
+        case String s:
+          await prefs.setString(to, s);
+      }
+    }
   }
 
   static String _k(String key) => RiderPrefs.storedAs(_rider, key);

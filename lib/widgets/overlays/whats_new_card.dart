@@ -24,16 +24,34 @@ import 'card_actions.dart';
 /// A line's tag: the word, outlined, in the palette's own text colours. The
 /// word says the kind; a colour per kind (or the mode's) made the card the
 /// loudest thing on the dash (UX audit 2026-12-06, C2).
-Widget _tag(DashTheme p, Key key, String word, {double minWidth = 0}) => Container(
+Widget _tag(DashTheme p, Key key, String word, {double? width}) => Container(
       key: key,
-      constraints: BoxConstraints(minWidth: minWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: _tagPad, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(DashRadius.chip),
-        border: Border.all(color: p.ash, width: 1.5),
+        border: Border.all(color: p.ash, width: _tagBorder),
       ),
-      child: Text(word, textAlign: TextAlign.center, style: DashText.title(20, color: p.bone).copyWith(letterSpacing: 1)),
+      child: Text(word, textAlign: TextAlign.center, maxLines: 1, style: _tagStyle(p)),
     );
+
+const _tagPad = 10.0;
+const _tagBorder = 1.5;
+
+TextStyle _tagStyle(DashTheme p) => DashText.title(20, color: p.bone).copyWith(letterSpacing: 1);
+
+/// One width for every kind's tag, the widest word's in the theme's own
+/// type, so every line's text starts at the same x.
+double _tagWidth(DashTheme p, TextScaler scaler) {
+  var widest = 0.0;
+  for (final k in NoteKind.values) {
+    final tp = TextPainter(text: TextSpan(text: k.word, style: _tagStyle(p)), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)
+      ..layout();
+    if (tp.width > widest) widest = tp.width;
+    tp.dispose();
+  }
+  return (widest + 2 * (_tagPad + _tagBorder)).ceilToDouble();
+}
 
 /// A line's Show me: outlined in the card's own edge; a tick once opened.
 Widget _showKey(DashTheme p, String id, String label, VoidCallback onTap, {bool seen = false}) => GestureDetector(
@@ -197,6 +215,7 @@ class _List extends ConsumerWidget {
     final here = ref.watch(showMeHereProvider);
     final visited = ref.watch(whatsNewVisitProvider)?.of(notes) ?? const <String>{};
     final left = ref.watch(whatsNewLeftProvider(notes));
+    final tagWidth = _tagWidth(p, MediaQuery.textScalerOf(context));
     return Positioned.fill(
       child: GestureDetector(
         // Taps outside the card are swallowed, not taken as a close.
@@ -243,7 +262,7 @@ class _List extends ConsumerWidget {
                                 constraints: const BoxConstraints(minHeight: DashTouch.control),
                                 child: Row(
                                   children: [
-                                    _tag(p, ValueKey('whats-new-kind-$i'), n.kind.word, minWidth: 128),
+                                    _tag(p, ValueKey('whats-new-kind-$i'), n.kind.word, width: tagWidth),
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: Text(n.text, key: ValueKey('whats-new-line-$i'), style: DashText.caption(22, color: p.bone)),

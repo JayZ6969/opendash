@@ -37,6 +37,29 @@ void main() {
       expect(RiderPrefs.isPerRider(PrefsKeys.ridingFeature('apb')), isTrue);
     });
 
+    test('every per-rider key says how a new rider is seeded', () {
+      for (final k in RiderPrefs.perRider) {
+        expect(RiderPrefs.seed, contains(k), reason: '$k needs a RiderSeed in RiderPrefs.seed');
+      }
+      expect(RiderPrefs.seed.keys.toSet(), RiderPrefs.perRider);
+      for (final f in RidingFeature.values) {
+        final key = PrefsKeys.ridingFeature(f.name);
+        if (!RiderPrefs.isPerRider(key)) continue;
+        expect(RiderPrefs.seedOf(key), isNotNull, reason: '$key needs a RiderSeed in RiderPrefs.ridingSeed');
+      }
+      for (final k in RiderPrefs.freshValues.keys) {
+        expect(RiderPrefs.seed[k], RiderSeed.fresh, reason: k);
+      }
+    });
+
+    test('the switches the scooter replays per profile are never seeded; only auto brightness is ours', () {
+      for (final f in RidingFeature.values) {
+        final key = PrefsKeys.ridingFeature(f.name);
+        if (!RiderPrefs.isPerRider(key)) continue;
+        expect(RiderPrefs.seedOf(key), f == RidingFeature.autoBrightness ? RiderSeed.fromOwner : RiderSeed.scooter, reason: key);
+      }
+    });
+
     test('the keys stored outside PrefsKeys and the rider bookkeeping are device-wide', () {
       for (final k in ['faultHistory', 'lastKnown', '${PrefsKeys.appEntry}.x', '${PrefsKeys.accessDeclined}.y']) {
         expect(RiderPrefs.isPerRider(k), isFalse, reason: k);
@@ -130,12 +153,91 @@ void main() {
       expect(d[PrefsKeys.vin], 'W');
     });
 
-    test('a rider seen for the first time starts from the owner\'s settings', () async {
+    test('a rider seen for the first time starts from the owner\'s look', () async {
       await PrefsService.useRider('bb');
       expect(PrefsService.rider, 'bb');
       expect(PrefsService.getString(PrefsKeys.themeChoice, ''), '{"theme":"apex"}');
       expect(PrefsService.getInt(PrefsKeys.brightness, 0), 70);
-      expect(PrefsService.getBool(PrefsKeys.ridingFeature('smartDrl'), true), isFalse);
+      expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);
+    });
+
+    group('and the rest by kind', () {
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({
+          PrefsKeys.riderOwner: 'aa',
+          PrefsKeys.ridersKnown: 'aa',
+          PrefsKeys.riderLast: 'aa',
+          'rider.aa.${PrefsKeys.themeChoice}': '{"theme":"apex"}',
+          'rider.aa.${PrefsKeys.sound}': '{"preset":"x"}',
+          'rider.aa.${PrefsKeys.useMiles}': true,
+          'rider.aa.${PrefsKeys.ridingFeature('autoBrightness')}': false,
+          'rider.aa.${PrefsKeys.riding}': '{"speedLimitEnabled":false,"speedLimit":40}',
+          'rider.aa.${PrefsKeys.ridingFeature('motorCutOff')}': false,
+          'rider.aa.${PrefsKeys.ridingFeature('smartDrl')}': false,
+          'rider.aa.${PrefsKeys.shortcutKey}': 'maps',
+          'rider.aa.${PrefsKeys.tripShowsRide}': true,
+          'rider.aa.${PrefsKeys.welcomeTourSeen}': true,
+          'rider.aa.${PrefsKeys.hintsUsed}': 7,
+          'rider.aa.${PrefsKeys.hintsShown}': 9,
+          'rider.aa.${PrefsKeys.hintsOn}': false,
+          'rider.aa.${PrefsKeys.islandGuide}': 5,
+          PrefsKeys.whatsNewSeen: '0.6.0',
+        });
+        await boot();
+      });
+
+      test('the owner\'s look and comfort copied; protections, guides and shortcuts the app\'s own', () async {
+        final owner = await disk();
+        await PrefsService.useRider('bb');
+        expect(PrefsService.getString(PrefsKeys.sound, ''), '{"preset":"x"}');
+        expect(PrefsService.getBool(PrefsKeys.useMiles, false), isTrue);
+        expect(PrefsService.getBool(PrefsKeys.ridingFeature('autoBrightness'), true), isFalse);
+        expect(PrefsService.has(PrefsKeys.riding), isFalse, reason: 'speed-limit warning on at its default');
+        expect(PrefsService.has(PrefsKeys.ridingFeature('motorCutOff')), isFalse, reason: 'the scooter replays it');
+        expect(PrefsService.has(PrefsKeys.ridingFeature('smartDrl')), isFalse, reason: 'the scooter replays it');
+        expect(PrefsService.has(PrefsKeys.shortcutKey), isFalse);
+        expect(PrefsService.has(PrefsKeys.tripShowsRide), isFalse);
+        expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, true), isFalse, reason: 'the tour is theirs to see');
+        for (final k in [PrefsKeys.hintsUsed, PrefsKeys.hintsShown, PrefsKeys.hintsOn, PrefsKeys.islandGuide]) {
+          expect(PrefsService.has(k), isFalse, reason: k);
+        }
+        expect(PrefsService.getString(PrefsKeys.whatsNewSeen, ''), '0.6.0', reason: 'no backlog of old notes');
+        final after = await disk();
+        for (final e in owner.entries.where((e) => e.key.startsWith('rider.aa.'))) {
+          expect(after[e.key], e.value, reason: 'the owner\'s ${e.key} is untouched');
+        }
+      });
+
+      test('a rider seen before keeps what they have', () async {
+        await PrefsService.useRider('bb');
+        await PrefsService.setBool(PrefsKeys.welcomeTourSeen, true);
+        await PrefsService.setString(PrefsKeys.shortcutKey, 'music');
+        await PrefsService.useRider('aa');
+        await PrefsService.useRider('bb');
+        expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, false), isTrue);
+        expect(PrefsService.getString(PrefsKeys.shortcutKey, ''), 'music');
+      });
+
+      test('Start over takes the rider in use to the app\'s defaults, not the owner\'s, and leaves the scooter\'s switches', () async {
+        await PrefsService.useRider('bb');
+        await PrefsService.setString(PrefsKeys.themeChoice, '{"theme":"pulse"}');
+        await PrefsService.setString(PrefsKeys.riding, '{"speedLimitEnabled":false}');
+        await PrefsService.setBool(PrefsKeys.ridingFeature('motorCutOff'), false);
+        await PrefsService.setBool(PrefsKeys.welcomeTourSeen, true);
+        await PrefsService.setInt(PrefsKeys.hintsUsed, 3);
+        await PrefsService.setString(PrefsKeys.vin, 'W');
+        final owner = {for (final e in (await disk()).entries) if (e.key.startsWith('rider.aa.')) e.key: e.value};
+        await PrefsService.resetRider();
+        expect(PrefsService.has(PrefsKeys.themeChoice), isFalse, reason: 'the app\'s default, not apex');
+        expect(PrefsService.has(PrefsKeys.useMiles), isFalse);
+        expect(PrefsService.has(PrefsKeys.riding), isFalse);
+        expect(PrefsService.has(PrefsKeys.hintsUsed), isFalse);
+        expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, true), isFalse);
+        expect(PrefsService.getBool(PrefsKeys.ridingFeature('motorCutOff'), true), isFalse, reason: 'the scooter\'s, left as replayed');
+        expect(PrefsService.getString(PrefsKeys.vin, ''), 'W');
+        final d = await disk();
+        expect({for (final e in d.entries) if (e.key.startsWith('rider.aa.')) e.key: e.value}, owner);
+      });
     });
 
     test('each rider\'s changes stay theirs; device keys are shared', () async {
@@ -175,7 +277,8 @@ void main() {
     test('per-rider keys found by prefix are the rider\'s own', () async {
       await PrefsService.useRider('bb');
       await PrefsService.setBool(PrefsKeys.ridingFeature('hillHold'), true);
-      expect(PrefsService.keysStartingWith('riding_'), unorderedEquals(['riding_smartDrl', 'riding_hillHold', 'riding_sideStandCutOff']));
+      expect(PrefsService.keysStartingWith('riding_'), unorderedEquals(['riding_hillHold', 'riding_sideStandCutOff']),
+          reason: 'the owner\'s smartDrl is the scooter\'s to replay, not copied');
       await PrefsService.useRider('aa');
       expect(PrefsService.keysStartingWith('riding_'), unorderedEquals(['riding_smartDrl', 'riding_sideStandCutOff']));
     });
@@ -243,7 +346,7 @@ void main() {
       await boot();
       final d = await disk();
       expect(under(d, 'aa'), legacy);
-      expect(under(d, 'bb'), {PrefsKeys.use24h: false});
+      expect(under(d, 'bb'), {...legacy, PrefsKeys.use24h: false}, reason: 'bb saw the plain values too; its own is kept');
       expectLegacyGone(d);
       expect(PrefsService.rider, 'aa');
       expect(PrefsService.getBool(PrefsKeys.use24h, false), isTrue);

@@ -5,6 +5,9 @@ import '../../../models/vehicle_data.dart';
 import '../../../models/version_text.dart';
 import '../../../providers/mock_provider.dart';
 import '../../../providers/stock_profile.dart';
+import '../../../services/analytics_logger.dart';
+import '../../../state/rider_state.dart';
+import '../../../state/riding_lockout.dart';
 import '../../../state/scooter_capabilities.dart';
 import '../../../state/settings_state.dart';
 import '../../../theme/colors.dart';
@@ -12,17 +15,43 @@ import '../../../theme/typography.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/overlays/soh_dialog.dart';
 import '../widgets.dart';
+import 'help_section.dart';
 import 'profile_section.dart';
 
 /// The scooter's name and model (once Profile), its battery and service,
-/// its numbers, and the software versions folded away.
+/// its numbers, the software versions folded away, and the rider's own
+/// way back to the defaults.
 class MyScooterSection extends StatelessWidget {
   const MyScooterSection({super.key});
 
   @override
   Widget build(BuildContext context) => const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [ProfileSection(), VehicleInfoSection()],
+        children: [ProfileSection(), VehicleInfoSection(), _StartOver()],
+      );
+}
+
+class _StartOver extends ConsumerWidget {
+  const _StartOver();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SettingsDivider(),
+          const SectionHeader('Your settings'),
+          RecoveryCard(
+            id: 'rider-reset',
+            title: 'Start over with default settings',
+            caption: 'For you only. The scooter\'s own settings stay.',
+            action: 'Start over',
+            enabled: !ref.watch(ridingLockoutProvider),
+            onTap: () {
+              uiTap('rider-reset');
+              ref.read(riderResetPromptProvider.notifier).ask();
+            },
+          ),
+        ],
       );
 }
 

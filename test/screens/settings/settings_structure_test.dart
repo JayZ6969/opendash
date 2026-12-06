@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/settings/widgets.dart';
+import 'package:opendash/services/analytics_logger.dart';
+import 'package:opendash/state/rider_state.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -151,6 +153,42 @@ void main() {
       container.read(settingsScreenOpenProvider.notifier).close();
       await tester.pump();
       expect(container.read(toastProvider)?.message, isNot(settingsStoppedMessage));
+    });
+  });
+  group('My scooter: start over with default settings', () {
+    testWidgets('asks first, then resets for this rider and says so', (tester) async {
+      AnalyticsLogger.instance.resetForTest();
+      await pumpApp(tester);
+      await openSection(tester, SettingsSection.myScooter);
+      await tester.ensureVisible(k('recovery-rider-reset'));
+      await settle(tester);
+      await tester.tap(k('recovery-rider-reset'));
+      await settle(tester);
+      expect(k('rider-reset-confirm'), findsOneWidget);
+      expect(find.text('Reset your settings?'), findsOneWidget);
+      expect(find.text("Your theme, sounds and other choices go back to defaults. The scooter's own settings stay."), findsOneWidget);
+      await tester.tap(find.descendant(of: k('rider-reset-confirm'), matching: find.text('Cancel')));
+      await settle(tester);
+      expect(k('rider-reset-confirm'), findsNothing);
+      expect(AnalyticsLogger.instance.recent('rider', 'reset'), isEmpty);
+
+      await tester.tap(k('recovery-rider-reset'));
+      await settle(tester);
+      await tester.tap(find.descendant(of: k('rider-reset-confirm'), matching: find.text('Reset')));
+      await settle(tester);
+      expect(k('rider-reset-confirm'), findsNothing);
+      expect(AnalyticsLogger.instance.recent('rider', 'reset'), hasLength(1));
+      expect(container.read(toastProvider)?.message, 'Your settings are back to defaults');
+    });
+
+    testWidgets('not on the move', (tester) async {
+      await pumpApp(tester);
+      await openSection(tester, SettingsSection.myScooter);
+      v().setSpeed(20);
+      await settle(tester);
+      container.read(riderResetPromptProvider.notifier).ask();
+      await settle(tester);
+      expect(container.read(riderResetPromptProvider), isFalse);
     });
   });
 }

@@ -8,7 +8,8 @@ import 'prefs_service.dart';
 /// never logged. Every rider's per-rider values, the owner's too, live
 /// under `rider.<key>.`; until the owner is known they are held under
 /// `rider.pending.`, which the first owner seen takes. A rider seen for
-/// the first time starts as a copy of the owner's. Device keys stay plain.
+/// the first time is seeded by [seed]: the owner's look, protections on,
+/// guides unseen. Device keys stay plain.
 /// Research: `research/superpowers/plans/progress/per-rider.md`.
 abstract final class RiderPrefs {
   /// Not hex, so never a rider key.
@@ -37,9 +38,74 @@ abstract final class RiderPrefs {
     PrefsKeys.tripShowsRide,
     PrefsKeys.islandGuide,
     PrefsKeys.hintsOn,
+    PrefsKeys.welcomeTourSeen,
+    PrefsKeys.hintsUsed,
+    PrefsKeys.hintsShown,
+    PrefsKeys.hintsDay,
+    PrefsKeys.hintsUnlocks,
+    PrefsKeys.hintsParks,
     PrefsKeys.sound,
     PrefsKeys.riding,
   };
+
+  /// How a rider seen for the first time gets each [perRider] key, and
+  /// what "Start over" leaves.
+  static const seed = <String, RiderSeed>{
+    PrefsKeys.volume: RiderSeed.fromOwner,
+    PrefsKeys.sound: RiderSeed.fromOwner,
+    PrefsKeys.brightness: RiderSeed.fromOwner,
+    PrefsKeys.autoBrightnessDay: RiderSeed.fromOwner,
+    PrefsKeys.autoBrightnessNight: RiderSeed.fromOwner,
+    PrefsKeys.theme: RiderSeed.fromOwner,
+    PrefsKeys.customAccent: RiderSeed.fromOwner,
+    PrefsKeys.themeChoice: RiderSeed.fromOwner,
+    PrefsKeys.themeLastDark: RiderSeed.fromOwner,
+    PrefsKeys.themeLastLight: RiderSeed.fromOwner,
+    PrefsKeys.autoDark: RiderSeed.fromOwner,
+    PrefsKeys.autoThemeDecision: RiderSeed.fromOwner,
+    PrefsKeys.use24h: RiderSeed.fromOwner,
+    PrefsKeys.useMiles: RiderSeed.fromOwner,
+    PrefsKeys.useFahrenheit: RiderSeed.fromOwner,
+    PrefsKeys.lockDate: RiderSeed.fromOwner,
+    // The speed-limit warning, and the regen, alarm and sensitivity the
+    // scooter replays over whatever is here.
+    PrefsKeys.riding: RiderSeed.safeDefault,
+    PrefsKeys.shortcutKey: RiderSeed.fresh,
+    PrefsKeys.tempsAll: RiderSeed.fresh,
+    PrefsKeys.tripShowsRide: RiderSeed.fresh,
+    PrefsKeys.islandGuide: RiderSeed.fresh,
+    PrefsKeys.hintsOn: RiderSeed.fresh,
+    PrefsKeys.welcomeTourSeen: RiderSeed.fresh,
+    PrefsKeys.hintsUsed: RiderSeed.fresh,
+    PrefsKeys.hintsShown: RiderSeed.fresh,
+    PrefsKeys.hintsDay: RiderSeed.fresh,
+    PrefsKeys.hintsUnlocks: RiderSeed.fresh,
+    PrefsKeys.hintsParks: RiderSeed.fresh,
+  };
+
+  /// [seed] for the per-rider `riding_<name>` switches, by name.
+  static const ridingSeed = <String, RiderSeed>{
+    'adaptivePowerBoost': RiderSeed.scooter,
+    'apb': RiderSeed.scooter,
+    'hillHold': RiderSeed.scooter,
+    'proximityUnlock': RiderSeed.scooter,
+    'smartHeadlight': RiderSeed.scooter,
+    'smartDrl': RiderSeed.scooter,
+    'autoHeadlight': RiderSeed.scooter,
+    'autoTurnOff': RiderSeed.scooter,
+    'motorCutOff': RiderSeed.scooter,
+    'predictedRange': RiderSeed.scooter,
+    'takeMeHome': RiderSeed.scooter,
+    'smartPark': RiderSeed.scooter,
+    'autoBrightness': RiderSeed.fromOwner,
+  };
+
+  /// Fresh values that are not what an absent key reads as: an absent
+  /// tour is an older install's, already seen.
+  static const freshValues = <String, Object>{PrefsKeys.welcomeTourSeen: false};
+
+  static RiderSeed? seedOf(String key) =>
+      key.startsWith(_ridingPrefix) ? ridingSeed[key.substring(_ridingPrefix.length)] : seed[key];
 
   /// The head unit's, the scooter's and the install's: updates, catalogue,
   /// helper, diagnostics, analytics, crash and theme recovery, storage
@@ -68,12 +134,6 @@ abstract final class RiderPrefs {
     PrefsKeys.whatsNewVisited,
     PrefsKeys.themeMoved,
     PrefsKeys.themeGuided,
-    PrefsKeys.welcomeTourSeen,
-    PrefsKeys.hintsUsed,
-    PrefsKeys.hintsShown,
-    PrefsKeys.hintsDay,
-    PrefsKeys.hintsUnlocks,
-    PrefsKeys.hintsParks,
     PrefsKeys.themeStrikes,
     PrefsKeys.themeHangs,
     PrefsKeys.themeSetAside,
@@ -192,4 +252,22 @@ abstract final class RiderPrefs {
     if (type == null && owner == null) return null;
     return (namespace: key, owner: owner);
   }
+}
+
+/// How a rider seen for the first time gets a per-rider key (`RiderPrefs.seed`).
+enum RiderSeed {
+  /// A copy of the owner's: how the dash looks, reads and sounds.
+  fromOwner,
+
+  /// Left to the app's default, its protections on.
+  safeDefault,
+
+  /// Left to the app's default (or `RiderPrefs.freshValues`): guides not
+  /// yet seen, personal choices not yet made.
+  fresh,
+
+  /// The scooter's own per-profile switch, replayed by HHMIS at unlock
+  /// (`BOOL_*_PERSIST_TOGGLE_STAT`): never seeded or reset, nothing sent;
+  /// the scooter's value fills it.
+  scooter,
 }

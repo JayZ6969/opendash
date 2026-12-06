@@ -10,6 +10,7 @@ import '../themes/engine/theme_api.dart';
 import 'active_theme.dart';
 import 'prompt_surface.dart';
 import 'prompt_turn.dart';
+import 'rider_state.dart';
 import 'riding_lockout.dart';
 import 'screen_state.dart';
 import 'terms.dart';
@@ -147,6 +148,7 @@ class Hints extends Notifier<HintBook> {
 
   @override
   HintBook build() {
+    ref.watch(riderEpochProvider);
     ref.listen(screenStateProvider, (_, now) {
       if (now == ScreenState.parked) return;
       _parkCounted = false;
