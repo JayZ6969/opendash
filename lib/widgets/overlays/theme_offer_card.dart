@@ -135,15 +135,19 @@ class _ThemesOfferCard extends ConsumerWidget {
 }
 
 /// Where things are on the theme just kept (or replayed from Settings →
-/// Display), once, while stopped; or, once after an update, the same tour
-/// of the rider's own theme with what moved marked.
+/// General), once, while stopped; once after an update, the same tour of
+/// the rider's own theme with what moved marked; and once on a fresh
+/// install, as its welcome tour.
 class ThemeGuideCard extends ConsumerWidget {
   const ThemeGuideCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final guide = ref.watch(themeGuideShownProvider) ?? ref.watch(themeMovedShownProvider);
+    final welcome = ref.watch(welcomeTourShownProvider);
+    final guide = ref.watch(themeGuideShownProvider) ?? ref.watch(themeMovedShownProvider) ?? welcome;
     if (guide == null) return const SizedBox.shrink();
+    final tour = ref.read(welcomeTourProvider.notifier);
+    if (identical(guide, welcome)) WidgetsBinding.instance.addPostFrameCallback((_) => tour.shown(guide.theme));
     final p = ref.watch(uiThemeProvider);
     return Positioned(
       left: 200,
@@ -185,7 +189,11 @@ class ThemeGuideCard extends ConsumerWidget {
               primary: (
                 id: 'theme-guide-done',
                 label: 'Got it',
-                onTap: guide.moved ? ref.read(themeMovedProvider.notifier).seen : ref.read(themeGuideProvider.notifier).close,
+                onTap: identical(guide, welcome)
+                    ? tour.close
+                    : guide.moved
+                        ? ref.read(themeMovedProvider.notifier).seen
+                        : ref.read(themeGuideProvider.notifier).close,
               ),
             ),
           ],

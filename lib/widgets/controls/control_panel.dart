@@ -11,6 +11,7 @@ import '../../themes/engine/theme_api.dart' show QuickControlsPull, StripEdge, T
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../state/control_panel.dart';
+import '../../state/hints.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/riding_settings.dart';
 import '../../state/scooter_restart.dart';
@@ -201,6 +202,7 @@ class ControlPanel extends ConsumerWidget {
                   onHorizontalDragEnd: (d) {
                     if (d.primaryVelocity != null &&
                         d.primaryVelocity! < -swipeVelocity) {
+                      hintUsed(ref, Hint.quickControls);
                       panel.open();
                     }
                   },

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/mock_provider.dart';
 import '../../state/apps_state.dart';
+import '../../state/hints.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/theme_state.dart';
 import '../../theme/tokens.dart';
@@ -43,6 +44,7 @@ class AppsSwipeZone extends ConsumerWidget {
         onSwipe: () {
           HapticFeedback.lightImpact();
           ref.read(appLauncherOpenProvider.notifier).openBySwipe();
+          if (ref.read(appLauncherOpenProvider)) hintUsed(ref, Hint.appsSheet);
         },
         child: Align(
           alignment: Alignment.bottomCenter,

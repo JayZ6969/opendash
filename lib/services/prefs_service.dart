@@ -89,6 +89,30 @@ abstract final class PrefsKeys {
   /// theme kept again is toured only if its tour has changed since.
   static const themeGuided = 'theme.guided';
 
+  /// False from a fresh install's first start until its welcome tour (the
+  /// theme guide, `WelcomeTour`) is closed; absent (an older install) is
+  /// seen.
+  static const welcomeTourSeen = 'tour.welcomeSeen';
+
+  /// Settings → General → Guides → Tips (`lib/state/hints.dart`).
+  static const hintsOn = 'hints.on';
+
+  /// Each tip's gesture the rider has used, one bit per `Hint`: set once.
+  static const hintsUsed = 'hints.used';
+
+  /// Times each tip was shown, two bits per `Hint` (2 at most).
+  static const hintsShown = 'hints.shown';
+
+  /// The trusted day of the last tip (days since 1970), -1 when the clock
+  /// could not be trusted then.
+  static const hintsDay = 'hints.day';
+
+  /// Unlocks since the last tip, counted up to the spacing only.
+  static const hintsUnlocks = 'hints.unlocks';
+
+  /// Calm stops in PARK since install, counted up to the first tip's wait.
+  static const hintsParks = 'hints.parks';
+
   /// `<themeId>:<boots>`: boots on the kept theme with no stable session
   /// since (`ThemeBootGuard`).
   static const themeStrikes = 'theme.strikes';

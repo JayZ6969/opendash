@@ -7,6 +7,7 @@ import '../../providers/mock_provider.dart';
 import '../../state/battery_health_state.dart';
 import '../../state/riding_settings.dart';
 import '../../state/control_panel.dart';
+import '../../state/hints.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/error_state.dart';
 import '../../state/media_state.dart';
@@ -240,6 +241,7 @@ class StatusBar extends ConsumerWidget {
                   onLongPress: interactive
                       ? () {
                           uiLongPress('status-wifi');
+                          hintUsed(ref, Hint.shadeHold);
                           ref.read(settingsScreenOpenProvider.notifier).open();
                           if (ref.read(settingsScreenOpenProvider)) {
                             ref.read(settingsSectionProvider.notifier).set(SettingsSection.connectivity);
@@ -270,6 +272,7 @@ class StatusBar extends ConsumerWidget {
                   onLongPress: interactive
                       ? () {
                           uiLongPress('status-hotspot');
+                          hintUsed(ref, Hint.shadeHold);
                           ref.read(hotspotProvider.notifier).openPage();
                         }
                       : null,
