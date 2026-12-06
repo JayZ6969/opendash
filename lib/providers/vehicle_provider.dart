@@ -1829,6 +1829,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
       logEvent('hhmis', 'abs_lamp', {'on': absLamp});
     }
     _techPackRegen();
+    // 7.1.30 `onVehicleFeatureAvailable(13, …)`: anything but available
+    // switches smart park off (`toggleScooterFeatureSettings(17, 0)`).
+    final smartPark = delta['INT_SMART_PARK_FEATURE_AVAILABLE'];
+    final smartParkCmd = profile.smartParkCommand;
+    if (smartPark is int && smartPark != 1 && smartParkCmd != null && capabilities.sends(smartParkCmd)) {
+      logEvent('hhmis', 'smart_park_off', {'available': smartPark});
+      _int(smartParkCmd, 0);
+    }
     final tyre = delta['INT_TYRE_PRESSURE_STATUS'];
     if (tyre == 0 || tyre == 1) _tyreStatus(tyre as int);
     _tyreNotices();

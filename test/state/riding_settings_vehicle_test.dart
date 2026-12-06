@@ -792,6 +792,25 @@ void main() {
       });
     });
 
+    test('the scooter saying smart park is unavailable gets SMART_PARK_TOGGLE 0, as stock sends it', () {
+      fakeAsync((async) {
+        final h = _Harness(software: 'gen3-moveos5-7.1.30');
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 1});
+        async.flushMicrotasks();
+        expect(h.calls, isEmpty);
+        h.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        async.flushMicrotasks();
+        expect(h.calls, [_int('SMART_PARK_TOGGLE', 0)]);
+        expect(h.settings.isOn(RidingFeature.smartPark), isFalse);
+        final five = _Harness(software: 'gen1-moveos5-5.0.2');
+        five.hhmis({'INT_SMART_PARK_FEATURE_AVAILABLE': 0});
+        async.flushMicrotasks();
+        expect(five.calls, isEmpty, reason: '5.0.x dashboards have no switch and send nothing');
+        five.dispose();
+        h.dispose();
+      });
+    });
+
     test('5.0.x has the command but its dashboard offers no switch; 4.6.14 has neither', () {
       for (final sw in ['gen1-moveos5-5.0.2', 'gen2-moveos5-5.0.4', 'gen1-moveos4-4.6.14']) {
         final h = _Harness(software: sw);
