@@ -21,13 +21,15 @@ import 'riding_lockout.dart';
 /// [id], [name] and [reason]. The log names it by [id] only.
 /// [leavesChanged]: the entry's sentence on what removing the app does not
 /// undo (a setting it changed on the scooter), when it has one.
+/// [severity]: `warn` or `remove` (`flagSeverity`).
 class WarnedApp {
-  const WarnedApp({required this.app, required this.id, required this.name, required this.reason, this.leavesChanged});
+  const WarnedApp({required this.app, required this.id, required this.name, required this.reason, this.leavesChanged, this.severity = 'warn'});
   final InstalledApp app;
   final String id;
   final String name;
   final String reason;
   final String? leavesChanged;
+  final String severity;
 }
 
 /// The launchable apps on the head unit that Apps has no tile for: those
@@ -70,6 +72,7 @@ OutsideApps sortOutside(
         name: flag['name']! as String,
         reason: flag['reason']! as String,
         leavesChanged: leaves is String && leaves.trim().isNotEmpty ? leaves.trim() : null,
+        severity: flagSeverity(flag),
       ));
       continue;
     }
@@ -87,8 +90,9 @@ OutsideApps sortOutside(
 final outsideAppsProvider = NotifierProvider<OutsideAppsNotifier, OutsideApps>(OutsideAppsNotifier.new);
 
 /// What [sortOutside] makes of the head unit's apps: read at start, when
-/// Apps opens, when the catalogue changes and when OpenDash is back in front
-/// while Apps is open (from Android's uninstall dialog).
+/// Apps opens, when the catalogue changes, when Android says an app came
+/// or went, and when OpenDash is back in front while Apps is open (from
+/// Android's uninstall dialog).
 class OutsideAppsNotifier extends Notifier<OutsideApps> {
   List<InstalledApp>? _installed;
 
@@ -108,6 +112,8 @@ class OutsideAppsNotifier extends Notifier<OutsideApps> {
     ref.listen(ownScreenVisibleProvider, (_, shown) {
       if (shown && ref.read(appLauncherOpenProvider)) unawaited(refresh());
     });
+    final changes = ref.read(platformServiceProvider).packageChanges.listen((_) => unawaited(refresh()));
+    ref.onDispose(changes.cancel);
     Future.microtask(refresh);
     return const OutsideApps();
   }

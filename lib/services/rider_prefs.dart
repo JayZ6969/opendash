@@ -129,6 +129,7 @@ abstract final class RiderPrefs {
     PrefsKeys.themeSeen,
     PrefsKeys.appsSeen,
     PrefsKeys.appsKept,
+    PrefsKeys.flaggedAnswered,
     PrefsKeys.themeDot,
     PrefsKeys.whatsNewSeen,
     PrefsKeys.whatsNewVisited,

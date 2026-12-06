@@ -132,6 +132,7 @@ void main() {
     for (final f in doc.flagged) {
       final keys = f['signers'], names = f['packages'], prefixes = f['packagePrefixes'];
       expect([keys, names, prefixes].any((l) => l is List && l.isNotEmpty), isTrue, reason: id(f));
+      expect(f['severity'], anyOf(isNull, 'warn', 'remove'), reason: '${id(f)}: severity is warn or remove (a build reads any other word as warn)');
       if (keys is List) {
         for (final k in keys) {
           expect(k, matches(RegExp(r'^[0-9a-f]{64}$')), reason: '${id(f)}: a certificate SHA-256, lowercase hex');
@@ -156,6 +157,13 @@ void main() {
     test('nothing else', () {
       expect(flaggedFor(flagged, 'com.xy', ['cd' * 32]), isNull);
       expect(flaggedFor(const [], 'com.x.home', null), isNull);
+    });
+    test('severity: remove, else warn', () {
+      expect(flagSeverity({'severity': 'remove'}), 'remove');
+      expect(flagSeverity({'severity': 'warn'}), 'warn');
+      expect(flagSeverity({}), 'warn');
+      expect(flagSeverity({'severity': 'urgent'}), 'warn', reason: 'an unknown word is warn');
+      expect(flagSeverity({'severity': 2}), 'warn');
     });
     test('an entry without a name or reason is dropped when read', () {
       final d = parseCatalog('{"schema":1,"issued":1,"apps":[],"flagged":[{"id":"a"},{"id":"b","name":"B","reason":"r"},3]}');

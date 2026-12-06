@@ -5,6 +5,7 @@ import '../providers/mock_provider.dart';
 import 'access_state.dart';
 import 'crash_recovery.dart';
 import 'firmware_state.dart';
+import 'flagged_prompt.dart';
 import 'hints.dart';
 import 'notices_state.dart';
 import 'phone_update_offer.dart';
@@ -40,6 +41,10 @@ enum DashPrompt {
 
   /// The tour after the rider's own Keep: an answer to their tap.
   themeGuide,
+
+  /// An installed app the catalogue flags: what it does and a one-tap
+  /// Remove, at a calm stop in Park.
+  flaggedApp,
 
   /// The head unit's storage is wearing out: about the hardware, before
   /// news about the app.
@@ -94,6 +99,7 @@ final promptWantsProvider = Provider.family<bool, DashPrompt>((ref, p) => switch
       DashPrompt.firmwareChanged => ref.watch(firmwareChangeNoticeProvider) != null,
       DashPrompt.themeWithdrawn => ref.watch(themeWithdrawnCardProvider) != null,
       DashPrompt.themeGuide => ref.watch(themeGuideProvider) != null,
+      DashPrompt.flaggedApp => ref.watch(flaggedPromptProvider.select((a) => a.isNotEmpty)) && ref.watch(homeCalmProvider),
       DashPrompt.storageWarning => ref.watch(storageWarningProvider) != null && ref.watch(homeCalmProvider),
       DashPrompt.phoneUpdate => ref.watch(phoneUpdateCardProvider) != null,
       DashPrompt.notice => ref.watch(noticeWantedProvider) != null,

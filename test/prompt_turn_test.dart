@@ -92,6 +92,7 @@ void main() {
       DashPrompt.firmwareChanged,
       DashPrompt.themeWithdrawn,
       DashPrompt.themeGuide,
+      DashPrompt.flaggedApp,
       DashPrompt.storageWarning,
       DashPrompt.phoneUpdate,
       DashPrompt.notice,
@@ -128,6 +129,7 @@ void main() {
       DashPrompt.firmwareChanged: ('lib/widgets/overlays/firmware_overlays.dart', 'DashPrompt.firmwareChanged'),
       DashPrompt.themeWithdrawn: ('lib/widgets/overlays/theme_offer_card.dart', 'DashPrompt.themeWithdrawn'),
       DashPrompt.themeGuide: ('lib/widgets/overlays/theme_offer_card.dart', 'themeGuideShownProvider'),
+      DashPrompt.flaggedApp: ('lib/widgets/overlays/flagged_app_card.dart', 'flaggedCardShownProvider'),
       DashPrompt.storageWarning: ('lib/widgets/overlays/storage_warning_card.dart', 'storageWarningShownProvider'),
       DashPrompt.phoneUpdate: ('lib/widgets/overlays/phone_update_card.dart', 'DashPrompt.phoneUpdate'),
       DashPrompt.notice: ('lib/widgets/overlays/notice_card.dart', 'noticeShownProvider'),
@@ -139,7 +141,7 @@ void main() {
     };
     expect(drawn.keys.toSet(), DashPrompt.values.toSet());
     final state = [
-      for (final f in ['lib/state/theme_offer.dart', 'lib/state/storage_wear_state.dart', 'lib/state/whats_new.dart', 'lib/state/notices_state.dart', 'lib/state/hints.dart'])
+      for (final f in ['lib/state/theme_offer.dart', 'lib/state/flagged_prompt.dart', 'lib/state/storage_wear_state.dart', 'lib/state/whats_new.dart', 'lib/state/notices_state.dart', 'lib/state/hints.dart'])
         File(f).readAsStringSync(),
     ].join('\n');
     for (final MapEntry(key: p, value: (file, reads)) in drawn.entries) {
