@@ -20,6 +20,7 @@ import '../../state/new_apps_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/outside_apps.dart';
 import '../../state/recent_apps.dart';
+import '../../state/remove_apps.dart';
 import '../../state/scooter_capabilities.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -37,6 +38,7 @@ import 'apps_sheet_backdrop.dart';
 import 'app_card.dart';
 import 'app_icons.dart';
 import 'outside_apps_section.dart';
+import 'remove_apps_review.dart';
 
 /// Every app in one sheet, over the dash or over another app: search,
 /// Recent with its Close, groups, pages of icons, the Store's cards and
@@ -74,6 +76,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   int? _rollbackSize;
   final _marked = <String>{};
   String? _scrolledTo;
+  SheetApp? _removeAsk;
 
   bool get _overApp => widget.surface == AppSurface.overlay;
   late final AppIconCache _icons = ref.read(appIconCacheProvider);
@@ -180,6 +183,28 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     }
   }
 
+  bool _removable(SheetApp a) {
+    final app = a.installed;
+    if (app == null) return false;
+    final read = ref.read(recentAppsProvider.notifier).lastRead;
+    return removable(app, entry: a.entry, ime: read?.ime, launcher: read?.launcher);
+  }
+
+  /// A long press on a tile: Remove, through Android's own dialog, for an
+  /// app the rider installed; a word on why not for the rest.
+  void _askRemove(SheetApp a) {
+    HapticFeedback.mediumImpact();
+    uiTap('apps-tile-hold', {'removable': _removable(a)});
+    logModalShow('app_remove', reason: _removable(a) ? 'removable' : 'protected');
+    setState(() => _removeAsk = a);
+  }
+
+  void _closeRemoveAsk(String button) {
+    uiModalButton('app_remove', button);
+    logModalDismiss('app_remove', reason: 'user', extra: {'button': button});
+    setState(() => _removeAsk = null);
+  }
+
   void _withAccess(CatalogApp app, String title, Set<Access> required, VoidCallback go) {
     ref.read(accessProvider.notifier).ask(
       title: title,
@@ -282,7 +307,9 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                     _chips(theme, group, hasFlagged, updates),
                     const SizedBox(height: 16),
                     Expanded(
-                      child: query.trim().isEmpty && group == AppsGroup.store
+                      child: ref.watch(removeAppsProvider.select((r) => r.open))
+                          ? RemoveReviewPanel(surface: widget.surface)
+                          : query.trim().isEmpty && group == AppsGroup.store
                           ? _store(statuses, catalog, beta)
                           : query.trim().isEmpty && group == AppsGroup.notTrusted && outside.warned.isNotEmpty
                               ? SingleChildScrollView(child: WarnedAppsList(apps: outside.warned))
@@ -510,7 +537,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                           top: (i ~/ AppsSheet.perRow) * h,
                           width: w,
                           height: h,
-                          child: _Tile(app: a, onTap: () => _openTile(a)),
+                          child: _Tile(app: a, onTap: () => _openTile(a), onLongPress: () => _askRemove(a)),
                         ),
                     ],
                   );
@@ -779,6 +806,36 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
             onSecondary: () => _closeRollback('cancel'),
           ),
         ),
+      if (_removeAsk case final a?)
+        Positioned.fill(
+          key: const ValueKey('app-remove-dialog'),
+          child: _removable(a)
+              ? ConfirmCard(
+                  width: 520,
+                  title: 'Remove ${a.label}?',
+                  body: 'Android asks you to confirm, then removes the app and everything it keeps on the scooter.',
+                  primaryLabel: 'Remove',
+                  onPrimary: () {
+                    _closeRemoveAsk('remove');
+                    final notifier = ref.read(removeAppsProvider.notifier);
+                    if (_overApp) {
+                      notifier.handOverOne(a.package!);
+                    } else {
+                      notifier.removeOne(a.package!);
+                    }
+                  },
+                  secondaryLabel: 'Cancel',
+                  onSecondary: () => _closeRemoveAsk('cancel'),
+                )
+              : ConfirmCard(
+                  width: 520,
+                  title: '${a.label} stays',
+                  body: 'OpenDash does not remove itself, its helper, the scooter\'s own software, '
+                      'Android\'s apps, the keyboard or the home screen.',
+                  primaryLabel: 'OK',
+                  onPrimary: () => _closeRemoveAsk('ok'),
+                ),
+        ),
       if (!_overApp) const Positioned.fill(child: WarnedOpenScreen()),
       if (_stockDialog)
         Positioned.fill(
@@ -806,9 +863,10 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 /// One app: its own icon (or the catalogue's glyph), its name under it,
 /// and a warning mark when OpenDash does not trust it.
 class _Tile extends ConsumerWidget {
-  const _Tile({required this.app, required this.onTap});
+  const _Tile({required this.app, required this.onTap, required this.onLongPress});
   final SheetApp app;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -830,6 +888,7 @@ class _Tile extends ConsumerWidget {
       key: ValueKey('apps-tile-${app.id}'),
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

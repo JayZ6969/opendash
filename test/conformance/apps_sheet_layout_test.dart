@@ -1,8 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/screens/apps/apps_sheet.dart';
+import 'package:opendash/models/app_catalog.dart';
+import 'package:opendash/services/mock_platform_service.dart';
+import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/app_surface.dart';
 import 'package:opendash/state/apps_state.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/outside_apps.dart';
+import 'package:opendash/state/remove_apps.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
@@ -59,6 +69,101 @@ void main() {
         });
       }
     }
+  }
+
+  // The bundled catalogue's flagged signer, on two apps with long names.
+  const modKey = '8eacef7f8f6d2cca324061da35d5f656e9debd17a3a01cbaed9e7b6c37808ba2';
+  const reviewKeys = ['flagged-review', 'remove-back', 'remove-select-all', 'remove-selected'];
+
+  MockPlatformService flaggedPlatform() => MockPlatformService()
+      ..addLaunchable(const InstalledApp(package: 'com.mod.home', label: 'A home screen with a very long name indeed', signers: [modKey]))
+      ..addLaunchable(const InstalledApp(package: 'com.mod.player', label: 'Player', signers: [modKey]));
+
+  List<Override> flaggedOverrides() {
+    final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+    final json = jsonEncode({
+      ...doc,
+      'flagged': [
+        {
+          'id': 's1mods',
+          'name': 'S1 Mods',
+          'reason': 'Not from OpenDash. Its apps switch the scooter to service mode and take over the home screen from OpenDash.',
+          'leavesChanged': 'Removing it does not undo service mode: the scooter stays in it.',
+          'signers': [modKey],
+        },
+      ],
+    });
+    return [
+      platformServiceProvider.overrideWithValue(flaggedPlatform()),
+      catalogPublicKeyProvider.overrideWithValue(''),
+      bundledCatalogProvider.overrideWithValue(json),
+    ];
+  }
+
+  Future<void> withFlagged(Dash d) async {
+    await d.container.read(outsideAppsProvider.notifier).refresh();
+    await d.settle();
+  }
+
+  void checkReview(Dash d) {
+    final t = d.tester;
+    expect(t.takeException(), isNull);
+    expect(d.textUnder(DashType.floor), isEmpty);
+    final keys = [
+      ...reviewKeys.skip(1),
+      for (final p in ['com.mod.home', 'com.mod.player']) ...['remove-check-$p', 'remove-keep-$p'],
+    ];
+    expect(d.offCanvas([...keys, 'apps-sheet']), isEmpty);
+    expect(d.overlaps(keys), isEmpty);
+    for (final k in keys) {
+      final r = d.rect(k);
+      expect(r, isNotNull, reason: k);
+      expect(r!.width, greaterThanOrEqualTo(DashTouch.min - 0.5), reason: k);
+      expect(r.height, greaterThanOrEqualTo(DashTouch.control - 0.5), reason: k);
+    }
+    for (final p in ['com.mod.home', 'com.mod.player']) {
+      expect(d.rect('remove-check-$p')!.height, greaterThanOrEqualTo(DashTouch.min - 0.5));
+    }
+  }
+
+  final skin = themeRegistry.first;
+  for (final palette in [skin.defaultNight, ?skin.defaultDay]) {
+    for (final profile in profiles) {
+      testWidgets('Not trusted and its review at ${profile.name}, ${skin.name} ${palette.id}', (tester) async {
+        final d = await Dash.boot(tester, profile, theme: skin, overrides: flaggedOverrides());
+        d.container.read(themeProvider.notifier).show(palette.palette);
+        await withFlagged(d);
+        d.container.read(appLauncherOpenProvider.notifier).open();
+        await d.settle();
+        await tester.tap(find.byKey(const ValueKey('apps-group-notTrusted')));
+        await d.settle();
+        expect(tester.takeException(), isNull);
+        expect(d.textUnder(DashType.floor), isEmpty);
+        final review = d.rect('flagged-review')!;
+        expect(review.width, greaterThanOrEqualTo(DashTouch.min - 0.5));
+        expect(review.height, greaterThanOrEqualTo(DashTouch.control - 0.5));
+        expect(d.offCanvas(['flagged-review', 'flagged-count']), isEmpty);
+        expect(d.overlaps(['flagged-review', 'flagged-count']), isEmpty);
+        await tester.tap(find.byKey(const ValueKey('flagged-review')));
+        await d.settle();
+        checkReview(d);
+        d.container.read(removeAppsProvider.notifier).selectAll();
+        await d.settle();
+        checkReview(d);
+      });
+    }
+  }
+
+  for (final profile in profiles) {
+    testWidgets('the review over another app at ${profile.name}', (tester) async {
+      final d = await Dash.boot(tester, profile, overrides: flaggedOverrides());
+      await withFlagged(d);
+      d.container.read(appSurfaceProvider.notifier).set(AppSurface.overlay);
+      await d.settle();
+      d.container.read(removeAppsProvider.notifier).openReview();
+      await d.settle();
+      checkReview(d);
+    });
   }
 
   for (final profile in profiles) {
