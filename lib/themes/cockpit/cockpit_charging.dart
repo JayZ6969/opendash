@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import '../engine/theme_api.dart';
 import 'cockpit_gauges.dart';
 import 'cockpit_parts.dart';
-import 'cockpit_theme.dart' show CockpitLayout;
+import 'cockpit_theme.dart' show CockpitLayout, cockpitGlow, cockpitKeyStyle;
 
 /// The charging face: both chevrons fill with the charge, a bolt where the
 /// speed stands, and when it will be full (a tap there opens core's limit).
@@ -156,6 +156,20 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
               ),
             );
           }),
+        ),
+        // The charger cable lives in the trunk: the trunk key where the dash
+        // keeps it, under the Apps key's place.
+        Positioned(
+          left: CockpitLayout.side,
+          top: CockpitLayout.trunkTop,
+          width: CockpitLayout.keyWidth,
+          child: CockpitPressGlow(
+            glowColor: cockpitGlow(p),
+            builder: (context, pressed) => kit.trunkKey(
+              size: const Size(CockpitLayout.keyWidth, CockpitLayout.touch),
+              style: cockpitKeyStyle(p, pressed, glyph: (c) => CockpitTrunkGlyph(color: c, size: 36)),
+            ),
+          ),
         ),
         Positioned(
           left: CockpitLayout.side,
