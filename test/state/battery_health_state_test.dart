@@ -218,6 +218,42 @@ void main() {
       });
     });
 
+    test('a mode never reads more than one the scooter rates longer-range, on screen or in the list', () {
+      withHealth((async, c, v) {
+        // Hyper ridden at 1.3 of the scooter, Sport at 0.7; the scooter
+        // rates Sport 80 and Hyper 70.
+        final n = c.read(batteryHealthProvider.notifier)
+          ..seedSegments([
+            for (var i = 0; i < 6; i++) seg(10, i.isEven ? 7 : 3, 1.0, i.isEven ? 1.3 : 0.7, i),
+          ]);
+        const vcu = {6: 110, 2: 95, 3: 80, 7: 70};
+        TrueRange at(int mode, {Map<int, double> basis = const {}}) =>
+            n.estimateRange(currentSoc: 60, rawSoc: 60, stockRange: vcu[mode]!, mode: mode, modeStockKm: vcu, modeBasis: basis);
+        final unordered = n.estimateRange(currentSoc: 60, rawSoc: 60, stockRange: 70, mode: 7);
+        final sport = at(3);
+        final hyper = at(7);
+        expect(unordered.trueRangeKm, greaterThan(sport.trueRangeKm), reason: 'what the guard is for');
+        expect(hyper.trueRangeKm, lessThanOrEqualTo(sport.trueRangeKm));
+        expect(sport.trueRangeKm, lessThanOrEqualTo(at(2).trueRangeKm));
+        for (final shownIn in [sport, hyper]) {
+          final readout = rangeReadout(known: true, limp: false, trueRangeOn: true, trueRange: shownIn);
+          final list = modeRangeScale(readout, trueRange: shownIn, peeking: false, mode: driveModeFromIndex(shownIn == sport ? 3 : 7))!;
+          final hyperRow = list.shown(DriveMode.hyper, 70, false);
+          final sportRow = list.shown(DriveMode.sport, 80, false);
+          expect(hyperRow, lessThanOrEqualTo(sportRow));
+          expect(shownIn == sport ? sportRow : hyperRow, shownIn.trueRangeKm, reason: 'the row of the mode in use is the figure above it');
+        }
+        // Parked, from each mode's riding km per %: the same order.
+        final parked = at(7, basis: {3: 80 / 60, 7: 70 / 60});
+        expect(parked.modeKm[7]!, lessThanOrEqualTo(parked.modeKm[3]!));
+        expect(parked.trueRangeKm, parked.modeKm[7]);
+        // The order is the scooter's: rated the other way, Hyper may lead.
+        final flipped = n.estimateRange(
+            currentSoc: 60, rawSoc: 60, stockRange: 80, mode: 7, modeStockKm: const {6: 110, 2: 95, 3: 70, 7: 80});
+        expect(flipped.trueRangeKm, greaterThan(flipped.modeKm[3]!));
+      });
+    });
+
     test('segments without a mode count towards the overall ratio only', () {
       withHealth((async, c, v) {
         final n = c.read(batteryHealthProvider.notifier)

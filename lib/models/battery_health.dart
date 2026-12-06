@@ -111,6 +111,7 @@ class TrueRange {
     this.evidenceSoc = 0,
     this.modeRatios = const {},
     this.basisKmPerPercent,
+    this.modeKm = const {},
   });
 
   /// The confidence from which the learned figure replaces the scooter's:
@@ -142,6 +143,10 @@ class TrueRange {
   /// place of its present figure while not riding. Null while the present
   /// figure is used.
   final double? basisKmPerPercent;
+
+  /// The learned figure of each stock mode the scooter gave a figure for,
+  /// by `driveModeIndex`, none above a mode the scooter rates longer-range.
+  final Map<int, int> modeKm;
 
   /// The distance and the charge those segments cover together.
   final double evidenceKm;

@@ -84,11 +84,13 @@ void main() {
       expect(s.shown(null, 100, false), 70);
     });
 
-    test('not riding: a mode with a riding basis reads the charge times it, whatever the scooter says now', () {
-      final s = scale(basis: {3: 1.2, customRangeBasisKey: 1.0}, soc: 50)!;
-      expect(s.shown(DriveMode.sport, 140, false), (50 * 1.2 * 0.7).round());
+    test('a stock mode reads the estimate\'s own figure for it; the custom mode the charge times its riding basis', () {
+      final t = TrueRange(
+          stockRangeKm: 100, trueRangeKm: 42, confidencePercent: 80, kmPerPercent: 1, ridesUsed: 8, ratio: 0.7, modeRatios: ratios, modeKm: const {3: 42});
+      final s = modeRangeScale(r(tr: t), trueRange: t, peeking: false, mode: DriveMode.sport, basis: {3: 9, customRangeBasisKey: 1.0}, soc: 50)!;
+      expect(s.shown(DriveMode.sport, 140, false), 42);
       expect(s.shown(null, 999, false), 35);
-      expect(s.shown(DriveMode.eco, 150, false), 135, reason: 'no basis: the scooter\'s figure, scaled');
+      expect(s.shown(DriveMode.eco, 150, false), 135, reason: 'no figure from the estimate: the scooter\'s, scaled');
     });
 
     test('rough: to the nearest 5 and marked', () {

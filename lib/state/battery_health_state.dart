@@ -470,12 +470,24 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
   /// riding one, so the learned 60 riding became 85-91 a minute after
   /// parking, when riders plan a trip. The charge times the km per percent
   /// last seen riding in this mode stands in for the parked figure.
+  ///
+  /// [modeStockKm] is the scooter's figure for each stock mode it has, by
+  /// `driveModeIndex`, and [modeBasis] the riding km per % of each (empty
+  /// while riding). With them every mode gets its learned figure
+  /// ([TrueRange.modeKm]), and none may read more than a mode the scooter
+  /// rates as longer-range: per-mode ratios at the band's ends (Hyper at
+  /// 1.3, Sport at 0.7) would otherwise show Hyper outlasting Sport. The
+  /// order is the scooter's, never a fixed ladder; [custom] (the DIY mode
+  /// in use) takes no part in it.
   TrueRange estimateRange({
     required int currentSoc,
     required double rawSoc,
     required int stockRange,
     int? mode,
     double? basisKmPerPercent,
+    Map<int, int> modeStockKm = const {},
+    Map<int, double> modeBasis = const {},
+    bool custom = false,
   }) {
     final segments = state.segments;
     double weightedSum = 0;
@@ -516,11 +528,30 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
     final ratio = mode == null ? overall : ratioFor(mode);
     final effectiveSoc = rawSoc > 0 ? rawSoc : currentSoc.toDouble();
     final basis = learned && basisKmPerPercent != null && basisKmPerPercent > 0 && effectiveSoc > 0 ? basisKmPerPercent : null;
-    final trueRange = !learned
+    var trueRange = !learned
         ? stockRange
         : basis != null
             ? (effectiveSoc * basis * ratio).round()
             : (stockRange * ratio).round();
+    final modeKm = <int, int>{};
+    if (learned) {
+      final raw = <int, int>{};
+      for (final MapEntry(key: m, value: vcu) in modeStockKm.entries) {
+        if (vcu <= 0) continue;
+        final b = modeBasis[m] ?? 0;
+        raw[m] = !custom && m == mode ? trueRange : (b > 0 && effectiveSoc > 0 ? effectiveSoc * b : vcu * ratioFor(m)).round();
+      }
+      // Longest-rated first, so each cap is already capped itself.
+      final order = raw.keys.toList()..sort((a, b) => modeStockKm[b]!.compareTo(modeStockKm[a]!));
+      for (final m in order) {
+        var km = raw[m]!;
+        for (final longer in order) {
+          if (modeStockKm[longer]! > modeStockKm[m]! && modeKm[longer]! < km) km = modeKm[longer]!;
+        }
+        modeKm[m] = km;
+      }
+      if (!custom && mode != null && modeKm[mode] != null) trueRange = modeKm[mode]!;
+    }
     return TrueRange(
       stockRangeKm: stockRange,
       trueRangeKm: trueRange,
@@ -532,6 +563,7 @@ class BatteryHealthNotifier extends Notifier<BatteryHealthState> {
       evidenceSoc: soc,
       modeRatios: {for (final m in DriveMode.values) driveModeIndex(m): ratioFor(driveModeIndex(m))},
       basisKmPerPercent: basis,
+      modeKm: modeKm,
     );
   }
 }
@@ -561,6 +593,9 @@ final trueRangeProvider = Provider<TrueRange>((ref) {
     // Custom rides are stored under the last stock mode, as `driveMode`.
     mode: driveModeIndex(vehicle.driveMode),
     basisKmPerPercent: riding ? null : health.rangeBasis[rangeBasisKey(vehicle)],
+    modeStockKm: {6: vehicle.rangeEco, 2: vehicle.rangeNormal, 3: vehicle.rangeSport, 7: vehicle.rangeHyper},
+    modeBasis: riding ? const {} : health.rangeBasis,
+    custom: vehicle.customRideActive && (vehicle.customRide.rangeKm ?? 0) > 0,
   );
 });
 

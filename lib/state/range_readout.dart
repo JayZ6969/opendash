@@ -70,10 +70,10 @@ RangeReadout rangeReadout({
 }
 
 /// The scooter's per-mode figures put on the scale of the range shown above
-/// them: each mode's figure times that mode's learned ratio, or, while not
-/// riding, the charge times the km per percent last seen riding in it, as
-/// [BatteryHealthNotifier.estimateRange] does for the mode in use. So the
-/// row for the mode in use reads what the range above it reads.
+/// them: [TrueRange.modeKm] for each stock mode, worked out with the range
+/// above them and kept in the scooter's order, and for the custom mode its
+/// figure times the ratio of the mode in use (or, while not riding, the
+/// charge times its riding km per percent).
 class ModeRangeScale {
   const ModeRangeScale(this.ratios, {this.fixedKm = const {}, this.approx = false});
 
@@ -105,9 +105,10 @@ class ModeRangeScale {
 /// Null while the VCU's figures stand as they are: True Range off, too
 /// young, limp, unknown, no VCU figure to scale from, or the rider peeking
 /// at the scooter's own figures. [basis] is
-/// [BatteryHealthState.rangeBasis], empty while riding; [soc] the charge
-/// the estimate used; [mode] the stock mode in use, whose ratio the custom
-/// mode takes (custom rides are stored under it).
+/// [BatteryHealthState.rangeBasis], empty while riding, and [soc] the
+/// charge the estimate used, both for the custom mode; [mode] the stock
+/// mode in use, whose ratio the custom mode takes (custom rides are stored
+/// under it).
 ModeRangeScale? modeRangeScale(
   RangeReadout readout, {
   required TrueRange trueRange,
@@ -119,11 +120,13 @@ ModeRangeScale? modeRangeScale(
   if (peeking || readout.kind != RangeKind.trueRange || readout.km == null || trueRange.stockRangeKm <= 0) return null;
   double ratioOf(DriveMode m) => trueRange.modeRatios[driveModeIndex(m)] ?? trueRange.ratio;
   final ratios = <DriveMode?, double>{for (final m in DriveMode.values) m: ratioOf(m), null: ratioOf(mode)};
-  final fixedKm = <DriveMode?, int>{};
-  for (final m in [...DriveMode.values, null]) {
-    final b = basis[m == null ? customRangeBasisKey : driveModeIndex(m)] ?? 0;
-    if (soc > 0 && b > 0) fixedKm[m] = (soc * b * ratios[m]!).round();
-  }
+  // The stock modes as the main figure has them, in the scooter's order.
+  final fixedKm = <DriveMode?, int>{
+    for (final m in DriveMode.values)
+      if (trueRange.modeKm[driveModeIndex(m)] != null) m: trueRange.modeKm[driveModeIndex(m)]!,
+  };
+  final b = basis[customRangeBasisKey] ?? 0;
+  if (soc > 0 && b > 0) fixedKm[null] = (soc * b * ratios[null]!).round();
   return ModeRangeScale(ratios, fixedKm: fixedKm, approx: readout.approx);
 }
 
