@@ -9,6 +9,7 @@ import 'package:opendash/models/release_notes.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/hints.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -100,6 +101,7 @@ const regions = [
   ...whatsNewRegions,
   // On the dash with nothing over it: held apart from all of it.
   'whats-new-return',
+  ...hintRegions,
 ];
 
 /// The edge panel's column at a stop (`HostChoices.shade` with the right
@@ -150,6 +152,15 @@ const whatsNewRegions = [
   'whats-new-show-6',
 ];
 
+/// A tip at a stop (`HintChip`): at the theme's `noticeAt`, held apart
+/// from everything on the dash.
+const hintRegions = ['hint-text', 'hint-show-me', 'hint-close'];
+
+const hintTaps = {
+  'hint-show-me': (DashTouch.min, DashTouch.control),
+  'hint-close': (DashTouch.min, DashTouch.control),
+};
+
 const whatsNewTaps = {
   'whats-new-dismiss': (DashTouch.min, DashTouch.control),
   'whats-new-open': (DashTouch.min, DashTouch.control),
@@ -199,6 +210,7 @@ const taps = {
   'shade-brightness-slider': (DashTouch.min, DashTouch.min),
   'shade-auto': (DashTouch.min, DashTouch.min),
   ...whatsNewTaps,
+  ...hintTaps,
 };
 
 /// Apex's leaf keys (a card that holds a key is left out: a key inside its
@@ -304,6 +316,7 @@ const apexRegions = [
   'dash-trunk',
   ...whatsNewRegions,
   'whats-new-return',
+  ...hintRegions,
 ];
 
 const apexTaps = {
@@ -325,6 +338,7 @@ const apexTaps = {
   'ctl-beam': (DashTouch.min, DashTouch.min),
   'ctl-brightness': (DashTouch.min, DashTouch.min),
   ...whatsNewTaps,
+  ...hintTaps,
   'apex-panel-dot-0': (DashTouch.min, DashTouch.min),
   'apex-panel-dot-1': (DashTouch.min, DashTouch.min),
   'apex-panel-dot-2': (DashTouch.min, DashTouch.min),
@@ -493,6 +507,7 @@ final motionRegions = [
   ...chargingRegions,
   ...whatsNewRegions,
   'whats-new-return',
+  ...hintRegions,
 ];
 final motionTaps = {
   'status-apps': (DashTouch.control, DashTouch.control),
@@ -512,6 +527,7 @@ final motionTaps = {
   ...shadeTaps,
   ...chargingTaps,
   ...whatsNewTaps,
+  ...hintTaps,
 };
 
 /// Cockpit's leaf keys: the strip as Apex's (tell-tales after the lamps),
@@ -572,6 +588,7 @@ const cockpitRegions = [
   ...shadeRegions,
   ...whatsNewRegions,
   'whats-new-return',
+  ...hintRegions,
 ];
 
 final cockpitTaps = {
@@ -591,6 +608,7 @@ final cockpitTaps = {
   'charge-limit-key': (DashTouch.min, DashTouch.min),
   ...shadeTaps,
   ...whatsNewTaps,
+  ...hintTaps,
 };
 
 /// Every registered theme has its lists here, or this test fails.
@@ -787,6 +805,18 @@ final scenes = <String, Scene>{
     d.vehicle.setVehicleState(VehicleState.ready);
     _visitTwo(d);
     d.container.read(whatsNewListProvider.notifier).open(via: 'about');
+  },
+  // The longest tip each theme can get, at its `noticeAt`.
+  'a tip at a stop': (d) async {
+    d.vehicle.setVehicleState(VehicleState.parked);
+    final skin = d.container.read(activeSkinProvider);
+    final longest = Hint.values.where((h) => h.applies(skin)).reduce((a, b) => a.text(skin).length >= b.text(skin).length ? a : b);
+    d.container.read(hintsProvider.notifier).showForTest(longest);
+  },
+  'a tip with a Show me, navigating': (d) async {
+    d.vehicle.setVehicleState(VehicleState.parked);
+    d.vehicle.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+    d.container.read(hintsProvider.notifier).showForTest(Hint.quickControls);
   },
   // After a Show me, on the dash at a stop.
   "the way back to what's new": (d) async {
@@ -1445,7 +1475,19 @@ void main() {
           final picker = d.container.read(modePickerOpenProvider);
           if (!open && !picker) expect(d.themeTextUnderCore(), isEmpty);
           final whatsNew = whatsNewRegions.where((r) => d.rect(r) != null);
+          // A tip, like the cards at a calm stop, may lie over the cluster:
+          // never over the strip, the tell-tales or a banner.
+          final tip = hintRegions.where((r) => d.rect(r) != null).toList();
           if (name.startsWith("what's new")) expect(whatsNew, isNotEmpty);
+          if (name.startsWith('a tip')) {
+            final chip = d.rect('hint-chip');
+            expect(chip, isNotNull);
+            // Its surface too, not only its words and keys.
+            for (final r in [...regions.where((r) => r.startsWith('status-') || alwaysClear.contains(r) || r.startsWith('tt-')), 'nav-bar']) {
+              if (d.rect(r) case final o?) expect(o.overlaps(chip!.deflate(0.5)), isFalse, reason: r);
+            }
+            expect(d.offCanvas(['hint-chip']), isEmpty);
+          }
           if (name.startsWith("the way back to what's new")) {
             final back = d.rect('whats-new-return')!;
             // Never two ways back in one slot, nor under the nav bar or the
@@ -1479,7 +1521,7 @@ void main() {
               !r.startsWith('status-') &&
               (d.rect(r)?.overlaps(strip) ?? false);
           expect(
-            d.overlaps(whatsNew.isNotEmpty ? whatsNew : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || alwaysClear.contains(r)) : regions.where((r) =>
+            d.overlaps(whatsNew.isNotEmpty ? whatsNew : tip.isNotEmpty ? [...tip, ...regions.where((r) => r.startsWith('status-') || alwaysClear.contains(r))] : shade ? regions.where((r) => shadeRegions.contains(r) || r.startsWith('status-') || alwaysClear.contains(r)) : regions.where((r) =>
                 !underStrip(r) &&
                 !underEdgePanel(d, panel, r) &&
                 !(open && (r.startsWith('dot-') || r.startsWith('range') || r == 'battery-ring' || r.startsWith('apex-power'))) &&

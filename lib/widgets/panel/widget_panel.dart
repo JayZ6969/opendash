@@ -12,6 +12,7 @@ import '../../state/format_settings.dart';
 import '../../state/last_known.dart';
 import '../../state/range_readout.dart';
 import '../../state/theme_state.dart';
+import '../../state/hints.dart';
 import '../../state/widget_panel_state.dart';
 import '../../state/active_theme.dart';
 import '../../themes/engine/theme_api.dart' show QuickControlsPull;
@@ -224,6 +225,7 @@ class _WidgetPanelState extends ConsumerState<WidgetPanel> {
                       'from': ref.read(widgetPageProvider),
                       'to': visiblePage,
                     });
+                    hintUsed(ref, Hint.widgetPages);
                     ref.read(widgetPageProvider.notifier).set(visiblePage);
                   },
                 ),
@@ -331,6 +333,7 @@ class _PageDotsState extends ConsumerState<PageDots> {
                 'to': target,
                 'via': 'dots',
               });
+              hintUsed(ref, Hint.widgetPages);
               ref.read(widgetPageProvider.notifier).set(target);
             },
             child: SizedBox(

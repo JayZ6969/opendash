@@ -5,6 +5,7 @@ import '../providers/mock_provider.dart';
 import 'access_state.dart';
 import 'crash_recovery.dart';
 import 'firmware_state.dart';
+import 'hints.dart';
 import 'notices_state.dart';
 import 'phone_update_offer.dart';
 import 'prompt_surface.dart';
@@ -55,11 +56,18 @@ enum DashPrompt {
   /// An update's notes (or the way back to them after a Show me).
   whatsNew,
 
+  /// A fresh install's tour of its dashboard, once, before any theme card.
+  welcomeTour,
+
   /// A new theme to try; while What's new is unread, its notes are the offer.
   themeOffer,
 
   /// Where something moved on the rider's own theme after an update.
   themeMoved,
+
+  /// A one-line tip about a gesture: last, and only at a stop where nothing
+  /// else came up (`lib/state/hints.dart`).
+  hint,
 }
 
 /// [UncheckedScooter] as a provider, for the turn.
@@ -90,8 +98,10 @@ final promptWantsProvider = Provider.family<bool, DashPrompt>((ref, p) => switch
       DashPrompt.phoneUpdate => ref.watch(phoneUpdateCardProvider) != null,
       DashPrompt.notice => ref.watch(noticeWantedProvider) != null,
       DashPrompt.whatsNew => ref.watch(whatsNewCardProvider) != null || ref.watch(whatsNewReturnProvider) != null,
+      DashPrompt.welcomeTour => ref.watch(welcomeTourWantedProvider) != null,
       DashPrompt.themeOffer => ref.watch(themeOfferWantedProvider) != null,
       DashPrompt.themeMoved => ref.watch(themeMovedWantedProvider) != null,
+      DashPrompt.hint => ref.watch(hintWantedProvider) != null,
     });
 
 /// The one prompt that may be up now: the first in [DashPrompt]'s order

@@ -12,6 +12,7 @@ import 'package:opendash/constants.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/ota_state.dart';
+import 'package:opendash/state/prompt_turn.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/whats_new.dart';
@@ -62,30 +63,70 @@ void main() {
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
 
-  test('every install, fresh or updated, knows only Classic and keeps it: a fresh one meets Apex too', () async {
+  test('an updated install knows only Classic; a fresh one has seen every theme it ships with', () async {
     await prefs({PrefsKeys.usagePingCounted: true});
     expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
     expect(ThemeChoice.load().theme, 'classic');
+    expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, true), isTrue, reason: 'no welcome tour for an install that ran before');
     await prefs({});
-    expect(PrefsService.getString(PrefsKeys.themeSeen, ''), 'classic');
+    expect(PrefsService.getString(PrefsKeys.themeSeen, '').split(','), [for (final t in themeRegistry) t.id]);
     expect(ThemeChoice.load().theme, 'classic');
+    expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, true), isFalse);
   });
 
-  testWidgets('a fresh install starts on Classic and gets the card at its first calm stop, after setup; nothing moved for it', (tester) async {
+  testWidgets('a fresh install starts on Classic: the welcome tour at its first calm stop after the set-up, once, and no theme card', (tester) async {
     await prefs({});
     expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
-    final c = await boot(tester);
+    // Before the set-up was asked: nothing.
+    var c = await boot(tester);
+    expect(c.read(welcomeTourWantedProvider), isNull);
+    expect(find.byKey(const ValueKey('theme-guide')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    PrefsService.setBool(PrefsKeys.accessWelcomed, true);
+    c = await boot(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(c.read(storedThemeIdProvider), 'classic');
-    expect(c.read(themeOfferProvider), 'apex');
-    expect(card, findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('theme-offer-not-now')));
+    expect(c.read(themeOfferProvider), isNull, reason: 'a fresh install is offered no theme it already has');
+    expect(c.read(promptTurnProvider), DashPrompt.welcomeTour);
+    expect(find.text('Where things are on Classic'), findsOneWidget);
+    final lines = welcomeGuide(classicTheme).lines;
+    expect(lines.last.text, 'Other looks: Settings → Display → Theme');
+    expect(lines.length, lessThanOrEqualTo(ThemeGuide.most));
+    expect(tester.widget<Text>(find.byKey(ValueKey('theme-guide-line-${lines.length - 1}'))).data, lines.last.text);
+    expect(AnalyticsLogger.instance.recent('tour', 'shown'), hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('theme-guide')), findsNothing);
+    expect(card, findsNothing);
+    expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, false), isTrue);
+    expect(AnalyticsLogger.instance.recent('tour', 'closed'), hasLength(1));
+    // Once: a new stop brings nothing back.
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.ready);
+    await tester.pump(const Duration(seconds: 1));
+    c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('theme-guide')), findsNothing);
     // Decided once: the next start is not a first one, and changes nothing.
     expect(WhatsNew.firstStart(), isFalse);
     decide();
     expect(PrefsService.getString(PrefsKeys.themeMoved, 'x'), '');
+    expect(PrefsService.getBool(PrefsKeys.welcomeTourSeen, false), isTrue);
+  });
+
+  testWidgets('the welcome tour comes before a theme card that wants the same stop', (tester) async {
+    await prefs({});
+    PrefsService.setBool(PrefsKeys.accessWelcomed, true);
+    // A theme the install did not ship with, as a later update brings.
+    PrefsService.setString(PrefsKeys.themeSeen, 'classic');
+    final c = await boot(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(themeOfferWantedProvider), isNotNull);
+    expect(c.read(promptTurnProvider), DashPrompt.welcomeTour);
+    expect(card, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('theme-guide-done')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.read(promptTurnProvider), DashPrompt.themeOffer);
+    expect(card, findsOneWidget);
   });
 
   testWidgets('an updated install on Apex stays on Apex and is told nothing moved', (tester) async {
@@ -313,7 +354,8 @@ void main() {
     final row = find.byKey(const ValueKey('theme-guide-replay'));
     await tester.ensureVisible(row);
     await tester.pump();
-    expect(find.descendant(of: row, matching: find.text('Show where things are on Classic')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('Dashboard tour')), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('Where things are on Classic.')), findsOneWidget);
     await tester.tap(find.descendant(of: row, matching: find.text('Replay')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(AnalyticsLogger.instance.recent('theme', 'guide'), isNotEmpty);

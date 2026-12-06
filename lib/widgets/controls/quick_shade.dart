@@ -8,6 +8,7 @@ import '../../services/trusted_clock.dart';
 import '../../state/apps_state.dart';
 import '../../state/hotspot_state.dart';
 import '../../state/auto_brightness.dart';
+import '../../state/hints.dart';
 import '../../state/firmware_state.dart';
 import '../../state/format_settings.dart';
 import '../../state/media_state.dart';
@@ -577,6 +578,7 @@ List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required 
             ? null
             : () {
                 uiLongPress(id);
+                hintUsed(ref, Hint.shadeHold);
                 onClose();
                 hold();
               },

@@ -7,6 +7,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/alert_state.dart';
+import '../../state/hints.dart';
 import '../../state/scooter_restart.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -126,7 +127,10 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: widget.count > 1
-          ? (d) => (d.primaryVelocity ?? 0) < 0 ? cycle.next() : cycle.previous()
+          ? (d) {
+              hintUsed(ref, Hint.alertSwipe);
+              (d.primaryVelocity ?? 0) < 0 ? cycle.next() : cycle.previous();
+            }
           : null,
       // Only the bottom border pulses: a full-width animated shadow would
       // mean a mask blur every frame on the head unit's GPU.
@@ -185,6 +189,7 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   uiTap('alert-counter', {'kind': widget.alert.kind.name});
+                  hintUsed(ref, Hint.alertSwipe);
                   cycle.next();
                 },
                 child: ConstrainedBox(

@@ -7,6 +7,7 @@ import '../../../state/apps_state.dart';
 import '../../../state/dash_island.dart';
 import '../../../state/format_settings.dart';
 import '../../../state/helper_status.dart';
+import '../../../state/hints.dart';
 import '../../../state/island_guide.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/shortcut_key.dart';
@@ -16,8 +17,8 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 
-/// Set once and left alone: units, the shortcut key, and the guides to see
-/// again.
+/// Set once and left alone: units, the shortcut key, the guides to see
+/// again and the tips.
 class GeneralSection extends ConsumerWidget {
   const GeneralSection({super.key});
 
@@ -80,14 +81,21 @@ class GeneralSection extends ConsumerWidget {
         const SectionHeader('Guides'),
         _GuideRow(
           key: const ValueKey('theme-guide-replay'),
-          title: 'Show where things are on ${skin.name}',
-          caption: 'A short tour of the dashboard you are using.',
+          title: 'Dashboard tour',
+          caption: 'Where things are on ${skin.name}.',
           onTap: () {
             ref.read(settingsScreenOpenProvider.notifier).close();
             ref.read(themeGuideProvider.notifier).replay();
           },
         ),
         const _IslandGuideRow(),
+        ToggleRow(
+          key: const ValueKey('settings-tips'),
+          label: 'Tips',
+          caption: 'Now and then at a stop, one line about a swipe or a hold. One a day at most.',
+          value: ref.watch(hintsOnProvider),
+          onChanged: ref.read(hintsOnProvider.notifier).set,
+        ),
       ],
     );
   }

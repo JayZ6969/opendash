@@ -15,6 +15,7 @@ import '../../state/shortcut_key.dart';
 import '../../state/last_known.dart';
 import '../../state/media_state.dart' show volumeOverlayProvider;
 import '../../state/format_settings.dart';
+import '../../state/hints.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/scooter_capabilities.dart';
 import '../../state/theme_state.dart';
@@ -681,6 +682,7 @@ class _PagesState extends ConsumerState<_Pages> {
                     final p = i % n;
                     if (p == _page) return;
                     uiSwipe(widget.id, {'from': _page, 'to': p});
+                    hintUsed(ref, Hint.widgetPages);
                     setState(() => _page = p);
                     _shown.show(widget.id, this, p);
                   },

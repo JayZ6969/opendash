@@ -81,6 +81,7 @@ import 'state/phone_update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
+import 'state/hints.dart';
 import 'state/control_panel.dart';
 import 'state/diagnostics_absent.dart';
 import 'themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull;
@@ -94,6 +95,7 @@ import 'widgets/controls/edge_swipe.dart';
 import 'theme/colors.dart';
 import 'theme/typography.dart';
 import 'widgets/overlays/terms_prompt.dart';
+import 'widgets/overlays/hint_chip.dart';
 import 'widgets/overlays/unchecked_scooter_dialog.dart';
 import 'widgets/overlays/alert_overlay.dart';
 import 'widgets/overlays/auto_park_modal.dart';
@@ -667,6 +669,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
     final light = ref.watch(uiThemeProvider.select((t) => t.isLight));
     void open() {
       uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
+      hintUsed(ref, Hint.quickControls);
       ref.read(controlPanelOpenProvider.notifier).open();
     }
 
@@ -788,6 +791,8 @@ class _Root extends ConsumerWidget {
     // What the phone said it hands over just after starting OpenDash.
     ref.listen(companionSetupProvider, (_, _) {});
     ref.listen(phoneUpdateOfferProvider, (_, _) {});
+    // The tips count calm stops and unlocks from start.
+    ref.listen(hintsProvider, (_, _) {});
     // A widget subscription keeps the alert list recomputing as the vehicle
     // changes. Without it the provider rebuilds lazily inside the next
     // build, and the cycle notifier's listener would then set state
@@ -922,6 +927,7 @@ class _Root extends ConsumerWidget {
             const StorageWarningCard(),
             const PhoneUpdateCard(),
             const NoticeCard(),
+            const HintChip(),
           ],
           if (showChrome) ...[
             const ActiveCallBar(),

@@ -325,73 +325,78 @@ class WhatsNewList extends Notifier<ReleaseNotes?> {
     logEvent('whats_new', 'action', {'version': notes.version, 'item': n.id});
     ref.read(whatsNewVisitProvider.notifier).add(notes, n.id);
     state = null;
-    switch (n.showMe) {
-      case ShowMe.tryTheme:
-        _home();
-        if (ref.read(themeOfferProvider) == n.theme) {
-          ref.read(themeOfferProvider.notifier).tryIt(source: 'whats_new');
-        } else {
-          ref.read(themeTrialProvider.notifier).start(n.theme!, source: 'whats_new');
-        }
-      case ShowMe.themes:
-        ref.read(diagnosticsOpenProvider.notifier).close();
-        if (ref.read(themeOfferProvider) != null) {
-          ref.read(themeOfferProvider.notifier).seeAll();
-        } else {
-          openThemeList(ref);
-        }
-      case ShowMe.tripPage:
-        _home();
-        final panel = ref.read(activeSkinProvider).tour?.panel;
-        if (panel?.trip case final page?) {
-          if (panel!.id == ClassicParts.widgetPagesId) {
-            // Already there: no turn (a set swung the panel 2 → 1 → 2, owner's log).
-            if (ref.read(widgetPageProvider) != page) ref.read(widgetPageProvider.notifier).set(page);
-          } else {
-            ref.read(clusterPageRequestProvider.notifier).show(panel.id, page);
-          }
-        }
-      case ShowMe.themeGuide:
-        _home();
-        ref.read(themeGuideProvider.notifier).replay();
-      case ShowMe.helper:
-        ref.read(otaScreenOpenProvider.notifier).open(helperFirst: true);
-      case ShowMe.trueRange:
-        ref.read(diagTabProvider.notifier).set(DiagTab.battery);
-        ref.read(diagnosticsOpenProvider.notifier).open();
-      case ShowMe.customRide:
-        _settings(SettingsSection.riding);
-      case ShowMe.quickControls:
-        // As a pull from the top: at a stop only (refused above), and the
-        // way back comes once it is closed ([homeCalmProvider]).
-        _home();
-        ref.read(controlPanelOpenProvider.notifier).open();
-      case ShowMe.connectivity:
-        _settings(SettingsSection.connectivity);
-      case ShowMe.appearance:
-        _settings(SettingsSection.display);
-      case ShowMe.memory:
-        ref.read(diagTabProvider.notifier).set(DiagTab.memory);
-        ref.read(diagnosticsOpenProvider.notifier).open();
-      case ShowMe.storage:
-        ref.read(diagTabProvider.notifier).set(DiagTab.storage);
-        ref.read(diagnosticsOpenProvider.notifier).open();
-      case ShowMe.apps:
-        _home();
-        ref.read(appLauncherOpenProvider.notifier).open();
-      case null:
-        break;
-    }
+    runShowMe(ref, n.showMe, theme: n.theme);
   }
+}
 
-  void _home() {
+/// Where a Show me goes: What's new's lines and the tips (`hints.dart`).
+void runShowMe(Ref ref, ShowMe? showMe, {String? theme}) {
+  void home() {
     ref.read(settingsScreenOpenProvider.notifier).close();
     ref.read(diagnosticsOpenProvider.notifier).close();
   }
 
-  void _settings(SettingsSection s) {
+  void settings(SettingsSection s) {
     ref.read(diagnosticsOpenProvider.notifier).close();
     ref.read(settingsScreenOpenProvider.notifier).open();
     ref.read(settingsSectionProvider.notifier).set(s);
+  }
+
+  switch (showMe) {
+    case ShowMe.tryTheme:
+      home();
+      if (ref.read(themeOfferProvider) == theme) {
+        ref.read(themeOfferProvider.notifier).tryIt(source: 'whats_new');
+      } else {
+        ref.read(themeTrialProvider.notifier).start(theme!, source: 'whats_new');
+      }
+    case ShowMe.themes:
+      ref.read(diagnosticsOpenProvider.notifier).close();
+      if (ref.read(themeOfferProvider) != null) {
+        ref.read(themeOfferProvider.notifier).seeAll();
+      } else {
+        openThemeList(ref);
+      }
+    case ShowMe.tripPage:
+      home();
+      final panel = ref.read(activeSkinProvider).tour?.panel;
+      if (panel?.trip case final page?) {
+        if (panel!.id == ClassicParts.widgetPagesId) {
+          // Already there: no turn (a set swung the panel 2 → 1 → 2, owner's log).
+          if (ref.read(widgetPageProvider) != page) ref.read(widgetPageProvider.notifier).set(page);
+        } else {
+          ref.read(clusterPageRequestProvider.notifier).show(panel.id, page);
+        }
+      }
+    case ShowMe.themeGuide:
+      home();
+      ref.read(themeGuideProvider.notifier).replay();
+    case ShowMe.helper:
+      ref.read(otaScreenOpenProvider.notifier).open(helperFirst: true);
+    case ShowMe.trueRange:
+      ref.read(diagTabProvider.notifier).set(DiagTab.battery);
+      ref.read(diagnosticsOpenProvider.notifier).open();
+    case ShowMe.customRide:
+      settings(SettingsSection.riding);
+    case ShowMe.quickControls:
+      // As a pull from the top: at a stop only (refused above), and the
+      // way back comes once it is closed ([homeCalmProvider]).
+      home();
+      ref.read(controlPanelOpenProvider.notifier).open();
+    case ShowMe.connectivity:
+      settings(SettingsSection.connectivity);
+    case ShowMe.appearance:
+      settings(SettingsSection.display);
+    case ShowMe.memory:
+      ref.read(diagTabProvider.notifier).set(DiagTab.memory);
+      ref.read(diagnosticsOpenProvider.notifier).open();
+    case ShowMe.storage:
+      ref.read(diagTabProvider.notifier).set(DiagTab.storage);
+      ref.read(diagnosticsOpenProvider.notifier).open();
+    case ShowMe.apps:
+      home();
+      ref.read(appLauncherOpenProvider.notifier).open();
+    case null:
+      break;
   }
 }

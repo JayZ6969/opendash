@@ -5,8 +5,11 @@ import '../../../providers/mock_provider.dart';
 import '../../../services/analytics_logger.dart';
 import '../../../services/diagnostics_methods.dart';
 import '../../../state/access_state.dart';
+import '../../../state/active_theme.dart';
 import '../../../state/apps_state.dart';
+import '../../../state/backup_controls.dart';
 import '../../../state/firmware_state.dart';
+import '../../../state/hints.dart';
 import '../../../state/ota_shield_state.dart';
 import '../../../state/ota_state.dart';
 import '../../../state/recovery_panel.dart';
@@ -21,7 +24,8 @@ import '../widgets.dart';
 import 'about_section.dart';
 
 /// What a rider reaches for when something is wrong or new: updates, the
-/// fixes for a stuck screen, a restart, Android's permissions, then About.
+/// fixes for a stuck screen, a restart, the gestures, Android's
+/// permissions, then About.
 class HelpSection extends ConsumerWidget {
   const HelpSection({super.key});
 
@@ -75,6 +79,8 @@ class HelpSection extends ConsumerWidget {
           Text('Parked and unplugged only. Asks for the passcode. Takes about a minute.', style: DashText.caption(20, color: DashColors.ash)),
         ],
         const SettingsDivider(),
+        const _Gestures(),
+        const SettingsDivider(),
         const _Permissions(),
         const SettingsDivider(),
         const AboutSection(),
@@ -122,6 +128,35 @@ class FixScreenPanel extends ConsumerWidget {
           onTap: panel.askRestartStock,
         ),
       ],
+    );
+  }
+}
+
+/// Every swipe, tap and hold on the rider's theme, for a rider who would
+/// rather read than wait for a tip.
+class _Gestures extends ConsumerWidget {
+  const _Gestures();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lines = gesturesFor(
+      ref.watch(activeSkinProvider),
+      beamKey: ref.watch(backupControlsProvider.select((b) => b.contains(BackupControl.highBeam))),
+    );
+    return FoldRow(
+      id: 'gestures',
+      label: 'Gestures & shortcuts',
+      child: Column(
+        key: const ValueKey('help-gestures'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, l) in lines.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(l, key: ValueKey('help-gesture-$i'), style: DashText.caption(20, color: DashColors.bone)),
+            ),
+        ],
+      ),
     );
   }
 }
