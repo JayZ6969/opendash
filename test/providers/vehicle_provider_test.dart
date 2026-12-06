@@ -18,6 +18,7 @@ import 'package:opendash/services/can_session.dart' show canWriteTimeout;
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/alert_state.dart';
+import 'package:opendash/state/backup_controls.dart';
 import 'package:opendash/state/passcode_state.dart';
 import 'package:opendash/state/riding_lockout.dart' show lockHeldProvider;
 import 'package:opendash/state/riding_settings.dart';
@@ -286,9 +287,12 @@ void main() {
     h.dispose();
   });
 
+  void beamBackup(_Harness h, bool on) => h.container.read(backupControlsProvider.notifier).set(BackupControl.highBeam, on);
+
   group('high beam (PARTY_MODE 29/30, never echoed)', () {
     test('a second tap sends Off even though HHMIS never reported the beam on', () async {
       final h = _Harness();
+      beamBackup(h, true);
       h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
       h.notifier.toggleHighBeam();
       expect(h.state.highBeam, isTrue);
@@ -303,6 +307,7 @@ void main() {
 
     test('the handlebar switching the beam off ends an override', () async {
       final h = _Harness();
+      beamBackup(h, true);
       h.notifier.onEvent({'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
       h.notifier.toggleHighBeam();
       h.notifier.onEvent({'BOOL_HIGH_BEAM_STATUS': true});
@@ -316,6 +321,7 @@ void main() {
 
     test('LOCK switches an override off', () async {
       final h = _Harness();
+      beamBackup(h, true);
       h.notifier.onEvent({'INT_VEHICLE_STATE': 4});
       h.notifier.toggleHighBeam();
       h.notifier.onEvent({'INT_VEHICLE_STATE': 3});
@@ -325,6 +331,89 @@ void main() {
       h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
       await Future<void>.delayed(Duration.zero);
       expect(h.calls, ['sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_ON}', 'sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_OFF}'], reason: 'Off goes out once');
+      h.dispose();
+    });
+  });
+
+  group('the high beam is a backup control, off by default', () {
+    setUp(() async {
+      AnalyticsLogger.instance.resetForTest();
+      SharedPreferences.setMockInitialValues({});
+      await PrefsService.init();
+    });
+    tearDown(PrefsService.resetForTest);
+
+    test('with it off a tap sends nothing and the beam is what the scooter says', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
+      h.notifier.toggleHighBeam();
+      expect(h.state.highBeam, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls.where((c) => c.contains('HIGH_BEAM')), isEmpty);
+      h.dispose();
+    });
+
+    test('with it off the send site refuses both beam commands', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      expect(await h.notifier.debugSend('sendVoidCmd', {'cmd': HhmisCmd.highBeamOn}), isFalse);
+      expect(await h.notifier.debugSend('sendVoidCmd', {'cmd': HhmisCmd.highBeamOff}), isFalse);
+      expect(h.calls, isEmpty);
+      expect(AnalyticsLogger.instance.recent('hhmis', 'cmd_refused').map((e) => (e['data']! as Map)['why']), ['backup_off', 'backup_off']);
+      beamBackup(h, true);
+      expect(await h.notifier.debugSend('sendVoidCmd', {'cmd': HhmisCmd.highBeamOn}), isTrue);
+      expect(h.calls, ['sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_ON}']);
+      h.dispose();
+    });
+
+    test('with it off a tap on a beam the smart headlight holds sends nothing either', () async {
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': true});
+      h.notifier.setSmartHeadlightMode(SmartHeadlight.auto);
+      h.calls.clear();
+      h.notifier.toggleHighBeam();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls, isEmpty);
+      expect(h.state.smartHeadlight, SmartHeadlight.auto);
+      h.dispose();
+    });
+
+    test('turned off with our beam lit: Off goes out once, then nothing', () async {
+      final h = _Harness();
+      beamBackup(h, true);
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
+      h.notifier.toggleHighBeam();
+      expect(h.state.highBeam, isTrue);
+      beamBackup(h, false);
+      expect(h.state.highBeam, isFalse);
+      expect(AnalyticsLogger.instance.recent('hhmis', 'high_beam_override').last['data'], {'on': false, 'source': 'backup_off'});
+      h.notifier.toggleHighBeam();
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls.where((c) => c.contains('HIGH_BEAM')), ['sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_ON}', 'sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_OFF}']);
+      h.dispose();
+    });
+
+    test('turned off with no beam of ours lit: nothing is sent', () async {
+      final h = _Harness();
+      beamBackup(h, true);
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4});
+      beamBackup(h, false);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls.where((c) => c.contains('HIGH_BEAM')), isEmpty);
+      h.dispose();
+    });
+
+    test('a beam an older dashboard lit is put out once at the bind, the backup being off', () async {
+      SharedPreferences.setMockInitialValues({PrefsKeys.highBeamOverride: true});
+      await PrefsService.init();
+      final h = _Harness();
+      h.notifier.onEvent({'_connected': true, 'INT_VEHICLE_STATE': 4, 'BOOL_HIGH_BEAM_STATUS': false});
+      expect(h.state.highBeam, isFalse);
+      h.notifier.onEvent({'INT_VEHICLE_STATE': 0});
+      await Future<void>.delayed(Duration.zero);
+      expect(h.calls.where((c) => c.contains('HIGH_BEAM')), ['sendVoidCmd {cmd: PARTY_MODE_HIGH_BEAM_OFF}']);
+      expect(PrefsService.getBool(PrefsKeys.highBeamOverride, true), isFalse);
       h.dispose();
     });
   });

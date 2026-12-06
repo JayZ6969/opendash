@@ -16,6 +16,7 @@ import 'package:opendash/state/sun_times.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/stock.dart';
+import 'package:opendash/state/backup_controls.dart';
 
 class _Harness {
   _Harness() {
@@ -67,6 +68,9 @@ const _trigger = 'sendBoolCmd ${HhmisCmd.triggerSmartLight}';
 const _toggleOn = 'sendIntCmd SMART_HEADLIGHT_TOGGLE=1';
 
 void main() {
+  // These tests are about the beam key, a backup control that is off by default.
+  setUp(() => BackupControls.debugInitial = {BackupControl.highBeam});
+  tearDown(() => BackupControls.debugInitial = null);
   setUp(() {
     AnalyticsLogger.instance.resetForTest();
     AidlVehicleNotifier.clock = () => DateTime(2026, 11, 12, 12);

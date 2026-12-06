@@ -103,6 +103,7 @@ abstract final class RiderPrefs {
     PrefsKeys.customRide,
     PrefsKeys.smartHeadlightPaused,
     PrefsKeys.highBeamOverride,
+    PrefsKeys.backupControls,
     PrefsKeys.smartHeadlightOffIsOurs,
     PrefsKeys.phoneCalls,
     PrefsKeys.btOn,
