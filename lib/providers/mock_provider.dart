@@ -1308,6 +1308,10 @@ class VehicleNotifier extends Notifier<VehicleData> {
   void setMotorVolume(int level) {}
   void setChimeVolume(int level) {}
 
+  /// Sends the stored chime [level] (0-14) again so HHMIS puts the
+  /// notification stream back on it: null when sent, else why not.
+  String? resyncChimeVolume(int level) => 'no_service';
+
   /// The battery-health card is on screen: stock acknowledges HHMIS's saved
   /// cloud popup at that moment (`BatteryInfoManager.onSohPopUp`).
   void acknowledgeHealthPopup() {}

@@ -7,7 +7,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 
-class SoundSection extends ConsumerWidget {
+class SoundSection extends ConsumerStatefulWidget {
   const SoundSection({super.key});
 
   static IconData iconFor(SoundPreset p) => switch (p) {
@@ -17,7 +17,20 @@ class SoundSection extends ConsumerWidget {
       };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SoundSection> createState() => _SoundSectionState();
+}
+
+class _SoundSectionState extends ConsumerState<SoundSection> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(soundSettingsProvider.notifier).readStreams();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(soundSettingsProvider);
     final media = ref.watch(vehicleProvider.select((v) => v.volume));
     final n = ref.read(soundSettingsProvider.notifier);
@@ -55,7 +68,7 @@ class SoundSection extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(iconFor(p), size: 28, color: s.preset == p ? DashColors.bone : DashColors.ash),
+                      Icon(SoundSection.iconFor(p), size: 28, color: s.preset == p ? DashColors.bone : DashColors.ash),
                       const Spacer(),
                       Text(p.label, style: DashText.value(20)),
                       const SizedBox(height: 4),

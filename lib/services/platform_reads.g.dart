@@ -103,6 +103,8 @@ abstract class PlatformReadsApiForNativeInterop {
   Map<String, String> deviceInfo();
 
   Map<String, Object?> updateRecord();
+
+  Map<String, int> soundStreams();
 }
 
 class PlatformReadsApi {
@@ -410,5 +412,29 @@ class PlatformReadsApi {
     )
     ;
     return (pigeonVar_replyValue! as Map<Object?, Object?>).cast<String, Object?>();
+  }
+
+  /// Android's own levels for the streams HHMIS sets: `chime` /
+  /// `chime_max` (notification stream), `motor` / `motor_max` (alarm
+  /// stream). Empty when Android does not answer.
+  Future<Map<String, int>> soundStreams() async {
+    if (_nativeInteropApi != null) {
+      return _nativeInteropApi.soundStreams();
+    }
+    final pigeonVar_channelName = 'dev.flutter.pigeon.opendash.PlatformReadsApi.soundStreams$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as Map<Object?, Object?>).cast<String, int>();
   }
 }

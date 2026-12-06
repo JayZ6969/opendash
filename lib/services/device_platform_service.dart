@@ -387,6 +387,10 @@ class DevicePlatformService implements PlatformService {
       _read('updateRecord', (r) => r.updateRecord(), const {});
 
   @override
+  Map<String, int> soundStreams() =>
+      _read('soundStreams', (r) => r.soundStreams(), const {});
+
+  @override
   Future<void> updateRecordClear({bool resultOnly = false}) =>
       _invoke<bool>('updateRecordClear', resultOnly ? 'result' : 'all');
 

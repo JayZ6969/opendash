@@ -44,4 +44,9 @@ abstract class PlatformReadsApi {
   String? foregroundPackage();
   Map<String, String> deviceInfo();
   Map<String, Object?> updateRecord();
+
+  /// Android's own levels for the streams HHMIS sets: `chime` /
+  /// `chime_max` (notification stream), `motor` / `motor_max` (alarm
+  /// stream). Empty when Android does not answer.
+  Map<String, int> soundStreams();
 }

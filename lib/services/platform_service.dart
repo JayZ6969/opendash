@@ -344,6 +344,11 @@ abstract class PlatformService {
   /// `to`, `starts`, `installed`, and the installer's `status` / `message`
   /// when it has answered. `to` is 0 when nothing is pending.
   Map<String, Object?> updateRecord();
+
+  /// Android's levels for the streams HHMIS sets: `chime` / `chime_max`
+  /// (notification stream), `motor` / `motor_max` (alarm stream). Empty
+  /// when there is no answer.
+  Map<String, int> soundStreams();
   Future<void> updateRecordClear({bool resultOnly = false});
 
   /// The UI answers, with [theme] on screen: sent every second for the

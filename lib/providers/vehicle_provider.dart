@@ -2533,6 +2533,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final connected = delta['_connected'];
     if (connected == true && _connectedAtMicros == null) {
       _connectedAtMicros = now;
+      _chimeResynced = false;
       _batchCounter = 0;
       _resetReattach();
       logEvent('hhmis', 'bind_success', {
@@ -4977,6 +4978,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
+
+  bool _chimeResynced = false;
+
+  /// Once per bind, and only on what any rider command would wait for: the
+  /// volume calls are not numbered, so [_invoke] would not hold this one on
+  /// an unchecked build. No toast: the rider did not ask for it.
+  @override
+  String? resyncChimeVolume(int level) {
+    if (_chimeResynced) return 'done';
+    final v = state;
+    final why = software.value == null
+        ? 'identifying'
+        : _commandsHeld
+        ? 'unchecked'
+        : !v.hhmisConnected
+        ? 'unbound'
+        : v.locked || v.scooterAsleep || v.touchDisabled
+        ? 'locked'
+        : ref.read(lockHeldProvider)
+        ? 'lock_held'
+        : !v.provenStopped
+        ? 'not_stopped'
+        : null;
+    if (why != null) return why;
+    _chimeResynced = true;
+    setChimeVolume(level);
+    return null;
+  }
 
   @override
   void acknowledgeHealthPopup() {

@@ -1100,6 +1100,35 @@ extension PlatformReadsApiRegistrar$$Methods on PlatformReadsApiRegistrar {
       _id_updateRecord.pointer,
     ).object<jni$_.JByteArray?>();
   }
+
+  static final _id_soundStreams = PlatformReadsApiRegistrar._class
+      .instanceMethodId(r'soundStreams', r'()[B');
+
+  static final _soundStreams =
+      jni$_.ProtectedJniExtensions.lookup<
+            jni$_.NativeFunction<
+              jni$_.JniResult Function(
+                jni$_.Pointer<jni$_.Void>,
+                jni$_.JMethodIDPtr,
+              )
+            >
+          >('globalEnv_CallObjectMethod')
+          .asFunction<
+            jni$_.JniResult Function(
+              jni$_.Pointer<jni$_.Void>,
+              jni$_.JMethodIDPtr,
+            )
+          >();
+
+  /// from: `public fun soundStreams(): kotlin.ByteArray?`
+  /// The returned object must be released after use, by calling the [release] method.
+  jni$_.JByteArray? soundStreams() {
+    final _$$selfRef = reference;
+    return _soundStreams(
+      _$$selfRef.nonNullPointer,
+      _id_soundStreams.pointer,
+    ).object<jni$_.JByteArray?>();
+  }
 }
 
 final class $PlatformReadsApiRegistrar$Type$
