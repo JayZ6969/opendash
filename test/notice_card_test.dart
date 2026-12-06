@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/models/catalog_format.dart';
+import 'package:opendash/widgets/overlays/qr_card_dialog.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
@@ -244,6 +246,40 @@ void main() {
     expect(all, isNot(contains('example.org')));
     expect(all, isNot(contains('Help keep')));
     expect(all, isNot(contains('test hardware')));
+  });
+
+  testWidgets('a qr: the code on the card with its caption; a link button to the same address is left off', (tester) async {
+    const url = 'https://example.org/new-board';
+    await start(tester, const [
+      {
+        'id': 'board',
+        'kind': 'info',
+        'title': 'A new hardware project',
+        'body': 'Something to buy.',
+        'action': {'type': 'link', 'label': 'Open', 'url': url},
+        'qr': {'url': url, 'caption': 'Scan to see it'},
+      },
+    ]);
+    expect(card, findsOneWidget);
+    expect(k('notice-qr'), findsOneWidget);
+    expect(find.text('Scan to see it'), findsOneWidget);
+    final painter = (tester.widget<CustomPaint>(find.descendant(of: k('notice-qr'), matching: find.byType(CustomPaint))).painter as QrPainter);
+    expect(painter.data, url);
+    expect(tester.getSize(k('notice-qr')).width, greaterThanOrEqualTo(140));
+    expect(k('notice-action'), findsNothing, reason: 'the code already is the link');
+    expect(k('notice-dismiss'), findsOneWidget);
+    expect(log('shown'), [{'id': 'board', 'qr': true}]);
+    expect(jsonEncode(AnalyticsLogger.instance.recentDump().toList()), isNot(contains('example.org')));
+  });
+
+  testWidgets('a qr beside another action: both', (tester) async {
+    await start(tester, [
+      {...fix, 'qr': {'url': 'https://example.org/changes'}},
+    ]);
+    expect(k('notice-qr'), findsOneWidget);
+    expect(find.text(kNoticeQrCaption), findsOneWidget);
+    expect(k('notice-action'), findsOneWidget);
+    expect(k('notice-dismiss'), findsOneWidget);
   });
 
   testWidgets('dates on a clock that cannot be trusted: not shown', (tester) async {

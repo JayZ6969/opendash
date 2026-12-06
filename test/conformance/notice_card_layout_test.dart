@@ -40,47 +40,64 @@ void main() {
     'repeat': 'untilVersion',
     'fixedIn': '99.0.0',
   };
-  String catalog() {
+  // And with its own code: the longest address, the longest caption.
+  final withQr = {
+    ...longest,
+    'qr': {'url': 'https://example.org/'.padRight(kNoticeUrlMax, 'q'), 'caption': ('Wm ' * 8).trim().padRight(kNoticeLabelMax, 'W')},
+  };
+  String catalog(Map<String, Object?> notice) {
     final doc = jsonDecode(File('test/fixtures/catalog/bundled.json').readAsStringSync()) as Map<String, Object?>;
-    return jsonEncode({...doc, 'notices': [longest]});
+    return jsonEncode({...doc, 'notices': [notice]});
   }
 
   for (final theme in themeRegistry) {
     for (final palette in [theme.defaultNight, theme.defaultDay!]) {
       for (final profile in profiles) {
-        testWidgets('${theme.id}: the longest notice at ${profile.name} on ${palette.id}', (tester) async {
-          final d = await Dash.boot(tester, profile, theme: theme, overrides: [bundledCatalogProvider.overrideWithValue(catalog())]);
-          d.container.read(themeProvider.notifier).setTheme(palette.palette);
-          d.vehicle.setVehicleState(VehicleState.parked);
-          await tester.pump(GreetingNotifier.showFor);
-          await d.settle();
-          expect(tester.takeException(), isNull);
-          for (final id in noticeRegions) {
-            expect(d.rect(id), isNotNull, reason: id);
-          }
-          expect(d.overlaps(noticeRegions), isEmpty);
-          expect(d.offCanvas([...noticeRegions, 'notice-card']), isEmpty);
-          final small = [
-            for (final t in find.descendant(of: find.byKey(const ValueKey('notice-card')), matching: find.byType(RichText)).evaluate())
-              if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.floor) (t.widget as RichText).text.toPlainText(),
-          ];
-          expect(small, isEmpty);
-          for (final MapEntry(key: id, value: (w, h)) in noticeTaps.entries) {
-            final r = d.rect(id)!;
-            expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
-            expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
-            expect(find.byKey(ValueKey(id)).hitTestable(), findsOneWidget, reason: id);
-          }
-          // Nothing cut short: every line of its words is drawn.
-          for (final id in ['notice-title', 'notice-body']) {
-            final p = tester.renderObject<RenderParagraph>(find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(RichText)));
-            expect(p.didExceedMaxLines, isFalse, reason: id);
-          }
-          final card = d.container.read(uiThemeProvider);
-          expect(wcag(card.bone, card.inkLift), greaterThanOrEqualTo(4.5), reason: 'its words on its card');
-          expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the main button');
-          expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the other button');
-        });
+        for (final (name, notice, regions) in [
+          ('the longest notice', longest, noticeRegions),
+          ('the longest notice with a code', withQr, [...noticeRegions, 'notice-qr', 'notice-qr-caption']),
+        ]) {
+          testWidgets('${theme.id}: $name at ${profile.name} on ${palette.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme, overrides: [bundledCatalogProvider.overrideWithValue(catalog(notice))]);
+            d.container.read(themeProvider.notifier).setTheme(palette.palette);
+            d.vehicle.setVehicleState(VehicleState.parked);
+            await tester.pump(GreetingNotifier.showFor);
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            for (final id in regions) {
+              expect(d.rect(id), isNotNull, reason: id);
+            }
+            expect(d.overlaps(regions), isEmpty);
+            expect(d.offCanvas([...regions, 'notice-card']), isEmpty);
+            final small = [
+              for (final t in find.descendant(of: find.byKey(const ValueKey('notice-card')), matching: find.byType(RichText)).evaluate())
+                if (((t.widget as RichText).text.style?.fontSize ?? 0) < DashType.floor) (t.widget as RichText).text.toPlainText(),
+            ];
+            expect(small, isEmpty);
+            for (final MapEntry(key: id, value: (w, h)) in noticeTaps.entries) {
+              final r = d.rect(id)!;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+              expect(find.byKey(ValueKey(id)).hitTestable(), findsOneWidget, reason: id);
+            }
+            if (regions.contains('notice-qr')) {
+              final r = d.rect('notice-qr')!;
+              expect(r.width, greaterThanOrEqualTo(140 - 0.5), reason: 'scans from the glass');
+              expect(r.height, greaterThanOrEqualTo(140 - 0.5));
+              expect(d.rect('notice-qr-caption')!.top, greaterThanOrEqualTo(r.bottom), reason: 'under its code');
+              expect(d.rect('notice-qr')!.left, greaterThan(d.rect('notice-body')!.right), reason: 'beside the text');
+            }
+            // Nothing cut short: every line of its words is drawn.
+            for (final id in [for (final id in ['notice-title', 'notice-body', 'notice-qr-caption']) if (regions.contains(id)) id]) {
+              final p = tester.renderObject<RenderParagraph>(find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(RichText)));
+              expect(p.didExceedMaxLines, isFalse, reason: id);
+            }
+            final card = d.container.read(uiThemeProvider);
+            expect(wcag(card.bone, card.inkLift), greaterThanOrEqualTo(4.5), reason: 'its words on its card');
+            expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the main button');
+            expect(wcag(card.bone, card.slate), greaterThanOrEqualTo(4.5), reason: 'the other button');
+          });
+        }
       }
     }
   }

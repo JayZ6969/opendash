@@ -288,6 +288,18 @@ class NoticeAction {
   final String? url;
 }
 
+/// An https address drawn as a QR code on the notice card itself, with a
+/// short line under it.
+class NoticeQr {
+  const NoticeQr({required this.url, required this.caption});
+
+  final String url;
+  final String caption;
+}
+
+/// What a notice's code says when the file gives no caption.
+const kNoticeQrCaption = 'Scan with your phone';
+
 /// An announcement from the project, as a build checked it ([readNotice]).
 class CatalogNotice {
   const CatalogNotice({
@@ -297,6 +309,7 @@ class CatalogNotice {
     required this.body,
     required this.order,
     this.action,
+    this.qr,
     this.minVersion,
     this.maxVersion,
     this.channels,
@@ -315,6 +328,10 @@ class CatalogNotice {
   /// Its place in the file: a later one is newer.
   final int order;
   final NoticeAction? action;
+  final NoticeQr? qr;
+
+  /// The action button, unless it only opens the address [qr] already shows.
+  NoticeAction? get button => action != null && action!.type == 'link' && action!.url == qr?.url ? null : action;
 
   /// The OpenDash versions it is for, both inclusive; null is any.
   final String? minVersion;
@@ -357,9 +374,10 @@ String cleanNoticeText(String s, {bool lines = false}) {
 }
 
 /// The notice in [e], at [order] in the file, or why it is not one. Every
-/// rule is a drop of this notice alone, never of the file.
-({CatalogNotice? notice, String? reason}) readNotice(Object? e, int order) {
-  ({CatalogNotice? notice, String? reason}) drop(String why) => (notice: null, reason: why);
+/// rule is a drop of this notice alone, never of the file. A `qr` that does
+/// not read is left off a notice that does, named in [ignored].
+({CatalogNotice? notice, String? reason, String? ignored}) readNotice(Object? e, int order) {
+  ({CatalogNotice? notice, String? reason, String? ignored}) drop(String why) => (notice: null, reason: why, ignored: null);
   if (e is! Map) return drop('shape');
   final id = e['id'];
   if (id is! String || !_noticeId.hasMatch(id)) return drop('id');
@@ -393,6 +411,19 @@ String cleanNoticeText(String s, {bool lines = false}) {
         action = NoticeAction(type: 'link', label: label, url: url);
       default:
         return drop('action');
+    }
+  }
+
+  NoticeQr? qr;
+  String? ignored;
+  final q = e['qr'];
+  if (q != null) {
+    final url = q is Map ? q['url'] : null;
+    final caption = q is Map && q['caption'] != null ? text(q['caption'], kNoticeLabelMax) : kNoticeQrCaption;
+    if (url is String && httpsAddress(url) && caption != null && !_markup.hasMatch(caption)) {
+      qr = NoticeQr(url: url, caption: caption);
+    } else {
+      ignored = 'qr';
     }
   }
 
@@ -449,6 +480,7 @@ String cleanNoticeText(String s, {bool lines = false}) {
       body: body,
       order: order,
       action: action,
+      qr: qr,
       minVersion: version('minVersion'),
       maxVersion: version('maxVersion'),
       channels: channels,
@@ -459,15 +491,18 @@ String cleanNoticeText(String s, {bool lines = false}) {
       fixedIn: fixedIn,
     ),
     reason: null,
+    ignored: ignored,
   );
 }
 
 /// Every notice in [raw] that reads, and the rest with why: `(id, reason)`,
 /// the id only when it is one ([readNotice]'s rule), never the text. An id
-/// used again is dropped after its first use.
-({List<CatalogNotice> notices, List<(String?, String)> dropped}) readNotices(List<Object?> raw) {
+/// used again is dropped after its first use. [ignored] is each notice
+/// kept without a part that did not read: `(id, part)`.
+({List<CatalogNotice> notices, List<(String?, String)> dropped, List<(String, String)> ignored}) readNotices(List<Object?> raw) {
   final notices = <CatalogNotice>[];
   final dropped = <(String?, String)>[];
+  final ignored = <(String, String)>[];
   final ids = <String>{};
   for (final (i, e) in raw.indexed) {
     final r = readNotice(e, i);
@@ -479,7 +514,8 @@ String cleanNoticeText(String s, {bool lines = false}) {
       dropped.add((id, 'duplicate'));
     } else {
       notices.add(n);
+      if (r.ignored case final part?) ignored.add((n.id, part));
     }
   }
-  return (notices: notices, dropped: dropped);
+  return (notices: notices, dropped: dropped, ignored: ignored);
 }

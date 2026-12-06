@@ -173,6 +173,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
       for (final (id, reason) in read.dropped) {
         logEvent('notices', 'dropped', {'id': id, 'reason': reason});
       }
+      for (final (id, part) in read.ignored) {
+        logEvent('notices', 'dropped', {'id': id, 'reason': part, 'kept': true});
+      }
       _notices = read.notices;
     }
     return _notices;

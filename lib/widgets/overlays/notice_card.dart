@@ -8,7 +8,9 @@ import '../../state/theme_state.dart';
 import '../../theme/dash_theme.dart';
 import '../../theme/modal.dart';
 import '../../theme/typography.dart';
+import '../../theme/tokens.dart';
 import 'card_actions.dart';
+import 'qr_card_dialog.dart' show QrPainter;
 
 /// A notice from the project (`noticeShownProvider`), on its turn: who it
 /// is from and how much it matters, its title and text as plain text, and
@@ -33,6 +35,15 @@ class NoticeCard extends ConsumerStatefulWidget {
         _ => p.ash,
       };
 
+  /// The side of the notice's own code, its white margin included, in
+  /// design pixels: a 300-character address still scans from the glass of
+  /// either panel.
+  static const qrSize = 180.0;
+
+  /// Built once per address: the code does not change while it is shown.
+  static final _painters = <String, QrPainter>{};
+  static QrPainter painter(String url) => _painters[url] ??= QrPainter(url);
+
   @override
   ConsumerState<NoticeCard> createState() => _NoticeCardState();
 }
@@ -43,7 +54,7 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     super.initState();
     // Once each time a notice comes up, never per frame.
     ref.listenManual<CatalogNotice?>(noticeShownProvider, (was, now) {
-      if (now != null && now.id != was?.id) logEvent('notices', 'shown', {'id': now.id});
+      if (now != null && now.id != was?.id) logEvent('notices', 'shown', {'id': now.id, if (now.qr != null) 'qr': true});
     }, fireImmediately: true);
   }
 
@@ -53,7 +64,13 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     if (n == null) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     final notices = ref.read(noticesProvider.notifier);
-    final action = n.action;
+    final action = n.button;
+    final qr = n.qr;
+    final words = [
+      Text(n.title, key: const ValueKey('notice-title'), style: DashText.value(30, color: p.bone)),
+      const SizedBox(height: 10),
+      Text(n.body, key: const ValueKey('notice-body'), style: DashText.caption(22, color: p.bone)),
+    ];
 
     return Positioned(
       left: 180,
@@ -79,9 +96,31 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
               ),
             ]),
             const SizedBox(height: 12),
-            Text(n.title, key: const ValueKey('notice-title'), style: DashText.value(30, color: p.bone)),
-            const SizedBox(height: 10),
-            Text(n.body, key: const ValueKey('notice-body'), style: DashText.caption(22, color: p.bone)),
+            if (qr == null)
+              ...words
+            else
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: words)),
+                const SizedBox(width: 24),
+                SizedBox(
+                  width: NoticeCard.qrSize,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    // Dark on white in both styles: phone scanners read that best.
+                    RepaintBoundary(
+                      child: Container(
+                        key: const ValueKey('notice-qr'),
+                        width: NoticeCard.qrSize,
+                        height: NoticeCard.qrSize,
+                        padding: const EdgeInsets.all(NoticeCard.qrSize * 0.08),
+                        decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(DashRadius.card)),
+                        child: CustomPaint(painter: NoticeCard.painter(qr.url)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(qr.caption, key: const ValueKey('notice-qr-caption'), textAlign: TextAlign.center, style: DashText.caption(DashType.floor, color: p.bone)),
+                  ]),
+                ),
+              ]),
             const SizedBox(height: 20),
             CardActions(
               log: {'id': n.id},
