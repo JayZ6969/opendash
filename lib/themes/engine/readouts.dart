@@ -91,7 +91,7 @@ class ModeView {
   /// accent green, and NORMAL lit green would read as ECO.
   Color colorIn(DashPalette p) => switch (kind) {
         ModeKind.drive => p.accentFor(mode!),
-        ModeKind.custom => p.custom,
+        ModeKind.custom => p.diy,
         ModeKind.reverse => p.warning,
         ModeKind.parked => p.parked,
         ModeKind.charging => p.charging,
@@ -418,7 +418,7 @@ class ModeShare {
   /// The longest = 1.
   final double fraction;
 
-  Color colorIn(DashPalette p) => mode == null ? p.custom : p.accentFor(mode!);
+  Color colorIn(DashPalette p) => mode == null ? p.diy : p.accentFor(mode!);
 
   @override
   bool operator ==(Object other) =>
@@ -498,7 +498,7 @@ class ModeRange {
   /// [RangeView.approx].
   final bool approx;
 
-  Color colorIn(DashPalette p) => mode == null ? p.custom : p.accentFor(mode!);
+  Color colorIn(DashPalette p) => mode == null ? p.diy : p.accentFor(mode!);
 
   @override
   bool operator ==(Object other) =>

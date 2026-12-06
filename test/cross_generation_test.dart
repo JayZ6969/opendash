@@ -13,6 +13,7 @@ import 'package:opendash/providers/vehicle_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/scooter_capabilities.dart';
+import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/dash_theme.dart';
@@ -468,7 +469,7 @@ void main() {
         b.events.add({'INT_VEHICLE_STATE': 4, 'STR_VEHICLE_DRIVE_MODE': 'Ravi12'});
         async.flushMicrotasks();
         expect(b.c.read(vehicleProvider).customRideActive, isTrue);
-        expect(b.c.read(accentProvider), DashTheme.dark.custom);
+        expect(b.c.read(accentProvider), b.c.read(uiThemeProvider).diy);
 
         b.events.add({'STR_VEHICLE_DRIVE_MODE': 'NORMAL'});
         async.flushMicrotasks();

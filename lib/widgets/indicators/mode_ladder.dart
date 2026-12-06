@@ -87,7 +87,7 @@ class ModeLadder extends ConsumerWidget {
             active: customActive,
             riding: riding,
             available: true,
-            accent: theme.custom,
+            accent: theme.diy,
             idle: idle,
             height: height,
             // Like the stock modes on the scooter, it is chosen on the

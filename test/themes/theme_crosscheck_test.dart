@@ -354,7 +354,7 @@ void navAndMyModeTests() {
   test("Classic's by-mode bars draw My Mode in its own colour", () {
     final v = const VehicleData().copyWith(customRide: const CustomRideMode(name: 'MyRide', enabled: true, todayKm: 3));
     final custom = modeBars(v).singleWhere((b) => b.key == 'custom');
-    expect(custom.color, DashColors.current.custom);
+    expect(custom.color, DashColors.current.diy);
   });
 }
 

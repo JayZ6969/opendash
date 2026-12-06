@@ -48,6 +48,7 @@ class ApexTheme extends DashSkin {
     critical: Color(0xFFFF3B30),
     warning: Color(0xFFFFC53D),
     brand: brand,
+    diyColor: DashTheme.diyNight,
   );
 
   /// The same face by day: ink on light grey with white cells, each role
@@ -73,6 +74,7 @@ class ApexTheme extends DashSkin {
     critical: Color(0xFFA80C24),
     warning: Color(0xFF7A5C00),
     brand: brandDay,
+    diyColor: DashTheme.diyDay,
   );
 
   /// Apex's own orange: the slash, the P, the band's upper segments. Its own

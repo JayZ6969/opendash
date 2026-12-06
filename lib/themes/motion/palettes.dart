@@ -23,6 +23,7 @@ DashTheme motionNight(String name, {required Color ink, required Color inkLift, 
   critical: const Color(0xFFFF3B30),
   warning: const Color(0xFFFFC53D),
   brand: brand,
+  diyColor: DashTheme.diyNight,
 );
 
 DashTheme motionDay(String name, {required Color ink, required Color slate, required Color brand}) => DashTheme(
@@ -41,6 +42,7 @@ DashTheme motionDay(String name, {required Color ink, required Color slate, requ
   critical: const Color(0xFFA80C24),
   warning: const Color(0xFF7A5C00),
   brand: brand,
+  diyColor: DashTheme.diyDay,
 );
 
 /// A ground that warms toward the theme's colour at [toward], kept faint so

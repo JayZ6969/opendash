@@ -63,7 +63,7 @@ abstract final class DashColors {
     if (reverse) return theme.warning;
     if (vehicleState == VehicleState.parked) return theme.parked;
     if (cruise) return theme.eco;
-    if (customRide) return theme.custom;
+    if (customRide) return theme.diy;
     return theme.accentFor(driveMode);
   }
 
@@ -80,7 +80,7 @@ abstract final class DashColors {
 final modeAccentProvider = Provider<Color>((ref) {
   final (mode, custom) = ref.watch(vehicleProvider.select((v) => (v.driveMode, v.customRideActive)));
   final p = ref.watch(uiThemeProvider);
-  return custom ? p.custom : p.accentFor(mode);
+  return custom ? p.diy : p.accentFor(mode);
 });
 
 /// The live mode accent, from the eased theme so theme switches blend.

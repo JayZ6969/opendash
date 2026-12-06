@@ -42,6 +42,7 @@ class CockpitTheme extends DashSkin {
     critical: Color(0xFFFF3B30),
     warning: Color(0xFFFFC53D),
     brand: Color(0xFF4CB4FF),
+    diyColor: DashTheme.diyNight,
   );
 
   static const day = DashTheme(
@@ -60,6 +61,9 @@ class CockpitTheme extends DashSkin {
     critical: Color(0xFFA80C24),
     warning: Color(0xFF7A5C00),
     brand: Color(0xFF1858BD),
+    // Deeper than the day rose, which is near this slate parked grey to
+    // protanopia.
+    diyColor: Color(0xFF9E1F55),
   );
 
   @override
