@@ -90,7 +90,7 @@ const releaseNotes = <String, ReleaseNotes>{
   '0.6.0-beta.5': ReleaseNotes('0.6.0-beta.5', [
     ReleaseNote('island-pulls', 'Pull the island down for controls and apps, up to tuck it away. Hold it to move it.',
         kind: NoteKind.added),
-    ReleaseNote('apps-sheet', 'Apps opens over any app without pausing it: search, groups and Recent with Close.',
+    ReleaseNote('apps-sheet', 'Apps opens over any app without pausing it, from the island or the Apps key below it.',
         kind: NoteKind.added, showMe: ShowMe.apps),
     ReleaseNote('remove-apps', 'In Apps, Review and remove clears out apps OpenDash has not checked.',
         kind: NoteKind.added),
