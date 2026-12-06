@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics_logger.dart';
 import 'rider_prefs.dart';
 
 /// Every persisted key in one place.
@@ -10,10 +11,13 @@ abstract final class PrefsKeys {
 
   /// Per-rider settings (`RiderPrefs`): the namespace in use, so a start
   /// shows the last rider's; the owner's rider key; the namespaces whose
-  /// first copy of the owner's settings has been made, comma separated.
+  /// first copy of the owner's settings has been made, comma separated;
+  /// the namespace plain settings from before were copied into, set only
+  /// between that copy and the plain copies' removal.
   static const riderLast = 'rider.last';
   static const riderOwner = 'rider.owner';
   static const ridersKnown = 'rider.known';
+  static const riderMigrating = 'rider.migrating';
 
   /// The access prompt was shown once after this install; and, per access,
   /// `accessDeclined.<name>`: an optional one the rider left off.
@@ -314,52 +318,151 @@ abstract final class PrefsKeys {
 /// of the rider in use ([rider], [useRider]); callers never see it.
 class PrefsService {
   static SharedPreferences? _prefs;
-  static String _rider = RiderPrefs.owner;
+  static String _rider = RiderPrefs.pending;
 
   static bool get ready => _prefs != null;
 
   static Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
-    final last = _prefs!.getString(PrefsKeys.riderLast) ?? RiderPrefs.owner;
-    _rider = last == RiderPrefs.owner || _known.contains(last) ? last : RiderPrefs.owner;
+    final prefs = _prefs = await SharedPreferences.getInstance();
+    await _migrate(prefs);
+    _rider = _startingRider(prefs);
+    await _finishAdoption(prefs);
   }
 
   static void resetForTest() {
     _prefs = null;
-    _rider = RiderPrefs.owner;
+    _rider = RiderPrefs.pending;
   }
 
-  /// The rider whose settings are read and written: [RiderPrefs.owner] or
-  /// a rider key.
+  /// The rider whose settings are read and written: a rider key, or
+  /// [RiderPrefs.pending] until the owner is known.
   static String get rider => _rider;
 
   static Set<String> get _known =>
       (_prefs?.getString(PrefsKeys.ridersKnown) ?? '').split(',').where((s) => s.isNotEmpty).toSet();
 
+  static String? _owner(SharedPreferences prefs) {
+    final o = prefs.getString(PrefsKeys.riderOwner) ?? '';
+    return o.isEmpty ? null : o;
+  }
+
+  static String? _knownOwner(SharedPreferences prefs) {
+    final o = _owner(prefs);
+    return o != null && _known.contains(o) ? o : null;
+  }
+
+  static bool _valid(SharedPreferences prefs, String? ns) =>
+      ns != null && (ns == RiderPrefs.pending ? _knownOwner(prefs) == null : _known.contains(ns));
+
+  static String _startingRider(SharedPreferences prefs) {
+    final last = prefs.getString(PrefsKeys.riderLast);
+    if (_valid(prefs, last)) return last!;
+    return _knownOwner(prefs) ?? RiderPrefs.pending;
+  }
+
+  /// Per-rider values stored plain, by a build from before every rider had
+  /// a namespace: moved into the owner's, or held for the owner when none
+  /// is known yet. Copied first, then marked, then removed, so a start cut
+  /// short anywhere finishes at the next.
+  static Future<void> _migrate(SharedPreferences prefs) async {
+    final plain = prefs.getKeys().where((k) => !k.startsWith('rider.') && RiderPrefs.isPerRider(k)).toList();
+    final resumed = prefs.getString(PrefsKeys.riderMigrating);
+    if (plain.isEmpty && resumed == null) return;
+    if (resumed == null) {
+      final owner = _owner(prefs);
+      final to = owner ?? RiderPrefs.pending;
+      await _copy(prefs, plain.map((k) => (k, RiderPrefs.storedAs(to, k))));
+      if (owner != null) await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
+      if (!_valid(prefs, prefs.getString(PrefsKeys.riderLast))) await prefs.setString(PrefsKeys.riderLast, to);
+      await prefs.setString(PrefsKeys.riderMigrating, to);
+      logEvent('rider', 'migrate', {'moved': plain.length, 'to': owner == null ? 'pending' : 'owner'});
+    }
+    for (final k in plain) {
+      await prefs.remove(k);
+    }
+    await prefs.remove(PrefsKeys.riderMigrating);
+  }
+
+  /// The owner recorded but their taking of the held settings cut short;
+  /// or done, with held copies left behind.
+  static Future<void> _finishAdoption(SharedPreferences prefs) async {
+    final owner = _owner(prefs);
+    if (owner == null) return;
+    if (!_known.contains(owner)) {
+      await _adopt(prefs, owner);
+    } else {
+      await _dropHeld(prefs);
+    }
+  }
+
+  static Iterable<String> _keysOf(SharedPreferences prefs, String namespace) {
+    final p = RiderPrefs.prefix(namespace);
+    return prefs.getKeys().where((k) => k.startsWith(p)).map((k) => k.substring(p.length));
+  }
+
+  /// Copies each value; one already at its destination is newer and kept.
+  static Future<void> _copy(SharedPreferences prefs, Iterable<(String, String)> moves) async {
+    for (final (from, to) in moves.toList()) {
+      if (prefs.containsKey(to)) continue;
+      switch (prefs.get(from)) {
+        case bool b:
+          await prefs.setBool(to, b);
+        case int i:
+          await prefs.setInt(to, i);
+        case double d:
+          await prefs.setDouble(to, d);
+        case String s:
+          await prefs.setString(to, s);
+        case List<String> l:
+          await prefs.setStringList(to, l);
+      }
+    }
+  }
+
+  static Future<void> _copyRider(SharedPreferences prefs, String from, String to) =>
+      _copy(prefs, _keysOf(prefs, from).map((k) => ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(to)}$k')));
+
+  static Future<void> _dropHeld(SharedPreferences prefs) async {
+    final p = RiderPrefs.prefix(RiderPrefs.pending);
+    for (final k in _keysOf(prefs, RiderPrefs.pending).toList()) {
+      await prefs.remove('$p$k');
+    }
+  }
+
+  static Future<void> _adopt(SharedPreferences prefs, String owner) async {
+    await _copyRider(prefs, RiderPrefs.pending, owner);
+    await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
+    final last = prefs.getString(PrefsKeys.riderLast);
+    if (_rider == RiderPrefs.pending || last == RiderPrefs.pending) {
+      _rider = owner;
+      await prefs.setString(PrefsKeys.riderLast, owner);
+    }
+    await _dropHeld(prefs);
+  }
+
+  /// [key] is the owner. The first owner seen takes the settings held
+  /// for them: those from before any rider was known.
+  static Future<void> recordOwner(String key) async {
+    final prefs = _prefs;
+    if (prefs == null) {
+      if (_rider == RiderPrefs.pending) _rider = key;
+      return;
+    }
+    if (_owner(prefs) == key) return;
+    await prefs.setString(PrefsKeys.riderOwner, key);
+    if (!_known.contains(key)) await _adopt(prefs, key);
+  }
+
   /// Reads and writes [namespace]'s settings from now on. A rider never
-  /// seen before starts with a copy of the owner's.
+  /// seen before starts with a copy of the owner's, or of those held for
+  /// the owner while none is known.
   static Future<void> useRider(String namespace) async {
     final prefs = _prefs;
     _rider = namespace;
     if (prefs == null) return;
-    if (namespace != RiderPrefs.owner && !_known.contains(namespace)) {
-      for (final key in prefs.getKeys().toList()) {
-        if (key.startsWith('rider.') || !RiderPrefs.isPerRider(key)) continue;
-        final v = prefs.get(key);
-        final to = RiderPrefs.storedAs(namespace, key);
-        switch (v) {
-          case bool b:
-            await prefs.setBool(to, b);
-          case int i:
-            await prefs.setInt(to, i);
-          case double d:
-            await prefs.setDouble(to, d);
-          case String s:
-            await prefs.setString(to, s);
-          case List<String> l:
-            await prefs.setStringList(to, l);
-        }
-      }
+    if (namespace != RiderPrefs.pending && !_known.contains(namespace)) {
+      final from = _knownOwner(prefs) ?? RiderPrefs.pending;
+      if (from != namespace) await _copyRider(prefs, from, namespace);
       await prefs.setString(PrefsKeys.ridersKnown, {..._known, namespace}.join(','));
     }
     await prefs.setString(PrefsKeys.riderLast, namespace);

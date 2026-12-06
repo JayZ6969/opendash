@@ -182,7 +182,7 @@ class BluetoothBridge(private val context: Context, messenger: BinaryMessenger, 
                 if (error == null) result.success(type) else result.error("hpms_error", error, null)
             }
             "riderIdentity" -> profile.rider { rider, error ->
-                if (error == null) result.success(rider?.let { mapOf("key" to it.key, "type" to it.type) }) else result.error("hpms_error", error, null)
+                if (error == null) result.success(rider?.let { mapOf("key" to it.key, "type" to it.type, "name" to it.name) }) else result.error("hpms_error", error, null)
             }
             "removeBond" -> result.success(removeBond(call.arguments as String))
             "refresh" -> {
