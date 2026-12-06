@@ -6,7 +6,6 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/active_theme.dart';
-import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/toast_state.dart';
@@ -40,10 +39,10 @@ Future<void> settle(WidgetTester tester) async {
 Finder k(String key) => find.byKey(ValueKey(key));
 
 /// Every way into Settings a theme's dashboard has: the status strip's gear,
-/// the cluster's SETTINGS key, the quick controls' key and the shade's card,
+/// the cluster's SETTINGS key, the quick controls' key,
 /// a long press on brightness (Settings → Display) and on Wi-Fi
 /// (Settings → Connectivity).
-const taps = ['status-settings', 'settings-key', 'ctl-settings', 'shade-settings'];
+const taps = ['status-settings', 'settings-key', 'ctl-settings'];
 const longPresses = ['ctl-brightness', 'status-wifi'];
 
 void main() {
@@ -78,41 +77,40 @@ void main() {
     });
   }
 
-  group("the kit's keys that wait for a stop look it on the move and say why", () {
-    final apex = themeById('apex');
+  // 2026-12-06 audit R6: one rule on every theme. Apps, Settings and the
+  // trunk are not there on the move (Classic's strip never showed them);
+  // the way back to an app for the ride is.
+  group("the kit's keys that wait for a stop are not there on the move", () {
+    for (final theme in themeRegistry) {
+      testWidgets('${theme.id}: no Apps, Settings or trunk key riding, all back at a stop', (tester) async {
+        final c = await boot(tester, theme);
+        for (final key in ['apps-key', 'settings-key', 'dash-trunk', 'status-apps', 'status-settings']) {
+          expect(k(key), findsNothing, reason: key);
+        }
+        c.read(vehicleProvider.notifier).setSpeed(0);
+        await tester.pump(const Duration(seconds: 3));
+        await settle(tester);
+        final shown = [for (final key in ['apps-key', 'settings-key', 'dash-trunk', 'status-apps', 'status-settings']) if (k(key).hitTestable().evaluate().isNotEmpty) key];
+        expect(shown.where((s) => s.contains('apps')), isNotEmpty, reason: '$shown');
+        expect(shown.where((s) => s.contains('settings')), isNotEmpty, reason: '$shown');
+      });
+    }
 
-    double opacity(WidgetTester tester, String key) => keyStrength(tester, k(key));
-
-    testWidgets('SETTINGS dims and does nothing on the move: no toast to read', (tester) async {
-      final c = await boot(tester, apex);
-      expect(opacity(tester, 'settings-key'), lessThan(1));
-      expect(opacity(tester, 'dash-trunk'), lessThan(1));
-      await tester.tap(k('settings-key'));
-      await settle(tester);
-      expect(c.read(settingsScreenOpenProvider), isFalse);
-      expect(c.read(toastProvider), isNull);
-      expect(AnalyticsLogger.instance.recent('ui', 'tap').last['data'], containsPair('allowed', false));
+    testWidgets('Apex: SETTINGS opens at a stop', (tester) async {
+      final c = await boot(tester, themeById('apex'));
       c.read(vehicleProvider.notifier).setSpeed(0);
       await tester.pump(const Duration(seconds: 3));
       await settle(tester);
-      expect(opacity(tester, 'settings-key'), 1);
+      expect(keyStrength(tester, k('settings-key')), 1);
       await tester.tap(k('settings-key'));
       await settle(tester);
       expect(c.read(settingsScreenOpenProvider), isTrue);
+      expect(c.read(toastProvider), isNull);
     });
 
-    testWidgets('APPS, unless it is the way back to an app for the ride', (tester) async {
-      final c = await boot(tester, apex);
-      expect(opacity(tester, 'apps-key'), lessThan(1));
-      await tester.tap(k('apps-key'));
-      await settle(tester);
-      expect(c.read(appLauncherOpenProvider), isFalse);
-      expect(c.read(toastProvider)?.message, 'Apps open when the scooter is stopped');
-    });
-
-    testWidgets('the shortcut, GET MAPS', (tester) async {
-      await boot(tester, apex);
-      expect(opacity(tester, 'shortcut-key'), lessThan(1));
+    testWidgets('the shortcut, GET MAPS, still stands back on the move', (tester) async {
+      await boot(tester, themeById('apex'));
+      expect(keyStrength(tester, k('shortcut-key')), lessThan(1));
     });
   });
 }

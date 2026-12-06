@@ -409,7 +409,7 @@ void main() {
       expect(all.firstWhere((t) => t.id == 'cruise').description, 'Cruise control — active at 42 km/h', reason: 'the set speed, as the state word');
       expect(all.firstWhere((t) => t.id == 'regen').description, 'Regenerative braking — City (strong)');
       expect(all.firstWhere((t) => t.id == 'takeMeHome').description, 'Take-me-home lights — 30s');
-      expect(speedLimitTelltale(const VehicleData(speed: 10), RidingSettings(speedLimitEnabled: true, speedLimit: 60))!.description,
+      expect(speedLimitTelltale(const VehicleData(speed: 55), RidingSettings(speedLimitEnabled: true, speedLimit: 60))!.description,
           'Speed limit warning — 60 km/h');
       expect(standBypassTelltale(RidingSettings()), isNull);
       expect(standBypassTelltale(RidingSettings(features: {RidingFeature.sideStandCutOff: false}))!.description,

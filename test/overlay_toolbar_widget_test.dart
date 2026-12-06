@@ -396,8 +396,9 @@ void main() {
       await tester.tap(k('ctl-handle'));
       await settle(tester);
       expect(tester.widget<ControlButton>(k('ctl-beam')).enabled, isFalse, reason: 'the DRL switch never moved the lamp');
-      expect(k('status-position-light'), findsOneWidget, reason: 'status bar shows the halo');
-      expect(k('tt-positionLight'), findsNothing, reason: 'the status bar carries it, not the strip');
+      // Lit whenever the scooter is on: its glyph told nothing (2026-12-06).
+      expect(k('status-position-light'), findsNothing);
+      expect(k('tt-positionLight'), findsNothing);
       v().setLowBeam(true);
       await settle(tester);
       expect(find.descendant(of: k('ctl-beam'), matching: find.text('LOW')), findsOneWidget);
@@ -410,38 +411,36 @@ void main() {
       await tester.tap(k('ctl-handle'));
       await settle(tester);
       expect(find.descendant(of: k('ctl-beam'), matching: find.text('LOW')), findsOneWidget);
-      expect(k('status-position-light'), findsOneWidget, reason: 'the DRL stays on with a beam');
-      BeamIcon bar(bool high) => tester.widget<BeamIcon>(
-          find.descendant(of: find.byType(StatusBar), matching: find.byWidgetPredicate((w) => w is BeamIcon && w.high == high)));
-      expect(bar(false).on, isTrue);
-      expect(bar(true).on, isFalse);
+      // Only the high beam is drawn, and only while lit.
+      Finder bar(bool high) => find.descendant(of: find.byType(StatusBar), matching: find.byWidgetPredicate((w) => w is BeamIcon && w.high == high));
+      expect(bar(false), findsNothing);
+      expect(bar(true), findsNothing);
       await tester.tap(k('ctl-beam'));
       await settle(tester);
       expect(container.read(vehicleProvider).highBeam, isTrue);
       expect(find.descendant(of: k('ctl-beam'), matching: find.text('HIGH')), findsOneWidget);
-      expect(bar(true).on, isTrue);
-      expect(bar(false).on, isFalse);
+      expect(tester.widget<BeamIcon>(bar(true)).on, isTrue);
+      expect(bar(false), findsNothing);
       await tester.tap(k('ctl-beam'));
       await settle(tester);
       expect(container.read(vehicleProvider).lowBeam, isTrue);
       expect(find.descendant(of: k('ctl-beam'), matching: find.text('LOW')), findsOneWidget);
     });
 
-    testWidgets('position light indicator stays with a lit beam, and goes only with the DRL', (tester) async {
+    testWidgets('no DRL or low-beam glyph, lit or not: only the high beam while lit', (tester) async {
       await pumpApp(tester);
       v().setVehicleState(VehicleState.ready);
-      await settle(tester);
-      expect(k('status-position-light'), findsOneWidget);
-      v().setHighBeam(true);
-      await settle(tester);
-      expect(k('status-position-light'), findsOneWidget);
-      v().setHighBeam(false);
+      v().setPositionLight(true);
       v().setLowBeam(true);
       await settle(tester);
-      expect(k('status-position-light'), findsOneWidget);
-      v().setPositionLight(false);
-      await settle(tester);
       expect(k('status-position-light'), findsNothing);
+      expect(find.descendant(of: find.byType(StatusBar), matching: find.byType(BeamIcon)), findsNothing);
+      v().setHighBeam(true);
+      await settle(tester);
+      expect(find.descendant(of: find.byType(StatusBar), matching: find.byType(BeamIcon)), findsOneWidget);
+      v().setHighBeam(false);
+      await settle(tester);
+      expect(find.descendant(of: find.byType(StatusBar), matching: find.byType(BeamIcon)), findsNothing);
     });
   });
 }

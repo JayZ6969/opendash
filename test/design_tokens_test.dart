@@ -209,6 +209,21 @@ void main() {
       expect(toast2.bottom, lessThanOrEqualTo(navBar.top + 0.5));
     });
 
+    // 2026-12-06 audit C8: "Appearance: Dark" covered the theme grid it
+    // talked about. In Settings and the other menus a toast sits right
+    // under the toolbar.
+    testWidgets('in Settings the toast sits under the toolbar', (tester) async {
+      await pumpApp(tester);
+      container.read(settingsScreenOpenProvider.notifier).open();
+      await settle(tester);
+      container.read(toastProvider.notifier).show('Appearance: Dark');
+      await settle(tester);
+      final toolbar = tester.getRect(k('overlay-toolbar'));
+      final toast = tester.getRect(find.byType(ToastPill));
+      expect(toast.top, greaterThanOrEqualTo(toolbar.bottom));
+      expect(toast.top - toolbar.bottom, lessThan(24 * toolbar.height / 56));
+    });
+
     testWidgets('wrong PIN shows a hint with the remaining attempts', (tester) async {
       await pumpApp(tester);
       v().setLocked(true);

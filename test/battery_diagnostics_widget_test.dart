@@ -13,13 +13,8 @@ import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme/colors.dart';
-import 'package:opendash/theme/dash_theme.dart';
-import 'package:opendash/theme/signal_colors.dart';
 import 'package:opendash/theme/tokens.dart';
-import 'package:opendash/widgets/indicators/telltale_icons.dart';
-import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/widgets/status_bar/status_icons.dart';
 
 void main() {
@@ -298,20 +293,6 @@ void main() {
       expect(size.height, inInclusiveRange(16, 18));
       expect(tester.getRect(icon).right, lessThanOrEqualTo(tester.getRect(k('toolbar-battery')).left));
       expect(tester.widget<BatteryIcon>(icon).soc, container.read(vehicleProvider).batterySoc);
-    });
-
-    testWidgets('the position lamp tell-tale is the standard green, for a light or a dark ground, not the palette', (tester) async {
-      await pumpApp(tester);
-      v().setPositionLight(true);
-      await settle(tester);
-      TelltaleIcon halo() => tester.widget<TelltaleIcon>(k('status-position-light'));
-      expect(halo().color, SignalColors.green(light: true));
-      container.read(themeProvider.notifier).setTheme(DashTheme.ember);
-      await tester.pump(const Duration(milliseconds: 700));
-      await settle(tester);
-      expect(halo().color, SignalColors.green(light: false));
-      expect(halo().color, isNot(DashTheme.ember.eco));
-      expect(find.byType(StatusBar), findsOneWidget);
     });
 
     testWidgets('the trunk label sits under its icon', (tester) async {

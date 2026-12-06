@@ -132,9 +132,9 @@ void main() {
   group('units', () {
     test('the speed limit and cruise tell-tales follow the miles setting', () {
       final r = RidingSettings(speedLimitEnabled: true, speedLimit: 80);
-      final km = speedLimitTelltale(const VehicleData(speed: 10), r)!;
+      final km = speedLimitTelltale(const VehicleData(speed: 75), r)!;
       expect((km.label, km.description), ('80', 'Speed limit warning — 80 km/h'));
-      final mi = speedLimitTelltale(const VehicleData(speed: 10), r, DashTheme.dark, true)!;
+      final mi = speedLimitTelltale(const VehicleData(speed: 75), r, DashTheme.dark, true)!;
       expect((mi.label, mi.description), ('50', 'Speed limit warning — 50 mph'));
       final cruise = telltalesFor(const VehicleData(cruiseMode: CruiseMode.active, speed: 70, cruiseSetSpeed: 64), DashTheme.dark, true).single;
       expect(cruise.description, 'Cruise control — active at 40 mph');

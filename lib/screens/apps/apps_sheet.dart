@@ -302,7 +302,8 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
         child: DecoratedBox(
           key: const ValueKey('apps-sheet'),
           decoration: BoxDecoration(
-            color: Color.lerp(theme.ink, theme.inkLift, 0.4)!.withValues(alpha: _overApp ? 0.97 : 0.9),
+            // Opaque: the cluster through it was busy and cost contrast.
+            color: Color.lerp(theme.ink, theme.inkLift, 0.4)!,
             borderRadius: BorderRadius.circular(32),
             border: Border.all(color: theme.slate, width: 1.5),
           ),

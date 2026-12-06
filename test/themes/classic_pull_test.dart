@@ -75,7 +75,7 @@ void expectTelltalesClear(WidgetTester tester, List<String> lit, List<String> sh
   }
 }
 
-const fullShade = ['shade-clock', 'shade-date', 'shade-battery', 'ctl-hazard', 'ctl-beam', 'ctl-restart', 'shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings', 'shade-brightness'];
+const fullShade = ['shade-clock', 'shade-date', 'shade-battery', 'ctl-hazard', 'ctl-beam', 'ctl-restart', 'shade-wifi', 'shade-hotspot', 'shade-bt', 'shade-appearance', 'shade-updates', 'shade-brightness'];
 const strip = ['ctl-hazard', 'ctl-beam', 'ctl-brightness'];
 
 void main() {
@@ -101,7 +101,7 @@ void main() {
     expect(c.read(controlPanelOpenProvider), isTrue);
     expect(AnalyticsLogger.instance.recent('ui', 'swipe').last['data'], containsPair('from', 'top'));
     expect(k('quick-shade'), findsOneWidget);
-    for (final key in ['ctl-hazard', 'ctl-beam', 'ctl-restart', 'shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings', 'shade-brightness-slider', 'shade-auto']) {
+    for (final key in ['ctl-hazard', 'ctl-beam', 'ctl-restart', 'shade-wifi', 'shade-hotspot', 'shade-bt', 'shade-appearance', 'shade-updates', 'shade-brightness-slider', 'shade-auto']) {
       expect(k(key).hitTestable(), findsOneWidget, reason: key);
     }
     expect(tester.getRect(k('quick-shade')).top, greaterThanOrEqualTo(StatusBar.height));

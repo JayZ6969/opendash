@@ -71,6 +71,7 @@ class _NavCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = kit.palette;
     return Padding(
+      key: const ValueKey('test-nav'),
       padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

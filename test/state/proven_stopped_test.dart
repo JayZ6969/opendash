@@ -816,7 +816,7 @@ void main() {
         n.lockScooter();
         expect(c.read(toastProvider)?.message, 'Stop to lock the scooter');
         n.openTrunk();
-        expect(c.read(toastProvider)?.message, 'Stop to open the boot');
+        expect(c.read(toastProvider)?.message, 'Stop to open the trunk');
         async.flushMicrotasks();
         expect(calls.where((x) => x == lockCmd || x == trunkCmd), isEmpty);
         expect(_refusals(), isEmpty, reason: 'moving is not "untrusted"');

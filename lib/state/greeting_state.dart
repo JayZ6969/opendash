@@ -55,7 +55,7 @@ class GreetingNotifier extends Notifier<String?> {
     // No "Good evening" off a clock that cannot be right.
     state = now == null && !TrustedClock.trusted
         ? (shown.isEmpty ? 'Hello' : 'Hello, $shown')
-        : greetingFor(now ?? DateTime.now(), shown);
+        : greetingFor(now ?? TrustedClock.wall(), shown);
     _timer?.cancel();
     _timer = Timer(showFor, () {
       _timer = null;

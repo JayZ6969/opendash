@@ -301,7 +301,7 @@ enum TempPart {
   motor('MOTOR'),
   controller('MCU'),
   bms('BMS'),
-  pack('BATTERY');
+  pack('PACK');
 
   const TempPart(this.label);
   final String label;

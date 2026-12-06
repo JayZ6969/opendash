@@ -193,7 +193,7 @@ void main() {
     expect(k('service-mode'), findsNothing);
   });
 
-  testWidgets('sleep hint appears after two seconds and a double tap wakes', (tester) async {
+  testWidgets('sleep hint appears after two seconds at full strength, again on a tap that does not wake, and a double tap wakes', (tester) async {
     await pumpApp(tester);
     container.read(sessionProvider.notifier).sleep();
     await settle(tester);
@@ -203,7 +203,15 @@ void main() {
     expect(hint().opacity, 0);
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(hint().opacity, 0.3);
+    expect(hint().opacity, 1);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(hint().opacity, 0);
+    // One tap does not wake: the hint says how.
+    await tester.tapAt(const Offset(300, 300));
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(screenStateProvider), isNot(ScreenState.parked));
+    expect(hint().opacity, 1);
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     expect(hint().opacity, 0);
@@ -238,9 +246,10 @@ void main() {
     container.read(ridingSettingsProvider.notifier).setSpeedLimit(40);
     container.read(settingsScreenOpenProvider.notifier).close();
     await settle(tester);
-    expect(k('tt-speedLimit'), findsOneWidget);
+    expect(k('tt-speedLimit'), findsNothing, reason: 'far under the limit');
     v().setSpeed(55);
     await settle(tester);
+    expect(k('tt-speedLimit'), findsOneWidget);
     expect(find.text('Speed 55 km/h'), findsOneWidget);
     v().setSpeed(20);
     await settle(tester);

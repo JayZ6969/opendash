@@ -153,7 +153,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
           ),
         ),
-        Positioned(left: keypadRect.center.dx - 200, width: 400, top: 52, height: 28, child: const _NotConnectedNote()),
+        Positioned(left: keypadRect.center.dx - 200, width: 400, top: 48, height: 36, child: _LockHeading(lockStyle)),
         Positioned(
           left: keypadRect.center.dx - 200,
           width: 400,
@@ -375,14 +375,36 @@ class _NotConnectedNote extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(vehicleProvider.select((v) => v.hhmisConnected))) return const SizedBox.shrink();
+    // At the text floor, never scaled under it.
     return Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          "Can't reach the scooter. Still trying…",
-          key: const ValueKey('lock-not-connected'),
-          style: DashText.caption(18, color: DashColors.warning),
-        ),
+      child: Text(
+        "Can't reach the scooter. Still trying…",
+        key: const ValueKey('lock-not-connected'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: DashText.caption(DashType.floor, color: DashColors.warning),
+      ),
+    );
+  }
+}
+
+/// What the keys are for, on every theme's lock (Classic's had no words,
+/// Apex's only LOCKED): core's heading over the dots, in the theme's face.
+/// While the scooter cannot be reached, that is said here instead.
+class _LockHeading extends ConsumerWidget {
+  const _LockHeading(this.style);
+  final LockStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(vehicleProvider.select((v) => v.hhmisConnected))) return const _NotConnectedNote();
+    final text = style.upperCase ? 'ENTER PASSCODE' : 'Enter passcode';
+    return Center(
+      child: Text(
+        text,
+        key: const ValueKey('lock-heading'),
+        maxLines: 1,
+        style: DashText.caption(22, color: DashColors.ash).copyWith(fontFamily: style.fontFamily, letterSpacing: style.upperCase ? 2 : 0),
       ),
     );
   }

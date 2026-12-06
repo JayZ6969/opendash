@@ -1650,7 +1650,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         trunk != prevTrunk &&
         const {3, 6}.contains(_lastRaw['INT_VEHICLE_STATE'])) {
       toast(
-        trunk == 2 ? 'Boot open' : 'Boot closed',
+        trunk == 2 ? 'Trunk open' : 'Trunk closed',
         trunk == 2 ? ToastType.info : ToastType.success,
       );
     }
@@ -4428,14 +4428,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void openTrunk() {
-    if (refuseUnlessStopped(ref, state, 'trunk', 'Stop to open the boot')) {
+    if (refuseUnlessStopped(ref, state, 'trunk', 'Stop to open the trunk')) {
       return;
     }
     // Don't send unlockSeat while locked. What the VCU
     // does with the command in LOCK is still unknown; the error
     // overlay and safe-mode screen also hide the button in this state.
     if (state.locked) {
-      toast('Unlock the scooter to open the boot', ToastType.warning);
+      toast('Unlock the scooter to open the trunk', ToastType.warning);
       return;
     }
     // Seen on a ride: two taps 157 ms apart sent unlockSeat twice; the
@@ -4446,7 +4446,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
         _toastFailure(r);
         return;
       }
-      toast('Opening boot');
+      toast('Opening trunk');
       if (!state.trunkStateKnown || state.trunkOpen) return;
       _trunkWatch?.cancel();
       _trunkWatch = Timer(trunkOpenWithin, () {

@@ -929,17 +929,17 @@ class VehicleNotifier extends Notifier<VehicleData> {
   /// give back.
   void openTrunk() {
     if (state.speed > 0) {
-      _toast('Stop to open the boot', ToastType.warning);
+      _toast('Stop to open the trunk', ToastType.warning);
       return;
     }
     state = state.copyWith(trunkOpen: true);
-    _toast('Boot opened', ToastType.success);
+    _toast('Trunk opened', ToastType.success);
   }
 
   void toggleTrunk() {
     if (!state.trunkStateKnown) return;
     state = state.copyWith(trunkOpen: !state.trunkOpen);
-    _toast(state.trunkOpen ? 'Boot opened' : 'Boot closed', ToastType.success);
+    _toast(state.trunkOpen ? 'Trunk opened' : 'Trunk closed', ToastType.success);
   }
 
   void lockScooter() {

@@ -35,7 +35,8 @@ import 'edge_swipe.dart';
 /// changes here too.
 ///
 /// At a stop: the time and date, the quick keys (hazard, beam, restart),
-/// cards into Wi-Fi, Bluetooth, Updates, Apps and Settings, and brightness
+/// cards into Wi-Fi, the hotspot, Bluetooth, appearance and Updates (Apps
+/// and Settings have their own keys on every theme), and brightness
 /// with Auto, over a scrim (never a blur: it costs a full-screen pass on
 /// this GPU). On the move: a strip of the keys the ride allows (hazard,
 /// beam, a brightness step) under the status strip and above the middle of
@@ -368,23 +369,28 @@ class _Card extends StatelessWidget {
             child: Stack(
               children: [
                 if (lit) Positioned(left: 0, top: 0, bottom: 0, width: 4, child: ColoredBox(color: accent)),
+                // The glyph over the title: five cards in a row leave a
+                // title about 200 px, not room for both side by side
+                // ("HOTSP", "BLUET" in 2026-12-06's audit).
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
                   child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    SizedBox(width: 30, height: 30, child: Center(child: icon)),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(title, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: _label(style, 24, p.bone))),
-                  ],
-                ),
-                Text(status,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _label(style, 20, lit ? p.bone : p.ash, weight: FontWeight.w400, spacing: 0.5)),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SizedBox(width: 30, height: 30, child: Center(child: icon)),
+                      Text(title,
+                          key: ValueKey('$id-title'),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.fade,
+                          style: _label(style, 24, p.bone).copyWith(height: 1.1)),
+                      Text(status,
+                          key: ValueKey('$id-status'),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.fade,
+                          style: _label(style, 20, lit ? p.bone : p.ash, weight: FontWeight.w400, spacing: 0.5).copyWith(height: 1.1)),
                     ],
                   ),
                 ),
@@ -538,7 +544,8 @@ class ShadeCard {
   final VoidCallback? onLongPress;
 }
 
-/// The cards into Wi-Fi, the hotspot, Bluetooth, Updates, Apps and Settings, each gated
+/// The cards into Wi-Fi, the hotspot (its only way on, so always there),
+/// Bluetooth, appearance and Updates, each gated
 /// on the ride and the lock (dimmed, and a tap says why and opens nothing),
 /// logged, and closing the controls before its screen opens.
 List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required VoidCallback onClose}) {
@@ -605,16 +612,13 @@ List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required 
         status: v.bt ? 'Connected' : 'Not connected',
         lit: v.bt,
         run: ref.read(btScreenOpenProvider.notifier).open),
+    _appearanceCard(ref, p, interactive),
     card('shade-updates',
         icon: BellIcon(badge: update),
         title: 'UPDATES',
         status: update ? 'Update ready' : 'Nothing new',
         lit: update,
         run: ref.read(otaScreenOpenProvider.notifier).open),
-    card('shade-apps', icon: AppsIcon(size: 26, color: p.bone), title: 'APPS', status: 'All apps', run: ref.read(appLauncherOpenProvider.notifier).open),
-    card('shade-settings',
-        icon: GearIcon(size: 26, color: p.bone), title: 'SETTINGS', status: 'Display, riding', run: ref.read(settingsScreenOpenProvider.notifier).open),
-    _appearanceCard(ref, p, interactive),
   ];
 }
 
@@ -626,8 +630,8 @@ ShadeCard _appearanceCard(WidgetRef ref, DashTheme p, bool interactive) {
   return ShadeCard(
     id: 'shade-appearance',
     icon: AppearanceIcon(appearance: a, color: p.bone),
-    title: a.label.toUpperCase(),
-    status: a == Appearance.auto ? (lightNow ? 'Light now' : 'Dark now') : 'Appearance',
+    title: 'APPEARANCE',
+    status: a == Appearance.auto ? 'Auto · ${lightNow ? 'light' : 'dark'} now' : a.label,
     lit: false,
     enabled: interactive,
     onTap: () {
@@ -710,7 +714,7 @@ class ShadeEdgeColumn extends ConsumerWidget {
     final accent = style.accent?.of(p, live: live) ?? live;
     // No room for a fourth: the hotspot is the strip's icon here.
     final cards = shadeCards(ref, palette: p, onClose: onClose)
-        .where((c) => !const {'shade-hotspot', 'shade-apps', 'shade-settings', 'shade-appearance'}.contains(c.id));
+        .where((c) => !const {'shade-hotspot', 'shade-appearance'}.contains(c.id));
     final height = compact ? DashTouch.min : DashTouch.primary;
     final gap = compact ? 8.0 : 12.0;
     return SizedBox(

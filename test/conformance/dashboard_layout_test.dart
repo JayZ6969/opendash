@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/constants.dart';
@@ -404,10 +405,10 @@ const shadeRegions = [
   'shade-date',
   'shade-battery',
   'shade-wifi',
+  'shade-hotspot',
   'shade-bt',
+  'shade-appearance',
   'shade-updates',
-  'shade-apps',
-  'shade-settings',
   'shade-brightness-slider',
   'shade-brightness-caption',
   'shade-brightness-value',
@@ -422,8 +423,8 @@ const shadeTaps = {
   'shade-wifi': (DashTouch.min, DashTouch.min),
   'shade-bt': (DashTouch.min, DashTouch.min),
   'shade-updates': (DashTouch.min, DashTouch.min),
-  'shade-apps': (DashTouch.min, DashTouch.min),
-  'shade-settings': (DashTouch.min, DashTouch.min),
+  'shade-hotspot': (DashTouch.min, DashTouch.min),
+  'shade-appearance': (DashTouch.min, DashTouch.min),
   'shade-brightness-slider': (DashTouch.min, DashTouch.min),
   'shade-auto': (DashTouch.min, DashTouch.min),
   'volume-meter-track': (DashTouch.min, DashTouch.min),
@@ -737,12 +738,16 @@ final scenes = <String, Scene>{
     await _longestStrip(d, ride: true);
     d.vehicle.setMediaPlaying(true);
   },
+  // Setting off brings Classic's panel back to the battery: turned on the move.
   'riding, the panel off its battery page, the longest trip, odometer and range, media playing': (d) async {
     await _longestStrip(d, ride: false);
     d.vehicle
       ..setSideStand(false)
       ..setSpeed(64)
       ..setMediaPlaying(true);
+    await d.settle();
+    await d.tester.pump(const Duration(seconds: 2));
+    await _offBattery(d);
   },
   'parked, the panel off its battery page, nothing known yet': (d) async {
     d.vehicle.setVehicleState(VehicleState.ready);
@@ -1253,6 +1258,64 @@ void main() {
     }
   });
 
+  // 2026-12-06 audit R2: seven equal cards cut their titles ("HOTSP",
+  // "BLUET", "SETTIN"). Every word in the shade at a stop and in the edge
+  // column is measured against the width it was given, on every theme with
+  // a shade, light and dark, both panels, each appearance.
+  group('shade words never clipped', () {
+    List<String> clipped(Finder within) => [
+          for (final e in find.descendant(of: within, matching: find.byType(RichText)).evaluate())
+            if (e.renderObject case final RenderParagraph rp)
+              if ((TextPainter(text: rp.text, textDirection: TextDirection.ltr, textScaler: rp.textScaler, maxLines: 1)..layout()).width > rp.size.width + 0.5)
+                '"${rp.text.toPlainText()}" ${(TextPainter(text: rp.text, textDirection: TextDirection.ltr, textScaler: rp.textScaler, maxLines: 1)..layout()).width.toStringAsFixed(1)} in ${rp.size.width.toStringAsFixed(1)}',
+        ];
+    for (final theme in conformanceThemes.where((t) => t.host.shade != null)) {
+      for (final palette in [theme.defaultNight, theme.defaultDay!]) {
+        for (final profile in profiles) {
+          testWidgets('${theme.id}: shade at a stop at ${profile.name} on ${palette.id}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            d.container.read(themeProvider.notifier).setTheme(palette.palette);
+            d.vehicle
+              ..setVehicleState(VehicleState.parked)
+              ..setBtConnected(false);
+            await d.settle();
+            d.container.read(controlPanelOpenProvider.notifier).open();
+            await d.settle();
+            final within = find.byKey(ValueKey(theme.host.quickControls == QuickControlsPull.topPull ? 'quick-shade' : 'ctl-stop'));
+            expect(within, findsOneWidget);
+            expect(find.byKey(const ValueKey('shade-apps')), findsNothing);
+            expect(find.byKey(const ValueKey('shade-settings')), findsNothing);
+            expect(clipped(within), isEmpty);
+            if (find.byKey(const ValueKey('shade-appearance')).evaluate().isNotEmpty) {
+              // Each appearance's words, and the hotspot on.
+              for (var i = 0; i < 3; i++) {
+                await tester.tap(find.byKey(const ValueKey('shade-appearance')));
+                await d.settle();
+                expect(clipped(within), isEmpty);
+              }
+              d.vehicle.setHotspot(true);
+              await d.settle();
+              expect(clipped(within), isEmpty);
+            }
+          });
+        }
+      }
+    }
+  });
+
+  // With Apps and Settings off the shade, each theme keeps a way into both
+  // at a stop: its own key or the strip's.
+  for (final theme in themeRegistry) {
+    testWidgets('${theme.id}: Apps and Settings reachable parked', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: theme);
+      d.vehicle.setVehicleState(VehicleState.parked);
+      await d.settle();
+      bool tappable(String id) => find.byKey(ValueKey(id)).hitTestable().evaluate().isNotEmpty;
+      expect(tappable('apps-key') || tappable('status-apps'), isTrue, reason: 'Apps');
+      expect(tappable('settings-key') || tappable('status-settings'), isTrue, reason: 'Settings');
+    });
+  }
+
   // What's new wears the mode accent and a colour per kind of line: its
   // card and list on every Classic palette (the main loop runs Classic on
   // its default only), with nothing in them under 20.
@@ -1463,6 +1526,7 @@ const lockRegions = [
   'lock-stock',
   'lock-brightness',
   'lock-version',
+  'lock-heading',
   'lock-not-connected',
   'connection-badge',
 ];
@@ -1526,6 +1590,9 @@ void noticesAndLock() {
             await d.settle();
             expect(tester.takeException(), isNull);
             expect(d.rect('lock-time'), isNotNull);
+            // Core's words over the dots on every face; the reason in their
+            // place while the scooter cannot be reached.
+            expect(d.rect('lock-heading') != null, connected);
             if (!connected) {
               expect(d.rect('lock-stock'), isNotNull);
               expect(d.rect('connection-badge'), isNotNull);
@@ -1537,7 +1604,7 @@ void noticesAndLock() {
             final scale = 1280 / (profile.pixels.width / (profile.dpi / 160));
             final k = tester.getRect(find.byType(Keypad));
             final keypad = Rect.fromLTRB(k.left * scale, k.top * scale, k.right * scale, k.bottom * scale);
-            for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
+            for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-heading', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
               if (d.rect(r) case final rect?) expect(rect.right, lessThanOrEqualTo(keypad.left - LockStyle.keypadClearance + 0.5), reason: r);
             }
             for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
@@ -1546,6 +1613,50 @@ void noticesAndLock() {
               expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
               expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
             }
+          });
+        }
+      }
+    }
+
+    // 2026-12-06 audit R1: on the Motion themes a toast on the move lay on
+    // the nav card's turn instruction. Every theme, light and dark, both
+    // panels: riding with nav, a toast, and neither on the other.
+    for (final theme in conformanceThemes) {
+      for (final palette in theme.id == classicTheme.id ? [null] : [theme.defaultNight, theme.defaultDay!]) {
+        for (final profile in profiles) {
+          testWidgets('${theme.id}: riding with nav and a toast at ${profile.name}${palette == null ? '' : ' on ${palette.id}'}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            if (palette != null) d.container.read(themeProvider.notifier).setTheme(palette.palette);
+            d.vehicle
+              ..setVehicleState(VehicleState.ready)
+              ..setMediaPlaying(true)
+              ..setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m')
+              ..setSideStand(false)
+              ..setSpeed(52)
+              ..setFault(true)
+              ..setFaultCode('P0A1F');
+            await d.settle();
+            await tester.pump(const Duration(seconds: 2));
+            d.container.read(toastProvider.notifier).show('Hazard lights on');
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            final toast = d.rect('toast');
+            expect(toast, isNotNull);
+            final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
+            expect(cards, isNotEmpty, reason: 'a nav card on the dash');
+            for (final (id, r) in cards) {
+              expect(toast!.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
+            }
+            expect(d.offCanvas(['toast']), isEmpty);
+            expect(d.overlaps(['toast', 'alert-banner']), isEmpty);
+            // R4: what is read on the move at the riding floor; the banner's
+            // instruction on up to two lines, inside the banner.
+            expect(tester.widget<Text>(find.byKey(const ValueKey('toast-text'))).style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            final body = tester.widget<Text>(find.byKey(const ValueKey('alert-body')));
+            expect(body.style!.fontSize, greaterThanOrEqualTo(DashType.ridingValue));
+            expect(body.maxLines, 2);
+            final banner = d.rect('alert-banner')!;
+            expect(banner.contains(d.rect('alert-body')!.bottomRight - const Offset(0.5, 0.5)), isTrue);
           });
         }
       }

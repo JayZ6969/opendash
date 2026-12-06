@@ -75,7 +75,9 @@ void ride(ProviderContainer c, int speed) {
 Finder k(String key) => find.byKey(ValueKey(key));
 String text(String key) => (k(key).evaluate().single.widget as Text).data!;
 
-const cards = ['shade-wifi', 'shade-bt', 'shade-updates', 'shade-apps', 'shade-settings', 'shade-appearance'];
+/// Five, in this order (2026-12-06: seven clipped their titles). The
+/// hotspot is always there: its card is how a rider turns it on.
+const cards = ['shade-wifi', 'shade-hotspot', 'shade-bt', 'shade-appearance', 'shade-updates'];
 
 void main() {
   // These tests are about the beam key, a backup control that is off by default.
@@ -94,9 +96,14 @@ void main() {
       for (final key in [...cards, 'ctl-hazard', 'ctl-beam', 'ctl-restart', 'shade-clock', 'shade-brightness-slider', 'shade-auto']) {
         expect(k(key).hitTestable(), findsOneWidget, reason: key);
       }
-      // The richer brightness control takes the step key's place, Settings is a card.
+      // The richer brightness control takes the step key's place; Apps and
+      // Settings are the theme's own keys, never a second copy here.
       expect(k('ctl-brightness'), findsNothing);
       expect(k('ctl-settings'), findsNothing);
+      expect(k('shade-apps'), findsNothing);
+      expect(k('shade-settings'), findsNothing);
+      final xs = [for (final id in cards) tester.getRect(k(id)).left];
+      expect([...xs]..sort(), xs, reason: 'cards in order: $cards');
       expect(k('ctl-scrim'), findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.byType(ImageFiltered), findsNothing);
@@ -123,8 +130,6 @@ void main() {
       for (final (key, open) in [
         ('shade-bt', btScreenOpenProvider),
         ('shade-updates', otaScreenOpenProvider),
-        ('shade-apps', appLauncherOpenProvider),
-        ('shade-settings', settingsScreenOpenProvider),
       ]) {
         await pull(tester);
         await tester.tap(k(key));
@@ -140,13 +145,15 @@ void main() {
       final c = await boot(tester);
       await pull(tester);
       expect(c.read(appearanceProvider), Appearance.auto);
-      expect(find.descendant(of: k('shade-appearance'), matching: find.text('AUTO')), findsOneWidget);
+      expect(text('shade-appearance-title'), 'APPEARANCE');
+      expect(text('shade-appearance-status'), 'Auto · light now');
       for (final next in [Appearance.light, Appearance.dark, Appearance.auto]) {
         await tester.tap(k('shade-appearance'));
         await settle(tester);
         expect(c.read(appearanceProvider), next);
         expect(c.read(controlPanelOpenProvider), isTrue, reason: 'the rider sees what they got');
-        expect(find.descendant(of: k('shade-appearance'), matching: find.text(next.label.toUpperCase())), findsOneWidget);
+        expect(text('shade-appearance-title'), 'APPEARANCE');
+        expect(text('shade-appearance-status'), next == Appearance.auto ? 'Auto · light now' : next.label);
       }
       expect(c.read(themeProvider).isLight, isTrue, reason: 'auto at noon in the tests');
       expect(tester.takeException(), isNull);
@@ -271,7 +278,7 @@ void main() {
       expect(k('alert-banner').hitTestable(), findsOneWidget);
       c.read(vehicleProvider.notifier).setAccident(true);
       await settle(tester);
-      expect(k('shade-settings').hitTestable(), findsNothing);
+      expect(k('shade-wifi').hitTestable(), findsNothing);
     });
   });
 

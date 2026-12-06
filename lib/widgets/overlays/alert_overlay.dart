@@ -168,8 +168,11 @@ class _BannerState extends ConsumerState<_Banner> with SingleTickerProviderState
                   const SizedBox(height: 2),
                   Text(
                     widget.alert.body,
-                    style: DashText.caption(22, color: DashColors.bone),
-                    maxLines: 1,
+                    key: const ValueKey('alert-body'),
+                    // Read on the move: the riding floor, and room for the
+                    // fault's instruction on a second line (88 = 28 + 2 + 2 x 26).
+                    style: DashText.caption(DashType.ridingValue, color: DashColors.bone),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

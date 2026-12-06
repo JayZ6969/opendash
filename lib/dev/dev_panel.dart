@@ -367,7 +367,7 @@ class _PanelBodyState extends ConsumerState<_PanelBody> {
             _Toggle(label: 'Media playing', value: v.mediaPlaying, onChanged: n.setMediaPlaying),
             _Toggle(label: 'Navigation', value: v.navActive, onChanged: n.setNavActive),
             _Toggle(label: 'Limp mode', value: v.limpMode, onChanged: n.setLimpMode),
-            _Toggle(label: 'Boot open', value: v.trunkOpen, onChanged: n.setTrunkOpen),
+            _Toggle(label: 'Trunk open', value: v.trunkOpen, onChanged: n.setTrunkOpen),
             Divider(color: _dark.slate, height: 32),
             _SliderRow(
               label: 'Ambient',

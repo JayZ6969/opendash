@@ -1691,8 +1691,8 @@ class VehicleData {
         const DashAlert(
           AlertKind.trunkOpen,
           AlertPriority.warning,
-          'Boot open',
-          'Close the boot before riding on',
+          'Trunk open',
+          'Close the trunk before riding on',
         ),
       );
     }

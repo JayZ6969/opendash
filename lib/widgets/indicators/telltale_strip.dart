@@ -27,9 +27,15 @@ class Telltale {
   final String description;
 }
 
-/// The speed limit sign: ash under the limit, warning above it.
+/// How near the limit the sign shows: a lone "80" ring at a crawl read as a
+/// road sign, not the rider's limit (2026-12-06).
+const speedLimitNearKmh = 10.0;
+
+/// The speed limit sign, within [speedLimitNearKmh] of the limit: ash under
+/// it, warning above it.
 Telltale? speedLimitTelltale(VehicleData v, RidingSettings r, [DashTheme t = DashTheme.dark, bool useMiles = false]) {
   if (!r.speedLimitEnabled) return null;
+  if (v.speed < r.speedLimit - speedLimitNearKmh) return null;
   final over = v.speed > r.speedLimit;
   return Telltale('speedLimit', TelltaleGlyph.speedLimit, over ? t.warning : t.ash,
       label: '${toDisplayDistance(r.speedLimit, useMiles)}',
@@ -114,9 +120,13 @@ List<Telltale> telltalesFor(VehicleData v, [DashTheme t = DashTheme.dark, bool u
 /// at the dashboard's 72px margin: a centred row would sit on the dial's
 /// "60" scale numeral. Tapping a symbol names it in a toast.
 class TelltaleStrip extends ConsumerWidget {
-  const TelltaleStrip({super.key});
+  const TelltaleStrip({super.key, this.cellHeight = height});
 
   static const height = 36.0;
+
+  /// How tall each symbol's tap cell is: in the status strip, the strip's
+  /// whole height (a 36 px cell was hard to hit).
+  final double cellHeight;
   static const iconSize = 28.0;
   static const spacing = 16.0;
 
@@ -179,7 +189,7 @@ class TelltaleStrip extends ConsumerWidget {
     final toast = ref.read(toastProvider.notifier);
 
     return SizedBox(
-      height: height,
+      height: cellHeight,
       child: AnimatedSize(
         duration: DashMotion.fast,
         curve: DashMotion.valueCurve,
@@ -204,7 +214,9 @@ class TelltaleStrip extends ConsumerWidget {
                         },
                         child: Padding(
                           padding: const EdgeInsets.only(right: spacing),
-                          child: Row(
+                          child: SizedBox(
+                            height: cellHeight,
+                            child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _Pulsing(
@@ -226,6 +238,7 @@ class TelltaleStrip extends ConsumerWidget {
                                   ),
                                 ),
                             ],
+                            ),
                           ),
                         ),
                       ),
