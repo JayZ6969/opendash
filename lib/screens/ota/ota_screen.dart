@@ -11,6 +11,7 @@ import '../../state/ota_shield_state.dart';
 import '../../state/ota_state.dart';
 import '../../state/qr_card.dart';
 import '../../state/usage_ping.dart';
+import '../../state/view_keep.dart';
 import '../../services/analytics_logger.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
@@ -41,7 +42,7 @@ class OtaScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: open ? const _Body() : const SizedBox.shrink(),
+      child: ViewKeep(id: 'ota', reset: open, child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -66,6 +67,7 @@ class _Body extends ConsumerWidget {
             top: DashSpace.overlayTop,
             bottom: 0,
             child: SingleChildScrollView(
+              key: const PageStorageKey('ota'),
               padding: const EdgeInsets.only(bottom: DashSpace.bodyBottom),
               child: ackOpen
                   ? const FirmwareAckPage()

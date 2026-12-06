@@ -10,6 +10,7 @@ import '../../state/format_settings.dart';
 import '../../state/overlay_state.dart';
 import '../../state/passcode_gate.dart';
 import '../../state/riding_lockout.dart';
+import '../../state/view_keep.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -59,6 +60,7 @@ class DiagnosticsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(diagnosticsOpenProvider);
+    final tab = ref.watch(diagTabProvider);
     final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
     return AnimatedPositioned(
       duration: DashMotion.normal,
@@ -67,7 +69,7 @@ class DiagnosticsScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: open ? const _Body() : const SizedBox.shrink(),
+      child: ViewKeep(id: 'diagnostics', reset: (open, tab), child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -161,14 +163,17 @@ class _Body extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [...previous, ?current],
               ),
-              child: switch (tab) {
-                DiagTab.battery => const BatteryTab(key: ValueKey('battery')),
-                DiagTab.liveData => const _LiveData(key: ValueKey('live')),
-                DiagTab.faultCodes => const _FaultCodes(key: ValueKey('faults')),
-                DiagTab.connections => const ConnectionsTab(key: ValueKey('connections')),
-                DiagTab.memory => const MemoryTab(key: ValueKey('memory')),
-                DiagTab.storage => const StorageTab(key: ValueKey('storage')),
-              },
+              child: KeyedSubtree(
+                key: PageStorageKey('diag-${tab.name}'),
+                child: switch (tab) {
+                  DiagTab.battery => const BatteryTab(key: ValueKey('battery')),
+                  DiagTab.liveData => const _LiveData(key: ValueKey('live')),
+                  DiagTab.faultCodes => const _FaultCodes(key: ValueKey('faults')),
+                  DiagTab.connections => const ConnectionsTab(key: ValueKey('connections')),
+                  DiagTab.memory => const MemoryTab(key: ValueKey('memory')),
+                  DiagTab.storage => const StorageTab(key: ValueKey('storage')),
+                },
+              ),
             ),
           ),
         ],

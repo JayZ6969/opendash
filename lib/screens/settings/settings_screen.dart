@@ -11,6 +11,7 @@ import '../../state/ota_state.dart';
 import '../../state/recovery_panel.dart';
 import '../../state/riding_settings.dart';
 import '../../state/settings_state.dart';
+import '../../state/view_keep.dart';
 import '../../theme/colors.dart';
 import '../../widgets/overlays/alert_overlay.dart';
 import '../../widgets/overlays/call_overlay.dart';
@@ -39,6 +40,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(settingsScreenOpenProvider);
+    final section = ref.watch(settingsSectionProvider);
     final shift = ref.watch(alertBannerShiftProvider) + ref.watch(callBarShiftProvider);
     return AnimatedPositioned(
       duration: DashMotion.normal,
@@ -47,7 +49,7 @@ class SettingsScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: open ? const _Body() : const SizedBox.shrink(),
+      child: ViewKeep(id: 'settings', reset: (open, section), child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -85,6 +87,7 @@ class _Body extends ConsumerWidget {
             // Scrolls so the list never overflows when an alert banner
             // shortens the screen.
             child: SingleChildScrollView(
+              key: const PageStorageKey('settings-rail'),
               physics: const ClampingScrollPhysics(),
               child: Column(
                 children: [
@@ -162,7 +165,9 @@ class _Body extends ConsumerWidget {
             top: DashSpace.overlayTop,
             right: 0,
             bottom: 0,
+            // One key for every section: the bucket is renewed at a switch.
             child: ClipRect(
+              key: const PageStorageKey('settings-section'),
               child: Stack(
                 children: [
                   AnimatedSwitcher(

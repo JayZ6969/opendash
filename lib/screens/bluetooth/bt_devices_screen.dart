@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/bt_settings.dart';
 import '../../state/media_state.dart';
+import '../../state/view_keep.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/overlays/alert_overlay.dart';
@@ -37,7 +38,7 @@ class BtDevicesScreen extends ConsumerWidget {
       top: shift,
       width: 1280,
       height: 768 - shift,
-      child: open ? const _Body() : const SizedBox.shrink(),
+      child: ViewKeep(id: 'bt', reset: open, child: open ? const _Body() : const SizedBox.shrink()),
     );
   }
 }
@@ -131,6 +132,7 @@ class _Body extends ConsumerWidget {
                               ),
                             Expanded(
                               child: SingleChildScrollView(
+                                key: const PageStorageKey('bt-phones'),
                                 child: Column(
                                   children: [
                                     for (final phone in bt.phones) _PhoneRow(phone, actions: readOnly == null && bt.on),
