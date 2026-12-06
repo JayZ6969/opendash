@@ -752,8 +752,10 @@ class DashIsland extends Notifier<IslandModel?> {
                 : null) &&
         ref.read(overlaySheetProvider) != null;
     _held = holding || lockIn != null || !live;
+    // A guide step on screen waits for the rider: no idle tuck under it.
+    final guideUp = !_tucked && _guide(diagnostics || moving || sheetUp || _held || attention != null) != null;
     final tucked = _quietTab(!moving && !_panelOpen && live && attention == null &&
-        lockIn == null && _volume == null && _toast == null && !sheetUp);
+        lockIn == null && _volume == null && _toast == null && !sheetUp, waiting: guideUp);
     final showControls = !tucked && lockIn == null && helperRow &&
         !app.usableWhileRiding &&
         !_panelOpen &&
@@ -1397,9 +1399,12 @@ class DashIsland extends Notifier<IslandModel?> {
 
   // Only interactions extend the idle period. Vehicle samples can arrive
   // many times a second and must never keep a quiet menu on screen.
-  bool _quietTab(bool eligible) {
+  bool _quietTab(bool eligible, {bool waiting = false}) {
     if (!eligible || _carried) {
       _resetTuck(false);
+    } else if (waiting) {
+      _tuckTimer?.cancel();
+      _tuckTimer = null;
     } else if (!_tucked) {
       _tuckTimer ??= Timer(tuckAfter, () {
         _tuckTimer = null;

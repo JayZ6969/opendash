@@ -1241,6 +1241,31 @@ void main() {
       });
     });
 
+    test('a step waits for the rider: no idle tuck while it shows, and the tuck comes back after', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter * 3);
+        expect(b.sets.last['state'], isNot('tucked'));
+        expect(guide(b)!['step'], 'tap');
+        b.emit('guide', {'choice': 'skip'});
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('a pull up during the guide still tucks', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        c.read(islandGuideProvider.notifier).next();
+        c.read(islandGuideProvider.notifier).next();
+        open(async, c, auto);
+        expect(guide(b)!['step'], 'pullUp');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
     test('not over an alert that holds the island', () {
       island((async, c, b, platform, v) {
         helper5(b);
