@@ -108,12 +108,18 @@ class _SoundSectionState extends ConsumerState<SoundSection> {
         ),
         SliderRow(
           label: 'Chime volume',
-          value: s.chimeVolume.toDouble(),
-          display: '${s.chimeVolume}%',
+          value: s.chimeShown.toDouble(),
+          display: '${s.chimeShown}%',
           min: SoundSettingsNotifier.chimeFloor.toDouble(),
           onChanged: (x) => n.setChimeVolume(x.round()),
         ),
-        if (s.chimeVolume <= SoundSettingsNotifier.chimeFloor)
+        if (s.chimeStuck)
+          Text(
+            "The scooter's sounds are at ${s.chimeShown} %. OpenDash could not change them.",
+            key: const ValueKey('chime-stuck-note'),
+            style: DashText.caption(20),
+          )
+        else if (s.chimeShown <= SoundSettingsNotifier.chimeFloor)
           Text(
             'System sounds stay at ${SoundSettingsNotifier.chimeFloor}% or above',
             key: const ValueKey('chime-floor-note'),

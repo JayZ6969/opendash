@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,15 +35,29 @@ class SoundSettings {
     this.motorVolume = 50,
     this.chimeVolume = 60,
     this.care = false,
+    this.chimeStream,
+    this.chimeStuck = false,
   });
 
   final SoundPreset preset;
   final int motorVolume;
+
+  /// The chime level the rider chose, or the one the scooter stores.
   final int chimeVolume;
 
   /// The scooter reports Care (mood 3): no preset is selected and none is
   /// sent until the rider picks one.
   final bool care;
+
+  /// The notification stream the chimes really play at, in %; null where
+  /// Android does not answer. Never saved.
+  final int? chimeStream;
+
+  /// Android refused to move the stream to [chimeVolume]. Never saved.
+  final bool chimeStuck;
+
+  /// What the chime slider shows: what the rider hears.
+  int get chimeShown => chimeStream ?? chimeVolume;
 
   /// Every HHMIS switches the engine sound off at motor volume 0 and on above
   /// it (`SettingsServerConnection.setMotorVolume`); stock's Motor Sound
@@ -52,12 +69,16 @@ class SoundSettings {
     int? motorVolume,
     int? chimeVolume,
     bool? care,
+    int? chimeStream,
+    bool? chimeStuck,
   }) =>
       SoundSettings(
         preset: preset ?? this.preset,
         motorVolume: motorVolume ?? this.motorVolume,
         chimeVolume: chimeVolume ?? this.chimeVolume,
         care: care ?? this.care,
+        chimeStream: chimeStream ?? this.chimeStream,
+        chimeStuck: chimeStuck ?? this.chimeStuck,
       );
 
   @override
@@ -66,10 +87,12 @@ class SoundSettings {
       other.preset == preset &&
       other.motorVolume == motorVolume &&
       other.chimeVolume == chimeVolume &&
-      other.care == care;
+      other.care == care &&
+      other.chimeStream == chimeStream &&
+      other.chimeStuck == chimeStuck;
 
   @override
-  int get hashCode => Object.hash(preset, motorVolume, chimeVolume, care);
+  int get hashCode => Object.hash(preset, motorVolume, chimeVolume, care, chimeStream, chimeStuck);
 
   Map<String, Object> toJson() => {
         'preset': preset.name,
@@ -110,7 +133,10 @@ final soundSettingsProvider =
 
 class SoundSettingsNotifier extends Notifier<SoundSettings> {
   @override
-  SoundSettings build() => SoundSettings.fromPrefs();
+  SoundSettings build() {
+    ref.onDispose(() => _verify?.cancel());
+    return SoundSettings.fromPrefs();
+  }
 
   void _set(SoundSettings next) {
     logSettingsChange('sound', state.toJson().toString(), next.toJson().toString());
@@ -164,7 +190,7 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   int? _storedChime;
 
   /// The vehicle's stored levels arrived (HHMIS callback TX 10 / 11, 0-7).
-  /// Nothing is sent back, except the one resync of [_readStreams].
+  /// Nothing is sent back, except what [_fixChime] sends.
   void mirrorVehicle({int? motorLevel, int? chimeLevel}) {
     if (motorLevel != null) {
       _storedMotor = motorLevel.clamp(0, 7);
@@ -180,16 +206,35 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   /// Settings → Sound is on screen.
   void readStreams() => _readStreams('page');
 
+  /// [why] `bind`: once per bind, at the first batch unlocked.
+  void checkChime(String why) => _readStreams(why);
+
   /// [stream] of [max] on the stored 0-7 scale. HHMIS sets the stream to
   /// the stored level on 4.6.14 and 5.0.x (max 7) and to the 0-15 it was
   /// sent on 7.1.30, so the share of the stream's own max is what compares.
   static int streamSteps(int stream, int max) => (stream.clamp(0, max) * 7 / max).round();
 
-  /// The chimes play on Android's notification stream, which HHMIS sets
-  /// only when it is sent a level: the stored level and what the rider
-  /// hears can differ (2026-12-06, a Gen 1 on 5.0.2 played them at full
-  /// volume with 3 of 7 stored). The slider shows the stream, and once per
-  /// bind the stored level is sent again so HHMIS puts the stream back.
+  static int percentOfStream(int stream, int max) => (stream.clamp(0, max) * 100 / max).round();
+  static int streamOf(int percent, int max) => (percent.clamp(0, 100) * max / 100).round();
+
+  /// How long HHMIS gets to move the stream after the stock command.
+  @visibleForTesting
+  static Duration verifyDelay = const Duration(milliseconds: 800);
+
+  /// The level the chimes should play at: the scooter's stored level when
+  /// it reported one in this process, else the rider's last choice.
+  int get _intended =>
+      (_storedChime == null ? state.chimeVolume : percentOfStored(_storedChime!)).clamp(chimeFloor, 100);
+
+  bool _fixing = false;
+  Timer? _verify;
+
+  /// The chimes play on Android's notification stream, which HHMIS should
+  /// set from the stored level: on a Gen 1 on 5.0.2 (2026-12-06 rider log)
+  /// it stayed at full volume with 3 of 7 stored, and a stock command
+  /// changed the stored level and not the stream. The slider shows the
+  /// stream; when it is more than a step off the intended level, the stock
+  /// command goes first and the stream is then set directly if needed.
   /// The motor's alarm stream is only read: HHMIS ducks the engine sound
   /// for calls and media, and 7.1.30 no longer sets it at all.
   void _readStreams(String why, {int? motor}) {
@@ -197,38 +242,84 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     final stored = _storedChime;
     final stream = streams['chime'];
     final max = streams['chime_max'];
-    int? chime = stored == null ? null : percentOfStored(stored);
+    final known = stream != null && max != null && max > 0;
+    final shown = known ? percentOfStream(stream, max) : null;
     if (streams.isNotEmpty) {
-      final known = stored != null && stream != null && max != null && max > 0;
-      final steps = known ? streamSteps(stream, max) : null;
-      if (known && steps != stored) chime = (stream.clamp(0, max) * 100 / max).round();
       logEvent('sound', 'chime_stream', {
         'why': why,
         'stored': stored,
         'stream': stream,
         'stream_max': max,
-        'shown': chime,
+        'shown': shown ?? (stored == null ? null : percentOfStored(stored)),
         'motor_stored': _storedMotor,
         'motor_stream': streams['motor'],
         'motor_stream_max': streams['motor_max'],
       });
-      if (known && (steps! - stored).abs() > 1) _resyncChime(stored, stream, max);
     }
-    final next = state.copyWith(motorVolume: motor, chimeVolume: chime);
+    final next = state.copyWith(motorVolume: motor, chimeVolume: stored == null ? null : percentOfStored(stored));
     if (next != state) _set(next);
+    // The rider is moving the slider: [_verifyChime] reads it once it rests.
+    if (!known || (_verify?.isActive ?? false)) return;
+    final want = streamOf(_intended, max);
+    _show(stream, max, stuck: state.chimeStuck && stream != want);
+    if ((streamSteps(stream, max) - streamSteps(want, max)).abs() > 1) _fixChime(stream, max);
   }
 
-  void _resyncChime(int stored, int stream, int max) {
-    final data = {'stored': stored, 'stream': stream, 'stream_max': max};
-    // Stock never lets the rider store less; raising it would not be the
-    // rider's level either.
-    if (percentOfStored(stored) < chimeFloor) {
-      logEvent('sound', 'chime_resync', {...data, 'sent': false, 'why': 'below_floor'});
+  void _show(int stream, int max, {bool stuck = false}) {
+    final next = state.copyWith(chimeStream: percentOfStream(stream, max), chimeStuck: stuck);
+    if (next != state) state = next;
+  }
+
+  bool get _asleep {
+    final v = ref.read(vehicleProvider);
+    return v.locked || v.scooterAsleep || v.touchDisabled;
+  }
+
+  void _fixChime(int stream, int max) {
+    if (_fixing) return;
+    final data = {'stored': _storedChime, 'stream': stream, 'stream_max': max};
+    if (_asleep) {
+      logEvent('sound', 'chime_resync', {...data, 'sent': false, 'why': 'locked'});
       return;
     }
-    final held = ref.read(vehicleProvider.notifier).resyncChimeVolume(stored * 2);
-    if (held == 'done') return;
-    logEvent('sound', 'chime_resync', {...data, 'sent': held == null, 'why': ?held});
+    final held = ref.read(vehicleProvider.notifier).resyncChimeVolume(vehicleLevel(_intended));
+    if (held != 'done') logEvent('sound', 'chime_resync', {...data, 'sent': held == null, 'why': ?held});
+    _settleChime(_intended, before: stream, commandSent: held == null);
+  }
+
+  /// After the stock command (when [commandSent]) the stream is read again
+  /// and, if HHMIS did not move it to [percent], set directly. That set is
+  /// an Android setting on the head unit, not a vehicle command, so it
+  /// goes even where the command was held (a build nobody has ridden);
+  /// never while the scooter is locked or asleep.
+  Future<void> _settleChime(int percent, {required int before, required bool commandSent}) async {
+    _fixing = true;
+    try {
+      final platform = ref.read(platformServiceProvider);
+      var now = before;
+      if (commandSent) {
+        await Future<void>.delayed(verifyDelay);
+        if (!ref.mounted) return;
+        final streams = platform.soundStreams();
+        final max = streams['chime_max'];
+        if (max == null || max <= 0) return;
+        now = streams['chime'] ?? now;
+        final want = streamOf(percent, max);
+        logEvent('sound', 'chime_set', {'target': want, 'via': 'command', 'before': before, 'after': now, 'ok': now == want});
+        _show(now, max);
+        if (now == want) return;
+      }
+      final max = platform.soundStreams()['chime_max'];
+      if (max == null || max <= 0 || _asleep) return;
+      final want = streamOf(percent, max);
+      final r = await platform.setChimeStream(want);
+      if (!ref.mounted) return;
+      final ok = r.ok && r.level == want;
+      logEvent('sound', 'chime_set', {'target': want, 'via': 'stream', 'before': now, 'after': r.level, 'ok': ok});
+      _show(r.level ?? now, max, stuck: !ok);
+    } finally {
+      _fixing = false;
+    }
   }
 
   void setMotorVolume(int v) {
@@ -244,7 +335,9 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   void setChimeVolume(int v) {
     if (_refused) return;
     final percent = v.clamp(chimeFloor, 100);
-    _set(state.copyWith(chimeVolume: percent));
+    _chimeBefore ??= ref.read(platformServiceProvider).soundStreams()['chime'];
+    _set(state.copyWith(chimeVolume: percent, chimeStream: state.chimeStream == null ? null : percent));
+    _verifyChime();
     final level = vehicleLevel(percent);
     if (level == _chimeLevel) return;
     _chimeLevel = level;
@@ -253,4 +346,24 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
     _storedChime = (level / 2).round();
     ref.read(vehicleProvider.notifier).setChimeVolume(level);
   }
+
+  /// The rider's change, once the slider has rested: [_settleChime] reads
+  /// the stream after the stock command and sets it if HHMIS did not.
+  void _verifyChime() {
+    _verify?.cancel();
+    _verify = Timer(verifyDelay, () {
+      if (!ref.mounted) return;
+      final streams = ref.read(platformServiceProvider).soundStreams();
+      final stream = streams['chime'];
+      final max = streams['chime_max'];
+      if (stream == null || max == null || max <= 0) return;
+      final want = streamOf(state.chimeVolume, max);
+      logEvent('sound', 'chime_set', {'target': want, 'via': 'command', 'before': _chimeBefore, 'after': stream, 'ok': stream == want});
+      _chimeBefore = null;
+      _show(stream, max);
+      if (stream != want) _settleChime(state.chimeVolume, before: stream, commandSent: false);
+    });
+  }
+
+  int? _chimeBefore;
 }

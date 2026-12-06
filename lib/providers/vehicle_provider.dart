@@ -1824,6 +1824,14 @@ class AidlVehicleNotifier extends VehicleNotifier {
     }
     if (movedOff) _endNoticeHoldOnMoveOff();
     _applyCallbacks(delta);
+    // Once per bind, at the first batch unlocked. OpenDash restarted after
+    // an update on an unlocked scooter gets no stored chime echo (2026-12-06
+    // rider log), so the chime stream is checked without one; a batch that
+    // carries the echo was just checked by it.
+    if (!_chimeChecked && next.hhmisConnected && !next.locked && !next.scooterAsleep && !next.touchDisabled) {
+      _chimeChecked = true;
+      if (delta['_chimeVolume'] is! int) ref.read(soundSettingsProvider.notifier).checkChime('bind');
+    }
     if (smartMirrorChanged) {
       _smartHeadlightOn = smartMirror;
       if (smartMirror) _triggerSmartLight('restore');
@@ -2545,6 +2553,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     if (connected == true && _connectedAtMicros == null) {
       _connectedAtMicros = now;
       _chimeResynced = false;
+      _chimeChecked = false;
       _batchCounter = 0;
       _resetReattach();
       logEvent('hhmis', 'bind_success', {
@@ -5067,6 +5076,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
 
   bool _chimeResynced = false;
+  bool _chimeChecked = false;
 
   /// Once per bind, and only on what any rider command would wait for: the
   /// volume calls are not numbered, so [_invoke] would not hold this one on

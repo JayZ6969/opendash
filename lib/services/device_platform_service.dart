@@ -391,6 +391,13 @@ class DevicePlatformService implements PlatformService {
       _read('soundStreams', (r) => r.soundStreams(), const {});
 
   @override
+  Future<({bool ok, int? level})> setChimeStream(int level) async {
+    final m = await _invoke<Map<Object?, Object?>>('setChimeStream', level);
+    final read = m?['level'];
+    return (ok: m?['ok'] == true, level: read is int ? read : null);
+  }
+
+  @override
   Future<void> updateRecordClear({bool resultOnly = false}) =>
       _invoke<bool>('updateRecordClear', resultOnly ? 'result' : 'all');
 
