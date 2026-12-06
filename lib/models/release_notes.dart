@@ -87,6 +87,22 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.5': ReleaseNotes('0.6.0-beta.5', [
+    ReleaseNote('island-pulls', 'Pull the island down for controls and apps, up to tuck it away. Hold it to move it.',
+        kind: NoteKind.added),
+    ReleaseNote('apps-sheet', 'Apps opens over any app without pausing it: search, groups and Recent with Close.',
+        kind: NoteKind.added, showMe: ShowMe.apps),
+    ReleaseNote('remove-apps', 'In Apps, Review and remove clears out apps OpenDash has not checked.',
+        kind: NoteKind.added),
+    ReleaseNote('per-rider', 'Each rider who unlocks with their own passcode keeps their own theme and settings.',
+        kind: NoteKind.added),
+    ReleaseNote('backup-beam', 'The on-screen high beam is now a backup for a broken switch: Settings, Riding.',
+        kind: NoteKind.improved),
+    ReleaseNote('scooter-parity', 'Tyre pressure alerts, smart park, brake by wire, engine sound switch, DIY rename.',
+        kind: NoteKind.added),
+    ReleaseNote('notices', 'The dash now says why the scooter refused something. MoveOS 5 gets Emergency SOS.',
+        kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.4': ReleaseNotes('0.6.0-beta.4', [
     ReleaseNote('trip-this-ride', 'Tap the trip on the dash to switch to this ride and back. Reset the trip with its ↻ key.',
         kind: NoteKind.added),
