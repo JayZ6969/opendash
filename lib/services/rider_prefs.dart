@@ -49,7 +49,7 @@ abstract final class RiderPrefs {
   };
 
   /// How a rider seen for the first time gets each [perRider] key, and
-  /// what "Start over" leaves.
+  /// what "Reset my dashboard settings" leaves.
   static const seed = <String, RiderSeed>{
     PrefsKeys.volume: RiderSeed.fromOwner,
     PrefsKeys.sound: RiderSeed.fromOwner,

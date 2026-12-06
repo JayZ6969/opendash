@@ -218,7 +218,7 @@ void main() {
         expect(PrefsService.getString(PrefsKeys.shortcutKey, ''), 'music');
       });
 
-      test('Start over takes the rider in use to the app\'s defaults, not the owner\'s, and leaves the scooter\'s switches', () async {
+      test('Reset my dashboard settings takes the rider in use to the app\'s defaults, not the owner\'s, and leaves the scooter\'s switches', () async {
         await PrefsService.useRider('bb');
         await PrefsService.setString(PrefsKeys.themeChoice, '{"theme":"pulse"}');
         await PrefsService.setString(PrefsKeys.riding, '{"speedLimitEnabled":false}');

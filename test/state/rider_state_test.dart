@@ -238,7 +238,7 @@ void main() {
     });
   });
 
-  group('start over with default settings', () {
+  group('reset my dashboard settings', () {
     _Scooter asRider(FakeAsync async) {
       final s = _Scooter(async);
       s.unlock();

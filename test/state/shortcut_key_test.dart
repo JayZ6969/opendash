@@ -84,7 +84,7 @@ void main() {
       expect(ids, isNot(contains('weather')));
       expect(ids, isNot(contains('browser')));
       expect(ids, contains('brave'));
-      expect(c.read(shortcutAppProvider)?.id, 'maps', reason: 'a stored withdrawn app reads as the default');
+      expect(c.read(shortcutIsLockProvider), isTrue, reason: 'a stored withdrawn app reads as the default');
     });
 
     for (final beta in [false, true]) {
@@ -117,25 +117,19 @@ void main() {
     });
   });
 
-  group('never chosen: the default follows what is installed', () {
-    test('Maps installed: Maps', () async {
-      final c = await start(installed: ['maps', 'carplay']);
-      expect(c.read(shortcutAppProvider)?.id, 'maps');
-    });
+  group('never chosen: Lock, whatever is installed; Classic none', () {
+    for (final installed in [<String>[], ['maps', 'carplay'], ['android-auto']]) {
+      test('installed $installed: Lock, no app on the key', () async {
+        final c = await start(installed: installed);
+        expect(c.read(shortcutIsLockProvider), isTrue);
+        expect(c.read(shortcutAppProvider), isNull);
+      });
+    }
 
-    test('only CarPlay installed: CarPlay', () async {
-      final c = await start(installed: ['carplay', 'browser']);
-      expect(c.read(shortcutAppProvider)?.id, 'carplay');
-    });
-
-    test('only Android Auto installed: Android Auto', () async {
-      final c = await start(installed: ['android-auto']);
-      expect(c.read(shortcutAppProvider)?.id, 'android-auto');
-    });
-
-    test('nothing installed: Maps, so the key offers to get it', () async {
-      final c = await start();
-      expect(c.read(shortcutAppProvider)?.id, 'maps');
+    test('Classic: no key at all', () async {
+      final c = await start(installed: ['maps'], theme: 'classic');
+      expect(c.read(shortcutIsLockProvider), isFalse);
+      expect(c.read(shortcutAppProvider), isNull);
     });
 
     test('nothing is stored for a default', () async {
@@ -161,10 +155,11 @@ void main() {
       expect(c.read(shortcutAppProvider)?.id, 'carplay');
     });
 
-    test('None: no key', () async {
+    test('None: no key, not even Lock', () async {
       final c = await start(installed: ['maps']);
       c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
       expect(c.read(shortcutAppProvider), isNull);
+      expect(c.read(shortcutIsLockProvider), isFalse);
       expect(PrefsService.getString(PrefsKeys.shortcutKey, ''), shortcutNone);
     });
 
@@ -190,7 +185,8 @@ void main() {
 
     test('a stored id no longer offered reads as the default', () async {
       final c = await start(installed: ['carplay'], prefs: {PrefsKeys.shortcutKey: 'terminal'});
-      expect(c.read(shortcutAppProvider)?.id, 'carplay');
+      expect(c.read(shortcutAppProvider), isNull);
+      expect(c.read(shortcutIsLockProvider), isTrue);
     });
   });
 }

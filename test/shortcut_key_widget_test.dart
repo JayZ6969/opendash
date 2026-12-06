@@ -143,10 +143,12 @@ void main() {
         }
       });
 
-      testWidgets('never chosen, only CarPlay installed: CarPlay on Apex, nothing on Classic', (tester) async {
-        await boot(tester, theme, installed: ['carplay']);
+      testWidgets('never chosen, CarPlay installed: Lock on Apex, nothing on Classic', (tester) async {
+        final c = await boot(tester, theme, installed: ['carplay']);
         if (apex) {
-          expect(label(name(app('carplay'))), findsOneWidget);
+          expect(c.read(shortcutIsLockProvider), isTrue);
+          expect(k('shortcut-key'), findsOneWidget);
+          expect(label(name(app('carplay'))), findsNothing);
         } else {
           expect(k('shortcut-key'), findsNothing, reason: 'Classic shows the key only once it is chosen');
         }

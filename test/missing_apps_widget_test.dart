@@ -16,6 +16,7 @@ import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/screen_state.dart';
 import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/typography.dart';
 import 'package:opendash/themes/apex/apex_theme.dart';
@@ -31,12 +32,23 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-Future<ProviderContainer> boot(WidgetTester tester, DashSkin theme, MockPlatformService platform, {bool unlock = true}) async {
+/// The rider chose Maps for the key; held whatever the installs do, as the
+/// stored choice is on the scooter.
+class _OnMaps extends ShortcutChoice {
+  @override
+  String? build() => 'maps';
+}
+
+Future<ProviderContainer> boot(WidgetTester tester, DashSkin theme, MockPlatformService platform, {bool unlock = true, bool onMaps = false}) async {
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
-    overrides: [chosenSkinProvider.overrideWithValue(theme), platformServiceProvider.overrideWithValue(platform)],
+    overrides: [
+      chosenSkinProvider.overrideWithValue(theme),
+      platformServiceProvider.overrideWithValue(platform),
+      if (onMaps) shortcutChoiceProvider.overrideWith(_OnMaps.new),
+    ],
     child: const OpenDashApp(),
   ));
   final c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
@@ -64,10 +76,10 @@ void main() {
     StockMissing.resetForTest();
   });
 
-  group('Apex shortcut key, Maps by default', () {
+  group('Apex shortcut key on Maps', () {
     testWidgets('Maps not installed: GET MAPS, whole, and at a stop Apps opens on its tile', (tester) async {
       final platform = MockPlatformService();
-      final c = await boot(tester, const ApexTheme(), platform);
+      final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
       c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
       await settle(tester);
       final label = find.descendant(of: k('shortcut-key'), matching: find.text('GET MAPS'));
@@ -84,7 +96,7 @@ void main() {
 
     testWidgets('Maps failed to download: RETRY MAPS, and its tile says why with Retry until one works', (tester) async {
       final platform = MockPlatformService()..releasesFailure = 'rate_limited';
-      final c = await boot(tester, const ApexTheme(), platform);
+      final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
       c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
       final maps = appCatalog.firstWhere((a) => a.id == 'maps');
       c.read(appManagerProvider.notifier).install(maps);
@@ -115,7 +127,7 @@ void main() {
 
     testWidgets('Maps not installed, on the move: Apps stays shut, no failed launch', (tester) async {
       final platform = MockPlatformService();
-      final c = await boot(tester, const ApexTheme(), platform);
+      final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
       ride(c, 30);
       await settle(tester);
       await tester.tap(k('shortcut-key'));
@@ -127,7 +139,7 @@ void main() {
 
     testWidgets('Maps installed: MAPS, live on the move as the catalog says', (tester) async {
       final platform = MockPlatformService()..setInstalled('app.organicmaps.web');
-      final c = await boot(tester, const ApexTheme(), platform);
+      final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
       await c.read(appManagerProvider.notifier).refresh();
       ride(c, 30);
       await settle(tester);
@@ -140,7 +152,7 @@ void main() {
 
     testWidgets('installed again: the key follows on the way back to the dashboard', (tester) async {
       final platform = MockPlatformService();
-      final c = await boot(tester, const ApexTheme(), platform);
+      final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
       await settle(tester);
       expect(find.text('GET MAPS'), findsOneWidget);
       platform.setInstalled('app.organicmaps.web');

@@ -42,9 +42,10 @@ class _StartOver extends ConsumerWidget {
           const SectionHeader('Your settings'),
           RecoveryCard(
             id: 'rider-reset',
-            title: 'Start over with default settings',
-            caption: 'For you only. The scooter\'s own settings stay.',
-            action: 'Start over',
+            title: 'Reset my dashboard settings',
+            caption: 'Your theme, brightness, sounds, units, shortcut key and tips go back to how OpenDash came. '
+                'Only yours: other riders, your apps, the passcode and the scooter\'s own settings stay.',
+            action: 'Reset',
             enabled: !ref.watch(ridingLockoutProvider),
             onTap: () {
               uiTap('rider-reset');
