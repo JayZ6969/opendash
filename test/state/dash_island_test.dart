@@ -1145,6 +1145,28 @@ void main() {
       });
     });
 
+    test('a pull on an island holding the lock countdown wakes it, and does nothing else', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 5));
+        b.emit('outside', {});
+        async.elapse(AidlVehicleNotifier.idleLockAfter - AidlVehicleNotifier.idleLockWarning + const Duration(seconds: 1));
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking in '));
+        b.emit('touch', {});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        async.flushMicrotasks();
+        expect(_lockLine(b.sets.last), isNull, reason: 'the touch is a sign of the rider');
+        expect(platform.overlayCalls, isEmpty);
+        expect(b.sets.last['state'], isNot('panel'));
+        expect(_logged('island', 'gesture').last, containsPair('why', 'held'));
+      });
+    });
+
     test('touches on the sheet are signs of the rider: no countdown while browsing', () {
       island((async, c, b, platform, v) {
         AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
@@ -1255,6 +1277,46 @@ void main() {
       island((async, c, b, platform, v) {
         open(async, c, auto);
         expect(b.sets.last['guide'], isNull, reason: 'OpenDash\'s own island draws no guide');
+      });
+    });
+
+    test('a step waits for the rider: no idle tuck while it shows, and the tuck comes back after', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter * 3);
+        expect(b.sets.last['state'], isNot('tucked'));
+        expect(guide(b)!['step'], 'tap');
+        b.emit('guide', {'choice': 'skip'});
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('a pull up during the guide still tucks', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        c.read(islandGuideProvider.notifier).next();
+        c.read(islandGuideProvider.notifier).next();
+        open(async, c, auto);
+        expect(guide(b)!['step'], 'pullUp');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('over a non-ride app, where only the row is drawn, the steps speak of the row', () {
+      final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+      island((async, c, b, platform, v) {
+        helper5(b);
+        platform.setInstalled(weather.package);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        expect(guide(b)!['text'], GuideStep.tap.navText);
+        expect(guide(b)!['text'], isNot(contains('island')));
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(islandGuideProvider), GuideStep.pullDown);
       });
     });
 
@@ -1897,10 +1959,11 @@ void main() {
         ride(v);
         open(async, c, auto);
         expect(b.sets.last['sub'], isNull);
-        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
+        expect(b.sets.last['opens'], isFalse, reason: 'no grabber on the move (spec 5.7)');
         v.setSpeed(0);
         v.setVehicleState(VehicleState.parked);
         expect(b.sets.last['sub'], {'text': 'Tap for more'});
+        expect(b.sets.last['opens'], isTrue, reason: 'the handle shows that it opens');
         b.emit('tap', {'id': 'row'});
         expect(b.sets.last['opens'], isFalse);
         b.emit('tap', {'id': 'row'});

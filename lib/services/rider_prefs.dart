@@ -51,6 +51,7 @@ abstract final class RiderPrefs {
     PrefsKeys.accessWelcomed,
     PrefsKeys.accessDeclined,
     PrefsKeys.islandRecentApps,
+    PrefsKeys.appsRecentClosed,
     PrefsKeys.islandOpened,
     PrefsKeys.islandBackWanted,
     PrefsKeys.helperWanted,

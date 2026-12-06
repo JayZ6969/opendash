@@ -254,8 +254,13 @@ class MockPlatformService implements PlatformService {
   RecentRead? recent;
   final closed = <String>[];
 
+  int recentReads = 0;
+
   @override
-  Future<RecentRead?> recentApps() async => recent;
+  Future<RecentRead?> recentApps() async {
+    recentReads++;
+    return recent;
+  }
 
   @override
   Future<bool> closeApp(String package) async {
