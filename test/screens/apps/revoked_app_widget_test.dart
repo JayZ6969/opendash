@@ -57,7 +57,10 @@ void main() {
     await settle(tester);
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
-    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await tester.tap(find.byKey(const ValueKey('apps-group-store')));
+    await settle(tester);
+    final card = find.byKey(const ValueKey('app-weather'));
+    if (card.evaluate().isNotEmpty) await tester.ensureVisible(card);
     await settle(tester);
   }
 

@@ -25,7 +25,7 @@ import 'screens/boot/boot_screen.dart';
 import 'screens/diagnostics/diagnostics_screen.dart';
 import 'screens/charging/charging_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
-import 'screens/apps/app_launcher_screen.dart';
+import 'screens/apps/apps_sheet.dart';
 import 'screens/apps/app_placeholder_screen.dart';
 import 'screens/locked/locked_screen.dart';
 import 'screens/ota/ota_screen.dart';
@@ -56,6 +56,8 @@ import 'providers/vehicle_provider.dart';
 import 'dev/island_preview.dart';
 import 'state/bus_log_state.dart';
 import 'state/dash_island.dart';
+import 'state/app_surface.dart';
+import 'state/dash_snapshot.dart';
 import 'state/usage_ping.dart';
 import 'state/alert_state.dart';
 import 'state/access_state.dart';
@@ -293,11 +295,21 @@ Future<void> _startAnalytics() async {
     'sensors': (device['sensors'] ?? '').split('\n').where((p) => p.isNotEmpty).toList(),
   }, const {'stock_packages', 'props', 'sensors'});
   // Kept alive for the whole process; there is no detach-and-rebuild.
+  // The Apps sheet over another app keeps the lent engine resumed
+  // (`AppsOverlay.kt`): that is not OpenDash in front, so none of it may
+  // reach what follows the dashboard's own screen (the island would hide,
+  // the scooter's HHMIS slot would be claimed back).
+  var borrowed = false;
+  bool overlaid() => _currentContainer?.read(appSurfaceProvider) == AppSurface.overlay;
   AppLifecycleListener(
-    onStateChange: (state) => logger.log('app', 'lifecycle', {'state': state.name}),
+    onStateChange: (state) => logger.log('app', 'lifecycle', {'state': state.name, if (overlaid()) 'surface': 'overlay'}),
     // The HHMIS slot watchdog runs only while we are in front; paused, the
     // stock dashboard may own the slot.
     onResume: () {
+      if (overlaid()) {
+        borrowed = true;
+        return;
+      }
       _foreground = true;
       _aidlVehicle()?.onLifecycleResume();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecycleResume();
@@ -307,8 +319,16 @@ Future<void> _startAnalytics() async {
       // Back from the system installer or the "Install unknown apps" screen.
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
-    onInactive: () => _currentContainer?.read(appManagerProvider.notifier).onInactive(),
+    onInactive: () {
+      if (overlaid() || borrowed) return;
+      _currentContainer?.read(appManagerProvider.notifier).onInactive();
+    },
     onPause: () {
+      // The lent engine handed back to a dashboard that is still behind.
+      if (borrowed) {
+        borrowed = false;
+        return;
+      }
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();
       if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecyclePause();
@@ -343,9 +363,15 @@ void _start() {
   FrameStats(
     moving: () => container.read(vehicleProvider).speed > 0,
     lockout: () => container.read(ridingLockoutProvider),
+    surface: () => container.read(appSurfaceProvider) == AppSurface.overlay
+        ? 'overlay'
+        : container.read(appLauncherOpenProvider)
+            ? 'apps_sheet'
+            : 'dash',
   ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
+  installAppSurface(container);
   container.read(accessProvider);
   // Before a way out to the stock dashboard is drawn: removed or turned
   // off, it is not offered.
@@ -389,11 +415,12 @@ void _start() {
   });
 }
 
-class OpenDashApp extends StatelessWidget {
+class OpenDashApp extends ConsumerWidget {
   const OpenDashApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final overlay = ref.watch(appSurfaceProvider) == AppSurface.overlay;
     return MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,
@@ -408,6 +435,15 @@ class OpenDashApp extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const DesignCanvas(),
+      // Over another app only the Apps sheet is drawn; the dash is kept,
+      // not painted and its tickers held, so the hand-back costs no rebuild.
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child!)),
+          if (overlay) const OverlayAppsSheet(),
+        ],
+      ),
     );
   }
 }
@@ -790,7 +826,9 @@ class _Root extends ConsumerWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          AnimatedSwitcher(
+          RepaintBoundary(
+            key: dashBoundaryKey,
+            child: AnimatedSwitcher(
             duration: DashMotion.normal,
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeIn,
@@ -812,6 +850,7 @@ class _Root extends ConsumerWidget {
                 const DashboardScreen(key: ValueKey('dashboard')),
             },
           ),
+          ),
           if (screen == ScreenState.charging)
             const RepaintBoundary(child: ControlPanel(charging: true)),
           if (screen == ScreenState.parked ||
@@ -829,7 +868,7 @@ class _Root extends ConsumerWidget {
             const SettingsLookScope(child: LicensesScreen()),
             const SettingsLookScope(child: TouchTestScreen()),
             const SettingsLookScope(child: OtaScreen()),
-            const SettingsLookScope(child: AppLauncherScreen()),
+            const SettingsLookScope(child: DashAppsSheet()),
             const SettingsLookScope(child: DiagnosticsScreen()),
             const SettingsLookScope(child: BtDevicesScreen()),
             if (showStatusBar) const _Chrome(),

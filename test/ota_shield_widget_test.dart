@@ -77,7 +77,7 @@ void main() {
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
     expect(k('app-${CatalogApp.otaShieldId}'), findsNothing);
-    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await tester.tap(k('apps-group-store'));
     await settle(tester);
     expect(k('app-browser'), findsOneWidget);
   });
@@ -90,7 +90,7 @@ void main() {
     await pumpApp(tester, catalogKey: fx('test_key.pub.b64').trim());
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
-    container.read(appsSectionProvider.notifier).set(AppSection.parked);
+    await tester.tap(k('apps-group-store'));
     await settle(tester);
     expect(container.read(otaShieldShownProvider), isFalse);
     expect(k('app-zzz'), findsNothing);
@@ -112,8 +112,9 @@ void main() {
 
     container.read(appLauncherOpenProvider.notifier).open();
     await settle(tester);
-    container.read(appsSectionProvider.notifier).set(AppSection.advanced);
+    await tester.tap(k('apps-group-store'));
     await settle(tester);
+    await tester.ensureVisible(k('shield-tile-status'));
     expect(tester.widget<Text>(k('shield-tile-status')).data, 'Not blocking');
   });
 

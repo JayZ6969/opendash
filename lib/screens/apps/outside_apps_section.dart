@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/analytics_logger.dart';
-import '../../services/platform_provider.dart';
+import '../../services/app_icon_cache.dart';
+import '../../state/app_surface.dart';
+import '../../state/apps_sheet_state.dart';
 import '../../services/platform_service.dart';
 import '../../state/apps_state.dart';
 import '../../state/outside_apps.dart';
@@ -14,35 +18,71 @@ import '../../theme/typography.dart';
 import '../settings/settings_look.dart';
 import '../settings/widgets.dart';
 
-/// An app's own launcher icon, read once per package.
-final appIconProvider = FutureProvider.family<Uint8List?, String>((ref, package) async {
-  try {
-    return await ref.read(platformServiceProvider).appIcon(package);
-  } catch (_) {
-    return null;
-  }
-});
+/// An app's own launcher icon from [appIconCacheProvider], loaded in the
+/// background the first time it is shown; its first letter until then.
+class InstalledAppIcon extends ConsumerStatefulWidget {
+  const InstalledAppIcon(this.package, {super.key, required this.label, this.size = 56});
+  final String package;
+  final String label;
+  final double size;
 
-class _Icon extends ConsumerWidget {
+  @override
+  ConsumerState<InstalledAppIcon> createState() => _InstalledAppIconState();
+}
+
+class _InstalledAppIconState extends ConsumerState<InstalledAppIcon> {
+  late final AppIconCache _cache = ref.read(appIconCacheProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _cache.addListener(_changed);
+    if (_cache.peek(widget.package) == null) unawaited(_cache.load(widget.package));
+  }
+
+  @override
+  void didUpdateWidget(InstalledAppIcon old) {
+    super.didUpdateWidget(old);
+    if (old.package != widget.package && _cache.peek(widget.package) == null) unawaited(_cache.load(widget.package));
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _cache.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ref.watch(uiThemeProvider);
+    final image = _cache.peek(widget.package);
+    final size = widget.size;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: image != null
+          ? RawImage(image: image, width: size, height: size, filterQuality: FilterQuality.medium)
+          : DecoratedBox(
+              decoration: BoxDecoration(color: theme.ink, borderRadius: BorderRadius.circular(DashRadius.chip), border: Border.all(color: theme.slate)),
+              child: Center(
+                child: Text(widget.label.characters.firstOrNull?.toUpperCase() ?? '', style: DashText.title(size * 0.45, color: theme.bone)),
+              ),
+            ),
+    );
+  }
+}
+
+class _Icon extends StatelessWidget {
   const _Icon(this.app, {this.size = 56});
   final InstalledApp app;
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ref.watch(uiThemeProvider);
-    final png = ref.watch(appIconProvider(app.package)).value;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: png != null
-          ? Image.memory(png, width: size, height: size, gaplessPlayback: true)
-          : DecoratedBox(
-              decoration: BoxDecoration(color: theme.ink, borderRadius: BorderRadius.circular(DashRadius.chip), border: Border.all(color: theme.slate)),
-              child: Center(child: Text(app.label.characters.first.toUpperCase(), style: DashText.title(size * 0.45, color: theme.bone))),
-            ),
-    );
-  }
+  Widget build(BuildContext context) => InstalledAppIcon(app.package, label: app.label, size: size);
 }
 
 /// Apps → Warnings: each installed app the catalogue warns about, why, and
@@ -94,14 +134,16 @@ class WarnedAppsList extends ConsumerWidget {
                             'Remove',
                             key: ValueKey('flagged-remove-${w.app.package}'),
                             color: DashColors.warning,
-                            onTap: () => ref.read(outsideAppsProvider.notifier).remove(w),
+                            onTap: () => ref.read(appSurfaceProvider) == AppSurface.overlay
+                                ? ref.read(appsSheetActionsProvider).toDash(then: SheetHandOver.remove, id: w.app.package)
+                                : ref.read(outsideAppsProvider.notifier).remove(w),
                           ),
                           const SizedBox(width: 16),
                           TextButtonLink(
                             'Open anyway',
                             key: ValueKey('flagged-open-${w.app.package}'),
                             color: theme.ash,
-                            onTap: () => ref.read(warnedOpenProvider.notifier).ask(w),
+                            onTap: () => ref.read(appsSheetActionsProvider).warnedOpen(ref.read(appSurfaceProvider), w),
                           ),
                         ],
                       ),

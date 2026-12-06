@@ -170,7 +170,9 @@ void main() {
         c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
         c.read(appLauncherOpenProvider.notifier).open();
         await settle(tester);
-        expect(k('app-stock-dashboard'), findsNothing);
+        expect(k('apps-tile-stock-dashboard'), findsNothing);
+        await tester.tap(k('apps-group-store'));
+        await settle(tester);
         expect(k('app-maps'), findsOneWidget);
       });
 

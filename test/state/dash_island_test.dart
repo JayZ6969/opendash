@@ -10,12 +10,16 @@ import 'package:opendash/providers/vehicle_commands.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/state/access_state.dart';
+import 'package:opendash/state/app_surface.dart';
+import 'package:opendash/state/apps_sheet_state.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/dash_island.dart';
 import 'package:opendash/state/format_settings.dart';
+import 'package:opendash/state/island_guide.dart';
 import 'package:opendash/state/range_readout.dart';
 import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/prompt_surface.dart';
@@ -142,8 +146,33 @@ void main() {
   }
 
   group('with OpenDash Helper', () {
-    void helper(_Bridge b, {bool connected = true, bool a11y = true}) =>
-        b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': 3, 'installed': 9});
+    void helper(_Bridge b, {bool connected = true, bool a11y = true, int version = 3}) =>
+        b.emit('helper', {'connected': connected, 'a11y': a11y, 'drawsIsland': connected && a11y, 'version': version, 'installed': 9});
+
+    test('a version 4 helper never gets the sheet: More opens the panel, no overlay', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        helper(b, version: 4);
+        open(async, c, weather);
+        b.emit('tap', {'id': 'more'});
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.map((s) => s['state']), isNot(contains('sheet')));
+        expect(platform.overlayCalls, isEmpty);
+        expect(b.sets.last.containsKey('pulls'), isFalse);
+      });
+    });
+
+    test('a version 5 helper, or OpenDash\'s own window, is sent pulls', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last.containsKey('pulls'), isTrue);
+        helper(b, version: 5);
+        expect(b.sets.last.containsKey('pulls'), isTrue);
+        helper(b, version: 4);
+        expect(b.sets.last.containsKey('pulls'), isFalse);
+      });
+    });
 
     test('the helper hears locked, moving, in front and the projection apps, whether or not the island is up', () {
       island((async, c, b, platform, v) {
@@ -731,6 +760,495 @@ void main() {
         open(async, c, auto);
         async.elapse(const Duration(seconds: 3));
         expect(b.pings, 3);
+      });
+    });
+  });
+
+  group('pulls', () {
+    final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+
+    test('pull down opens the panel, pull up closes it, a second pull up tucks', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'panel');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2});
+        expect(b.sets.last['state'], 'compact');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 3});
+        expect(b.sets.last['state'], 'tucked');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'compact', 'to': 'tucked'});
+      });
+    });
+
+    test('a pull from the helper reaches Dart as a gesture', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('the nav row tucks on a pull up', () {
+      island((async, c, b, platform, v) {
+        platform.setInstalled(weather.package);
+        helper5(b);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('pulls are ignored on the move', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        expect(b.sets.last['pulls'], isFalse);
+        final before = b.sets.length;
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.length, before);
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'compact', 'to': 'ignored', 'why': 'moving'});
+      });
+    });
+
+    test('pulls never act on an island holding an alert', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'attention');
+        expect(b.sets.last['pulls'], isFalse);
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'attention');
+        expect(_logged('island', 'gesture').last['why'], 'held');
+      });
+    });
+
+    test('no pulls during an idle-lock countdown', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 5));
+        b.emit('outside', {});
+        async.elapse(AidlVehicleNotifier.idleLockAfter - AidlVehicleNotifier.idleLockWarning + const Duration(seconds: 1));
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking in '));
+        expect(b.sets.last['pulls'], isFalse);
+      });
+    });
+
+    test('no pulls while data is not live', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.debugUntrusted();
+        async.flushMicrotasks();
+        expect(b.sets.last['pulls'], isFalse);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(_logged('island', 'gesture').last['why'], 'not_live');
+      });
+    });
+
+    test('the open panel offers All apps and the three most recent apps', () {
+      island((async, c, b, platform, v) {
+        final brave = appCatalog.firstWhere((a) => a.id == 'brave');
+        final newpipe = appCatalog.firstWhere((a) => a.id == 'newpipe');
+        for (final a in [weather, brave, newpipe]) {
+          platform.setInstalled(a.package);
+        }
+        platform.recent = RecentRead(apps: [
+          RecentApp(weather.package, 30),
+          RecentApp(brave.package, 20),
+          const RecentApp('org.videolan.vlc', 15),
+          RecentApp(newpipe.package, 10),
+        ]);
+        platform.frontPackage = auto.package;
+        open(async, c, auto);
+        async.elapse(const Duration(seconds: 3));
+        b.emit('tap', {'id': 'row'});
+        async.flushMicrotasks();
+        expect(b.sets.last['allApps'], isTrue);
+        final ids = [for (final a in b.sets.last['apps']! as List) (a as Map)['id']];
+        expect(ids, ['weather', 'brave', 'newpipe']);
+        expect(ids.length, lessThanOrEqualTo(DashIsland.appsShown));
+      });
+    });
+
+    test('a pull down on the open panel goes to All apps', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open']);
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'pull'});
+      });
+    });
+
+    test('no All apps on the move', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        b.emit('tap', {'id': 'row'});
+        expect(b.sets.last['state'], 'panel');
+        expect(b.sets.last['allApps'], isFalse);
+        b.emit('tap', {'id': 'allApps'});
+        expect(c.read(appLauncherOpenProvider), isFalse);
+      });
+    });
+
+    test('hold is logged and changes nothing', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'hold', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last['kind'], 'hold');
+      });
+    });
+
+    test('a pull down on the tab brings the island back', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_down', 'from': 'tucked', 'to': 'compact'});
+      });
+    });
+
+    test('a pull up on the tab does nothing', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    test('over Android\'s own screens the tucked row untucks on a pull down', () {
+      island((async, c, b, platform, v) {
+        platform.notificationAccess = false;
+        helper5(b);
+        c.read(appManagerProvider.notifier).launch(auto);
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'controls');
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'controls');
+      });
+    });
+  });
+
+  group('the Apps sheet over apps', () {
+    final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+
+    test('a second pull down over a ride app opens the sheet; Close shrinks it back to the panel', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open']);
+        expect(c.read(overlaySheetProvider), SheetOrigin.island);
+        expect(b.sets.last['state'], 'sheet');
+        expect(b.sets.last['pulls'], isFalse);
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open', 'close']);
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('More on the nav row opens the sheet and Close returns to the row', () {
+      island((async, c, b, platform, v) {
+        platform.setInstalled(weather.package);
+        helper5(b);
+        open(async, c, weather);
+        expect(b.sets.last['state'], 'controls');
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'controls');
+      });
+    });
+
+    test('All apps on the panel opens the sheet over the app', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, ['open']);
+        expect(c.read(appLauncherOpenProvider), isFalse, reason: 'the dash stays behind');
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'panel'});
+      });
+    });
+
+    test('with the sheet up the island model stays (state sheet), never a hide', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(b.hides, isEmpty);
+        expect(b.sets.last['state'], 'sheet');
+        async.elapse(const Duration(seconds: 30));
+        expect(b.hides, isEmpty);
+        expect(b.sets.last['state'], 'sheet', reason: 'no tuck, no panel timeout under the sheet');
+      });
+    });
+
+    test('opening an app from the sheet hands back first', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        platform.setInstalled(weather.package);
+        c.read(appManagerProvider.notifier).refresh();
+        async.flushMicrotasks();
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        c.read(overlaySheetProvider.notifier).launch(weather);
+        async.elapse(const Duration(seconds: 1));
+        expect(platform.callOrder.where((m) => m == 'closeAppsOverlay' || m == 'launchApp' || m == 'openAppsOverlay').toList(),
+            ['openAppsOverlay', 'closeAppsOverlay']);
+        expect(c.read(outsideAppProvider)?.id, weather.id);
+      });
+    });
+
+    test('a system page that hides overlays: the sheet does not open and the dash is not forced', () {
+      island((async, c, b, platform, v) {
+        platform.overlayOpens = false;
+        open(async, c, auto);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(c.read(appLauncherOpenProvider), isFalse);
+        expect(_logged('apps', 'sheet_refused').single, {'reason': 'overlay_refused'});
+        expect(b.sets.last['state'], 'panel');
+      });
+    });
+
+    test('Kotlin closing the window (a touch outside, overlays hidden, the dash gone) gives the island back', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        surfaceChanged(c, AppSurface.dash, reason: 'hidden');
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(platform.overlayCalls, ['open'], reason: 'not closed a second time');
+        expect(b.sets.last['state'], 'panel');
+        expect(_logged('apps', 'sheet_closed').last, {'reason': 'hidden'});
+      });
+    });
+
+    void sheetUp(FakeAsync async, ProviderContainer c, _Bridge b) {
+      open(async, c, auto);
+      b.emit('tap', {'id': 'row'});
+      b.emit('tap', {'id': 'allApps'});
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetProvider), isNotNull);
+    }
+
+    test('riding starts with the overlay sheet up: hand-back first, then the moving island', () {
+      island((async, c, b, platform, v) {
+        sheetUp(async, c, b);
+        ride(v);
+        async.flushMicrotasks();
+        expect(platform.overlayCalls.last, 'close');
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['moving'], isTrue);
+        expect(_logged('apps', 'sheet_closed').single, {'reason': 'riding'});
+      });
+    });
+
+    for (final (name, raise, reason) in <(String, void Function(_Vehicle v), String)>[
+      ('a critical alert', (v) {
+        v.setVehicleState(VehicleState.ready);
+        v.setSideStand(true);
+      }, 'critical'),
+      ('the MoveOS 5 Got it', (v) => v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+          action: AlertAction.ackLowBattery)), 'answer'),
+      ('the scooter locking', (v) => v.setLocked(true), 'locked'),
+      ('Data not live', (v) => v.debugUntrusted(), 'not_live'),
+    ]) {
+      test('$name closes the sheet and the island holds it', () {
+        island((async, c, b, platform, v) {
+          sheetUp(async, c, b);
+          raise(v);
+          async.elapse(const Duration(milliseconds: 50));
+          expect(c.read(overlaySheetProvider), isNull);
+          expect(platform.overlayCalls.last, 'close');
+          expect(_logged('apps', 'sheet_closed').last, {'reason': reason});
+          if (reason == 'critical' || reason == 'answer') expect(b.sets.last['state'], 'attention');
+        });
+      });
+    }
+
+    test('an idle-lock countdown closes the sheet', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        sheetUp(async, c, b);
+        async.elapse(AidlVehicleNotifier.idleLockAfter);
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(_logged('apps', 'sheet_closed').last, {'reason': 'lock_countdown'});
+        expect(_lockLine(b.sets.last)!['text'], startsWith('Locking'));
+      });
+    });
+
+    test('touches on the sheet are signs of the rider: no countdown while browsing', () {
+      island((async, c, b, platform, v) {
+        AnalyticsLogger.instance.monoOverride = () => async.elapsed.inMicroseconds;
+        addTearDown(() => AnalyticsLogger.instance.monoOverride = null);
+        v.setVehicleState(VehicleState.parked);
+        v.setSideStand(true);
+        platform.frontPackage = auto.package;
+        sheetUp(async, c, b);
+        for (var i = 0; i < 6; i++) {
+          async.elapse(const Duration(seconds: 20));
+          b.emit('outside', {});
+        }
+        expect(c.read(overlaySheetProvider), isNotNull);
+      });
+    });
+
+    test('a toast with the sheet up waits and shows on the island after Close', () {
+      island((async, c, b, platform, v) {
+        sheetUp(async, c, b);
+        c.read(toastProvider.notifier).show('Saved');
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).close('close');
+        async.flushMicrotasks();
+        expect(b.sets.last['note'], 'Saved', reason: 'back on the open panel, as its note');
+      });
+    });
+
+    test('the sheet cannot open while an alert holds the island', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, isEmpty);
+      });
+    });
+
+    test('a version 4 helper never gets the sheet: All apps brings the dash forward', () {
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 4, 'installed': 14});
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(platform.overlayCalls, isEmpty);
+        expect(c.read(appLauncherOpenProvider), isTrue);
+      });
+    });
+  });
+
+  group('the island guide', () {
+    void helper5(_Bridge b) =>
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 5, 'installed': 15});
+    Map<Object?, Object?>? guide(_Bridge b) => b.sets.last['guide'] as Map<Object?, Object?>?;
+
+    test('shown the first time the island is over an app while stopped and unlocked', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        expect(guide(b)!['step'], 'tap');
+        expect(guide(b)!['index'], 1);
+        expect(guide(b)!['of'], 5);
+        expect(guide(b)!['text'], GuideStep.tap.text);
+      });
+    });
+
+    test('each step waits for its gesture or Next', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        expect(guide(b)!['step'], 'pullDown');
+        b.emit('guide', {'choice': 'next'});
+        expect(guide(b)!['step'], 'pullUp');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 1});
+        expect(c.read(islandGuideProvider), GuideStep.hold);
+      });
+    });
+
+    test('Skip ends it for good', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        b.emit('guide', {'choice': 'skip'});
+        expect(b.sets.last['guide'], isNull);
+        expect(c.read(islandGuideProvider), isNull);
+        expect(_logged('island', 'guide').last, {'step': 'tap', 'how': 'skip'});
+      });
+    });
+
+    test('never while moving, and not without a helper that draws it', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        ride(v);
+        async.flushMicrotasks();
+        expect(b.sets.last['guide'], isNull);
+      });
+      island((async, c, b, platform, v) {
+        b.emit('helper', {'connected': true, 'a11y': true, 'drawsIsland': true, 'version': 4, 'installed': 14});
+        open(async, c, auto);
+        expect(b.sets.last['guide'], isNull);
+      });
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        expect(b.sets.last['guide'], isNull, reason: 'OpenDash\'s own island draws no guide');
+      });
+    });
+
+    test('not over an alert that holds the island', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        v.setNotice(const VehicleNotice(189, 'Time to charge', 'Confirm to ride on', AlertPriority.warning,
+            action: AlertAction.ackLowBattery));
+        async.flushMicrotasks();
+        expect(b.sets.last['guide'], isNull);
       });
     });
   });

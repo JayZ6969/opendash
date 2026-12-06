@@ -15,6 +15,8 @@
     <!-- ACTION_DELETE: going back from a bad version of an app; a normal permission. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The Apps sheet's Close: the polite close for background apps, never a force stop. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- "Modify system settings": switching the hotspot (Hotspot.kt). Granted by the command service. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

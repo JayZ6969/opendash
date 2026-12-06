@@ -10,7 +10,7 @@ package `in`.abhijithvijayan.opendash.helper
 object HelperContract {
     /// Raised with every change to this file's meaning. Each side says its
     /// own (MSG_HELLO, MSG_WELCOME) and uses only what both know.
-    const val VERSION = 4
+    const val VERSION = 5
 
     /// Version 3 understands the compact, controls and panel model states.
     /// Version 2 helpers shipped with different state names under the same
@@ -20,6 +20,12 @@ object HelperContract {
     /// older helper, or an older OpenDash, OpenDash draws its island itself
     /// and the helper only its row under it, as before.
     const val ISLAND_SINCE = 3
+
+    /// Version 5 understands the `sheet` state (OpenDash's Apps sheet is up:
+    /// no island, no row), reports pulls ([EV_PULL] with [K_KIND], [K_UP])
+    /// and draws the guide (model key `guide`, answered with [EV_GUIDE] and
+    /// [K_CHOICE]). An older helper is never sent any of them.
+    const val SHEET_SINCE = 5
 
     const val OPENDASH = "in.abhijithvijayan.opendash"
     const val OPENDASH_ACTIVITY = "in.abhijithvijayan.opendash.MainActivity"
@@ -77,6 +83,8 @@ object HelperContract {
     const val EV_SNAP = "snap" // K_APP, K_SNAP
     const val EV_DRAWN = "drawn" // K_SEQ, K_STATE: the first frame of that model
     const val EV_HOSTED = "hosted" // K_ON: the helper's island window is up (or gone)
+    const val EV_PULL = "pull" // K_KIND: pull_down, pull_up or hold; K_UP: uptime of the release
+    const val EV_GUIDE = "guide" // K_CHOICE: next or skip
 
     // MSG_HELLO, MSG_WELCOME
     const val K_VERSION = "version"
@@ -117,6 +125,8 @@ object HelperContract {
     const val K_STATE = "state"
     const val K_ON = "on"
     const val K_STALE = "stale"
+    const val K_KIND = "kind"
+    const val K_UP = "up"
 
     // MSG_RECOVERY
     const val K_CAUSE = "cause"
