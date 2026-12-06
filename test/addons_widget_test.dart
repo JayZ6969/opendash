@@ -160,6 +160,29 @@ void main() {
     expect(find.text('SPORT accent updated'), findsOneWidget);
   });
 
+  testWidgets('the DIY accent is offered only on a scooter with the mode, under its own name', (tester) async {
+    await pumpApp(tester);
+    container.read(settingsScreenOpenProvider.notifier).open();
+    await settle(tester);
+    await tester.ensureVisible(k('accent-SPORT'));
+    await settle(tester);
+    expect(k('accent-DIY'), findsNothing);
+    v().setCustomRideSetUp(true);
+    await settle(tester);
+    await tester.ensureVisible(k('accent-DIY'));
+    await settle(tester);
+    final label = container.read(vehicleProvider).customRide.label.toUpperCase();
+    expect(find.descendant(of: k('accent-DIY'), matching: find.text(label)), findsOneWidget);
+    await tester.tap(k('accent-DIY'));
+    await settle(tester);
+    expect(find.text('$label accent'), findsOneWidget);
+    await tester.ensureVisible(k('preset-2'));
+    await tester.tap(k('preset-2'));
+    await settle(tester);
+    expect(container.read(themeProvider).diy, accentPresets[2]);
+    expect(find.text('$label accent updated'), findsOneWidget);
+  });
+
   testWidgets('About credits open the author and repo links as QR codes', (tester) async {
     await pumpApp(tester);
     container.read(settingsScreenOpenProvider.notifier).open();

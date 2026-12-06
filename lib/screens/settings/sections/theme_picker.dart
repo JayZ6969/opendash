@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../providers/mock_provider.dart';
 import '../../../state/active_theme.dart';
+import '../../../state/scooter_capabilities.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/theme_states.dart';
@@ -247,7 +249,8 @@ class _PreviewPainter extends CustomPainter {
   bool shouldRepaint(_PreviewPainter old) => old.t != t;
 }
 
-/// Six mode circles; tapping one reveals the preset grid beneath.
+/// A circle per mode (DIY on a scooter that has it, as its card in Riding
+/// shows); tapping one reveals the preset grid beneath.
 class AccentPicker extends ConsumerStatefulWidget {
   const AccentPicker({super.key});
 
@@ -261,6 +264,11 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(themeProvider);
+    final diy = ref.watch(vehicleProvider.select((v) => v.customRide.known ? v.customRide.label.toUpperCase() : null));
+    final diyShown = diy != null && ref.watch(scooterCapabilitiesProvider.select((s) => s.diyMode));
+    final modes = [for (final m in DashTheme.accentModes) if (m != 'DIY' || diyShown) m];
+    final editing = modes.contains(_editing) ? _editing : null;
+    String label(String mode) => mode == 'DIY' ? diy! : mode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -268,13 +276,13 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
           spacing: 22,
           runSpacing: 12,
           children: [
-            for (final mode in DashTheme.accentModes)
+            for (final mode in modes)
               GestureDetector(
                 key: ValueKey('accent-$mode'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _editing = _editing == mode ? null : mode);
+                  setState(() => _editing = editing == mode ? null : mode);
                 },
                 child: Column(
                   children: [
@@ -285,11 +293,11 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: theme.accentNamed(mode),
-                        border: Border.all(color: _editing == mode ? DashColors.bone : Colors.transparent, width: 2),
+                        border: Border.all(color: editing == mode ? DashColors.bone : Colors.transparent, width: 2),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(mode, style: DashText.mode(DashColors.ash, size: 18)),
+                    Text(label(mode), style: DashText.mode(DashColors.ash, size: 18)),
                   ],
                 ),
               ),
@@ -299,7 +307,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
           duration: DashMotion.fast,
           curve: DashMotion.valueCurve,
           alignment: Alignment.topLeft,
-          child: _editing == null
+          child: editing == null
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.only(top: 16),
@@ -315,7 +323,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('$_editing accent', style: DashText.caption(18)),
+                        Text('${label(editing)} accent', style: DashText.caption(18)),
                         const SizedBox(height: 12),
                         for (var row = 0; row < 2; row++)
                           Padding(
@@ -329,7 +337,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
                                       HapticFeedback.lightImpact();
-                                      ref.read(themeProvider.notifier).setAccent(_editing!, accentPresets[i]);
+                                      ref.read(themeProvider.notifier).setAccent(editing, accentPresets[i], label: label(editing));
                                     },
                                     child: Container(
                                       width: 44,
@@ -338,7 +346,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                                         shape: BoxShape.circle,
                                         color: accentPresets[i],
                                         border: Border.all(
-                                          color: theme.accentNamed(_editing!) == accentPresets[i] ? DashColors.bone : Colors.transparent,
+                                          color: theme.accentNamed(editing) == accentPresets[i] ? DashColors.bone : Colors.transparent,
                                           width: 2,
                                         ),
                                       ),

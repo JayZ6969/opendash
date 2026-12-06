@@ -113,6 +113,22 @@ void main() {
     expect(again.read(themeProvider).sport, const Color(0xFF0000FF));
   });
 
+  test('the DIY accent is stored and kept per style like the stock modes', () async {
+    await prefs({});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.read(themeProvider.notifier).setAccent('DIY', const Color(0xFF00FF00));
+    expect((stored()['overrides'] as Map)['accents'], {'DIY': 0xFF00FF00});
+    c.read(themeProvider.notifier).setTheme(DashTheme.dark, toast: false);
+    expect(c.read(themeProvider).diy, DashTheme.dark.diy);
+    c.read(themeProvider.notifier).setTheme(DashTheme.light, toast: false);
+    expect(c.read(themeProvider).diy, const Color(0xFF00FF00));
+
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    expect(again.read(themeProvider).diy, const Color(0xFF00FF00));
+  });
+
   test('a stored choice naming an unknown theme or palette reads as defaults', () {
     final c = ThemeChoice.fromJson({'v': 1, 'theme': 'nope', 'palette': 'x', 'day': 'dark', 'night': 'light'})!;
     expect(c.theme, 'classic');
