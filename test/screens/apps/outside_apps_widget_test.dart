@@ -155,6 +155,7 @@ void main() {
     await openApps(tester);
     await tester.tap(k('apps-group-all'));
     await settle(tester);
+    expect(find.text('Hold an app to remove it'), findsOneWidget, reason: 'the page has an app that can go');
     await tester.longPress(k('apps-tile-org.notes'));
     await settle(tester);
     expect(find.text('Remove Notes?'), findsOneWidget);

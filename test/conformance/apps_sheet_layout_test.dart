@@ -144,6 +144,15 @@ void main() {
         expect(review.height, greaterThanOrEqualTo(DashTouch.control - 0.5));
         expect(d.offCanvas(['flagged-review', 'flagged-count']), isEmpty);
         expect(d.overlaps(['flagged-review', 'flagged-count']), isEmpty);
+        await tester.tap(find.byKey(const ValueKey('apps-group-all')));
+        await d.settle();
+        const grid = ['apps-remove-hint', 'apps-page-prev', 'apps-page-next', 'apps-page-dot-0'];
+        expect(d.rect('apps-remove-hint'), isNotNull);
+        expect(d.textUnder(DashType.floor), isEmpty);
+        expect(d.offCanvas(grid), isEmpty);
+        expect(d.overlaps(grid), isEmpty);
+        await tester.tap(find.byKey(const ValueKey('apps-group-notTrusted')));
+        await d.settle();
         await tester.tap(find.byKey(const ValueKey('flagged-review')));
         await d.settle();
         checkReview(d);

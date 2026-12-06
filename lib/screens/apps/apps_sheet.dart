@@ -21,6 +21,7 @@ import '../../state/ota_state.dart';
 import '../../state/outside_apps.dart';
 import '../../state/recent_apps.dart';
 import '../../state/remove_apps.dart';
+import '../../state/riding_lockout.dart';
 import '../../state/scooter_capabilities.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -548,7 +549,24 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
         ),
         SizedBox(
           height: DashTouch.control,
-          child: Row(
+          child: Stack(
+            children: [
+              // A long press is the way to remove an app: said once, quietly,
+              // when this page has one that can go and the scooter is stopped.
+              if (!ref.watch(ridingLockoutProvider) &&
+                  shown.skip(page * AppsSheet.perPage).take(AppsSheet.perPage).any(_removable))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Text('Hold an app to remove it',
+                        key: const ValueKey('apps-remove-hint'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DashText.caption(DashType.floor, color: theme.ash)),
+                  ),
+                ),
+              Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _Arrow(
@@ -573,6 +591,8 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                 enabled: page < pages - 1,
                 onTap: () => _pages.animateToPage(page + 1, duration: DashMotion.normal, curve: DashMotion.curve),
               ),
+            ],
+          ),
             ],
           ),
         ),
