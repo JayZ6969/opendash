@@ -528,7 +528,7 @@ class _RideHistoryTable extends StatelessWidget {
             height: 30,
             child: row([
               _formatDate(seg.timestamp),
-              driveModeFromIndex(seg.driveMode).label,
+              seg.driveMode == null ? '—' : driveModeFromIndex(seg.driveMode!).label,
               '${_segmentDistance(seg, useMiles)} ${distanceUnit(useMiles)}',
               '${seg.socUsed.toStringAsFixed(1)}%',
               toDisplayDistanceD(seg.kmPerPercent, useMiles).toStringAsFixed(2),

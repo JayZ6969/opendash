@@ -154,6 +154,7 @@ abstract final class PrefsKeys {
   static const sound = 'sound';
   static const chargeHistory = 'chargeHistory';
   static const rideSegments = 'rideSegments';
+  static const rangeBasis = 'rangeBasis';
   static const chargeLimit = 'chargeLimit';
   static const riding = 'riding';
 

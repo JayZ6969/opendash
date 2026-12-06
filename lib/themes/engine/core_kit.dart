@@ -46,9 +46,10 @@ import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind
 import '../../widgets/overlays/nav_bar.dart' show TurnIcon, turnKindFor;
 import '../../models/app_catalog.dart';
 import '../../state/range_readout.dart';
+import '../../state/screen_state.dart' show ScreenState, screenStateProvider;
 import '../../state/trip_readout.dart';
 import '../../state/temp_readout.dart';
-import '../../state/battery_health_state.dart' show trueRangeProvider;
+import '../../state/battery_health_state.dart' show batteryHealthProvider, trueRangeProvider;
 import '../../state/settings_state.dart';
 import '../../state/toast_state.dart';
 import '../../theme/typography.dart';
@@ -488,7 +489,7 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
   ModeRange range(String label, DriveMode? mode, int km) => ModeRange(
         label: label,
         mode: mode,
-        value: '${scale?.shown(km, useMiles) ?? toDisplayDistance(km, useMiles)}',
+        value: '${scale?.shown(mode, km, useMiles) ?? toDisplayDistance(km, useMiles)}',
         approx: scale?.approx ?? false,
       );
   return ChargingView(
@@ -525,10 +526,16 @@ final chargingViewProvider = Provider<ChargingView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final useF = ref.watch(useFahrenheitProvider);
   final use24 = ref.watch(use24HourProvider);
+  final trueRange = ref.watch(trueRangeProvider);
+  final riding = ref.watch(screenStateProvider) == ScreenState.riding;
+  final health = ref.watch(batteryHealthProvider.select((h) => (h.rangeBasis, h.latestRawSoc)));
   final scale = modeRangeScale(
     ref.watch(rangeReadoutProvider),
-    stockKm: ref.watch(trueRangeProvider.select((t) => t.stockRangeKm)),
+    trueRange: trueRange,
     peeking: ref.watch(rangePeekProvider),
+    mode: ref.watch(vehicleProvider.select((v) => v.driveMode)),
+    basis: riding ? const {} : health.$1,
+    soc: health.$2 > 0 ? health.$2 : ref.watch(vehicleProvider.select((v) => v.batterySoc)).toDouble(),
   );
   // The vehicle clock ticks every minute, so the times move on.
   return ref.watch(vehicleProvider

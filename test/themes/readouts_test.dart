@@ -82,7 +82,7 @@ void main() {
 
     test('ranges by mode on the learned range\'s scale while it is shown', () {
       final v = chargingViewFor(charging.copyWith(rangeEco: 150, rangeNormal: 133), const ChargeEnergyState(),
-          useMiles: false, useF: false, use24: true, now: now, scale: const ModeRangeScale(0.8, approx: true));
+          useMiles: false, useF: false, use24: true, now: now, scale: const ModeRangeScale({DriveMode.eco: 0.8, DriveMode.normal: 0.8}, approx: true));
       expect([for (final r in v.ranges) (r.value, r.approx)], [('120', true), ('105', true)]);
     });
   });

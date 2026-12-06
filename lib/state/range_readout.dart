@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/battery_health.dart';
+import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
 import 'battery_health_state.dart';
 import 'format_settings.dart';
@@ -68,35 +70,61 @@ RangeReadout rangeReadout({
 }
 
 /// The scooter's per-mode figures put on the scale of the range shown above
-/// them: True Range learns one km per % for all modes, so each mode's VCU
-/// figure is corrected by the same factor as the current mode's.
+/// them: each mode's figure times that mode's learned ratio, or, while not
+/// riding, the charge times the km per percent last seen riding in it, as
+/// [BatteryHealthNotifier.estimateRange] does for the mode in use. So the
+/// row for the mode in use reads what the range above it reads.
 class ModeRangeScale {
-  const ModeRangeScale(this.factor, {this.approx = false});
-  final double factor;
+  const ModeRangeScale(this.ratios, {this.fixedKm = const {}, this.approx = false});
+
+  /// By mode; null is the custom mode.
+  final Map<DriveMode?, double> ratios;
+
+  /// Modes with a riding basis while not riding: their figure, in km.
+  final Map<DriveMode?, int> fixedKm;
 
   /// As [RangeReadout.approx]: shown to the nearest 5 and dimmed.
   final bool approx;
 
-  /// [vcuKm] as the rider reads it, in km or miles; to the nearest 5 of
-  /// that unit while [approx].
-  int shown(int vcuKm, bool useMiles) {
-    final d = toDisplayDistance((vcuKm * factor).round(), useMiles);
+  /// [vcuKm], the scooter's figure for [mode], as the rider reads it, in km
+  /// or miles; to the nearest 5 of that unit while [approx].
+  int shown(DriveMode? mode, int vcuKm, bool useMiles) {
+    final km = fixedKm[mode] ?? (vcuKm * (ratios[mode] ?? 1)).round();
+    final d = toDisplayDistance(km, useMiles);
     return approx ? (d / 5).round() * 5 : d;
   }
 
   @override
-  bool operator ==(Object other) => other is ModeRangeScale && other.factor == factor && other.approx == approx;
+  bool operator ==(Object other) =>
+      other is ModeRangeScale && mapEquals(other.ratios, ratios) && mapEquals(other.fixedKm, fixedKm) && other.approx == approx;
   @override
-  int get hashCode => Object.hash(factor, approx);
+  int get hashCode => Object.hash(Object.hashAllUnordered(ratios.entries.map((e) => (e.key, e.value))),
+      Object.hashAllUnordered(fixedKm.entries.map((e) => (e.key, e.value))), approx);
 }
 
 /// Null while the VCU's figures stand as they are: True Range off, too
 /// young, limp, unknown, no VCU figure to scale from, or the rider peeking
-/// at the scooter's own figures.
-ModeRangeScale? modeRangeScale(RangeReadout readout, {required int stockKm, required bool peeking}) {
-  final km = readout.km;
-  if (peeking || readout.kind != RangeKind.trueRange || km == null || stockKm <= 0) return null;
-  return ModeRangeScale(km / stockKm, approx: readout.approx);
+/// at the scooter's own figures. [basis] is
+/// [BatteryHealthState.rangeBasis], empty while riding; [soc] the charge
+/// the estimate used; [mode] the stock mode in use, whose ratio the custom
+/// mode takes (custom rides are stored under it).
+ModeRangeScale? modeRangeScale(
+  RangeReadout readout, {
+  required TrueRange trueRange,
+  required bool peeking,
+  required DriveMode mode,
+  Map<int, double> basis = const {},
+  double soc = 0,
+}) {
+  if (peeking || readout.kind != RangeKind.trueRange || readout.km == null || trueRange.stockRangeKm <= 0) return null;
+  double ratioOf(DriveMode m) => trueRange.modeRatios[driveModeIndex(m)] ?? trueRange.ratio;
+  final ratios = <DriveMode?, double>{for (final m in DriveMode.values) m: ratioOf(m), null: ratioOf(mode)};
+  final fixedKm = <DriveMode?, int>{};
+  for (final m in [...DriveMode.values, null]) {
+    final b = basis[m == null ? customRangeBasisKey : driveModeIndex(m)] ?? 0;
+    if (soc > 0 && b > 0) fixedKm[m] = (soc * b * ratios[m]!).round();
+  }
+  return ModeRangeScale(ratios, fixedKm: fixedKm, approx: readout.approx);
 }
 
 final rangeReadoutProvider = Provider<RangeReadout>((ref) {
