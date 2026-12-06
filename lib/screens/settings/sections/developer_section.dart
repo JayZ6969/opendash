@@ -171,7 +171,7 @@ class _RecoveryPanel extends ConsumerWidget {
             caption: 'Force-stops the stock dashboard if it is still running behind OpenDash.',
             action: 'Stop',
             enabled: !riding,
-            onTap: panel.stopStock,
+            onTap: panel.askStopStock,
           ),
           RecoveryCard(
             id: 'open-stock',
@@ -179,7 +179,7 @@ class _RecoveryPanel extends ConsumerWidget {
             caption: stockReason ?? 'Come back with "← OpenDash" at the top of the screen, or stock Settings → Reboot Scooter.',
             action: 'Open',
             enabled: !riding && stockReason == null,
-            onTap: panel.openStock,
+            onTap: panel.askOpenStock,
           ),
         ],
       ],
