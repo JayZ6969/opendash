@@ -111,7 +111,7 @@ class IslandWindow(
         const val BOOT = IslandRow.BOOT
         const val W_ATTENTION = 560f
         const val W_ACTION = 600f
-        const val W_EXPANDED = 680f
+        const val W_EXPANDED = IslandRow.PANEL_MAX
         const val H_ATTENTION = 96f
         const val H_ACTION = 120f
         const val H_EXPANDED = 220f
@@ -960,8 +960,11 @@ class IslandWindow(
         val count = navCount()
         if (count == 0) return
         val dashboard = model["wayBack"] != false
-        val weights = count + if (dashboard) 0.3f else 0f
-        val unit = (inner - gap * (count - 1)) / weights
+        text.typeface = label
+        text.textSize = 22f
+        val allAppsGlyph = 18f
+        val allAppsNeed = if (bool("allApps")) text.measureText("All apps") + allAppsGlyph + 8f + 24f else 0f
+        val (unit, allAppsW) = IslandRow.navKeys(inner, gap, count, dashboard, allAppsNeed)
         var x = x0 + 18f
         val top = y0 + 130f
         if (dashboard) {
@@ -1012,15 +1015,15 @@ class IslandWindow(
         }
         // Every app: Dart opens the Apps sheet.
         if (bool("allApps")) {
-            tmp.set(x, top, x + unit, top + 72f)
+            tmp.set(x, top, x + allAppsW, top + 72f)
             fill.color = alpha(bone, 0.09f)
             canvas.drawRoundRect(tmp, 20f, 20f, fill)
             stroke.strokeWidth = 1f
             stroke.color = hair
             canvas.drawRoundRect(tmp, 20f, 20f, stroke)
             text.color = bone
-            val glyph = 18f
-            val word = TextUtils.ellipsize("All apps", text, unit - glyph - 24f, TextUtils.TruncateAt.END).toString()
+            val glyph = allAppsGlyph
+            val word = TextUtils.ellipsize("All apps", text, allAppsW - glyph - 24f, TextUtils.TruncateAt.END).toString()
             val left = tmp.centerX() - (glyph + 8f + text.measureText(word)) / 2
             grid(canvas, left, tmp.centerY() - glyph / 2, glyph, bone)
             canvas.drawText(word, left + glyph + 8f, tmp.centerY() + 8f, text)
