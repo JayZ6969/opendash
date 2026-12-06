@@ -784,6 +784,19 @@ void main() {
       });
     });
 
+    test('a tab tucked to the bottom comes back on a pull up, and only that way', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter + const Duration(milliseconds: 10));
+        expect(b.sets.last['state'], 'tucked');
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'tucked', reason: 'down runs into the bottom edge');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 2, 'edge': 'bottom'});
+        expect(b.sets.last['state'], 'compact');
+        expect(_logged('island', 'gesture').last, {'kind': 'pull_up', 'from': 'tucked', 'to': 'compact'});
+      });
+    });
+
     test('a pull from the helper reaches Dart as a gesture', () {
       island((async, c, b, platform, v) {
         helper5(b);
