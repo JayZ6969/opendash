@@ -350,26 +350,7 @@ void main() {
       expect(greetingFor(DateTime(2026, 11, 7, 9), ''), 'Good morning');
     });
 
-    test('shows on the first unlock only, for three seconds', () {
-      fakeAsync((async) {
-        final c = ProviderContainer();
-        c.listen(sessionProvider, (_, _) {});
-        c.listen(greetingProvider, (_, _) {});
-        final v = c.read(vehicleProvider.notifier);
-        v.setConnected(true);
-        expect(c.read(greetingProvider), isNull);
-        v.setLocked(false);
-        expect(c.read(greetingProvider), startsWith('Good '));
-        expect(c.read(greetingProvider), endsWith(', Owner'));
-        async.elapse(const Duration(seconds: 3));
-        expect(c.read(greetingProvider), isNull);
-        v.setLocked(true);
-        v.setLocked(false);
-        expect(c.read(greetingProvider), isNull, reason: 'once per boot');
-        c.dispose();
-      });
-    });
-
+    // When it shows: test/state/greeting_state_test.dart.
   });
 
   group('call over pairing', () {
