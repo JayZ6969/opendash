@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -366,6 +367,18 @@ class PlatformPlugin private constructor(
     }
 
     override fun updateRecord(): Map<String, Any?> = UpdateRecord.read(activity)
+
+    // HHMIS puts the chime level on the notification stream and the motor
+    // level on the alarm stream; what Android holds is what the rider hears.
+    override fun soundStreams(): Map<String, Long> {
+        val audio = activity.getSystemService(AudioManager::class.java) ?: return emptyMap()
+        return mapOf(
+            "chime" to audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION).toLong(),
+            "chime_max" to audio.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION).toLong(),
+            "motor" to audio.getStreamVolume(AudioManager.STREAM_ALARM).toLong(),
+            "motor_max" to audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).toLong(),
+        )
+    }
 
     // build_time_ms / elapsed_realtime_ms: Android starts a clock that was
     // never set at the firmware build date (ro.build.date.utc), so "wall -

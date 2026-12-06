@@ -702,6 +702,12 @@ class MockPlatformService implements PlatformService {
     return null;
   }
 
+  /// What [soundStreams] answers; empty, as off Android.
+  Map<String, int> streams = {};
+
+  @override
+  Map<String, int> soundStreams() => streams;
+
   @override
   Map<String, Object?> updateRecord() => {
     ...record,

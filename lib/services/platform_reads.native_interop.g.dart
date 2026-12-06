@@ -194,6 +194,11 @@ class _PigeonJniCodec {
           .map<JString, JString>(
               (k, v) => MapEntry(writeValue<JString>(k), writeValue<JString>(v)))
           .toJMap() as T;
+            } else if (value is Map<String, int>) {
+      return value
+          .map<JString, JLong>(
+              (k, v) => MapEntry(writeValue<JString>(k), writeValue<JLong>(v)))
+          .toJMap() as T;
             } else if (value is Map<String, Object?>) {
       return value
           .map<JString, JObject?>(
@@ -490,6 +495,20 @@ class _PlatformReadsApiForNativeInterop implements PlatformReadsApiForNativeInte
       if (_jniApi != null) {
         final JByteArray? pigeonVar_res = _jniApi.updateRecord();
         return (_PigeonJniBuffers.decode(pigeonVar_res)! as Map<Object?, Object?>).cast<String, Object?>();
+      } else {
+        throw Exception('No JNI or FFI api available');
+      }
+    } on JThrowable catch (e) {
+      throw _wrapJniException(e);
+    }
+  }
+
+  @override
+  Map<String, int> soundStreams() {
+    try {
+      if (_jniApi != null) {
+        final JByteArray? pigeonVar_res = _jniApi.soundStreams();
+        return (_PigeonJniBuffers.decode(pigeonVar_res)! as Map<Object?, Object?>).cast<String, int>();
       } else {
         throw Exception('No JNI or FFI api available');
       }

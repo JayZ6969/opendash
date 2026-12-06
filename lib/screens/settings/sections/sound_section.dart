@@ -7,7 +7,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 
-class SoundSection extends ConsumerWidget {
+class SoundSection extends ConsumerStatefulWidget {
   const SoundSection({super.key});
 
   static IconData iconFor(SoundPreset p) => switch (p) {
@@ -17,10 +17,24 @@ class SoundSection extends ConsumerWidget {
       };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SoundSection> createState() => _SoundSectionState();
+}
+
+class _SoundSectionState extends ConsumerState<SoundSection> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(soundSettingsProvider.notifier).readStreams();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(soundSettingsProvider);
     final media = ref.watch(vehicleProvider.select((v) => v.volume));
     final n = ref.read(soundSettingsProvider.notifier);
+    bool picked(SoundPreset p) => !s.care && s.preset == p;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,13 +63,13 @@ class SoundSection extends ConsumerWidget {
                 child: SettingsCard(
                   key: ValueKey('preset-${p.name}'),
                   height: 136,
-                  selected: s.preset == p,
-                  background: s.preset == p ? DashColors.bone.withValues(alpha: 0.06) : DashColors.inkLift,
+                  selected: picked(p),
+                  background: picked(p) ? DashColors.bone.withValues(alpha: 0.06) : DashColors.inkLift,
                   onTap: () => n.setPreset(p),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(iconFor(p), size: 28, color: s.preset == p ? DashColors.bone : DashColors.ash),
+                      Icon(SoundSection.iconFor(p), size: 28, color: picked(p) ? DashColors.bone : DashColors.ash),
                       const Spacer(),
                       Text(p.label, style: DashText.value(20)),
                       const SizedBox(height: 4),
@@ -68,6 +82,14 @@ class SoundSection extends ConsumerWidget {
             ],
           ],
         ),
+        if (s.care) ...[
+          const SizedBox(height: 12),
+          Text(
+            'The scooter is in Care, set on the stock dashboard. Pick one above to change it',
+            key: const ValueKey('sound-care-note'),
+            style: DashText.caption(20),
+          ),
+        ],
         const SizedBox(height: 20),
         Text(
           'Also sets the chime style, and the mood the stock dashboard opens in.',

@@ -994,6 +994,9 @@ class AidlVehicleNotifier extends VehicleNotifier {
       _esclUnlockFailDebounce?.cancel();
       _lockRecheck?.cancel();
       _positionLightCheck?.cancel();
+      _hazardCheck?.cancel();
+      _hazardLate?.cancel();
+      _diyStartCheck?.cancel();
       _noticeTimer?.cancel();
       _noticeMinTimer?.cancel();
       _chargeLimitTimer?.cancel();
@@ -1802,9 +1805,17 @@ class AidlVehicleNotifier extends VehicleNotifier {
     next = _settleCharge(delta, next);
     next = _standGrace(next);
     final bound = !state.hhmisConnected && next.hhmisConnected;
+    final readied = next.vehicleState == VehicleState.ready && state.vehicleState != VehicleState.ready;
     _part(5);
     state = next;
     _part(6);
+    if (_hazardCheck != null && (next.turnLeft || next.turnRight)) {
+      _hazardFlashed = true;
+      _hazardFlashMs ??= _hazardWatch.elapsedMilliseconds;
+    }
+    if (unlocked) _diyStartPending = true;
+    if (readied && _diyStartPending) _watchDiyStart();
+    if (next.customRideActive && _diyStartCheck != null) _diyStartSeen = true;
     if (bound) _sendPendingBrightness();
     // A beam an older dashboard (or this one before the backup was turned
     // off) lit and never put out: with no key left to put it out, now.
@@ -2533,6 +2544,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final connected = delta['_connected'];
     if (connected == true && _connectedAtMicros == null) {
       _connectedAtMicros = now;
+      _chimeResynced = false;
       _batchCounter = 0;
       _resetReattach();
       logEvent('hhmis', 'bind_success', {
@@ -2788,6 +2800,13 @@ class AidlVehicleNotifier extends VehicleNotifier {
         });
         ref.read(sunTimesProvider.notifier).set(times);
       }
+    }
+    // The mood the rider's profile stores, replayed at profile load: shown
+    // as stock's `setPersistedMode` does, never sent back.
+    final mood = delta['INT_PROFILE_MODE_UPDATE'];
+    if (mood is int) {
+      logEvent('hhmis', 'sound_mood', {'mood': mood});
+      ref.read(soundSettingsProvider.notifier).mirrorMood(mood);
     }
     final motor = delta['_motorVolume'];
     final chime = delta['_chimeVolume'];
@@ -3166,6 +3185,28 @@ class AidlVehicleNotifier extends VehicleNotifier {
   @override
   Future<bool> setCustomRideEnabled(bool on) =>
       _pushCustomRide(state.customRide.copyWith(enabled: on), profileCustomRideMode, on, 'enabled');
+
+  /// How long after the first READY since an unlock the DIY mode has to
+  /// show up when "Start in this mode" is on.
+  static const diyStartWithin = Duration(seconds: 3);
+
+  bool _diyStartPending = false;
+  bool _diyStartSeen = false;
+  Timer? _diyStartCheck;
+
+  /// Log only, until a scooter log shows whether the VCU honours the
+  /// switch: nothing is shown to the rider.
+  void _watchDiyStart() {
+    _diyStartPending = false;
+    if (state.customRide.isDefault != true) return;
+    _diyStartSeen = state.customRideActive;
+    _diyStartCheck?.cancel();
+    _diyStartCheck = Timer(diyStartWithin, () {
+      _diyStartCheck = null;
+      if (_diyStartSeen || state.customRideActive) return;
+      logEvent('diy', 'start_mode_missed', {'mode': state.driveMode.label});
+    });
+  }
 
   /// `ACTION_DEFAULT_RIDE_MODE_TOGGLE`, on software whose dashboard sends it.
   @override
@@ -4560,10 +4601,52 @@ class AidlVehicleNotifier extends VehicleNotifier {
   /// locally and BOOL_HAZARD_LIGHT_PERSIST_TOGGLE_STAT overwrites it. Reading
   /// it off both turn signals sent 1 on every tap: they flash on separate
   /// frames, so they are never true together.
+  ///
+  /// The scooter does not echo the toggle, so a rider's tap is checked
+  /// against the turn signals: no flashing within [hazardEcho] of an on
+  /// puts the button back off, flashing still there at the end of it after
+  /// an off shows it on again. Nothing is sent again.
   @override
   void toggleHazard() {
     if (throttled('hazard')) return;
-    _setHazard(!hazardOn, onSent: true);
+    final on = !hazardOn;
+    _setHazard(on, onSent: true);
+    _watchHazard(on);
+  }
+
+  static const hazardEcho = Duration(milliseconds: 2500);
+
+  /// An off still counts flashes seen in this last part of [hazardEcho].
+  static const hazardStillFlashing = Duration(milliseconds: 1000);
+
+  Timer? _hazardCheck;
+  Timer? _hazardLate;
+  bool _hazardFlashed = false;
+  int? _hazardFlashMs;
+  final _hazardWatch = Stopwatch();
+
+  void _watchHazard(bool on) {
+    _hazardCheck?.cancel();
+    _hazardLate?.cancel();
+    _hazardFlashed = false;
+    _hazardFlashMs = null;
+    _hazardWatch
+      ..reset()
+      ..start();
+    if (!on) {
+      _hazardLate = Timer(hazardEcho - hazardStillFlashing, () {
+        _hazardFlashed = false;
+        _hazardFlashMs = null;
+      });
+    }
+    _hazardCheck = Timer(hazardEcho, () {
+      _hazardCheck = null;
+      final ok = _hazardFlashed == on;
+      logEvent('hazard', 'confirm', {'asked': on, 'ok': ok, 'ms': _hazardFlashMs});
+      if (ok || state.hazard != on) return;
+      state = state.copyWith(hazard: !on);
+      if (on) toast('Scooter did not confirm hazard', ToastType.warning);
+    });
   }
 
   void _setHazard(bool on, {bool onSent = false}) {
@@ -4977,6 +5060,34 @@ class AidlVehicleNotifier extends VehicleNotifier {
 
   @override
   void setChimeVolume(int level) => _cmd('setChimeVolume', level.clamp(0, 14));
+
+  bool _chimeResynced = false;
+
+  /// Once per bind, and only on what any rider command would wait for: the
+  /// volume calls are not numbered, so [_invoke] would not hold this one on
+  /// an unchecked build. No toast: the rider did not ask for it.
+  @override
+  String? resyncChimeVolume(int level) {
+    if (_chimeResynced) return 'done';
+    final v = state;
+    final why = software.value == null
+        ? 'identifying'
+        : _commandsHeld
+        ? 'unchecked'
+        : !v.hhmisConnected
+        ? 'unbound'
+        : v.locked || v.scooterAsleep || v.touchDisabled
+        ? 'locked'
+        : ref.read(lockHeldProvider)
+        ? 'lock_held'
+        : !v.provenStopped
+        ? 'not_stopped'
+        : null;
+    if (why != null) return why;
+    _chimeResynced = true;
+    setChimeVolume(level);
+    return null;
+  }
 
   @override
   void acknowledgeHealthPopup() {
