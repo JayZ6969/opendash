@@ -207,8 +207,11 @@ void main() {
   group('toolbar, call bar and peek fixes', () {
     testWidgets('overlay toolbar back closes the passcode screen first', (tester) async {
       await openSettings(tester);
-      await tester.ensureVisible(k('section-passcode'));
-      await tester.tap(k('section-passcode'));
+      await tester.tap(k('section-safety'));
+      await settle(tester);
+      await tester.ensureVisible(k('safety-change-passcode'));
+      await settle(tester);
+      await tester.tap(k('safety-change-passcode'));
       await settle(tester);
       expect(container.read(changePasscodeOpenProvider), isTrue);
       expect(k('passcode-back'), findsNothing);
@@ -276,7 +279,7 @@ void main() {
       await settle(tester);
       expect(find.text('Day brightness'), findsNothing, reason: 'a working light sensor sets the level instead');
       expect(find.byKey(const ValueKey('auto-brightness-note')), findsNothing);
-      expect(find.textContaining("Following your day and night levels. Now"), findsOneWidget);
+      expect(find.text(RidingFeature.autoBrightness.caption!), findsOneWidget, reason: 'the level is said once, under the sliders');
     });
   });
 }

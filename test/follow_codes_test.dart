@@ -60,7 +60,7 @@ void main() {
   Future<void> openAbout(WidgetTester tester, ProviderContainer c) async {
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump(const Duration(milliseconds: 600));
-    c.read(settingsSectionProvider.notifier).set(SettingsSection.about);
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.help);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
   }
@@ -99,7 +99,7 @@ void main() {
 
     c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
     await tester.pump(const Duration(milliseconds: 600));
-    c.read(settingsSectionProvider.notifier).set(SettingsSection.about);
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.help);
     await tester.pump(const Duration(milliseconds: 600));
     expect(shown(), hasLength(2), reason: 'a second visit');
   });

@@ -208,7 +208,8 @@ void main() {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      // The formats sit under the theme now, below the fold.
+      await tester.tap(k('section-general'));
+      await settle(tester);
       await tester.ensureVisible(find.text('12-hour'));
       await settle(tester);
       await tester.tap(find.text('12-hour'));
@@ -225,7 +226,7 @@ void main() {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      await tester.tap(k('section-about'));
+      await tester.tap(k('section-help'));
       await settle(tester);
       expect(find.descendant(of: k('about-version'), matching: find.text('v$appVersion'), matchRoot: true), findsOneWidget);
       await tester.ensureVisible(k('about-report-bug'));

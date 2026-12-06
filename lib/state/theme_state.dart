@@ -88,6 +88,27 @@ class ThemeNotifier extends Notifier<DashTheme> {
     }).save();
   }
 
+  DashTheme get _base {
+    final choice = ThemeChoice.load();
+    return choice.paletteFor(choice.idOf(state)) ?? DashTheme.dark;
+  }
+
+  /// Some accent of the style on screen is the rider's own.
+  bool get customAccents => DashTheme.accentModes.any((m) => state.accentNamed(m) != _base.accentNamed(m));
+
+  /// The style's own accents back, for every mode.
+  void resetAccents() {
+    logSettingsChange('theme.accent.reset', null, state.name);
+    final base = _base;
+    var next = state;
+    for (final mode in DashTheme.accentModes) {
+      next = next.withAccent(mode, base.accentNamed(mode));
+    }
+    state = next;
+    _saveAccents();
+    ref.read(toastProvider.notifier).show('Accents back to the theme colours');
+  }
+
   /// True when the active theme is the untouched built-in.
   bool isBase(DashTheme builtIn) => state == builtIn;
 }

@@ -166,8 +166,8 @@ void main() {
 
   testWidgets('Settings → About keeps its place at Follow updates through a theme change', (tester) async {
     await pumpApp(tester);
-    await openSettings(tester, SettingsSection.about);
-    final section = find.byKey(const ValueKey(SettingsSection.about));
+    await openSettings(tester, SettingsSection.help);
+    final section = find.byKey(const ValueKey(SettingsSection.help));
     await tester.scrollUntilVisible(k('about-follow-title'), 200, scrollable: find.descendant(of: section, matching: find.byType(Scrollable)).first);
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     final offset = scrollable(tester, section).position.pixels;

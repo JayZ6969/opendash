@@ -15,15 +15,15 @@ import 'package:flutter/foundation.dart';
 import 'scooter_capabilities.dart';
 
 enum RidingFeature {
-  adaptivePowerBoost('Adaptive Power Boost', 'Adaptive Power Boost', true),
+  adaptivePowerBoost('Adaptive power boost', 'Adaptive power boost', true),
   hillHold('Hill hold assist', 'Hill hold', false),
   fallDetection('Fall detection', 'Fall detection', true),
   tamper('Tow/tamper detection', 'Tamper detection', true),
   proximityUnlock('Proximity unlock', 'Proximity unlock', false),
   smartHeadlight('Smart headlight', 'Smart headlight', true),
-  smartDrl('Smart DRL', 'Smart DRL', true),
+  smartDrl('Daytime running light', 'Daytime running light', true),
   autoHeadlight('Auto headlight', 'Auto headlight', true),
-  autoTurnOff('Auto turn-off', 'Auto turn-off', true),
+  autoTurnOff('Auto-cancel indicators', 'Auto-cancel indicators', true),
   motorCutOff('Motor cut-off', 'Motor cut-off', true),
   sideStandCutOff('Side stand sensor', 'Side stand sensor', true),
   vacationMode('Vacation mode', 'Vacation mode', false),
@@ -46,7 +46,7 @@ enum RidingFeature {
 
   /// One line under the toggle saying what the feature does.
   String? get caption => switch (this) {
-        adaptivePowerBoost => 'Momentary throttle boost for overtakes. Vehicle disables it on faults.',
+        adaptivePowerBoost => 'A burst of extra power for overtaking. Off by itself on a fault.',
         hillHold => "Holds the brake on slopes so you don't roll back",
         fallDetection => 'Detects a fall and triggers an alert',
         tamper => 'Alerts if the scooter is moved or tilted while locked',
@@ -54,7 +54,7 @@ enum RidingFeature {
         smartHeadlight => 'Sets the headlight for day or night at local sunrise and sunset',
         smartDrl => 'Keeps the daytime running light on for visibility',
         autoHeadlight => 'Turns the headlight on automatically when riding',
-        autoTurnOff => 'Turns off indicators after a set time',
+        autoTurnOff => 'Turns the indicators off by themselves after a while',
         motorCutOff => 'Cuts motor power if the throttle is stuck open',
         sideStandCutOff => "On: the scooter won't ride with the stand down. Turn off only if the stand sensor is broken.",
         vacationMode => 'Reduces battery drain during long periods of no use',
@@ -95,6 +95,7 @@ class RidingSettings {
     this.hillHoldAcknowledged = false,
     this.hillHoldPrompt = false,
     this.vacationPrompt = false,
+    this.offPrompt,
     this.speedLimitEnabled = true,
     this.speedLimit = 80,
     this.standBypassPrompt = false,
@@ -141,6 +142,14 @@ class RidingSettings {
 
   /// The vacation mode confirmation is on screen; nothing is sent before it.
   final bool vacationPrompt;
+
+  /// A safety feature ([confirmsOff]) the rider is turning off, waiting for
+  /// the confirmation that says what that means.
+  final RidingFeature? offPrompt;
+
+  /// Turned off with one tap, these leave the rider without a guard they
+  /// may not know they had.
+  static const confirmsOff = {RidingFeature.motorCutOff, RidingFeature.fallDetection, RidingFeature.tamper};
 
   bool isOn(RidingFeature f) => features[f] ?? f.defaultOn;
 
@@ -211,6 +220,7 @@ class RidingSettings {
     bool? hillHoldAcknowledged,
     bool? hillHoldPrompt,
     bool? vacationPrompt,
+    RidingFeature? Function()? offPrompt,
     bool? speedLimitEnabled,
     int? speedLimit,
     bool? standBypassPrompt,
@@ -226,6 +236,7 @@ class RidingSettings {
         hillHoldAcknowledged: hillHoldAcknowledged ?? this.hillHoldAcknowledged,
         hillHoldPrompt: hillHoldPrompt ?? this.hillHoldPrompt,
         vacationPrompt: vacationPrompt ?? this.vacationPrompt,
+        offPrompt: offPrompt != null ? offPrompt() : this.offPrompt,
         speedLimitEnabled: speedLimitEnabled ?? this.speedLimitEnabled,
         speedLimit: speedLimit ?? this.speedLimit,
         standBypassPrompt: standBypassPrompt ?? this.standBypassPrompt,
@@ -300,14 +311,14 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       }
     });
     onRidingLockout(ref, () {
-      if (state.standBypassPrompt) state = state.copyWith(standBypassPrompt: false);
+      if (state.standBypassPrompt || state.offPrompt != null) state = state.copyWith(standBypassPrompt: false, offPrompt: () => null);
     });
     // The prompts are drawn in Settings, which a lock closes: one left open
     // would be waiting, already answered "yes" to its passcode, when
     // Settings is next opened.
     onLock(ref, () {
-      if (state.standBypassPrompt || state.hillHoldPrompt || state.vacationPrompt) {
-        state = state.copyWith(standBypassPrompt: false, hillHoldPrompt: false, vacationPrompt: false);
+      if (state.standBypassPrompt || state.hillHoldPrompt || state.vacationPrompt || state.offPrompt != null) {
+        state = state.copyWith(standBypassPrompt: false, hillHoldPrompt: false, vacationPrompt: false, offPrompt: () => null);
       }
     });
     // HVSM replays the VCU's persisted regen mode on bind and echoes every
@@ -419,6 +430,10 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
       return;
     }
     if (on && !state.isOn(f) && _offLevel(f)) return;
+    if (!on && state.isOn(f) && RidingSettings.confirmsOff.contains(f)) {
+      state = state.copyWith(offPrompt: () => f);
+      return;
+    }
     // Stock's vacation toggle only opens a confirmation; see
     // [VehicleNotifier.enterVacationMode] for what follows it.
     if (f == RidingFeature.vacationMode && on && !state.isOn(f)) {
@@ -455,6 +470,15 @@ class RidingSettingsNotifier extends Notifier<RidingSettings> {
   }
 
   void dismissVacationPrompt() => state = state.copyWith(vacationPrompt: false);
+
+  void confirmOff() {
+    final f = state.offPrompt;
+    state = state.copyWith(offPrompt: () => null);
+    if (f == null || _refused('riding_feature')) return;
+    _apply(f, false);
+  }
+
+  void dismissOffPrompt() => state = state.copyWith(offPrompt: () => null);
 
   void confirmStandBypass() {
     state = state.copyWith(standBypassPrompt: false);

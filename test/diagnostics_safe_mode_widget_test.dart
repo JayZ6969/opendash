@@ -143,7 +143,7 @@ void main() {
 
   testWidgets('profile shows mock data and defers editing', (tester) async {
     await pumpApp(tester);
-    await openSection(tester, 'profile');
+    await openSection(tester, 'myScooter');
     expect(find.text('KL 01 AB 1234'), findsOneWidget);
     expect(find.text('Owner (you)'), findsOneWidget);
     await tester.tap(k('profile-edit-registration'));
@@ -171,7 +171,9 @@ void main() {
 
   testWidgets('triple-tapping the About title opens service mode; exit closes it', (tester) async {
     await pumpApp(tester);
-    await openSection(tester, 'about');
+    await openSection(tester, 'help');
+    await tester.ensureVisible(k('about-title'));
+    await settle(tester);
     for (var i = 0; i < 3; i++) {
       await tester.tap(k('about-title'));
       await tester.pump(const Duration(milliseconds: 100));

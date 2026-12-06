@@ -268,26 +268,36 @@ void main() {
     });
   }
 
-  group('Settings → Display', () {
-    testWidgets('Shortcut key: every choice with whether it is installed, and None; a tap chooses', (tester) async {
+  group('Settings → General', () {
+    testWidgets('Shortcut key: the installed apps and None, then a way to Apps for the rest; a tap chooses', (tester) async {
       final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
       c.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      await tester.tap(k('section-display'));
+      await tester.tap(k('section-general'));
       await settle(tester);
       await tester.ensureVisible(k('shortcut-key-choice'));
       await settle(tester);
+      final chips = find
+          .descendant(of: k('shortcut-key-choice'), matching: find.byType(Text))
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .toList();
+      expect(chips, ['Maps', 'None'], reason: 'no "X, not installed" chips');
+      final more = c.read(shortcutChoicesProvider).length - 1;
+      expect(find.text('$more more apps can go here. Get them in Apps ›'), findsOneWidget);
       Finder chip(String text) => find.descendant(of: k('shortcut-key-choice'), matching: find.text(text));
-      for (final t in ['Android Auto, not installed', 'CarPlay, not installed', 'Maps', 'Browser (Brave), not installed', 'Browser (DuckDuckGo), not installed', 'NewPipe, not installed', 'None']) {
-        expect(chip(t), findsOneWidget, reason: t);
-      }
-      await tester.tap(chip('CarPlay, not installed'));
+      await tester.tap(chip('Maps'));
       await settle(tester);
-      expect(c.read(shortcutChoiceProvider), 'carplay');
-      expect(c.read(shortcutAppProvider)?.id, 'carplay');
+      expect(c.read(shortcutChoiceProvider), 'maps');
+      expect(c.read(shortcutAppProvider)?.id, 'maps');
       await tester.tap(chip('None'));
       await settle(tester);
       expect(c.read(shortcutAppProvider), isNull);
+      await tester.ensureVisible(k('shortcut-key-get-apps'));
+      await settle(tester);
+      await tester.tap(k('shortcut-key-get-apps'));
+      await settle(tester);
+      expect(c.read(appLauncherOpenProvider), isTrue);
     });
   });
 

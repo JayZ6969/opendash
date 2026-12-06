@@ -55,7 +55,7 @@ void main() {
     expect(open.fontFamily, ApexType.family);
     expect(open.color, DashColors.sport);
     expect(open.fontSize, greaterThanOrEqualTo(24), reason: 'accent text is held to 3:1, which wants 24 px');
-    expect(_style(tester, 'Profile').color, DashColors.ash);
+    expect(_style(tester, 'My scooter').color, DashColors.ash);
     expect(find.descendant(of: find.byKey(const ValueKey('section-display')), matching: find.text('DISPLAY')), findsOneWidget);
     final header = tester.widget<Text>(find.text('SCREEN'));
     expect(header.style!.fontFamily, ApexType.family);

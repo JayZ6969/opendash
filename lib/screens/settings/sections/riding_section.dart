@@ -16,20 +16,10 @@ import '../../../state/brake_by_wire.dart';
 import '../../../state/scooter_capabilities.dart';
 import '../../../state/settings_state.dart';
 import '../../../providers/mock_provider.dart';
+import '../../../services/analytics_logger.dart';
 
 class RidingSection extends ConsumerWidget {
   const RidingSection({super.key});
-
-  /// Sixteen toggles in one list were hard to scan. A feature the scooter
-  /// reports as not available drops out of its group.
-  static const groups = [
-    ('Braking & Stability', [RidingFeature.adaptivePowerBoost, RidingFeature.hillHold]),
-    // The auto-lock sub-toggle is rendered below the Safety group.
-    ('Safety', [RidingFeature.fallDetection, RidingFeature.tamper, RidingFeature.motorCutOff, RidingFeature.sideStandCutOff]),
-    ('Lights', [RidingFeature.smartHeadlight, RidingFeature.smartDrl, RidingFeature.autoHeadlight, RidingFeature.takeMeHome]),
-    // Auto brightness is in Display, next to the brightness levels it sets.
-    ('Convenience', [RidingFeature.proximityUnlock, RidingFeature.autoTurnOff, RidingFeature.vacationMode, RidingFeature.predictedRange, RidingFeature.smartPark]),
-  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,16 +27,6 @@ class RidingSection extends ConsumerWidget {
     final useMiles = ref.watch(useMilesProvider);
     final n = ref.read(ridingSettingsProvider.notifier);
     final scooter = ref.watch(scooterCapabilitiesProvider);
-    final vacationBlocked = ref.watch(vehicleProvider.select((v) => v.vacationAllowed == false));
-
-    Widget sub(RidingFeature f, Widget child) => AnimatedSize(
-          duration: DashMotion.fast,
-          curve: DashMotion.valueCurve,
-          alignment: Alignment.topLeft,
-          child: s.isOn(f)
-              ? Padding(padding: const EdgeInsets.only(left: 16, bottom: 8), child: child)
-              : const SizedBox.shrink(),
-        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,92 +59,181 @@ class RidingSection extends ConsumerWidget {
                   ),
                 ),
         ),
-        for (final (header, features) in RidingSection.groups) ...[
-          SectionHeader(header, key: ValueKey('riding-group-${features.first.name}')),
-          // REGEN_SETTINGS_UPDATE carries a mode, not a level; Off is a mode
-          // of its own, so there is no separate regen on/off toggle.
-          if (header == 'Braking & Stability' && scooter.regenModes && ref.watch(brakeByWireProvider) == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Regenerative braking', style: DashText.caption(20, color: DashColors.bone)),
-                  const SizedBox(height: 8),
-                  ChipRow<RegenMode>(
-                    key: const ValueKey('riding-regenMode'),
-                    options: RegenMode.values,
-                    value: s.regenMode,
-                    label: (m) => m.label,
-                    onSelected: n.setRegenMode,
-                  ),
-                ],
-              ),
-            ),
-          if (header == 'Braking & Stability' && scooter.brakeByWire) const BrakeByWireRow(),
-          if (header == 'Safety' && scooter.tpms) const TyrePressureRow(),
-          for (final f in features.where(scooter.feature)) ...[
-            ToggleRow(
-              key: ValueKey('riding-${f.name}'),
-              label: f.label,
-              caption: f == RidingFeature.sideStandCutOff && s.standBypassIgnored
-                  ? "This scooter ignored the bypass last time: the stand still stopped it. Try again if its software has changed."
-                  : f == RidingFeature.vacationMode && vacationBlocked
-                      ? RidingSettingsNotifier.vacationChargerMessage
-                      : f.caption,
-              enabled: !(f == RidingFeature.vacationMode && vacationBlocked && !s.isOn(f)),
-              value: s.isOn(f),
-              onChanged: (on) => n.setFeature(f, on),
-            ),
-            if (f == RidingFeature.hillHold && scooter.sends('HILL_HOLD_CALIBRATION_REQ'))
-              sub(f, _Calibration(onConfirmed: n.calibrateHillHold)),
-            if (f == RidingFeature.tamper)
-              sub(
-                f,
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Sensitivity', style: DashText.caption(20, color: DashColors.bone)),
-                    const SizedBox(height: 8),
-                    ChipRow<DetectionSensitivity>(
-                      key: const ValueKey('riding-sensitivity'),
-                      options: DetectionSensitivity.values,
-                      value: s.detectionSensitivity,
-                      label: (d) => d.label,
-                      onSelected: n.setDetectionSensitivity,
-                    ),
-                  ],
+        SectionHeader('Braking', key: ValueKey('riding-group-${RidingFeature.hillHold.name}')),
+        // REGEN_SETTINGS_UPDATE carries a mode, not a level; Off is a mode
+        // of its own, so there is no separate regen on/off toggle.
+        if (scooter.regenModes && ref.watch(brakeByWireProvider) == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Regenerative braking', style: DashText.caption(22, color: DashColors.bone)),
+                const SizedBox(height: 4),
+                Text('How much the motor slows the scooter when you let go of the throttle.', style: DashText.caption(20)),
+                const SizedBox(height: 8),
+                ChipRow<RegenMode>(
+                  key: const ValueKey('riding-regenMode'),
+                  options: regenOrder,
+                  value: s.regenMode,
+                  label: (m) => m.label,
+                  onSelected: n.setRegenMode,
                 ),
-              ),
-          ],
-          if (header == 'Safety') ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Alarm sound', style: DashText.caption(20, color: DashColors.bone)),
-                  const SizedBox(height: 8),
-                  ChipRow<AlarmSound>(
-                    key: const ValueKey('riding-alarmSound'),
-                    options: AlarmSound.values,
-                    value: s.alarmSound,
-                    label: (a) => a.label,
-                    onSelected: n.setAlarmSound,
-                  ),
-                ],
-              ),
+              ],
             ),
-            // Auto-lock on side-stand drop is hidden for the public beta:
-            // the tested firmware did not act on its Lock_Now
-            // (`RidingSettings.autoLockEnabled`).
-          ],
-        ],
-        const BackupControlsGroup(),
+          ),
+        if (scooter.brakeByWire) const BrakeByWireRow(),
+        const FeatureRows([RidingFeature.hillHold]),
+        SectionHeader('Riding aids', key: ValueKey('riding-group-${RidingFeature.adaptivePowerBoost.name}')),
+        const FeatureRows([RidingFeature.adaptivePowerBoost, RidingFeature.smartPark, RidingFeature.predictedRange]),
       ],
     );
   }
 }
+
+/// Regen modes from none to the most, as the DIY card lists them; the
+/// enum's order is the wire's.
+const regenOrder = [RegenMode.off, RegenMode.highway, RegenMode.standard, RegenMode.city];
+
+class SafetySection extends ConsumerWidget {
+  const SafetySection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(ridingSettingsProvider);
+    final n = ref.read(ridingSettingsProvider.notifier);
+    final scooter = ref.watch(scooterCapabilitiesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader('Safety', key: ValueKey('riding-group-${RidingFeature.sideStandCutOff.name}')),
+        const FeatureRows([RidingFeature.sideStandCutOff, RidingFeature.motorCutOff, RidingFeature.fallDetection]),
+        if (scooter.tpms) const TyrePressureRow(),
+        SectionHeader('Security', key: ValueKey('riding-group-${RidingFeature.tamper.name}')),
+        const FeatureRows([RidingFeature.tamper]),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Alarm sound', style: DashText.caption(22, color: DashColors.bone)),
+              const SizedBox(height: 8),
+              ChipRow<AlarmSound>(
+                key: const ValueKey('riding-alarmSound'),
+                options: AlarmSound.values,
+                value: s.alarmSound,
+                label: (a) => a.label,
+                onSelected: n.setAlarmSound,
+              ),
+            ],
+          ),
+        ),
+        // Auto-lock on side-stand drop is hidden for the public beta:
+        // the tested firmware did not act on its Lock_Now
+        // (`RidingSettings.autoLockEnabled`).
+        const FeatureRows([RidingFeature.proximityUnlock, RidingFeature.vacationMode]),
+        const SizedBox(height: 8),
+        PrimaryButton(
+          'Change passcode ›',
+          key: const ValueKey('safety-change-passcode'),
+          icon: Icon(Icons.lock_outline_rounded, size: 22, color: DashColors.bone),
+          onTap: () {
+            uiTap('settings-nav', {'section': 'passcode'});
+            ref.read(changePasscodeOpenProvider.notifier).open();
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class LightsSection extends StatelessWidget {
+  const LightsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader('Lights', key: ValueKey('riding-group-${RidingFeature.smartHeadlight.name}')),
+          const FeatureRows([RidingFeature.smartHeadlight, RidingFeature.autoHeadlight, RidingFeature.smartDrl, RidingFeature.takeMeHome]),
+          SectionHeader('Indicators', key: ValueKey('riding-group-${RidingFeature.autoTurnOff.name}')),
+          const FeatureRows([RidingFeature.autoTurnOff]),
+          const BackupControlsGroup(),
+        ],
+      );
+}
+
+/// A toggle per feature, with what opens under it. A feature the scooter
+/// reports as not available drops out.
+class FeatureRows extends ConsumerWidget {
+  const FeatureRows(this.features, {super.key});
+  final List<RidingFeature> features;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(ridingSettingsProvider);
+    final n = ref.read(ridingSettingsProvider.notifier);
+    final scooter = ref.watch(scooterCapabilitiesProvider);
+    final vacationBlocked = ref.watch(vehicleProvider.select((v) => v.vacationAllowed == false));
+
+    Widget sub(RidingFeature f, Widget child) => AnimatedSize(
+          duration: DashMotion.fast,
+          curve: DashMotion.valueCurve,
+          alignment: Alignment.topLeft,
+          child: s.isOn(f)
+              ? Padding(padding: const EdgeInsets.only(left: 16, bottom: 8), child: child)
+              : const SizedBox.shrink(),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final f in features.where(scooter.feature)) ...[
+          ToggleRow(
+            key: ValueKey('riding-${f.name}'),
+            label: f.label,
+            caption: f == RidingFeature.sideStandCutOff && s.standBypassIgnored
+                ? "This scooter ignored the bypass last time: the stand still stopped it. Try again if its software has changed."
+                : f == RidingFeature.vacationMode && vacationBlocked
+                    ? RidingSettingsNotifier.vacationChargerMessage
+                    : f.caption,
+            enabled: !(f == RidingFeature.vacationMode && vacationBlocked && !s.isOn(f)),
+            value: s.isOn(f),
+            onChanged: (on) => n.setFeature(f, on),
+          ),
+          if (f == RidingFeature.hillHold && scooter.sends('HILL_HOLD_CALIBRATION_REQ'))
+            sub(f, _Calibration(onConfirmed: n.calibrateHillHold)),
+          if (f == RidingFeature.tamper)
+            sub(
+              f,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Sensitivity', style: DashText.caption(22, color: DashColors.bone)),
+                  const SizedBox(height: 8),
+                  ChipRow<DetectionSensitivity>(
+                    key: const ValueKey('riding-sensitivity'),
+                    options: DetectionSensitivity.values,
+                    value: s.detectionSensitivity,
+                    label: (d) => d.label,
+                    onSelected: n.setDetectionSensitivity,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// What turning off one of [RidingSettings.confirmsOff] means, in plain words.
+String offPromptBody(RidingFeature f) => switch (f) {
+      RidingFeature.motorCutOff => 'If the throttle sticks, the motor keeps driving.',
+      RidingFeature.fallDetection => 'If the scooter falls over, it will not raise an alert.',
+      RidingFeature.tamper => 'If someone moves or tilts the scooter while it is locked, it will not raise an alert.',
+      _ => '',
+    };
 
 /// On-screen stand-ins for broken handlebar switches, one switch each,
 /// off until the rider needs one. The scooter's, not a rider's.
@@ -311,7 +380,7 @@ class TyrePressureRow extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Text('Tyre pressure', style: DashText.caption(20, color: DashColors.bone)),
+                  Text('Tyre pressure', style: DashText.caption(22, color: DashColors.bone)),
                   const SizedBox(width: 16),
                   Text(status, key: const ValueKey('riding-tyrePressure-status'), style: DashText.value(20, color: color)),
                 ],
@@ -319,7 +388,7 @@ class TyrePressureRow extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 'Estimated from the ride, with no pressure sensor: check with a gauge when it says low.',
-                style: DashText.caption(18),
+                style: DashText.caption(20),
               ),
             ],
           ),
@@ -341,7 +410,7 @@ class BrakeByWireRow extends ConsumerWidget {
         ref.watch(vehicleProvider.select((v) => (v.vehicleState == VehicleState.parked, v.bbwStrength, v.bbwGains)));
     final pending = ref.watch(brakeByWireProvider);
     final regenPending = ref.watch(ridingSettingsProvider.select((s) => s.regenPending != null));
-    if (!parked || regenPending) return const SizedBox.shrink();
+    if (regenPending) return const SizedBox.shrink();
     if (ref.watch(brakeByWireFocusProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
@@ -356,17 +425,29 @@ class BrakeByWireRow extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Brake by wire strength', style: DashText.caption(20, color: DashColors.bone)),
+          Text('Brake by wire strength', style: DashText.caption(22, color: DashColors.bone)),
           const SizedBox(height: 4),
-          Text('How much regen joins in when you brake.', style: DashText.caption(20)),
-          const SizedBox(height: 8),
-          ChipRow<int>(
-            options: const [0, 1, 2, 3],
-            value: shown ?? -1,
-            label: (i) => brakeByWireLabels[i],
-            onSelected: ref.read(brakeByWireProvider.notifier).select,
+          Text(
+            parked ? 'How much the motor helps when you brake.' : 'Change this in Park.',
+            key: const ValueKey('riding-brakeByWire-note'),
+            style: DashText.caption(20, color: parked ? null : DashColors.warning),
           ),
-          if (shown != null) ...[
+          const SizedBox(height: 8),
+          // Shown, not hidden, out of Park: a row that vanished said nothing
+          // about why.
+          IgnorePointer(
+            ignoring: !parked,
+            child: Opacity(
+              opacity: parked ? 1 : 0.4,
+              child: ChipRow<int>(
+                options: const [0, 1, 2, 3],
+                value: shown ?? -1,
+                label: (i) => brakeByWireLabels[i],
+                onSelected: ref.read(brakeByWireProvider.notifier).select,
+              ),
+            ),
+          ),
+          if (shown != null && parked) ...[
             const SizedBox(height: 8),
             Text(brakeByWireDescription(shown, gains), style: DashText.caption(20)),
           ],

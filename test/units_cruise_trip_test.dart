@@ -303,10 +303,13 @@ void main() {
       v().setVehicleState(VehicleState.parked);
       await settle(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
+      container.read(settingsSectionProvider.notifier).set(SettingsSection.general);
       await settle(tester);
-      await tester.ensureVisible(k('temp-unit'));
+      await tester.ensureVisible(k('distance-unit'));
       await settle(tester);
       await tester.tap(find.descendant(of: k('distance-unit'), matching: find.text('mi')));
+      await tester.ensureVisible(k('temp-unit'));
+      await settle(tester);
       await tester.tap(find.descendant(of: k('temp-unit'), matching: find.text('°F')));
       await settle(tester);
       expect(container.read(useMilesProvider), isTrue);

@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
+import 'package:opendash/screens/settings/licenses_screen.dart';
+import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_state.dart';
@@ -54,12 +56,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('Classic is kept; Apex is offered to try, with its credit, and trying it stores nothing', (tester) async {
+  testWidgets('Classic is kept; Apex is offered to try, its credit in Licences, and trying it stores nothing', (tester) async {
     await open(tester);
     expect(k('theme-family-classic'), findsOneWidget);
     expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Try it')), findsOneWidget);
     expect(find.descendant(of: k('theme-family-classic'), matching: find.text('Try it')), findsNothing);
-    expect(find.text('by hrishiuttekar · GPL-3.0'), findsOneWidget);
+    expect(find.textContaining('hrishiuttekar'), findsNothing, reason: 'credit is noise on a card');
+    expect(themeCredits().map((e) => e.$2.single), contains(startsWith('By hrishiuttekar.')));
     final before = c.read(themeProvider);
     await tapCard(tester, 'theme-family-apex');
     expect(c.read(themeTrialProvider)?.to, 'apex');
@@ -133,6 +136,9 @@ void main() {
     expect(c.read(themeProvider).isLight, isTrue, reason: 'noon in the tests');
     expect(k('auto-theme-schedule'), findsOneWidget);
     expect(c.read(autoDarkModeProvider).followSun, isTrue, reason: 'sunset to sunrise by default');
+    expect(find.textContaining('Light from sunrise (6:00 AM), dark from sunset (6:00 PM)'), findsOneWidget, reason: '12-hour by default');
+    c.read(use24HourProvider.notifier).set(true);
+    await tester.pump();
     expect(find.textContaining('Light from sunrise (06:00), dark from sunset (18:00)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

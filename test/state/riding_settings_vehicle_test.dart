@@ -215,7 +215,7 @@ void main() {
         expect(h.settings.isOn(RidingFeature.adaptivePowerBoost), isFalse);
         async.elapse(const Duration(milliseconds: 1));
         expect(h.settings.isOn(RidingFeature.adaptivePowerBoost), isTrue);
-        expect(h.container.read(toastProvider)?.message, 'Scooter did not confirm Adaptive Power Boost');
+        expect(h.container.read(toastProvider)?.message, 'Scooter did not confirm Adaptive power boost');
         expect(h.container.read(toastProvider)?.type, ToastType.warning);
         expect(h.calls, [_int('ADAPTIVE_POWERBOOST_TOGGLE', 0)]);
         expect(AnalyticsLogger.instance.recent('settings', 'feature_unanswered').single['data'],
@@ -230,6 +230,7 @@ void main() {
         h.container.listen(toastProvider, (_, _) {});
         h.hhmis({'_connected': true, 'INT_VEHICLE_STATE': 3});
         h.riding.setFeature(RidingFeature.fallDetection, false);
+        h.riding.confirmOff();
         h.hhmis({'BOOL_ACCIDENT_DETECTION_TOGGLE_STAT': false});
         expect(h.settings.isOn(RidingFeature.fallDetection), isTrue);
         expect(h.container.read(toastProvider)?.message, 'Scooter did not confirm Fall detection');
@@ -245,6 +246,7 @@ void main() {
         h.hhmis({'_connected': true, 'INT_VEHICLE_STATE': 3, 'BOOL_APB_TOGGLE_STAT': false});
         expect(h.settings.isOn(RidingFeature.adaptivePowerBoost), isTrue);
         h.riding.setFeature(RidingFeature.tamper, false);
+        h.riding.confirmOff();
         h.hhmis({'BOOL_APB_TOGGLE_STAT': true});
         async.elapse(RidingSettingsNotifier.featureAckTimeout);
         expect(h.settings.isOn(RidingFeature.tamper), isTrue, reason: 'its own ack never came');
@@ -272,6 +274,7 @@ void main() {
       fakeAsync((async) {
         final c = ProviderContainer();
         c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.tamper, false);
+        c.read(ridingSettingsProvider.notifier).confirmOff();
         async.elapse(RidingSettingsNotifier.featureAckTimeout * 2);
         expect(c.read(ridingSettingsProvider).isOn(RidingFeature.tamper), isFalse);
         c.dispose();
@@ -419,7 +422,9 @@ void main() {
         final h = _Harness();
         h.container.listen(toastProvider, (_, _) {});
         h.riding.setFeature(RidingFeature.fallDetection, false);
+        h.riding.confirmOff();
         h.riding.setFeature(RidingFeature.tamper, false);
+        h.riding.confirmOff();
         h.hhmis({'BOOL_ACCIDENT_DETECTION_TOGGLE_STAT': true, 'BOOL_TOW_THEFT_TOGGLE_STAT': true});
         async.flushMicrotasks();
         h.calls.clear();

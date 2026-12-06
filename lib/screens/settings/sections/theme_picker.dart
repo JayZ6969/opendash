@@ -16,7 +16,8 @@ import '../../../theme/colors.dart';
 import '../../../theme/dash_theme.dart';
 import '../../../theme/typography.dart';
 import '../../../theme/tokens.dart';
-import '../widgets.dart' show SectionHeader;
+import '../settings_look.dart';
+import '../widgets.dart' show PrimaryButton, SectionHeader;
 
 /// The themes the rider may pick ([selectableThemesProvider]). The one kept
 /// is selected; tapping another tries it on the dash for a few seconds
@@ -50,7 +51,6 @@ class ThemeList extends ConsumerWidget {
         label: t.name,
         tag: t.id == trial?.to ? 'Preview · not saved' : t.id == kept ? 'Kept' : 'Try it',
         beta: states[t.id]?.beta ?? false,
-        credit: t.credits == null ? null : 'by ${t.credits!.author} · ${t.credits!.license}',
         selected: t.id == kept || t.id == trial?.to,
         ground: shown.ink,
         painter: previewFor(t, shown),
@@ -82,7 +82,7 @@ class ThemeList extends ConsumerWidget {
           Text(members.first.family!.name,
               key: ValueKey('theme-group-${members.first.family!.id}'), style: DashText.value(22, color: DashColors.bone)),
           const SizedBox(height: 2),
-          Text(members.first.family!.blurb, style: DashText.caption(18, color: DashColors.ash)),
+          Text(members.first.family!.blurb, style: DashText.caption(20, color: DashColors.ash)),
           const SizedBox(height: 12),
           wrap(members),
         ],
@@ -146,15 +146,11 @@ class _Card extends StatelessWidget {
     required this.painter,
     required this.onTap,
     this.tag,
-    this.credit,
     this.beta = false,
   });
 
   /// On the beta channel: said on the card, so a rider knows before trying.
   final bool beta;
-
-  /// Who made it and under which licence, in full in Settings → Licences.
-  final String? credit;
 
   final String label;
   final String? tag;
@@ -203,7 +199,7 @@ class _Card extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: DashText.caption(18, color: selected ? DashColors.bone : DashColors.ash),
+                style: DashText.caption(20, color: selected ? DashColors.bone : DashColors.ash),
               ),
             ),
             // Under the name, not on the card: there it hid the preview it
@@ -215,13 +211,8 @@ class _Card extends StatelessWidget {
                   tag!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(18, color: DashColors.bone),
+                  style: DashText.caption(20, color: DashColors.bone),
                 ),
-              ),
-            if (credit != null)
-              SizedBox(
-                width: 190,
-                child: Text(credit!, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(18, color: DashColors.ash)),
               ),
           ],
         ),
@@ -264,6 +255,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(themeProvider);
+    final look = SettingsLook.of(context);
     final diy = ref.watch(vehicleProvider.select((v) => v.customRide.known ? v.customRide.label.toUpperCase() : null));
     final diyShown = diy != null && ref.watch(scooterCapabilitiesProvider.select((s) => s.diyMode));
     final modes = [for (final m in DashTheme.accentModes) if (m != 'DIY' || diyShown) m];
@@ -273,8 +265,8 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 22,
-          runSpacing: 12,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final mode in modes)
               GestureDetector(
@@ -286,6 +278,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                 },
                 child: Column(
                   children: [
+                    const SizedBox(width: DashTouch.min),
                     AnimatedContainer(
                       duration: DashMotion.fast,
                       width: 48,
@@ -297,7 +290,7 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(label(mode), style: DashText.mode(DashColors.ash, size: 18)),
+                    Text(label(mode), style: DashText.mode(DashColors.ash, size: 20)),
                   ],
                 ),
               ),
@@ -316,18 +309,18 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                     padding: const EdgeInsets.all(DashSpace.cardPad),
                     decoration: BoxDecoration(
                       color: DashColors.inkLift,
-                      borderRadius: BorderRadius.circular(DashRadius.card),
+                      borderRadius: BorderRadius.circular(look.radius ?? DashRadius.card),
                       border: Border.all(color: DashColors.slate, width: 1.5),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${label(editing)} accent', style: DashText.caption(18)),
+                        Text('${label(editing)} accent', style: DashText.caption(20)),
                         const SizedBox(height: 12),
                         for (var row = 0; row < 2; row++)
                           Padding(
-                            padding: EdgeInsets.only(bottom: row == 0 ? 12 : 0),
+                            padding: EdgeInsets.zero,
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -339,9 +332,13 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                                       HapticFeedback.lightImpact();
                                       ref.read(themeProvider.notifier).setAccent(editing, accentPresets[i], label: label(editing));
                                     },
+                                    // The circle stays small; the target is the floor.
+                                    child: SizedBox.square(
+                                      dimension: DashTouch.min,
+                                      child: Center(
                                     child: Container(
-                                      width: 44,
-                                      height: 44,
+                                      width: 48,
+                                      height: 48,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         color: accentPresets[i],
@@ -351,8 +348,9 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                                         ),
                                       ),
                                     ),
+                                      ),
+                                    ),
                                   ),
-                                  if (i % 4 != 3) const SizedBox(width: 16),
                                 ],
                               ],
                             ),
@@ -362,6 +360,18 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                   ),
                 ),
         ),
+        if (ref.read(themeProvider.notifier).customAccents)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: PrimaryButton(
+              'Reset to theme colours',
+              key: const ValueKey('accent-reset'),
+              onTap: () {
+                setState(() => _editing = null);
+                ref.read(themeProvider.notifier).resetAccents();
+              },
+            ),
+          ),
       ],
     );
   }

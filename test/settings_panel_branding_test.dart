@@ -200,9 +200,9 @@ void main() {
       await pumpApp(tester);
       container.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
-      expect(tester.getSize(k('section-profile')).height, greaterThanOrEqualTo(56 * scale(tester) - 0.5));
+      expect(tester.getSize(k('section-myScooter')).height, greaterThanOrEqualTo(56 * scale(tester) - 0.5));
       final label = tester.widget<AnimatedDefaultTextStyle>(
-          find.descendant(of: k('section-profile'), matching: find.byType(AnimatedDefaultTextStyle)));
+          find.descendant(of: k('section-myScooter'), matching: find.byType(AnimatedDefaultTextStyle)));
       expect(label.style.fontSize, 20);
     });
 
@@ -312,8 +312,11 @@ void main() {
 
     testWidgets('the SIM row says what an ICCID is', (tester) async {
       await pumpApp(tester);
-      await openSettings(tester, 'vehicleInfo');
-      expect(find.text('SIM Card (ICCID)', skipOffstage: false), findsOneWidget);
+      await openSettings(tester, 'myScooter');
+      await tester.ensureVisible(k('fold-software-versions'));
+      await tester.tap(k('fold-software-versions'));
+      await settle(tester);
+      expect(find.text('SIM card (ICCID)', skipOffstage: false), findsOneWidget);
       expect(find.text('Battery Management', skipOffstage: false), findsOneWidget);
       expect(find.text('BMS', skipOffstage: false), findsNothing);
     });
@@ -375,7 +378,7 @@ void main() {
 
     testWidgets('no Ola in the about or emergency copy', (tester) async {
       await pumpApp(tester);
-      await openSettings(tester, 'about');
+      await openSettings(tester, 'help');
       expect(find.text('Open-source replacement dashboard for electric scooters'), findsOneWidget);
       expect(find.textContaining('Ola'), findsNothing);
       container.read(settingsScreenOpenProvider.notifier).close();

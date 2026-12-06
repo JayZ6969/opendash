@@ -13,10 +13,10 @@ const brakeByWireLabels = ['Off', 'Low', 'Medium', 'High'];
 /// The line under each strength, with the range gains the scooter's
 /// software gives (`SettingsInfoManager.set*BBWText`).
 String brakeByWireDescription(int strength, ({int low, int medium, int high}) gains) => switch (strength) {
-      1 => 'Light regen, up to ${gains.low}% more range',
-      2 => 'Medium regen, up to ${gains.medium}% more range',
-      3 => 'Strongest regen, up to ${gains.high}% more range',
-      _ => 'No regen, no extra range',
+      1 => 'Light motor braking, up to ${gains.low}% more range',
+      2 => 'Medium motor braking, up to ${gains.medium}% more range',
+      3 => 'Strongest motor braking, up to ${gains.high}% more range',
+      _ => 'No motor braking, no extra range',
     };
 
 final brakeByWireProvider = NotifierProvider<BrakeByWire, int?>(BrakeByWire.new);

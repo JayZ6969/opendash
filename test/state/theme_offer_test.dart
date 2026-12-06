@@ -303,18 +303,18 @@ void main() {
     });
   });
 
-  testWidgets('Settings → Display replays the tour on Classic as on Apex', (tester) async {
+  testWidgets('Settings → General replays the tour on Classic as on Apex', (tester) async {
     await prefs({PrefsKeys.themeSeen: 'classic,apex', PrefsKeys.whatsNewSeen: appVersion});
     final c = await boot(tester);
     c.read(settingsScreenOpenProvider.notifier).open();
-    c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.general);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     final row = find.byKey(const ValueKey('theme-guide-replay'));
     await tester.ensureVisible(row);
     await tester.pump();
     expect(find.descendant(of: row, matching: find.text('Show where things are on Classic')), findsOneWidget);
-    await tester.tap(row);
+    await tester.tap(find.descendant(of: row, matching: find.text('Replay')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(AnalyticsLogger.instance.recent('theme', 'guide'), isNotEmpty);
     expect(c.read(themeGuideProvider)?.lines, classicTour);

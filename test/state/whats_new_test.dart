@@ -433,7 +433,7 @@ void main() {
     final c = await boot(tester);
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump(const Duration(milliseconds: 600));
-    c.read(settingsSectionProvider.notifier).set(SettingsSection.about);
+    c.read(settingsSectionProvider.notifier).set(SettingsSection.help);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     final row = find.byKey(const ValueKey('about-whats-new'));

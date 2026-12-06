@@ -202,7 +202,10 @@ void main() {
 
     final actions = <String, void Function(ProviderContainer)>{
       'trip reset': (c) => c.read(tripResetProvider.notifier).confirm(),
-      'feature toggle': (c) => c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.motorCutOff, false),
+      'feature toggle': (c) {
+        c.read(ridingSettingsProvider.notifier).setFeature(RidingFeature.motorCutOff, false);
+        c.read(ridingSettingsProvider.notifier).confirmOff();
+      },
       'hill hold terms': (c) => c.read(ridingSettingsProvider.notifier).acknowledgeHillHold(),
       'vacation mode': (c) => c.read(ridingSettingsProvider.notifier).confirmVacation(),
       'stand bypass': (c) => c.read(ridingSettingsProvider.notifier).confirmStandBypass(),
