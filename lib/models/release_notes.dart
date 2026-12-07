@@ -87,6 +87,22 @@ class ReleaseNotes {
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.8': ReleaseNotes('0.6.0-beta.8', [
+    ReleaseNote('island-shift-park', 'With the motor on over an app not for riding, the island says Shift to Park.',
+        kind: NoteKind.added),
+    ReleaseNote('store-needs-you', "The Store puts updates first, with Update all, and shows each download's progress.",
+        kind: NoteKind.improved, showMe: ShowMe.apps),
+    ReleaseNote('shortcut-lock-default', 'The shortcut key is Lock now. Pick an app for it in Settings, General.',
+        kind: NoteKind.improved),
+    ReleaseNote('charging-look', 'The charging screen now follows your Light, Dark or Auto setting.',
+        kind: NoteKind.improved, showMe: ShowMe.appearance),
+    ReleaseNote('charging-ways-in', 'Apps and Settings are on the charging screen on every theme.',
+        kind: NoteKind.fixed),
+    ReleaseNote('ring-light', 'The ring light shows in the status bar again, as on the stock dashboard.',
+        kind: NoteKind.fixed),
+    ReleaseNote('restart-my-scooter', 'Restart scooter is now in Settings, My scooter.',
+        kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.7': ReleaseNotes('0.6.0-beta.7', [
     ReleaseNote('status-messages', "Messages now show in the status bar, in the clock's place, the same on every theme.",
         kind: NoteKind.improved),
