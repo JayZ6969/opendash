@@ -60,8 +60,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> openApps(WidgetTester tester, {RecentRead? recent}) async {
+  Future<void> openApps(WidgetTester tester, {RecentRead? recent, void Function(MockPlatformService)? setUp}) async {
     platform = MockPlatformService()..recent = recent;
+    setUp?.call(platform);
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServiceProvider.overrideWithValue(platform)],
       child: const OpenDashApp(),
@@ -96,13 +97,53 @@ void main() {
     expect(find.textContaining('stock Settings → Reboot Scooter) also brings OpenDash back'), findsOneWidget);
   }
 
-  testWidgets('Apps says to use Wi-Fi, and warns when the scooter is not on it', (tester) async {
+  group('the Store\'s order', () {
+    final browser = appCatalog.firstWhere((a) => a.id == 'browser');
+    final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+    void older(MockPlatformService p) {
+      for (final (app, asset) in [(browser, 'duckduckgo-9.9.9-play-release.apk'), (weather, 'breezy-weather-v9.9.9_standard.apk')]) {
+        p
+          ..setInstalled(app.package)
+          ..installedInfos[app.package] = ApkInfo(package: app.package, versionCode: 1, versionName: '0.0.1', signer: app.signer)
+          ..latest[app.releaseUrl] = (version: '9.9.9', asset: asset);
+      }
+    }
+
+    testWidgets('updates first, with Update all; up-to-date apps folded under Installed', (tester) async {
+      await openApps(tester, setUp: older);
+      await container.read(appManagerProvider.notifier).refresh();
+      await settle(tester);
+      await store(tester);
+      expect(container.read(appManagerProvider)[browser.id], AppStatus.updateAvailable);
+      expect(container.read(appManagerProvider)[weather.id], AppStatus.updateAvailable);
+      expect(find.text('Updates · 2'), findsOneWidget);
+      final top = tester.getTopLeft(k('apps-store-section-todo')).dy;
+      expect(tester.getTopLeft(k('app-browser')).dy, greaterThan(top));
+      expect(tester.getTopLeft(k('app-browser')).dy, lessThan(tester.getTopLeft(k('apps-store-section-ride')).dy), reason: 'above what can be got');
+      expect(k('apps-update-all'), findsOneWidget);
+      expect(k('app-stock-dashboard'), findsNothing);
+      await tester.tap(k('apps-update-all'));
+      await settle(tester);
+      final statuses = container.read(appManagerProvider);
+      expect([statuses[browser.id], statuses[weather.id]], everyElement(isNot(AppStatus.updateAvailable)), reason: 'both on their way');
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('nothing to update: no Updates heading, no Update all', (tester) async {
+      await openApps(tester);
+      await store(tester);
+      expect(k('apps-store-section-todo'), findsNothing);
+      expect(k('apps-update-all'), findsNothing);
+    });
+  });
+
+  testWidgets('the Store warns when the scooter is not on Wi-Fi, and says nothing on it', (tester) async {
     await openApps(tester);
     await store(tester);
     String hint() => tester.widget<Text>(k('apps-wifi-hint')).data!;
     container.read(vehicleProvider.notifier).setWifi(true);
     await settle(tester);
-    expect(hint(), 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.');
+    expect(k('apps-wifi-hint'), findsNothing);
 
     container.read(vehicleProvider.notifier).setWifi(false);
     await settle(tester);
