@@ -19,6 +19,7 @@ import '../../state/apps_state.dart';
 import '../../state/catalog_state.dart';
 import '../../state/new_apps_state.dart';
 import '../../state/ota_state.dart';
+import '../../state/ota_shield_state.dart';
 import '../../state/outside_apps.dart';
 import '../../state/recent_apps.dart';
 import '../../state/remove_apps.dart';
@@ -665,6 +666,8 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     _noteNew(shown.where((a) => fresh.contains(a.id)).map((a) => a.id));
     final theme = ref.watch(uiThemeProvider);
     AppStatus status(CatalogApp a) => statuses[a.id] ?? AppStatus.notInstalled;
+    // OTA Shield installed but not blocking is a warning, not "up to date".
+    final shieldOff = ref.watch(otaShieldProvider)?.running == false;
     bool needsRider(CatalogApp a) {
       final s = status(a);
       return s == AppStatus.updateAvailable ||
@@ -674,7 +677,8 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           s == AppStatus.ready ||
           failures.containsKey(a.id) ||
           (s.present && (a.revoked || manager.heldVersion(a.id) != null)) ||
-          manager.rollbackPending(a.id);
+          manager.rollbackPending(a.id) ||
+          (a.id == CatalogApp.otaShieldId && s == AppStatus.installed && shieldOff);
     }
 
     final todo = [for (final a in shown) if (needsRider(a)) a];
@@ -762,7 +766,7 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
               ],
               if (todo.isNotEmpty) ...[
                 heading(
-                  updates.length == todo.length ? 'Updates · ${todo.length}' : 'Updates and downloads · ${todo.length}',
+                  updates.length == todo.length ? 'Updates · ${todo.length}' : 'Needs you · ${todo.length}',
                   key: const ValueKey('apps-store-section-todo'),
                   // Over another app an install's flows go to the dashboard,
                   // one at a time: each row keeps its own Update there.
