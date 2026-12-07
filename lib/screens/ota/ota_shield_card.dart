@@ -95,7 +95,7 @@ class OtaShieldCard extends ConsumerWidget {
             )
           else if (report != null && report.foreign)
             Text(
-              'The app called OTA Shield on the scooter is not signed by its developer, so OpenDash does not trust what it reports and asks nothing of it. Ola can send updates. Remove it from Apps and install OTA Shield from there.',
+              'The app called OTA Shield on the scooter is not signed by its developer, so OpenDash does not trust what it reports and asks nothing of it. Ola can send updates. Remove it from Apps; OTA Shield's own releases are on Codeberg.',
               key: const ValueKey('shield-foreign-hint'),
               style: DashText.caption(DashType.floor),
             )
