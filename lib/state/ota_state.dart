@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants.dart';
@@ -930,15 +931,7 @@ class OtaNotifier extends Notifier<OtaData> {
       await _platform.companionChannelPendingClear();
       if (!ref.mounted) return;
       ref.read(companionSetupProvider.notifier).took('channel');
-      Object? json;
-      try {
-        json = jsonDecode(raw);
-      } on FormatException {
-        json = null;
-      }
-      final beta = json is Map && json['v'] == 1 && json['beta'] is bool
-          ? json['beta'] as bool
-          : null;
+      final beta = companionChannelBeta(raw);
       void log(bool applied, String reason) => logEvent(
         'selfupdate',
         'channel_handoff',
@@ -946,8 +939,12 @@ class OtaNotifier extends Notifier<OtaData> {
       );
       if (beta == null) return log(false, 'unreadable');
       if (_riderChoseChannel) return log(false, 'rider_chose');
+      final was = state.beta;
       setBeta(beta, from: 'companion');
       log(true, 'kept');
+      // Said on the dashboard: anything with adb can leave this file, and
+      // beta builds are the ones a rider would want to know they are on.
+      if (beta && !was) _toast('Your phone turned on beta updates');
     } catch (_) {
       // Left for the next look.
     }
@@ -955,7 +952,8 @@ class OtaNotifier extends Notifier<OtaData> {
 
   /// The release the companion left, and whether the rider sent it by hand
   /// (`manual`) rather than the phone by itself.
-  static ({OtaRelease release, bool manual})? _incomingRelease(String json) {
+  @visibleForTesting
+  static ({OtaRelease release, bool manual})? incomingRelease(String json) {
     try {
       final m = jsonDecode(json);
       if (m is! Map) return null;
@@ -999,7 +997,7 @@ class OtaNotifier extends Notifier<OtaData> {
       return;
     }
     if (json == null || !ref.mounted) return;
-    final sent = _incomingRelease(json);
+    final sent = incomingRelease(json);
     final release = sent?.release;
     Future<void> drop(String result) async {
       logEvent('selfupdate', 'incoming', {
@@ -1185,7 +1183,7 @@ class OtaNotifier extends Notifier<OtaData> {
     }
     if (!ref.mounted) return;
     if (fetched == null) return log('failed');
-    final release = _incomingRelease(fetched.release)?.release;
+    final release = incomingRelease(fetched.release)?.release;
     if (release == null || release.build != build || release.sha256 != (offer['sha'] as String).toLowerCase()) {
       await _platform.deleteFile(fetched.path);
       return log('mismatch');
@@ -1519,4 +1517,16 @@ class OtaScreenOpen extends Notifier<bool> {
     if (state) ref.read(firmwareProvider.notifier).screenClosed();
     state = false;
   }
+}
+
+/// The channel in the companion's `channel-pending.json`
+/// (`{"v":1,"beta":<bool>}`), or null for anything else.
+bool? companionChannelBeta(String raw) {
+  Object? json;
+  try {
+    json = jsonDecode(raw);
+  } on FormatException {
+    return null;
+  }
+  return json is Map && json['v'] == 1 && json['beta'] is bool ? json['beta'] as bool : null;
 }
