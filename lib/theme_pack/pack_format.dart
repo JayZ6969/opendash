@@ -8,6 +8,10 @@ import 'pack_bindings.dart';
 import 'pack_scenes.dart';
 import 'palette_check.dart';
 
+export 'core_data.dart' show PackCore;
+export 'pack_bindings.dart' show packBindings;
+export 'pack_scenes.dart' show PackFace;
+
 enum PackRule {
   tooBig,
   unreadable,

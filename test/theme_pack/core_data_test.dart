@@ -127,7 +127,7 @@ void main() {
     }
     for (final key in const ['np-prev', 'np-play', 'np-next']) {
       for (final taps in tapsFor.values) {
-        if (taps[key] case final s?) expect(PackCore.controlFloors['mediaTransport']!.width / 3, lessThanOrEqualTo(s.$1 + 0.01));
+        if (taps[key] case final s?) expect((PackCore.controlFloors['mediaTransport']!.width - 16) / 3, lessThanOrEqualTo(s.$1 + 0.01));
       }
     }
   });

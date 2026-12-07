@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/painting.dart';
 
-import 'core_data.dart';
 import 'pack_check.dart';
 import 'pack_format.dart';
 

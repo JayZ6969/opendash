@@ -1,3 +1,5 @@
+import 'dart:io' show File;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -52,4 +54,13 @@ class CoreLockKit implements LockKit {
   @override
   Widget view(Widget Function(BuildContext, LockView) builder) =>
       Consumer(builder: (context, ref, _) => builder(context, ref.watch(lockViewProvider)));
+
+  @override
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1}) => Image.file(
+        File(path),
+        fit: fit,
+        opacity: AlwaysStoppedAnimation(opacity.clamp(0.0, 1.0)),
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      );
 }

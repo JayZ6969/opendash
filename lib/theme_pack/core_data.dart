@@ -52,16 +52,16 @@ abstract final class PackCore {
   /// The least room each of core's controls takes a touch in.
   static const controlFloors = <String, Size>{
     'modeBadge': Size(touchMin, touchMin),
-    // Five rows of at least touchMin.
-    'modePicker': Size(touchMin, 5 * touchMin),
+    // Five rows of at least touchMin, 8 apart.
+    'modePicker': Size(touchMin, 5 * touchMin + 4 * 8),
     'trip': Size(touchMin, touchControl),
     'temps': Size(touchMin, touchMin),
     'appsKey': Size(touchMin, touchMin),
     'settingsKey': Size(touchMin, touchMin),
     'trunkKey': Size(touchMin, touchMin),
     'shortcutKey': Size(touchMin, touchMin),
-    // Previous, play / pause, next.
-    'mediaTransport': Size(3 * touchMin, touchMin),
+    // Previous, play / pause, next, 8 apart.
+    'mediaTransport': Size(3 * touchMin + 2 * 8, touchMin),
     'navClose': Size(touchMin, touchControl),
     // Drawn, never tapped.
     'turnArrow': Size.zero,

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/ground.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/theme_choice.dart';
-import 'package:opendash/theme_pack/core_data.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/cockpit/cockpit_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart';

@@ -133,6 +133,25 @@ class CoreKit implements ClusterKit {
   }
 
   @override
+  Widget moving(Widget Function(BuildContext, bool) builder) => Consumer(builder: (context, ref, _) => builder(context, ref.watch(ridingLockoutProvider)));
+
+  @override
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1}) => RepaintBoundary(
+        child: Consumer(
+          builder: (context, ref, _) => Image.file(
+            File(path),
+            fit: fit,
+            opacity: AlwaysStoppedAnimation(opacity.clamp(0.0, 1.0)),
+            // Only over the picture's own pixels, as the check dims it.
+            color: ref.watch(ridingLockoutProvider) ? const Color(0x4D000000) : null,
+            colorBlendMode: BlendMode.srcATop,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+
+  @override
   Widget power(Widget Function(BuildContext, PowerView) builder) => _read('power', powerViewProvider, builder);
   @override
   Widget mode(Widget Function(BuildContext, ModeView) builder) => _read('mode', modeViewProvider, builder);

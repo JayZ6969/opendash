@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart' show Rect;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../theme_pack/core_data.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
 import 'active_theme.dart';

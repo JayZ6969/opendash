@@ -4,7 +4,6 @@ import 'package:flutter/painting.dart';
 
 import 'color_maths.dart';
 import 'core_data.dart';
-import 'pack_bindings.dart';
 import 'pack_format.dart';
 import 'pack_scenes.dart';
 import 'palette_check.dart';

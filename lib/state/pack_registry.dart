@@ -1,7 +1,6 @@
 import 'package:flutter/painting.dart' show Alignment, Rect;
 
 import '../theme/pack_colors.dart';
-import '../theme_pack/core_data.dart';
 import '../theme_pack/pack_format.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
@@ -53,14 +52,30 @@ abstract final class PackRegistry {
     'bottomRight': Alignment.bottomRight,
   };
 
-  /// A checked pack over Classic as a theme; null for any other kind of
-  /// pack, or when a picture it names is not among [pngPaths]. [scrims] are
-  /// the check's, keyed `classic.<region>` and `lock.<region>`.
+  /// HostChoices from a pack's names; null when they do not validate.
+  static HostChoices? hostOf(PackHost h) {
+    final role = PaletteRole.values.asNameMap();
+    final host = HostChoices(
+      statusStrip: StripEdge.values.byName(h.statusStrip),
+      quickControls: QuickControlsPull.values.byName(h.quickControls),
+      appsEntry: {for (final e in h.appsEntry) AppsEntry.values.byName(e)},
+      telltales: TelltaleAnchor.values.byName(h.telltales),
+      nav: NavPlacement.values.byName(h.nav),
+      shade: h.shade ? ShadeStyle(radius: h.shadeRadius, fontFamily: h.shadeFamily, accent: role[h.shadeAccent]) : null,
+      settingsKey: h.settingsKey,
+    );
+    return host.validate().isEmpty ? host : null;
+  }
+
+  /// A checked pack as a theme: over Classic, or its own layout. Null for a
+  /// base this OpenDash does not have, or when a picture it names is not
+  /// among [pngPaths]. [scrims] are the check's: keyed by element path, and
+  /// `classic.<region>` and `lock.<region>`.
   static PackTheme? fromPack(String storedId, Pack pack, Map<String, String> pngPaths, Map<String, double> scrims, {String origin = ''}) {
-    if (pack.dash case PackBase(id: 'classic')) {
-    } else {
-      return null;
-    }
+    final layout = pack.dash is PackElements;
+    if (pack.dash case PackBase(:final id) when id != 'classic') return null;
+    final host = layout ? hostOf(pack.host) : null;
+    if (layout && host == null) return null;
     final base = classicTheme;
     BackgroundSpec? ground(PackGround g, PackPalette p, Map<String, Rect> regions, String prefix) => switch (g) {
           PackSolid(:final color) => BackgroundSpec.solid(p.colors.role(color) ?? p.colors.ink),
@@ -78,7 +93,8 @@ abstract final class PackRegistry {
                 ]),
         };
 
-    final dashRegions = {for (final r in base.protectedRegions) r.id: r.rect};
+    // A layout's scrims are drawn under each element by the theme.
+    final dashRegions = layout ? const <String, Rect>{} : {for (final r in base.protectedRegions) r.id: r.rect};
     final lockRegions = {for (final r in PackCore.lockRegions) r.id: r.rect};
     final grounds = <String, Map<String, BackgroundSpec>>{};
     for (final b in pack.backgrounds) {
@@ -98,10 +114,18 @@ abstract final class PackRegistry {
         lockGrounds[p.id] = g;
       }
     }
+    for (final asset in _elementPictures(pack)) {
+      if (pngPaths[asset] == null) return null;
+    }
     return PackTheme(
       id: storedId,
       name: pack.name,
-      base: base,
+      base: layout ? null : base,
+      layout: layout ? pack : null,
+      layoutHost: host ?? const HostChoices(),
+      pictures: layout ? pngPaths : const {},
+      scrims: layout ? scrims : const {},
+      ownPicture: pack.ownPicture,
       palettes: [for (final p in pack.palettes) PaletteSpec(p.id, dashThemeOf(p.id, p.colors))],
       grounds: grounds,
       backgroundNames: {for (final b in pack.backgrounds) b.id: b.name},
@@ -109,5 +133,27 @@ abstract final class PackRegistry {
       credits: ThemeCredits(author: pack.credits.author, license: pack.credits.license, note: pack.credits.note),
       origin: origin,
     );
+  }
+
+  static Iterable<String> _elementPictures(Pack pack) sync* {
+    Iterable<String> walk(List<PackElement> list) sync* {
+      for (final e in list) {
+        switch (e) {
+          case PackImageElement(:final asset):
+            yield asset;
+          case PackControl():
+            yield* walk(e.inner.toList());
+          case PackPages(:final pages):
+            for (final p in pages) {
+              yield* walk(p);
+            }
+          default:
+        }
+      }
+    }
+
+    if (pack.dash case PackElements(:final elements)) yield* walk(elements);
+    yield* walk(pack.charging ?? const []);
+    yield* walk(pack.lock?.elements ?? const []);
   }
 }

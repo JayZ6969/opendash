@@ -1,16 +1,21 @@
 import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
+import 'pack_face.dart';
+import 'pack_preview.dart';
 
-/// A theme pack drawn over a built-in layout (phase 2: Classic): the
-/// layout, its regions and its host choices are the base's; the palettes,
-/// the grounds and the name are the pack's. Built by core from a pack the
-/// scooter checked.
+export 'pack_face.dart' show packElementKey;
+
+/// A theme pack, built by core from a pack the scooter checked: either over
+/// a built-in layout ([base], phase 2: Classic), whose layout, regions and
+/// host choices it keeps, or a layout of its own ([layout]), drawn element
+/// by element. The palettes, grounds and name are the pack's.
 class PackTheme extends DashSkin {
   const PackTheme({
     required this.id,
     required this.name,
-    required this.base,
+    this.base,
+    this.layout,
     required this.palettes,
     required this.grounds,
     this.backgroundNames = const {},
@@ -18,13 +23,20 @@ class PackTheme extends DashSkin {
     this.credits,
     this.family,
     this.origin = '',
-  });
+    this.layoutHost = const HostChoices(),
+    this.pictures = const {},
+    this.scrims = const {},
+    this.ownPicture = false,
+  }) : assert((base == null) != (layout == null));
 
   @override
   final String id;
   @override
   final String name;
-  final DashSkin base;
+  final DashSkin? base;
+
+  /// The pack itself, when it draws its own layout.
+  final Pack? layout;
   @override
   final List<PaletteSpec> palettes;
 
@@ -45,12 +57,44 @@ class PackTheme extends DashSkin {
   /// Where it came from, as the grid says it: "Yours", or a source's name.
   final String origin;
 
+  /// A layout pack's host choices, from its `host`.
+  final HostChoices layoutHost;
+
+  /// Each picture of a layout pack, as OpenDash stored it.
+  final Map<String, String> pictures;
+
+  /// Element path: the scrim the check found under it.
+  final Map<String, double> scrims;
+
   @override
-  HostChoices get host => base.host;
+  final bool ownPicture;
+
   @override
-  ThemeTour? get tour => base.tour;
+  HostChoices get host => base?.host ?? layoutHost;
   @override
-  List<ProtectedRegion> get protectedRegions => base.protectedRegions;
+  ThemeTour? get tour => base?.tour ?? (_hasBadge ? const ThemeTour(mode: 'the badge') : null);
+
+  bool get _hasBadge => _dashElements.any((e) => e is PackControl && e.name == 'modeBadge');
+
+  List<PackElement> get _dashElements => switch (layout?.dash) {
+        PackElements(:final elements) => elements,
+        _ => const [],
+      };
+
+  /// What a picture under the dash is measured under: each element the
+  /// rider reads, where it lies on the canvas, by its path in the pack.
+  @override
+  List<ProtectedRegion> get protectedRegions => base?.protectedRegions ?? _regions(_dashElements, Offset.zero);
+
+  static List<ProtectedRegion> _regions(List<PackElement> list, Offset at) => [
+        for (final e in list) ...[
+          if (e is PackReadout || e is PackLabel || e is PackControl) ProtectedRegion(e.path, e.rect.shift(at)),
+          if (e is PackGauge) ProtectedRegion(e.path, e.rect.shift(at), kind: RegionKind.gauge),
+          if (e is PackControl) ..._regions([...e.child, ...e.childOpen, ...e.figure, ...e.reset], at + e.rect.topLeft),
+          if (e is PackPages)
+            for (final page in e.pages) ..._regions(page, at + e.rect.topLeft),
+        ],
+      ];
 
   /// The ground under [p] for the background [choice], or the first.
   BackgroundSpec groundIn(DashPalette p, String? choice) {
@@ -58,16 +102,37 @@ class PackTheme extends DashSkin {
     return byPalette?[p.name] ?? BackgroundSpec.solid(p.ink);
   }
 
+  /// A colour of the pack's own in [p]: the palette of that name, else the
+  /// first on the same side.
+  Color? extraIn(DashPalette p, String name) {
+    final all = layout?.palettes ?? const <PackPalette>[];
+    final own = all.where((x) => x.id == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
+    return own?.colors.extras[name];
+  }
+
   @override
   BackgroundSpec background(DashPalette p) => groundIn(p, null);
   @override
   BackgroundSpec? lockBackground(DashPalette p) => lockGrounds[p.name];
+
   @override
-  Widget buildCluster(ClusterKit kit) => base.buildCluster(kit);
+  Widget buildCluster(ClusterKit kit) =>
+      base?.buildCluster(kit) ?? PackFaceView(theme: this, elements: _dashElements, face: PackFace.dash, kit: kit);
+
   @override
-  Widget? buildChargingFace(ClusterKit kit) => base.buildChargingFace(kit);
+  Widget? buildChargingFace(ClusterKit kit) {
+    if (base case final b?) return b.buildChargingFace(kit);
+    final charging = layout!.charging;
+    return charging == null ? null : PackFaceView(theme: this, elements: charging, face: PackFace.charging, kit: kit);
+  }
+
   @override
-  Widget? buildLockFace(LockKit kit) => base.buildLockFace(kit);
+  Widget? buildLockFace(LockKit kit) {
+    if (base case final b?) return b.buildLockFace(kit);
+    final elements = layout!.lock?.elements ?? const [];
+    return elements.isEmpty ? null : PackFaceView(theme: this, elements: elements, face: PackFace.lock, lock: kit);
+  }
+
   @override
-  CustomPainter? preview(DashPalette p) => base.preview(p);
+  CustomPainter? preview(DashPalette p) => base != null ? base!.preview(p) : PackPreview(p, _dashElements, extraIn);
 }

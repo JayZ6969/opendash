@@ -12,6 +12,7 @@ import '../../theme/dash_theme.dart';
 export '../../models/vehicle_data.dart' show DriveMode;
 export '../../theme/dash_theme.dart' show DashTheme, DashPalette;
 export 'readouts.dart';
+export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore;
 
 import 'readouts.dart';
 
@@ -671,6 +672,15 @@ abstract class ClusterKit {
   /// NORMAL is the palette's own colour where it has one.
   Widget art(String name, {List<Rect>? veil, List<Rect>? clear, Color? accent});
 
+  /// Whether the scooter is on the move as core judges it (the riding
+  /// lockout): what `when: riding` and `when: parked` follow.
+  Widget moving(Widget Function(BuildContext, bool) builder);
+
+  /// A picture OpenDash decoded and stored itself, as a still layer in the
+  /// room it is given; 30 % black over it while riding, as over a
+  /// background picture.
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1});
+
   /// The cluster's entrance, 0 to 1 over 1.2 s, then 1: at start and at
   /// each unlock, standing still only, never on a way back from a page.
   /// Core decides when; the theme decides how its art, arcs and needles
@@ -757,6 +767,9 @@ abstract class LockKit {
 
   /// Rebuilds on the lock screen's own fields only.
   Widget view(Widget Function(BuildContext, LockView) builder);
+
+  /// A picture OpenDash decoded and stored itself, as a still layer.
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1});
 }
 
 enum RowShape { rounded, slanted }

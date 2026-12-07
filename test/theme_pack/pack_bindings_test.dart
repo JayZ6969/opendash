@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/theme_pack/pack_bindings.dart';
-import 'package:opendash/theme_pack/pack_scenes.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
