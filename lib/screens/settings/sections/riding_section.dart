@@ -252,8 +252,8 @@ class BackupControlsGroup extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            "For a handlebar switch that has stopped working, until it is repaired. "
-            "These keys use the scooter's light commands, which the handlebar switch "
+            "For a part of the scooter that has stopped working, until it is repaired. "
+            "The keys use the scooter's light commands, which the handlebar switch "
             "knows nothing about, so the two can disagree.",
             style: DashText.caption(20),
           ),
@@ -266,6 +266,13 @@ class BackupControlsGroup extends ConsumerWidget {
             value: on.contains(c),
             onChanged: (v) => n.set(c, v),
           ),
+        ToggleRow(
+          key: const ValueKey('riding-backup-handlebarCheck'),
+          label: 'Handlebar lock check',
+          caption: "Says when the handlebar didn't lock, with a key to try again. Turn it off if your handlebar lock is broken.",
+          value: ref.watch(handlebarLockCheckProvider),
+          onChanged: ref.read(handlebarLockCheckProvider.notifier).set,
+        ),
       ],
     );
   }

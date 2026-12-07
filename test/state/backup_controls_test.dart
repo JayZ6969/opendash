@@ -40,4 +40,27 @@ void main() {
     expect(RiderPrefs.device, contains(PrefsKeys.backupControls));
     expect(RiderPrefs.isPerRider(PrefsKeys.backupControls), isFalse);
   });
+
+  group('handlebar lock check', () {
+    test('on for everyone until turned off, existing installs too', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(handlebarLockCheckProvider), isTrue);
+    });
+
+    test('turned off: kept across a restart and logged', () {
+      final c = ProviderContainer();
+      c.read(handlebarLockCheckProvider.notifier).set(false);
+      expect(AnalyticsLogger.instance.recent('settings', 'change').last['data'], {'key': 'handlebarLockCheck', 'from': true, 'to': false});
+      c.dispose();
+      final again = ProviderContainer();
+      addTearDown(again.dispose);
+      expect(again.read(handlebarLockCheckProvider), isFalse);
+    });
+
+    test("the scooter's, not a rider's: a broken lock is broken for everyone", () {
+      expect(RiderPrefs.device, contains(PrefsKeys.handlebarLockCheck));
+      expect(RiderPrefs.isPerRider(PrefsKeys.handlebarLockCheck), isFalse);
+    });
+  });
 }

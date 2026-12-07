@@ -103,11 +103,25 @@ void main() {
     await tester.scrollUntilVisible(k('riding-backup-highBeam'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
     await settle(tester);
     expect(find.descendant(of: k('riding-backup'), matching: find.text('BACKUP CONTROLS')), findsOneWidget);
-    expect(find.descendant(of: k('riding-backup'), matching: find.textContaining('handlebar switch')), findsOneWidget);
+    expect(find.descendant(of: k('riding-backup'), matching: find.textContaining('stopped working')), findsOneWidget);
     expect(container.read(backupControlsProvider), isEmpty);
     await tester.tap(find.descendant(of: k('riding-backup-highBeam'), matching: find.byType(DashSwitch)), warnIfMissed: false);
     await settle(tester);
     expect(container.read(backupControlsProvider), {BackupControl.highBeam});
+  });
+
+  testWidgets('Backup controls: the handlebar lock check, on until turned off for a broken lock', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    await tester.tap(k('section-lights'));
+    await settle(tester);
+    await tester.scrollUntilVisible(k('riding-backup-handlebarCheck'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
+    await settle(tester);
+    expect(find.descendant(of: k('riding-backup-handlebarCheck'), matching: find.text('Handlebar lock check')), findsOneWidget);
+    expect(container.read(handlebarLockCheckProvider), isTrue);
+    await tester.tap(find.descendant(of: k('riding-backup-handlebarCheck'), matching: find.byType(DashSwitch)), warnIfMissed: false);
+    await settle(tester);
+    expect(container.read(handlebarLockCheckProvider), isFalse);
   });
 
   testWidgets('riding section: the side stand bypass asks for the passcode first', (tester) async {

@@ -2,6 +2,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/backup_controls.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/alert_state.dart';
@@ -119,6 +120,19 @@ void main() {
         expect(visible(c), contains(AlertKind.unplugChargerToRide));
         async.elapse(const Duration(seconds: 6));
         expect(visible(c), isNot(contains(AlertKind.unplugChargerToRide)));
+      });
+    });
+
+    test('the handlebar lock check off: no "Handlebars not locked", and Unlock failed still says so', () {
+      withApp((async, c, v) {
+        c.read(handlebarLockCheckProvider.notifier).set(false);
+        v.failLock();
+        expect(visible(c), isNot(contains(AlertKind.lockFailed)));
+        v.failUnlock();
+        expect(visible(c), contains(AlertKind.unlockFailed), reason: 'a lock stuck shut stops the ride: always said');
+        c.read(handlebarLockCheckProvider.notifier).set(true);
+        expect(visible(c), contains(AlertKind.lockFailed));
+        async.elapse(const Duration(seconds: 6));
       });
     });
 

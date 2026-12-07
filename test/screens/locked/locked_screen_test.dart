@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/backup_controls.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/battery_health.dart';
 import 'package:opendash/models/vehicle_data.dart';
@@ -69,6 +70,27 @@ void main() {
             stockKmPerPercent: 0.625,
           ),
       ]);
+
+  group('the handlebar left free at a lock', () {
+    testWidgets('said, with Lock handlebar, while the handlebar lock check is on (the default)', (tester) async {
+      await pumpLocked(tester);
+      expect(container.read(handlebarLockCheckProvider), isTrue);
+      v().put((d) => d.copyWith(handlebarFree: true, hhmisConnected: true));
+      await settle(tester);
+      expect(k('lock-handlebar-key'), findsOneWidget);
+      expect(find.textContaining('Turn it fully left'), findsOneWidget);
+    });
+
+    testWidgets('neither line nor key with the check off, for a broken handlebar lock', (tester) async {
+      await pumpLocked(tester);
+      container.read(handlebarLockCheckProvider.notifier).set(false);
+      v().put((d) => d.copyWith(handlebarFree: true, hhmisConnected: true));
+      await settle(tester);
+      expect(k('lock-handlebar-key'), findsNothing);
+      expect(find.textContaining('Turn it fully left'), findsNothing);
+      expect(find.byType(Keypad), findsOneWidget, reason: 'the lock screen is otherwise the same');
+    });
+  });
 
   // A display woken while the scooter sleeps: stock shows nothing to press.
   testWidgets('asleep: black, no keypad, a touch shows how to get out', (tester) async {
