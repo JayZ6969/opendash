@@ -197,6 +197,9 @@ class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin
     ..previous = widget.input.accent;
   late final Ticker _ticker;
   final _clock = ValueNotifier<double>(0);
+
+  /// The art being drawn, for the tests.
+  MotionArt get art => _art;
   late final _ArtPainter _painter = _ArtPainter(_art, () => widget.input, _clock);
 
   /// The clock when the ticker last stopped: a restart counts on from it.
