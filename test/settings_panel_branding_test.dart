@@ -159,12 +159,12 @@ void main() {
   });
 
   group('position light', () {
-    testWidgets('is not drawn: lit whenever the scooter is on, it told nothing', (tester) async {
+    testWidgets('drawn in the strip while the scooter says it is lit, as stock; no switch for it', (tester) async {
       await pumpApp(tester);
       v().setPositionLight(true);
       await settle(tester);
-      expect(k('status-position-light'), findsNothing);
-      expect(k('tt-positionLight'), findsNothing);
+      expect(k('status-position-light'), findsOneWidget);
+      expect(k('tt-positionLight'), findsNothing, reason: 'in the strip only, not the tell-tale row');
       await tester.tap(k('ctl-handle'));
       await settle(tester);
       expect(tester.widget<ControlButton>(k('ctl-beam')).enabled, isFalse, reason: 'no DRL switch: it never moved the lamp');
