@@ -1,13 +1,38 @@
-// The moving art behind a Motion theme's readouts: one ticker, one painter,
-// fed from the kit's readouts. The art only draws; it reads nothing but
-// what the kit hands the cluster, and it takes no taps.
+// Core's moving art (`ClusterKit.art`), first drawn for the Motion themes:
+// one ticker, one painter, fed from the kit's readouts. The art only draws;
+// it reads nothing but what the kit hands the cluster, and it takes no taps.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../engine/theme_api.dart';
+import '../theme_api.dart';
+import 'blades.dart';
+import 'ember.dart';
+import 'pulse.dart';
+import 'ribbon.dart';
+import 'terrain.dart';
+
+/// The arts there are, by the name a theme or a pack asks for.
+MotionArt createArt(String name) => switch (name) {
+      'pulse' => PulseArt(),
+      'ember' => EmberArt(),
+      'blades' => BladesArt(),
+      'ribbon' => RibbonArt(),
+      'terrain' => TerrainArt(),
+      _ => throw ArgumentError('no art "$name"'),
+    };
+
+/// Where the art is drawn on the 1280x768 canvas: its dial, the speed's
+/// field it keeps clear, and the rows it stops above. The Motion layout's
+/// (`MotionLayout`), held equal by `test/themes/art_test.dart`.
+abstract final class ArtLayout {
+  static const center = Offset(640, 370);
+  static const hero = Rect.fromLTWH(440, 284, 400, 168);
+  static const unitTop = 452.0;
+  static const figuresTop = 568.0;
+}
 
 double clampD(double v, double a, double b) => v < a ? a : (v > b ? b : v);
 double lerpD(double a, double b, double t) => a + (b - a) * t;
@@ -183,9 +208,17 @@ abstract class MotionArt {
 /// (the head unit's raster has no room for a second 60 fps layer), stops
 /// when it has settled, and repaints it alone, under its own boundary.
 class ArtLayer extends StatefulWidget {
-  const ArtLayer({super.key, required this.input, required this.create});
+  const ArtLayer({super.key, required this.input, required this.create, this.veil, this.clear});
   final ArtInput input;
   final MotionArt Function() create;
+
+  /// Where no art runs, with a soft edge of the ground around it: the
+  /// readouts. Null: the Motion layout's ([readoutFields]), veiled as much
+  /// as the art says ([MotionArt.veil]); given, always and fully.
+  final List<Rect>? veil;
+
+  /// Where no art is drawn at all: the mode badge. Null: [clearField].
+  final List<Rect>? clear;
 
   @override
   State<ArtLayer> createState() => _ArtLayerState();
@@ -200,7 +233,7 @@ class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin
 
   /// The art being drawn, for the tests.
   MotionArt get art => _art;
-  late final _ArtPainter _painter = _ArtPainter(_art, () => widget.input, _clock);
+  late final _ArtPainter _painter = _ArtPainter(_art, () => widget.input, _clock, veil: widget.veil, clear: widget.clear);
 
   /// The clock when the ticker last stopped: a restart counts on from it.
   double _base = 0;
@@ -262,18 +295,12 @@ const readoutFields = [
   Rect.fromLTRB(440, 284, 840, 484),
 ];
 
-final _outsideReadouts = Path.combine(
-  PathOperation.difference,
-  Path()..addRect(Offset.zero & const Size(1280, 768)),
-  Path()..addPath(_fields(), Offset.zero),
-);
-
-Path _fields() {
-  final p = Path();
-  for (final r in readoutFields) {
-    p.addRect(r);
+Path _outside(Iterable<Rect> rects, {double radius = 0}) {
+  final holes = Path();
+  for (final r in rects) {
+    holes.addRRect(RRect.fromRectAndRadius(r, Radius.circular(radius)));
   }
-  return p;
+  return Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & const Size(1280, 768)), holes);
 }
 
 /// How far a veil's edge fades.
@@ -282,20 +309,22 @@ const veilFeather = 32.0;
 /// Where the art ends: 16 px over the figures (MotionLayout.figuresTop 568).
 const artFloor = 552.0;
 
-// The mode's word keeps a clear field: art under a 28 px word drowns it.
-final _outsideClearField = Path.combine(
-  PathOperation.difference,
-  Path()..addRect(Offset.zero & const Size(1280, 768)),
-  Path()..addRRect(RRect.fromRectAndRadius(clearField, const Radius.circular(24))),
-);
-
 /// Repaints on the layer's clock alone: a new readout is drawn on the next
 /// tick, never as a frame of its own.
 class _ArtPainter extends CustomPainter {
-  _ArtPainter(this.art, this.input, this.clock) : super(repaint: clock);
+  _ArtPainter(this.art, this.input, this.clock, {List<Rect>? veil, List<Rect>? clear})
+      : _fields = veil ?? readoutFields,
+        _always = veil != null,
+        _outsideFields = _outside(veil ?? readoutFields),
+        // The mode's word keeps a clear field: art under a 28 px word drowns it.
+        _outsideClear = _outside(clear ?? const [clearField], radius: 24),
+        super(repaint: clock);
   final MotionArt art;
   final ArtInput Function() input;
   final ValueNotifier<double> clock;
+  final List<Rect> _fields;
+  final bool _always;
+  final Path _outsideFields, _outsideClear;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -308,12 +337,12 @@ class _ArtPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.scale(size.width / 1280, size.height / 768);
     art.paintUnder(canvas, a);
-    canvas.clipPath(_outsideClearField);
-    final veil = art.veil;
-    if (veil > 0) canvas.clipPath(_outsideReadouts);
+    canvas.clipPath(_outsideClear);
+    final veil = _always ? 1.0 : art.veil;
+    if (veil > 0) canvas.clipPath(_outsideFields);
     art.paint(canvas, a, dt);
     if (veil > 0) {
-      for (final r in readoutFields) {
+      for (final r in _fields) {
         softRect(canvas, r, veilFeather, withA(a.groundAt(r.center), veil), fill: false);
       }
     }

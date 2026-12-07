@@ -9,12 +9,12 @@ import 'package:material_ui/material_ui.dart' show Icons;
 
 import '../engine/theme_api.dart';
 import 'motion_preview.dart';
-import 'motion_art.dart';
 
 abstract class MotionTheme extends DashSkin {
   const MotionTheme();
 
-  MotionArt createArt();
+  /// Core's art this theme draws behind its readouts (`ClusterKit.art`).
+  String get art;
 
   @override
   ThemeCredits get credits => const ThemeCredits(author: 'Nivas001', license: 'GPL-3.0', note: 'From the S1 Dash layouts.');
@@ -47,7 +47,7 @@ abstract class MotionTheme extends DashSkin {
   ];
 
   @override
-  Widget buildCluster(ClusterKit kit) => MotionCluster(kit, createArt);
+  Widget buildCluster(ClusterKit kit) => MotionCluster(kit, art);
 
   @override
   ThemeFamily get family => const ThemeFamily('motion', 'Motion', 'One layout, each with its own moving art');
@@ -99,41 +99,16 @@ abstract final class MotionType {
 }
 
 class MotionCluster extends StatelessWidget {
-  const MotionCluster(this.kit, this.create, {super.key});
+  const MotionCluster(this.kit, this.art, {super.key});
   final ClusterKit kit;
-  final MotionArt Function() create;
+  final String art;
 
   @override
   Widget build(BuildContext context) {
     final p = kit.palette;
     return Stack(
       children: [
-        Positioned.fill(
-          child: kit.entrance(
-            (context, t) => kit.look(
-              (context, p, accent) => kit.hero(
-                (context, h) => kit.power(
-                  (context, pw) => ArtLayer(
-                    create: create,
-                    input: ArtInput(
-                      palette: p,
-                      // NORMAL wears the theme's own colour, as the
-                      // layouts did; every other state its accent.
-                      accent: accent == p.normal ? (p.brand ?? accent) : accent,
-                      speed: h.dial,
-                      power: clampD(pw.fraction.abs(), 0, 1),
-                      regen: pw.regen,
-                      kind: h.kind,
-                      riding: h.dial > 0,
-                      entrance: t,
-                      ground: kit.ground,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        Positioned.fill(child: kit.art(art)),
         Positioned.fromRect(rect: MotionLayout.badge, child: kit.modeBadge((context, m, open) => _Badge(m, p))),
         Positioned.fromRect(
           rect: MotionLayout.hero,

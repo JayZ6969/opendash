@@ -662,6 +662,15 @@ abstract class ClusterKit {
   /// parked, reverse).
   Widget look(Widget Function(BuildContext, DashPalette palette, Color accent) builder);
 
+  /// One of core's moving backdrops by name (`pulse`, `ember`, `blades`,
+  /// `ribbon`, `terrain`), drawn over the whole canvas from the hero, the
+  /// power, the live accent and the entrance; it takes no taps. In [veil]
+  /// (the readouts) no art runs, with a soft edge of the ground around them;
+  /// null keeps the Motion layout's fields. In [clear] (the mode badge) none
+  /// is drawn at all. [accent] stands in for the live accent, which in
+  /// NORMAL is the palette's own colour where it has one.
+  Widget art(String name, {List<Rect>? veil, List<Rect>? clear, Color? accent});
+
   /// The cluster's entrance, 0 to 1 over 1.2 s, then 1: at start and at
   /// each unlock, standing still only, never on a way back from a page.
   /// Core decides when; the theme decides how its art, arcs and needles

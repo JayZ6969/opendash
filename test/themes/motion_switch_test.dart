@@ -6,7 +6,7 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/state/active_theme.dart';
-import 'package:opendash/themes/motion/motion_art.dart';
+import 'package:opendash/themes/engine/art/motion_art.dart';
 import 'package:opendash/themes/motion/motion_theme.dart';
 import 'package:opendash/themes/registry.dart';
 
@@ -38,7 +38,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(c.read(activeSkinProvider).id, t.id);
-      expect(artOnScreen(), t.createArt().runtimeType.toString(), reason: t.id);
+      expect(artOnScreen(), createArt(t.art).runtimeType.toString(), reason: t.id);
     }
   });
 }

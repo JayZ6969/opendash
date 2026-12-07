@@ -59,6 +59,7 @@ import '../../util/format.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/status_bar/status_icons.dart' show AppsIcon, GearIcon;
 import '../../services/analytics_logger.dart';
+import 'art/motion_art.dart';
 import 'theme_api.dart';
 
 /// Core's side of [ClusterKit]. Not exported to themes.
@@ -100,6 +101,37 @@ class CoreKit implements ClusterKit {
     placed.add('entrance');
     return _Entrance(builder);
   }
+  @override
+  Widget art(String name, {List<Rect>? veil, List<Rect>? clear, Color? accent}) {
+    placed.add('art');
+    final ground = this.ground;
+    return _Entrance(
+      (context, t) => Consumer(
+        builder: (context, ref, _) {
+          final p = ref.watch(uiThemeProvider), live = ref.watch(accentProvider);
+          final h = ref.watch(heroViewProvider), pw = ref.watch(powerViewProvider);
+          return ArtLayer(
+            key: ValueKey('art-$name'),
+            create: () => createArt(name),
+            veil: veil,
+            clear: clear,
+            input: ArtInput(
+              palette: p,
+              accent: accent ?? (live == p.normal ? (p.brand ?? live) : live),
+              speed: h.dial,
+              power: pw.fraction.abs().clamp(0.0, 1.0),
+              regen: pw.regen,
+              kind: h.kind,
+              riding: h.dial > 0,
+              entrance: t,
+              ground: ground,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget power(Widget Function(BuildContext, PowerView) builder) => _read('power', powerViewProvider, builder);
   @override
