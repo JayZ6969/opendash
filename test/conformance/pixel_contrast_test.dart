@@ -15,6 +15,8 @@ import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
+import 'package:opendash/theme_pack/color_maths.dart';
+
 import 'support.dart';
 
 /// A theme drawn over a ground it does not paint itself, which a rider's
@@ -57,15 +59,6 @@ void charging(VehicleNotifier v) => v
   ..setBattery(42)
   ..setCharging(true);
 
-double _lum(int r, int g, int b) {
-  double lin(int c) {
-    final s = c / 255;
-    return s <= 0.04045 ? s / 12.92 : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
-  }
-
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
 Future<Uint8List> _frame(WidgetTester tester, GlobalKey key) async {
   late Uint8List out;
   await tester.runAsync(() async {
@@ -93,7 +86,7 @@ Map<String, double> regionContrast(Uint8List frame, Uint8List ground, List<Prote
               final o = (y * 1280 + x) * 4;
               if (frame[o] == ground[o] && frame[o + 1] == ground[o + 1] && frame[o + 2] == ground[o + 2]) continue;
               if (surface != null && frame[o] == sr && frame[o + 1] == sg && frame[o + 2] == sb) continue;
-              final a = _lum(frame[o], frame[o + 1], frame[o + 2]), b = _lum(ground[o], ground[o + 1], ground[o + 2]);
+              final a = luminance8(frame[o], frame[o + 1], frame[o + 2]), b = luminance8(ground[o], ground[o + 1], ground[o + 2]);
               c.add((math.max(a, b) + 0.05) / (math.min(a, b) + 0.05));
             }
           }
