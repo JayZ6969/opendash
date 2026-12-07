@@ -54,6 +54,9 @@ class ClassicTheme extends DashSkin {
       );
 
   @override
+  bool get ownPicture => true;
+
+  @override
   List<ProtectedRegion> get protectedRegions => const [
         ProtectedRegion('speed', Rect.fromLTWH(ClassicLayout.dialLeft, ClassicLayout.dialTop, 680, 560), kind: RegionKind.gauge),
         ProtectedRegion('mode-ladder', Rect.fromLTWH(ClassicLayout.leftColumn, 120, 200, 360), kind: RegionKind.accentText),

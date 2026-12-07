@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -1581,8 +1582,11 @@ class _ClassicParts implements ClassicParts {
 
 /// Core's background layer, from the theme's description.
 class BackgroundLayer extends StatelessWidget {
-  const BackgroundLayer(this.spec, {super.key});
+  const BackgroundLayer(this.spec, {super.key, this.dimWhileRiding = true});
   final BackgroundSpec spec;
+
+  /// The lock screen is never ridden with.
+  final bool dimWhileRiding;
 
   @override
   Widget build(BuildContext context) => switch (spec) {
@@ -1590,8 +1594,38 @@ class BackgroundLayer extends StatelessWidget {
         GradientBackground(:final colors, :final stops, :final begin, :final end) => DecoratedBox(
             decoration: BoxDecoration(gradient: LinearGradient(colors: colors, stops: stops, begin: begin, end: end)),
           ),
-        ImageBackground() => throw UnimplementedError('image backgrounds are not built'),
+        ImageBackground image => RepaintBoundary(child: _PictureGround(image, dimWhileRiding: dimWhileRiding)),
       };
+}
+
+class _PictureGround extends StatelessWidget {
+  const _PictureGround(this.image, {required this.dimWhileRiding});
+  final ImageBackground image;
+  final bool dimWhileRiding;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(key: const ValueKey('ground-ink'), color: image.ink),
+          Image.file(File(image.path), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          for (final (i, s) in image.scrims.indexed)
+            Positioned.fromRect(
+              key: ValueKey('scrim-$i'),
+              rect: s.rect.inflate(8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: ColoredBox(color: image.ink.withValues(alpha: s.opacity.clamp(0.0, 1.0))),
+              ),
+            ),
+          if (dimWhileRiding)
+            Consumer(
+              builder: (context, ref, _) => ref.watch(ridingLockoutProvider)
+                  ? const ColoredBox(key: ValueKey('riding-dim'), color: Color(0x4D000000))
+                  : const SizedBox.shrink(),
+            ),
+        ],
+      );
 }
 
 

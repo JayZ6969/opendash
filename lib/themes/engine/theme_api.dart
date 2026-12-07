@@ -38,6 +38,13 @@ abstract class DashSkin {
 
   BackgroundSpec background(DashPalette p) => BackgroundSpec.solid(p.ink);
 
+  /// Whether a rider may put their own picture under this theme (and,
+  /// separately, the lock screen). It is checked against [protectedRegions].
+  bool get ownPicture => false;
+
+  /// The lock screen's ground; null keeps the canvas's ink.
+  BackgroundSpec? lockBackground(DashPalette p) => null;
+
   /// Where the cluster's text, digits and gauges sit, in design pixels: what
   /// a background has to stay readable under.
   List<ProtectedRegion> get protectedRegions;
@@ -153,12 +160,21 @@ class GradientBackground extends BackgroundSpec {
   final Alignment end;
 }
 
-/// A rider's picture. Declared so the layer, the stored overrides and the
-/// pixel contrast test already have a place for it; not built
-/// (`research/design/theme-engine.md`, "The image background, later").
+/// A picture OpenDash decoded and stored itself (a pack's, or the rider's
+/// own), drawn to cover the canvas. Under each region the check measured, a
+/// panel of [ink] at the opacity it found, so what core and the theme draw
+/// there stays readable; 30 % black over all of it while riding.
 class ImageBackground extends BackgroundSpec {
-  const ImageBackground(this.path);
+  const ImageBackground(this.path, {this.ink = const Color(0xFF000000), this.scrims = const []});
   final String path;
+  final Color ink;
+  final List<ScrimRegion> scrims;
+}
+
+class ScrimRegion {
+  const ScrimRegion(this.rect, this.opacity);
+  final Rect rect;
+  final double opacity;
 }
 
 /// The guide's words for a theme ("Where things are on" it), beside

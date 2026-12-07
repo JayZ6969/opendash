@@ -8,6 +8,8 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/apps_state.dart';
+import '../../state/ground.dart';
+import '../../themes/engine/core_kit.dart' show BackgroundLayer;
 import '../../state/backup_controls.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/format_settings.dart';
@@ -113,8 +115,10 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
       _ => lockStyle.accent?.of(DashColors.current) ?? DashColors.parked,
     };
 
+    final ground = ref.watch(lockGroundProvider);
     return Stack(
       children: [
+        if (ground != null) Positioned.fill(key: const ValueKey('lock-ground'), child: BackgroundLayer(ground, dimWhileRiding: false)),
         if (face != null)
           Positioned.fromRect(rect: faceRect, child: KeyedSubtree(key: const ValueKey('lock-face'), child: face))
         else

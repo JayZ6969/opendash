@@ -17,7 +17,13 @@ class ThemeChoice {
     this.accents = const {},
     this.keptAccents = const {},
     this.others = const {},
+    this.grounds = const {},
   });
+
+  /// The rider's own pictures for this theme and its chosen background:
+  /// `{"dash": {"file", "scrims"}, "lock": {...}, "choice": id}`, read by
+  /// `lib/state/ground.dart`. Kept as it was written.
+  final Map<String, Object?> grounds;
 
   static const version = 1;
 
@@ -50,7 +56,38 @@ class ThemeChoice {
         accents: accents ?? this.accents,
         keptAccents: keptAccents ?? this.keptAccents,
         others: others,
+        grounds: grounds,
       );
+
+  ThemeChoice withGrounds(Map<String, Object?> grounds) => ThemeChoice(
+      theme: theme, palette: palette, day: day, night: night, accents: accents, keptAccents: keptAccents, others: others, grounds: grounds);
+
+  /// [themeId]'s grounds, kept or put aside.
+  static Map<String, Object?> groundsFor(String themeId) {
+    final c = load();
+    if (c.theme == themeId) return c.grounds;
+    final overrides = c.others[themeId]?['overrides'];
+    final g = overrides is Map ? overrides['ground'] : null;
+    return g is Map ? Map<String, Object?>.from(g) : const {};
+  }
+
+  /// Sets [themeId]'s grounds, whether it is kept or put aside.
+  static void setGroundsFor(String themeId, Map<String, Object?> grounds) {
+    final c = load();
+    if (c.theme == themeId) return c.withGrounds(grounds).save();
+    final entry = c.others[themeId];
+    if (entry == null) return ThemeChoice.defaultsFor(themeById(themeId)).withGrounds(grounds).saveAsideIn(c);
+    final overrides = entry['overrides'] is Map ? Map<String, Object?>.from(entry['overrides'] as Map) : <String, Object?>{};
+    overrides['ground'] = grounds;
+    ThemeChoice(theme: c.theme, palette: c.palette, day: c.day, night: c.night, accents: c.accents, keptAccents: c.keptAccents, grounds: c.grounds,
+        others: {...c.others, themeId: {...entry, 'overrides': overrides}}).save();
+  }
+
+  void saveAsideIn(ThemeChoice kept) {
+    final mine = toJson()..remove('others');
+    ThemeChoice(theme: kept.theme, palette: kept.palette, day: kept.day, night: kept.night, accents: kept.accents, keptAccents: kept.keptAccents,
+        grounds: kept.grounds, others: {...kept.others, theme: mine}).save();
+  }
 
   /// [id] on screen with its own accents, if it had any; the accents of the
   /// palette leaving the screen are kept for its return. Picking the palette
@@ -71,7 +108,14 @@ class ThemeChoice {
     final back = others[themeId];
     final target = (back == null ? null : fromJson({...back, 'v': version, 'theme': themeId})) ?? ThemeChoice.defaultsFor(themeById(themeId));
     return ThemeChoice(
-        theme: target.theme, palette: target.palette, day: target.day, night: target.night, accents: target.accents, keptAccents: target.keptAccents, others: kept);
+        theme: target.theme,
+        palette: target.palette,
+        day: target.day,
+        night: target.night,
+        accents: target.accents,
+        keptAccents: target.keptAccents,
+        grounds: target.grounds,
+        others: kept);
   }
 
   Map<String, Object?> toJson() => {
@@ -80,7 +124,7 @@ class ThemeChoice {
         'palette': palette,
         'day': day,
         'night': night,
-        'overrides': {'accents': accents, if (keptAccents.isNotEmpty) 'kept': keptAccents},
+        'overrides': {'accents': accents, if (keptAccents.isNotEmpty) 'kept': keptAccents, if (grounds.isNotEmpty) 'ground': grounds},
         if (others.isNotEmpty) 'others': others,
       };
 
@@ -104,6 +148,7 @@ class ThemeChoice {
     final overrides = json['overrides'];
     final rawAccents = overrides is Map ? overrides['accents'] : null;
     final rawKept = overrides is Map ? overrides['kept'] : null;
+    final rawGround = overrides is Map ? overrides['ground'] : null;
     Map<String, int> accentsOf(Object? raw) => {
           if (raw is Map)
             for (final e in raw.entries)
@@ -121,6 +166,7 @@ class ThemeChoice {
       day: known(json['day'], light: true) ?? base.day,
       night: known(json['night'], light: false) ?? base.night,
       accents: accentsOf(rawAccents),
+      grounds: rawGround is Map ? {for (final e in rawGround.entries) if (e.key is String) e.key as String: e.value} : const {},
       keptAccents: {
         if (rawKept is Map)
           for (final e in rawKept.entries)

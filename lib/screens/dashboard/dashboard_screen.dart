@@ -16,6 +16,7 @@ import '../../widgets/overlays/nav_bar.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/gauges/speed_dial.dart' show DialMark;
 import '../../state/active_theme.dart';
+import '../../state/ground.dart';
 import '../../themes/classic/classic_theme.dart';
 import '../../themes/engine/core_kit.dart';
 import '../../themes/engine/theme_api.dart';
@@ -49,7 +50,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final skin = ref.watch(activeSkinProvider);
     final palette = ref.watch(uiThemeProvider);
-    final ground = skin.background(palette);
+    final ground = ref.watch(groundProvider);
     // With the strip at the bottom the swipe into Apps is on the strip
     // (`main.dart`), and the top band keeps the turn signals and tell-tales.
     final bottom = ref.watch(stripAtBottomProvider);
