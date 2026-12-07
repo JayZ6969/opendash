@@ -60,7 +60,7 @@ final corpus = <String, String>{
     'theme': 'x' * 100000,
     'terms': 9007199254740991,
     'handled': List.generate(100000, (i) => 'id-$i'),
-    'notes': '‮' * 1000,
+    'notes': String.fromCharCode(0x202E) * 1000,
   }),
   'big': 'x' * (4 * 1024 * 1024),
   'lines of junk': List.generate(20000, (i) => '$i: -1 kB\tVmRSS:\t\t\u0000').join('\n'),
