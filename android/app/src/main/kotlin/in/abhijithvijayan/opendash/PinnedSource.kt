@@ -6,6 +6,7 @@ import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 
 /// An update source the signed catalogue (or `UPDATE_IP_SOURCE`) pins to
@@ -24,9 +25,14 @@ object PinnedSource {
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
         val names = client.dns
         return client.newBuilder()
+            // GitHub's retry by address (DirectTls) has nothing to do here.
+            .apply { interceptors().removeAll { it is DirectTls } }
             .sslSocketFactory(tls.socketFactory, trust)
             .hostnameVerifier { _, _ -> true }
-            .dns { host -> if (isAddress(host)) InetAddress.getAllByName(host).toList() else names.lookup(host) }
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    if (isAddress(hostname)) InetAddress.getAllByName(hostname).toList() else names.lookup(hostname)
+            })
             .build()
     }
 }
