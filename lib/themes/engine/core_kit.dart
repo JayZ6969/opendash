@@ -1614,7 +1614,7 @@ class _PictureGround extends StatelessWidget {
               key: ValueKey('scrim-$i'),
               rect: s.rect.inflate(8),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(DashRadius.dialog),
                 child: ColoredBox(color: image.ink.withValues(alpha: s.opacity.clamp(0.0, 1.0))),
               ),
             ),
