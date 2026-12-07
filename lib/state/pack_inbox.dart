@@ -1,0 +1,305 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/mock_provider.dart';
+import '../services/analytics_logger.dart';
+import '../services/build_info.dart';
+import '../services/picture_codec.dart';
+import '../services/platform_provider.dart';
+import '../theme/pack_colors.dart';
+import '../theme_pack/core_data.dart';
+import '../theme_pack/ground_check.dart';
+import '../theme_pack/pack_check.dart';
+import '../theme_pack/pack_format.dart';
+import '../themes/registry.dart';
+import 'ground.dart';
+import 'pack_registry.dart';
+import 'pack_store.dart';
+import 'riding_lockout.dart';
+import 'theme_choice.dart';
+import 'theme_states.dart';
+import 'theme_trial.dart';
+import 'toast_state.dart';
+
+/// `<externalFilesDir>/companion`, where the companion leaves what it sends.
+final packInboxDirProvider = Provider<Directory?>((ref) {
+  final dir = ref.read(platformServiceProvider).externalFilesDir();
+  return dir == null ? null : Directory('$dir/companion');
+});
+
+final packStoreProvider = Provider<PackStore?>((ref) {
+  final dir = ref.read(platformServiceProvider).externalFilesDir();
+  return dir == null ? null : PackStore(Directory('$dir/themes'));
+});
+
+final _sha = RegExp(r'^[0-9a-f]{64}$');
+final _space = RegExp(r'^(local|[0-9a-f]{16})$');
+final _unsafe = RegExp(r'[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2069\uFEFF]', unicode: true);
+
+const _pendingMax = 16 * 1024;
+const _pictureMax = 8 * 1024 * 1024;
+
+/// `theme-pack-pending.json`: `{"v":1,"packs":[{"sha256","space","sourceName"}],"try":sha|null}`; null when not that.
+({List<({String sha256, String space, String sourceName})> packs, String? tryIt})? readPackPending(String raw) {
+  try {
+    final j = jsonDecode(raw);
+    if (j is! Map || j['v'] != 1 || j['packs'] is! List) return null;
+    final list = j['packs'] as List;
+    if (list.isEmpty || list.length > PackCore.maxPacks) return null;
+    final packs = <({String sha256, String space, String sourceName})>[];
+    for (final p in list) {
+      if (p is! Map) return null;
+      final sha = p['sha256'], space = p['space'], name = p['sourceName'];
+      if (sha is! String || !_sha.hasMatch(sha) || space is! String || !_space.hasMatch(space)) return null;
+      if (name is! String || name.runes.length > 24 || _unsafe.hasMatch(name)) return null;
+      packs.add((sha256: sha, space: space, sourceName: name));
+    }
+    final t = j['try'];
+    if (t != null && (t is! String || !packs.any((p) => p.sha256 == t))) return null;
+    return (packs: packs, tryIt: t as String?);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// `own-picture-pending.json`: `{"v":1,"theme":id,"dash":sha|null,"lock":sha|null,"extra":0..0.4,"side":"dark"|"light"|"both"}`;
+/// null when not that. The picture shows, and is checked, under that side's palettes.
+({String theme, String? dash, String? lock, double extra, String side})? readOwnPicturePending(String raw) {
+  try {
+    final j = jsonDecode(raw);
+    if (j is! Map || j['v'] != 1) return null;
+    final theme = j['theme'], dash = j['dash'], lock = j['lock'], extra = j['extra'] ?? 0, side = j['side'] ?? 'both';
+    if (side is! String || !const {'dark', 'light', 'both'}.contains(side)) return null;
+    if (theme is! String || theme.length > 48 || !RegExp(r'^[a-z][a-z0-9:/-]*$').hasMatch(theme)) return null;
+    if (dash != null && (dash is! String || !_sha.hasMatch(dash))) return null;
+    if (lock != null && (lock is! String || !_sha.hasMatch(lock))) return null;
+    if (dash == null && lock == null) return null;
+    if (extra is! num || !extra.isFinite || extra < 0 || extra > 0.4) return null;
+    return (theme: theme, dash: dash as String?, lock: lock as String?, extra: extra.toDouble(), side: side);
+  } on FormatException {
+    return null;
+  }
+}
+
+final packInboxProvider = NotifierProvider<PackInbox, void>(PackInbox.new);
+
+/// Installs the packs and pictures the companion sent, only while not
+/// riding and unlocked; otherwise at the next such moment. Each is checked
+/// here, whatever checked it before.
+class PackInbox extends Notifier<void> {
+  bool _waiting = false;
+  Future<void>? _running;
+
+  /// The look in progress, for tests.
+  Future<void> get settled => _running ?? Future.value();
+
+  @override
+  void build() {
+    void retry() {
+      if (_waiting && !_held) scheduleMicrotask(() => ref.mounted ? look() : null);
+    }
+
+    ref.listen(ridingLockoutProvider, (_, _) => retry());
+    ref.listen(vehicleProvider.select((v) => v.locked), (_, _) => retry());
+  }
+
+  bool get _held => ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked;
+
+  Future<void> look() => _running ??= _look().whenComplete(() => _running = null);
+
+  Future<void> _look() async {
+    final dir = ref.read(packInboxDirProvider);
+    if (dir == null) return;
+    final packs = File('${dir.path}/theme-pack-pending.json'), own = File('${dir.path}/own-picture-pending.json');
+    if (!packs.existsSync() && !own.existsSync()) return;
+    if (_held) {
+      _waiting = true;
+      return;
+    }
+    _waiting = false;
+    if (packs.existsSync()) await _packs(dir, packs);
+    if (!ref.mounted) return;
+    if (own.existsSync()) await _own(dir, own);
+  }
+
+  String? _take(File f, int max) {
+    try {
+      final text = f.lengthSync() <= max ? f.readAsStringSync() : null;
+      f.deleteSync();
+      return text;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Uint8List? _takeBytes(File f, int max) {
+    try {
+      if (!f.existsSync()) return null;
+      final bytes = f.lengthSync() <= max ? f.readAsBytesSync() : null;
+      f.deleteSync();
+      return bytes;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  void _clear(Directory d) {
+    try {
+      if (d.existsSync()) d.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Read again next time, and refused again.
+    }
+  }
+
+  Null _refuse(String what, String why, {String? id, PackRule? rule}) {
+    logEvent('theme', 'pack_refused', {'id': ?id, 'rule': rule?.name ?? why});
+    ref.read(toastProvider.notifier).show('$what was not installed: $why');
+  }
+
+  Future<void> _packs(Directory dir, File pendingFile) async {
+    final raw = _take(pendingFile, _pendingMax);
+    final pending = raw == null ? null : readPackPending(raw);
+    if (pending == null) {
+      _clear(Directory('${dir.path}/theme-packs'));
+      return _refuse('A theme', 'what the phone sent could not be read.');
+    }
+    String? tryId;
+    for (final p in pending.packs) {
+      final id = await _install(dir, p.sha256, p.space, p.sourceName);
+      if (id != null && p.sha256 == pending.tryIt) tryId = id;
+      if (!ref.mounted) return;
+    }
+    _clear(Directory('${dir.path}/theme-packs'));
+    ref.read(installedThemesProvider.notifier).changed();
+    ref.read(groundsRevisionProvider.notifier).bump();
+    if (tryId != null) ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
+  }
+
+  /// The stored id when installed.
+  Future<String?> _install(Directory dir, String sha, String space, String sourceName) async {
+    final store = ref.read(packStoreProvider);
+    if (store == null) return null;
+    final bytes = _takeBytes(File('${dir.path}/theme-packs/$sha.odtheme'), PackCore.maxBytes);
+    if (bytes == null || sha256Hex(bytes) != sha) return _refuse('A theme', 'the file did not arrive whole.');
+    final parsed = await Isolate.run(() => parsePack(bytes));
+    final pack = parsed.pack;
+    if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
+    final id = 'pack:$space/${pack.id}';
+    if (pack.dash case PackBase(id: 'classic')) {
+    } else {
+      return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
+    }
+    if (store.index().where((p) => p.storedId == id).firstOrNull case final old? when old.version >= pack.version) {
+      return _refuse(pack.name, 'version ${old.version} is already installed.', id: id);
+    }
+    final codec = ref.read(pictureCodecProvider);
+    final pictures = <String, PackPicture>{};
+    final pngs = <String, Uint8List>{};
+    for (final MapEntry(:key, :value) in pack.assets.entries) {
+      final coded = await codec.recode(value.data);
+      if (coded == null) return _refuse(pack.name, 'the picture "$key" could not be read.', id: id, rule: PackRule.picture);
+      pictures[key] = coded.rgba;
+      pngs[key] = coded.png;
+    }
+    if (!ref.mounted) return null;
+    final checked = checkPackFully(pack, pictures: pictures);
+    if (checked.refusals.isNotEmpty) {
+      final r = checked.refusals.first;
+      return _refuse(pack.name, r.message, id: id, rule: r.rule);
+    }
+    final scrims = {...checked.scrims};
+    if (pack.lock?.background case final lockBg?) {
+      for (final p in pack.palettes) {
+        if ((p.light ? lockBg.light : lockBg.dark) case PackImage(:final asset)) {
+          final r = checkGroundUnder(PackCore.lockRegions, [p], pictures[asset]!, where: 'lock', riding: false);
+          if (r.refusals.isNotEmpty) return _refuse(pack.name, r.refusals.first.message, id: id, rule: PackRule.picture);
+          for (final MapEntry(:key, :value) in r.scrims.entries) {
+            scrims['lock.$key'] = (scrims['lock.$key'] ?? 0) > value ? scrims['lock.$key']! : value;
+          }
+        }
+      }
+    }
+    final origin = space == 'local' ? 'Yours' : sourceName;
+    final failed = store.write(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: BuildInfo.number ?? 0);
+    if (failed != null) return _refuse(pack.name, failed, id: id);
+    final entry = store.index().firstWhere((p) => p.storedId == id);
+    final theme = PackRegistry.load(store, entry);
+    if (theme == null) return _refuse(pack.name, 'it could not be read back.', id: id);
+    PackRegistry.add(theme);
+    logEvent('theme', 'pack_installed', {'id': id, 'version': pack.version});
+    ref.read(toastProvider.notifier).show('${pack.name} is installed');
+    return id;
+  }
+
+  Future<void> _own(Directory dir, File pendingFile) async {
+    final raw = _take(pendingFile, _pendingMax);
+    final pending = raw == null ? null : readOwnPicturePending(raw);
+    final folder = Directory('${dir.path}/own-picture');
+    if (pending == null) {
+      _clear(folder);
+      return _refuse('Your picture', 'what the phone sent could not be read.');
+    }
+    final theme = themeById(pending.theme);
+    if (theme.id != pending.theme || !theme.ownPicture) {
+      _clear(folder);
+      return _refuse('Your picture', '${theme.id == pending.theme ? theme.name : 'that theme'} takes no picture of yours.');
+    }
+    final store = ref.read(packStoreProvider);
+    if (store == null) return _clear(folder);
+    final grounds = {...ThemeChoice.groundsFor(theme.id)};
+    final palettes = [
+      for (final p in theme.palettes)
+        if (pending.side == 'both' || p.palette.isLight == (pending.side == 'light')) PackPalette(p.id, packColorsOf(p.palette)),
+    ];
+    if (palettes.isEmpty) {
+      _clear(folder);
+      return _refuse('Your picture', '${theme.name} has no ${pending.side} palette.');
+    }
+    for (final (part, sha) in [('dash', pending.dash), ('lock', pending.lock)]) {
+      if (sha == null) continue;
+      final bytes = _takeBytes(File('${folder.path}/$sha.img'), _pictureMax);
+      if (bytes == null || sha256Hex(bytes) != sha) {
+        _refuse('Your picture', 'the file did not arrive whole.');
+        continue;
+      }
+      final coded = await ref.read(pictureCodecProvider).recode(bytes);
+      if (!ref.mounted) return;
+      if (coded == null) {
+        _refuse('Your picture', 'it could not be read.');
+        continue;
+      }
+      final regions = part == 'dash'
+          ? [for (final r in theme.protectedRegions) CoreRegion(r.id, r.rect, r.kind.name)]
+          : PackCore.lockRegions;
+      final r = checkGroundUnder(regions, palettes, coded.rgba, where: 'picture', extra: pending.extra, riding: part == 'dash');
+      if (r.refusals.isNotEmpty) {
+        _refuse('Your picture', r.refusals.first.message, rule: PackRule.picture);
+        continue;
+      }
+      final safe = theme.id.replaceAll(RegExp(r'[^a-z0-9-]'), '_');
+      final file = File('${store.root.path}/own/$safe-$part-${sha256Hex(coded.png).substring(0, 12)}.png');
+      try {
+        file.parent.createSync(recursive: true);
+        file.writeAsBytesSync(coded.png);
+      } on FileSystemException {
+        _refuse('Your picture', 'it could not be written.');
+        continue;
+      }
+      final before = grounds[part];
+      if (before is Map && before['file'] is String && before['file'] != file.path) {
+        final old = File(before['file'] as String);
+        if (old.existsSync()) old.deleteSync();
+      }
+      grounds[part] = {'file': file.path, 'scrims': r.scrims, 'side': pending.side};
+      logEvent('theme', 'own_picture', {'theme': theme.id.startsWith('pack:') ? 'pack' : theme.id, 'part': part});
+    }
+    _clear(folder);
+    ThemeChoice.setGroundsFor(theme.id, grounds);
+    ref.read(groundsRevisionProvider.notifier).bump();
+  }
+}

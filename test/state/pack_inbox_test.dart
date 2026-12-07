@@ -1,0 +1,210 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' show Size;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/services/picture_codec.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/pack_inbox.dart';
+import 'package:opendash/state/pack_registry.dart';
+import 'package:opendash/state/pack_store.dart';
+import 'package:opendash/state/riding_lockout.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/theme_trial.dart';
+import 'package:opendash/theme_pack/pack_format.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../conformance/support.dart';
+
+/// Every picture as a flat colour, the PNG a few marked bytes.
+class FakeCodec extends PictureCodec {
+  const FakeCodec(this.rgb);
+  final List<int> rgb;
+  @override
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768)}) async {
+    if (bytes.isEmpty || bytes.first == 0) return null;
+    return CodedPicture(PackPicture(16, 10, Uint8List.fromList([for (var i = 0; i < 160; i++) ...[...rgb, 255]])),
+        Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, ...rgb]));
+  }
+}
+
+class _Held extends RidingLockout {
+  @override
+  bool build() => false;
+  void hold(bool on) => state = on;
+}
+
+final _png = base64.encode([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]);
+
+Uint8List packBytes({int version = 1, String dash = 'classic', bool picture = true}) {
+  final j = jsonDecode(File('test/theme_pack/fixtures/minimal.odtheme').readAsStringSync()) as Map<String, dynamic>;
+  j['version'] = version;
+  if (picture) {
+    j['assets'] = {'sky': {'type': 'image/png', 'data': _png}};
+    j['background'] = {'image': 'sky'};
+  }
+  if (dash != 'classic') j['dash'] = jsonDecode(File('test/theme_pack/fixtures/full.odtheme').readAsStringSync())['dash'];
+  return Uint8List.fromList(utf8.encode(jsonEncode(j)));
+}
+
+void main() {
+  late Directory inbox, files;
+  late ProviderContainer c;
+
+  setUpAll(loadDashFonts);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    PrefsService.resetForTest();
+    await PrefsService.init();
+    PackRegistry.clear();
+    inbox = Directory.systemTemp.createTempSync('inbox');
+    files = Directory.systemTemp.createTempSync('files');
+  });
+  tearDown(() {
+    c.dispose();
+    inbox.deleteSync(recursive: true);
+    files.deleteSync(recursive: true);
+  });
+
+  ProviderContainer boot({List<int> rgb = const [8, 10, 14]}) {
+    c = ProviderContainer(overrides: [
+      packInboxDirProvider.overrideWithValue(inbox),
+      packStoreProvider.overrideWithValue(PackStore(files)),
+      pictureCodecProvider.overrideWithValue(FakeCodec(rgb)),
+      ridingLockoutProvider.overrideWith(_Held.new),
+    ]);
+    c.read(vehicleProvider.notifier).setLocked(false);
+    return c;
+  }
+
+  String send(Uint8List bytes, {bool tryIt = true, String space = 'local'}) {
+    final sha = sha256Hex(bytes);
+    Directory('${inbox.path}/theme-packs').createSync(recursive: true);
+    File('${inbox.path}/theme-packs/$sha.odtheme').writeAsBytesSync(bytes);
+    File('${inbox.path}/theme-pack-pending.json').writeAsStringSync(jsonEncode({
+      'v': 1,
+      'packs': [{'sha256': sha, 'space': space, 'sourceName': 'My phone'}],
+      'try': tryIt ? sha : null,
+    }));
+    return sha;
+  }
+
+  void sendPicture(String theme, Uint8List bytes, {String part = 'dash', double extra = 0, String side = 'dark'}) {
+    final sha = sha256Hex(bytes);
+    Directory('${inbox.path}/own-picture').createSync(recursive: true);
+    File('${inbox.path}/own-picture/$sha.img').writeAsBytesSync(bytes);
+    File('${inbox.path}/own-picture-pending.json').writeAsStringSync(jsonEncode({'v': 1, 'theme': theme, part: sha, 'extra': extra, 'side': side}));
+  }
+
+  bool inboxEmpty() => inbox.listSync(recursive: true).whereType<File>().isEmpty;
+
+  test('a good picture pack is installed, listed and tried', () async {
+    boot();
+    send(packBytes());
+    await c.read(packInboxProvider.notifier).look();
+    expect(themeById('pack:local/dusk').name, 'Dusk');
+    expect(PackStore(files).index().single.origin, 'Yours');
+    expect(c.read(themeTrialProvider)?.to, 'pack:local/dusk');
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a file whose bytes are not what the pending list says is refused', () async {
+    boot();
+    final sha = send(packBytes());
+    File('${inbox.path}/theme-packs/$sha.odtheme').writeAsBytesSync(packBytes(version: 2));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a layout pack waits for a newer OpenDash', () async {
+    boot();
+    send(packBytes(dash: 'elements'));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a picture no text can be read on is refused, nothing kept', () async {
+    boot(rgb: const [255, 255, 255]);
+    send(packBytes());
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
+    expect(themeById('pack:local/dusk').id, 'classic');
+  });
+
+  test('the same version again is refused; a newer one replaces it', () async {
+    boot();
+    send(packBytes(), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    send(packBytes(), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index().single.version, 1);
+    send(packBytes(version: 2), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index().single.version, 2);
+  });
+
+  test('held while riding, installed at the stop', () async {
+    boot();
+    (c.read(ridingLockoutProvider.notifier) as _Held).hold(true);
+    send(packBytes(), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
+    (c.read(ridingLockoutProvider.notifier) as _Held).hold(false);
+    await pumpEventQueue();
+    await c.read(packInboxProvider.notifier).settled;
+    expect(PackStore(files).index(), hasLength(1));
+  });
+
+  test('a rider\'s own picture under Classic is checked, stored and set', () async {
+    boot();
+    sendPicture('classic', Uint8List.fromList([1, 2, 3]), extra: 0.1);
+    await c.read(packInboxProvider.notifier).look();
+    final dash = ThemeChoice.groundsFor('classic')['dash'] as Map;
+    expect(File(dash['file'] as String).existsSync(), isTrue);
+    expect((dash['scrims'] as Map).values.every((s) => (s as num) >= 0.1), isTrue);
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a dark picture said to suit both sides fails under the day palette', () async {
+    boot();
+    sendPicture('classic', Uint8List.fromList([1, 2, 3]), side: 'both');
+    await c.read(packInboxProvider.notifier).look();
+    expect(ThemeChoice.groundsFor('classic'), isEmpty);
+  });
+
+  test('an own picture for the lock is measured against the lock', () async {
+    boot();
+    sendPicture('classic', Uint8List.fromList([1, 2, 3]), part: 'lock');
+    await c.read(packInboxProvider.notifier).look();
+    final lock = ThemeChoice.groundsFor('classic')['lock'] as Map;
+    expect((lock['scrims'] as Map).keys, containsAll(['keypad', 'emergency']));
+  });
+
+  test('a theme that takes no picture refuses one', () async {
+    boot();
+    sendPicture('cockpit', Uint8List.fromList([1, 2, 3]));
+    await c.read(packInboxProvider.notifier).look();
+    expect(ThemeChoice.groundsFor('cockpit'), isEmpty);
+    expect(inboxEmpty(), isTrue);
+  });
+
+  group('the pending files, read as anything', () {
+    test('packs', () {
+      expect(readPackPending('{"v":1,"packs":[{"sha256":"${'a' * 64}","space":"local","sourceName":"x"}],"try":null}'), isNotNull);
+      expect(readPackPending('{"v":1,"packs":[{"sha256":"../x","space":"local","sourceName":"x"}]}'), isNull);
+      expect(readPackPending('{"v":1,"packs":[{"sha256":"${'a' * 64}","space":"Evil","sourceName":"x"}]}'), isNull);
+      expect(readPackPending('{"v":2,"packs":[]}'), isNull);
+    });
+    test('pictures', () {
+      expect(readOwnPicturePending('{"v":1,"theme":"classic","dash":"${'b' * 64}","extra":0.2}'), isNotNull);
+      expect(readOwnPicturePending('{"v":1,"theme":"classic","dash":"${'b' * 64}","extra":0.9}'), isNull);
+      expect(readOwnPicturePending('{"v":1,"theme":"classic"}'), isNull);
+    });
+  });
+}

@@ -50,6 +50,9 @@ BackgroundSpec? lockGroundFor(DashSkin skin, DashPalette palette, Map<String, Ob
 /// not have, or out of 0..1, is dropped.
 ImageBackground? _picture(Object? raw, DashPalette palette, Map<String, Rect> regions) {
   if (raw is! Map || raw['file'] is! String) return null;
+  // Checked under one side's palettes only: under the other it is not drawn.
+  final side = raw['side'] ?? 'both';
+  if (side != 'both' && (side == 'light') != palette.isLight) return null;
   final scrims = raw['scrims'];
   return ImageBackground(
     raw['file'] as String,

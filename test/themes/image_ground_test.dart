@@ -80,6 +80,12 @@ void main() {
       expect(g.scrims, hasLength(2));
     });
 
+    test('a picture for the dark side is not drawn under a day palette', () {
+      final day = classic.defaultDay!.palette;
+      expect(groundFor(classic, day, {'dash': {'file': '/d.png', 'side': 'dark'}}), isNot(isA<ImageBackground>()));
+      expect(groundFor(classic, palette, {'dash': {'file': '/d.png', 'side': 'dark'}}), isA<ImageBackground>());
+    });
+
     test('the theme\'s own ground when there is none, or the theme takes none', () {
       expect(groundFor(classic, palette, const {}), isA<SolidBackground>());
       final cockpit = const CockpitTheme();
