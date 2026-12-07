@@ -249,7 +249,16 @@ void main() {
         v().setVehicleState(VehicleState.ready);
         await settle(tester);
       }
+      // At 0 km/h the word there is READY's (2026-12-07, FAIL-5: REGEN was
+      // drawn over READY with a small regen reported at a stop).
+      expect(k('wordmark-READY'), findsOneWidget);
+      expect(k('regen-caption'), findsNothing);
+      v()
+        ..setSideStand(false)
+        ..setSpeed(20);
+      await settle(tester);
       expect(k('regen-caption'), findsOneWidget);
+      expect(k('wordmark-READY'), findsNothing);
       v().setPower(1.5);
       await settle(tester);
       expect(k('regen-caption'), findsNothing);
