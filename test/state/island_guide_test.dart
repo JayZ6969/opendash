@@ -44,7 +44,7 @@ void main() {
 
   test('the last step points a broken handlebar switch to the backup controls', () {
     expect(GuideStep.values.last.text, contains('Backup controls'));
-    expect(GuideStep.values.last.text, contains('Riding'));
+    expect(GuideStep.values.last.text, contains('Lights'), reason: 'where Backup controls is since the Settings regroup');
   });
 
   test('five steps, in order', () => expect(GuideStep.values.map((s) => s.name), ['tap', 'pullDown', 'pullUp', 'hold', 'nav']));

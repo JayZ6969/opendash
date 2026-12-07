@@ -15,7 +15,7 @@ enum GuideStep {
   hold('Press and hold, then drag to move it', 'Press and hold the row, then drag to move it'),
   // The closing tip: the high beam key is a backup control, off until a
   // rider with a broken handlebar switch turns it on.
-  nav('Dashboard and Back stay. Broken switch? Riding → Backup controls', 'Dashboard and Back stay. Broken switch? Riding → Backup controls');
+  nav('Dashboard and Back stay. Broken switch? Lights → Backup controls', 'Dashboard and Back stay. Broken switch? Lights → Backup controls');
 
   const GuideStep(this.text, this.navText, {this.bottomText, this.bottomNavText});
   final String text;

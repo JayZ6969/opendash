@@ -38,7 +38,7 @@ class HandlebarLockCheck extends Notifier<bool> {
   }
 }
 
-/// Settings → Riding → Backup controls: which ones are on. The scooter's,
+/// Settings → Lights → Backup controls: which ones are on. The scooter's,
 /// not a rider's (a broken switch is broken for everyone), kept as a list
 /// of names. Off for everyone until turned on, existing installs too.
 class BackupControls extends Notifier<Set<BackupControl>> {

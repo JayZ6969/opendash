@@ -794,7 +794,7 @@ class DashIsland extends Notifier<IslandModel?> {
     // stale latch (2026-12-01), so only one known to be open hides it.
     final canOpenBoot = live && !moving && v.provenStopped && !(v.trunkStateKnown && v.trunkOpen);
     // A stand-in for a broken handlebar switch, only once the rider has
-    // turned it on (Settings → Riding → Backup controls).
+    // turned it on (Settings → Lights → Backup controls).
     final beamKey = ref.read(backupControlsProvider).contains(BackupControl.highBeam);
     final speedShown = v.speedTrusted;
     final useMiles = ref.read(useMilesProvider);
