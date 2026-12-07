@@ -15,6 +15,7 @@ import 'control_panel.dart';
 import 'crash_recovery.dart';
 import 'greeting_state.dart';
 import 'helper_status.dart';
+import 'island_guide.dart';
 import 'media_state.dart';
 import 'ota_state.dart';
 import 'passcode_gate.dart';
@@ -68,9 +69,13 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
   @override
   ReleaseNotes? build() {
     if (!PrefsService.has(PrefsKeys.whatsNewSeen)) return null;
+    final seen = PrefsService.getString(PrefsKeys.whatsNewSeen, whatsNewVersion);
+    // From 0.4 or 0.5: the guide to all of 0.6 in place of one update's list.
+    final guide = seen == whatsNewVersion ? null : upgradeGuideFor(seen, whatsNewVersion);
+    if (guide != null) return guide;
     final notes = notesFor(whatsNewVersion);
     if (notes == null) return null;
-    return compareVersions(notes.version, PrefsService.getString(PrefsKeys.whatsNewSeen, whatsNewVersion)) > 0 ? notes : null;
+    return compareVersions(notes.version, seen) > 0 ? notes : null;
   }
 
   bool _cardLogged = false;
@@ -81,6 +86,9 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
     if (notes == null || _cardLogged) return;
     _cardLogged = true;
     logEvent('whats_new', 'shown', {'version': notes.version, 'via': 'card'});
+    // The guide's island page is shown on the island itself: its own guide,
+    // again, the first time it is over an app.
+    if (notes.guide) ref.read(islandGuideProvider.notifier).replay();
   }
 
   /// The card's own close, without opening the list.
@@ -108,10 +116,11 @@ class WhatsNew extends Notifier<ReleaseNotes?> {
 /// Several on offer at once are one line to the theme list, unless the
 /// notes already have one.
 List<ReleaseNote> linesFor(ReleaseNotes notes, List<String> offered, ScooterCapabilities scooter) => [
-      if (offered.length == 1 && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered.single))
+      // The guide has its own page for themes.
+      if (!notes.guide && offered.length == 1 && !notes.items.any((n) => n.showMe == ShowMe.tryTheme && n.theme == offered.single))
         ReleaseNote('theme-${offered.single}', 'Theme: ${themeById(offered.single).name}. Try it for ${ThemeTrialNotifier.length} seconds.',
             kind: NoteKind.added, showMe: ShowMe.tryTheme, theme: offered.single),
-      if (offered.length > 1 && !notes.items.any((n) => n.showMe == ShowMe.themes))
+      if (!notes.guide && offered.length > 1 && !notes.items.any((n) => n.showMe == ShowMe.themes))
         ReleaseNote('themes-new', '${offered.length} new themes to try: ${themeById(offered.first).name} and more, in Settings → Display.',
             kind: NoteKind.added, showMe: ShowMe.themes),
       for (final n in notes.items)
@@ -172,6 +181,8 @@ String? showMeLabel(ReleaseNote n, ShowMeHere here) => switch (n.showMe) {
       ShowMe.memory => 'Show me',
       ShowMe.storage => 'Show me',
       ShowMe.apps => 'Show me',
+      ShowMe.settings => 'Show me',
+      ShowMe.shortcutKey => 'Show me',
     };
 
 /// The card at a stop: an update's notes not yet closed, the dash on our own
@@ -275,6 +286,17 @@ final homeCalmProvider = Provider<bool>((ref) {
       !ref.watch(passcodeGateProvider.select((g) => g.open));
   return home && calm;
 });
+
+/// The page of [upgradeGuide] on screen: kept while a Show me is away, so
+/// the way back lands where the rider left. In memory: a restart starts
+/// the guide again at its first page, the ticks kept.
+final guidePageProvider = NotifierProvider<GuidePage, int>(GuidePage.new);
+
+class GuidePage extends Notifier<int> {
+  @override
+  int build() => 0;
+  void set(int page) => state = page.clamp(0, upgradeGuide.items.length - 1);
+}
 
 /// The list, open from the card or from Settings → About. It closes at a
 /// lock, on the move, with our screen gone or a new session, and those
@@ -396,6 +418,11 @@ void runShowMe(Ref ref, ShowMe? showMe, {String? theme}) {
     case ShowMe.apps:
       home();
       ref.read(appLauncherOpenProvider.notifier).open();
+    case ShowMe.settings:
+      ref.read(diagnosticsOpenProvider.notifier).close();
+      ref.read(settingsScreenOpenProvider.notifier).open();
+    case ShowMe.shortcutKey:
+      settings(SettingsSection.general);
     case null:
       break;
   }

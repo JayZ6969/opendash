@@ -41,6 +41,12 @@ enum ShowMe {
 
   /// Apps, as the swipe up opens it.
   apps,
+
+  /// Settings, on the page it opens on.
+  settings,
+
+  /// Settings → General, where the shortcut key is chosen.
+  shortcutKey,
 }
 
 /// What a line is, shown as a tag of its own colour before it.
@@ -63,7 +69,10 @@ enum NoteNeed {
 }
 
 class ReleaseNote {
-  const ReleaseNote(this.id, this.text, {required this.kind, this.showMe, this.theme, this.needs});
+  const ReleaseNote(this.id, this.text, {required this.kind, this.showMe, this.theme, this.needs, this.detail});
+
+  /// A guide page's two lines under [text] ([ReleaseNotes.guide]).
+  final String? detail;
 
   /// Logged with `whats_new.action`; stable across text edits.
   final String id;
@@ -78,10 +87,64 @@ class ReleaseNote {
 }
 
 class ReleaseNotes {
-  const ReleaseNotes(this.version, this.items);
+  const ReleaseNotes(this.version, this.items, {this.guide = false});
   final String version;
   final List<ReleaseNote> items;
+
+  /// Shown a page at a time, [ReleaseNote.text] as the title and
+  /// [ReleaseNote.detail] under it ([upgradeGuide]).
+  final bool guide;
 }
+
+/// Riders who last saw the notes of a stable release before 0.6 (0.4.x,
+/// 0.5.x) missed most of what 0.6 changed: one update's short list would
+/// not tell them. They get this guide in its place, a page per change,
+/// each Show me landing on it ([upgradeGuideFor]).
+const upgradeGuide = ReleaseNotes('0.6.0-guide', guide: true, [
+  ReleaseNote('g-island', 'The island, over every app',
+      detail: 'Pull it down for controls and Apps, push it up to tuck it away, hold it to move it. '
+          'It shows you how the first time it is over an app.',
+      kind: NoteKind.improved),
+  ReleaseNote('g-apps', 'Apps and the Store',
+      detail: 'One Apps key at every stop, over every app. The Store puts updates and downloads first, with Update all.',
+      kind: NoteKind.improved, showMe: ShowMe.apps),
+  ReleaseNote('g-themes', 'Seven themes, Light or Dark',
+      detail: 'Try a theme for 30 seconds before you keep it. Light, Dark or Auto, which follows sunrise and sunset.',
+      kind: NoteKind.added, showMe: ShowMe.themes),
+  ReleaseNote('g-dash', "Your dashboard's own tour",
+      detail: 'Where the swipes, the trip, the pages and the controls are on your theme.',
+      kind: NoteKind.added, showMe: ShowMe.themeGuide),
+  ReleaseNote('g-safety', 'Safety you can see',
+      detail: 'Shift to Park when the motor is on over an app that is not for riding. Messages sit in the status bar, '
+          'and the dash says why the scooter refused something.',
+      kind: NoteKind.added),
+  ReleaseNote('g-lock', 'Locking',
+      detail: 'Lock works only in Park. Your shortcut key can be Lock: tap it, then tap again. '
+          'If the handlebar stays free, the lock screen says so.',
+      kind: NoteKind.improved, showMe: ShowMe.shortcutKey),
+  ReleaseNote('g-settings', 'Settings, in plain words',
+      detail: 'Riding, Safety, Lights, Display, Sound and My scooter. Each rider with their own passcode keeps their own settings.',
+      kind: NoteKind.improved, showMe: ShowMe.settings),
+  ReleaseNote('g-helper', 'OpenDash Helper',
+      detail: "Dashboard and Back over every app, Android's own screens too.",
+      kind: NoteKind.added, showMe: ShowMe.helper),
+  ReleaseNote('g-stock', 'No need for the stock dashboard',
+      detail: 'DIY mode, sounds, the low-battery Got it, Restart scooter and more are all here. '
+          'The stock dashboard stays one tap away in Apps, under System.',
+      kind: NoteKind.improved),
+]);
+
+/// The first release [upgradeGuide] covers.
+const upgradeGuideSince = '0.6.0-beta.1';
+
+/// The first release that carries [upgradeGuide]: the beta before the 0.6
+/// stable release. Earlier versions show their own notes, as they did.
+const upgradeGuideFirst = '0.6.0-beta.9';
+
+/// [upgradeGuide], for a rider who last saw notes before [upgradeGuideSince]
+/// (or none, "0") and now runs [upgradeGuideFirst] or later; null otherwise.
+ReleaseNotes? upgradeGuideFor(String seen, String version) =>
+    compareVersions(seen, upgradeGuideSince) < 0 && compareVersions(version, upgradeGuideFirst) >= 0 ? upgradeGuide : null;
 
 /// What a rider sees after an update, one short list per version, read on
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
