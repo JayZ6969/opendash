@@ -1,0 +1,204 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cryptography/dart.dart' show DartSha256;
+
+import '../services/platform_provider.dart';
+import '../services/prefs_service.dart';
+import '../theme_pack/core_data.dart';
+
+String sha256Hex(List<int> bytes) => [for (final b in const DartSha256().hashSync(bytes).bytes) b.toRadixString(16).padLeft(2, '0')].join();
+
+/// One installed pack, as the index lists it.
+class StoredPack {
+  const StoredPack({
+    required this.storedId,
+    required this.sha256,
+    required this.name,
+    required this.version,
+    required this.origin,
+    required this.bytes,
+    required this.checkedBuild,
+    required this.pictures,
+    this.setAside = false,
+  });
+  final String storedId, sha256, name, origin;
+  final int version, bytes, checkedBuild;
+  final bool setAside;
+
+  /// Each picture's name and the SHA-256 of the PNG OpenDash wrote for it.
+  final Map<String, String> pictures;
+
+  Map<String, Object?> toJson() => {
+        'storedId': storedId,
+        'sha256': sha256,
+        'name': name,
+        'version': version,
+        'origin': origin,
+        'bytes': bytes,
+        'checkedBuild': checkedBuild,
+        'pictures': pictures,
+        if (setAside) 'setAside': true,
+      };
+
+  static StoredPack? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final pictures = j['pictures'];
+    if (j['storedId'] is! String || j['sha256'] is! String || j['name'] is! String || j['version'] is! int || j['origin'] is! String) return null;
+    if (j['bytes'] is! int || j['checkedBuild'] is! int || pictures is! Map) return null;
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(j['sha256'] as String)) return null;
+    return StoredPack(
+      storedId: j['storedId'] as String,
+      sha256: j['sha256'] as String,
+      name: j['name'] as String,
+      version: j['version'] as int,
+      origin: j['origin'] as String,
+      bytes: j['bytes'] as int,
+      checkedBuild: j['checkedBuild'] as int,
+      pictures: {
+        for (final e in pictures.entries)
+          if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
+      setAside: j['setAside'] == true,
+    );
+  }
+
+  StoredPack withAside(bool on) => StoredPack(
+      storedId: storedId, sha256: sha256, name: name, version: version, origin: origin, bytes: bytes, checkedBuild: checkedBuild, pictures: pictures, setAside: on);
+
+  StoredPack withBuild(int build) => StoredPack(
+      storedId: storedId, sha256: sha256, name: name, version: version, origin: origin, bytes: bytes, checkedBuild: build, pictures: pictures, setAside: setAside);
+}
+
+/// Installed packs: `<root>/packs/<sha256>/pack.odtheme`, `<picture>.png`
+/// and `scrims.json`, written once through a temporary folder, and an index
+/// in prefs, the same for every rider. A file that no longer matches the
+/// SHA-256 the index holds is not read.
+class PackStore {
+  PackStore(this.root);
+  final Directory root;
+
+  static const indexKey = 'theme.packs';
+
+  /// `<externalFilesDir>/themes`; null when Android gives no files folder.
+  static PackStore? atBoot() {
+    final dir = defaultPlatformService().externalFilesDir();
+    return dir == null ? null : PackStore(Directory('$dir/themes'));
+  }
+
+  Directory get _packs => Directory('${root.path}/packs');
+  Directory _dir(String sha) => Directory('${_packs.path}/$sha');
+
+  List<StoredPack> index() {
+    final raw = PrefsService.getString(indexKey, '');
+    if (raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [for (final j in list) ?StoredPack.fromJson(j)];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  void _save(List<StoredPack> packs) => unawaited(PrefsService.setString(indexKey, jsonEncode([for (final p in packs) p.toJson()])));
+
+  /// Null when written; otherwise why not, in the rider's words.
+  String? write(String storedId, Uint8List packBytes, Map<String, Uint8List> pngs, Map<String, double> scrims,
+      {required String name, required int version, required String origin, required int build}) {
+    final now = index();
+    final replacing = now.where((p) => p.storedId == storedId).toList();
+    final others = now.where((p) => p.storedId != storedId).toList();
+    if (others.length >= PackCore.maxPacks) return 'There is room for ${PackCore.maxPacks} themes; remove one first.';
+    final bytes = packBytes.length + pngs.values.fold<int>(0, (a, b) => a + b.length);
+    if (others.fold<int>(0, (a, p) => a + p.bytes) + bytes > PackCore.maxInstalledBytes) {
+      return 'Installed themes may take 40 MB in all; remove one first.';
+    }
+    final sha = sha256Hex(packBytes);
+    final tmp = Directory('${_packs.path}/.tmp-$sha');
+    try {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      tmp.createSync(recursive: true);
+      File('${tmp.path}/pack.odtheme').writeAsBytesSync(packBytes);
+      for (final MapEntry(:key, :value) in pngs.entries) {
+        File('${tmp.path}/$key.png').writeAsBytesSync(value);
+      }
+      File('${tmp.path}/scrims.json').writeAsStringSync(jsonEncode(scrims));
+      final dest = _dir(sha);
+      if (dest.existsSync()) dest.deleteSync(recursive: true);
+      tmp.renameSync(dest.path);
+    } on FileSystemException {
+      if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      return 'The theme could not be written.';
+    }
+    for (final old in replacing) {
+      if (old.sha256 != sha && _dir(old.sha256).existsSync()) _dir(old.sha256).deleteSync(recursive: true);
+    }
+    _save([
+      ...others,
+      StoredPack(
+        storedId: storedId,
+        sha256: sha,
+        name: name,
+        version: version,
+        origin: origin,
+        bytes: bytes,
+        checkedBuild: build,
+        pictures: {for (final MapEntry(:key, :value) in pngs.entries) key: sha256Hex(value)},
+      ),
+    ]);
+    return null;
+  }
+
+  ({Uint8List pack, Map<String, String> pngPaths, Map<String, double> scrims})? read(StoredPack p) {
+    try {
+      final dir = _dir(p.sha256);
+      final pack = File('${dir.path}/pack.odtheme').readAsBytesSync();
+      if (sha256Hex(pack) != p.sha256) return null;
+      final paths = <String, String>{};
+      for (final MapEntry(:key, :value) in p.pictures.entries) {
+        final f = File('${dir.path}/$key.png');
+        if (sha256Hex(f.readAsBytesSync()) != value) return null;
+        paths[key] = f.path;
+      }
+      final raw = jsonDecode(File('${dir.path}/scrims.json').readAsStringSync());
+      if (raw is! Map) return null;
+      return (
+        pack: pack,
+        pngPaths: paths,
+        scrims: {
+          for (final e in raw.entries)
+            if (e.key is String && e.value is num) e.key as String: (e.value as num).toDouble(),
+        },
+      );
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void remove(String storedId) {
+    final now = index();
+    for (final p in now.where((p) => p.storedId == storedId)) {
+      if (_dir(p.sha256).existsSync()) _dir(p.sha256).deleteSync(recursive: true);
+    }
+    _save([for (final p in now) if (p.storedId != storedId) p]);
+  }
+
+  void setAside(String storedId, bool on) => _save([for (final p in index()) p.storedId == storedId ? p.withAside(on) : p]);
+
+  void checked(String storedId, int build) => _save([for (final p in index()) p.storedId == storedId ? p.withBuild(build) : p]);
+
+  /// Clears what a crash left half written, and folders the index no longer lists.
+  void tidy() {
+    if (!_packs.existsSync()) return;
+    final kept = {for (final p in index()) p.sha256};
+    for (final d in _packs.listSync().whereType<Directory>()) {
+      final name = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (!kept.contains(name)) d.deleteSync(recursive: true);
+    }
+  }
+}
