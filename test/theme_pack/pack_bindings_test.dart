@@ -231,8 +231,7 @@ Map<String, Reading> _readings(_Seen s) {
 
   return {
     for (final MapEntry(:key, :value) in packBindings.entries)
-      if (value.kind == BindKind.text)
-        if (read(key) case final r?) key: r,
+      if (value.kind == BindKind.text) key: ?read(key),
   };
 }
 
