@@ -30,6 +30,12 @@ enum PackScene {
   callBar(PackFace.dash, moving: true, call: true),
   navActive(PackFace.dash, moving: true, nav: true),
   mediaPlaying(PackFace.dash, moving: true, media: true),
+  // Moving, navigating and playing come in any mix: two elements that each
+  // wait for one of them are held apart where both can show.
+  parkedNav(PackFace.dash, nav: true),
+  parkedMedia(PackFace.dash, media: true),
+  parkedNavMedia(PackFace.dash, nav: true, media: true),
+  ridingNavMedia(PackFace.dash, moving: true, nav: true, media: true),
   charging(PackFace.charging),
   lock(PackFace.lock);
 
