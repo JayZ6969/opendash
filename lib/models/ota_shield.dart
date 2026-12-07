@@ -95,8 +95,14 @@ class OtaShieldReport {
     this.offerCount,
     this.offers = const [],
     this.service,
+    this.foreign = false,
   });
   final bool running;
+
+  /// The app named OTA Shield on the head unit is not signed by the key the
+  /// catalog names: its port and service are not listened to, and nothing
+  /// is asked of it.
+  final bool foreign;
 
   /// Firmware messages dropped, as its daemon counts them.
   final int? blocked;
@@ -116,13 +122,15 @@ class OtaShieldReport {
   /// Nothing Ola sends can reach the scooter: blocking, or cut off.
   bool get keepsUpdatesOut => running || failsafe;
 
-  /// Why the rider should look, only for a block they switched on: its
+  /// Why the rider should look: a copy not signed by OTA Shield's
+  /// developer ("foreign"), or, only for a block they switched on, its
   /// fail-safe cut the scooter off ("failsafe"), its activation failed at
   /// power-on or in OTA Shield ("failed"), or it was activated and its
   /// blocker is gone ("stopped"). Never activated, or turned off by the
   /// rider, reads IDLE and is not a problem; nor is an OTA Shield whose
   /// service OpenDash does not use.
   String? get problem {
+    if (foreign) return 'foreign';
     final s = service;
     if (s == null) return null;
     if (s.failsafe) return 'failsafe';
@@ -133,6 +141,7 @@ class OtaShieldReport {
   }
 
   static const notRunning = OtaShieldReport(running: false);
+  static const foreignCopy = OtaShieldReport(running: false, foreign: true);
 
   static OtaShieldReport fromMap(Map<Object?, Object?>? m) {
     final service = OtaShieldService.fromMap(m?['service']);
