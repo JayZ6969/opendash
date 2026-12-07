@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/theme_state.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
@@ -15,7 +16,6 @@ import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/media_state.dart';
 import 'package:opendash/state/ota_state.dart';
-import 'package:opendash/state/passcode_gate.dart';
 import 'package:opendash/state/auto_brightness.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
@@ -166,11 +166,6 @@ void main() {
       await tester.tap(k('shade-wifi'));
       await settle(tester);
       expect(c.read(controlPanelOpenProvider), isFalse);
-      expect(c.read(passcodeGateProvider).open, isTrue, reason: 'behind the passcode, like Android Settings');
-      for (final d in [1, 2, 3, 4, 5, 6]) {
-        c.read(passcodeGateProvider.notifier).enterDigit(d);
-      }
-      await settle(tester);
       expect(platform.systemPages, ['wifi']);
       expect(AnalyticsLogger.instance.recent('apps', 'system_page').last['data'], containsPair('from', 'quick_shade'));
       // A long press: Settings → Connectivity.

@@ -1536,13 +1536,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   }
 
   /// Android's Wi-Fi panel, from the status bar's Wi-Fi icon, the quick
-  /// shade or Settings → Connectivity, behind the passcode like Android
-  /// Settings (owner, 2026-12-07): the panel's own Settings button leads into
-  /// Android's settings, where a rider was seen.
+  /// shade or Settings → Connectivity. No passcode: it offers the network list.
   /// From Android 12 (Gen 3's Android 13) the panel is a title with Settings
   /// and Done and no networks (a rider's log, 2026-12-07): Android moved the
   /// list to its own Internet dialog. There the Wi-Fi settings page opens,
-  /// which is where the panel's Settings button leads anyway.
+  /// behind the passcode like Android Settings, since it is a page of
+  /// Android's settings (owner, 2026-12-07).
   Future<void> openWifiPanel(String from) async {
     if (refuseUnlessStopped(
       ref,
@@ -1552,27 +1551,27 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     )) {
       return;
     }
-    ref.read(passcodeGateProvider.notifier).request(
-      purpose: 'Enter passcode to open Wi-Fi',
-      onSuccess: () async {
-        final fullPage = wifiPanelEmpty(ref.read(androidSdkProvider));
-        final ok = await tracedPlatformCall(
-          'openWifiPanel',
-          () => ref.read(platformServiceProvider).openWifiPanel(fullPage: fullPage),
-        );
-        if (!ref.mounted) return;
-        logEvent('apps', 'system_page', {
-          'page': fullPage ? 'wifi_settings' : 'wifi_panel',
-          'from': from,
-          'opened': ok,
-        });
-        if (!ok) {
-          ref.read(toastProvider.notifier).show('Could not open Wi-Fi', type: ToastType.error);
-          return;
-        }
-        _outside = _systemFlow('system-wifi', 'Wi-Fi');
-      },
-    );
+    final fullPage = wifiPanelEmpty(ref.read(androidSdkProvider));
+    Future<void> open() async {
+      final ok = await tracedPlatformCall(
+        'openWifiPanel',
+        () => ref.read(platformServiceProvider).openWifiPanel(fullPage: fullPage),
+      );
+      if (!ref.mounted) return;
+      logEvent('apps', 'system_page', {
+        'page': fullPage ? 'wifi_settings' : 'wifi_panel',
+        'from': from,
+        'opened': ok,
+      });
+      if (!ok) {
+        ref.read(toastProvider.notifier).show('Could not open Wi-Fi', type: ToastType.error);
+        return;
+      }
+      _outside = _systemFlow('system-wifi', 'Wi-Fi');
+    }
+
+    if (!fullPage) return open();
+    ref.read(passcodeGateProvider.notifier).request(purpose: 'Enter passcode to open Wi-Fi', onSuccess: open);
   }
 
   /// One of Android's permission pages, opened from the access prompt: in
