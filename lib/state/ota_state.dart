@@ -944,7 +944,7 @@ class OtaNotifier extends Notifier<OtaData> {
       log(true, 'kept');
       // Said on the dashboard: anything with adb can leave this file, and
       // beta builds are the ones a rider would want to know they are on.
-      if (beta && !was) _toast('Your phone put OpenDash on beta updates. Change it under Updates in Settings.');
+      if (beta && !was) _toast('Your phone turned on beta updates');
     } catch (_) {
       // Left for the next look.
     }

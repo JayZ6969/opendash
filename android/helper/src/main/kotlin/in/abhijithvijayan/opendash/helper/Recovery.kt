@@ -41,13 +41,13 @@ object Recovery {
 
     fun pending(): Bundle? {
         val p = prefs ?: return null
-        if (p.safeBoolean("sent", true)) return null
-        val cause = p.safeString("cause", null) ?: return null
+        if (p.getBoolean("sent", true)) return null
+        val cause = p.getString("cause", null) ?: return null
         p.edit().putBoolean("sent", true).apply()
         return Bundle().apply {
             putString(HelperContract.K_CAUSE, cause)
-            putLong(HelperContract.K_SHOWN_AT, p.safeLong("shown_at", 0))
-            putString(HelperContract.K_CHOICE, p.safeString("choice", "none"))
+            putLong(HelperContract.K_SHOWN_AT, p.getLong("shown_at", 0))
+            putString(HelperContract.K_CHOICE, p.getString("choice", "none"))
         }
     }
 

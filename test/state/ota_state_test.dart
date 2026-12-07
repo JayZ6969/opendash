@@ -1407,7 +1407,7 @@ void main() {
           expect(p.channelPendingCleared, 1);
           expect(channelLog().single, {'beta': true, 'from': 'companion'});
           expect(handoffLog().single, {'beta': true, 'applied': true, 'reason': 'kept'});
-          expect(toast(c), 'Your phone put OpenDash on beta updates. Change it under Updates in Settings.');
+          expect(toast(c), 'Your phone turned on beta updates');
         });
       });
 
