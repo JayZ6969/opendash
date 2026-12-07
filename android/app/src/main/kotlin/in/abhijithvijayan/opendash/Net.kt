@@ -118,12 +118,15 @@ object Net {
         }
     }
 
+    private val resolvers by lazy { RESOLVERS.map { (name, address) -> name to overHttps(address) } }
+    private val networkDns = object : Dns {
+        override fun lookup(hostname: String) = within(SYSTEM_DNS_WITHIN_MS) { Dns.SYSTEM.lookup(hostname) }
+    }
+
     private val dns: Dns by lazy {
         ResolverChain(
-            RESOLVERS.map { (name, address) -> name to overHttps(address) },
-            object : Dns {
-                override fun lookup(hostname: String) = within(SYSTEM_DNS_WITHIN_MS) { Dns.SYSTEM.lookup(hostname) }
-            },
+            resolvers,
+            networkDns,
             // The network's DNS first everywhere: on mobile data it answered
             // in 84 ms with an address GitHub answered at, while resolvers
             // over HTTPS took 4 to 5 s each to time out (2026-12-07).
@@ -133,7 +136,12 @@ object Net {
     }
 
     /// A GitHub request that stalls is made again without SNI (`DirectTls`).
-    private val direct by lazy { DirectTls(base, { dns.lookup(it) }, directFirst = { onMobile }) }
+    /// Its addresses come from the network's DNS and from the resolvers over
+    /// HTTPS, asked together: whichever gives an address that answers.
+    private val direct by lazy {
+        val overHttpsOnly = ResolverChain(resolvers, null, budgetMs = 6_000)
+        DirectTls(base, listOf("network" to { networkDns.lookup(it) }, "doh" to { overHttpsOnly.lookup(it) }), directFirst = { onMobile })
+    }
 
     /// The default network is mobile data ([watch] keeps it): the network
     /// there drops HTTPS by name, so GitHub goes by address first.
