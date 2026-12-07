@@ -241,8 +241,12 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
 
   @override
   Map<String, AppStatus> build() {
-    ref.onDispose(() => _recheck?.cancel());
+    ref.onDispose(() {
+      _recheck?.cancel();
+      _frontTimer?.cancel();
+    });
     ref.listen(ridingLockoutProvider, (_, moving) => _returnIfMoving(moving));
+    ref.listen(ownScreenVisibleProvider, (_, shown) => _watchFront(!shown));
     ref.listen(vehicleProvider.select(_criticalKinds), (prev, next) {
       final fresh = next.difference(prev ?? const {});
       if (fresh.isNotEmpty) _emergencyReturn(fresh);
@@ -1585,6 +1589,103 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     logEvent('apps', 'system_page', {'page': 'access_$id', 'opened': ok});
     if (ok) _outside = _systemFlow('system-access-$id', name);
     return ok;
+  }
+
+  /// How often Android is asked which app is in front while OpenDash's own
+  /// screen is covered.
+  static const frontEvery = Duration(seconds: 1);
+  Timer? _frontTimer;
+  String? _frontSeen;
+
+  /// Android's own screens, the stock dashboard (which has its own
+  /// handling) and OpenDash's helper: never taken for the rider's app.
+  /// Android Settings keeps the way back it has when opened from here.
+  static const _neverAdopted = {
+    DashIsland.ownPackage,
+    '${DashIsland.ownPackage}.helper',
+    'android',
+    'com.android.systemui',
+    'com.android.settings',
+    'com.android.packageinstaller',
+    'com.google.android.packageinstaller',
+    'com.android.permissioncontroller',
+    'com.google.android.permissioncontroller',
+    'com.android.intentresolver',
+    stockDashboardPackage,
+  };
+
+  void _watchFront(bool covered) {
+    _frontTimer?.cancel();
+    _frontTimer = null;
+    _frontSeen = null;
+    if (!covered) return;
+    // Android's list of apps, for what is in front to be known by.
+    ref.read(outsideAppsProvider);
+    _frontTimer = Timer.periodic(frontEvery, (_) => _readFront());
+  }
+
+  /// An app OpenDash did not open can come to the front by itself (a
+  /// notification, Android's app info, another app): without this it ran
+  /// on the move with no island, no speed and no way back (2026-12-07).
+  /// Read twice alike before it is taken, so a screen passing through on
+  /// the way to another is not. Without usage access nothing is known and
+  /// nothing changes.
+  void _readFront() {
+    if (ref.read(ownScreenVisibleProvider) || ref.read(vehicleProvider).locked) return;
+    String? front;
+    try {
+      front = ref.read(platformServiceProvider).foregroundPackage();
+    } catch (_) {
+      return;
+    }
+    final seen = _frontSeen;
+    _frontSeen = front;
+    if (front == null || front.isEmpty || front != seen) return;
+    final current = _outside;
+    // The stock dashboard holds the scooter's feed and is force-stopped on
+    // the way back: what it opens is its own.
+    if (current?.package == front || current?.id == CatalogApp.stockDashboardId) return;
+    final app = _adoptable(front);
+    if (app == null) return;
+    _outside = app;
+    logEvent('apps', 'adopted', {
+      'id': app.id,
+      'auto_return': !app.usableWhileRiding,
+      if (current != null) 'replaced': current.id,
+    });
+    _returnIfMoving(ref.read(ridingLockoutProvider));
+  }
+
+  /// [package] as Apps would have opened it: a flagged app as the warning
+  /// opens it, an app without a tile of its own (or a copy its developer
+  /// did not sign) as `other`, a catalogue app as itself. Null for what
+  /// is never the rider's app ([_neverAdopted], the scooter's software)
+  /// and for anything Android does not list as launchable.
+  CatalogApp? _adoptable(String package) {
+    if (_neverAdopted.contains(package) || isStockPackage(package)) return null;
+    final outside = ref.read(outsideAppsProvider);
+    CatalogApp untiled(String id, String name) => CatalogApp(
+      id: id,
+      name: name,
+      package: package,
+      description: '',
+      releaseUrl: '',
+      license: '',
+      systemApp: true,
+    );
+    for (final w in outside.warned) {
+      if (w.app.package == package) return untiled('flagged-${w.id}', w.app.label);
+    }
+    for (final a in outside.other) {
+      if (a.package == package) return untiled('other', a.label);
+    }
+    final listed = ref.read(outsideAppsProvider.notifier);
+    final entry = appCatalog.where((a) => a.package == package && !a.comingSoon).firstOrNull;
+    // An outside entry is the catalogue's only once Android has said whose
+    // key signed it.
+    if (entry != null && (!entry.outside || listed.listed)) return entry;
+    final installed = listed.installed.where((a) => a.package == package).firstOrNull;
+    return installed == null ? null : untiled('other', installed.label);
   }
 
   /// The app opened from Apps that is in front right now.
