@@ -92,6 +92,32 @@ async function asset(repo, tag, name) {
   return new Response(up.body, { headers });
 }
 
+// The signed catalogue, from GitHub Pages: on the scooter's mobile data Pages
+// is as unreachable as the API, and the catalogue is what names a new source.
+// Its Ed25519 signature is checked by the apps, so any host may carry it.
+export const CATALOG_FILES = new Set(['catalog.json', 'catalog.json.sig']);
+const CATALOG_UPSTREAM = 'https://abhijithvijayan.github.io/opendash/catalog/v1/';
+
+async function catalog(name, ctx) {
+  if (!CATALOG_FILES.has(name)) return notFound();
+  const cache = caches.default;
+  const key = new Request(CATALOG_UPSTREAM + name);
+  let res = await cache.match(key);
+  if (!res) {
+    const up = await fetch(CATALOG_UPSTREAM + name, { headers: { 'User-Agent': 'opendash-releases' } });
+    if (up.status === 404) return notFound();
+    if (up.status !== 200) return new Response('upstream unavailable', { status: 502 });
+    res = new Response(await up.arrayBuffer(), {
+      headers: {
+        'Content-Type': name.endsWith('.json') ? 'application/json' : 'application/octet-stream',
+        'Cache-Control': `public, max-age=${API_TTL}`,
+      },
+    });
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== 'GET') return new Response('GET only', { status: 405 });
@@ -100,6 +126,8 @@ export default {
     if (m) return REPOS.has(m[1]) ? api(request, env, ctx, m[1], m[2], url) : notFound();
     m = url.pathname.match(/^\/gh\/asset\/([^/]+\/[^/]+)\/([^/]+)\/([^/]+)$/);
     if (m) return REPOS.has(m[1]) ? asset(m[1], decodeURIComponent(m[2]), decodeURIComponent(m[3])) : notFound();
+    m = url.pathname.match(/^\/catalog\/v1\/([^/]+)$/);
+    if (m) return catalog(m[1], ctx);
     return notFound();
   },
 };

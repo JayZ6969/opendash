@@ -129,10 +129,26 @@ test('the IP front door forwards only /gh/ GETs and nothing of the caller but If
   assert.deepEqual(r.headers, { etag: '"x"' });
   assert.equal(seen[0].url, 'https://up.example/gh/repos/abhijithvijayan/opendash/releases/latest');
   assert.deepEqual(seen[0].init.headers, { 'X-Mirror-Origin': 'https://203.0.113.5', 'User-Agent': 'opendash-releases-front', 'If-None-Match': '"x"' });
-  for (const [method, url] of [['GET', '/'], ['POST', '/gh/repos/x'], ['GET', '/admin']]) {
+  for (const [method, url] of [['GET', '/'], ['POST', '/gh/repos/x'], ['GET', '/admin'], ['GET', '/catalog/v2/x']]) {
     r = res();
     await h({ method, url, headers: {} }, r);
     assert.equal(r.status, 404);
   }
   assert.equal(seen.length, 1);
+});
+
+test('the signed catalogue and its signature come from Pages, cached; nothing else there', async () => {
+  upstream = (url) => new Response(url.endsWith('.sig') ? 'SIG' : '{"schema":1}', { status: 200 });
+  const r = await get('/catalog/v1/catalog.json');
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), '{"schema":1}');
+  assert.equal(calls[0].url, 'https://abhijithvijayan.github.io/opendash/catalog/v1/catalog.json');
+  assert.equal(await (await get('/catalog/v1/catalog.json.sig')).text(), 'SIG');
+  await get('/catalog/v1/catalog.json');
+  assert.equal(calls.length, 2);
+  assert.equal((await get('/catalog/v1/index.html')).status, 404);
+  assert.equal((await get('/catalog/v2/catalog.json')).status, 404);
+  store.clear();
+  upstream = () => new Response('', { status: 503 });
+  assert.equal((await get('/catalog/v1/catalog.json')).status, 502);
 });
