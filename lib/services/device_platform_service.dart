@@ -349,6 +349,7 @@ class DevicePlatformService implements PlatformService {
           'hosts': [for (final h in n['hosts'] as List? ?? const []) typed(h)],
           if (n['direct'] != null) 'direct': typed(n['direct']),
           if (n['resolvers'] != null) 'resolvers': [for (final r in n['resolvers'] as List) typed(r)],
+          if (n['volume'] != null) 'volume': [for (final v in n['volume'] as List) typed(v)],
         },
     ];
   }

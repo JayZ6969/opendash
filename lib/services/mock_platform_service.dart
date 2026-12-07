@@ -516,6 +516,10 @@ class MockPlatformService implements PlatformService {
         {'name': 'google', 'ok': false, 'error': 'SocketTimeoutException: timeout', 'took_ms': 4001},
       ],
       'direct': {'host': 'api.github.com', 'stage': 'done', 'dns_ms': 90, 'status': 200, 'https_ms': 280},
+      'volume': [
+        {'what': 'github_by_address', 'status': 200, 'headers_ms': 300, 'bytes': 52340, 'done': true, 'ms': 640},
+        {'what': 'mirror', 'status': 200, 'headers_ms': 280, 'bytes': 52900, 'done': true, 'ms': 700},
+      ],
       'hosts': [
         {
           'host': 'api.github.com',
