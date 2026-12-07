@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/painting.dart';
 
 import 'color_maths.dart';
@@ -6,6 +8,7 @@ import 'pack_bindings.dart';
 import 'pack_format.dart';
 import 'pack_scenes.dart';
 import 'palette_check.dart';
+import 'picture_check.dart';
 
 typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular});
 
@@ -32,10 +35,15 @@ Size painterMeasure(String text, {required String family, required double size, 
 
 /// Empty when the pack may be ridden with. Pure: no I/O, no provider.
 /// [pictures] are the pack's assets as OpenDash decoded them.
-List<PackRefusal> checkPack(Pack pack, {Map<String, PackPicture> pictures = const {}, MeasureText measure = painterMeasure}) {
-  final c = _Check(pack, measure);
+List<PackRefusal> checkPack(Pack pack, {Map<String, PackPicture> pictures = const {}, MeasureText measure = painterMeasure}) =>
+    checkPackFully(pack, pictures: pictures, measure: measure).refusals;
+
+/// [checkPack], and the scrim each element needs over a picture.
+({List<PackRefusal> refusals, Map<String, double> scrims}) checkPackFully(Pack pack,
+    {Map<String, PackPicture> pictures = const {}, MeasureText measure = painterMeasure}) {
+  final c = _Check(pack, measure, pictures);
   c.run();
-  return c.result();
+  return (refusals: c.result(), scrims: c.scrims);
 }
 
 /// An element where it lands on its face, with what holds it.
@@ -56,9 +64,12 @@ class _Placed {
 }
 
 class _Check {
-  _Check(this.pack, this.measure);
+  _Check(this.pack, this.measure, this.pictures);
   final Pack pack;
   final MeasureText measure;
+  final Map<String, PackPicture> pictures;
+  final scrims = <String, double>{};
+  final _pictureChecked = <String, bool>{};
   final out = <PackRefusal>[];
   final placedByFace = <PackFace, List<_Placed>>{};
 
@@ -92,6 +103,7 @@ class _Check {
       for (final MapEntry(key: face, value: placed) in placedByFace.entries) {
         _colours(face, placed, palette);
       }
+      if (pack.dash case PackBase(id: 'classic')) _classic(palette);
     }
   }
 
@@ -406,7 +418,12 @@ class _Check {
       final inks = _inks(el.e, p);
       if (inks.isEmpty) continue;
       var grounds = _groundUnder(face, el.rect, p);
+      var pics = _picturesUnder(face, p);
       for (final below in placed.take(i)) {
+        if (below.e case PackImageElement(:final asset) when below.rect.overlaps(el.rect)) {
+          if (_picture(asset) case final pic?) pics = [...pics, ('the picture "$asset"', pic, below.rect)];
+          continue;
+        }
         final fill = switch (below.e) {
           PackShape(:final fill?) => fill,
           PackControl(:final style) when style['fill'] is String => style['fill']! as String,
@@ -418,7 +435,11 @@ class _Check {
         final overlap = below.rect.intersect(el.rect);
         final covers = overlap.width * overlap.height >= 0.95 * el.rect.width * el.rect.height && below.rect.contains(el.rect.center);
         grounds = covers ? [g] : [...grounds, g];
+        if (covers) pics = const [];
       }
+      final dash = face == PackFace.dash;
+      _overPictures(el.e.path, el.rect, inks, pics, p,
+          parked: !dash || el.shows(PackScene.parked), riding: dash && PackScene.values.any((s) => s.moving && el.shows(s)));
       for (final (name, ink, need) in inks) {
         for (final (what, ground) in grounds) {
           final got = contrast(ink, ground);
@@ -427,6 +448,78 @@ class _Check {
           }
         }
       }
+    }
+  }
+
+  /// A usable picture, or null with the reason given once.
+  PackPicture? _picture(String asset) {
+    final p = pictures[asset];
+    final ok = _pictureChecked.putIfAbsent(asset, () {
+      final at = 'assets.$asset';
+      if (p == null) {
+        refuse(PackRule.picture, at, 'The picture was not decoded, so nothing under it can be measured.');
+        return false;
+      }
+      if (p.width < 1 || p.height < 1 || p.width > PackCore.canvas.width || p.height > PackCore.canvas.height) {
+        refuse(PackRule.picture, at, 'A picture is at most 1280x768; this is ${p.width}x${p.height}.');
+        return false;
+      }
+      if (p.rgba.length != p.width * p.height * 4) {
+        refuse(PackRule.picture, at, 'The picture\'s pixels do not match its size.');
+        return false;
+      }
+      return true;
+    });
+    return ok ? p : null;
+  }
+
+  /// The pictures of the face's grounds, as (name, picture, the room it fills).
+  List<(String, PackPicture, Rect)> _picturesUnder(PackFace face, PackPalette p) {
+    final room = face == PackFace.lock ? Offset.zero & PackCore.lockFace.size : Offset.zero & PackCore.canvas;
+    final grounds = face == PackFace.lock ? [?pack.lock?.background] : pack.backgrounds;
+    return [
+      for (final bg in grounds)
+        if ((p.light ? bg.light : bg.dark) case PackImage(:final asset))
+          if (_picture(asset) case final pic?) ('the picture "$asset"', pic, room),
+    ];
+  }
+
+  /// [inks] over [pics]: the scrim each needs, or a refusal past 60 %.
+  void _overPictures(String path, Rect rect, List<(String, Color, double)> inks, List<(String, PackPicture, Rect)> pics, PackPalette p,
+      {required bool parked, required bool riding}) {
+    for (final (what, pic, room) in pics) {
+      if (!rect.overlaps(room)) continue;
+      for (final (name, ink, need) in inks) {
+        double? worst = 0;
+        for (final moving in [if (parked) false, if (riding) true]) {
+          final s = scrimFor(pic, rect, room: room, ink: p.colors.ink, foreground: ink, floor: need, riding: moving);
+          worst = s == null || worst == null ? null : math.max(worst, s);
+        }
+        if (worst == null) {
+          refuse(PackRule.picture, path, '$name over $what does not reach ${need.toStringAsFixed(1)}:1 even under a 60 % scrim.', palette: p.id);
+        } else {
+          scrims[path] = math.max(scrims[path] ?? 0, worst);
+        }
+      }
+    }
+  }
+
+  /// A recolour over Classic: each of Classic's regions stands in for an element.
+  void _classic(PackPalette p) {
+    final c = p.colors;
+    final weakest = c.stockModes.values.reduce((a, b) => contrast(a, c.ink) <= contrast(b, c.ink) ? a : b);
+    for (final region in PackCore.classicProtected) {
+      final path = 'classic.${region.id}';
+      final inks = region.kind == 'text'
+          ? [('ash', c.ash, PackCore.textContrast)]
+          : [('the weakest mode accent', weakest, PackCore.gaugeContrast)];
+      for (final (name, ink, need) in inks) {
+        for (final (what, ground) in _groundUnder(PackFace.dash, region.rect, p)) {
+          final got = contrast(ink, ground);
+          if (got + 1e-9 < need) refuse(PackRule.contrast, path, '$name on $what: ${got.toStringAsFixed(2)}:1, needs ${need.toStringAsFixed(1)}:1.', palette: p.id);
+        }
+      }
+      _overPictures(path, region.rect, inks, _picturesUnder(PackFace.dash, p), p, parked: true, riding: true);
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme_pack/pack_check.dart';
@@ -23,7 +24,9 @@ Pack parsed(Map<String, dynamic> j) {
   return p.pack!;
 }
 
-List<PackRefusal> check(Map<String, dynamic> j) => checkPack(parsed(j));
+final pictures = {'badge': PackPicture(8, 8, Uint8List.fromList([for (var i = 0; i < 64; i++) ...[40, 44, 52, 255]]))};
+
+List<PackRefusal> check(Map<String, dynamic> j) => checkPack(parsed(j), pictures: pictures);
 
 void refuses(String what, void Function(Map<String, dynamic>) change, PackRule rule, String where, {PackScene? scene}) {
   test(what, () {
