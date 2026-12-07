@@ -1,0 +1,48 @@
+# opendash-releases
+
+A second place for OpenDash and the companion to find their releases when
+GitHub's API does not answer them: a 403 rate limit, a scooter on mobile data
+(where GitHub never answers and Cloudflare does), or the repository gone. It
+speaks the part of GitHub's REST API the apps call, so it is one more base in
+their ordered list of update sources (`updateSources` in the signed catalogue
+can reorder or replace that list without an app update).
+
+- `GET /gh/repos/{owner}/{repo}/releases/latest` and `…/releases?per_page=N`
+  (N 1-10): GitHub's answer, cached 10 minutes, with every asset's
+  `browser_download_url` pointing back here. GitHub refusing is a 502, so the
+  apps try their next source.
+- `GET /gh/asset/{owner}/{repo}/{tag}/{name}`: the release asset, streamed from
+  GitHub and cached at Cloudflare's edge for a day. `.apk` and `.json` only.
+- Only `abhijithvijayan/opendash` and `abhijithvijayan/opendash-companion`.
+  Nothing is logged or stored about who asks.
+
+A moved source cannot make the apps install something else: an APK installs
+only if it is signed with the release key.
+
+Optional secret `GITHUB_TOKEN` (`npx wrangler secret put GITHUB_TOKEN`) lifts
+GitHub's limit for the Worker's own requests.
+
+```bash
+node --test server/mirror/test.mjs
+cd server/mirror && npx wrangler deploy
+```
+
+## A front door on a bare IP (`front/`)
+
+On the scooter's mobile data, HTTPS stalled after connecting for every named
+host tried (GitHub, Google) while 1.1.1.1 by address answered at once
+(connection checks, 2026-11-16 and 2026-11-30). workers.dev got through there
+too, so this is a spare, not the plan: if names stop passing, any server with a
+fixed IP and Node 18+ becomes a source without an app update.
+
+```bash
+sh front/make-cert.sh 203.0.113.5     # prints the updateSources entry
+ORIGIN=https://203.0.113.5 CERT=cert.pem KEY=key.pem node front/front.mjs
+```
+
+The certificate is self-signed for ten years; the apps trust it only by the
+SHA-256 in the catalogue entry (`{"url": "https://203.0.113.5/gh",
+"certSha256": "…"}`), so no CA is involved and replacing it means a catalogue
+update. It forwards `/gh/*` to the Worker (which then hands out asset links
+through the front door, `X-Mirror-Origin`), passes on nothing of the caller but
+`If-None-Match`, and logs nothing.

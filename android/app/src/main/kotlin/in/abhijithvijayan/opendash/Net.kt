@@ -21,12 +21,12 @@ import okhttp3.dnsoverhttps.DnsOverHttps
 
 /// How OpenDash reaches GitHub, and what it knows of the networks it is on.
 ///
-/// On a scooter away from Wi-Fi, the mobile network's own DNS could not
-/// resolve api.github.com and took 40 s to say so. OpenDash's own requests
-/// therefore ask Cloudflare's resolver first, over HTTPS at its fixed
-/// addresses (which needs no name lookup itself), and the network's DNS
-/// only when Cloudflare cannot be reached. This is for OpenDash alone: the
-/// rest of the head unit resolves names as before.
+/// Every request OpenDash makes goes through [quick] or [download]. On a
+/// scooter away from Wi-Fi, the mobile network's own DNS could not resolve
+/// api.github.com and took 40 s to say so, so names are asked of resolvers
+/// over HTTPS first, several operators at their own addresses
+/// (`ResolverChain`), and the network's DNS after them. This is for OpenDash
+/// alone: the rest of the head unit resolves names as before.
 ///
 /// TODO(private-dns): move the whole head unit to Cloudflare with Android's
 /// Private DNS setting (`settings put global private_dns_mode hostname`,
@@ -36,15 +36,14 @@ import okhttp3.dnsoverhttps.DnsOverHttps
 /// port 853, or whose own DNS cannot resolve the specifier, every app on
 /// the head unit (Ola's services included) loses name resolution. Wait for
 /// a `net.check` taken on mobile data with `cloudflare.dot: true`.
-// TODO(mobile-data-github): on mobile data GitHub resolves and connects but HTTPS never answers; the cause is
-// not known (DNS is ruled out). net.check and net.dns hold what has been tried.
+// TODO(mobile-data-github): on mobile data GitHub resolves and connects but HTTPS never answers, while HTTPS
+// to 1.1.1.1 by address does: the handshake is dropped by its SNI. DirectTls retries GitHub without it.
 object Net {
     /// 1.1.1.1 and its alternates, IPv4 then IPv6, as listed at
     /// https://one.one.one.one/dns/.
     val CLOUDFLARE_DNS = listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")
-    private const val CLOUDFLARE_WITHIN_MS = 6_000L
+    private const val RESOLVER_WITHIN_MS = 5_000L
     private const val SYSTEM_DNS_WITHIN_MS = 6_000L
-    private const val SKIP_CLOUDFLARE_FOR_MS = 60_000L
 
     private val lookups = Executors.newCachedThreadPool { Thread(it, "opendash-dns").apply { isDaemon = true } }
     private val base = OkHttpClient()
@@ -61,9 +60,6 @@ object Net {
             .build()
     }
 
-    private val resolver by lazy { cloudflare() }
-    @Volatile private var cloudflareFailedAt = 0L
-
     /// A lookup with a limit of its own: the network's resolver has none.
     private fun within(ms: Long, lookup: () -> List<InetAddress>): List<InetAddress> {
         val asked = lookups.submit(lookup)
@@ -75,48 +71,55 @@ object Net {
         }
     }
 
-    private val dns = object : Dns {
-        override fun lookup(hostname: String): List<InetAddress> {
-            val failedAt = cloudflareFailedAt
-            var why = "skipped"
-            if (failedAt == 0L || SystemClock.elapsedRealtime() - failedAt > SKIP_CLOUDFLARE_FOR_MS) {
-                try {
-                    return within(CLOUDFLARE_WITHIN_MS) { resolver.lookup(hostname) }.also {
-                        if (failedAt != 0L) Analytics.log("net", "dns", mapOf("via" to "cloudflare", "ok" to true, "host" to hostname))
-                        cloudflareFailedAt = 0
-                    }
-                } catch (e: Exception) {
-                    cloudflareFailedAt = SystemClock.elapsedRealtime()
-                    why = LogText.error(e, 80)
-                }
-            }
-            val started = SystemClock.elapsedRealtime()
-            try {
-                return within(SYSTEM_DNS_WITHIN_MS) { Dns.SYSTEM.lookup(hostname) }.also {
-                    Analytics.log("net", "dns", mapOf(
-                        "via" to "network", "ok" to true, "host" to hostname, "cloudflare" to why,
-                        "addresses" to it.size, "took_ms" to SystemClock.elapsedRealtime() - started,
-                    ))
-                }
-            } catch (e: Exception) {
-                Analytics.log("net", "dns", mapOf(
-                    "via" to "network", "ok" to false, "host" to hostname, "cloudflare" to why,
-                    "error" to LogText.error(e), "took_ms" to SystemClock.elapsedRealtime() - started,
-                ))
-                throw UnknownHostException(hostname).apply { initCause(e) }
-            }
+    /// Resolvers over HTTPS asked at their own addresses (no name in the
+    /// question for a network to filter on), one operator after another;
+    /// each answered with a certificate for its address (checked 2026-12-07).
+    /// IPv6 last: not every network has it.
+    val RESOLVERS = listOf(
+        "cloudflare" to "1.1.1.1",
+        "google" to "8.8.8.8",
+        "quad9" to "9.9.9.9",
+        "adguard" to "94.140.14.14",
+        "opendns" to "208.67.222.222",
+        "cloudflare6" to "[2606:4700:4700::1111]",
+        "google6" to "[2001:4860:4860::8888]",
+    )
+
+    private fun overHttps(address: String): Dns {
+        val doh = DnsOverHttps.Builder()
+            .client(base.newBuilder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build())
+            .url("https://$address/dns-query".toHttpUrl())
+            .build()
+        return object : Dns {
+            override fun lookup(hostname: String) = within(RESOLVER_WITHIN_MS) { doh.lookup(hostname) }
         }
     }
 
+    private val dns: Dns by lazy {
+        ResolverChain(
+            RESOLVERS.map { (name, address) -> name to overHttps(address) },
+            object : Dns {
+                override fun lookup(hostname: String) = within(SYSTEM_DNS_WITHIN_MS) { Dns.SYSTEM.lookup(hostname) }
+            },
+        )
+    }
+
+    /// A GitHub request that stalls is made again without SNI (`DirectTls`).
+    private val direct by lazy { DirectTls(base, { dns.lookup(it) }) }
+
     /// For the small questions asked of GitHub's API: they answer in well
     /// under a second or not at all, and the rider is looking at a spinner.
-    val quick: OkHttpClient = base.newBuilder().dns(dns)
-        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+    val quick: OkHttpClient by lazy {
+        base.newBuilder().dns(dns).addInterceptor(direct)
+            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+    }
 
     /// For a download: the read timeout is per read, so only a stalled
     /// transfer runs into it.
-    val download: OkHttpClient = base.newBuilder().dns(dns)
-        .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    val download: OkHttpClient by lazy {
+        base.newBuilder().dns(dns).addInterceptor(direct)
+            .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    }
 
     /// What is known of one network without asking anything of it. The head
     /// unit's own address is left out.
