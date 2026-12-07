@@ -200,6 +200,10 @@ class HelperService : AccessibilityService() {
         home = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == HelperContract.OPENDASH
     }
 
+    /// When the island's model last turned to the Apps sheet (elapsed
+    /// realtime), 0 while it is not.
+    private var sheetSince = 0L
+
     private fun inputs(): Rules.Inputs {
         val now = SystemClock.elapsedRealtime()
         val s = Hub.state
@@ -213,6 +217,8 @@ class HelperService : AccessibilityService() {
         val moving = s.getBoolean(HelperContract.K_MOVING, false)
         val lastMoving = s.getLong(HelperContract.K_LAST_MOVING, 0L)
         val model = if (linked) Hub.island else null
+        val sheet = model?.get("state") == "sheet"
+        if (!sheet) sheetSince = 0L else if (sheetSince == 0L) sheetSince = now
         // Android names the app in front only when it changes, and the helper
         // reads no window content, so after a (re)start it may not know. What
         // Android said wins: it is said at once, and OpenDash's word lags at
@@ -259,7 +265,9 @@ class HelperService : AccessibilityService() {
             islandUp = model != null || s.getBoolean(HelperContract.K_ISLAND_UP, false),
             islandOffersDashboard = model?.get("wayBack") == true || (model?.get("apps") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("id") == "dashboard" },
             silentMs = now - Hub.lastHeard,
-            islandSheet = model?.get("state") == "sheet",
+            islandSheet = sheet,
+            islandSheetSeen = model?.get("sheet_seen") == true,
+            sheetUpMs = if (sheet) now - sheetSince else 0L,
             guide = model?.get("guide") != null,
         )
     }

@@ -1175,9 +1175,10 @@ void main() {
         async.flushMicrotasks();
         expect(b.hides, isEmpty);
         expect(b.sets.last['state'], 'sheet');
+        c.read(overlaySheetProvider.notifier).touched();
         async.elapse(const Duration(seconds: 30));
         expect(b.hides, isEmpty);
-        expect(b.sets.last['state'], 'sheet', reason: 'no tuck, no panel timeout under the sheet');
+        expect(b.sets.last['state'], 'sheet', reason: 'no tuck, no panel timeout under a sheet the rider is using');
       });
     });
 
@@ -1276,13 +1277,30 @@ void main() {
       });
     });
 
+    /// The sheet up and touched once, as a rider who can see it does.
     void sheetUp(FakeAsync async, ProviderContainer c, _Bridge b) {
       open(async, c, auto);
       b.emit('tap', {'id': 'row'});
       b.emit('tap', {'id': 'allApps'});
       async.flushMicrotasks();
       expect(c.read(overlaySheetProvider), isNotNull);
+      c.read(overlaySheetProvider.notifier).touched();
+      async.flushMicrotasks();
     }
+
+    test('the island model says whether the sheet has been touched', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        b.emit('tap', {'id': 'row'});
+        b.emit('tap', {'id': 'allApps'});
+        async.flushMicrotasks();
+        expect(b.sets.last['state'], 'sheet');
+        expect(b.sets.last['sheet_seen'], isFalse);
+        c.read(overlaySheetProvider.notifier).touched();
+        async.flushMicrotasks();
+        expect(b.sets.last['sheet_seen'], isTrue);
+      });
+    });
 
     test('riding starts with the overlay sheet up: hand-back first, then the moving island', () {
       island((async, c, b, platform, v) {

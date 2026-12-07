@@ -374,4 +374,13 @@ class RulesTest {
         val ghost = Rules.decide(i.copy(islandGhost = true, islandTucking = true)).shown as Shown.Row
         assertEquals("a ghost island draws nothing: the row is the way back", 3, ghost.buttons.size)
     }
+
+    @Test
+    fun aSheetNobodyTouchedGetsTheWayBackAfterTenSeconds() {
+        val i = handed().copy(islandSheet = true)
+        assertEquals(Shown.Nothing, Rules.decide(i.copy(sheetUpMs = 9_000)).shown)
+        assertEquals("a touched sheet is on screen", Shown.Nothing, Rules.decide(i.copy(sheetUpMs = 60_000, islandSheetSeen = true)).shown)
+        val back = Rules.decide(i.copy(sheetUpMs = Rules.SHEET_UNSEEN_MS)).shown as Shown.Row
+        assertTrue(back.buttons.contains(Button.DASHBOARD))
+    }
 }

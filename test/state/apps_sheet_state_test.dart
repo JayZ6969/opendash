@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/app_catalog.dart';
@@ -94,5 +95,52 @@ void handOverTests() {
     await c.read(overlaySheetProvider.notifier).close('a');
     await c.read(overlaySheetProvider.notifier).close('b');
     expect(platform.overlayCalls, ['open', 'close']);
+  });
+
+  test('a sheet nobody touches in 8 s may not be on screen: the dash comes forward with it', () {
+    fakeAsync((async) {
+      c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav);
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+      async.elapse(OverlaySheet.unseenAfter - const Duration(milliseconds: 1));
+      expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+      async.elapse(const Duration(milliseconds: 1));
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetProvider), isNull);
+      expect(order({'closeAppsOverlay', 'bringToFront'}), ['closeAppsOverlay', 'bringToFront']);
+      expect(c.read(appLauncherOpenProvider), isTrue);
+      expect(AnalyticsLogger.instance.recent('apps', 'sheet_unseen'), hasLength(1));
+    });
+  });
+
+  test('a touched sheet is on screen: it stays, and the next one is watched again', () {
+    fakeAsync((async) {
+      c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav);
+      async.flushMicrotasks();
+      c.read(overlaySheetProvider.notifier).touched();
+      expect(c.read(overlaySheetSeenProvider), isTrue);
+      async.elapse(const Duration(seconds: 30));
+      expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+      c.read(overlaySheetProvider.notifier).close('close');
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetSeenProvider), isFalse);
+      c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav);
+      async.flushMicrotasks();
+      async.elapse(OverlaySheet.unseenAfter);
+      async.flushMicrotasks();
+      expect(c.read(overlaySheetProvider), isNull);
+    });
+  });
+
+  test('a sheet closed before then leaves nothing behind', () {
+    fakeAsync((async) {
+      c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav);
+      async.flushMicrotasks();
+      c.read(overlaySheetProvider.notifier).close('outside');
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 30));
+      expect(platform.callOrder, isNot(contains('bringToFront')));
+      expect(AnalyticsLogger.instance.recent('apps', 'sheet_unseen'), isEmpty);
+    });
   });
 }
