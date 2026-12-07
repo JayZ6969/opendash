@@ -176,7 +176,7 @@ void main() {
     expect(k('flagged-app-com.mod.hmi'), findsOneWidget);
   });
 
-  testWidgets('with a flagged app installed it opens on All, Not trusted marked, then on the rider\'s last group', (t) async {
+  testWidgets('with a flagged app installed it opens on All, Not trusted marked, and on All again', (t) async {
     final (c, platform) = await pumpSheet(t, surface: AppSurface.overlay, others: 3);
     // Apps opened from the dashboard (the guide's Show me among them).
     c.read(appLauncherOpenProvider.notifier).open();
@@ -187,7 +187,8 @@ void main() {
     await t.tap(k('apps-group-music'));
     await t.pump();
     await reopenSheet(t, platform);
-    expect(tileIds(t).toList(), ['apps-tile-org.videolan.vlc'], reason: 'Music again');
+    expect(k('apps-tile-org.videolan.vlc'), findsOneWidget, reason: 'All again');
+    expect(k('flagged-app-com.mod.hmi'), findsNothing);
   });
 
   testWidgets('a flagged app\'s review opens Not trusted once; the next opening is the rider\'s', (t) async {

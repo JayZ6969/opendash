@@ -106,14 +106,16 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   /// A tile asked for opens the Store, a flagged app's review Not trusted
   /// (once: the overlay sheet is opened without [AppLauncherOpen.open],
-  /// which would put it back), anything else the rider's last group.
+  /// which would put it back), anything else All. Not trusted is never
+  /// opened by itself otherwise: a rider who had kept a flagged app found
+  /// every opening on it, the 0.6 guide's Show me included (2026-12-07).
   AppsGroup _startGroup() {
     if (ref.read(appsFocusProvider) != null) return AppsGroup.store;
     if (ref.read(appsSectionProvider) == AppSection.warned) {
       _reviewTaken();
       return AppsGroup.notTrusted;
     }
-    return ref.read(appsLastGroupProvider) ?? AppsGroup.all;
+    return AppsGroup.all;
   }
 
   void _reviewTaken() => Future.microtask(() {
@@ -165,7 +167,6 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
 
   void _setGroup(AppsGroup g) {
     uiTap('apps-group', {'group': g.name});
-    ref.read(appsLastGroupProvider.notifier).set(g);
     _search.clear();
     _searchFocus.unfocus();
     setState(() {

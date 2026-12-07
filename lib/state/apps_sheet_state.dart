@@ -32,19 +32,6 @@ enum AppsGroup {
   final String label;
 }
 
-final appsLastGroupProvider = NotifierProvider<AppsLastGroup, AppsGroup?>(AppsLastGroup.new);
-
-/// The group the rider last chose on the Apps sheet, where it opens next
-/// (All until then). Not trusted is opened by itself only from a flagged
-/// app's card or notice: a rider who had kept a flagged app found every
-/// opening on it, the 0.6 guide's Show me included (2026-12-07).
-class AppsLastGroup extends Notifier<AppsGroup?> {
-  @override
-  AppsGroup? build() => null;
-
-  void set(AppsGroup group) => state = group;
-}
-
 /// Which of the sheet's groups an app is in, besides All: Ride for an app
 /// the catalogue lets run on the move, Music for what Android files under
 /// audio, System for Android Settings and the stock dashboard, Tools for
