@@ -264,9 +264,11 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // A tile of its own per name: in the mode face, side by side, the
+        // names ran together (2026-12-07, "NORMAL SPORT HYPER CHARGING").
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 12,
+          runSpacing: 12,
           children: [
             for (final mode in modes)
               GestureDetector(
@@ -276,9 +278,11 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                   HapticFeedback.selectionClick();
                   setState(() => _editing = editing == mode ? null : mode);
                 },
-                child: Column(
+                child: SizedBox(
+                  width: 120,
+                  child: Column(
                   children: [
-                    const SizedBox(width: DashTouch.min),
+                    const SizedBox(height: 8),
                     AnimatedContainer(
                       duration: DashMotion.fast,
                       width: 48,
@@ -289,9 +293,17 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                         border: Border.all(color: editing == mode ? DashColors.bone : Colors.transparent, width: 2),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(label(mode), style: DashText.mode(DashColors.ash, size: 20)),
+                    const SizedBox(height: 8),
+                    Text(
+                      label(mode),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: DashText.caption(20, color: DashColors.ash).copyWith(letterSpacing: 1),
+                    ),
+                    const SizedBox(height: 4),
                   ],
+                  ),
                 ),
               ),
           ],
