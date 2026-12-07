@@ -29,7 +29,9 @@ PackTheme fixtureTheme(String file, {Map<String, String>? pictures, Map<String, 
 /// pages; what a control holds answers to the control's own key.
 List<String> packRegionKeys(List<PackElement> elements) => [
       for (final e in elements) ...[
-        if (e is PackReadout || e is PackLabel || e is PackGauge) packElementKey(e),
+        // A dial is a ring, which a rect cannot stand for: the pack check
+        // holds what lies in its opening apart from it.
+        if (e is PackReadout || e is PackLabel || (e is PackGauge && e.kind != 'arc')) packElementKey(e),
         if (e is PackPages)
           for (final page in e.pages) ...packRegionKeys(page),
       ],
@@ -60,3 +62,9 @@ Iterable<PackControl> packControls(List<PackElement> elements) sync* {
     }
   }
 }
+
+/// The keys of the turn a pack draws itself (`nav: cluster`).
+List<String> packNavKeys(PackTheme t) => [
+      for (final e in (t.layout!.dash as PackElements).elements)
+        if (e is PackReadout && e.bind.startsWith('nav.')) packElementKey(e),
+    ];

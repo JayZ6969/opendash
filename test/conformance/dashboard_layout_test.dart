@@ -661,12 +661,19 @@ Map<String, (double, double)> _packDots(PackTheme t) => {
 Map<String, (double, double)> packTaps(PackTheme t) {
   final p = t.layout!;
   final controls = [...packControls((p.dash as PackElements).elements), ...packControls(p.charging ?? const [])];
-  final floor = {'trip-key': (DashTouch.min, DashTouch.control), 'trip-reset': (DashTouch.min, DashTouch.control)};
+  // Each held to the floor the pack check holds its control to.
+  (double, double) floor(String name, String key) {
+    if (key.startsWith('np-')) return (DashTouch.min, DashTouch.min);
+    if (key.startsWith('trip-')) return (DashTouch.min, DashTouch.control);
+    final s = PackCore.controlFloors[name]!;
+    return (s.width, s.height);
+  }
+
   return {
     'status-apps': (DashTouch.control, DashTouch.control),
     'status-settings': (DashTouch.control, DashTouch.control),
     for (final c in controls)
-      for (final k in controlKeys[c.name] ?? const <String>[]) k: floor[k] ?? (DashTouch.min, DashTouch.min),
+      for (final k in controlKeys[c.name] ?? const <String>[]) k: floor(c.name, k),
     ..._packDots(t),
     if (t.host.shade != null) ...shadeTaps,
     if (p.charging == null) ...chargingTaps,
@@ -1084,6 +1091,7 @@ void main() {
   setUp(() => whatsNewVersion = '0.4.0');
   tearDown(() => whatsNewVersion = appVersion);
   noticesAndLock();
+  packLockFaces();
 
   testWidgets('a theme with text under the status strip is caught, with nothing listed for it', (tester) async {
     final d = await Dash.boot(tester, profiles.first, theme: const _UnderTheStrip());
@@ -1655,6 +1663,44 @@ const lockTaps = {
   'lock-brightness': (DashTouch.min, DashTouch.min),
 };
 
+/// Classic's face on the lock screen; a pack's face is its own elements.
+const _classicLockFace = {'lock-time', 'lock-date', 'lock-soc', 'lock-range', 'lock-range-caption', 'lock-battery-bar', 'lock-charge-status'};
+
+/// A layout pack's lock face beside core's keys, held as a built-in face is.
+void packLockFaces() {
+  group('a layout pack\'s lock face', () {
+    for (final theme in packFixtureThemes) {
+      final face = packRegionKeys(theme.layout!.lock?.elements ?? const []);
+      final regions = [...lockRegions.where((r) => !_classicLockFace.contains(r)), ...face];
+      for (final profile in profiles) {
+        for (final (connected, free) in [(true, false), (false, false), (true, true)]) {
+          testWidgets('${theme.id}: locked${connected ? '' : ', not connected'}${free ? ', the handlebar free' : ''} at ${profile.name}', (tester) async {
+            final d = await Dash.boot(tester, profile, theme: theme);
+            d.vehicle.setCharging(true);
+            await d.settle();
+            d.vehicle.setLocked(true);
+            await tester.pump(const Duration(seconds: 6));
+            if (!connected) d.vehicle.setConnected(false);
+            if (free) d.vehicle.debugSetHandlebarFree(true);
+            await d.settle();
+            expect(tester.takeException(), isNull);
+            expect(face.where((k) => d.rect(k) != null), isNotEmpty);
+            expect(d.overlaps(regions), isEmpty);
+            expect(d.offCanvas(regions), isEmpty);
+            expect(d.textUnder(DashType.floor), isEmpty);
+            for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
+              final r = d.rect(id);
+              if (r == null) continue;
+              expect(r.width, greaterThanOrEqualTo(w - 1), reason: '$id width');
+              expect(r.height, greaterThanOrEqualTo(h - 1), reason: '$id height');
+            }
+          });
+        }
+      }
+    }
+  });
+}
+
 /// 2026-12-06: on the lock screen a message takes the heading's place over
 /// the keypad column, 24 px clear of the dots, every word shown, on nothing
 /// the face or core draws; the heading comes back after it.
@@ -1872,7 +1918,10 @@ void noticesAndLock() {
               expect(toast, isNotNull);
               expect(strip.inflate(0.5).contains(toast!.topLeft) && strip.inflate(0.5).contains(toast.bottomRight), isTrue, reason: 'toast $toast outside the strip $strip');
               expect(d.rect('strip-clock'), isNull, reason: 'the toast takes the clock\'s place');
-              final cards = [for (final id in const ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav']) if (d.rect(id) case final r?) (id, r)];
+              final cards = [
+                for (final id in ['nav-bar', 'motion-nav', 'apex-nav', 'cockpit-nav', 'test-nav', if (theme is PackTheme) ...packNavKeys(theme)])
+                  if (d.rect(id) case final r?) (id, r),
+              ];
               expect(cards, isNotEmpty, reason: 'a nav card on the dash');
               for (final (id, r) in cards) {
                 expect(toast.overlaps(r.deflate(0.5)), isFalse, reason: 'toast $toast on $id $r');
