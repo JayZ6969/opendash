@@ -321,6 +321,9 @@ class DashIsland extends Notifier<IslandModel?> {
     on(stockChosenProvider);
     on(recentAppsProvider);
     on(islandGuideProvider);
+    ref.listen(overlaySheetSeenProvider, (_, seen) {
+      if (seen && ref.read(overlaySheetProvider) != null) _sync('sheet_seen');
+    });
     ref.listen(overlaySheetProvider, (was, now) {
       if (now != null) {
         _panelOpen = false;
@@ -742,6 +745,7 @@ class DashIsland extends Notifier<IslandModel?> {
         'app': app.id,
         'state': sheetUp ? 'sheet' : tucked ? 'tucked' : showControls ? 'controls' : 'compact',
         'tucked': tucked,
+        if (sheetUp) 'sheet_seen': ref.read(overlaySheetSeenProvider),
         'tucking': _tuckPhase > 0 && !tucked,
         'pill': true,
         // It may be moved unless the scooter is known to be moving. Over
@@ -848,6 +852,8 @@ class DashIsland extends Notifier<IslandModel?> {
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagnostics,
       'tucked': tucked,
+      // The helper keeps its way back over a sheet nobody has touched.
+      if (sheetUp) 'sheet_seen': ref.read(overlaySheetSeenProvider),
       // "Tucking away" on the island: the helper's row steps aside under it.
       'tucking': _tuckPhase > 0 && !tucked,
       // The sheet up over the app: the island draws nothing but its window

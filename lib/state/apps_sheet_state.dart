@@ -133,12 +133,46 @@ enum SheetHandOver { access, warnedOpen, download, install, update, rollback, re
 
 final overlaySheetProvider = NotifierProvider<OverlaySheet, SheetOrigin?>(OverlaySheet.new);
 
+/// A finger has touched the overlay sheet since it opened: the rider can see
+/// it. Told to the helper with the island's model (`sheet_seen`).
+final overlaySheetSeenProvider = NotifierProvider<_Flag, bool>(_Flag.new);
+
+class _Flag extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool v) => state = v;
+}
+
 /// The Apps sheet over another app, in OpenDash's overlay window with the
 /// engine lent to it (`AppsOverlay.kt`): null while it is not up. Every
 /// way out hands the engine back first, then does what it was for.
 class OverlaySheet extends Notifier<SheetOrigin?> {
   @override
-  SheetOrigin? build() => null;
+  SheetOrigin? build() {
+    ref.onDispose(() => _unseen?.cancel());
+    return null;
+  }
+
+  /// An overlay sheet nobody has touched by now may not be on screen at all:
+  /// Android hides app overlays over some of its pages without telling the
+  /// window, and while the sheet is up the helper draws neither island nor
+  /// row. A Gen 3 rider was left with nothing on screen (2026-12-07). Then
+  /// the sheet goes and the dash comes forward with it open there.
+  static const unseenAfter = Duration(seconds: 8);
+  Timer? _unseen;
+
+  /// Any touch on the sheet: it is visible.
+  void touched() {
+    if (state == null || ref.read(overlaySheetSeenProvider)) return;
+    _unseen?.cancel();
+    ref.read(overlaySheetSeenProvider.notifier).set(true);
+  }
+
+  void _stopWatching() {
+    _unseen?.cancel();
+    _unseen = null;
+    if (ref.read(overlaySheetSeenProvider)) ref.read(overlaySheetSeenProvider.notifier).set(false);
+  }
 
   String? _refusal(SheetOrigin from) {
     if (!kOverlaySheet) return 'off';
@@ -164,6 +198,13 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
       return false;
     }
     state = from;
+    ref.read(overlaySheetSeenProvider.notifier).set(false);
+    _unseen?.cancel();
+    _unseen = Timer(unseenAfter, () {
+      if (!ref.mounted || state == null || ref.read(overlaySheetSeenProvider)) return;
+      logEvent('apps', 'sheet_unseen', {'after_ms': unseenAfter.inMilliseconds});
+      unawaited(toDash());
+    });
     return true;
   }
 
@@ -171,6 +212,7 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
   /// one after Kotlin closed it itself, does nothing.
   Future<void> close(String reason) async {
     if (state == null) return;
+    _stopWatching();
     state = null;
     logEvent('apps', 'sheet_closed', {'reason': reason});
     ref.read(removeAppsProvider.notifier).overlayGone();
@@ -183,6 +225,7 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
   /// hiding app overlays, the dashboard coming forward or going.
   void closedByKotlin(String reason) {
     if (state == null) return;
+    _stopWatching();
     state = null;
     logEvent('apps', 'sheet_closed', {'reason': reason});
     ref.read(removeAppsProvider.notifier).overlayGone();

@@ -1332,7 +1332,10 @@ class _OverlaySheetBody extends ConsumerWidget {
   const _OverlaySheetBody();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Material(
+  Widget build(BuildContext context, WidgetRef ref) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => ref.read(overlaySheetProvider.notifier).touched(),
+        child: Material(
         type: MaterialType.transparency,
         // Its own window over an app: nothing animated it in, so it popped
         // up at once after a pull or the Apps key (owner, 2026-12-06).
@@ -1358,6 +1361,7 @@ class _OverlaySheetBody extends ConsumerWidget {
               ),
             ),
           ),
+        ),
         ),
         ),
       );
