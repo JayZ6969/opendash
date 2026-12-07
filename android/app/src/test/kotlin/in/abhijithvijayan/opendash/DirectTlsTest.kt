@@ -176,6 +176,8 @@ class DirectTlsTest {
             .connectTimeout(300, java.util.concurrent.TimeUnit.MILLISECONDS).addInterceptor(failing).build()
         get(c2, url).use { assertEquals("ok", it.body!!.string()) }
         assertEquals(true, logs.single()["first"])
+        assertEquals("the address was found, the request by address failed", "https", logs.single()["stage"])
+        assertTrue(logs.single().containsKey("took_ms") && logs.single().containsKey("lookup_ms"))
         get(c2, url).close()
         assertEquals("not tried by address again", 1, logs.size)
     }
