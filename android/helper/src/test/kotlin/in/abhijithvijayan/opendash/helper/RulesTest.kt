@@ -383,4 +383,13 @@ class RulesTest {
         val back = Rules.decide(i.copy(sheetUpMs = Rules.SHEET_UNSEEN_MS)).shown as Shown.Row
         assertTrue(back.buttons.contains(Button.DASHBOARD))
     }
+
+    @Test
+    fun openDashsOwnFrontStandsAMomentThenAndroidsWordWins() {
+        val i = alive().copy(ownFront = true)
+        assertEquals("OpenDash's word is the newer one", Shown.Nothing, Rules.decide(i).shown)
+        assertEquals("a window passing over it", Shown.Nothing, Rules.decide(i.copy(otherFrontMs = 2_000)).shown)
+        val back = Rules.decide(i.copy(otherFrontMs = Rules.OWN_FRONT_TRUST_MS)).shown as Shown.Row
+        assertTrue("another app for 3 s: the way back is drawn", back.buttons.contains(Button.DASHBOARD))
+    }
 }
