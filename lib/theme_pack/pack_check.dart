@@ -498,8 +498,8 @@ class _Check {
       var pics = _picturesUnder(face, p);
       for (final below in placed.take(i)) {
         if (!below.rect.overlaps(el.rect) || !_together(below, el, scenes)) continue;
-        if (below.e case PackImageElement(:final asset)) {
-          if (_picture(asset) case final pic?) pics = [...pics, ('the picture "$asset"', pic, below.rect)];
+        if (below.e case final PackImageElement image) {
+          if (_picture(image.asset) case final pic?) pics = [...pics, ('the picture "${image.asset}"', pic, pictureRect(image, below.rect, pic))];
           continue;
         }
         final fill = switch (below.e) {

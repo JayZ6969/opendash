@@ -15,6 +15,7 @@ import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
+import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,7 +26,7 @@ class FakeCodec extends PictureCodec {
   const FakeCodec(this.rgb);
   final List<int> rgb;
   @override
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768)}) async {
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'}) async {
     if (bytes.isEmpty || bytes.first == 0) return null;
     return CodedPicture(PackPicture(16, 10, Uint8List.fromList([for (var i = 0; i < 160; i++) ...[...rgb, 255]])),
         Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, ...rgb]));
@@ -121,12 +122,54 @@ void main() {
     expect(inboxEmpty(), isTrue);
   });
 
-  test('a layout pack waits for a newer OpenDash', () async {
+  Uint8List fullBytes() => File('test/theme_pack/fixtures/full.odtheme').readAsBytesSync();
+
+  test('a layout pack is checked, installed, drawn from its own elements and tried', () async {
     boot();
-    send(packBytes(dash: 'elements'));
+    send(fullBytes());
+    await c.read(packInboxProvider.notifier).look();
+    final t = themeById('pack:local/dusk-full');
+    expect(t, isA<PackTheme>());
+    expect((t as PackTheme).layout, isNotNull);
+    expect(t.pictures.keys, ['badge']);
+    expect(c.read(themeTrialProvider)?.to, 'pack:local/dusk-full');
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a pack on another pack\'s layout waits for a newer OpenDash', () async {
+    boot();
+    final j = jsonDecode(utf8.decode(packBytes())) as Map<String, dynamic>;
+    j['dash'] = {'base': 'someone-else'};
+    send(Uint8List.fromList(utf8.encode(jsonEncode(j))));
     await c.read(packInboxProvider.notifier).look();
     expect(PackStore(files).index(), isEmpty);
     expect(inboxEmpty(), isTrue);
+  });
+
+  test('a rider\'s own picture under a layout pack is checked against its elements', () async {
+    boot();
+    send(fullBytes(), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    sendPicture('pack:local/dusk-full', Uint8List.fromList([1, 2, 3]), extra: 0.1);
+    await c.read(packInboxProvider.notifier).look();
+    final dash = ThemeChoice.groundsFor('pack:local/dusk-full')['dash'] as Map;
+    final scrims = (dash['scrims'] as Map).cast<String, num>();
+    expect(scrims.keys, contains(contains('readout hero.text')));
+    expect(scrims.values.every((s) => s >= 0.1), isTrue);
+    final ids = {for (final r in themeById('pack:local/dusk-full').protectedRegions) r.id};
+    expect(ids.containsAll(scrims.keys), isTrue, reason: 'each scrim lands on an element');
+  });
+
+  test('a picture no text of a layout pack can be read on is refused', () async {
+    boot();
+    send(fullBytes(), tryIt: false);
+    await c.read(packInboxProvider.notifier).look();
+    expect(themeById('pack:local/dusk-full'), isA<PackTheme>());
+    c.dispose();
+    boot(rgb: const [255, 255, 255]);
+    sendPicture('pack:local/dusk-full', Uint8List.fromList([1, 2, 3]));
+    await c.read(packInboxProvider.notifier).look();
+    expect(ThemeChoice.groundsFor('pack:local/dusk-full')['dash'], isNull);
   });
 
   test('a picture no text can be read on is refused, nothing kept', () async {

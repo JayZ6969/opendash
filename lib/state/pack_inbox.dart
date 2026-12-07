@@ -16,6 +16,8 @@ import '../theme_pack/core_data.dart';
 import '../theme_pack/ground_check.dart';
 import '../theme_pack/pack_check.dart';
 import '../theme_pack/pack_format.dart';
+import '../theme_pack/picture_check.dart';
+import '../themes/pack/pack_theme.dart';
 import '../themes/registry.dart';
 import 'ground.dart';
 import 'pack_registry.dart';
@@ -221,8 +223,8 @@ class PackInbox extends Notifier<void> {
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
     final id = 'pack:$space/${pack.id}';
-    if (pack.dash case PackBase(id: 'classic')) {
-    } else {
+    // A base that is another pack is not resolved yet.
+    if (pack.dash case PackBase(id: final base) when base != 'classic') {
       return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
     }
     if (store.index().where((p) => p.storedId == id).firstOrNull case final old? when old.version >= pack.version) {
@@ -232,7 +234,8 @@ class PackInbox extends Notifier<void> {
     final pictures = <String, PackPicture>{};
     final pngs = <String, Uint8List>{};
     for (final MapEntry(:key, :value) in pack.assets.entries) {
-      final coded = await codec.recode(value.data);
+      final room = pictureRoom(pack, key);
+      final coded = await codec.recode(value.data, size: room.size, fit: room.fit);
       if (coded == null) return _refuse(pack.name, 'the picture "$key" could not be read.', id: id, rule: PackRule.picture);
       pictures[key] = coded.rgba;
       pngs[key] = coded.png;
@@ -289,13 +292,61 @@ class PackInbox extends Notifier<void> {
     if (files == null) return 'Its files changed on the scooter.';
     final pack = parsePack(files.pack).pack;
     if (pack == null) return 'This OpenDash cannot read it.';
+    final pictures = await _storedPictures(pack, files.pngPaths);
+    if (pictures == null) return 'Its picture could not be read.';
+    return judgePictures(pack, pictures).refusal?.message;
+  }
+
+  /// [pack]'s pictures as stored, decoded again for the check; null when one
+  /// cannot be read.
+  Future<Map<String, PackPicture>?> _storedPictures(Pack pack, Map<String, String> pngPaths) async {
     final pictures = <String, PackPicture>{};
-    for (final MapEntry(:key, :value) in files.pngPaths.entries) {
-      final coded = await ref.read(pictureCodecProvider).recode(File(value).readAsBytesSync());
-      if (coded == null) return 'Its picture could not be read.';
+    for (final MapEntry(:key, :value) in pngPaths.entries) {
+      final room = pictureRoom(pack, key);
+      final coded = await ref.read(pictureCodecProvider).recode(File(value).readAsBytesSync(), size: room.size, fit: room.fit);
+      if (coded == null) return null;
       pictures[key] = coded.rgba;
     }
-    return judgePictures(pack, pictures).refusal?.message;
+    return pictures;
+  }
+
+  /// A rider's picture under a layout pack's dash, held to its elements as a
+  /// picture the pack brought would be: the scrims by element path, with
+  /// the rider's [extra]; or the first refusal.
+  Future<({String? refusal, Map<String, double> scrims})> _ownUnderLayout(PackTheme theme, List<PackPalette> palettes, PackPicture picture, double extra) async {
+    final pack = theme.layout!;
+    final store = ref.read(packStoreProvider);
+    final entry = store?.index().where((p) => p.storedId == theme.id).firstOrNull;
+    final files = entry == null ? null : store!.read(entry);
+    if (files == null) return (refusal: 'its theme\'s files changed on the scooter.', scrims: const <String, double>{});
+    final pictures = await _storedPictures(pack, files.pngPaths);
+    if (pictures == null) return (refusal: 'its theme\'s picture could not be read.', scrims: const <String, double>{});
+    const own = '-own-';
+    final under = Pack(
+      format: pack.format,
+      id: pack.id,
+      version: pack.version,
+      name: pack.name,
+      blurb: pack.blurb,
+      credits: pack.credits,
+      minOpenDash: pack.minOpenDash,
+      appearance: pack.appearance,
+      family: pack.family,
+      baseable: pack.baseable,
+      ownPicture: pack.ownPicture,
+      // The pack's own, with its colours of its own, on the picture's side.
+      palettes: [for (final p in pack.palettes) if (palettes.any((x) => x.id == p.id)) p],
+      assets: pack.assets,
+      backgrounds: const [PackBackground(own, '', PackImage(own), PackImage(own))],
+      host: pack.host,
+      dash: pack.dash,
+      charging: null,
+      lock: null,
+      preview: pack.preview,
+    );
+    final checked = checkPackFully(under, pictures: {...pictures, own: picture});
+    if (checked.refusals.isNotEmpty) return (refusal: checked.refusals.first.message, scrims: const <String, double>{});
+    return (refusal: null, scrims: {for (final MapEntry(:key, :value) in checked.scrims.entries) key: (value + extra).clamp(0.0, 1.0)});
   }
 
   Future<void> _own(Directory dir, File pendingFile) async {
@@ -335,13 +386,25 @@ class PackInbox extends Notifier<void> {
         _refuse('Your picture', 'it could not be read.');
         continue;
       }
-      final regions = part == 'dash'
-          ? [for (final r in theme.protectedRegions) CoreRegion(r.id, r.rect, r.kind.name)]
-          : PackCore.lockRegions;
-      final r = checkGroundUnder(regions, palettes, coded.rgba, where: 'picture', extra: pending.extra, riding: part == 'dash');
-      if (r.refusals.isNotEmpty) {
-        _refuse('Your picture', r.refusals.first.message, rule: PackRule.picture);
-        continue;
+      final Map<String, double> scrims;
+      if (part == 'dash' && theme is PackTheme && theme.layout != null) {
+        final r = await _ownUnderLayout(theme, palettes, coded.rgba, pending.extra);
+        if (!ref.mounted) return;
+        if (r.refusal != null) {
+          _refuse('Your picture', r.refusal!, rule: PackRule.picture);
+          continue;
+        }
+        scrims = r.scrims;
+      } else {
+        final regions = part == 'dash'
+            ? [for (final r in theme.protectedRegions) CoreRegion(r.id, r.rect, r.kind.name)]
+            : PackCore.lockRegions;
+        final r = checkGroundUnder(regions, palettes, coded.rgba, where: 'picture', extra: pending.extra, riding: part == 'dash');
+        if (r.refusals.isNotEmpty) {
+          _refuse('Your picture', r.refusals.first.message, rule: PackRule.picture);
+          continue;
+        }
+        scrims = r.scrims;
       }
       final safe = theme.id.replaceAll(RegExp(r'[^a-z0-9-]'), '_');
       final file = File('${store.root.path}/own/$safe-$part-${sha256Hex(coded.png).substring(0, 12)}.png');
@@ -357,7 +420,7 @@ class PackInbox extends Notifier<void> {
         final old = File(before['file'] as String);
         if (old.existsSync()) old.deleteSync();
       }
-      grounds[part] = {'file': file.path, 'scrims': r.scrims, 'side': pending.side};
+      grounds[part] = {'file': file.path, 'scrims': scrims, 'side': pending.side};
       logEvent('theme', 'own_picture', {'theme': theme.id.startsWith('pack:') ? 'pack' : theme.id, 'part': part});
     }
     _clear(folder);

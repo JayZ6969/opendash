@@ -47,6 +47,19 @@ void main() {
     });
   });
 
+  testWidgets('a picture for an element is made to its rect: stretched to fill, or kept whole inside it', (tester) async {
+    await tester.runAsync(() async {
+      final wide = await png(64, 32, const Color(0xFF336699));
+      final fill = (await codec.recode(wide, size: const Size(100, 100), fit: 'fill'))!;
+      expect((fill.rgba.width, fill.rgba.height), (100, 100));
+      final contain = (await codec.recode(wide, size: const Size(100, 100), fit: 'contain'))!;
+      expect((contain.rgba.width, contain.rgba.height), (100, 50));
+      expect(contain.rgba.rgba.sublist(0, 4), [0x33, 0x66, 0x99, 255]);
+      final cover = (await codec.recode(wide, size: const Size(100, 100)))!;
+      expect((cover.rgba.width, cover.rgba.height), (100, 100));
+    });
+  });
+
   testWidgets('a header claiming 9000 px is refused before anything is decoded', (tester) async {
     await tester.runAsync(() async {
       expect(await codec.recode(claimed(9000, 9000)), isNull);

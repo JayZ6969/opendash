@@ -18,8 +18,10 @@ class CodedPicture {
 abstract class PictureCodec {
   const PictureCodec();
 
-  /// [bytes] decoded and drawn to cover [size], centred; null when refused.
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768)});
+  /// [bytes] decoded and drawn to [size] by [fit]: `cover` (centred, cut to
+  /// fit), `fill` (stretched) or `contain` (whole, the picture made in its
+  /// own shape inside [size]); null when refused.
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'});
 }
 
 /// Swapped in tests that cannot run the engine's decoder.
@@ -36,7 +38,7 @@ class EnginePictureCodec extends PictureCodec {
       (b.length > 12 && String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(b.sublist(8, 12)) == 'WEBP');
 
   @override
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768)}) async {
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'}) async {
     if (!_known(bytes)) return null;
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? descriptor;
@@ -47,12 +49,18 @@ class EnginePictureCodec extends PictureCodec {
       descriptor = await ui.ImageDescriptor.encoded(buffer);
       final w = descriptor.width, h = descriptor.height;
       if (w < 1 || h < 1 || w > maxSide || h > maxSide) return null;
+      if (fit == 'contain') {
+        final s = math.min(size.width / w, size.height / h);
+        size = Size(math.max(1, (w * s).round()).toDouble(), math.max(1, (h * s).round()).toDouble());
+      }
       final scale = math.max(size.width / w, size.height / h);
-      final tw = math.max(1, (w * scale).ceil()), th = math.max(1, (h * scale).ceil());
+      final tw = fit == 'fill' ? size.width.round() : math.max(1, (w * scale).ceil());
+      final th = fit == 'fill' ? size.height.round() : math.max(1, (h * scale).ceil());
       codec = await descriptor.instantiateCodec(targetWidth: tw, targetHeight: th);
       source = (await codec.getNextFrame()).image;
-      final from = Rect.fromCenter(
-          center: Offset(source.width / 2, source.height / 2), width: size.width, height: size.height);
+      final from = fit == 'fill'
+          ? Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble())
+          : Rect.fromCenter(center: Offset(source.width / 2, source.height / 2), width: size.width, height: size.height);
       final rec = ui.PictureRecorder();
       Canvas(rec).drawImageRect(source, from, Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
       out = await rec.endRecording().toImage(size.width.round(), size.height.round());
