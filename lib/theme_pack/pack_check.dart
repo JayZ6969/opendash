@@ -1,9 +1,11 @@
 import 'package:flutter/painting.dart';
 
+import 'color_maths.dart';
 import 'core_data.dart';
 import 'pack_bindings.dart';
 import 'pack_format.dart';
 import 'pack_scenes.dart';
+import 'palette_check.dart';
 
 typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular});
 
@@ -58,8 +60,10 @@ class _Check {
   final Pack pack;
   final MeasureText measure;
   final out = <PackRefusal>[];
+  final placedByFace = <PackFace, List<_Placed>>{};
 
-  void refuse(PackRule rule, String where, String message, {PackScene? scene}) => out.add(PackRefusal(rule, where, message, scene: scene));
+  void refuse(PackRule rule, String where, String message, {PackScene? scene, String? palette}) =>
+      out.add(PackRefusal(rule, where, message, scene: scene, palette: palette));
 
   /// One refusal per mistake, in the first scene it shows.
   List<PackRefusal> result() {
@@ -82,6 +86,12 @@ class _Check {
     }
     if (pack.lock case final lock?) {
       _face(lock.elements, PackFace.lock, PackCore.lockFace.size, 'lock');
+    }
+    for (final palette in pack.palettes) {
+      _palette(palette);
+      for (final MapEntry(key: face, value: placed) in placedByFace.entries) {
+        _colours(face, placed, palette);
+      }
     }
   }
 
@@ -113,6 +123,7 @@ class _Check {
 
   void _face(List<PackElement> elements, PackFace face, Size room, String name) {
     final placed = _place(elements, Offset.zero, const [], '', Offset.zero & room, inPages: false);
+    placedByFace[face] = placed;
     final arts = [for (final (i, e) in elements.indexed) if (e is PackArt) (i, e)];
     for (final (_, extra) in arts.skip(1)) {
       refuse(PackRule.cap, extra.path, 'At most one art on a face.');
@@ -292,6 +303,130 @@ class _Check {
     ];
     if (missing.isNotEmpty) {
       refuse(PackRule.mustHave, face, 'Not shown here, outside pages: ${missing.join(', ')}.', scene: scene);
+    }
+  }
+
+  void _palette(PackPalette p) {
+    final at = 'palettes[${p.id}]';
+    for (final g in modeGaps(p.colors)) {
+      refuse(PackRule.palette, at, 'Two colours a rider could take for each other (${g.replaceAll('~', ' and ')}): $g.', palette: p.id);
+    }
+    for (final g in [...readabilityGaps(p.colors), ...hueGaps(p.colors), ...extrasGaps(p.colors)]) {
+      refuse(PackRule.palette, at, g, palette: p.id);
+    }
+  }
+
+  Color _role(PackPalette p, String name) => p.colors.role(name) ?? p.colors.bone;
+
+  static const _accentRoles = {'eco', 'normal', 'sport', 'hyper', 'diy', 'charging', 'parked'};
+
+  /// Every colour [e] can be drawn in, and the contrast each needs.
+  List<(String, Color, double)> _inks(PackElement e, PackPalette p) {
+    List<(String, Color)> named(String c) =>
+        c == 'accent' || c == 'mode' ? [for (final a in p.colors.accents.entries) (a.key, a.value)] : [(c, _role(p, c))];
+    double floor(String c, double size) => (c == 'accent' || c == 'mode' || _accentRoles.contains(c)) && size >= 24 ? PackCore.gaugeContrast : PackCore.textContrast;
+    const states = ['ash', 'warning', 'critical'];
+    return switch (e) {
+      PackReadout(:final color, :final size, :final bind) => [
+          for (final (n, c) in named(color)) (n, c, floor(color, size)),
+          if (packBindings[bind]!.stateColoured)
+            for (final s in states) (s, _role(p, s), PackCore.textContrast),
+        ],
+      PackLabel(:final color, :final size) => [for (final (n, c) in named(color)) (n, c, floor(color, size))],
+      PackGauge(:final fill, :final fillByLevel) => [
+          for (final (n, c) in named(fill)) (n, c, PackCore.gaugeContrast),
+          if (fillByLevel)
+            for (final s in const ['warning', 'critical']) (s, _role(p, s), PackCore.gaugeContrast),
+        ],
+      PackControl(:final style) when style['foreground'] is String => [
+          for (final (n, c) in named(style['foreground']! as String)) (n, c, PackCore.textContrast),
+        ],
+      _ => const [],
+    };
+  }
+
+  /// The colours of the face's ground under [r], by what laid them.
+  List<(String, Color)> _groundUnder(PackFace face, Rect r, PackPalette p) {
+    final room = face == PackFace.lock ? Offset.zero & PackCore.lockFace.size : Offset.zero & PackCore.canvas;
+    final grounds = face == PackFace.lock
+        ? [?pack.lock?.background]
+        : pack.backgrounds;
+    if (grounds.isEmpty) return [('the ground (ink)', p.colors.ink)];
+    return [
+      for (final bg in grounds)
+        ...switch (p.light ? bg.light : bg.dark) {
+          PackSolid(:final color) => [('the ground ($color)', _role(p, color))],
+          PackGradient g => [for (final c in _gradientUnder(g, r, room, p)) ('the gradient', c)],
+          // Pictures are measured by the picture check.
+          PackImage() => const <(String, Color)>[],
+        },
+    ];
+  }
+
+  List<Color> _gradientUnder(PackGradient g, Rect r, Rect room, PackPalette p) {
+    Offset at(String name) {
+      final (x, y) = switch (name) {
+        'topLeft' => (-1.0, -1.0),
+        'topCenter' => (0.0, -1.0),
+        'topRight' => (1.0, -1.0),
+        'centerLeft' => (-1.0, 0.0),
+        'center' => (0.0, 0.0),
+        'centerRight' => (1.0, 0.0),
+        'bottomLeft' => (-1.0, 1.0),
+        'bottomCenter' => (0.0, 1.0),
+        _ => (1.0, 1.0),
+      };
+      return room.center + Offset(x * room.width / 2, y * room.height / 2);
+    }
+
+    final b = at(g.begin), e = at(g.end);
+    final axis = e - b;
+    final len2 = axis.dx * axis.dx + axis.dy * axis.dy;
+    double t(Offset o) => len2 == 0 ? 0 : (((o - b).dx * axis.dx + (o - b).dy * axis.dy) / len2).clamp(0.0, 1.0);
+    final ts = [t(r.topLeft), t(r.topRight), t(r.bottomLeft), t(r.bottomRight)];
+    final lo = ts.reduce((a, b) => a < b ? a : b), hi = ts.reduce((a, b) => a > b ? a : b);
+    final colors = [for (final c in g.colors) _role(p, c)];
+    final stops = g.stops ?? [for (var i = 0; i < colors.length; i++) i / (colors.length - 1)];
+    Color colourAt(double x) {
+      if (x <= stops.first) return colors.first;
+      for (var i = 1; i < stops.length; i++) {
+        if (x <= stops[i]) {
+          final span = stops[i] - stops[i - 1];
+          return Color.lerp(colors[i - 1], colors[i], span == 0 ? 1 : (x - stops[i - 1]) / span)!;
+        }
+      }
+      return colors.last;
+    }
+
+    return [colourAt(lo), colourAt(hi), for (var i = 0; i < stops.length; i++) if (stops[i] > lo && stops[i] < hi) colors[i]];
+  }
+
+  void _colours(PackFace face, List<_Placed> placed, PackPalette p) {
+    for (final (i, el) in placed.indexed) {
+      final inks = _inks(el.e, p);
+      if (inks.isEmpty) continue;
+      var grounds = _groundUnder(face, el.rect, p);
+      for (final below in placed.take(i)) {
+        final fill = switch (below.e) {
+          PackShape(:final fill?) => fill,
+          PackControl(:final style) when style['fill'] is String => style['fill']! as String,
+          _ => null,
+        };
+        if (fill == null || !below.rect.overlaps(el.rect)) continue;
+        if (!below.whens.every((w) => el.whens.any((x) => x.toString() == w.toString())) && below.whens.isNotEmpty) continue;
+        final g = (below.e.path, _role(p, fill));
+        final overlap = below.rect.intersect(el.rect);
+        final covers = overlap.width * overlap.height >= 0.95 * el.rect.width * el.rect.height && below.rect.contains(el.rect.center);
+        grounds = covers ? [g] : [...grounds, g];
+      }
+      for (final (name, ink, need) in inks) {
+        for (final (what, ground) in grounds) {
+          final got = contrast(ink, ground);
+          if (got + 1e-9 < need) {
+            refuse(PackRule.contrast, el.e.path, '$name on $what: ${got.toStringAsFixed(2)}:1, needs ${need.toStringAsFixed(1)}:1.', palette: p.id);
+          }
+        }
+      }
     }
   }
 }
