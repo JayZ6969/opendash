@@ -317,7 +317,7 @@ List<List<QuickKey>> quickKeys(WidgetRef ref, {required bool charging, required 
     scooterCapabilitiesProvider.select((c) => c.hazard),
   );
   // Only for a broken handlebar switch, once the rider turns it on
-  // (Settings → Lights → Backup controls): it fights a working one.
+  // (Settings → My scooter → Backup controls): it fights a working one.
   final beamKey = ref.watch(backupControlsProvider.select((b) => b.contains(BackupControl.highBeam)));
   final n = ref.read(vehicleProvider.notifier);
   return [

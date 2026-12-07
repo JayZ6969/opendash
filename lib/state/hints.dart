@@ -282,7 +282,7 @@ void hintUsed(WidgetRef ref, Hint h) => ref.read(hintsProvider.notifier).used(h)
 
 /// Help → Gestures & shortcuts: where things are on [skin] ([tourFor]),
 /// then every swipe, tap and hold core gives it (UX audit 2026-12-06, §2.2).
-/// [beamKey]: the beam key is on in Settings → Lights → Backup controls.
+/// [beamKey]: the beam key is on in Settings → My scooter → Backup controls.
 List<String> gesturesFor(DashSkin skin, {bool beamKey = false}) {
   final h = skin.host;
   final shadeSlider = h.shade != null && h.quickControls == QuickControlsPull.topPull;

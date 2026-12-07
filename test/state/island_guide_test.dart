@@ -43,8 +43,8 @@ void main() {
   });
 
   test('the last step points a broken handlebar switch to the backup controls', () {
-    expect(GuideStep.values.last.text, contains('Backup controls'));
-    expect(GuideStep.values.last.text, contains('Lights'), reason: 'where Backup controls is since the Settings regroup');
+    expect(GuideStep.values.last.text, contains('Broken switch'));
+    expect(GuideStep.values.last.text, contains('My scooter'), reason: 'where Backup controls is: the page, as the full path does not fit the card');
   });
 
   test('five steps, in order', () => expect(GuideStep.values.map((s) => s.name), ['tap', 'pullDown', 'pullUp', 'hold', 'nav']));

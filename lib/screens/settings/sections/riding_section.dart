@@ -158,7 +158,6 @@ class LightsSection extends StatelessWidget {
           const FeatureRows([RidingFeature.smartHeadlight, RidingFeature.autoHeadlight, RidingFeature.smartDrl, RidingFeature.takeMeHome]),
           SectionHeader('Indicators', key: ValueKey('riding-group-${RidingFeature.autoTurnOff.name}')),
           const FeatureRows([RidingFeature.autoTurnOff]),
-          const BackupControlsGroup(),
         ],
       );
 }
@@ -248,13 +247,12 @@ class BackupControlsGroup extends ConsumerWidget {
       key: const ValueKey('riding-backup'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SettingsDivider(),
         const SectionHeader('Backup controls'),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            "For a part of the scooter that has stopped working, until it is repaired. "
-            "The keys use the scooter's light commands, which the handlebar switch "
-            "knows nothing about, so the two can disagree.",
+            'For a part of your scooter that has stopped working, until it is repaired.',
             style: DashText.caption(20),
           ),
         ),

@@ -95,10 +95,10 @@ void main() {
     expect(find.text('I understand'), findsNothing);
   });
 
-  testWidgets('riding section: Backup controls, explained, the high beam off until switched on', (tester) async {
+  testWidgets('My scooter: Backup controls, explained, the high beam key off until switched on', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await tester.tap(k('section-lights'));
+    await tester.tap(k('section-myScooter'));
     await settle(tester);
     await tester.scrollUntilVisible(k('riding-backup-highBeam'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
     await settle(tester);
@@ -113,7 +113,7 @@ void main() {
   testWidgets('Backup controls: the handlebar lock check, on until turned off for a broken lock', (tester) async {
     await pumpApp(tester);
     await openSettings(tester);
-    await tester.tap(k('section-lights'));
+    await tester.tap(k('section-myScooter'));
     await settle(tester);
     await tester.scrollUntilVisible(k('riding-backup-handlebarCheck'), 200, scrollable: find.descendant(of: k('settings-body'), matching: find.byType(Scrollable)).first);
     await settle(tester);

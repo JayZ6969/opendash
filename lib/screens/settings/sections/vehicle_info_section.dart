@@ -19,17 +19,18 @@ import '../../../widgets/overlays/soh_dialog.dart';
 import '../widgets.dart';
 import 'help_section.dart';
 import 'profile_section.dart';
+import 'riding_section.dart' show BackupControlsGroup;
 
 /// The scooter's name and model (once Profile), its battery and service,
-/// its numbers, the software versions folded away, the restart, and the
-/// rider's own way back to the defaults.
+/// its numbers, the software versions folded away, the restart, what to
+/// set around a broken part, and the rider's own way back to the defaults.
 class MyScooterSection extends StatelessWidget {
   const MyScooterSection({super.key});
 
   @override
   Widget build(BuildContext context) => const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [ProfileSection(), VehicleInfoSection(), _Restart(), _StartOver()],
+        children: [ProfileSection(), VehicleInfoSection(), _Restart(), BackupControlsGroup(), _StartOver()],
       );
 }
 
