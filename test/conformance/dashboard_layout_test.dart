@@ -30,6 +30,7 @@ import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
+import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/gauges/battery_ring.dart';
 import 'package:opendash/widgets/gauges/speed_dial.dart';
@@ -37,6 +38,7 @@ import 'package:opendash/widgets/panel/widget_panel.dart' show PageDots;
 import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme_pack/fixture_packs.dart';
 import '../themes/host_test_themes.dart';
 import 'support.dart';
 import 'package:opendash/state/backup_controls.dart';
@@ -614,6 +616,65 @@ final cockpitTaps = {
   ...hintTaps,
 };
 
+/// A layout pack: core's strip, banner and the parts its host choices bring,
+/// every element it places that a rider reads, and core's keys for each
+/// control it places. Nothing for its author to list.
+List<String> packRegions(PackTheme t) {
+  final p = t.layout!;
+  final faces = [(p.dash as PackElements).elements, ...?(p.charging == null ? null : [p.charging!])];
+  return [
+    'status-clock',
+    'apps-handle',
+    'pull-handle',
+    'status-apps',
+    'status-settings',
+    'status-wifi',
+    'status-bt',
+    'status-bell',
+    'status-beam-auto',
+    'status-position-light',
+    'status-temp',
+    'status-service',
+    'status-cell-warning',
+    'telltale-strip-position',
+    'turn-left',
+    'turn-right',
+    'alert-banner',
+    for (final f in faces) ...packRegionKeys(f),
+    for (final f in faces)
+      for (final c in packControls(f)) ...?controlKeys[c.name],
+    ..._packDots(t).keys,
+    if (t.host.shade != null) ...shadeRegions,
+    if (p.charging == null) ...chargingRegions,
+    ...whatsNewRegions,
+    'whats-new-return',
+    ...hintRegions,
+  ];
+}
+
+Map<String, (double, double)> _packDots(PackTheme t) => {
+      for (final e in (t.layout!.dash as PackElements).elements)
+        if (e is PackPages)
+          for (var i = 0; i < e.pages.length; i++) 'pack-${e.id}-dot-$i': (DashTouch.min, DashTouch.min),
+    };
+
+Map<String, (double, double)> packTaps(PackTheme t) {
+  final p = t.layout!;
+  final controls = [...packControls((p.dash as PackElements).elements), ...packControls(p.charging ?? const [])];
+  final floor = {'trip-key': (DashTouch.min, DashTouch.control), 'trip-reset': (DashTouch.min, DashTouch.control)};
+  return {
+    'status-apps': (DashTouch.control, DashTouch.control),
+    'status-settings': (DashTouch.control, DashTouch.control),
+    for (final c in controls)
+      for (final k in controlKeys[c.name] ?? const <String>[]) k: floor[k] ?? (DashTouch.min, DashTouch.min),
+    ..._packDots(t),
+    if (t.host.shade != null) ...shadeTaps,
+    if (p.charging == null) ...chargingTaps,
+    ...whatsNewTaps,
+    ...hintTaps,
+  };
+}
+
 /// Every registered theme has its lists here, or this test fails.
 final regionsFor = {
   'classic': classicRegions,
@@ -623,6 +684,7 @@ final regionsFor = {
   'test-top-right-pull': topRightPullRegions,
   'test-right-edge': regions,
   for (final id in motionThemeIds) id: motionRegions,
+  for (final t in packFixtureThemes) t.id: packRegions(t),
 };
 final tapsFor = {
   'classic': classicTaps,
@@ -632,6 +694,7 @@ final tapsFor = {
   'test-top-right-pull': taps,
   'test-right-edge': taps,
   for (final id in motionThemeIds) id: motionTaps,
+  for (final t in packFixtureThemes) t.id: packTaps(t),
 };
 
 typedef Scene = Future<void> Function(Dash d);
@@ -1011,7 +1074,7 @@ final choiceOnly = <String, bool Function(DashSkin)>{
 
 /// The themes conformance runs: every registered one, and a test theme for
 /// each host choice none of them uses yet.
-final conformanceThemes = [...themeRegistry, ...hostTestThemes];
+final conformanceThemes = [...themeRegistry, ...hostTestThemes, ...packFixtureThemes];
 
 void main() {
   // These tests are about the beam key, a backup control that is off by default.
@@ -1459,8 +1522,9 @@ void main() {
       for (final MapEntry(key: name, value: scene) in scenes.entries) {
         if (themeOnly[name] case final only? when only != theme.id) continue;
         if (choiceOnly[name] case final only? when !only(theme)) continue;
-        // Core's charging screen is Classic's: run on the registered themes.
-        if (chargingScenes.contains(name) && !themeRegistry.contains(theme)) continue;
+        // Core's charging screen is Classic's: run on the registered themes
+        // and the packs, which may draw their own.
+        if (chargingScenes.contains(name) && hostTestThemes.contains(theme)) continue;
         testWidgets('${theme.id}: $name at ${profile.name}${palette == null ? '' : ' on ${palette.id}'}', (tester) async {
           final d = await Dash.boot(tester, profile, theme: theme);
           if (palette != null) {

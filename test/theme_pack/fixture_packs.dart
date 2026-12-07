@@ -7,6 +7,13 @@ import 'package:opendash/themes/pack/pack_theme.dart';
 /// The layout packs among the fixtures, drawn as an installed pack is.
 const layoutFixtures = ['full.odtheme', 'cases.odtheme'];
 
+/// The layout fixtures as installed themes, for conformance.
+final packFixtureThemes = [for (final f in layoutFixtures) fixtureTheme(f)];
+
+/// The key of the speed a pack draws.
+String packSpeedKey(PackTheme t) => packElementKey(
+    (t.layout!.dash as PackElements).elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'hero.text'));
+
 Pack fixturePack(String file) => parsePack(File('test/theme_pack/fixtures/$file').readAsBytesSync()).pack!;
 
 /// [file] as the registry builds it once installed. Its pictures point at
