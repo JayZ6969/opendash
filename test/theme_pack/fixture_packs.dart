@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
-import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
 
 /// The layout packs among the fixtures, drawn as an installed pack is.

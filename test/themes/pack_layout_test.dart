@@ -123,7 +123,7 @@ void main() {
     testWidgets('the scrim the check found is drawn under its element ${picture ? 'over a picture' : 'and not over a gradient'}', (tester) async {
       final hero = (pack.dash as PackElements).elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'hero.text');
       final scrimmed = fixtureTheme('full.odtheme', scrims: {hero.path: 0.3});
-      final d = await Dash.boot(tester, profiles.first, theme: scrimmed, overrides: [
+      await Dash.boot(tester, profiles.first, theme: scrimmed, overrides: [
         if (picture) groundProvider.overrideWith((ref) => const ImageBackground('/no-such-file/sky.png')),
       ]);
       final scrim = find.byKey(ValueKey('scrim-${packElementKey(hero)}'));
