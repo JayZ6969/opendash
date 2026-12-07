@@ -117,4 +117,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     // The update-callback layouts are checked on the JVM (OtaDecoderTest).
     testImplementation("junit:junit:4.13.2")
+    // DirectTls is checked against a local TLS server with a test certificate.
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
 }
