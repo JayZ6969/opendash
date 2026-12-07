@@ -121,7 +121,7 @@ class ProtectedRegion {
 }
 
 enum RegionKind {
-  /// Read as words or digits: 7:1 against the ground.
+  /// Read as words or digits: 4.5:1 against the ground.
   text,
 
   /// Arcs, segments, icons: 3:1.
