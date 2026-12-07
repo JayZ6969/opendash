@@ -780,7 +780,7 @@ class OtaNotifier extends Notifier<OtaData> {
       final skippedOnly = state.status == OtaStatus.available && !state.offered;
       _toast(
         !answered
-            ? 'Could not reach GitHub'
+            ? 'Could not check for updates'
             : unread != null
             ? "Couldn't read OpenDash $unread. Try again soon"
             : state.offered

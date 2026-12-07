@@ -240,7 +240,7 @@ class _UpToDate extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ota.unreachable)
-          Text("Couldn't reach GitHub", key: const ValueKey('ota-unreachable'), style: DashText.title(20))
+          Text("Couldn't check for updates", key: const ValueKey('ota-unreachable'), style: DashText.title(20))
         else
           Text('OpenDash is up to date', key: const ValueKey('ota-up-to-date'), style: DashText.title(20)),
         const SizedBox(height: 4),
