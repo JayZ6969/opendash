@@ -20,6 +20,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,6 +37,8 @@ class PlatformPlugin private constructor(
     companion object {
         /// The host the connection check asks at its address (`reachByAddress`).
         private const val DIRECT_HOST = "api.github.com"
+        private const val MIRROR_HOST = "opendash-releases.abhijithvijayan.workers.dev"
+        private const val LARGE_PATH = "/repos/abhijithvijayan/opendash/releases?per_page=30"
         private val STOCK_PREFIXES = listOf("com.olaelectric", "com.ola.", "com.android.hmiserverapp")
 
         /// Read for the scooter survey, and nothing else is: what the head
@@ -1154,7 +1157,14 @@ class PlatformPlugin private constructor(
                     }.also { it.isDaemon = true; it.start() }
                     row
                 }
-                rows += (facts + ("cloudflare" to fallback) + ("direct" to direct) + ("resolvers" to resolvers)) to checks
+                // The release list asked whole, each way OpenDash asks for
+                // it: how much of a large answer this network lets through.
+                val volume = listOf("github_by_address", "mirror").map { what ->
+                    val row = java.util.concurrent.ConcurrentHashMap<String, Any>(mapOf("what" to what))
+                    threads += Thread { largeAnswer(network, what == "github_by_address", row) }.also { it.isDaemon = true; it.start() }
+                    row
+                }
+                rows += (facts + ("cloudflare" to fallback) + ("direct" to direct) + ("resolvers" to resolvers) + ("volume" to volume)) to checks
             }
             // A name lookup has no timeout of its own: what has not answered
             // by now is reported as stuck at the stage it reached.
@@ -1164,6 +1174,7 @@ class PlatformPlugin private constructor(
                 facts + ("cloudflare" to HashMap(facts["cloudflare"] as Map<*, *>)) +
                     ("direct" to HashMap(facts["direct"] as Map<*, *>)) +
                     ("resolvers" to (facts["resolvers"] as List<*>).map { HashMap(it as Map<*, *>) }) +
+                    ("volume" to (facts["volume"] as List<*>).map { HashMap(it as Map<*, *>) }) +
                     ("hosts" to checks.map { HashMap(it) })
             }
             return found
@@ -1196,6 +1207,59 @@ class PlatformPlugin private constructor(
             row["error"] = LogText.error(e, 80)
             row["failed_ms"] = now() - t
         }
+    }
+
+    /// OpenDash's release list read to its end over one network, from GitHub
+    /// at its address ([byAddress], as `DirectTls`) or from the update mirror
+    /// by name, uncompressed so the count is the size: `bytes` is how much
+    /// had arrived when it ended or stopped. On the scooter's mobile data
+    /// (2026-12-07) the small requests of this check all answered while the
+    /// same list, asked for an update, never arrived whole.
+    private fun largeAnswer(network: android.net.Network, byAddress: Boolean, row: MutableMap<String, Any>) {
+        fun now() = android.os.SystemClock.elapsedRealtime()
+        val t = now()
+        row["bytes"] = 0
+        row["done"] = false
+        try {
+            val body: java.io.InputStream
+            val closing: java.io.Closeable
+            if (byAddress) {
+                val addresses = network.getAllByName(DIRECT_HOST)
+                val address = addresses.firstOrNull { it is java.net.Inet4Address } ?: addresses.first()
+                val url = "https://$DIRECT_HOST$LARGE_PATH".toHttpUrl().newBuilder().host(address.hostAddress!!).build()
+                val response = Net.byAddressClient(DIRECT_HOST, network.socketFactory).newCall(
+                    okhttp3.Request.Builder().url(url).header("Host", DIRECT_HOST).header("User-Agent", "OpenDash")
+                        .header("Accept", "application/vnd.github+json").header("Accept-Encoding", "identity").build(),
+                ).execute()
+                row["status"] = response.code
+                body = response.body!!.byteStream()
+                closing = response
+            } else {
+                val conn = network.openConnection(URL("https://$MIRROR_HOST/gh$LARGE_PATH")) as HttpURLConnection
+                conn.connectTimeout = 8_000
+                conn.readTimeout = 8_000
+                conn.setRequestProperty("User-Agent", "OpenDash")
+                conn.setRequestProperty("Accept-Encoding", "identity")
+                row["status"] = conn.responseCode
+                body = if (conn.responseCode < 400) conn.inputStream else (conn.errorStream ?: java.io.ByteArrayInputStream(ByteArray(0)))
+                closing = java.io.Closeable { conn.disconnect() }
+            }
+            row["headers_ms"] = now() - t
+            closing.use {
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val n = body.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    row["bytes"] = total
+                }
+            }
+            row["done"] = true
+        } catch (e: Exception) {
+            row["error"] = LogText.error(e, 80)
+        }
+        row["ms"] = now() - t
     }
 
     /// One host over one network. `stage` is where it is, or where it
