@@ -97,7 +97,10 @@ void main() {
     await settle(tester);
     expect(key('apex-charging'), findsOneWidget);
     expect(key('charge-label'), findsNothing);
-    expect(text('apex-hero'), '${c.read(vehicleProvider).batterySoc}');
+    // The scooter's precise level, cut to a tenth: big number and ".3%".
+    final raw = c.read(vehicleProvider).rawBatterySoc;
+    expect(text('apex-hero'), '${raw.floor()}');
+    expect(text('apex-charge-unit'), '.${(raw * 10).floor() % 10}%');
     expect(find.descendant(of: key('apex-charging'), matching: find.text('CHARGING')), findsOneWidget,
         reason: 'the badge says it; the status line under the band does not repeat it');
     expect(text('apex-charge-status'), isNot(contains('CHARGING')));

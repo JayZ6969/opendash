@@ -181,7 +181,8 @@ class _CockpitChargingFaceState extends State<CockpitChargingFace> with SingleTi
               children: [
                 CockpitSegmentedBar(soc: b.soc, color: color, p: p),
                 const SizedBox(width: 16),
-                Text(b.soc == null ? '—%' : '${b.soc}%', key: const ValueKey('cockpit-charge-soc'), style: CockpitType.style(36, color)),
+                kit.charging((context, c) => Text(c.shownSoc == null ? '—%' : '${c.shownSoc}${c.tenth ?? ''}%',
+                    key: const ValueKey('cockpit-charge-soc'), style: CockpitType.style(36, color))),
               ],
             );
           }),

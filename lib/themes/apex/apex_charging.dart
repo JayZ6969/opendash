@@ -41,7 +41,7 @@ class ApexChargingFace extends StatelessWidget {
             child: kit.charging((context, c) => FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
-                  child: Text(c.soc == null ? '—' : '${c.soc}',
+                  child: Text(c.shownSoc == null ? '—' : '${c.shownSoc}',
                       key: const ValueKey('apex-hero'), style: ApexType.style(300, c.complete ? p.eco : p.charging, spacing: -4)),
                 )),
           ),
@@ -55,7 +55,7 @@ class ApexChargingFace extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('%', style: ApexType.style(36, p.ash, spacing: 3)),
+                  Text('${c.tenth ?? ''}%', key: const ValueKey('apex-charge-unit'), style: ApexType.style(36, p.ash, spacing: 3)),
                   const SizedBox(height: 8),
                   if (c.complete) Text('FULL', style: ApexType.style(28, p.eco, spacing: 3)),
                 ],

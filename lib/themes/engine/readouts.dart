@@ -516,6 +516,8 @@ const chargingModeLabel = 'CHARGING';
 class ChargingView {
   const ChargingView({
     required this.soc,
+    this.whole,
+    this.tenth,
     required this.status,
     required this.charging,
     required this.complete,
@@ -535,6 +537,18 @@ class ChargingView {
   });
 
   final int? soc;
+
+  /// The scooter's precise level as the charging screen shows it, 82.4 %
+  /// as [whole] 82 and [tenth] ".4" (drawn smaller); both null at 100 %,
+  /// or while the precise level is not known: then [soc] is shown.
+  /// The scooter's whole number (on the dashboards) can be one higher: it
+  /// rounds the same level its own way (2026-12-07 log: never a full
+  /// percent apart in 20 312 heartbeats).
+  final int? whole;
+  final String? tenth;
+
+  /// The big number a charging face draws.
+  int? get shownSoc => whole ?? soc;
 
   /// Core's status line, as on the lock screen ("Hypercharging",
   /// "Charging slowly", "Charged. Safe to unplug").
