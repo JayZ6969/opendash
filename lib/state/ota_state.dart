@@ -946,8 +946,12 @@ class OtaNotifier extends Notifier<OtaData> {
       );
       if (beta == null) return log(false, 'unreadable');
       if (_riderChoseChannel) return log(false, 'rider_chose');
+      final was = state.beta;
       setBeta(beta, from: 'companion');
       log(true, 'kept');
+      // Said on the dashboard: anything with adb can leave this file, and
+      // beta builds are the ones a rider would want to know they are on.
+      if (beta && !was) _toast('Your phone put OpenDash on beta updates. Change it under Updates in Settings.');
     } catch (_) {
       // Left for the next look.
     }

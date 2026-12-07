@@ -1407,6 +1407,17 @@ void main() {
           expect(p.channelPendingCleared, 1);
           expect(channelLog().single, {'beta': true, 'from': 'companion'});
           expect(handoffLog().single, {'beta': true, 'applied': true, 'reason': 'kept'});
+          expect(toast(c), 'Your phone put OpenDash on beta updates. Change it under Updates in Settings.');
+        });
+      });
+
+      test('back to stable from the phone says nothing', () {
+        run(before: (p) {
+          PrefsService.setBool(PrefsKeys.updateBeta, true);
+          p.channelPending = pending(false);
+        }, (async, c, p, o, v) {
+          expect(s(c).beta, isFalse);
+          expect(toast(c), isNull);
         });
       });
 
