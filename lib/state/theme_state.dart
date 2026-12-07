@@ -1,4 +1,3 @@
-import 'screen_state.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -133,13 +132,12 @@ final keyboardThemeProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
-/// The charging screen uses the night palette even during the day.
-final shownThemeProvider = Provider<DashTheme>((ref) {
-  final chosen = ref.watch(activePaletteProvider);
-  if (!chosen.isLight) return chosen;
-  final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
-  return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
-});
+/// The palette on screen: the rider's, on the charging screen too. It was
+/// once always dark while charging ("a plugged-in scooter sits for hours,
+/// often at night"); Auto already turns dark at sunset, and stock's
+/// charging screen follows the rider's mood, so Light now means light
+/// (2026-12-07).
+final shownThemeProvider = Provider<DashTheme>((ref) => ref.watch(activePaletteProvider));
 
 final uiThemeProvider = NotifierProvider<UiThemeNotifier, DashTheme>(UiThemeNotifier.new);
 

@@ -1064,6 +1064,7 @@ class VehicleNotifier extends Notifier<VehicleData> {
     takeMeHomeLightsRemaining: on ? 45 : 0,
   );
   void setPositionLight(bool on) => state = state.copyWith(positionLight: on);
+  void setVehicleType(int? type) => state = state.copyWith(vehicleType: type);
   void setAutoTurnOff(bool on) => state = state.copyWith(autoTurnOff: on);
 
   void setSideStand(bool down) => state = state.copyWith(sideStand: down);

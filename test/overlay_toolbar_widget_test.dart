@@ -396,8 +396,8 @@ void main() {
       await tester.tap(k('ctl-handle'));
       await settle(tester);
       expect(tester.widget<ControlButton>(k('ctl-beam')).enabled, isFalse, reason: 'the DRL switch never moved the lamp');
-      // Lit whenever the scooter is on: its glyph told nothing (2026-12-06).
-      expect(k('status-position-light'), findsNothing);
+      // The scooter's own lamp status, drawn in the strip as stock does.
+      expect(k('status-position-light'), findsOneWidget);
       expect(k('tt-positionLight'), findsNothing);
       v().setLowBeam(true);
       await settle(tester);
@@ -427,13 +427,13 @@ void main() {
       expect(find.descendant(of: k('ctl-beam'), matching: find.text('LOW')), findsOneWidget);
     });
 
-    testWidgets('no DRL or low-beam glyph, lit or not: only the high beam while lit', (tester) async {
+    testWidgets('no low-beam glyph, lit or not: the position lamp and only the high beam while lit', (tester) async {
       await pumpApp(tester);
       v().setVehicleState(VehicleState.ready);
       v().setPositionLight(true);
       v().setLowBeam(true);
       await settle(tester);
-      expect(k('status-position-light'), findsNothing);
+      expect(k('status-position-light'), findsOneWidget);
       expect(find.descendant(of: find.byType(StatusBar), matching: find.byType(BeamIcon)), findsNothing);
       v().setHighBeam(true);
       await settle(tester);

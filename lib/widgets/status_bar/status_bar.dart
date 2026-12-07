@@ -16,10 +16,12 @@ import '../../state/ota_state.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/apps_state.dart';
 import '../../state/hotspot_state.dart';
+import '../../state/screen_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
 import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, TelltaleAnchor;
+import '../indicators/telltale_icons.dart';
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
 import '../../state/toast_state.dart';
@@ -63,11 +65,19 @@ class StatusBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final anchor = ref.watch(activeSkinProvider.select((t) => t.host.telltales));
-    final appsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
-    final settingsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.settingsKey));
+    // The strip leaves Apps and Settings to a theme's own keys, but only
+    // where they are on screen: while charging, the face up (the theme's
+    // own, or Classic's) may have neither.
+    final charging = ref.watch(screenStateProvider) == ScreenState.charging;
+    final faceKeys = charging ? ref.watch(chargingFaceKeysProvider) : null;
+    final hostApps = ref.watch(activeSkinProvider.select<bool>((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
+    final hostSettings = ref.watch(activeSkinProvider.select<bool>((t) => t.host.settingsKey));
+    final appsOnDash = faceKeys == null ? hostApps : faceKeys.contains(ChargingFaceKeys.apps);
+    final settingsOnDash = faceKeys == null ? hostSettings : faceKeys.contains(ChargingFaceKeys.settings);
     final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
+    final positionLight = ref.watch(vehicleProvider.select((v) => v.positionLightShown));
     final beamAuto = ref.watch(
       vehicleProvider.select((v) => v.smartHeadlight == SmartHeadlight.auto && (v.highBeam || v.lowBeam)),
     );
@@ -135,10 +145,12 @@ class StatusBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Only what tells something (2026-12-06): the low beam and
-                // the DRL are lit whenever the scooter is on, so their
-                // glyphs said nothing; the high beam shows while lit, and
-                // smart headlights show AUTO beside the beam that is on.
+                // Only what tells something (2026-12-06): the low beam is
+                // lit whenever the scooter rides, so its glyph said nothing;
+                // the high beam shows while lit, and smart headlights show
+                // AUTO beside the beam that is on. The position lamp (the
+                // ring light) is the scooter's own status and does go off:
+                // stock draws it on every generation (2026-12-07).
                 if (highBeam || beamAuto) BeamIcon(high: highBeam, on: true),
                 if (beamAuto) ...[
                   const SizedBox(width: 8),
@@ -149,10 +161,20 @@ class StatusBar extends ConsumerWidget {
                         .copyWith(letterSpacing: 0.8),
                   ),
                 ],
+                if (positionLight) ...[
+                  if (highBeam || beamAuto) const SizedBox(width: 18),
+                  TelltaleIcon(
+                    key: const ValueKey('status-position-light'),
+                    glyph: TelltaleGlyph.positionLight,
+                    color: SignalColors.lowBeam,
+                    background: theme.ink,
+                    size: TelltaleStrip.iconSize,
+                  ),
+                ],
                 // The size of the tell-tales: at 16 they were the smallest
                 // things on the strip.
                 if (packHeat != null) ...[
-                  if (highBeam || beamAuto) const SizedBox(width: 18),
+                  if (highBeam || beamAuto || positionLight) const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-temp'),
                     width: TelltaleStrip.iconSize,
@@ -559,4 +581,22 @@ class _Cell extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(width: width, height: StatusBar.height, child: Center(child: child)),
       );
+}
+
+/// The Apps and Settings keys the charging face up has placed, as the
+/// charging screen learns them from its kit after a frame. Assumed placed
+/// until then, so a face with its own never shows the strip's as well.
+final chargingFaceKeysProvider = NotifierProvider<ChargingFaceKeys, Set<String>>(ChargingFaceKeys.new);
+
+class ChargingFaceKeys extends Notifier<Set<String>> {
+  static const apps = 'appsKey';
+  static const settings = 'settingsKey';
+
+  @override
+  Set<String> build() => const {apps, settings};
+
+  void set(Set<String> placed) {
+    final keys = {for (final k in const [apps, settings]) if (placed.contains(k)) k};
+    if (keys.length != state.length || !keys.containsAll(state)) state = keys;
+  }
 }

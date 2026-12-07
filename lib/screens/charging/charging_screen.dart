@@ -53,10 +53,18 @@ class _ChargingFaceState extends ConsumerState<ChargingScreen> {
       if (skin.id == 'classic') rethrow;
       Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
     }
-    if (face == null) return const _ClassicCharging();
+    if (face == null) {
+      // Classic's screen has no Apps or Settings key of its own.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(chargingFaceKeysProvider.notifier).set(const {});
+      });
+      return const _ClassicCharging();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(chargingFaceKeysProvider.notifier).set(kit.placed);
       final placed = kit.placed.contains('trunk');
-      if (mounted && placed != _faceTrunk) setState(() => _faceTrunk = placed);
+      if (placed != _faceTrunk) setState(() => _faceTrunk = placed);
     });
     final ground = skin.background(palette);
     final limitOpen = ref.watch(vehicleProvider.select((v) => v.hyperCharging)) && ref.watch(chargeLimitPopupProvider);

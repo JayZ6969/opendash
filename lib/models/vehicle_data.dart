@@ -964,6 +964,16 @@ class VehicleData {
   final int takeMeHomeLightsRemaining;
   final bool autoTurnOff;
   final bool positionLight;
+
+  /// The vehicle types whose position lamp stock never draws as lit
+  /// (`VehicleInfoManager.onPositionLampChanged` drops "on" for 5 and 8 on
+  /// every recorded build, 4.6.14 to 7.1.30; its table names them S1 Air
+  /// and S1 Air Fleet). Stock's rule by the number, not a model we know.
+  static const positionLampHiddenTypes = {5, 8};
+
+  /// The position lamp's tell-tale, as stock draws it: the scooter's own
+  /// status, except on [positionLampHiddenTypes].
+  bool get positionLightShown => positionLight && !positionLampHiddenTypes.contains(vehicleType);
   final bool accidentDetected;
   final bool thermalWarning;
   final bool thermalRunaway;

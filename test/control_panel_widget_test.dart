@@ -204,6 +204,33 @@ void main() {
     expect(container.read(vehicleProvider).locked, isFalse);
   });
 
+  group('the position lamp (ring light) in the status bar', () {
+    final icon = find.byKey(const ValueKey('status-position-light'));
+
+    testWidgets('follows the scooter\'s own status, as stock draws it', (tester) async {
+      await pumpApp(tester);
+      v().setPositionLight(true);
+      await settle(tester);
+      expect(icon, findsOneWidget);
+      v().setPositionLight(false);
+      await settle(tester);
+      expect(icon, findsNothing);
+    });
+
+    for (final type in VehicleData.positionLampHiddenTypes) {
+      testWidgets('never on vehicle type $type, where stock drops "on"', (tester) async {
+        await pumpApp(tester);
+        v().setVehicleType(type);
+        v().setPositionLight(true);
+        await settle(tester);
+        expect(icon, findsNothing);
+        v().setVehicleType(3);
+        await settle(tester);
+        expect(icon, findsOneWidget);
+      });
+    }
+  });
+
   group('smart headlight on the beam button and the status bar', () {
     final marker = find.byKey(const ValueKey('status-beam-auto'));
     Finder caption(String text) => find.descendant(of: btn('beam'), matching: find.text(text));
