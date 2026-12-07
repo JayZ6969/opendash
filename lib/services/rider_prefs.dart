@@ -46,6 +46,10 @@ abstract final class RiderPrefs {
     PrefsKeys.hintsParks,
     PrefsKeys.sound,
     PrefsKeys.riding,
+    // What True Range has learned of how this rider rides (owner, 2026-12-07:
+    // two riders got one blended estimate).
+    PrefsKeys.rideSegments,
+    PrefsKeys.rangeBasis,
   };
 
   /// How a rider seen for the first time gets each [perRider] key, and
@@ -81,6 +85,8 @@ abstract final class RiderPrefs {
     PrefsKeys.hintsDay: RiderSeed.fresh,
     PrefsKeys.hintsUnlocks: RiderSeed.fresh,
     PrefsKeys.hintsParks: RiderSeed.fresh,
+    PrefsKeys.rideSegments: RiderSeed.learned,
+    PrefsKeys.rangeBasis: RiderSeed.learned,
   };
 
   /// [seed] for the per-rider `riding_<name>` switches, by name.
@@ -141,8 +147,6 @@ abstract final class RiderPrefs {
     PrefsKeys.themeWithdrawnShown,
     PrefsKeys.themeWithdrawnPending,
     PrefsKeys.chargeHistory,
-    PrefsKeys.rideSegments,
-    PrefsKeys.rangeBasis,
     PrefsKeys.greetedAt,
     PrefsKeys.chargeLimit,
     PrefsKeys.hillHoldOnOnce,
@@ -277,4 +281,9 @@ enum RiderSeed {
   /// (`BOOL_*_PERSIST_TOGGLE_STAT`): never seeded or reset, nothing sent;
   /// the scooter's value fills it.
   scooter,
+
+  /// What OpenDash has learned from this rider's riding (True Range): a new
+  /// rider starts from the owner's, so the estimate is useful from the first
+  /// ride, and "Reset my dashboard settings" keeps it.
+  learned,
 }
