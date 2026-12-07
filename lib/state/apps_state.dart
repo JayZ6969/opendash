@@ -175,6 +175,23 @@ String downloadFailureText(String reason, {required bool mobileData}) => switch 
       _ => 'Download failed. Try again.',
     };
 
+/// How far each app's download has got, 0 to 1, while it runs and GitHub
+/// gave its size; absent otherwise (the card then says only Downloading).
+final appDownloadProgressProvider = NotifierProvider<AppDownloadProgress, Map<String, double>>(AppDownloadProgress.new);
+
+class AppDownloadProgress extends Notifier<Map<String, double>> {
+  @override
+  Map<String, double> build() => const {};
+
+  void set(String id, double fraction) {
+    if (state[id] != fraction) state = {...state, id: fraction};
+  }
+
+  void clear(String id) {
+    if (state.containsKey(id)) state = {...state}..remove(id);
+  }
+}
+
 /// The rider's text for each app whose last download failed this session
 /// (`downloadFailureText`). In memory only: a new attempt, a success or
 /// the next start clears it.
@@ -801,15 +818,20 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       }
       if (cancelled()) return null;
       try {
-        return await tracedPlatformCall(
-          'downloadFile',
-          () => platform.downloadFile(
-            app.releaseUrl,
-            '${app.id}-update.apk',
-            version: version,
-            asset: asset,
+        return await _counted(
+          app.id,
+          '${app.id}-update.apk',
+          seen?.version == version ? seen?.size : null,
+          () => tracedPlatformCall(
+            'downloadFile',
+            () => platform.downloadFile(
+              app.releaseUrl,
+              '${app.id}-update.apk',
+              version: version,
+              asset: asset,
+            ),
+            args: app.releaseUrl,
           ),
-          args: app.releaseUrl,
         );
       } on FetchFailure catch (e) {
         reason = e.reason;
@@ -1003,6 +1025,30 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     return before.then((_) => job()).whenComplete(done.complete);
   }
 
+  static const progressEvery = Duration(milliseconds: 500);
+
+  /// [run], a download of [file], with its bytes read every
+  /// [progressEvery] into [appDownloadProgressProvider] when [size] is
+  /// known. Never 100 % before the file is checked.
+  Future<String?> _counted(String id, String file, int? size, Future<String?> Function() run) async {
+    final progress = ref.read(appDownloadProgressProvider.notifier);
+    Timer? timer;
+    if (size != null && size > 0) {
+      progress.set(id, 0);
+      timer = Timer.periodic(progressEvery, (_) {
+        if (!ref.mounted) return;
+        final bytes = ref.read(platformServiceProvider).downloadProgress(file);
+        progress.set(id, (bytes / size).clamp(0.0, 0.99));
+      });
+    }
+    try {
+      return await run();
+    } finally {
+      timer?.cancel();
+      if (ref.mounted) progress.clear(id);
+    }
+  }
+
   /// The newest release of [app], downloaded and checked: the file's path,
   /// or null when there is nothing to install (the rider has been told).
   Future<String?> _fetch(CatalogApp app, Object job) async {
@@ -1050,15 +1096,20 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       String? path;
       var reason = 'other';
       try {
-        path = await tracedPlatformCall(
-          'downloadFile',
-          () => platform.downloadFile(
-            app.releaseUrl,
-            '${app.id}.apk',
-            version: latest.version,
-            asset: asset,
+        path = await _counted(
+          app.id,
+          '${app.id}.apk',
+          latest.size,
+          () => tracedPlatformCall(
+            'downloadFile',
+            () => platform.downloadFile(
+              app.releaseUrl,
+              '${app.id}.apk',
+              version: latest.version,
+              asset: asset,
+            ),
+            args: app.releaseUrl,
           ),
-          args: app.releaseUrl,
         );
       } on FetchFailure catch (e) {
         reason = e.reason;

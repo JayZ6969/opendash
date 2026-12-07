@@ -654,7 +654,8 @@ class PlatformPlugin private constructor(
     /// The download in flight for each file name, for "cancelDownload".
     private val downloads = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
 
-    /// Bytes written so far for each direct download, for "downloadProgress".
+    /// Bytes written so far for each download (an app's or OpenDash's own),
+    /// for "downloadProgress".
     private val progress = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
 
     /// [url] as it is, to the downloads folder: OpenDash's own update,
@@ -707,6 +708,8 @@ class PlatformPlugin private constructor(
     private fun downloadFile(url: String, filename: String, version: String, asset: String, result: MethodChannel.Result) {
         Thread {
             var failure: String? = null
+            val written = java.util.concurrent.atomic.AtomicLong(0)
+            progress[filename] = written
             val path = try {
                 val apkUrl = resolveApkUrl(url, version, asset)
                 val dir = File(activity.cacheDir, "apks")
@@ -718,7 +721,17 @@ class PlatformPlugin private constructor(
                 try {
                     download.execute().use { response ->
                         if (response.code != HttpURLConnection.HTTP_OK) throw HttpStatusException(response.code, api = false, response.request.url.host)
-                        response.body!!.byteStream().use { input -> outFile.outputStream().use { input.copyTo(it) } }
+                        response.body!!.byteStream().use { input ->
+                            outFile.outputStream().use { out ->
+                                val buffer = ByteArray(1 shl 16)
+                                while (true) {
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    written.addAndGet(n.toLong())
+                                }
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     // Cancelled or cut off: what was written is no use.

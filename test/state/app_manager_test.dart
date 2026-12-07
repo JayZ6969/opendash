@@ -112,6 +112,50 @@ void main() {
       });
     });
 
+    test('a download counts up to 99 % while it runs, when GitHub gave the size, and is gone once it ends', () {
+      fakeAsync((async) {
+        setUp_();
+        c.listen(appDownloadProgressProvider, (_, _) {});
+        mockPlatform.releaseLists[autoApp.releaseUrl] = const [
+          Release(version: '2.0', title: '2.0', prerelease: false, asset: 'mock.apk', size: 20000000),
+        ];
+        mockPlatform.downloadBytes['${autoApp.id}.apk'] = 5000000;
+        c.read(appManagerProvider.notifier).install(autoApp);
+        async.elapse(const Duration(milliseconds: 600));
+        expect(c.read(appManagerProvider)[autoApp.id], AppStatus.downloading);
+        expect(c.read(appDownloadProgressProvider)[autoApp.id], 0.25);
+        async.elapse(const Duration(seconds: 5));
+        expect(c.read(appDownloadProgressProvider), isNot(contains(autoApp.id)));
+      });
+    });
+
+    test('every byte written still reads 99 %: not done before the file is checked', () {
+      fakeAsync((async) {
+        setUp_();
+        c.listen(appDownloadProgressProvider, (_, _) {});
+        mockPlatform.releaseLists[autoApp.releaseUrl] = const [
+          Release(version: '2.0', title: '2.0', prerelease: false, asset: 'mock.apk', size: 20000000),
+        ];
+        mockPlatform.downloadBytes['${autoApp.id}.apk'] = 20000000;
+        c.read(appManagerProvider.notifier).install(autoApp);
+        async.elapse(const Duration(milliseconds: 600));
+        expect(c.read(appDownloadProgressProvider)[autoApp.id], 0.99);
+        async.elapse(const Duration(seconds: 5));
+      });
+    });
+
+    test('no size from GitHub: no share, only Downloading', () {
+      fakeAsync((async) {
+        setUp_();
+        c.listen(appDownloadProgressProvider, (_, _) {});
+        c.read(appManagerProvider.notifier).install(autoApp);
+        async.elapse(const Duration(milliseconds: 600));
+        expect(c.read(appManagerProvider)[autoApp.id], AppStatus.downloading);
+        expect(c.read(appDownloadProgressProvider), isEmpty);
+        async.elapse(const Duration(seconds: 5));
+      });
+    });
+
     test('install flow: downloading -> installing; installed only once the package manager says so', () {
       fakeAsync((async) {
         setUp_();

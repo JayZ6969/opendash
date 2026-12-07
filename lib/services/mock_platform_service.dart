@@ -695,8 +695,11 @@ class MockPlatformService implements PlatformService {
     return downloadFails ? null : updatePath;
   }
 
+  /// Bytes a download has written, by file name; 12 MB for any other.
+  final downloadBytes = <String, int>{};
+
   @override
-  int downloadProgress(String filename) => 12000000;
+  int downloadProgress(String filename) => downloadBytes[filename] ?? 12000000;
 
   @override
   Future<String?> fileSha256(String filePath) async => downloadedSha;
