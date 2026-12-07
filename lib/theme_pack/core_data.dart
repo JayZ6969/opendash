@@ -112,6 +112,19 @@ abstract final class PackCore {
   /// not lie here.
   static Rect alertReach({required bool stripAtBottom}) => const Rect.fromLTRB(0, 72, 1280, 72 + 88 + 56);
 
+  /// What the lock screen draws over its ground, where a picture under it
+  /// is measured: the keypad, Emergency and the way out beside it, the
+  /// heading over the keys, brightness, and the face. Held to the lock
+  /// screen by `core_data_test.dart`.
+  static const lockRegions = <CoreRegion>[
+    CoreRegion('keypad', Rect.fromLTWH(772, 160, 376, 496), 'text'),
+    CoreRegion('emergency', Rect.fromLTRB(96, 592, 247, 704), 'text'),
+    CoreRegion('way-out', Rect.fromLTRB(247, 592, 676, 704), 'text'),
+    CoreRegion('heading', Rect.fromLTRB(772, 40, 1148, 96), 'text'),
+    CoreRegion('brightness', Rect.fromLTRB(1168, 662, 1248, 742), 'gauge'),
+    CoreRegion('face', Rect.fromLTRB(96, 88, 676, 592), 'text'),
+  ];
+
   /// `ClassicTheme().protectedRegions`.
   static const classicProtected = <CoreRegion>[
     CoreRegion('speed', Rect.fromLTWH(300, 90, 680, 560), 'gauge'),

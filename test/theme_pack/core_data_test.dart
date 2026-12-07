@@ -132,6 +132,28 @@ void main() {
     }
   });
 
+  group('the lock regions', () {
+  setUpAll(loadDashFonts);
+  testWidgets('are where the lock screen draws', (tester) async {
+    final d = await Dash.boot(tester, profiles.first);
+    d.vehicle.setLocked(true);
+    await d.settle();
+    Rect region(String id) => PackCore.lockRegions.firstWhere((r) => r.id == id).rect;
+    bool inside(Rect outer, Rect r) => outer.inflate(1).contains(r.topLeft) && outer.inflate(1).contains(r.bottomRight);
+    void near(Rect a, Rect b) {
+      for (final (x, y) in [(a.left, b.left), (a.top, b.top), (a.right, b.right), (a.bottom, b.bottom)]) {
+        expect(x, closeTo(y, 0.5), reason: '$a against $b');
+      }
+    }
+
+    near(d.rect('lock-emergency')!, region('emergency'));
+    near(d.rect('lock-brightness')!, region('brightness'));
+    expect(inside(region('heading'), d.rect('lock-heading')!), isTrue);
+    expect(region('way-out').left, region('emergency').right);
+    expect(region('way-out').right, const LockStyle().faceRect.right);
+  });
+  });
+
   group('core\'s standing layers lie inside the data', () {
     setUpAll(loadDashFonts);
     for (final MapEntry(key: name, value: host) in _hosts.entries) {
