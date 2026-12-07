@@ -89,6 +89,9 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
   int? _rollbackSize;
   final _marked = <String>{};
   String? _scrolledTo;
+
+  /// Store's "Installed" fold, shut until the rider opens it.
+  bool _installedOpen = false;
   SheetApp? _removeAsk;
 
   bool get _overApp => widget.surface == AppSurface.overlay;
@@ -645,10 +648,14 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
     );
   }
 
+  /// Store: what needs the rider first (updates, downloads, warnings),
+  /// then what they can get, by section; what is installed and up to date
+  /// is folded away (it is on the other tabs). Two columns of short rows.
   Widget _store(Map<String, AppStatus> statuses, List<CatalogApp> catalog, bool beta) {
     final wifi = ref.watch(vehicleProvider.select((v) => v.wifiConnected));
     final focus = ref.watch(appsFocusProvider);
     final fresh = ref.watch(newAppsProvider);
+    final failures = ref.watch(appFailuresProvider);
     final manager = ref.read(appManagerProvider.notifier);
     final shown = catalog
         .where((a) =>
@@ -657,10 +664,62 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
         .toList();
     _noteNew(shown.where((a) => fresh.contains(a.id)).map((a) => a.id));
     final theme = ref.watch(uiThemeProvider);
-    const gap = 20.0;
+    AppStatus status(CatalogApp a) => statuses[a.id] ?? AppStatus.notInstalled;
+    bool needsRider(CatalogApp a) {
+      final s = status(a);
+      return s == AppStatus.updateAvailable ||
+          s == AppStatus.queued ||
+          s == AppStatus.downloading ||
+          s == AppStatus.installing ||
+          s == AppStatus.ready ||
+          failures.containsKey(a.id) ||
+          (s.present && (a.revoked || manager.heldVersion(a.id) != null)) ||
+          manager.rollbackPending(a.id);
+    }
+
+    final todo = [for (final a in shown) if (needsRider(a)) a];
+    final installed = [for (final a in shown) if (!needsRider(a) && status(a).present) a];
+    final getMore = [for (final a in shown) if (!needsRider(a) && !status(a).present) a];
+    final updates = [for (final a in todo) if (status(a) == AppStatus.updateAvailable) a];
+    final installedOpen = _installedOpen || installed.any((a) => a.id == focus);
+    const gap = 16.0;
+
+    Widget heading(String text, {Key? key, String? note, Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(text, key: key, style: DashText.title(24, color: theme.bone)),
+              if (note != null) ...[
+                const SizedBox(width: 16),
+                Flexible(child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(20, color: theme.ash))),
+              ] else
+                const Spacer(),
+              ?trailing,
+            ],
+          ),
+        );
+
     return LayoutBuilder(
       builder: (context, box) {
-        final width = (box.maxWidth - 2 * gap) / 3;
+        final width = (box.maxWidth - gap) / 2;
+        Widget rows(List<CatalogApp> apps) => Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final app in apps)
+                  if (focus == app.id && _scrolledTo != focus)
+                    Builder(builder: (context) {
+                      _scrolledTo = focus;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.3);
+                      });
+                      return _card(app, statuses, width, true);
+                    })
+                  else
+                    _card(app, statuses, width, focus == app.id),
+              ],
+            );
         return SingleChildScrollView(
           key: const PageStorageKey('apps-store'),
           physics: const ClampingScrollPhysics(),
@@ -668,13 +727,16 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                wifi
-                    ? 'Install and update apps on Wi-Fi. Downloads often fail on mobile data.'
-                    : 'Not on Wi-Fi. Connect to Wi-Fi to install or update apps.',
-                key: const ValueKey('apps-wifi-hint'),
-                style: DashText.caption(20, color: wifi ? theme.ash : DashColors.warning),
-              ),
+              // On Wi-Fi there is nothing to say; off it, downloads often fail.
+              if (!wifi)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Not on Wi-Fi. Connect to Wi-Fi to install or update apps.',
+                    key: const ValueKey('apps-wifi-hint'),
+                    style: DashText.caption(20, color: DashColors.warning),
+                  ),
+                ),
               if (ref.watch(accessProvider.select((v) => v.missing.length)) case final off when off > 0) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -698,31 +760,62 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
                   ],
                 ),
               ],
-              for (final section in AppSection.values)
-                if (shown.where((a) => a.section == section) case final cards when cards.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  Text(section.label, key: ValueKey('apps-store-section-${section.name}'), style: DashText.title(24, color: theme.bone)),
-                  const SizedBox(height: 4),
-                  Text(section.explainer, style: DashText.caption(20, color: theme.ash)),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final app in cards)
-                        if (focus == app.id && _scrolledTo != focus)
-                          Builder(builder: (context) {
-                            _scrolledTo = focus;
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.3);
+              if (todo.isNotEmpty) ...[
+                heading(
+                  updates.length == todo.length ? 'Updates · ${todo.length}' : 'Updates and downloads · ${todo.length}',
+                  key: const ValueKey('apps-store-section-todo'),
+                  // Over another app an install's flows go to the dashboard,
+                  // one at a time: each row keeps its own Update there.
+                  trailing: updates.length > 1 && !_overApp
+                      ? _Button(
+                          key: const ValueKey('apps-update-all'),
+                          label: 'Update all',
+                          filled: true,
+                          onTap: () {
+                            uiTap('apps-update-all', {'count': updates.length});
+                            _withAccess(updates.first, 'Before the apps are updated', {Access.install}, () {
+                              for (final a in updates) {
+                                manager.update(a);
+                              }
                             });
-                            return _card(app, statuses, width, true);
-                          })
-                        else
-                          _card(app, statuses, width, focus == app.id),
-                    ],
-                  ),
+                          },
+                        )
+                      : null,
+                ),
+                rows(todo),
+              ],
+              for (final section in AppSection.values)
+                if (getMore.where((a) => a.section == section).toList() case final apps when apps.isNotEmpty) ...[
+                  heading(section.label, key: ValueKey('apps-store-section-${section.name}'), note: section.explainer),
+                  rows(apps),
                 ],
+              if (installed.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                GestureDetector(
+                  key: const ValueKey('apps-store-installed'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    uiTap('apps-store-installed', {'open': !installedOpen});
+                    setState(() => _installedOpen = !installedOpen);
+                  },
+                  child: SizedBox(
+                    height: DashTouch.control,
+                    child: Row(
+                      children: [
+                        Text('Installed · ${installed.length}', style: DashText.title(24, color: theme.bone)),
+                        const SizedBox(width: 8),
+                        Icon(installedOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 32, color: theme.ash),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Text('Up to date. Open them from the other tabs.',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(20, color: theme.ash)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (installedOpen) ...[const SizedBox(height: 8), rows(installed)],
+              ],
             ],
           ),
         );

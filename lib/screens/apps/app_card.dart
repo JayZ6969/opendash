@@ -36,8 +36,8 @@ class AppCard extends ConsumerStatefulWidget {
     this.onRetry,
   });
 
-  static const defaultWidth = 360.0;
-  static const height = 236.0;
+  static const defaultWidth = 560.0;
+  static const height = 128.0;
 
   final double width;
 
@@ -100,6 +100,43 @@ class _AppCardState extends ConsumerState<AppCard> {
     final goBack = held && status == AppStatus.installed ? widget.rollbackVersion : null;
     final failure = status == AppStatus.notInstalled && !app.comingSoon ? widget.failure : null;
 
+    // One line under the name: what is wrong, or what the app is for.
+    final (String line, Color lineColor, Key lineKey) = revoked
+        ? ('No longer safe to keep. Tap to remove', DashColors.warning, ValueKey('app-revoked-${app.id}'))
+        : failure != null
+            ? (failure, DashColors.warning, ValueKey('app-failed-${app.id}'))
+            : held
+                ? (widget.noFixYet && status == AppStatus.installed ? "This version has problems. A fixed version isn't out yet" : 'This version has problems',
+                    DashColors.warning, ValueKey('app-held-${app.id}'))
+                : (app.description, theme.ash, ValueKey('app-description-${app.id}'));
+    final tags = !revoked && !held && failure == null
+        ? [
+            if (widget.isNew) _Tag('New', key: ValueKey('app-new-${app.id}'), color: look.accentColor),
+            if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
+            if (app.requiresPhone case final phone?) _Tag(phone, color: theme.ash),
+          ]
+        : const <Widget>[];
+    // "Not installed" beside an Install button says nothing: the line
+    // under the name gets two lines instead, unless a tag needs the row.
+    final quiet = status == AppStatus.notInstalled && failure == null && !app.comingSoon && !(app.downloadable && !app.pinned);
+    final statusRow = !quiet || tags.isNotEmpty;
+    final Widget? action = app.comingSoon || revoked
+        ? null
+        : goBack != null
+            ? _PillButton(
+                key: ValueKey('app-rollback-${app.id}'),
+                // The version is in the confirm.
+                label: 'Go back',
+                onTap: () => widget.onRollback?.call(goBack),
+              )
+            : status == AppStatus.queued || status == AppStatus.downloading
+                ? _ActionButton(status: status, onCancel: widget.onCancel)
+                : isBusy
+                    ? SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: theme.ash))
+                    : failure != null
+                        ? _PillButton(key: ValueKey('app-retry-${app.id}'), label: 'Retry', primary: true, onTap: widget.onRetry)
+                        : _ActionButton(status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: app.comingSoon || isBusy ? null : (_) => setState(() => _down = true),
@@ -109,10 +146,8 @@ class _AppCardState extends ConsumerState<AppCard> {
           ? null
           : () {
               HapticFeedback.lightImpact();
-              // The card does what its one button would: open the app (an
+              // The row does what its button would: open the app (an
               // update waiting does not stop that), or offer to install it.
-              // Tapping the tile of an app that was not installed used to do
-              // nothing.
               if (revoked) {
                 widget.onRevoked?.call();
               } else if (status.present) {
@@ -124,14 +159,14 @@ class _AppCardState extends ConsumerState<AppCard> {
               }
             },
       child: AnimatedScale(
-        scale: _down ? 0.97 : 1,
+        scale: _down ? 0.98 : 1,
         duration: DashMotion.fast,
         child: AnimatedContainer(
           key: widget.focused ? ValueKey('app-focus-${app.id}') : null,
           duration: DashMotion.fast,
           width: widget.width,
           height: AppCard.height,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           decoration: BoxDecoration(
             color: theme.inkLift,
             borderRadius: BorderRadius.circular(look.radius ?? DashRadius.card),
@@ -140,159 +175,82 @@ class _AppCardState extends ConsumerState<AppCard> {
               width: widget.focused ? 3 : 1.5,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: theme.ink,
-                      borderRadius: BorderRadius.circular((look.radius ?? DashRadius.card) - 2),
-                      border: Border.all(color: theme.slate, width: 1),
-                    ),
-                    child: Center(child: AppIcon(app: app, color: app.comingSoon ? theme.ash : theme.bone, size: 36)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: theme.ink,
+                  borderRadius: BorderRadius.circular((look.radius ?? DashRadius.card) - 2),
+                  border: Border.all(color: theme.slate, width: 1),
+                ),
+                child: Center(child: AppIcon(app: app, color: app.comingSoon ? theme.ash : theme.bone, size: 40)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          app.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: look.label(DashText.value(22, color: app.comingSoon ? theme.ash : theme.bone), 22),
-                        ),
-                        // The app's own name, where the tile is named for what it does.
-                        if (app.appName.isNotEmpty && !app.comingSoon) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            app.appName,
-                            key: ValueKey('app-name-${app.id}'),
+                        Flexible(
+                          child: Text(
+                            app.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: DashText.caption(DashType.floor, color: theme.ash),
+                            style: look.label(DashText.value(22, color: app.comingSoon ? theme.ash : theme.bone), 22),
+                          ),
+                        ),
+                        // The app's own name, where the row is named for what it does.
+                        if (app.appName.isNotEmpty && !app.comingSoon) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              app.appName,
+                              key: ValueKey('app-name-${app.id}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: DashText.caption(DashType.floor, color: theme.ash),
+                            ),
                           ),
                         ],
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // What it is for, in plain words: the name alone says nothing
-              // to a rider who has not heard of it.
-              Text(
-                app.description,
-                key: ValueKey('app-description-${app.id}'),
-                maxLines: held || failure != null ? 2 : 3,
-                overflow: TextOverflow.ellipsis,
-                style: DashText.caption(DashType.floor, color: theme.ash),
-              ),
-              const Spacer(),
-              if (!revoked && !held && failure == null && (widget.isNew || app.recommended || app.requiresPhone != null)) ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (widget.isNew) _Tag('New', key: ValueKey('app-new-${app.id}'), color: look.accentColor),
-                    if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
-                    if (app.requiresPhone case final phone?) _Tag(phone, color: theme.ash),
-                  ],
-                ),
-                const SizedBox(height: 10),
-              ],
-              // In two lines where it needs them, without the tile's tags.
-              if (revoked)
-                Text(
-                  'No longer safe to keep. Tap to remove',
-                  key: ValueKey('app-revoked-${app.id}'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(DashType.floor, color: DashColors.warning),
-                )
-              else ...[
-              if (failure != null)
-                Text(
-                  failure,
-                  key: ValueKey('app-failed-${app.id}'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(DashType.floor, color: DashColors.warning),
-                ),
-              if (held)
-                Text(
-                  'This version has problems',
-                  key: ValueKey('app-held-${app.id}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(DashType.floor, color: DashColors.warning),
-                ),
-              // Said only once GitHub has answered with nothing to offer.
-              if (held && widget.noFixYet && status == AppStatus.installed)
-                Text(
-                  "A fixed version isn't out yet",
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(DashType.floor, color: theme.ash),
-                ),
-              if (goBack != null)
-                SizedBox(
-                  height: 36,
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _PillButton(
-                            key: ValueKey('app-rollback-${app.id}'),
-                            // The version is in the confirm: the tile is too narrow for it.
-                            label: 'Go back',
-                            onTap: () => widget.onRollback?.call(goBack),
+                    const SizedBox(height: 2),
+                    Text(line,
+                        key: lineKey,
+                        maxLines: statusRow ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: DashText.caption(DashType.floor, color: lineColor)),
+                    if (statusRow) ...[
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 30,
+                      child: Row(
+                        children: [
+                          if (!quiet)
+                          Flexible(
+                            child: _StatusLine(
+                              status: status,
+                              progress: ref.watch(appDownloadProgressProvider.select((m) => m[app.id])),
+                              failed: failure != null,
+                              comingSoon: app.comingSoon,
+                              unverified: app.downloadable && !app.pinned && !status.present,
+                              newerVersion: widget.newerVersion,
+                              shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _ActionButton(status: status, onLaunch: widget.onLaunch),
-                    ],
-                  ),
-                )
-              else
-              SizedBox(
-                height: 36,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _StatusLine(
-                        status: status,
-                        progress: ref.watch(appDownloadProgressProvider.select((m) => m[app.id])),
-                        failed: failure != null,
-                        comingSoon: app.comingSoon,
-                        unverified: app.downloadable && !app.pinned && !status.present,
-                        newerVersion: widget.newerVersion,
-                        shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
+                          for (final (i, t) in tags.indexed) ...[if (i > 0 || !quiet) const SizedBox(width: 8), t],
+                        ],
                       ),
                     ),
-                    if (!app.comingSoon)
-                      status == AppStatus.queued || status == AppStatus.downloading
-                          ? _ActionButton(status: status, onCancel: widget.onCancel)
-                          : isBusy
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: theme.ash),
-                                )
-                              : failure != null
-                                  ? _PillButton(key: ValueKey('app-retry-${app.id}'), label: 'Retry', onTap: widget.onRetry)
-                                  : _ActionButton(
-                                      status: status, onInstall: widget.onInstall, onLaunch: widget.onLaunch, onUpdate: widget.onUpdate),
+                    ],
                   ],
                 ),
               ),
-              ],
+              if (action != null) ...[const SizedBox(width: 12), action],
             ],
           ),
         ),
@@ -391,28 +349,30 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, onTap) = switch (status) {
-      AppStatus.notInstalled || AppStatus.ready => ('Install', onInstall),
-      AppStatus.queued || AppStatus.downloading => ('Cancel', onCancel),
-      AppStatus.updateAvailable => ('Update', onUpdate),
-      AppStatus.installed => ('Launch', onLaunch),
-      _ => (null, null),
+    final (label, onTap, primary) = switch (status) {
+      AppStatus.notInstalled || AppStatus.ready => ('Install', onInstall, true),
+      AppStatus.queued || AppStatus.downloading => ('Cancel', onCancel, false),
+      AppStatus.updateAvailable => ('Update', onUpdate, true),
+      AppStatus.installed => ('Open', onLaunch, false),
+      _ => (null, null, false),
     };
     if (label == null) return const SizedBox.shrink();
-    return _PillButton(label: label, onTap: onTap, color: status == AppStatus.installed ? DashColors.eco : null);
+    return _PillButton(label: label, onTap: onTap, primary: primary);
   }
 }
 
-/// A tile's one button.
-class _PillButton extends StatelessWidget {
-  const _PillButton({super.key, required this.label, this.onTap, this.color});
+/// A row's one button, as the sheet's own: filled for what gets an app
+/// (Install, Update, Retry), outlined for the rest.
+class _PillButton extends ConsumerWidget {
+  const _PillButton({super.key, required this.label, this.onTap, this.primary = false});
   final String label;
   final VoidCallback? onTap;
-  final Color? color;
+  final bool primary;
 
   @override
-  Widget build(BuildContext context) {
-    final s = SettingsLook.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    final ink = primary ? theme.ink : theme.bone;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -420,20 +380,17 @@ class _PillButton extends StatelessWidget {
         onTap?.call();
       },
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        height: DashTouch.control,
+        constraints: const BoxConstraints(minWidth: DashTouch.min + 24),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
         decoration: BoxDecoration(
-          color: DashColors.slate,
-          borderRadius: BorderRadius.circular(s.radius ?? DashRadius.button),
+          color: primary ? theme.bone : theme.ink,
+          borderRadius: BorderRadius.circular(DashRadius.button),
+          border: primary ? null : Border.all(color: theme.slate, width: 1.5),
         ),
         child: Center(
           widthFactor: 1,
-          child: Text(
-            s.cased(label),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: s.label(DashText.value(18, color: color ?? DashColors.bone), 22),
-          ),
+          child: Text(label, maxLines: 1, style: DashText.value(22, color: ink)),
         ),
       ),
     );
