@@ -202,7 +202,7 @@ void main() {
         final styles = c.read(themeProvider.notifier);
         styles.setTheme(DashTheme.light, toast: false);
         v.setCharging(true);
-        expect(c.read(shownThemeProvider).isLight, isFalse, reason: 'the charging screen uses its night palette');
+        expect(c.read(shownThemeProvider).isLight, isTrue, reason: 'the charging screen follows the rider\'s style');
         open(async, c, auto);
         expect(b.sets.last['light'], isTrue);
         expect(b.helperStates.last['light'], isTrue);

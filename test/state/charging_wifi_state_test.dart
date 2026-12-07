@@ -46,13 +46,13 @@ void main() {
       });
     });
 
-    test('a rider on a day style charges under their own night style, not stock Dark', () {
+    test('a rider on a day style charges under that day style (the charging screen follows Light, Dark or Auto)', () {
       withApp((async, c, v) {
         c.read(themeProvider.notifier).setTheme(DashTheme.midnight);
         c.read(themeProvider.notifier).setTheme(DashTheme.light);
         v.setCharging(true);
         expect(c.read(screenStateProvider), ScreenState.charging);
-        expect(c.read(shownThemeProvider), DashTheme.midnight);
+        expect(c.read(shownThemeProvider), DashTheme.light);
       });
     });
 

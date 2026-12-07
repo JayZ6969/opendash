@@ -110,21 +110,23 @@ void main() {
     expect(k('charge-history-row-0'), findsNothing);
   });
 
-  // On the Light theme the charging screen was once a white panel.
-  testWidgets('the charging screen is dark even on the Light theme, and the choice comes back after', (tester) async {
+  // The charging screen follows the rider's Light, Dark or Auto, as stock
+  // follows the mood (it was once always dark, 2026-12-07).
+  testWidgets('the charging screen keeps the Light theme, and Dark stays dark', (tester) async {
     await pumpApp(tester);
     container.read(themeProvider.notifier).setTheme(DashTheme.light);
     await settle(tester);
-    expect(container.read(shownThemeProvider).isLight, isTrue);
     v().setCharging(true);
     await settle(tester);
-    expect(container.read(themeProvider).name, 'Light', reason: "the rider's choice is untouched");
-    expect(container.read(shownThemeProvider).isLight, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(shownThemeProvider).isLight, isTrue);
+    expect(DashColors.current.isLight, isTrue);
+    container.read(themeProvider.notifier).setTheme(DashTheme.dark);
+    await settle(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(DashColors.current.isLight, isFalse);
     v().setCharging(false);
     await settle(tester);
-    expect(container.read(shownThemeProvider).isLight, isTrue);
     await tester.pump(const Duration(seconds: 1));
   });
 

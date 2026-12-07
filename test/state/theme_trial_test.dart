@@ -237,7 +237,7 @@ void main() {
     expect(c.read(themeProvider), ApexTheme.day);
   });
 
-  testWidgets('on the charger by day Apex wears its night palette, as Classic does', (tester) async {
+  testWidgets('on the charger by day Apex keeps its day palette, as Classic does', (tester) async {
     final c = await boot(tester);
     c.read(themeTrialProvider.notifier).start('apex', source: 'test');
     c.read(themeTrialProvider.notifier).keep();
@@ -247,7 +247,7 @@ void main() {
       ..setBattery(42)
       ..setCharging(true);
     await tester.pump(const Duration(seconds: 2));
-    expect(c.read(shownThemeProvider), ApexTheme.night);
+    expect(c.read(shownThemeProvider), ApexTheme.day);
   });
 
   testWidgets('the weekly count names the kept theme, never one on trial', (tester) async {
