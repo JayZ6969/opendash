@@ -110,8 +110,9 @@ class _SoundSectionState extends ConsumerState<SoundSection> {
           label: 'Chime volume',
           value: s.chimeShown.toDouble(),
           display: '${s.chimeShown}%',
-          min: SoundSettingsNotifier.chimeFloor.toDouble(),
-          onChanged: (x) => n.setChimeVolume(x.round()),
+          min: SoundSettingsNotifier.chimeLowest.toDouble(),
+          divisions: 7 - SoundSettingsNotifier.chimeLowestStep,
+          onChanged: (x) => n.setChimeVolume(SoundSettingsNotifier.chimeStepPercent(x)),
         ),
         if (s.chimeStuck)
           Text(
@@ -119,9 +120,9 @@ class _SoundSectionState extends ConsumerState<SoundSection> {
             key: const ValueKey('chime-stuck-note'),
             style: DashText.caption(20),
           )
-        else if (s.chimeShown <= SoundSettingsNotifier.chimeFloor)
+        else if (s.chimeShown <= SoundSettingsNotifier.chimeLowest)
           Text(
-            'System sounds stay at ${SoundSettingsNotifier.chimeFloor}% or above',
+            "The lowest the scooter's lock and unlock sounds go, as on the stock dashboard",
             key: const ValueKey('chime-floor-note'),
             style: DashText.caption(20),
           ),

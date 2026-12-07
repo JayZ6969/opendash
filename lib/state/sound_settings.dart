@@ -180,6 +180,13 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   /// indicator chimes go quiet (seen dragged to 1 on a MoveOS 5 scooter). A lower level the vehicle reports is shown as it is.
   static const chimeFloor = 40;
 
+  /// The chime's real levels: the scooter stores 0-7, and stock's floor
+  /// leaves 3 to 7 (43, 57, 71, 86 and 100 %). The slider stops only on
+  /// these: a smooth one stopped at 40 % and jumped back to 43 %.
+  static final chimeLowestStep = (chimeFloor * 7 / 100).ceil();
+  static final chimeLowest = percentOfStored(chimeLowestStep);
+  static int chimeStepPercent(double x) => percentOfStored((x.clamp(0, 100) * 7 / 100).round().clamp(chimeLowestStep, 7));
+
   /// Last level sent or reported per volume, so a drag sends one call per
   /// step of the vehicle's scale rather than one per pixel.
   int? _motorLevel;

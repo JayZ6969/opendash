@@ -72,4 +72,27 @@ void main() {
     expect(platform.chimeStreamSets, [4], reason: 'the saved 60 %');
     expect(find.text("The scooter's sounds are at 100 %. OpenDash could not change them."), findsOneWidget);
   });
+
+  test('the chime stops only on the levels the scooter has, 43 % at the lowest', () {
+    expect(SoundSettingsNotifier.chimeLowest, 43);
+    expect([for (final x in [0.0, 40.0, 43.0, 50.0, 57.25, 64.0, 71.5, 85.75, 100.0]) SoundSettingsNotifier.chimeStepPercent(x)],
+        [43, 43, 43, 57, 57, 57, 71, 86, 100]);
+    for (final p in [43, 57, 71, 86, 100]) {
+      expect(SoundSettingsNotifier.percentOfStored((SoundSettingsNotifier.vehicleLevel(p) / 2).round()), p, reason: '$p % is stored as itself');
+    }
+  });
+
+  testWidgets('at the lowest level the slider says why it goes no lower', (tester) async {
+    final platform = MockPlatformService()..streams = {'chime': 3, 'chime_max': 7};
+    await pump(tester, platform: platform);
+    final container = ProviderScope.containerOf(tester.element(find.byType(SoundSection)));
+    container.read(vehicleProvider.notifier).setLocked(false);
+    container.read(soundSettingsProvider.notifier).readStreams();
+    await tester.pump();
+    SliderRow slider() => tester.widget<SliderRow>(find.widgetWithText(SliderRow, 'Chime volume'));
+    expect(slider().min, 43);
+    expect(slider().divisions, 4);
+    expect(slider().display, '43%');
+    expect(find.byKey(const ValueKey('chime-floor-note')), findsOneWidget);
+  });
 }
