@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/ground.dart';
 import 'package:opendash/themes/engine/art/motion_art.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
@@ -117,4 +118,17 @@ void main() {
     final images = tester.widgetList<Image>(find.byType(Image)).where((i) => i.image is FileImage).toList();
     expect(images.map((i) => (i.image as FileImage).file.path), contains('/no-such-file/badge.png'));
   });
+
+  for (final picture in [false, true]) {
+    testWidgets('the scrim the check found is drawn under its element ${picture ? 'over a picture' : 'and not over a gradient'}', (tester) async {
+      final hero = (pack.dash as PackElements).elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'hero.text');
+      final scrimmed = fixtureTheme('full.odtheme', scrims: {hero.path: 0.3});
+      final d = await Dash.boot(tester, profiles.first, theme: scrimmed, overrides: [
+        if (picture) groundProvider.overrideWith((ref) => const ImageBackground('/no-such-file/sky.png')),
+      ]);
+      final scrim = find.byKey(ValueKey('scrim-${packElementKey(hero)}'));
+      expect(scrim, picture ? findsOneWidget : findsNothing);
+      if (picture) expect(tester.widget<ColoredBox>(scrim).color.a, closeTo(0.3, 0.01));
+    });
+  }
 }
