@@ -48,12 +48,13 @@ class DirectTls(
         val connectMs = chain.connectTimeoutMillis().toLong()
         val readMs = chain.readTimeoutMillis().toLong()
         if ((directFirst() && (avoidUntil[host] ?: 0L) <= now()) || (preferUntil[host] ?: 0L) > now()) {
+            val trace = Trace(now())
             try {
-                return direct(request, connectMs, readMs)
+                return direct(request, connectMs, readMs, trace)
             } catch (e: IOException) {
                 preferUntil.remove(host)
                 avoidUntil[host] = now() + PREFER_FOR_MS
-                log(mapOf("host" to host, "ok" to false, "first" to true, "error" to LogText.error(e, 80)))
+                log(mapOf("host" to host, "ok" to false, "first" to true, "error" to LogText.error(e, 80)) + trace.rows(now()))
             }
             return chain.proceed(request)
         }
@@ -61,24 +62,33 @@ class DirectTls(
             return chain.proceed(request)
         } catch (e: IOException) {
             if (!stalled(e)) throw e
-            val started = now()
+            val trace = Trace(now())
             try {
-                return direct(request, connectMs, readMs).also {
+                return direct(request, connectMs, readMs, trace).also {
                     preferUntil[host] = now() + PREFER_FOR_MS
-                    log(mapOf("host" to host, "ok" to true, "status" to it.code, "took_ms" to now() - started, "after" to LogText.error(e, 80)))
+                    log(mapOf("host" to host, "ok" to true, "status" to it.code, "after" to LogText.error(e, 80)) + trace.rows(now()))
                 }
             } catch (d: IOException) {
-                log(mapOf("host" to host, "ok" to false, "after" to LogText.error(e, 80), "error" to LogText.error(d, 80)))
+                log(mapOf("host" to host, "ok" to false, "after" to LogText.error(e, 80), "error" to LogText.error(d, 80)) + trace.rows(now()))
                 throw e
             }
         }
     }
 
-    private fun direct(request: Request, connectMs: Long, readMs: Long): Response {
+    /// Where a request by address spent its time: a failure on the scooter's
+    /// mobile data (2026-12-07) said "timeout" and not whether the lookup or
+    /// the request itself ran out.
+    private class Trace(val started: Long) {
+        var lookupMs = 0L
+        var stage = "lookup"
+        fun rows(now: Long) = mapOf("took_ms" to now - started, "lookup_ms" to lookupMs, "stage" to stage)
+    }
+
+    private fun direct(request: Request, connectMs: Long, readMs: Long, trace: Trace): Response {
         var url = request.url
         var current = request
         repeat(MAX_HOPS) {
-            val response = if (eligible(url.host)) byAddress(current, url, connectMs, readMs) else plain(current, url, connectMs, readMs)
+            val response = if (eligible(url.host)) byAddress(current, url, connectMs, readMs, trace) else plain(current, url, connectMs, readMs)
             if (!response.isRedirect) return response
             val location = response.header("Location")
             response.close()
@@ -89,10 +99,17 @@ class DirectTls(
         throw IOException("too many redirects")
     }
 
-    private fun byAddress(request: Request, url: HttpUrl, connectMs: Long, readMs: Long): Response {
+    private fun byAddress(request: Request, url: HttpUrl, connectMs: Long, readMs: Long, trace: Trace): Response {
         val name = url.host
-        val addresses = resolve(name).sortedBy { if (it is java.net.Inet4Address) 0 else 1 }.take(2)
+        trace.stage = "lookup"
+        val asked = now()
+        val addresses = try {
+            resolve(name).sortedBy { if (it is java.net.Inet4Address) 0 else 1 }.take(2)
+        } finally {
+            trace.lookupMs += now() - asked
+        }
         if (addresses.isEmpty()) throw IOException("no address for $name")
+        trace.stage = "https"
         val client = clientFor(connectMs, readMs)
             .hostnameVerifier { _, session -> OkHostnameVerifier.verify(name, session) }
             .build()
