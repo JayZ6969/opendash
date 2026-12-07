@@ -7,6 +7,22 @@ const repoUrl = 'github.com/abhijithvijayan/opendash';
 /// passes the repository it runs in (`--dart-define=RELEASES_REPO`), so a
 /// fork's releases check the fork's own; any other build checks this one.
 const releasesRepo = String.fromEnvironment('RELEASES_REPO', defaultValue: 'abhijithvijayan/opendash');
+
+const kGitHubApi = 'https://api.github.com';
+
+/// The project's mirror of GitHub's release answers (`server/mirror`), for
+/// networks where GitHub does not answer. It speaks the same subset of
+/// GitHub's API, with each asset's address pointing at itself.
+const kMirrorBase = String.fromEnvironment('UPDATE_MIRROR', defaultValue: 'https://opendash-releases.abhijithvijayan.workers.dev/gh');
+
+/// Where a release check asks, in order, unless the signed catalogue names
+/// its own (`updateSources`); [kUpdateIpSource] after them when set.
+const kUpdateSources = [kGitHubApi, kMirrorBase];
+
+/// A third built-in source, reached by address with its certificate pinned
+/// (`{"url":"https://<ip>/gh","certSha256":"<64 hex>"}`), for networks that
+/// let no name through. Empty: none. Given to official releases only.
+const kUpdateIpSource = String.fromEnvironment('UPDATE_IP_SOURCE');
 /// Where the anonymous weekly usage ping goes (`server/usage`). Empty: none
 /// is sent. Given only to official releases, by the release workflow
 /// (`--dart-define=USAGE_PING_URL`, from the repository's USAGE_PING_URL

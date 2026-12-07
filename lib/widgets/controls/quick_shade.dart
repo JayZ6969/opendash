@@ -593,12 +593,7 @@ List<ShadeCard> shadeCards(WidgetRef ref, {required DashTheme palette, required 
         status: v.wifi ? 'Connected' : 'Not connected',
         lit: v.wifi,
         run: () => ref.read(appManagerProvider.notifier).openWifiPanel('quick_shade'),
-        hold: () {
-          ref.read(settingsScreenOpenProvider.notifier).open();
-          if (ref.read(settingsScreenOpenProvider)) {
-            ref.read(settingsSectionProvider.notifier).set(SettingsSection.connectivity);
-          }
-        }),
+        hold: () => ref.read(settingsScreenOpenProvider.notifier).openAt(SettingsSection.connectivity)),
     // As the strip's hotspot icon: a tap switches it, a long press opens
     // Android's hotspot page.
     card('shade-hotspot',

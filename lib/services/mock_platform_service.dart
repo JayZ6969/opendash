@@ -538,6 +538,16 @@ class MockPlatformService implements PlatformService {
           'error': 'UnknownHostException',
           'failed_ms': 5020,
         },
+        {
+          'host': 'opendash-releases.abhijithvijayan.workers.dev',
+          'stage': 'done',
+          'dns_ms': 30,
+          'addresses': 2,
+          'v6': 0,
+          'connect_ms': 22,
+          'status': 404,
+          'https_ms': 180,
+        },
       ],
     },
   ];
@@ -600,6 +610,13 @@ class MockPlatformService implements PlatformService {
   final checks = <String?>[];
   final checkBeta = <bool>[];
 
+  /// The source each check asked, in order, and what a source answers
+  /// instead of [checkStatus] (0: no answer).
+  final checkBases = <String>[];
+  final checkCerts = <String?>[];
+  final downloadCerts = <String?>[];
+  final baseStatus = <String, int>{};
+
   /// What the downloaded file turns out to be.
   bool downloadFails = false;
   String downloadedSha = 'c0ffee';
@@ -656,10 +673,12 @@ class MockPlatformService implements PlatformService {
   /// request carrying the ETag of a 200 answer gets a 304, as from a server.
   final fetchAnswers = <String, ({int status, String? etag, String? body})>{};
   final fetched = <String>[];
+  final fetchedCerts = <String?>[];
 
   @override
-  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag, String? cert}) async {
     fetched.add(url);
+    fetchedCerts.add(cert);
     final a = fetchAnswers[url];
     if (a == null) return (status: 0, etag: null, body: null);
     if (a.status == 200 && etag != null && etag == a.etag) return (status: 304, etag: etag, body: null);
@@ -671,9 +690,14 @@ class MockPlatformService implements PlatformService {
     String repo, {
     String? etag,
     bool beta = false,
+    required String base,
+    String? cert,
   }) async {
     checks.add(etag);
     checkBeta.add(beta);
+    checkBases.add(base);
+    checkCerts.add(cert);
+    final checkStatus = baseStatus[base] ?? this.checkStatus;
     if (beta && checkStatus == 200) {
       return {
         'status': 200,
@@ -690,7 +714,8 @@ class MockPlatformService implements PlatformService {
   }
 
   @override
-  Future<String?> selfUpdateDownload(String url) async {
+  Future<String?> selfUpdateDownload(String url, {String? cert}) async {
+    downloadCerts.add(cert);
     await Future<void>.delayed(const Duration(seconds: 3));
     return downloadFails ? null : updatePath;
   }
@@ -819,6 +844,30 @@ class MockPlatformService implements PlatformService {
   Future<void> companionIncomingClear() async {
     incomingCleared++;
     incoming = null;
+  }
+
+  /// Every [lanUpdateBrowse] asked, the phones "found", and each fetch
+  /// asked for (host, port, build); a fetch of an offer whose `release` is
+  /// null fails.
+  final lanBrowse = <bool>[];
+  List<Map<String, Object?>> lanOffers = [];
+  final lanFetches = <(String, int, int)>[];
+
+  @override
+  Future<void> lanUpdateBrowse(bool on) async => lanBrowse.add(on);
+
+  @override
+  Future<List<Map<String, Object?>>> lanUpdateOffers() async => lanOffers;
+
+  @override
+  Future<({String path, String release})?> lanUpdateFetch(String host, int port, int build, int maxBytes) async {
+    lanFetches.add((host, port, build));
+    for (final o in lanOffers) {
+      if (o['host'] == host && o['port'] == port && o['release'] is String) {
+        return (path: incomingCopyPathFor(build), release: o['release'] as String);
+      }
+    }
+    return null;
   }
 
   @override

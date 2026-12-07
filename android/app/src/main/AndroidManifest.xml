@@ -28,6 +28,11 @@
          Android's installer does not, so Connectivity asks. No location is
          read, and never in the background. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- A phone offering an update on the local network (LanUpdate.kt):
+         mDNS answers are multicast, which some Wi-Fi chips drop unless an
+         app holds a multicast lock. Held only while OpenDash looks, parked
+         or locked. A normal permission. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

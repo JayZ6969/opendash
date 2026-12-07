@@ -1,0 +1,119 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/vehicle_data.dart';
+import '../providers/mock_provider.dart';
+import '../services/analytics_logger.dart';
+import '../services/prefs_service.dart';
+import '../services/trusted_clock.dart';
+import 'ota_state.dart';
+import 'screen_state.dart';
+import 'whats_new.dart';
+
+/// The build whose card was answered during this stop in Park, or null.
+/// "Not now" (or "Install now", whatever Android's installer then says)
+/// puts it away until the scooter leaves Park, unlocked: the next stop in
+/// Park brings it back. The bell and the Updates row keep saying it waits.
+final updateOfferProvider = NotifierProvider<UpdateOffer, int?>(UpdateOffer.new);
+
+class UpdateOffer extends Notifier<int?> {
+  @override
+  int? build() {
+    ref.listen(vehicleProvider.select((v) => !v.locked && v.vehicleState == VehicleState.parked), (_, parked) {
+      if (!parked && state != null) state = null;
+    });
+    return null;
+  }
+
+  // A build from the phone keeps the event it always had.
+  void _log(int build, String answer) =>
+      logEvent('selfupdate', ref.read(otaProvider).fromPhone ? 'phone_card' : 'update_card', {'build': build, 'answer': answer});
+
+  void later(int build) {
+    _log(build, 'later');
+    state = build;
+  }
+
+  /// The install's own gates, passcode and Android's confirmation follow.
+  void install(int build) {
+    _log(build, 'install');
+    state = build;
+    ref.read(otaProvider.notifier).startInstall();
+  }
+}
+
+/// An update verified and ready, the phone's or one this dashboard
+/// downloaded, that the card would show now: in Park on our own home
+/// screen, unlocked, proven stopped and calm (`homeCalmProvider`), not
+/// skipped, not answered during this stop. Gone once it is installing,
+/// installed or replaced.
+final updateCardProvider = Provider<OtaRelease?>((ref) {
+  final ota = ref.watch(otaProvider);
+  final release = ota.release;
+  if (ota.status != OtaStatus.ready || release == null || !ota.offered) return null;
+  if (ref.watch(updateOfferProvider) == release.build) return null;
+  if (ref.watch(screenStateProvider) != ScreenState.parked) return null;
+  return ref.watch(homeCalmProvider) ? release : null;
+});
+
+/// With no answered check for this long, a card asks for Wi-Fi: on the
+/// scooter's mobile data GitHub mostly never answers.
+const staleCheckAfter = Duration(days: 10);
+
+/// The card asking for Wi-Fi, once answered, stays away this long.
+const staleNudgeQuiet = Duration(days: 3);
+
+/// The days since a check last got an answer (or, never answered, since
+/// this install first had a trusted clock, [firstTrustedMs]) when the card
+/// asking for Wi-Fi is due by its own rules, else null: automatic checks
+/// on, a trusted clock, at least [staleCheckAfter], not on Wi-Fi now (where
+/// the check runs by itself), no update already offered, and not answered
+/// in the last [staleNudgeQuiet].
+int? staleCheckDays({
+  required OtaData ota,
+  required bool trusted,
+  required int nowMs,
+  required int firstTrustedMs,
+  required bool wifi,
+  required int laterMs,
+}) {
+  if (!ota.auto || !trusted || wifi || ota.checking) return null;
+  if (ota.offered && ota.status != OtaStatus.upToDate) return null;
+  final since = ota.checkedAtMs ?? (firstTrustedMs > 0 ? firstTrustedMs : null);
+  if (since == null || nowMs < since) return null;
+  final days = (nowMs - since) ~/ Duration.millisecondsPerDay;
+  if (days < staleCheckAfter.inDays) return null;
+  if (laterMs > 0 && nowMs >= laterMs && nowMs - laterMs < staleNudgeQuiet.inMilliseconds) return null;
+  return days;
+}
+
+/// When the rider last answered the card asking for Wi-Fi (trusted clock,
+/// ms; 0 for never).
+final updateNudgeProvider = NotifierProvider<UpdateNudge, int>(UpdateNudge.new);
+
+class UpdateNudge extends Notifier<int> {
+  @override
+  int build() => PrefsService.getInt(PrefsKeys.updateNudgeLater, 0);
+
+  /// [answer]: `wifi` or `later`. Either keeps the card away for
+  /// [staleNudgeQuiet]; once Wi-Fi joins the check runs by itself.
+  void answered(String answer, int days) {
+    logEvent('selfupdate', 'stale_card', {'days': days, 'answer': answer});
+    final now = TrustedClock.now().millisecondsSinceEpoch;
+    PrefsService.setInt(PrefsKeys.updateNudgeLater, now);
+    state = now;
+  }
+}
+
+/// [staleCheckDays] at a calm stop in Park on our own home screen. Decided
+/// again at every change of screen, so the days are counted at each stop.
+final updateNudgeCardProvider = Provider<int?>((ref) {
+  if (ref.watch(screenStateProvider) != ScreenState.parked || !ref.watch(homeCalmProvider)) return null;
+  return staleCheckDays(
+    ota: ref.watch(otaProvider),
+    trusted: TrustedClock.trusted,
+    nowMs: TrustedClock.now().millisecondsSinceEpoch,
+    firstTrustedMs: PrefsService.getInt(PrefsKeys.updateFirstTrusted, 0),
+    wifi: ref.watch(vehicleProvider.select((v) => v.wifiConnected)),
+    laterMs: ref.watch(updateNudgeProvider),
+  );
+});

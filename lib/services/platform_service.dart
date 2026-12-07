@@ -324,16 +324,19 @@ abstract class PlatformService {
 
   // ---- OpenDash updating itself (`lib/state/ota_state.dart`) ----
 
-  /// Asks GitHub for the newest full release of [repo], or with [beta] for
-  /// its newest releases, pre-releases included. `status` is the HTTP
-  /// status, or 0 for no answer; a 200 carries the release, or with [beta]
-  /// `releases`, a list of them (see `SelfUpdate.check` in the Android code).
-  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag, bool beta = false});
+  /// Asks [base] (GitHub's API, or a source that answers as it does) for
+  /// the newest full release of [repo], or with [beta] for its newest
+  /// releases, pre-releases included. `status` is the HTTP status, or 0 for
+  /// no answer; a 200 carries the release, or with [beta] `releases`, a list
+  /// of them (see `SelfUpdate.check` in the Android code). [cert]: the
+  /// SHA-256 of the one certificate trusted at [base] (a pinned source).
+  Future<Map<String, Object?>> selfUpdateCheck(String repo, {String? etag, bool beta = false, required String base, String? cert});
 
   /// GETs the text at [url], with `If-None-Match: etag` when given. `status`
   /// is the HTTP status, or 0 for no answer or a body over 1 MB; `body` is
-  /// there on a 200.
-  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag});
+  /// there on a 200. [cert]: [url]'s host is an update source pinned to the
+  /// certificate with that SHA-256, trusted alone.
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag, String? cert});
 
   /// Posts the anonymous usage ping [ping] to [url], wrapped with a proof
   /// of work solved here (`{"ping": ping, "n": proof}`); the HTTP status,
@@ -346,8 +349,9 @@ abstract class PlatformService {
   Future<int> usagePingStaged(String url, String body);
 
   /// Downloads OpenDash's own update from [url]; the file's path, or null.
+  /// [cert]: as for [selfUpdateCheck], for a release a pinned source gave.
   /// [cancelDownload] with [selfUpdateFile] stops it.
-  Future<String?> selfUpdateDownload(String url);
+  Future<String?> selfUpdateDownload(String url, {String? cert});
   static const selfUpdateFile = 'opendash-update.apk';
 
   /// Bytes written so far by the download of [filename].
@@ -410,6 +414,21 @@ abstract class PlatformService {
 
   /// Removes what the companion left.
   Future<void> companionIncomingClear();
+
+  // ---- a phone offering an update on the local network (`LanUpdate.kt`) ----
+
+  /// Looks for `_opendash-update._tcp` on the local network while [on];
+  /// announces nothing.
+  Future<void> lanUpdateBrowse(bool on);
+
+  /// What each phone found while browsing says it holds: `host`, `port`
+  /// and its TXT record's `v`, `build`, `sha`, `size`. Empty when none.
+  Future<List<Map<String, Object?>>> lanUpdateOffers();
+
+  /// Fetches the release file and the APK [host]:[port] serves into the
+  /// place builds from the phone are copied to (at most [maxBytes]); the
+  /// APK's path and the release file's text, or null.
+  Future<({String path, String release})?> lanUpdateFetch(String host, int port, int build, int maxBytes);
 
   /// A proof-bearing usage ping the companion staged before sending it.
   Future<String?> companionUsagePending();

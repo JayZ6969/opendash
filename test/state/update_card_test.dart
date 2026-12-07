@@ -19,6 +19,9 @@ import 'package:opendash/state/firmware_state.dart';
 import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/greeting_state.dart';
 import 'package:opendash/state/passcode_gate.dart';
+import 'package:opendash/state/settings_state.dart';
+import 'package:opendash/state/update_offer.dart';
+import 'package:opendash/services/trusted_clock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/accepted_terms.dart';
@@ -28,7 +31,7 @@ import '../support/accepted_terms.dart';
 void main() {
   late MockPlatformService platform;
   Finder k(String id) => find.byKey(ValueKey(id));
-  final card = k('phone-update-card');
+  final card = k('update-card');
 
   void stage({int build = 130, String version = '0.3.0'}) {
     platform.incoming = jsonEncode({
@@ -106,9 +109,9 @@ void main() {
     expect(c.read(otaProvider).status, OtaStatus.ready);
     expect(card, findsOneWidget);
     expect(find.text('OpenDash 0.3.0 arrived from your phone'), findsOneWidget);
-    expect(k('phone-update-install'), findsOneWidget);
-    expect(k('phone-update-later'), findsOneWidget);
-    expect(tester.getSize(k('phone-update-later')).height, greaterThanOrEqualTo(64), reason: 'DashTouch.control: a labelled key');
+    expect(k('update-install'), findsOneWidget);
+    expect(k('update-later'), findsOneWidget);
+    expect(tester.getSize(k('update-later')).height, greaterThanOrEqualTo(64), reason: 'DashTouch.control: a labelled key');
   });
 
   testWidgets('not in READY or on the move: it waits for Park', (tester) async {
@@ -130,7 +133,7 @@ void main() {
   testWidgets('Later: gone for this stop, back at the next Park, and the bell says it waits meanwhile', (tester) async {
     stage();
     final c = await start(tester);
-    await tester.tap(k('phone-update-later'));
+    await tester.tap(k('update-later'));
     await tester.pump();
     expect(card, findsNothing);
     expect(c.read(bellProvider), isTrue);
@@ -147,7 +150,7 @@ void main() {
   testWidgets('Install now goes through the install\'s own gates, and the card is gone once it is installing', (tester) async {
     stage();
     final c = await start(tester);
-    await tester.tap(k('phone-update-install'));
+    await tester.tap(k('update-install'));
     await tester.pump();
     expect(c.read(passcodeGateProvider).open, isTrue);
     expect(platform.selfInstalls, isEmpty, reason: 'the passcode comes first');
@@ -172,14 +175,22 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('one this dashboard downloaded itself gets no card', (tester) async {
+  testWidgets('one this dashboard downloaded itself gets the card too, in its own words', (tester) async {
     final c = await start(tester);
     unawaited(c.read(otaProvider.notifier).check());
     await tester.pump();
     unawaited(c.read(otaProvider.notifier).startDownload());
     await tester.pump(const Duration(seconds: 5));
     expect(c.read(otaProvider).status, OtaStatus.ready);
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsOneWidget);
+    expect(find.text('OpenDash 0.2.0 is ready to install'), findsOneWidget);
+    expect(find.textContaining('It is downloaded and checked.'), findsOneWidget);
+    await tester.tap(k('update-later'));
+    await tester.pump();
     expect(card, findsNothing);
+    expect(AnalyticsLogger.instance.recent('selfupdate', 'update_card').single['data'], {'build': 120, 'answer': 'later'});
+    expect(AnalyticsLogger.instance.recent('selfupdate', 'phone_card'), isEmpty);
   });
 
   testWidgets('the phone says a send has finished: looked at now, not at the next 30 s look', (tester) async {
@@ -224,6 +235,83 @@ void main() {
       expect(await ask('updating'), {'v': 1, 'shown': false});
       await tester.pump();
       expect(updating, findsNothing);
+    });
+  });
+
+  group('no check answered for days', () {
+    const day = Duration.millisecondsPerDay;
+    final now = DateTime(2026, 12, 7, 12).millisecondsSinceEpoch;
+    int? days({
+      OtaData ota = const OtaData(),
+      bool trusted = true,
+      int firstTrusted = 0,
+      bool wifi = false,
+      int later = 0,
+    }) => staleCheckDays(ota: ota, trusted: trusted, nowMs: now, firstTrustedMs: firstTrusted, wifi: wifi, laterMs: later);
+    final release = OtaRelease(version: '0.7.0', build: 130, sha256: 'c0ffee', apkUrl: 'x');
+
+    test('ten days after the last answered check, or after the first trusted run when there was none', () {
+      expect(days(ota: OtaData(checkedAtMs: now - 9 * day)), isNull);
+      expect(days(ota: OtaData(checkedAtMs: now - 10 * day)), 10);
+      expect(days(firstTrusted: now - 12 * day), 12);
+      expect(days(), isNull, reason: 'never trusted: nothing to count from');
+      expect(days(ota: OtaData(checkedAtMs: now + day)), isNull, reason: 'a clock that went back');
+    });
+
+    test('not on Wi-Fi, a trusted clock, automatic checks, nothing offered already', () {
+      final stale = OtaData(checkedAtMs: now - 11 * day);
+      expect(days(ota: stale, wifi: true), isNull, reason: 'on Wi-Fi the check runs by itself');
+      expect(days(ota: stale, trusted: false), isNull);
+      expect(days(ota: stale.copyWith(auto: false)), isNull);
+      expect(days(ota: stale.copyWith(status: OtaStatus.available, release: () => release)), isNull);
+      expect(days(ota: stale.copyWith(status: OtaStatus.ready, release: () => release)), isNull);
+      expect(days(ota: stale.copyWith(status: OtaStatus.available, release: () => release, skippedBuild: 130)), 11,
+          reason: 'a skipped release is not an update on offer');
+    });
+
+    test('answered: away for three days', () {
+      final stale = OtaData(checkedAtMs: now - 11 * day);
+      expect(days(ota: stale, later: now - 2 * day), isNull);
+      expect(days(ota: stale, later: now - 3 * day), 11);
+    });
+
+    testWidgets('at a calm stop in Park: the card, Wi-Fi opens Connectivity, then it stays away', (tester) async {
+      final clock = DateTime(2026, 12, 7, 12);
+      TrustedClock.wall = () => clock;
+      addTearDown(TrustedClock.resetForTest);
+      SharedPreferences.setMockInitialValues({...acceptedTerms, 'updateCheckedAt': clock.millisecondsSinceEpoch - 14 * day});
+      await PrefsService.init();
+      final c = await start(tester);
+      c.read(vehicleProvider.notifier).setWifi(false);
+      await leavePark(tester, c);
+      await park(tester, c);
+      expect(k('update-nudge-card'), findsOneWidget);
+      expect(find.text("OpenDash hasn't checked for updates in 14 days"), findsOneWidget);
+      expect(find.text('Join Wi-Fi for a minute so it can look.'), findsOneWidget);
+      expect(tester.getSize(k('update-nudge-later')).height, greaterThanOrEqualTo(64));
+      await tester.tap(k('update-nudge-wifi'));
+      await tester.pump();
+      expect(c.read(settingsScreenOpenProvider), isTrue);
+      expect(c.read(settingsSectionProvider), SettingsSection.connectivity);
+      expect(AnalyticsLogger.instance.recent('selfupdate', 'stale_card').single['data'], {'days': 14, 'answer': 'wifi'});
+      c.read(settingsScreenOpenProvider.notifier).close();
+      await leavePark(tester, c);
+      await park(tester, c);
+      expect(k('update-nudge-card'), findsNothing, reason: 'answered: three days away');
+    });
+
+    testWidgets('on Wi-Fi it never comes up', (tester) async {
+      final clock = DateTime(2026, 12, 7, 12);
+      TrustedClock.wall = () => clock;
+      addTearDown(TrustedClock.resetForTest);
+      SharedPreferences.setMockInitialValues({...acceptedTerms, 'updateCheckedAt': clock.millisecondsSinceEpoch - 14 * day});
+      await PrefsService.init();
+      platform.checkStatus = 0;
+      final c = await start(tester);
+      await leavePark(tester, c);
+      await park(tester, c);
+      expect(c.read(vehicleProvider).wifiConnected, isTrue);
+      expect(k('update-nudge-card'), findsNothing);
     });
   });
 }

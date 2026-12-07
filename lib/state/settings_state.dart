@@ -108,6 +108,12 @@ class SettingsScreenOpen extends Notifier<bool> {
     state = true;
   }
 
+  /// Settings at [section]. Refused riding or locked, as [open].
+  void openAt(SettingsSection section) {
+    open();
+    if (state) ref.read(settingsSectionProvider.notifier).set(section);
+  }
+
   /// Visits are brief and hours apart, so the next one starts at the top.
   void close() {
     state = false;

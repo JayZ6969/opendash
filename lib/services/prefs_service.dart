@@ -193,14 +193,22 @@ abstract final class PrefsKeys {
   static const crashCount = 'crashCount';
 
   /// OpenDash updating itself (`lib/state/ota_state.dart`). `updateAuto`:
-  /// check by itself (default) or only when asked. `updateEtag` /
-  /// `updateCheckedAt`: the last answered check. `updateFound`: the newer
+  /// check by itself (default) or only when asked. `updateEtags` (by
+  /// source, JSON) / `updateCheckedAt`: the last answered check.
+  /// `updateSource`: the source list and the one in it that answered last
+  /// (JSON). `updateFirstTrusted`: when this install first had a trusted
+  /// clock, and `updateNudgeLater` when the rider last answered the card
+  /// that asks for Wi-Fi (`lib/state/update_offer.dart`). `updateFound`: the newer
   /// release it found, kept so a "not modified" answer still has it.
   /// `updateSeen` / `updateSkipped`: the build numbers the rider has seen on
   /// the screen, or skipped. `updateBeta`: the beta channel, off by default.
   static const updateAuto = 'updateAuto';
   static const updateBeta = 'updateBeta';
   static const updateEtag = 'updateEtag';
+  static const updateEtags = 'updateEtags';
+  static const updateSource = 'updateSource';
+  static const updateFirstTrusted = 'updateFirstTrusted';
+  static const updateNudgeLater = 'updateNudgeLater';
   static const updateCheckedAt = 'updateCheckedAt';
   static const updateFound = 'updateFound';
   static const updateSeen = 'updateSeen';

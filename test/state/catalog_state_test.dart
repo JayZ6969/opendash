@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/constants.dart';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/providers/mock_provider.dart';
@@ -27,6 +28,8 @@ void main() {
     CatalogApp.androidSettingsId,
     CatalogApp.stockDashboardId,
   ];
+
+  final mirrorCatalog = '${kMirrorBase.substring(0, kMirrorBase.length - 3)}/catalog/v1/catalog.json';
 
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
@@ -225,13 +228,14 @@ void main() {
   // the next six-hourly one.
   test('a look that gets no answer is tried once more after fifteen minutes, and no more', () {
     run((async, c, p) {
-      expect(p.fetched, [kCatalogUrl]);
+      // GitHub Pages, then the mirror beside the build's own mirror source.
+      expect(p.fetched, [kCatalogUrl, mirrorCatalog]);
       async.elapse(CatalogNotifier.retryAfter - const Duration(minutes: 1));
-      expect(p.fetched, hasLength(1));
+      expect(p.fetched, hasLength(2));
       async.elapse(const Duration(minutes: 2));
-      expect(p.fetched, hasLength(2), reason: 'the retry');
+      expect(p.fetched, hasLength(4), reason: 'the retry');
       async.elapse(CatalogNotifier.refreshEvery - CatalogNotifier.retryAfter - const Duration(minutes: 2));
-      expect(p.fetched, hasLength(2), reason: 'a failed retry waits for the next look');
+      expect(p.fetched, hasLength(4), reason: 'a failed retry waits for the next look');
       expect([for (final e in log('rejected')) e['reason']], ['unreachable', 'unreachable']);
     });
   });
@@ -407,5 +411,143 @@ void main() {
       expect(catalogDigest('{}'), isNot(catalogDigest('{} ')));
       expect(catalogDigest('{}'), catalogDigest('{}'));
     });
+  });
+
+  group('the catalogue from the mirror', () {
+    test('mirror is beside each /gh source: the build\'s first, then the catalogue\'s, pins kept', () {
+      expect(mirrorCatalog, 'https://opendash-releases.abhijithvijayan.workers.dev/catalog/v1/catalog.json');
+      final pin = 'ab' * 32;
+      final got = catalogSources(
+        [UpdateSource('https://203.0.113.5/gh/', certSha256: pin), UpdateSource(kGitHubApi), UpdateSource(kMirrorBase)],
+        builtInUpdateSources(),
+      );
+      expect(got, <UpdateSource>[
+        UpdateSource(kCatalogUrl),
+        UpdateSource(mirrorCatalog),
+        UpdateSource('https://203.0.113.5/catalog/v1/catalog.json', certSha256: pin),
+      ]);
+    });
+
+    test('GitHub Pages not answering: the mirror\'s signed copy is taken, logged by its place', () {
+      run(
+        before: (p) {
+          p.fetchAnswers[mirrorCatalog] = (status: 200, etag: '"m"', body: fx('v2.json'));
+          p.fetchAnswers['$mirrorCatalog.sig'] = (status: 200, etag: null, body: fx('v2.json.sig'));
+        },
+        (async, c, p) {
+          expect(ids(), contains('zzz'));
+          expect(log('loaded').single, {'issued': 2, 'source': 1});
+          expect(PrefsService.has(PrefsKeys.catalogEtag), isFalse, reason: "a mirror's ETag is not GitHub's");
+          expect(AnalyticsLogger.instance.recent('catalog', 'loaded').toString(), isNot(contains('workers.dev')));
+        },
+      );
+    });
+
+    test('a mirror copy with another signature is refused as any other', () {
+      run(
+        before: (p) {
+          p.fetchAnswers[mirrorCatalog] = (status: 200, etag: null, body: fx('v2.json'));
+          p.fetchAnswers['$mirrorCatalog.sig'] = (status: 200, etag: null, body: fx('v3.json.sig'));
+        },
+        (async, c, p) {
+          expect(ids(), bundledIds);
+          expect(log('rejected').first, containsPair('reason', 'signature'));
+          expect(log('rejected').first, containsPair('source', 1));
+        },
+      );
+    });
+
+    test('the pinned address source the catalogue names is asked with its pin', () {
+      final pin = 'cd' * 32;
+      run(
+        bundledJson: () {
+          final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+          return jsonEncode({...doc, 'updateSources': [{'url': 'https://203.0.113.5/gh', 'certSha256': pin}]});
+        }(),
+        (async, c, p) {
+          // The bundled copy is not a verified one: its list is not used for the catalogue.
+          expect(p.fetched, [kCatalogUrl, mirrorCatalog]);
+        },
+      );
+    });
+
+    test('UPDATE_IP_SOURCE: a third built-in source, pinned; anything else is absent', () {
+      final pin = 'ef' * 32;
+      expect(builtInUpdateSources(ipSource: '{"url":"https://198.51.100.7/gh","certSha256":"$pin"}'), <UpdateSource>[
+        UpdateSource(kGitHubApi),
+        UpdateSource(kMirrorBase),
+        UpdateSource('https://198.51.100.7/gh', certSha256: pin),
+      ]);
+      for (final bad in ['', 'nope', '{"url":"https://198.51.100.7/gh"}', '{"url":"http://198.51.100.7/gh","certSha256":"$pin"}']) {
+        expect(builtInUpdateSources(ipSource: bad), hasLength(2), reason: bad);
+      }
+    });
+  });
+
+  group('update sources', () {
+    String withSources(Object? sources) {
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      return jsonEncode({...doc, 'updateSources': ?sources});
+    }
+
+    final builtIn = (list: <UpdateSource>[UpdateSource(kGitHubApi), UpdateSource(kMirrorBase)], catalog: false);
+    void sources(ProviderContainer c, ({List<UpdateSource> list, bool catalog}) want) {
+      final got = c.read(updateSourcesProvider);
+      expect(got.list, want.list);
+      expect(got.catalog, want.catalog);
+    }
+    final pin = 'AB' * 32;
+
+    test('none named: the build\'s own, GitHub then the mirror, neither pinned', () {
+      run((async, c, p) {
+        sources(c, builtIn);
+        expect(kUpdateSources, [kGitHubApi, kMirrorBase]);
+      });
+    });
+
+    test('named, every one https: they replace the build\'s list, in their order', () {
+      run(bundledJson: withSources(['https://mirror.example.org/gh/', 'https://api.github.com']), (async, c, p) {
+        sources(c, (list: <UpdateSource>[UpdateSource('https://mirror.example.org/gh/'), UpdateSource(kGitHubApi)], catalog: true));
+      });
+    });
+
+    test('a source pinned to its certificate, by address, v4 or v6', () {
+      run(
+        bundledJson: withSources([
+          {'url': 'https://203.0.113.5/gh', 'certSha256': pin},
+          {'url': 'https://[2001:db8::5]:8443/gh/', 'certSha256': pin},
+          kGitHubApi,
+        ]),
+        (async, c, p) {
+          sources(c, (
+            list: <UpdateSource>[
+              UpdateSource('https://203.0.113.5/gh', certSha256: pin.toLowerCase()),
+              UpdateSource('https://[2001:db8::5]:8443/gh/', certSha256: pin.toLowerCase()),
+              UpdateSource(kGitHubApi),
+            ],
+            catalog: true,
+          ));
+        },
+      );
+    });
+
+    for (final bad in <Object?>[
+      <String>[],
+      ['https://ok.example.org', 'http://plain.example.org'],
+      ['https://ok.example.org', 7],
+      ['https://user@ok.example.org'],
+      'https://ok.example.org',
+      [{'url': 'http://203.0.113.5/gh', 'certSha256': 'ab' * 32}],
+      [{'url': 'https://203.0.113.5/gh', 'certSha256': 'ab' * 31}],
+      [{'url': 'https://203.0.113.5/gh', 'certSha256': 'zz' * 32}],
+      [{'url': 'https://203.0.113.5/gh', 'extra': 1}],
+      ['https://ok.example.org', {'certSha256': 'ab' * 32}],
+    ]) {
+      test('$bad changes nothing', () {
+        run(bundledJson: withSources(bad), (async, c, p) {
+          sources(c, builtIn);
+        });
+      });
+    }
   });
 }

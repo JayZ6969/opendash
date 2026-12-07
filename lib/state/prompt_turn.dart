@@ -8,13 +8,13 @@ import 'firmware_state.dart';
 import 'flagged_prompt.dart';
 import 'hints.dart';
 import 'notices_state.dart';
-import 'phone_update_offer.dart';
 import 'prompt_surface.dart';
 import 'riding_lockout.dart';
 import 'storage_wear_state.dart';
 import 'terms.dart';
 import 'theme_offer.dart';
 import 'theme_states.dart';
+import 'update_offer.dart';
 import 'whats_new.dart';
 
 /// Every prompt, card or dialog that comes up by itself, in the order they
@@ -50,9 +50,10 @@ enum DashPrompt {
   /// news about the app.
   storageWarning,
 
-  /// An update the rider sent from the phone has arrived: an answer to
-  /// what they just did, before the app's own news.
-  phoneUpdate,
+  /// An update is downloaded, checked and ready: one the rider sent from
+  /// the phone (an answer to what they just did) or one this dashboard
+  /// found and fetched on Wi-Fi. Before the app's own news.
+  update,
 
   /// A notice from the project in the signed catalogue: a known problem,
   /// an update to take, news. Before the app's own news.
@@ -60,6 +61,10 @@ enum DashPrompt {
 
   /// An update's notes (or the way back to them after a Show me).
   whatsNew,
+
+  /// No check for updates has been answered for days: join Wi-Fi. After
+  /// the notes of the build that runs, before tours and offers.
+  updateNudge,
 
   /// A fresh install's tour of its dashboard, once, before any theme card.
   welcomeTour,
@@ -101,9 +106,10 @@ final promptWantsProvider = Provider.family<bool, DashPrompt>((ref, p) => switch
       DashPrompt.themeGuide => ref.watch(themeGuideProvider) != null,
       DashPrompt.flaggedApp => ref.watch(flaggedPromptProvider.select((a) => a.isNotEmpty)) && ref.watch(homeCalmProvider),
       DashPrompt.storageWarning => ref.watch(storageWarningProvider) != null && ref.watch(homeCalmProvider),
-      DashPrompt.phoneUpdate => ref.watch(phoneUpdateCardProvider) != null,
+      DashPrompt.update => ref.watch(updateCardProvider) != null,
       DashPrompt.notice => ref.watch(noticeWantedProvider) != null,
       DashPrompt.whatsNew => ref.watch(whatsNewCardProvider) != null || ref.watch(whatsNewReturnProvider) != null,
+      DashPrompt.updateNudge => ref.watch(updateNudgeCardProvider) != null,
       DashPrompt.welcomeTour => ref.watch(welcomeTourWantedProvider) != null,
       DashPrompt.themeOffer => ref.watch(themeOfferWantedProvider) != null,
       DashPrompt.themeMoved => ref.watch(themeMovedWantedProvider) != null,
