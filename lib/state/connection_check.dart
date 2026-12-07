@@ -37,6 +37,17 @@ class ConnectionCheck extends Notifier<({bool running, List<String>? lines})> {
           '  1.1.1.1 (used for OpenDash downloads): '
               '${c['ok'] == true ? 'answers${_ms(c['took_ms'])}' : 'no answer${_ms(c['took_ms'])}${c['error'] == null ? '' : ' · ${c['error']}'}'}'
               ' · system-wide Private DNS ${c['dot'] == true ? 'would be reachable' : 'port not reachable'}',
+        if (n['resolvers'] case final List rs when rs.isNotEmpty)
+          '  Name lookups: ${[
+            for (final r in rs.cast<Map<String, Object?>>())
+              '${r['name']} ${r['ok'] == true ? 'answers${_ms(r['took_ms'])}' : 'no answer${_ms(r['took_ms'])}'}',
+          ].join(' · ')}',
+        if (n['direct'] case final Map d)
+          '  ${d['host']} (by address): ${switch (d['stage']) {
+            'done' => 'reached (HTTP ${d['status']}) · answer${_ms(d['https_ms'])}',
+            'https' => 'no answer over HTTPS${_ms(d['failed_ms'])}',
+            _ => 'address not found${_ms(d['failed_ms'])}',
+          }}${d['stage'] != 'done' && d['error'] != null ? ' · ${d['error']}' : ''}',
         for (final h in (n['hosts'] as List? ?? const []).cast<Map<String, Object?>>())
           '  ${h['host']}: ${switch (h['stage']) {
             'done' => 'reached (HTTP ${h['status']}) · name${_ms(h['dns_ms'])}, connect${_ms(h['connect_ms'])}, answer${_ms(h['https_ms'])}',

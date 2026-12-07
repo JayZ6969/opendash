@@ -85,11 +85,29 @@ object Net {
         "google6" to "[2001:4860:4860::8888]",
     )
 
+    /// One of [RESOLVERS] over HTTPS; [sockets] ties it to one network, for
+    /// the connection check.
+    fun resolverAt(address: String, sockets: SocketFactory? = null): DnsOverHttps {
+        val client = base.newBuilder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS)
+        if (sockets != null) client.socketFactory(sockets)
+        return DnsOverHttps.Builder().client(client.build()).url("https://$address/dns-query".toHttpUrl()).build()
+    }
+
+    /// A client for asking a host at an address of [name] with no SNI
+    /// (`DirectTls`): HTTP/1.1 so the Host header is what the server reads,
+    /// the certificate checked against [name]. [sockets] ties it to one network.
+    fun byAddressClient(name: String, sockets: SocketFactory? = null): OkHttpClient {
+        val client = base.newBuilder()
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .followRedirects(false)
+            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
+            .hostnameVerifier { _, session -> okhttp3.internal.tls.OkHostnameVerifier.verify(name, session) }
+        if (sockets != null) client.socketFactory(sockets)
+        return client.build()
+    }
+
     private fun overHttps(address: String): Dns {
-        val doh = DnsOverHttps.Builder()
-            .client(base.newBuilder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build())
-            .url("https://$address/dns-query".toHttpUrl())
-            .build()
+        val doh = resolverAt(address)
         return object : Dns {
             override fun lookup(hostname: String) = within(RESOLVER_WITHIN_MS) { doh.lookup(hostname) }
         }

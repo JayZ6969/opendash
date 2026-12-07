@@ -511,6 +511,11 @@ class MockPlatformService implements PlatformService {
       'ipv6': false,
       'mtu': 1500,
       'cloudflare': {'ok': true, 'addresses': 2, 'took_ms': 120, 'dot': true},
+      'resolvers': [
+        {'name': 'cloudflare', 'ok': true, 'addresses': 1, 'took_ms': 95},
+        {'name': 'google', 'ok': false, 'error': 'SocketTimeoutException: timeout', 'took_ms': 4001},
+      ],
+      'direct': {'host': 'api.github.com', 'stage': 'done', 'dns_ms': 90, 'status': 200, 'https_ms': 280},
       'hosts': [
         {
           'host': 'api.github.com',
