@@ -2944,7 +2944,7 @@ void main() {
       island((async, c, b, platform, v) {
         clock(async);
         open(async, c, auto);
-        final quiet = DashIsland.tuckAfter - DashIsland.tuckHintFor;
+        var quiet = DashIsland.tuckAfter - DashIsland.tuckHintFor;
         for (var i = 0; i < DashIsland.tuckHintsShown; i++) {
           async.elapse(quiet - ms);
           expect(subText(b.sets.last), isNot(DashIsland.tuckingText));
@@ -2960,6 +2960,10 @@ void main() {
           expect(b.sets.last.containsKey('ends_at'), isFalse);
           b.emit('tap', {'id': 'untuck'});
           expect(b.sets.last['state'], 'compact');
+          // Untucked by the rider, the hint comes on top of the whole quiet
+          // time: taken from it, the row was up ~2 s, too short to reach
+          // Apps (2026-12-07).
+          quiet = DashIsland.tuckAfter - DashIsland.tuckWarning;
         }
         // From the fourth on, only the last second says anything.
         async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning - ms);
@@ -3006,6 +3010,13 @@ void main() {
           expect(b.sets.last['tucking'], isFalse);
           b.emit('tap', {'id': 'untuck'});
           expect(b.sets.last['ghost'], isTrue, reason: 'back to the row alone');
+          // Untucked by the rider, the row stays its whole quiet time
+          // before the tuck starts again, hint or not.
+          async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning - ms);
+          expect(b.sets.last['ghost'], isTrue);
+          expect(b.sets.last['tucking'], isFalse);
+          async.elapse(ms);
+          expect(b.sets.last['tucking'], isTrue);
         });
       });
     }
@@ -3040,6 +3051,54 @@ void main() {
         async.elapse(DashIsland.tuckAfter - ms);
         expect(b.sets.last['state'], 'compact');
         async.elapse(ms);
+        expect(b.sets.last['state'], 'tucked');
+      });
+    });
+
+    for (final id in ['trunk', 'row']) {
+      test('a touch on "Tucking away" only brings it back: the tap it ends in on $id does nothing else', () {
+        island((async, c, b, platform, v) {
+          clock(async);
+          v.setVehicleState(VehicleState.parked);
+          final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+          platform.setInstalled(weather.package);
+          b.emit('helper', {'drawsIsland': true, 'connected': true, 'a11y': true});
+          open(async, c, weather);
+          async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning);
+          expect(b.sets.last['tucking'], isTrue);
+          expect(b.sets.last['trunk'], isTrue);
+          b.emit('touch');
+          expect(b.sets.last['state'], 'controls');
+          b.emit('tap', {'id': id});
+          expect(c.read(vehicleProvider).trunkOpen, isFalse);
+          expect(b.sets.last['state'], 'controls', reason: 'no panel either');
+          expect(_logged('ui', 'tap'), isEmpty);
+          // The next tap acts.
+          b.emit('touch');
+          b.emit('tap', {'id': id});
+          expect(_logged('ui', 'tap'), hasLength(1));
+        });
+      });
+    }
+
+    test('a pull down that begins on "Tucking away" only brings it back too; a pull up still tucks', () {
+      island((async, c, b, platform, v) {
+        clock(async);
+        open(async, c, auto);
+        async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning);
+        expect(b.sets.last['tucking'], isTrue);
+        b.emit('touch');
+        expect(b.sets.last['pulls'], isTrue);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 1});
+        expect(b.sets.last['state'], 'compact');
+        expect(b.sets.last['tucking'], isFalse);
+        b.emit('gesture', {'kind': 'pull_down', 'up': 2});
+        expect(b.sets.last['state'], 'panel', reason: 'the next pull acts');
+        async.elapse(DashIsland.panelAutoClose);
+        async.elapse(DashIsland.tuckAfter - DashIsland.tuckWarning);
+        expect(b.sets.last['tucking'], isTrue);
+        b.emit('touch');
+        b.emit('gesture', {'kind': 'pull_up', 'up': 3});
         expect(b.sets.last['state'], 'tucked');
       });
     });
