@@ -34,6 +34,8 @@ class PlatformPlugin private constructor(
 
 
     companion object {
+        /// The host the connection check asks at its address (`reachByAddress`).
+        private const val DIRECT_HOST = "api.github.com"
         private val STOCK_PREFIXES = listOf("com.olaelectric", "com.ola.", "com.android.hmiserverapp")
 
         /// Read for the scooter survey, and nothing else is: what the head
@@ -1132,16 +1134,67 @@ class PlatformPlugin private constructor(
                     threads += Thread { reach(network, host, row) }.also { it.isDaemon = true; it.start() }
                     row
                 }
-                rows += (facts + ("cloudflare" to fallback)) to checks
+                // GitHub asked at its address with no SNI, as OpenDash's own
+                // requests are when GitHub by name stalls (DirectTls).
+                val direct = java.util.concurrent.ConcurrentHashMap<String, Any>(mapOf("host" to DIRECT_HOST, "stage" to "dns"))
+                threads += Thread { reachByAddress(network, direct) }.also { it.isDaemon = true; it.start() }
+                // Each resolver OpenDash asks names of, at its own address.
+                val resolvers = Net.RESOLVERS.map { (name, address) ->
+                    val row = java.util.concurrent.ConcurrentHashMap<String, Any>(mapOf("name" to name))
+                    threads += Thread {
+                        val t = android.os.SystemClock.elapsedRealtime()
+                        try {
+                            row["addresses"] = Net.resolverAt(address, network.socketFactory).lookup(DIRECT_HOST).size
+                            row["ok"] = true
+                        } catch (e: Exception) {
+                            row["ok"] = false
+                            row["error"] = LogText.error(e.cause ?: e, 80)
+                        }
+                        row["took_ms"] = android.os.SystemClock.elapsedRealtime() - t
+                    }.also { it.isDaemon = true; it.start() }
+                    row
+                }
+                rows += (facts + ("cloudflare" to fallback) + ("direct" to direct) + ("resolvers" to resolvers)) to checks
             }
             // A name lookup has no timeout of its own: what has not answered
             // by now is reported as stuck at the stage it reached.
             val until = android.os.SystemClock.elapsedRealtime() + 20_000
             for (t in threads) t.join(maxOf(1, until - android.os.SystemClock.elapsedRealtime()))
             val found = rows.map { (facts, checks) ->
-                facts + ("cloudflare" to HashMap(facts["cloudflare"] as Map<*, *>)) + ("hosts" to checks.map { HashMap(it) })
+                facts + ("cloudflare" to HashMap(facts["cloudflare"] as Map<*, *>)) +
+                    ("direct" to HashMap(facts["direct"] as Map<*, *>)) +
+                    ("resolvers" to (facts["resolvers"] as List<*>).map { HashMap(it as Map<*, *>) }) +
+                    ("hosts" to checks.map { HashMap(it) })
             }
             return found
+        }
+    }
+
+    /// [DIRECT_HOST] at its address over one network, no SNI, its certificate
+    /// checked against the name; stages as [reach]. The address is looked up
+    /// as OpenDash's requests look it up (Cloudflare first), never logged.
+    private fun reachByAddress(network: android.net.Network, row: MutableMap<String, Any>) {
+        fun now() = android.os.SystemClock.elapsedRealtime()
+        var t = now()
+        try {
+            val addresses = try {
+                Net.resolverAt(Net.RESOLVERS.first().second, network.socketFactory).lookup(DIRECT_HOST)
+            } catch (_: Exception) {
+                network.getAllByName(DIRECT_HOST).toList()
+            }
+            val address = addresses.firstOrNull { it is java.net.Inet4Address } ?: addresses.first()
+            row["dns_ms"] = now() - t
+            row["stage"] = "https"
+            t = now()
+            val url = okhttp3.HttpUrl.Builder().scheme("https").host(address.hostAddress!!).build()
+            Net.byAddressClient(DIRECT_HOST, network.socketFactory)
+                .newCall(okhttp3.Request.Builder().url(url).head().header("Host", DIRECT_HOST).header("User-Agent", "OpenDash").build())
+                .execute().use { row["status"] = it.code }
+            row["https_ms"] = now() - t
+            row["stage"] = "done"
+        } catch (e: Exception) {
+            row["error"] = LogText.error(e, 80)
+            row["failed_ms"] = now() - t
         }
     }
 
