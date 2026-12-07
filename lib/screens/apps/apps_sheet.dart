@@ -731,12 +731,12 @@ class _AppsSheetState extends ConsumerState<AppsSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // On Wi-Fi there is nothing to say; off it, downloads often fail.
+              // On Wi-Fi there is nothing to say; off it, a download uses the scooter's data.
               if (!wifi)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Not on Wi-Fi. Connect to Wi-Fi to install or update apps.',
+                    'Not on Wi-Fi. App downloads use mobile data and can be slow.',
                     key: const ValueKey('apps-wifi-hint'),
                     style: DashText.caption(20, color: DashColors.warning),
                   ),

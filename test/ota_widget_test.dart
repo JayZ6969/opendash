@@ -273,14 +273,14 @@ void main() {
     expect(find.textContaining('build 120'), findsWidgets);
     await tester.pump(const Duration(seconds: 12));
   });
-  testWidgets('a check that cannot reach GitHub does not say up to date, and offers the companion app', (tester) async {
+  testWidgets('a check that reaches no update source does not say up to date, and offers the companion app', (tester) async {
     await pumpApp(tester);
     platform.checkStatus = 0;
     ota().check(auto: true);
     await settle(tester);
     await openUpdates(tester);
     expect(find.text('OpenDash is up to date'), findsNothing);
-    expect(find.text("Couldn't reach GitHub"), findsOneWidget);
+    expect(find.text("Couldn't check for updates"), findsOneWidget);
     expect(find.text("Check the scooter's internet connection"), findsOneWidget);
     expect(find.text('Not checked yet'), findsNothing, reason: 'it was checked; GitHub did not answer');
     expect(k('ota-check'), findsOneWidget, reason: 'it can be tried again');
@@ -292,7 +292,7 @@ void main() {
     platform.checkStatus = 200;
     ota().check();
     await settle(tester);
-    expect(find.text("Couldn't reach GitHub"), findsNothing);
+    expect(find.text("Couldn't check for updates"), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 

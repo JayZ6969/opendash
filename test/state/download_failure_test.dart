@@ -49,7 +49,7 @@ void main() {
       'other': 'Download failed. Try again.',
     };
     texts.forEach((reason, text) => expect(downloadFailureText(reason, mobileData: false), text, reason: reason));
-    expect(downloadFailureText('timeout', mobileData: true), "GitHub didn't answer on mobile data. Try on Wi-Fi.");
+    expect(downloadFailureText('timeout', mobileData: true), 'The download timed out on mobile data. Try again, or on Wi-Fi.');
     expect(downloadFailureText('timeout', mobileData: false), 'The download timed out. Try again.');
   });
 
@@ -100,7 +100,7 @@ void main() {
       setUp_(wifi: false);
       platform.releasesFailure = 'timeout';
       install(async);
-      expect(tile(), "GitHub didn't answer on mobile data. Try on Wi-Fi.");
+      expect(tile(), 'The download timed out on mobile data. Try again, or on Wi-Fi.');
       expect(refused()['wifi'], isFalse);
     });
   });
