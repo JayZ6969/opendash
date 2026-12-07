@@ -116,6 +116,15 @@ DialMark? dialMarkFor(VehicleData v) {
 /// accent while the throttle is live, PARKED in ash otherwise, nothing once
 /// moving.
 /// Colour-blind riders get the word.
+/// Whether [StateWordmark] writes a word: the power bar's caption, in the
+/// same place, gives way to it (REGEN was drawn over READY at a stop).
+bool stateWordShown(VehicleData v) =>
+    v.hhmisStale ||
+    v.reverse ||
+    v.parkAssist ||
+    v.cruiseMode == CruiseMode.active ||
+    (v.speed <= 0 && (v.vehicleState == VehicleState.ready || v.vehicleState == VehicleState.parked));
+
 class StateWordmark extends ConsumerWidget {
   const StateWordmark({super.key});
 

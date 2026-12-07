@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
-import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor;
+import '../../screens/dashboard/dashboard_screen.dart' show StateWordmark, dialMarkFor, stateWordShown;
 import '../../screens/apps/app_icons.dart';
 import '../../state/active_theme.dart';
 import '../../state/apps_state.dart';
@@ -1468,7 +1468,7 @@ class _ClassicParts implements ClassicParts {
             builder: (context, ref, _) => PowerBar(
               power: ref.watch(vehicleProvider.select((v) => v.power)),
               limited: ref.watch(powerViewProvider.select((p) => p.limited)),
-              parked: ref.watch(vehicleProvider.select((v) => v.vehicleState == VehicleState.parked)),
+              quiet: ref.watch(vehicleProvider.select(stateWordShown)),
               maxPower: ref.watch(vehicleProvider.select(powerBarMaxFor)),
               maxRegen: ref.watch(vehicleProvider.select(regenBarMaxFor)),
               accent: ref.watch(accentProvider),
