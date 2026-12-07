@@ -41,6 +41,15 @@ async function upstreamJson(url, env, ctx) {
   return { status: res.status, text: await res.text() };
 }
 
+// A front door on a bare IP (vps/) forwards here and names itself, so the
+// asset links it hands out lead back through it, not to workers.dev. It only
+// changes the caller's own answer.
+export function originFor(request, url) {
+  const front = request.headers.get('X-Mirror-Origin');
+  if (front && /^https:\/\/(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\])(:\d{1,5})?$/.test(front)) return front;
+  return url.origin;
+}
+
 async function api(request, env, ctx, repo, path, url) {
   let upstream;
   if (path === 'releases/latest') {
@@ -56,8 +65,9 @@ async function api(request, env, ctx, repo, path, url) {
   if (up.status === 502) return new Response('upstream unavailable', { status: 502 });
   if (up.status === 404) return notFound();
   const parsed = JSON.parse(up.text);
+  const origin = originFor(request, url);
   const body = JSON.stringify(
-    Array.isArray(parsed) ? parsed.map((r) => rewriteAssets(r, url.origin, repo)) : rewriteAssets(parsed, url.origin, repo),
+    Array.isArray(parsed) ? parsed.map((r) => rewriteAssets(r, origin, repo)) : rewriteAssets(parsed, origin, repo),
   );
   const etag = `"${await sha1(body)}"`;
   if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers: { ETag: etag } });

@@ -99,3 +99,40 @@ test('only GET', async () => {
   const r = await worker.fetch(new Request(ORIGIN + '/gh/repos/abhijithvijayan/opendash/releases/latest', { method: 'POST' }), {}, ctx);
   assert.equal(r.status, 405);
 });
+
+test('an IP front door gets links through itself; anything else is ignored', async () => {
+  const path = '/gh/repos/abhijithvijayan/opendash/releases/latest';
+  let body = await (await get(path, { 'X-Mirror-Origin': 'https://203.0.113.5' })).json();
+  assert.match(body.assets[0].browser_download_url, /^https:\/\/203\.0\.113\.5\/gh\/asset\//);
+  body = await (await get(path, { 'X-Mirror-Origin': 'https://[2001:db8::5]:8443' })).json();
+  assert.match(body.assets[0].browser_download_url, /^https:\/\/\[2001:db8::5\]:8443\/gh\/asset\//);
+  for (const bad of ['http://203.0.113.5', 'https://evil.example', 'https://203.0.113.5/x']) {
+    body = await (await get(path, { 'X-Mirror-Origin': bad })).json();
+    assert.ok(body.assets[0].browser_download_url.startsWith(ORIGIN), bad);
+  }
+});
+
+test('the IP front door forwards only /gh/ GETs and nothing of the caller but If-None-Match', async () => {
+  const { handler } = await import('./front/front.mjs');
+  const seen = [];
+  const h = handler('https://203.0.113.5', 'https://up.example', async (url, init) => {
+    seen.push({ url, init });
+    return new Response(null, { status: 304, headers: { ETag: '"x"', 'Set-Cookie': 'no' } });
+  });
+  const res = () => {
+    const r = { status: 0, headers: null, writeHead(s, hd) { r.status = s; r.headers = hd; return r; }, end() { return r; } };
+    return r;
+  };
+  let r = res();
+  await h({ method: 'GET', url: '/gh/repos/abhijithvijayan/opendash/releases/latest', headers: { 'if-none-match': '"x"', 'x-forwarded-for': '10.0.0.9', cookie: 'c' } }, r);
+  assert.equal(r.status, 304);
+  assert.deepEqual(r.headers, { etag: '"x"' });
+  assert.equal(seen[0].url, 'https://up.example/gh/repos/abhijithvijayan/opendash/releases/latest');
+  assert.deepEqual(seen[0].init.headers, { 'X-Mirror-Origin': 'https://203.0.113.5', 'User-Agent': 'opendash-releases-front', 'If-None-Match': '"x"' });
+  for (const [method, url] of [['GET', '/'], ['POST', '/gh/repos/x'], ['GET', '/admin']]) {
+    r = res();
+    await h({ method, url, headers: {} }, r);
+    assert.equal(r.status, 404);
+  }
+  assert.equal(seen.length, 1);
+});
