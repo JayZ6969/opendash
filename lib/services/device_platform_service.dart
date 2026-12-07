@@ -347,6 +347,8 @@ class DevicePlatformService implements PlatformService {
           if ((n as Map)['cloudflare'] != null)
             'cloudflare': typed(n['cloudflare']),
           'hosts': [for (final h in n['hosts'] as List? ?? const []) typed(h)],
+          if (n['direct'] != null) 'direct': typed(n['direct']),
+          if (n['resolvers'] != null) 'resolvers': [for (final r in n['resolvers'] as List) typed(r)],
         },
     ];
   }
