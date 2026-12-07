@@ -471,9 +471,9 @@ void main() {
       expect(tester.renderObject<RenderParagraph>(texts).didExceedMaxLines, isFalse, reason: t.data);
       expect(t.style!.fontSize, greaterThanOrEqualTo(DashType.floor));
       expect(find.descendant(of: k('settings-key'), matching: find.byIcon(Icons.arrow_back_rounded)), findsNothing);
-      // Not an app for the ride: on the move the slot stays empty.
+      // Not an app for the ride: on the move the key is plain Apps, dimmed.
       await ride(tester, c, 30);
-      expect(find.descendant(of: k('apps-key'), matching: find.byType(Text)), findsNothing);
+      expect(find.descendant(of: k('apps-key'), matching: find.byIcon(Icons.arrow_back_rounded)), findsNothing);
       await ride(tester, c, 0);
       await tester.pump(const Duration(seconds: 3));
       await settle(tester);

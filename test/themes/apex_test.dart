@@ -72,12 +72,12 @@ void main() {
     expect(c.read(vehicleProvider).trunkOpen, isTrue);
   });
 
-  testWidgets('riding: no trunk key, no trip reset is offered, the picker never opens', (tester) async {
+  testWidgets('riding: the trunk key stays dimmed and opens nothing, no trip reset is offered, the picker never opens', (tester) async {
     final c = await boot(tester);
     ride(c, 30);
     await settle(tester);
     expect(find.byKey(const ValueKey('trip-reset')), findsNothing);
-    expect(find.byKey(const ValueKey('dash-trunk')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('dash-trunk')));
     await tester.tap(find.byKey(const ValueKey('trip-key')));
     await tester.tap(find.byKey(const ValueKey('mode-badge')));
     await settle(tester);
