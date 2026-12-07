@@ -316,8 +316,14 @@ class Pack {
   } on _Stop {
     pack = null;
   }
-  return (pack: r.refusals.isEmpty ? pack : null, refusals: r.refusals);
+  return (pack: r.refusals.isEmpty ? pack : null, refusals: capRefusals(r.refusals));
 }
+
+/// At most 50, then one line saying how many more: an author fixes the first
+/// ones and checks again.
+List<PackRefusal> capRefusals(List<PackRefusal> all) => all.length <= 50
+    ? all
+    : [...all.take(50), PackRefusal(PackRule.cap, 'pack', 'And ${all.length - 50} more.')];
 
 /// Brackets deeper than [limit], outside strings, found without building anything.
 bool _tooDeep(String text, int limit) {

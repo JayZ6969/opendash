@@ -79,10 +79,10 @@ class _Check {
   /// One refusal per mistake, in the first scene it shows.
   List<PackRefusal> result() {
     final seen = <String>{};
-    return [
+    return capRefusals([
       for (final r in out)
         if (seen.add('${r.rule.name}|${r.where}|${r.message}|${r.palette}')) r,
-    ];
+    ]);
   }
 
   void run() {
