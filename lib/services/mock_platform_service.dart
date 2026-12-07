@@ -88,8 +88,8 @@ class MockPlatformService implements PlatformService {
   bool notificationAccess = true;
 
   @override
-  Future<bool> openWifiPanel() async {
-    systemPages.add('wifi');
+  Future<bool> openWifiPanel({bool fullPage = false}) async {
+    systemPages.add(fullPage ? 'wifi_settings' : 'wifi');
     return true;
   }
 
@@ -589,7 +589,11 @@ class MockPlatformService implements PlatformService {
     'model': 'mock',
     'release': 'mock',
     'abis': abis,
+    'sdk': sdk,
   };
+
+  /// Android 10, as on Gen 1 and Gen 2.
+  String sdk = '29';
 
   /// Empty, like a platform that does not say.
   String abis = '';

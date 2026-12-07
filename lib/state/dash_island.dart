@@ -262,6 +262,19 @@ class DashIsland extends Notifier<IslandModel?> {
   /// would draw its island over the sheet).
   bool get sheetOverApps => kOverlaySheet && _pullsUnderstood;
 
+  /// Android's own page is in front: Android Settings, a page OpenDash sent
+  /// the rider to, or one reached from there. Settings hides other apps'
+  /// overlays from Android 12 on (some of its pages on 10), and says nothing
+  /// to the app: a Gen 3 rider's Apps sheet opened there and was never seen
+  /// (log 2026-12-07). The island is drawn by the helper and stays. Over such
+  /// a page Apps brings the dash forward with the sheet instead.
+  bool get _overAndroidPage {
+    final app = ref.read(outsideAppProvider);
+    return _front == androidSettingsPackage || (app != null && (app.id == CatalogApp.androidSettingsId || app.id.startsWith('system-')));
+  }
+
+  static const androidSettingsPackage = 'com.android.settings';
+
   /// The rider has opened the panel at least once (kept in prefs): until
   /// then a parked island says it opens.
   bool? _opened;
@@ -1358,8 +1371,12 @@ class DashIsland extends Notifier<IslandModel?> {
       case 'more' || 'apps' when !ref.read(ridingLockoutProvider) && sheetOverApps:
         // The row's step 1 is a tap on Apps.
         if (model.content['guide'] != null) ref.read(islandGuideProvider.notifier).heard('tap');
-        uiTap('island-all-apps', {'from': 'helper_$id'});
-        _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
+        if (_overAndroidPage) {
+          _openAllApps('helper_$id');
+        } else {
+          uiTap('island-all-apps', {'from': 'helper_$id'});
+          _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
+        }
       // A helper from before the sheet: its key reads More, and opens the panel.
       case 'more' when !ref.read(ridingLockoutProvider):
         if (!_panelOpen && (model.attention == null || _passive(model))) {
@@ -1485,7 +1502,7 @@ class DashIsland extends Notifier<IslandModel?> {
       case ('pull_down', 'panel'):
         _openAllApps('pull');
       case ('pull_down', 'controls'):
-        if (sheetOverApps) {
+        if (sheetOverApps && !_overAndroidPage) {
           uiTap('island-all-apps', {'from': 'pull'});
           _openSheet(SheetOrigin.nav, refused: () => _setPanelOpen(true, 'sheet_refused'));
         } else {
@@ -1509,8 +1526,8 @@ class DashIsland extends Notifier<IslandModel?> {
   /// it. Refused (a page that hides app overlays), the panel stays.
   void _openAllApps(String from) {
     if (ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked || _held) return;
-    uiTap('island-all-apps', {'from': from});
-    if (sheetOverApps) {
+    uiTap('island-all-apps', {'from': from, if (_overAndroidPage) 'over': 'android_page'});
+    if (sheetOverApps && !_overAndroidPage) {
       _openSheet(SheetOrigin.island, refused: () {});
       return;
     }

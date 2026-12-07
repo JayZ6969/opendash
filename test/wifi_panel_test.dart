@@ -18,7 +18,11 @@ void main() {
   late MockPlatformService platform;
   Finder k(String id) => find.byKey(ValueKey(id));
 
-  setUp(() => AnalyticsLogger.instance.resetForTest());
+  var platformSdk = '29';
+  setUp(() {
+    AnalyticsLogger.instance.resetForTest();
+    platformSdk = '29';
+  });
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -26,7 +30,7 @@ void main() {
   }
 
   Future<void> pumpApp(WidgetTester tester) async {
-    platform = MockPlatformService();
+    platform = MockPlatformService()..sdk = platformSdk;
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServiceProvider.overrideWithValue(platform)],
       child: const OpenDashApp(),
@@ -49,6 +53,25 @@ void main() {
     expect(container.read(outsideAppProvider)?.name, 'Wi-Fi');
     expect(AnalyticsLogger.instance.recent('apps', 'system_page').last['data'],
         allOf(containsPair('page', 'wifi_panel'), containsPair('from', 'status_bar'), containsPair('opened', true)));
+  });
+
+  testWidgets('from Android 12 (Gen 3) the Wi-Fi settings page opens: the panel has no networks there', (tester) async {
+    platformSdk = '33';
+    await pumpApp(tester);
+    await tester.tap(k('status-wifi'));
+    await settle(tester);
+    expect(platform.systemPages, ['wifi_settings']);
+    expect(container.read(passcodeGateProvider).open, isFalse);
+    expect(container.read(outsideAppProvider)?.name, 'Wi-Fi');
+    expect(AnalyticsLogger.instance.recent('apps', 'system_page').last['data'], containsPair('page', 'wifi_settings'));
+  });
+
+  test('which Android versions get the page', () {
+    expect(wifiPanelEmpty(29), isFalse);
+    expect(wifiPanelEmpty(30), isFalse);
+    expect(wifiPanelEmpty(31), isTrue);
+    expect(wifiPanelEmpty(33), isTrue);
+    expect(wifiPanelEmpty(null), isFalse);
   });
 
   testWidgets('a long-press opens Settings at Connectivity', (tester) async {

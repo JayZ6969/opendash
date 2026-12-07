@@ -157,7 +157,8 @@ class PlatformPlugin private constructor(
                 activity.runOnUiThread { result.success(answer) }
             }.start()
             "openWifiPanel" ->
-                if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
+                if (call.argument<Boolean>("fullPage") == true) openInOurTask(result, Intent(Settings.ACTION_WIFI_SETTINGS))
+                else if (Build.VERSION.SDK_INT >= 29) openInOurTask(result, Intent(Settings.Panel.ACTION_WIFI)) else result.success(false)
             "openUsageAccessSettings" -> openInOurTask(result, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             "openAccessibilitySettings" -> openInOurTask(result, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "islandBack" -> result.success(IslandBackService.back())

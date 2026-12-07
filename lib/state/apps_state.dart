@@ -1538,6 +1538,10 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// Android's Wi-Fi panel, from the status bar's Wi-Fi icon or Settings →
   /// Connectivity. No passcode: unlike Android Settings it offers only the
   /// network list, so it cannot change the home app or reset anything.
+  /// From Android 12 (Gen 3's Android 13) the panel is a title with Settings
+  /// and Done and no networks (a rider's log, 2026-12-07): Android moved the
+  /// list to its own Internet dialog. There the Wi-Fi settings page opens,
+  /// which is where the panel's Settings button leads anyway.
   Future<void> openWifiPanel(String from) async {
     if (refuseUnlessStopped(
       ref,
@@ -1547,13 +1551,14 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     )) {
       return;
     }
+    final fullPage = wifiPanelEmpty(ref.read(androidSdkProvider));
     final ok = await tracedPlatformCall(
       'openWifiPanel',
-      ref.read(platformServiceProvider).openWifiPanel,
+      () => ref.read(platformServiceProvider).openWifiPanel(fullPage: fullPage),
     );
     if (!ref.mounted) return;
     logEvent('apps', 'system_page', {
-      'page': 'wifi_panel',
+      'page': fullPage ? 'wifi_settings' : 'wifi_panel',
       'from': from,
       'opened': ok,
     });
@@ -2071,3 +2076,16 @@ class MockAppNotifier extends Notifier<CatalogApp?> {
   void show(CatalogApp app) => state = app;
   void close() => state = null;
 }
+
+/// The head unit's Android API level, read once; null where it is not known
+/// (Chrome, a platform that does not say).
+final androidSdkProvider = Provider<int?>((ref) {
+  try {
+    return int.tryParse(ref.read(platformServiceProvider).deviceInfo()['sdk'] ?? '');
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Android 12 and later show the Wi-Fi panel without its network list.
+bool wifiPanelEmpty(int? sdk) => sdk != null && sdk >= 31;
