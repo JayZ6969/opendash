@@ -1386,10 +1386,7 @@ class _AppsKey extends ConsumerWidget {
             ),
             alignment: Alignment.center,
             child: back
-                ? Text(resume.chipName.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: style.labelSize, fontWeight: FontWeight.w600, color: fg))
+                ? _WayBackFace(name: resume.chipName, width: size.width - (style.border == null ? 0 : 4), style: style, color: fg)
                 : Row(mainAxisSize: MainAxisSize.min, children: [
                     style.customGlyph != null ? style.customGlyph!(fg) : AppsIcon(size: 28, color: fg),
                     if (size.width >= 140) ...[
@@ -1400,6 +1397,43 @@ class _AppsKey extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// The way back on the Apps key: the arrow and the app's name, as Classic's
+/// "← Settings", so it never reads as the key beside it of the same name
+/// (2026-12-07, Apex: SETTINGS twice). The name steps down to the type floor
+/// to stay whole in a narrow key.
+class _WayBackFace extends StatelessWidget {
+  const _WayBackFace({required this.name, required this.width, required this.style, required this.color});
+  final String name;
+  final double width;
+  final ControlStyle style;
+  final Color color;
+
+  static const _pad = 8.0, _gap = 4.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = style.upperCase ? name.toUpperCase() : name;
+    TextStyle at(double size) =>
+        TextStyle(fontFamily: style.fontFamily ?? DashText.family, fontSize: size, fontWeight: FontWeight.w600, color: color);
+    var size = math.max(style.labelSize, DashType.floor);
+    while (size > DashType.floor) {
+      final tp = TextPainter(text: TextSpan(text: label, style: at(size)), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+      final fits = tp.width + size + _gap + 2 * _pad <= width;
+      tp.dispose();
+      if (fits) break;
+      size = math.max(DashType.floor, size - 1);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _pad),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.arrow_back_rounded, size: size, color: color),
+        const SizedBox(width: _gap),
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: at(size))),
+      ]),
     );
   }
 }

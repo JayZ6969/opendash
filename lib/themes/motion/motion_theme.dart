@@ -508,7 +508,8 @@ class _BottomRow extends StatelessWidget {
             Expanded(child: _Media(kit)),
             if (shortcut != null) ...[const SizedBox(width: 10), shortcut],
             const SizedBox(width: 10),
-            kit.appsKey(size: const Size(140, MotionLayout.rowHeight), style: key),
+            // 150: a way back ("← BROWSER") whole at the type floor.
+            kit.appsKey(size: const Size(150, MotionLayout.rowHeight), style: key),
             const SizedBox(width: 10),
             kit.settingsKey(size: const Size(176, MotionLayout.rowHeight), style: key),
             const SizedBox(width: 10),
