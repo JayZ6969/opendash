@@ -255,6 +255,7 @@ class HelperService : AccessibilityService() {
             islandGhost = model?.get("ghost") == true,
             islandManagesTuck = model?.get("autoTuck") == true,
             islandTucked = model?.get("tucked") == true,
+            islandTucking = model?.get("tucking") == true,
             islandUp = model != null || s.getBoolean(HelperContract.K_ISLAND_UP, false),
             islandOffersDashboard = model?.get("wayBack") == true || (model?.get("apps") as? List<*>).orEmpty().any { (it as? Map<*, *>)?.get("id") == "dashboard" },
             silentMs = now - Hub.lastHeard,

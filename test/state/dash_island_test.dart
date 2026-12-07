@@ -2923,9 +2923,12 @@ void main() {
           async.flushMicrotasks();
           expect(b.sets.last['pill'], isTrue);
           expect(b.sets.last['ghost'], isTrue, reason: 'only the row, until the tuck is coming');
+          expect(b.sets.last['tucking'], isFalse);
           async.elapse(DashIsland.tuckAfter - DashIsland.tuckHintFor);
-          // Drawn, with its words and the bar running down to the tuck.
+          // Drawn, with its words and the bar running down to the tuck; the
+          // helper's row steps aside under it.
           expect(b.sets.last['ghost'], isFalse);
+          expect(b.sets.last['tucking'], isTrue);
           expect(subText(b.sets.last), DashIsland.tuckingText);
           expect(b.sets.last['ends_ms'], DashIsland.tuckHintFor.inMilliseconds);
           async.elapse(DashIsland.tuckWarning);
@@ -2934,6 +2937,7 @@ void main() {
           async.elapse(DashIsland.tuckHintFor - DashIsland.tuckWarning);
           expect(b.sets.last['state'], 'tucked');
           expect(b.sets.last['tucked'], isTrue);
+          expect(b.sets.last['tucking'], isFalse);
           b.emit('tap', {'id': 'untuck'});
           expect(b.sets.last['ghost'], isTrue, reason: 'back to the row alone');
         });
@@ -2950,6 +2954,7 @@ void main() {
         expect(b.sets.last['ghost'], isTrue);
         async.elapse(DashIsland.tuckAfter - DashIsland.tuckHintFor);
         expect(b.sets.last['ghost'], isFalse);
+        expect(b.sets.last['tucking'], isTrue);
         expect(subText(b.sets.last), DashIsland.tuckingText);
         async.elapse(DashIsland.tuckHintFor);
         expect(b.sets.last['state'], 'tucked');

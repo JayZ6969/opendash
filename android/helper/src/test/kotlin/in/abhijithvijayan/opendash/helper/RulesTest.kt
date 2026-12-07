@@ -362,4 +362,16 @@ class RulesTest {
         assertTrue(Rules.cameToFront(settings, "com.android.settings.SubSettings"))
         assertTrue(Rules.cameToFront(carplay, null))
     }
+
+    @Test
+    fun theRowStepsAsideWhileTheIslandSaysItIsTuckingAway() {
+        val i = handed().copy(islandModel = true, islandGhost = false)
+        assertEquals(listOf(Button.DASHBOARD, Button.BACK, Button.APPS), (Rules.decide(i).shown as Shown.Row).buttons)
+        val warning = Rules.decide(i.copy(islandTucking = true)).shown as Shown.Row
+        assertEquals(emptyList<Button>(), warning.buttons)
+        assertTrue(warning.island)
+        assertTrue("the island stays where it is", warning.underIsland)
+        val ghost = Rules.decide(i.copy(islandGhost = true, islandTucking = true)).shown as Shown.Row
+        assertEquals("a ghost island draws nothing: the row is the way back", 3, ghost.buttons.size)
+    }
 }

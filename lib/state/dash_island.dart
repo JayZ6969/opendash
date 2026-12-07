@@ -729,6 +729,7 @@ class DashIsland extends Notifier<IslandModel?> {
         'app': app.id,
         'state': sheetUp ? 'sheet' : tucked ? 'tucked' : showControls ? 'controls' : 'compact',
         'tucked': tucked,
+        'tucking': _tuckPhase > 0 && !tucked,
         'pill': true,
         // It may be moved unless the scooter is known to be moving. Over
         // the stock dashboard OpenDash has no live data (stock holds the
@@ -834,6 +835,8 @@ class DashIsland extends Notifier<IslandModel?> {
       // dial), which the native side otherwise suppresses while in front.
       'over_self': diagnostics,
       'tucked': tucked,
+      // "Tucking away" on the island: the helper's row steps aside under it.
+      'tucking': _tuckPhase > 0 && !tucked,
       // The sheet up over the app: the island draws nothing but its window
       // stays (it is what tells the scooter the rider is there).
       'state': sheetUp

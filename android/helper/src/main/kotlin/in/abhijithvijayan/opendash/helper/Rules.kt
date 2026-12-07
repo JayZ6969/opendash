@@ -87,6 +87,9 @@ object Rules {
         // Modern OpenDash manages idle time, including for navigation-only models.
         val islandManagesTuck: Boolean = false,
         val islandTucked: Boolean = false,
+        /// The island is saying "Tucking away" before it tucks: it carries
+        /// the way back for that moment, and the row steps aside.
+        val islandTucking: Boolean = false,
         /// OpenDash has an island model up for the app in front
         /// ([HelperContract.K_ISLAND_UP]), whoever draws it, ghost or not.
         /// An OpenDash from before the key never says so; there
@@ -157,7 +160,10 @@ object Rules {
         val stale = draws && i.silentMs > ISLAND_STALE_MS
         val showing = if (draws) body else i.islandShowing
         if (stock && i.stockChosen) return Shown.Nothing
-        if (draws && i.islandTucked) {
+        // The compact island saying "Tucking away" already offers the way
+        // back; a row under it repeated Dashboard at another width (a Gen 3
+        // rider's recording, 2026-12-07).
+        if (draws && (i.islandTucked || (body && i.islandTucking))) {
             return Shown.Row(Body.NONE, emptyList(), underIsland = true, tucked = false, island = true, islandStale = stale)
         }
         if (stock) {
