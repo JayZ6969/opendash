@@ -703,3 +703,156 @@ Color levelColor(Level l, DashPalette p, Color normal) => switch (l) {
       Level.warning => p.warning,
       Level.critical => p.critical,
     };
+
+/// What a pack's binding reads, as core decides it: the text, and core's
+/// state colour by name. A [level] above normal is drawn in the palette's
+/// warning or critical, [dim] in ash, whatever colour the pack asked for.
+/// Held to `packBindings` (widest reading, which bindings core colours) by
+/// `test/theme_pack/pack_bindings_test.dart`.
+class Reading {
+  const Reading(this.text, {this.level = Level.normal, this.dim = false});
+  final String text;
+  final Level level;
+  final bool dim;
+
+  @override
+  bool operator ==(Object other) => other is Reading && other.text == text && other.level == level && other.dim == dim;
+  @override
+  int get hashCode => Object.hash(text, level, dim);
+}
+
+Never _unknown(String view, String field) => throw ArgumentError('$view.$field is not a reading');
+
+const _dash = '—';
+
+Reading _temp(TempView t) => t.text == null ? const Reading(_dash, dim: true) : Reading(t.text!, level: t.level);
+
+Reading heroReading(HeroView v, String field) => switch (field) {
+      'text' => Reading(v.text, level: v.kind == HeroKind.reverse ? Level.warning : Level.normal, dim: v.stale && v.kind != HeroKind.reverse),
+      'unit' => Reading(v.unit),
+      'word' => Reading(v.wordText ?? '', level: v.word == StateWord.reverse || v.word == StateWord.noData ? Level.warning : Level.normal),
+      _ => _unknown('hero', field),
+    };
+
+Reading powerReading(PowerView v, String field) => switch (field) {
+      'kw' => Reading(v.kw.toStringAsFixed(1)),
+      'limitedWord' => Reading(v.limited ? 'LIMITED' : '', level: v.limited ? Level.warning : Level.normal),
+      _ => _unknown('power', field),
+    };
+
+Reading modeReading(ModeView v, String field) => field == 'label' ? Reading(v.label) : _unknown('mode', field);
+
+Reading batteryReading(BatteryView v, String field) => switch (field) {
+      'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}%', level: v.level, dim: v.seen),
+      _ => _unknown('battery', field),
+    };
+
+Reading rangeReading(RangeView v, String field) => switch (field) {
+      'value' => v.value == null ? const Reading(_dash, dim: true) : Reading('${v.value}', level: v.level, dim: v.approx || v.seen),
+      'unit' => Reading(v.unit),
+      'word' => Reading(v.word, level: v.level),
+      _ => _unknown('range', field),
+    };
+
+Reading clockReading(String time) => Reading(time);
+
+Reading rideReading(RideView v, String field) => switch (field) {
+      'odo' => v.odo == null ? const Reading(_dash, dim: true) : Reading(v.odo!, dim: v.odoSeen),
+      'unit' => Reading(v.distanceUnit),
+      _ => _unknown('ride', field),
+    };
+
+Reading tripReading(TripView v, String field) => switch (field) {
+      'value' => Reading(v.text),
+      'unit' => Reading(v.distanceUnit),
+      _ => _unknown('trip', field),
+    };
+
+Reading navReading(NavView v, String field) => switch (field) {
+      'instruction' => Reading(v.instruction),
+      'distance' => Reading(v.distance),
+      'time' => Reading(v.time),
+      'total' => Reading(v.total),
+      _ => _unknown('nav', field),
+    };
+
+Reading mediaReading(MediaView v, String field) => switch (field) {
+      'title' => Reading(v.title),
+      'subtitle' => Reading(v.subtitle),
+      _ => _unknown('media', field),
+    };
+
+Reading tempsReading(TempsView v, String field) => switch (field) {
+      'text' => _temp(v.single),
+      'unit' => Reading(v.unit),
+      'motor' => _temp(v.motor),
+      'controller' => _temp(v.controller),
+      'bms' => _temp(v.bms),
+      'pack' => _temp(v.pack),
+      _ => _unknown('temps', field),
+    };
+
+Reading motorReading(MotorView v, String field) => switch (field) {
+      'torque' => Reading(v.torque),
+      'rpm' => Reading(v.rpm),
+      'motorTemp' => _temp(v.motor),
+      'controllerTemp' => _temp(v.controller),
+      'bmsTemp' => _temp(v.bms),
+      'packTemp' => _temp(v.pack),
+      'tempUnit' => Reading(v.tempUnit),
+      _ => _unknown('motor', field),
+    };
+
+Reading todayReading(TodayView v, String field) => switch (field) {
+      'rideDistance' => Reading(v.rideDistance),
+      'distance' => Reading(v.distance),
+      'top' => Reading(v.top),
+      'average' => Reading(v.average),
+      'used' => Reading(v.used),
+      'regen' => Reading(v.regen),
+      'efficiency' => Reading(v.efficiency ?? _dash),
+      'distanceUnit' => Reading(v.distanceUnit),
+      'speedUnit' => Reading(v.speedUnit),
+      'efficiencyUnit' => Reading(v.efficiencyUnit),
+      _ => _unknown('today', field),
+    };
+
+Reading chargingReading(ChargingView v, String field) => switch (field) {
+      'soc' => v.shownSoc == null ? const Reading(_dash, dim: true) : Reading('${v.shownSoc}', dim: v.notCharging),
+      'tenth' => Reading(v.tenth ?? ''),
+      'status' => Reading(v.status, dim: v.notCharging),
+      'to80At' => Reading(v.to80At ?? ''),
+      'fullAt' => Reading(v.fullAt ?? ''),
+      'rateKw' => Reading(v.rateKw ?? ''),
+      'addedKwh' => Reading(v.addedKwh),
+      'started' => Reading(v.started ?? ''),
+      'packTemp' => _temp(v.pack),
+      'limit' => Reading(v.limit == null ? '' : '${v.limit}%'),
+      'tempUnit' => Reading(v.tempUnit),
+      'distanceUnit' => Reading(v.distanceUnit),
+      _ => _unknown('charging', field),
+    };
+
+Reading lockReading(LockView v, String field) => switch (field) {
+      'time' => Reading(v.time),
+      'date' => Reading(v.date ?? ''),
+      'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}%', level: v.level, dim: v.socSeen),
+      'range' => v.range == null ? const Reading(_dash, dim: true) : Reading('${v.range}', level: v.rangeLevel, dim: v.rangeDim),
+      'unit' => Reading(v.unit),
+      'charge' => Reading(v.charge ?? ''),
+      _ => _unknown('lock', field),
+    };
+
+double _unit(double x) => x.isNaN ? 0 : x.clamp(0.0, 1.0);
+
+/// A gauge binding's 0..1, and the level `fillByLevel` draws it in.
+(double, Level) heroGauge(HeroView v, String field) => field == 'dial' ? (_unit(v.dial), Level.normal) : _unknown('hero', field);
+(double, Level) powerGauge(PowerView v, String field) => field == 'fraction' ? (_unit(v.fraction.abs()), Level.normal) : _unknown('power', field);
+(double, Level) batteryGauge(BatteryView v, String field) =>
+    field == 'level' ? (_unit((v.soc ?? 0) / 100), v.level) : _unknown('battery', field);
+(double, Level) mediaGauge(MediaView v, String field) => field == 'progress' ? (_unit(v.progress), Level.normal) : _unknown('media', field);
+(double, Level) motorGauge(MotorView v, String field) =>
+    field == 'torqueFraction' ? (_unit(v.torqueFraction), Level.normal) : _unknown('motor', field);
+(double, Level) chargingGauge(ChargingView v, String field) =>
+    field == 'level' ? (_unit((v.shownSoc ?? 0) / 100), Level.normal) : _unknown('charging', field);
+(double, Level) lockGauge(LockView v, String field) => field == 'level' ? (_unit((v.soc ?? 0) / 100), v.level) : _unknown('lock', field);
