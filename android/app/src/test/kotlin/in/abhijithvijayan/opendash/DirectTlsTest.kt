@@ -154,4 +154,29 @@ class DirectTlsTest {
         assertTrue(DirectTls.stalled(java.net.SocketTimeoutException()))
         assertFalse(DirectTls.stalled(IOException("canceled")))
     }
+
+    @Test
+    fun onMobileDataGithubGoesByAddressFirstAndByNameIfThatFails() {
+        val s = server("api.github.com")
+        repeat(3) { s.enqueue(MockResponse().setBody("ok")) }
+        val url = "https://api.github.com:${s.port}/a"
+        // Asked by address first: nothing failed, nothing logged, and no SNI.
+        val first = DirectTls(trusting, { loopback }, directFirst = { true }, now = { clock }, log = { logs += it })
+        val c = OkHttpClient.Builder().dns(object : okhttp3.Dns { override fun lookup(hostname: String) = loopback }).addInterceptor(first).build()
+        get(c, url).use { assertEquals("ok", it.body!!.string()) }
+        assertTrue(logs.isEmpty())
+        assertEquals(listOf(emptyList<String>()), sni.toList())
+
+        // By address fails (nothing answers there): by name, and by address
+        // is not tried first again for half an hour.
+        val nowhere = listOf(InetAddress.getByName("127.0.0.1"))
+        var directAddress = listOf(InetAddress.getByName("192.0.2.1"))
+        val failing = DirectTls(trusting.newBuilder().connectTimeout(300, java.util.concurrent.TimeUnit.MILLISECONDS).build(), { directAddress }, directFirst = { true }, now = { clock }, log = { logs += it })
+        val c2 = trusting.newBuilder().dns(object : okhttp3.Dns { override fun lookup(hostname: String) = nowhere })
+            .connectTimeout(300, java.util.concurrent.TimeUnit.MILLISECONDS).addInterceptor(failing).build()
+        get(c2, url).use { assertEquals("ok", it.body!!.string()) }
+        assertEquals(true, logs.single()["first"])
+        get(c2, url).close()
+        assertEquals("not tried by address again", 1, logs.size)
+    }
 }

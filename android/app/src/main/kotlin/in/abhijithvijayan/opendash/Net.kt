@@ -101,11 +101,18 @@ object Net {
             object : Dns {
                 override fun lookup(hostname: String) = within(SYSTEM_DNS_WITHIN_MS) { Dns.SYSTEM.lookup(hostname) }
             },
+            systemFirst = { !onMobile },
         )
     }
 
     /// A GitHub request that stalls is made again without SNI (`DirectTls`).
-    private val direct by lazy { DirectTls(base, { dns.lookup(it) }) }
+    private val direct by lazy { DirectTls(base, { dns.lookup(it) }, directFirst = { onMobile }) }
+
+    /// The default network is mobile data ([watch] keeps it): the network
+    /// there drops HTTPS by name, so GitHub goes by address first and names
+    /// are asked of the resolvers over HTTPS before the network's DNS.
+    @Volatile var onMobile = false
+        private set
 
     /// For the small questions asked of GitHub's API: they answer in well
     /// under a second or not at all, and the rider is looking at a spinner.
@@ -159,6 +166,13 @@ object Net {
         watching = true
         val main = Handler(Looper.getMainLooper())
         val report = Runnable {
+            onMobile = try {
+                cm.getNetworkCapabilities(cm.activeNetwork)?.let {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                } ?: false
+            } catch (_: RuntimeException) {
+                false
+            }
             val state = try {
                 cm.allNetworks.mapNotNull { facts(cm, it) }
             } catch (_: RuntimeException) {

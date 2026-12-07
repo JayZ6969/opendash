@@ -6,7 +6,9 @@ import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import okhttp3.Dns
 
-/// How OpenDash turns a name into addresses, in order of trust:
+/// How OpenDash turns a name into addresses. On mobile data, in this order
+/// (on Wi-Fi, [systemFirst], the network's DNS is asked first and the rest
+/// follow in the same order):
 ///
 /// 1. resolvers over HTTPS, each asked at its own address (so the question
 ///    itself carries no name a network could filter on), several operators so
@@ -18,6 +20,7 @@ import okhttp3.Dns
 class ResolverChain(
     private val resolvers: List<Pair<String, Dns>>,
     private val system: Dns,
+    private val systemFirst: () -> Boolean = { false },
     private val now: () -> Long = { SystemClock.elapsedRealtime() },
     private val budgetMs: Long = 12_000,
     private val log: (Map<String, Any?>) -> Unit = { Analytics.log("net", "dns", it) },
@@ -27,8 +30,15 @@ class ResolverChain(
     @Volatile private var first = 0
 
     override fun lookup(hostname: String): List<InetAddress> {
-        val started = now()
         val tried = mutableListOf<String>()
+        if (systemFirst()) {
+            try {
+                return system.lookup(hostname).also { lastGood[hostname] = it }
+            } catch (e: Exception) {
+                tried += "network"
+            }
+        }
+        val started = now()
         val start = first
         for (i in resolvers.indices) {
             val index = (start + i) % resolvers.size
@@ -51,6 +61,7 @@ class ResolverChain(
         }
         val systemStarted = now()
         try {
+            if (tried.firstOrNull() == "network") throw UnknownHostException(hostname)
             return system.lookup(hostname).also {
                 lastGood[hostname] = it
                 log(mapOf("via" to "network", "ok" to true, "host" to hostname, "failed" to tried, "addresses" to it.size, "took_ms" to now() - systemStarted))
