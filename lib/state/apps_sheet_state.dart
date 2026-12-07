@@ -157,8 +157,10 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
   /// Android hides app overlays over some of its pages without telling the
   /// window, and while the sheet is up the helper draws neither island nor
   /// row. A Gen 3 rider was left with nothing on screen (2026-12-07). Then
-  /// the sheet goes and the dash comes forward with it open there.
-  static const unseenAfter = Duration(seconds: 8);
+  /// the sheet goes and the dash comes forward with it open there. 15 s, not
+  /// 8: a rider reading the sheet over an app without touching it was moved
+  /// to the dashboard (2026-12-07).
+  static const unseenAfter = Duration(seconds: 15);
   Timer? _unseen;
 
   /// Any touch on the sheet: it is visible.

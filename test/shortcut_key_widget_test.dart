@@ -453,4 +453,31 @@ void main() {
       expect(rect(tester, 'nav-bar').overlaps(key), isFalse);
     });
   });
+
+  // 2026-12-07 (FAIL-9): back from Android Settings, Apex's Apps key read
+  // "SETTINGS" beside the Settings key, the two alike. The way back reads as
+  // one: the arrow and the app's name, whole, on every theme that places it.
+  for (final theme in themeRegistry.where((t) => t.host.appsEntry.contains(AppsEntry.clusterKey))) {
+    testWidgets('${theme.id}: the way back on the Apps key is an arrow and the name, whole', (tester) async {
+      final c = await boot(tester, theme);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      c.read(projectionResumeProvider.notifier).offer(androidSettingsApp);
+      await settle(tester);
+      expect(find.descendant(of: k('apps-key'), matching: find.byIcon(Icons.arrow_back_rounded)), findsOneWidget);
+      final texts = find.descendant(of: k('apps-key'), matching: find.byType(Text));
+      expect(texts, findsOneWidget);
+      final t = tester.widget<Text>(texts);
+      expect(t.data!.toLowerCase(), androidSettingsApp.chipName.toLowerCase());
+      expect(tester.renderObject<RenderParagraph>(texts).didExceedMaxLines, isFalse, reason: t.data);
+      expect(t.style!.fontSize, greaterThanOrEqualTo(DashType.floor));
+      expect(find.descendant(of: k('settings-key'), matching: find.byIcon(Icons.arrow_back_rounded)), findsNothing);
+      // Not an app for the ride: on the move the slot stays empty.
+      await ride(tester, c, 30);
+      expect(find.descendant(of: k('apps-key'), matching: find.byType(Text)), findsNothing);
+      await ride(tester, c, 0);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(find.descendant(of: k('apps-key'), matching: find.byIcon(Icons.arrow_back_rounded)), findsOneWidget);
+    });
+  }
 }

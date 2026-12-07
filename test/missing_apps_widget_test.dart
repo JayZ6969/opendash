@@ -125,6 +125,31 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
 
+    // 2026-12-07: "No internet. Connect to Wi-Fi and try a…" in the
+    // two-column row. Every reason reads whole, at the type floor.
+    testWidgets('every download failure reason reads whole on its tile', (tester) async {
+      final platform = MockPlatformService();
+      final c = await boot(tester, const ApexTheme(), platform);
+      c.read(vehicleProvider.notifier).setVehicleState(VehicleState.parked);
+      c.read(appLauncherOpenProvider.notifier).open();
+      await settle(tester);
+      await tester.tap(k('apps-group-store'));
+      await settle(tester);
+      for (final reason in ['offline', 'rate_limited', 'timeout', 'not_found', 'no_space', 'verify', 'other']) {
+        for (final mobileData in [false, true]) {
+          final text = downloadFailureText(reason, mobileData: mobileData);
+          c.read(appFailuresProvider.notifier).set('maps', text);
+          await settle(tester);
+          final line = k('app-failed-maps');
+          expect(line, findsOneWidget, reason: reason);
+          expect(tester.getRect(k('app-maps')).width, lessThan(700), reason: 'the two-column row');
+          expect(tester.renderObject<RenderParagraph>(line).didExceedMaxLines, isFalse, reason: text);
+          expect(tester.widget<Text>(line).style!.fontSize, greaterThanOrEqualTo(DashType.floor));
+          expect(k('app-retry-maps'), findsOneWidget);
+        }
+      }
+    });
+
     testWidgets('Maps not installed, on the move: Apps stays shut, no failed launch', (tester) async {
       final platform = MockPlatformService();
       final c = await boot(tester, const ApexTheme(), platform, onMaps: true);
