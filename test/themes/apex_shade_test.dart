@@ -166,6 +166,11 @@ void main() {
       await tester.tap(k('shade-wifi'));
       await settle(tester);
       expect(c.read(controlPanelOpenProvider), isFalse);
+      expect(c.read(passcodeGateProvider).open, isTrue, reason: 'behind the passcode, like Android Settings');
+      for (final d in [1, 2, 3, 4, 5, 6]) {
+        c.read(passcodeGateProvider.notifier).enterDigit(d);
+      }
+      await settle(tester);
       expect(platform.systemPages, ['wifi']);
       expect(AnalyticsLogger.instance.recent('apps', 'system_page').last['data'], containsPair('from', 'quick_shade'));
       // A long press: Settings → Connectivity.
