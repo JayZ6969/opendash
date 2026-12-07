@@ -407,10 +407,17 @@ class PrefsService {
   static String get rider => _rider;
 
   static Set<String> get _known =>
-      (_prefs?.getString(PrefsKeys.ridersKnown) ?? '').split(',').where((s) => s.isNotEmpty).toSet();
+      (_stringIn(_prefs, PrefsKeys.ridersKnown) ?? '').split(',').where((s) => s.isNotEmpty).toSet();
+
+  /// A stored string, null for one of another type: these are read before
+  /// anything else at start, where a throw would stop OpenDash coming up.
+  static String? _stringIn(SharedPreferences? prefs, String key) {
+    final v = prefs?.get(key);
+    return v is String ? v : null;
+  }
 
   static String? _owner(SharedPreferences prefs) {
-    final o = prefs.getString(PrefsKeys.riderOwner) ?? '';
+    final o = _stringIn(prefs, PrefsKeys.riderOwner) ?? '';
     return o.isEmpty ? null : o;
   }
 
@@ -423,7 +430,7 @@ class PrefsService {
       ns != null && (ns == RiderPrefs.pending ? _knownOwner(prefs) == null : _known.contains(ns));
 
   static String _startingRider(SharedPreferences prefs) {
-    final last = prefs.getString(PrefsKeys.riderLast);
+    final last = _stringIn(prefs, PrefsKeys.riderLast);
     if (_valid(prefs, last)) return last!;
     return _knownOwner(prefs) ?? RiderPrefs.pending;
   }
@@ -434,7 +441,7 @@ class PrefsService {
   /// short anywhere finishes at the next.
   static Future<void> _migrate(SharedPreferences prefs) async {
     final plain = prefs.getKeys().where((k) => !k.startsWith('rider.') && RiderPrefs.isPerRider(k)).toList();
-    final resumed = prefs.getString(PrefsKeys.riderMigrating);
+    final resumed = _stringIn(prefs, PrefsKeys.riderMigrating);
     if (plain.isEmpty && resumed == null) return;
     if (resumed == null) {
       final owner = _owner(prefs);
@@ -445,7 +452,7 @@ class PrefsService {
         await _copy(prefs, plain.map((k) => (k, RiderPrefs.storedAs(ns, k))));
       }
       if (owner != null) await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
-      if (!_valid(prefs, prefs.getString(PrefsKeys.riderLast))) await prefs.setString(PrefsKeys.riderLast, to);
+      if (!_valid(prefs, _stringIn(prefs, PrefsKeys.riderLast))) await prefs.setString(PrefsKeys.riderLast, to);
       await prefs.setString(PrefsKeys.riderMigrating, to);
       logEvent('rider', 'migrate', {'moved': plain.length, 'to': owner == null ? 'pending' : 'owner'});
     }
@@ -504,7 +511,7 @@ class PrefsService {
   static Future<void> _adopt(SharedPreferences prefs, String owner) async {
     await _copyRider(prefs, RiderPrefs.pending, owner);
     await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
-    final last = prefs.getString(PrefsKeys.riderLast);
+    final last = _stringIn(prefs, PrefsKeys.riderLast);
     if (_rider == RiderPrefs.pending || last == RiderPrefs.pending) {
       _rider = owner;
       await prefs.setString(PrefsKeys.riderLast, owner);
@@ -576,10 +583,24 @@ class PrefsService {
 
   static bool has(String key) => _prefs?.containsKey(_k(key)) ?? false;
 
-  static bool getBool(String key, bool fallback) => _prefs?.getBool(_k(key)) ?? fallback;
-  static int getInt(String key, int fallback) => _prefs?.getInt(_k(key)) ?? fallback;
-  static double getDouble(String key, double fallback) => _prefs?.getDouble(_k(key)) ?? fallback;
-  static String getString(String key, String fallback) => _prefs?.getString(_k(key)) ?? fallback;
+  static bool getBool(String key, bool fallback) => _typed<bool>(key) ?? fallback;
+  static int getInt(String key, int fallback) => _typed<int>(key) ?? fallback;
+  static double getDouble(String key, double fallback) => _typed<double>(key) ?? fallback;
+  static String getString(String key, String fallback) => _typed<String>(key) ?? fallback;
+
+  /// The stored value when it has the type asked for. The file is only
+  /// OpenDash's, but a value of another type (written by hand as root, or by
+  /// an older build under the same key) would throw in the plugin's own
+  /// getter; it reads as unset instead, and is logged once per key. Left in
+  /// place: the next write replaces it.
+  static T? _typed<T>(String key) {
+    final v = _prefs?.get(_k(key));
+    if (v == null || v is T) return v as T?;
+    if (_wrongType.add(key)) logEvent('prefs', 'wrong_type', {'key': key, 'found': v.runtimeType.toString()});
+    return null;
+  }
+
+  static final _wrongType = <String>{};
 
   static Future<void> setBool(String key, bool v) async => _prefs?.setBool(_k(key), v);
   static Future<void> setInt(String key, int v) async => _prefs?.setInt(_k(key), v);
