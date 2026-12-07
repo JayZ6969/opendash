@@ -309,6 +309,10 @@ class _Available extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(release.url, style: DashText.caption(DashType.floor)),
         ],
+        if (ota.auto) ...[
+          const SizedBox(height: 8),
+          Text('It downloads by itself the next time the scooter is parked on Wi-Fi.', key: const ValueKey('ota-auto-download'), style: DashText.caption(DashType.floor)),
+        ],
         const SizedBox(height: 16),
         _BigButton(
           'Download',
@@ -351,6 +355,10 @@ class _Downloading extends ConsumerWidget {
         OtaProgressBar(progress: ota.progress, color: DashColors.normal, active: true),
         const SizedBox(height: 8),
         Text('Downloading · ${ota.progress}%', style: DashText.value(18)),
+        if (ota.background) ...[
+          const SizedBox(height: 4),
+          Text('Started by itself on Wi-Fi. It stops if Wi-Fi goes.', key: const ValueKey('ota-background'), style: DashText.caption(DashType.floor)),
+        ],
         const SizedBox(height: 8),
         Center(
           child: TextButtonLink(
@@ -381,7 +389,15 @@ class _Ready extends ConsumerWidget {
       children: [
         _ReleaseHeader(release),
         const SizedBox(height: 8),
-        Text(ref.watch(otaProvider.select((o) => o.fromPhone)) ? 'Sent from your phone and checked. Ready to install.' : 'Downloaded and checked. Ready to install.', key: const ValueKey('ota-ready'), style: DashText.caption(DashType.floor, color: DashColors.bone)),
+        Text(
+          switch (ref.watch(otaProvider.select((o) => (o.fromPhone, o.background)))) {
+            (true, _) => 'Sent from your phone and checked. Ready to install.',
+            (_, true) => 'Downloaded by itself on Wi-Fi and checked. Ready to install.',
+            _ => 'Downloaded and checked. Ready to install.',
+          },
+          key: const ValueKey('ota-ready'),
+          style: DashText.caption(DashType.floor, color: DashColors.bone),
+        ),
         const SizedBox(height: 4),
         Text(
           'OpenDash closes for a few seconds while Android installs it, then comes back by itself. Your settings are kept.',

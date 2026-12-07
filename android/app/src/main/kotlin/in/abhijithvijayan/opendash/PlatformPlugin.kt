@@ -196,16 +196,19 @@ class PlatformPlugin private constructor(
                 val repo = call.argument<String>("repo")!!
                 val etag = call.argument<String>("etag")
                 val beta = call.argument<Boolean>("beta") == true
+                val base = call.argument<String>("base") ?: SelfUpdate.GITHUB_API
+                val cert = call.argument<String>("cert")
                 Thread {
-                    val answer = SelfUpdate.check(repo, etag, beta)
+                    val answer = SelfUpdate.check(repo, etag, beta, base, cert)
                     activity.runOnUiThread { result.success(answer) }
                 }.start()
             }
             "fetchText" -> {
                 val url = call.argument<String>("url")!!
                 val etag = call.argument<String>("etag")
+                val cert = call.argument<String>("cert")
                 Thread {
-                    val answer = fetchText(url, etag)
+                    val answer = fetchText(url, etag, cert)
                     activity.runOnUiThread { result.success(answer) }
                 }.start()
             }
@@ -225,7 +228,7 @@ class PlatformPlugin private constructor(
                     activity.runOnUiThread { result.success(status) }
                 }.start()
             }
-            "selfUpdateDownload" -> downloadDirect(call.arguments as String, SelfUpdate.APK_FILE, result)
+            "selfUpdateDownload" -> downloadDirect(call.argument<String>("url")!!, SelfUpdate.APK_FILE, result, call.argument<String>("cert"))
             "downloadProgress" -> result.success(downloadProgress(call.arguments as String))
             "fileSha256" -> {
                 val file = File(call.arguments as String)
@@ -270,6 +273,21 @@ class PlatformPlugin private constructor(
                 val ok = CompanionInbox.clear(activity.applicationContext)
                 activity.runOnUiThread { result.success(ok) }
             }.start()
+            "lanUpdateBrowse" -> {
+                LanUpdate.browse(activity.applicationContext, call.arguments == true)
+                result.success(true)
+            }
+            "lanUpdateOffers" -> result.success(LanUpdate.offers())
+            "lanUpdateFetch" -> {
+                val host = call.argument<String>("host")!!
+                val port = call.argument<Number>("port")!!.toInt()
+                val build = call.argument<Number>("build")!!.toLong()
+                val max = call.argument<Number>("max")!!.toLong()
+                Thread {
+                    val fetched = LanUpdate.fetch(activity.applicationContext, host, port, build, max)
+                    activity.runOnUiThread { result.success(fetched) }
+                }.start()
+            }
             "companionUsagePending" -> Thread {
                 val json = CompanionInbox.usagePending(activity.applicationContext)
                 activity.runOnUiThread { result.success(json) }
@@ -659,8 +677,9 @@ class PlatformPlugin private constructor(
     private val progress = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
 
     /// [url] as it is, to the downloads folder: OpenDash's own update,
-    /// whose address came from the release it was found in. No resume.
-    private fun downloadDirect(url: String, filename: String, result: MethodChannel.Result) {
+    /// whose address came from the release it was found in, through the
+    /// pinned client when its source is pinned ([cert]). No resume.
+    private fun downloadDirect(url: String, filename: String, result: MethodChannel.Result, cert: String? = null) {
         Thread {
             val written = java.util.concurrent.atomic.AtomicLong(0)
             progress[filename] = written
@@ -669,7 +688,8 @@ class PlatformPlugin private constructor(
                 dir.mkdirs()
                 val outFile = File(dir, filename)
                 outFile.delete()
-                val download = Net.download.newCall(request(url).build())
+                val client = if (cert.isNullOrEmpty()) Net.download else PinnedSource.client(Net.download, cert)
+                val download = client.newCall(request(url).build())
                 downloads[filename] = download
                 try {
                     download.execute().use { response ->
@@ -763,11 +783,12 @@ class PlatformPlugin private constructor(
 
     /// A small text file (the app catalogue and its signature): `status`,
     /// `etag`, and `body` on a 200. Status 0 for no answer, or for a body
-    /// over [FETCH_TEXT_CAP], which no catalogue comes near.
-    private fun fetchText(url: String, etag: String?): Map<String, Any?> = try {
+    /// over [FETCH_TEXT_CAP], which no catalogue comes near. [cert]: the
+    /// host is an update source pinned to that certificate ([PinnedSource.client]).
+    private fun fetchText(url: String, etag: String?, cert: String? = null): Map<String, Any?> = try {
         val builder = request(url)
         if (etag != null) builder.header("If-None-Match", etag)
-        Net.quick.newCall(builder.build()).execute().use { response ->
+        (if (cert.isNullOrEmpty()) Net.quick else PinnedSource.client(Net.quick, cert)).newCall(builder.build()).execute().use { response ->
             val tag = response.header("ETag")
             if (response.code != 200) return@use mapOf<String, Any?>("status" to response.code, "etag" to tag)
             val body = response.body!!
@@ -1067,13 +1088,16 @@ class PlatformPlugin private constructor(
     private fun checkNetworks(): List<Map<String, Any?>> {
         run {
             val cm = activity.getSystemService(android.net.ConnectivityManager::class.java)
-            // GitHub's three, then four that are not GitHub, to tell "GitHub
-            // is not let through" from "nothing is": two ordinary sites,
-            // and Cloudflare by address over IPv4 and over IPv6 (GitHub has
-            // IPv4 only). On mobile data, GitHub's names have
-            // resolved and connected, and then nothing came back.
+            // GitHub's three, the update mirror (`server/mirror`, where
+            // updates are asked when GitHub does not answer), then four that
+            // are not GitHub, to tell "GitHub is not let through" from
+            // "nothing is": two ordinary sites, and Cloudflare by address
+            // over IPv4 and over IPv6 (GitHub has IPv4 only). On mobile
+            // data, GitHub's names have resolved and connected, and then
+            // nothing came back.
             val hosts = listOf(
                 "api.github.com", "github.com", "release-assets.githubusercontent.com",
+                "opendash-releases.abhijithvijayan.workers.dev",
                 "www.google.com", "example.com", "1.1.1.1", "2606:4700:4700::1111",
             )
             val rows = mutableListOf<Pair<Map<String, Any?>, List<java.util.concurrent.ConcurrentHashMap<String, Any>>>>()

@@ -360,17 +360,21 @@ class DevicePlatformService implements PlatformService {
     String repo, {
     String? etag,
     bool beta = false,
+    required String base,
+    String? cert,
   }) async => _typed(
     await _invoke<Map<Object?, Object?>>('selfUpdateCheck', {
       'repo': repo,
       'etag': etag,
       'beta': beta,
+      'base': base,
+      'cert': cert,
     }),
   );
 
   @override
-  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag}) async {
-    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchText', {'url': url, 'etag': etag}));
+  Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag, String? cert}) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchText', {'url': url, 'etag': etag, 'cert': cert}));
     return (status: m['status'] as int? ?? 0, etag: m['etag'] as String?, body: m['body'] as String?);
   }
 
@@ -383,8 +387,8 @@ class DevicePlatformService implements PlatformService {
       await _invoke<int>('usagePingStaged', {'url': url, 'body': body}) ?? 0;
 
   @override
-  Future<String?> selfUpdateDownload(String url) =>
-      _invoke<String>('selfUpdateDownload', url);
+  Future<String?> selfUpdateDownload(String url, {String? cert}) =>
+      _invoke<String>('selfUpdateDownload', {'url': url, 'cert': cert});
 
   @override
   int downloadProgress(String filename) =>
@@ -453,6 +457,22 @@ class DevicePlatformService implements PlatformService {
   @override
   Future<void> companionIncomingClear() =>
       _invoke<bool>('companionIncomingClear');
+
+  @override
+  Future<void> lanUpdateBrowse(bool on) => _invoke<bool>('lanUpdateBrowse', on);
+
+  @override
+  Future<List<Map<String, Object?>>> lanUpdateOffers() async => [
+    for (final m in (await _invoke<List<Object?>>('lanUpdateOffers')) ?? const [])
+      if (m is Map) _typed(m),
+  ];
+
+  @override
+  Future<({String path, String release})?> lanUpdateFetch(String host, int port, int build, int maxBytes) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('lanUpdateFetch', {'host': host, 'port': port, 'build': build, 'max': maxBytes}));
+    final path = m['path'], release = m['release'];
+    return path is String && release is String ? (path: path, release: release) : null;
+  }
 
   @override
   Future<String?> companionUsagePending() =>

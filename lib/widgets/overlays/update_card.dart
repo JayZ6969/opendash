@@ -1,0 +1,110 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'card_actions.dart';
+import '../../state/ota_state.dart';
+import '../../state/prompt_turn.dart';
+import '../../state/settings_state.dart';
+import '../../state/theme_state.dart';
+import '../../state/update_offer.dart';
+import '../../theme/modal.dart';
+import '../../theme/typography.dart';
+
+/// An update checked and ready (`updateCardProvider`), the phone's or one
+/// this dashboard downloaded, on its turn.
+class UpdateCard extends ConsumerWidget {
+  const UpdateCard({super.key});
+
+  static String title(OtaRelease release, {required bool fromPhone}) =>
+      fromPhone ? 'OpenDash ${release.version} arrived from your phone' : 'OpenDash ${release.version} is ready to install';
+
+  static String body({required bool fromPhone}) =>
+      '${fromPhone ? 'It is checked and ready.' : 'It is downloaded and checked.'} '
+      'OpenDash closes for a few seconds while Android installs it. Not now keeps it in Settings, Updates.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final release = ref.watch(updateCardProvider);
+    if (release == null || ref.watch(promptTurnProvider) != DashPrompt.update) return const SizedBox.shrink();
+    final fromPhone = ref.watch(otaProvider.select((o) => o.fromPhone));
+    final p = ref.watch(uiThemeProvider);
+    final offer = ref.read(updateOfferProvider.notifier);
+
+    return Positioned(
+      left: 240,
+      right: 240,
+      top: 150,
+      child: Container(
+        key: const ValueKey('update-card'),
+        padding: const EdgeInsets.all(28),
+        decoration: DashModal.card(palette: p),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title(release, fromPhone: fromPhone), key: const ValueKey('update-title'), style: DashText.value(30, color: p.bone)),
+            const SizedBox(height: 10),
+            Text(body(fromPhone: fromPhone), style: DashText.caption(22, color: p.bone)),
+            const SizedBox(height: 20),
+            CardActions(
+              log: {'build': release.build, 'from': fromPhone ? 'phone' : 'dash'},
+              links: [(id: 'update-later', label: 'Not now', onTap: () => offer.later(release.build))],
+              primary: (id: 'update-install', label: 'Install now', onTap: () => offer.install(release.build)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// No check has been answered for days and the scooter is not on Wi-Fi
+/// (`updateNudgeCardProvider`), on its turn: one tap to Wi-Fi settings.
+class UpdateNudgeCard extends ConsumerWidget {
+  const UpdateNudgeCard({super.key});
+
+  static String title(int days) => "OpenDash hasn't checked for updates in $days days";
+  static const body = 'Join Wi-Fi for a minute so it can look.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final days = ref.watch(updateNudgeCardProvider);
+    if (days == null || ref.watch(promptTurnProvider) != DashPrompt.updateNudge) return const SizedBox.shrink();
+    final p = ref.watch(uiThemeProvider);
+    final nudge = ref.read(updateNudgeProvider.notifier);
+
+    return Positioned(
+      left: 240,
+      right: 240,
+      top: 150,
+      child: Container(
+        key: const ValueKey('update-nudge-card'),
+        padding: const EdgeInsets.all(28),
+        decoration: DashModal.card(palette: p),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title(days), key: const ValueKey('update-nudge-title'), style: DashText.value(30, color: p.bone)),
+            const SizedBox(height: 10),
+            Text(body, key: const ValueKey('update-nudge-body'), style: DashText.caption(22, color: p.bone)),
+            const SizedBox(height: 20),
+            CardActions(
+              log: {'days': days},
+              links: [(id: 'update-nudge-later', label: 'Not now', onTap: () => nudge.answered('later', days))],
+              primary: (
+                id: 'update-nudge-wifi',
+                label: 'Wi-Fi',
+                onTap: () {
+                  nudge.answered('wifi', days);
+                  // Where the quick shade's Wi-Fi long press goes.
+                  ref.read(settingsScreenOpenProvider.notifier).openAt(SettingsSection.connectivity);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

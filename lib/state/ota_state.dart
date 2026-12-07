@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants.dart';
+import '../models/catalog_format.dart';
 import '../models/release_notes.dart';
 import '../models/vehicle_data.dart';
 import '../providers/mock_provider.dart';
@@ -16,6 +17,7 @@ import '../services/trusted_clock.dart';
 import 'access_state.dart';
 import 'active_theme.dart';
 import 'apps_state.dart';
+import 'catalog_state.dart';
 import 'companion_setup.dart';
 import 'firmware_state.dart';
 import 'helper_status.dart';
@@ -46,6 +48,7 @@ class OtaRelease {
     this.url = '',
     this.published = '',
     this.prerelease = false,
+    this.cert,
   });
 
   final String version;
@@ -63,6 +66,10 @@ class OtaRelease {
   /// Marked a pre-release on GitHub: offered on the beta channel only.
   final bool prerelease;
 
+  /// The certificate pin of the source that gave this release, which its
+  /// download must use too; null for an ordinary https source.
+  final String? cert;
+
   Map<String, Object?> toJson() => {
     'version': version,
     'build': build,
@@ -74,6 +81,7 @@ class OtaRelease {
     'url': url,
     'published': published,
     'prerelease': prerelease,
+    'cert': ?cert,
   };
 
   static OtaRelease? fromJson(Object? m) {
@@ -99,11 +107,12 @@ class OtaRelease {
       url: m['url'] is String ? m['url'] as String : '',
       published: m['published'] is String ? m['published'] as String : '',
       prerelease: m['prerelease'] == true,
+      cert: m['cert'] is String ? m['cert'] as String : null,
     );
   }
 
   /// From the platform's answer to the release question.
-  static OtaRelease? fromCheck(Map<String, Object?> answer) {
+  static OtaRelease? fromCheck(Map<String, Object?> answer, {String? cert}) {
     Object? facts;
     try {
       facts = jsonDecode('${answer['release']}');
@@ -119,6 +128,7 @@ class OtaRelease {
       'url': answer['url'],
       'published': answer['published'],
       'prerelease': answer['prerelease'],
+      'cert': cert,
     });
   }
 }
@@ -167,6 +177,7 @@ class OtaData {
     this.unreachable = false,
     this.beta = false,
     this.fromPhone = false,
+    this.background = false,
   });
 
   final OtaStatus status;
@@ -204,6 +215,10 @@ class OtaData {
   /// one this dashboard found and downloaded.
   final bool fromPhone;
 
+  /// The download under way, or the one that made it ready, was started by
+  /// OpenDash itself on Wi-Fi ([OtaNotifier.autoDownloadHeld]), not by a tap.
+  final bool background;
+
   String get versionName => release?.version ?? '';
 
   /// The bell and the Updates dot remain until this release is installed or
@@ -230,6 +245,7 @@ class OtaData {
     bool? unreachable,
     bool? beta,
     bool? fromPhone,
+    bool? background,
   }) => OtaData(
     status: status ?? this.status,
     release: release != null ? release() : this.release,
@@ -244,6 +260,7 @@ class OtaData {
     unreachable: unreachable ?? this.unreachable,
     beta: beta ?? this.beta,
     fromPhone: fromPhone ?? this.fromPhone,
+    background: background ?? this.background,
   );
 }
 
@@ -254,10 +271,12 @@ final betaChannelProvider = Provider<bool>((ref) => ref.watch(otaProvider.select
 
 /// OpenDash updating itself from its GitHub releases.
 ///
-/// It finds a release (one anonymous request, at most once a day), and on
-/// the rider's taps downloads it over Wi-Fi, checks it against the release's
-/// checksum and OpenDash's own signing certificate, and hands it to
-/// Android's installer, whose confirmation screen is the last word. It
+/// It finds a release (one anonymous request, at most once a day, to each
+/// update source in turn until one answers), downloads it on the rider's
+/// tap or by itself on Wi-Fi, takes one a phone offers through the inbox
+/// or on the local network, checks it against the release's checksum and
+/// OpenDash's own signing certificate, and hands it to Android's
+/// installer, whose confirmation screen is the last word. It
 /// never installs silently, never uninstalls, and never touches scooter
 /// firmware (`firmware_state.dart`).
 // TODO(self-update): never run end to end on the scooter.
@@ -315,12 +334,17 @@ class OtaNotifier extends Notifier<OtaData> {
 
   @override
   OtaData build() {
+    final platform = _platform;
     ref.onDispose(() {
       _autoTimer?.cancel();
       _progressTimer?.cancel();
       _confirmTimer?.cancel();
       _answerTimer?.cancel();
       _incomingTimer?.cancel();
+      for (final t in _lanTried.values) {
+        t.cancel();
+      }
+      if (_lanBrowsing) platform.lanUpdateBrowse(false).catchError((_) {});
     });
     // Android's confirmation is over the dashboard: the rider reading it
     // is present for the idle lock.
@@ -347,7 +371,19 @@ class OtaNotifier extends Notifier<OtaData> {
         _autoTimer?.cancel();
         _autoTimer = Timer(wifiSettle, () => check(auto: true));
       }
+      // A download by itself never goes on over mobile data: it starts
+      // again on the next Wi-Fi.
+      if (was == true && !now && state.status == OtaStatus.downloading && state.background) {
+        logEvent('selfupdate', 'auto_download', {'build': state.release?.build, 'stopped': 'wifi'});
+        _stopDownload();
+        _autoTriedAtMs = null;
+      }
     });
+    ref.listen(
+      vehicleProvider.select((v) => (v.locked, v.provenStopped, v.vehicleState, v.isCharging, v.wifiConnected, v.hotspotOn)),
+      (_, _) => _lanFollow(),
+    );
+    ref.listen(ridingLockoutProvider, (_, _) => _lanFollow());
     ref.listen(usagePingProvider, (_, _) => _publish());
     // The companion sends the install's first ping only while this says
     // it has not been counted: said again the moment it has.
@@ -374,6 +410,7 @@ class OtaNotifier extends Notifier<OtaData> {
     Future.microtask(() {
       if (!ref.mounted) return;
       _publish();
+      _lanFollow();
       checkIncoming();
     });
     _incomingTimer = Timer.periodic(incomingEvery, (_) => checkIncoming());
@@ -481,6 +518,7 @@ class OtaNotifier extends Notifier<OtaData> {
     state = state.copyWith(auto: on);
     PrefsService.setBool(PrefsKeys.updateAuto, on);
     _publish();
+    _lanFollow();
     _autoTimer?.cancel();
     if (on) _autoTimer = Timer(bootDelay, () => check(auto: true));
   }
@@ -493,8 +531,8 @@ class OtaNotifier extends Notifier<OtaData> {
     if (from == 'settings') _riderChoseChannel = true;
     state = state.copyWith(beta: on);
     PrefsService.setBool(PrefsKeys.updateBeta, on);
-    // The ETag belongs to the other channel's answer.
-    PrefsService.remove(PrefsKeys.updateEtag);
+    // The ETags belong to the other channel's answers.
+    PrefsService.remove(PrefsKeys.updateEtags);
     logEvent('selfupdate', 'channel', {'beta': on, 'from': from});
     final found = state.release;
     if (!on &&
@@ -509,10 +547,60 @@ class OtaNotifier extends Notifier<OtaData> {
     _publish();
   }
 
-  /// One request. [auto]: the automatic check, which keeps to the
-  /// twenty-hour rule, says nothing and looks again every [autoEvery];
-  /// otherwise the rider's "Check now".
+  /// Not being ridden: locked, or proven stopped in Park or on the charger,
+  /// and no riding lockout. What the check and a download by itself wait for.
+  bool _notRiding(VehicleData v) {
+    // A locked scooter is not being ridden, though its data has gone quiet
+    // and reads as "may be moving" (once logged as held: riding, locked).
+    final parked =
+        v.locked ||
+        (v.provenStopped &&
+            (v.vehicleState == VehicleState.parked || v.isCharging));
+    return parked && (v.locked || !ref.read(ridingLockoutProvider));
+  }
+
+  /// The order a check asks [sources] in: [last], the one that answered
+  /// last time, first while it is still in the list, then the rest as listed.
+  static List<UpdateSource> sourceOrder(List<UpdateSource> sources, String? last) {
+    final first = sources.where((s) => s.url == last);
+    return first.isEmpty ? sources : [first.first, ...sources.where((s) => s.url != last)];
+  }
+
+  static String _listKey(List<UpdateSource> sources) => [for (final s in sources) '${s.url} ${s.certSha256 ?? ''}'].join('\n');
+
+  /// The source that answered last, forgotten when the list changed.
+  static String? _lastSource(List<UpdateSource> sources) {
+    try {
+      final m = jsonDecode(PrefsService.getString(PrefsKeys.updateSource, '{}'));
+      if (m is! Map || m['last'] is! String || m['list'] is! String) return null;
+      return m['list'] == _listKey(sources) ? m['last'] as String : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static Map<String, String> _etags() {
+    try {
+      final m = jsonDecode(PrefsService.getString(PrefsKeys.updateEtags, '{}'));
+      return m is Map ? {for (final e in m.entries) if (e.value is String) '${e.key}': e.value as String} : {};
+    } on FormatException {
+      return {};
+    }
+  }
+
+  static void _keepEtag(String source, String etag) =>
+      PrefsService.setString(PrefsKeys.updateEtags, jsonEncode({..._etags(), source: etag}));
+
+  /// One look. [auto]: the automatic check, which keeps to the twenty-hour
+  /// rule, says nothing and looks again every [autoEvery]; otherwise the
+  /// rider's "Check now". Either way a release found here may then start
+  /// downloading by itself ([autoDownloadHeld]).
   Future<void> check({bool auto = false}) async {
+    await _ask(auto: auto);
+    if (ref.mounted) _autoDownload();
+  }
+
+  Future<void> _ask({required bool auto}) async {
     if (auto) {
       _autoTimer?.cancel();
       _autoTimer = Timer(autoEvery, () => check(auto: true));
@@ -522,17 +610,14 @@ class OtaNotifier extends Notifier<OtaData> {
         state.status == OtaStatus.installing) {
       return;
     }
+    if (TrustedClock.trusted && !PrefsService.has(PrefsKeys.updateFirstTrusted)) {
+      PrefsService.setInt(PrefsKeys.updateFirstTrusted, TrustedClock.now().millisecondsSinceEpoch);
+    }
     final v = ref.read(vehicleProvider);
     String? held;
-    // A locked scooter is not being ridden, though its data has gone quiet
-    // and reads as "may be moving" (once logged as held: riding, locked).
-    final parked =
-        v.locked ||
-        (v.provenStopped &&
-            (v.vehicleState == VehicleState.parked || v.isCharging));
     if (!TrustedClock.trusted) {
       held = 'clock';
-    } else if (!parked || (!v.locked && ref.read(ridingLockoutProvider))) {
+    } else if (!_notRiding(v)) {
       // A ride, the stop at a traffic light included (the automatic check
       // once went out ten minutes after start, in the middle of
       // a ride, while the scooter stood still for a moment).
@@ -574,24 +659,43 @@ class OtaNotifier extends Notifier<OtaData> {
     }
     final beta = state.beta;
     state = state.copyWith(checking: true);
-    Map<String, Object?> answer;
-    try {
-      answer = await _platform.selfUpdateCheck(
-        releasesRepo,
-        etag: PrefsService.getString(PrefsKeys.updateEtag, ''),
-        beta: beta,
-      );
-    } catch (_) {
-      answer = const {'status': 0};
+    // Each source in turn until one answers: GitHub does not answer on
+    // some networks (the scooter's mobile data, 2026-11-24), the mirror may
+    // be down. What a source sends is checked as GitHub's is: the
+    // signing-certificate pin is what makes any source safe.
+    final sources = ref.read(updateSourcesProvider);
+    final etags = _etags();
+    Map<String, Object?> answer = const {'status': 0};
+    UpdateSource? answeredBy;
+    for (final source in sourceOrder(sources.list, _lastSource(sources.list))) {
+      try {
+        answer = await _platform.selfUpdateCheck(
+          releasesRepo,
+          etag: etags[source.url] ?? '',
+          beta: beta,
+          base: source.url,
+          cert: source.certSha256,
+        );
+      } catch (_) {
+        answer = const {'status': 0};
+      }
+      if (!ref.mounted) return;
+      if (state.beta != beta) break;
+      if (answer['status'] == 200 || answer['status'] == 304) {
+        answeredBy = source;
+        break;
+      }
     }
-    if (!ref.mounted) return;
     // The channel changed while GitHub answered: the answer is the other's.
     if (state.beta != beta) {
       state = state.copyWith(checking: false);
       return;
     }
+    if (answeredBy != null) {
+      PrefsService.setString(PrefsKeys.updateSource, jsonEncode({'list': _listKey(sources.list), 'last': answeredBy.url}));
+    }
     final status = answer['status'] is int ? answer['status'] as int : 0;
-    final answered = status == 200 || status == 304;
+    final answered = answeredBy != null;
     var newer = state.status != OtaStatus.upToDate;
     String? unread;
     if (status == 200) {
@@ -603,7 +707,7 @@ class OtaNotifier extends Notifier<OtaData> {
             ]
           : [answer];
       final release = newest(
-        [for (final m in entries) ?OtaRelease.fromCheck(m)],
+        [for (final m in entries) ?OtaRelease.fromCheck(m, cert: answeredBy!.certSha256)],
         beta: beta,
         installed: _installed,
       );
@@ -622,9 +726,7 @@ class OtaNotifier extends Notifier<OtaData> {
         logEvent('selfupdate', 'incomplete', {'unread': unread, 'beta': beta});
       } else {
         newer = release != null;
-        if (answer['etag'] is String) {
-          PrefsService.setString(PrefsKeys.updateEtag, answer['etag'] as String);
-        }
+        if (answer['etag'] is String) _keepEtag(answeredBy!.url, answer['etag'] as String);
       }
       if (unread != null) {
         // Leave what was offered before as it was.
@@ -645,6 +747,7 @@ class OtaNotifier extends Notifier<OtaData> {
             progress: 0,
             error: '',
             fromPhone: false,
+            background: false,
           );
         }
       } else if (state.status == OtaStatus.available) {
@@ -657,6 +760,9 @@ class OtaNotifier extends Notifier<OtaData> {
       'newer': newer,
       'auto': auto,
       'beta': beta,
+      // Which source, by its place in the list: never its address.
+      'source': answered ? sources.list.indexOf(answeredBy) : null,
+      'sources': sources.catalog ? 'catalog' : 'builtin',
     });
     int? at = state.checkedAtMs;
     if (answered) {
@@ -685,6 +791,58 @@ class OtaNotifier extends Notifier<OtaData> {
         warning: !answered || unread != null,
       );
     }
+  }
+
+  // ---- downloading by itself ---------------------------------------------
+
+  /// A download by itself is tried at most this often: a failed one waits
+  /// for an automatic look at least this long after it.
+  static const autoDownloadEvery = Duration(hours: 1);
+
+  /// When the last download by itself started, by the trusted clock.
+  int? _autoTriedAtMs;
+
+  /// The last download or check of the file failed in a way another
+  /// download may mend (not an installer's refusal).
+  bool _downloadFailed = false;
+
+  /// The build the rider cancelled a download of in this run: not started
+  /// again by itself.
+  int _cancelledBuild = 0;
+
+  /// Why the release this dashboard found may not start downloading by
+  /// itself now, or null. With automatic checks on: a release offered (not
+  /// skipped, not one the phone sent) waiting to download, or whose last
+  /// download failed; on Wi-Fi, never mobile data; not being ridden, as the
+  /// check; a trusted clock; at most once per [autoDownloadEvery]; and not
+  /// a build whose download the rider cancelled in this run.
+  String? autoDownloadHeld() {
+    final release = state.release;
+    if (!state.auto) return 'manual';
+    if (release == null || !state.offered || state.fromPhone) return 'none';
+    final retry = state.status == OtaStatus.failed && _downloadFailed;
+    if (state.status != OtaStatus.available && !retry) return 'status';
+    if (release.build == _cancelledBuild) return 'cancelled';
+    if (!TrustedClock.trusted) return 'clock';
+    final v = ref.read(vehicleProvider);
+    if (!v.wifiConnected) return 'no_wifi';
+    if (!_notRiding(v)) return 'riding';
+    final last = _autoTriedAtMs;
+    final now = TrustedClock.now().millisecondsSinceEpoch;
+    if (last != null && now >= last && now - last < autoDownloadEvery.inMilliseconds) return 'recent';
+    return null;
+  }
+
+  // TODO(self-update): never run end to end on the scooter, nor the mirror
+  // or a pinned source.
+  void _autoDownload() {
+    if (autoDownloadHeld() != null) return;
+    final release = state.release!;
+    final retry = state.status == OtaStatus.failed;
+    _autoTriedAtMs = TrustedClock.now().millisecondsSinceEpoch;
+    logEvent('selfupdate', 'auto_download', {'build': release.build, 'retry': retry});
+    if (retry) state = state.copyWith(status: OtaStatus.available, error: '', progress: 0);
+    unawaited(startDownload(background: true));
   }
 
   /// The Updates screen showed this release. The pending bell remains until
@@ -736,6 +894,7 @@ class OtaNotifier extends Notifier<OtaData> {
     _incomingBusy = true;
     try {
       await _takeIncoming();
+      if (ref.mounted) await _lookLan();
     } finally {
       _incomingBusy = false;
     }
@@ -875,26 +1034,44 @@ class OtaNotifier extends Notifier<OtaData> {
     }
     final path = await _platform.companionIncomingCopy(release.build);
     if (path == null || !ref.mounted) return;
-    if (_busy) {
-      await _platform.deleteFile(path);
-      return;
-    }
-    final error = await _check(release, path);
-    if (!ref.mounted) return;
-    // An install may have started while the file was checked.
-    if (_busy) {
-      await _platform.deleteFile(path);
-      return;
-    }
-    if (error != null) {
+    final taken = await _takePhoneBuild(release, path);
+    if (!ref.mounted || taken.result == 'busy') return;
+    if (taken.result == 'rejected') {
       logEvent('selfupdate', 'incoming', {
         'result': 'rejected',
         'build': release.build,
-        ...error.checks,
+        ...?taken.checks,
       });
-      await _platform.deleteFile(path);
       await _platform.companionIncomingClear();
       return;
+    }
+    // Announced by its card (`update_offer.dart`) at a stop in Park.
+    logEvent('selfupdate', 'incoming', {
+      'result': 'ready',
+      'build': release.build,
+    });
+  }
+
+  /// The same checks for every build the phone sends, through the inbox or
+  /// over the local network, on OpenDash's private copy at [path]: on
+  /// success it is ready, from the phone. `busy` (an install or a download
+  /// started meanwhile), `rejected` with the checks, or `ready`. The file
+  /// is deleted unless it is ready.
+  Future<({String result, Map<String, bool>? checks})> _takePhoneBuild(OtaRelease release, String path) async {
+    if (_busy) {
+      await _platform.deleteFile(path);
+      return (result: 'busy', checks: null);
+    }
+    final error = await _check(release, path);
+    if (!ref.mounted) return (result: 'busy', checks: null);
+    // An install may have started while the file was checked.
+    if (_busy) {
+      await _platform.deleteFile(path);
+      return (result: 'busy', checks: null);
+    }
+    if (error != null) {
+      await _platform.deleteFile(path);
+      return (result: 'rejected', checks: error.checks);
     }
     final replaced = _path;
     _path = path;
@@ -907,6 +1084,7 @@ class OtaNotifier extends Notifier<OtaData> {
       error: '',
       skippedBuild: unskip ? 0 : null,
       fromPhone: true,
+      background: false,
     );
     if (unskip) _publish();
     // An earlier build from the phone that this one replaces.
@@ -915,30 +1093,129 @@ class OtaNotifier extends Notifier<OtaData> {
         replaced.contains('opendash-incoming')) {
       await _platform.deleteFile(replaced);
     }
-    // Announced by its card (`phone_update_offer.dart`) at a stop in Park.
-    logEvent('selfupdate', 'incoming', {
-      'result': 'ready',
-      'build': release.build,
-    });
+    return (result: 'ready', checks: null);
+  }
+
+  // ---- a phone offering an update on the local network -------------------
+
+  /// The largest build a phone on the local network may hand over.
+  static const lanMaxBytes = 200 * 1024 * 1024;
+
+  /// A build fetched from a phone, whatever came of it, is not fetched
+  /// again for this long.
+  static const lanRetryAfter = Duration(hours: 1);
+
+  /// Builds fetched lately, each until its timer clears it: a timer, not
+  /// the clock, which may be untrusted with no internet.
+  final _lanTried = <int, Timer>{};
+  bool _lanBrowsing = false;
+
+  /// Looks for a phone offering an update (`_opendash-update._tcp`) only
+  /// while automatic updates are on, the scooter is not being ridden, and
+  /// it is on Wi-Fi or its hotspot is on. OpenDash opens no port and
+  /// announces nothing.
+  // TODO(self-update): never run end to end on the scooter. Does NSD stay
+  // alive on a locked head unit overnight, on Gen 1/2 and Gen 3?
+  void _lanFollow() {
+    if (!ref.mounted) return;
+    final v = ref.read(vehicleProvider);
+    final want = state.auto && _notRiding(v) && (v.wifiConnected || v.hotspotOn);
+    if (want == _lanBrowsing) return;
+    _lanBrowsing = want;
+    logEvent('selfupdate', 'lan_browse', {'on': want});
+    _platform.lanUpdateBrowse(want).catchError((_) {});
+  }
+
+  /// Why the build a phone on the local network offers ([offer]: `host`,
+  /// `port`, `v`, `build`, `sha`, `size`) is not fetched, or null: it must
+  /// be readable, newer than this build, not skipped, of a sane size, not
+  /// already ready here at that build or above, nor older than the one
+  /// found here, and not tried in the last [lanRetryAfter].
+  String? lanFetchHeld(Map<String, Object?> offer) {
+    final build = offer['build'], size = offer['size'];
+    if (offer['v'] != 1 || build is! int || size is! int || offer['host'] is! String || offer['port'] is! int || offer['sha'] is! String) {
+      return 'unreadable';
+    }
+    if (build <= _installed) return 'obsolete';
+    if (build == state.skippedBuild) return 'skipped';
+    if (size <= 0 || size > lanMaxBytes) return 'size';
+    if (_busy) return 'busy';
+    final current = state.release;
+    if (state.status == OtaStatus.ready && (current?.build ?? 0) >= build) return 'have';
+    if ((state.status == OtaStatus.available || state.status == OtaStatus.failed) && current != null && current.build > build) {
+      return 'older';
+    }
+    // Android refused this one in this run: fetching it again won't change that.
+    if (state.status == OtaStatus.failed && current?.build == build && !_downloadFailed) return 'refused';
+    if (_lanTried.containsKey(build)) return 'recent';
+    return null;
+  }
+
+  Future<void> _lookLan() async {
+    if (!_lanBrowsing || state.checking) return;
+    List<Map<String, Object?>> offers;
+    try {
+      offers = await _platform.lanUpdateOffers();
+    } catch (_) {
+      return;
+    }
+    if (!ref.mounted) return;
+    Map<String, Object?>? best;
+    for (final o in offers) {
+      if (lanFetchHeld(o) != null) continue;
+      if (best == null || (o['build'] as int) > (best['build'] as int)) best = o;
+    }
+    if (best != null) await _takeLan(best);
+  }
+
+  // TODO(self-update): never run end to end on the scooter, nor against the
+  // companion's LAN offer.
+  Future<void> _takeLan(Map<String, Object?> offer) async {
+    final build = offer['build'] as int;
+    _lanTried[build]?.cancel();
+    _lanTried[build] = Timer(lanRetryAfter, () => _lanTried.remove(build));
+    // The host is handed on, never logged.
+    void log(String result, [Map<String, bool>? checks]) =>
+        logEvent('selfupdate', 'lan', {'result': result, 'build': build, ...?checks});
+    ({String path, String release})? fetched;
+    try {
+      fetched = await _platform.lanUpdateFetch(offer['host'] as String, offer['port'] as int, build, offer['size'] as int);
+    } catch (_) {
+      fetched = null;
+    }
+    if (!ref.mounted) return;
+    if (fetched == null) return log('failed');
+    final release = _incomingRelease(fetched.release)?.release;
+    if (release == null || release.build != build || release.sha256 != (offer['sha'] as String).toLowerCase()) {
+      await _platform.deleteFile(fetched.path);
+      return log('mismatch');
+    }
+    final taken = await _takePhoneBuild(release, fetched.path);
+    if (!ref.mounted || taken.result == 'busy') return;
+    log(taken.result, taken.checks);
   }
 
   // ---- download and verify ----------------------------------------------
 
   /// On the rider's tap, on whatever link the head unit has: nothing here
   /// is Wi-Fi only (why the scooter's mobile data
-  /// does not reach GitHub is a separate question). No resume: a cancelled
-  /// or failed download starts again from nothing.
-  Future<void> startDownload() async {
+  /// does not reach GitHub is a separate question). [background]: started
+  /// by itself on Wi-Fi ([autoDownloadHeld]), and stopped if Wi-Fi goes.
+  /// No resume: a cancelled or failed download starts again from nothing.
+  /// A ride starting stops neither.
+  Future<void> startDownload({bool background = false}) async {
     final release = state.release;
     if (release == null ||
         (state.status != OtaStatus.available &&
             state.status != OtaStatus.failed)) {
       return;
     }
+    _downloadFailed = false;
     state = state.copyWith(
       status: OtaStatus.downloading,
       progress: 0,
       error: '',
+      background: background,
     );
     final started = AnalyticsLogger.instance.monoMicros;
     _progressTimer?.cancel();
@@ -953,7 +1230,7 @@ class OtaNotifier extends Notifier<OtaData> {
     try {
       path = await ref
           .read(appManagerProvider.notifier)
-          .inTurn(() => _platform.selfUpdateDownload(release.apkUrl));
+          .inTurn(() => _platform.selfUpdateDownload(release.apkUrl, cert: release.cert));
     } catch (_) {
       path = null;
     }
@@ -971,7 +1248,9 @@ class OtaNotifier extends Notifier<OtaData> {
         'bytes': 0,
         'ms': ms,
         'error': 'download',
+        'auto': background,
       });
+      _downloadFailed = true;
       state = state.copyWith(
         status: OtaStatus.failed,
         error: 'The download did not finish',
@@ -983,11 +1262,20 @@ class OtaNotifier extends Notifier<OtaData> {
       'bytes': release.size,
       'ms': ms,
       'error': null,
+      'auto': background,
     });
     await _verify(release, path);
   }
 
+  /// The rider's Cancel: a download by itself is not started again for
+  /// this build in this run; "Download" still is.
   void cancelDownload() {
+    if (state.status != OtaStatus.downloading) return;
+    _cancelledBuild = state.release?.build ?? 0;
+    _stopDownload();
+  }
+
+  void _stopDownload() {
     if (state.status != OtaStatus.downloading) return;
     _progressTimer?.cancel();
     _platform.cancelDownload(PlatformService.selfUpdateFile);
@@ -1045,6 +1333,9 @@ class OtaNotifier extends Notifier<OtaData> {
       state = state.copyWith(status: OtaStatus.ready, progress: 100, fromPhone: false);
       return;
     }
+    // A file that came through damaged may come through whole next time;
+    // one signed by another key or of another package will not.
+    _downloadFailed = error.checks['sha'] == false;
     await _platform.deleteFile(path);
     if (!ref.mounted) return;
     _path = null;

@@ -33,13 +33,17 @@ object SelfUpdate {
     /// among them.
     const val LIST_SIZE = 5
 
+    const val GITHUB_API = "https://api.github.com"
+
     /// The one request that asks whether a newer release exists. Exactly
     /// these headers, and nothing about the rider or the scooter: no token,
     /// no query, no version (`SelfUpdateRequestTest`). `releases/latest` is
     /// the newest release that is neither a draft nor a pre-release.
-    fun latestRequest(repo: String, etag: String?): Request {
+    /// [base] is a GitHub-API-compatible source Dart picked (GitHub itself
+    /// or the project's mirror); https only.
+    fun latestRequest(repo: String, etag: String?, base: String = GITHUB_API): Request {
         val b = Request.Builder()
-            .url("https://api.github.com/repos/$repo/releases/latest")
+            .url("${https(base)}/repos/$repo/releases/latest")
             .header("User-Agent", "OpenDash")
             .header("Accept", "application/vnd.github+json")
         if (!etag.isNullOrEmpty()) b.header("If-None-Match", etag)
@@ -49,9 +53,9 @@ object SelfUpdate {
     /// The beta channel's request: the [LIST_SIZE] newest releases,
     /// pre-releases included. The same headers; the page size is the only
     /// query, the same for everyone.
-    fun listRequest(repo: String, etag: String?): Request {
+    fun listRequest(repo: String, etag: String?, base: String = GITHUB_API): Request {
         val b = Request.Builder()
-            .url("https://api.github.com/repos/$repo/releases?per_page=$LIST_SIZE")
+            .url("${https(base)}/repos/$repo/releases?per_page=$LIST_SIZE")
             .header("User-Agent", "OpenDash")
             .header("Accept", "application/vnd.github+json")
         if (!etag.isNullOrEmpty()) b.header("If-None-Match", etag)
@@ -64,9 +68,17 @@ object SelfUpdate {
     /// With [beta], `releases` instead: a list of those, drafts left out.
     /// Which one to offer is Dart's. A status of 0 is "no answer": no
     /// network, a timeout, anything thrown.
-    fun check(repo: String, etag: String?, beta: Boolean = false): Map<String, Any?> = try {
-        val request = if (beta) listRequest(repo, etag) else latestRequest(repo, etag)
-        Net.quick.newCall(request).execute().use { response ->
+    private fun https(base: String): String {
+        require(base.startsWith("https://")) { "not https" }
+        return base.trimEnd('/')
+    }
+
+    /// [certSha256]: the source is pinned to that certificate
+    /// ([PinnedSource.client]), for its question and its release file alike.
+    fun check(repo: String, etag: String?, beta: Boolean = false, base: String = GITHUB_API, certSha256: String? = null): Map<String, Any?> = try {
+        val request = if (beta) listRequest(repo, etag, base) else latestRequest(repo, etag, base)
+        val client = if (certSha256.isNullOrEmpty()) Net.quick else PinnedSource.client(Net.quick, certSha256)
+        client.newCall(request).execute().use { response ->
             if (response.code != 200) return@use mapOf<String, Any?>("status" to response.code)
             val body = response.body!!.string()
             if (beta) {
@@ -74,22 +86,22 @@ object SelfUpdate {
                 val releases = (0 until list.length())
                     .map { list.getJSONObject(it) }
                     .filter { !it.optBoolean("draft") }
-                    .map { describe(it) }
+                    .map { describe(it, client) }
                 mapOf<String, Any?>("status" to 200, "etag" to response.header("ETag"), "releases" to releases)
             } else {
-                mapOf<String, Any?>("status" to 200, "etag" to response.header("ETag")) + describe(JSONObject(body))
+                mapOf<String, Any?>("status" to 200, "etag" to response.header("ETag")) + describe(JSONObject(body), client)
             }
         }
     } catch (e: Exception) {
         mapOf<String, Any?>("status" to 0, "error" to e.javaClass.simpleName)
     }
 
-    private fun describe(release: JSONObject): Map<String, Any?> {
+    private fun describe(release: JSONObject, client: okhttp3.OkHttpClient): Map<String, Any?> {
         val assets = release.optJSONArray("assets")
         val byName = HashMap<String, JSONObject>()
         if (assets != null) for (i in 0 until assets.length()) assets.getJSONObject(i).let { byName[it.optString("name")] = it }
         val facts = byName[RELEASE_FILE]?.optString("browser_download_url").orEmpty()
-        val text = if (facts.isEmpty()) null else fetchText(facts)
+        val text = if (facts.isEmpty()) null else fetchText(facts, client)
         val apkName = try {
             JSONObject(text ?: "{}").optString("apk")
         } catch (_: Exception) {
@@ -112,8 +124,8 @@ object SelfUpdate {
         )
     }
 
-    private fun fetchText(url: String): String? =
-        Net.quick.newCall(Request.Builder().url(url).header("User-Agent", "OpenDash").build()).execute().use { r ->
+    private fun fetchText(url: String, client: okhttp3.OkHttpClient): String? =
+        client.newCall(Request.Builder().url(url).header("User-Agent", "OpenDash").build()).execute().use { r ->
             if (r.code == 200) r.body!!.string().take(4096) else null
         }
 

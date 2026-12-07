@@ -5,7 +5,7 @@ import 'widgets/overlays/flagged_app_card.dart';
 import 'dart:convert';
 import 'models/app_catalog.dart' show CatalogStore;
 import 'widgets/overlays/storage_warning_card.dart';
-import 'widgets/overlays/phone_update_card.dart';
+import 'widgets/overlays/update_card.dart';
 import 'widgets/overlays/notice_card.dart';
 import 'widgets/overlays/companion_covers.dart';
 import 'widgets/overlays/qr_card_dialog.dart';
@@ -80,7 +80,7 @@ import 'state/theme_state.dart';
 import 'state/active_theme.dart';
 import 'state/theme_handoff.dart';
 import 'state/companion_setup.dart';
-import 'state/phone_update_offer.dart';
+import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
@@ -799,7 +799,7 @@ class _Root extends ConsumerWidget {
     ref.listen(themeHandoffProvider, (_, _) {});
     // What the phone said it hands over just after starting OpenDash.
     ref.listen(companionSetupProvider, (_, _) {});
-    ref.listen(phoneUpdateOfferProvider, (_, _) {});
+    ref.listen(updateOfferProvider, (_, _) {});
     // The tips count calm stops and unlocks from start.
     ref.listen(hintsProvider, (_, _) {});
     // A widget subscription keeps the alert list recomputing as the vehicle
@@ -933,7 +933,8 @@ class _Root extends ConsumerWidget {
             const WhatsNewOverlay(),
             const FlaggedAppCard(),
             const StorageWarningCard(),
-            const PhoneUpdateCard(),
+            const UpdateCard(),
+            const UpdateNudgeCard(),
             const NoticeCard(),
             const HintChip(),
           ],

@@ -44,7 +44,9 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 500));
     v().setLocked(false);
-    v().setWifi(true);
+    // Mobile data: on Wi-Fi a release found starts downloading by itself
+    // (`test/state/ota_state_test.dart`, downloading by itself).
+    v().setWifi(false);
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -128,6 +130,19 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('on Wi-Fi it downloads by itself, and Updates says so', (tester) async {
+    await pumpApp(tester);
+    v().setWifi(true);
+    ota().check();
+    await settle(tester);
+    await openUpdates(tester);
+    expect(container.read(otaProvider).status, OtaStatus.downloading);
+    expect(k('ota-background'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await settle(tester);
+    expect(find.text('Downloaded by itself on Wi-Fi and checked. Ready to install.'), findsOneWidget);
+  });
+
   testWidgets('download, ready, and the passcode before Android', (tester) async {
     await pumpApp(tester);
     ota().check();
@@ -135,7 +150,8 @@ void main() {
     await openUpdates(tester);
     v().setWifi(false);
     await settle(tester);
-    expect(find.textContaining('Wi-Fi'), findsNothing, reason: 'nothing is Wi-Fi only');
+    // Downloads by itself only on Wi-Fi; a tap downloads on any link.
+    expect(k('ota-auto-download'), findsOneWidget);
     await tap(tester, 'ota-download');
     expect(container.read(otaProvider).status, OtaStatus.downloading);
     expect(k('ota-cancel'), findsOneWidget);
