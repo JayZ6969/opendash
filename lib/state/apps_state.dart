@@ -2009,6 +2009,9 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     logEvent('apps', 'auto_return', {'id': app.id, 'reason': reason});
     _offerWayBack(app);
     _bringBack();
+    // Without a word the app seemed to vanish. An outside app's name is
+    // not logged.
+    ref.read(toastProvider.notifier).show("${app.name} closed: it isn't for riding", logAs: "App closed: it isn't for riding");
   }
 }
 
