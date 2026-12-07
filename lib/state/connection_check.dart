@@ -39,8 +39,8 @@ class ConnectionCheck extends Notifier<({bool running, List<String>? lines})> {
               ' · system-wide Private DNS ${c['dot'] == true ? 'would be reachable' : 'port not reachable'}',
         if (n['resolvers'] case final List rs when rs.isNotEmpty)
           '  Name lookups: ${[
-            for (final r in rs.cast<Map<String, Object?>>())
-              '${r['name']} ${r['ok'] == true ? 'answers${_ms(r['took_ms'])}' : 'no answer${_ms(r['took_ms'])}'}',
+            for (final r in rs)
+              if (r is Map) '${r['name']} ${r['ok'] == true ? 'answers${_ms(r['took_ms'])}' : 'no answer${_ms(r['took_ms'])}'}',
           ].join(' · ')}',
         if (n['direct'] case final Map d)
           '  ${d['host']} (by address): ${switch (d['stage']) {

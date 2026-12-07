@@ -20,4 +20,16 @@ void main() {
     expect(lines, contains('  api.github.com (by address): no answer over HTTPS 8001ms · SocketTimeoutException: timeout'));
     expect(lines.where((l) => l.contains('Name lookups')), isEmpty);
   });
+
+  test('rows as Android sends them (maps of Object? keys) are read too', () {
+    final lines = ConnectionCheck.describe([
+      {
+        'transport': 'mobile',
+        'resolvers': <Object?>[<Object?, Object?>{'name': 'quad9', 'ok': true, 'took_ms': 2529}],
+        'direct': <Object?, Object?>{'host': 'api.github.com', 'stage': 'done', 'status': 200, 'https_ms': 383},
+      },
+    ]);
+    expect(lines, contains('  Name lookups: quad9 answers 2529ms'));
+    expect(lines, contains('  api.github.com (by address): reached (HTTP 200) · answer 383ms'));
+  });
 }

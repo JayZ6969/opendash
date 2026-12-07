@@ -61,6 +61,7 @@ class HelperService : AccessibilityService() {
     private var frontAt = 0L
     private var ownFrontAt = 0L
     private var lastOwnFront = false
+    private var linkedSinceBoot = false
     private var lastTouch = SystemClock.elapsedRealtime()
     private var cardClosed = false
     private var installed = true
@@ -217,6 +218,7 @@ class HelperService : AccessibilityService() {
         // the moment it fell silent past the limit.
         val hung = Hub.hung(now)
         val linked = Hub.linked && !hung
+        if (linked) linkedSinceBoot = true
         val goneMs = if (hung) now - Hub.lastHeard - HelperContract.HUNG_MS else now - Hub.goneAt
         if (linked) cardClosed = false else refreshPackages()
         Recovery.check(linked)
@@ -262,6 +264,8 @@ class HelperService : AccessibilityService() {
             // Android named another app after OpenDash last said it was in
             // front: how long ago. 0 while OpenDash's word is the newer one.
             otherFrontMs = if (frontAt > ownFrontAt) now - frontAt else 0L,
+            linkedSinceBoot = linkedSinceBoot,
+            sinceBootMs = now,
             islandShowing = s.getBoolean(HelperContract.K_ISLAND, false),
             attention = if (model != null) IslandWindow.holding(model) else s.getBoolean(HelperContract.K_ATTENTION, false),
             islandMoving = s.getBoolean(HelperContract.K_ISLAND_MOVING, false),
