@@ -84,13 +84,7 @@ class ThemeHandoff extends Notifier<void> {
   }
 
   void _take(String raw) {
-    Object? json;
-    try {
-      json = jsonDecode(raw);
-    } on FormatException {
-      json = null;
-    }
-    final theme = json is Map && json['v'] == 1 && json['theme'] is String ? json['theme'] as String : null;
+    final theme = companionThemeId(raw);
     if (theme == null) return _log(null, false, 'unreadable');
     if (!themeRegistry.any((t) => t.id == theme)) return _log(theme, false, 'unknown_theme');
     // The phone writes one theme per install: once one is read, nothing
@@ -140,4 +134,16 @@ class ThemeHandoff extends Notifier<void> {
     }
     _log(theme, true, 'kept');
   }
+}
+
+/// The theme id in the companion's `theme-pending.json`
+/// (`{"v":1,"theme":<id>}`), or null for anything else.
+String? companionThemeId(String raw) {
+  Object? json;
+  try {
+    json = jsonDecode(raw);
+  } on FormatException {
+    return null;
+  }
+  return json is Map && json['v'] == 1 && json['theme'] is String ? json['theme'] as String : null;
 }
