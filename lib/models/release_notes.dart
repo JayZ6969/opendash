@@ -150,6 +150,22 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.9': ReleaseNotes('0.6.0-beta.9', [
+    ReleaseNote('update-card', 'Updates download by themselves on Wi-Fi, then a card at a stop offers to install them.',
+        kind: NoteKind.added),
+    ReleaseNote('update-wifi-nudge', 'After 10 days without checking for updates, the dash asks you to join Wi-Fi.',
+        kind: NoteKind.added),
+    ReleaseNote('charging-tenth', 'While charging, the battery level shows to a tenth, like 82.4 %.',
+        kind: NoteKind.improved),
+    ReleaseNote('backup-controls', 'Backup controls in My scooter: turn off the handlebar lock check if your lock is broken.',
+        kind: NoteKind.added),
+    ReleaseNote('chime-slider', 'The chime slider stays where you drag it, with no popup over Settings.',
+        kind: NoteKind.fixed),
+    ReleaseNote('wifi-page', 'Wi-Fi asks for your passcode, and on Gen 3 it opens a page that lists networks.',
+        kind: NoteKind.fixed),
+    ReleaseNote('apps-over-android', "Apps over Android's settings opens on the dash, and the way back always stays.",
+        kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.8': ReleaseNotes('0.6.0-beta.8', [
     ReleaseNote('island-shift-park', 'With the motor on over an app not for riding, the island says Shift to Park.',
         kind: NoteKind.added),
