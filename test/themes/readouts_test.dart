@@ -26,6 +26,28 @@ void main() {
 
   setUp(TrustedClock.resetForTest);
 
+  group('the precise level on the charging face', () {
+    VehicleData at(int soc, double raw) => charging.copyWith(batterySoc: soc, rawBatterySoc: raw, socSeen: true, hhmisConnected: true);
+
+    test("the scooter's precise level, cut to a tenth: 82.47 is 82 and .4", () {
+      final c = view(at(82, 82.47));
+      expect((c.whole, c.tenth, c.shownSoc), (82, '.4', 82));
+    });
+
+    test('its own whole number, which the dashboards show, may be one higher', () {
+      final c = view(at(83, 82.6));
+      expect((c.whole, c.tenth), (82, '.6'), reason: '82.6 % on the charger, 83 % on the dash: the same level');
+    });
+
+    test('at 100, or unknown, or a percent and more apart: the whole number alone', () {
+      for (final v in [at(100, 99.96), at(42, 0), at(42, 44.2), charging.copyWith(rawBatterySoc: 42.5, socSeen: false, hhmisConnected: true)]) {
+        final c = view(v);
+        expect((c.whole, c.tenth), (null, null), reason: '${v.batterySoc} / ${v.rawBatterySoc}');
+        expect(c.shownSoc, c.soc);
+      }
+    });
+  });
+
   group('the charging face', () {
     test('times to 80 % and to full, only while charging', () {
       final v = view(charging);

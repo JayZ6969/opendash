@@ -213,7 +213,8 @@ class _ChargingScreenState extends ConsumerState<_ClassicCharging> with SingleTi
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   BatteryRing(
-                    soc: c.soc,
+                    soc: c.shownSoc,
+                    tenth: c.tenth,
                     accent: accent,
                     diameter: ringSize,
                     stroke: 14,

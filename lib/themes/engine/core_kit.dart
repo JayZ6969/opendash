@@ -478,6 +478,17 @@ final todayViewProvider = Provider<TodayView>((ref) {
   return ref.watch(vehicleProvider.select((v) => todayViewFor(v, usedKwh: used, useMiles: useMiles)));
 });
 
+/// 82.4 % as (82, ".4"): the scooter's precise level (FLOAT_BATTERY_OVERALL_SOC,
+/// 0.01 % steps), cut to a tenth. Null at 100 % (stock shows it as it is),
+/// while it is not known, or if it is more than a percent from the whole
+/// number the scooter shows (never seen; a sign it is stale).
+(int, String)? socPrecise(VehicleData v) {
+  final raw = v.rawBatterySoc;
+  if (!v.socKnown || raw <= 0 || raw >= 100 || v.batterySoc >= 100 || (raw - v.batterySoc).abs() >= 1.5) return null;
+  final tenths = (raw * 10).floor();
+  return (tenths ~/ 10, '.${tenths % 10}');
+}
+
 /// The same decisions as core's charging screen (`ChargingScreen`).
 ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
     {required bool useMiles, required bool useF, required bool use24, required DateTime now, ModeRangeScale? scale}) {
@@ -498,6 +509,8 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
       );
   return ChargingView(
     soc: v.socKnown ? v.batterySoc : null,
+    whole: socPrecise(v)?.$1,
+    tenth: socPrecise(v)?.$2,
     status: chargeLabel(v),
     charging: charging,
     complete: complete,
