@@ -21,6 +21,10 @@ class ConnectionCheck extends Notifier<({bool running, List<String>? lines})> {
 
   static String _ms(Object? v) => v == null ? '' : ' ${v}ms';
 
+  /// The update mirror is named on screen by what it is, not its address
+  /// (owner, 2026-12-07: not to be named publicly); the log keeps the host.
+  static String _label(Object? host) => host == 'opendash-releases.abhijithvijayan.workers.dev' ? 'update mirror' : '$host';
+
   /// One line per network, then one per address: how far it got.
   static List<String> describe(List<Map<String, Object?>> networks) {
     if (networks.isEmpty) return ['No network: neither Wi-Fi nor mobile data is up.'];
@@ -49,7 +53,7 @@ class ConnectionCheck extends Notifier<({bool running, List<String>? lines})> {
             _ => 'address not found${_ms(d['failed_ms'])}',
           }}${d['stage'] != 'done' && d['error'] != null ? ' · ${d['error']}' : ''}',
         for (final h in (n['hosts'] as List? ?? const []).cast<Map<String, Object?>>())
-          '  ${h['host']}: ${switch (h['stage']) {
+          '  ${_label(h['host'])}: ${switch (h['stage']) {
             'done' => 'reached (HTTP ${h['status']}) · name${_ms(h['dns_ms'])}, connect${_ms(h['connect_ms'])}, answer${_ms(h['https_ms'])}',
             'https' => 'connected, then no answer over HTTPS${_ms(h['failed_ms'])}',
             'connect' => 'name found${_ms(h['dns_ms'])}, could not connect${_ms(h['failed_ms'])}',

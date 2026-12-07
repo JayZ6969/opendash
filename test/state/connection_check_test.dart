@@ -32,4 +32,10 @@ void main() {
     expect(lines, contains('  Name lookups: quad9 answers 2529ms'));
     expect(lines, contains('  api.github.com (by address): reached (HTTP 200) · answer 383ms'));
   });
+
+  test('the update mirror is named on screen, not by its address', () {
+    final lines = ConnectionCheck.describe(MockPlatformService().networks);
+    expect(lines.where((l) => l.contains('workers.dev')), isEmpty);
+    expect(lines.where((l) => l.startsWith('  update mirror:')), hasLength(1));
+  });
 }
