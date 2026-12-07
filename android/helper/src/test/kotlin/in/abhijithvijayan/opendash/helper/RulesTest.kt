@@ -397,6 +397,25 @@ class RulesTest {
     }
 
     @Test
+    fun nothingWhileAndroidHasOpenDashOnTopWhateverItLastNamed() {
+        // Back to the dashboard without Android naming its activity (api33
+        // and api29, 2026-12-07): the last app named stays, long after.
+        val stale = alive().copy(ownFront = true, otherFrontMs = 60_000)
+        assertTrue("without the top word, Android's naming wins", Rules.decide(stale).shown is Shown.Row)
+        assertEquals(Shown.Nothing, Rules.decide(stale.copy(openDashTop = true)).shown)
+        assertEquals("Android's word stands alone", Shown.Nothing, Rules.decide(alive().copy(openDashTop = true)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(handed().copy(openDashTop = true)).shown)
+    }
+
+    @Test
+    fun openDashsOwnStampOutweighsAnOlderNaming() {
+        assertEquals("OpenDash came forward after Android last named an app", 0L, Rules.otherFrontMs(now = 10_000, frontAt = 5_000, ownSince = 6_000))
+        assertEquals(3_000L, Rules.otherFrontMs(now = 10_000, frontAt = 7_000, ownSince = 6_000))
+        assertEquals("never stamped", 4_000L, Rules.otherFrontMs(now = 10_000, frontAt = 6_000, ownSince = 0))
+        assertEquals("nothing named yet", 0L, Rules.otherFrontMs(now = 10_000, frontAt = 0, ownSince = 0))
+    }
+
+    @Test
     fun atBootNothingIsDrawnUntilOpenDashLinksOrNinetySecondsPass() {
         val boot = gone(carplay, goneMs = 1_000).copy(front = "com.android.settings", linkedSinceBoot = false, sinceBootMs = 30_000)
         assertEquals(Shown.Nothing, Rules.decide(boot).shown)

@@ -83,8 +83,16 @@ object Rules {
         val moving: Boolean = false,
         val ownFront: Boolean = false,
         /// How long ago Android named another app in front, after OpenDash
-        /// last said its own screen was; 0 when OpenDash's word is newer.
+        /// last said its own screen was; 0 when OpenDash's word is newer
+        /// ([otherFrontMs]).
         val otherFrontMs: Long = 0L,
+        /// OpenDash's activity is the top resumed one, as Android told it
+        /// (`onTopResumedActivityChanged`, [HelperContract.K_OWN_TOP]):
+        /// Android's word, passed on. It stands even where Android named
+        /// no window for it: coming back to the dashboard with the row's
+        /// Back or Dashboard, the last app named stayed "in front" and the
+        /// row sat over the dashboard (api33 and api29, 2026-12-07).
+        val openDashTop: Boolean = false,
         /// OpenDash has linked at least once since the head unit started.
         val linkedSinceBoot: Boolean = true,
         /// Since the head unit started (elapsed realtime).
@@ -163,6 +171,13 @@ object Rules {
     /// island window is no app.
     fun cameToFront(pkg: String, className: String?) = pkg != HelperContract.OPENDASH || className == HelperContract.OPENDASH_ACTIVITY
 
+    /// How long ago Android named another app in front ([frontAt]), if it
+    /// did so after OpenDash's screen last came forward ([ownSince]: the
+    /// newer of OpenDash's own stamp, [HelperContract.K_OWN_FRONT_AT], and
+    /// when the helper saw it start saying so); 0 when OpenDash's word is
+    /// the newer one. All elapsed realtime, one clock in both processes.
+    fun otherFrontMs(now: Long, frontAt: Long, ownSince: Long) = if (frontAt > ownSince) now - frontAt else 0L
+
     fun decide(i: Inputs): Out {
         val front = i.front
         if (i.keyguard || front == null) return Out(Shown.Nothing, false)
@@ -184,7 +199,7 @@ object Rules {
         // what Android named (a window passing over it), then Android's word
         // wins: a stale "in front" would leave the rider nothing to tap over
         // another app, as a hidden Apps sheet did on a Gen 3 (2026-12-07).
-        if (i.locked || (i.ownFront && i.otherFrontMs < OWN_FRONT_TRUST_MS)) return Shown.Nothing
+        if (i.locked || i.openDashTop || (i.ownFront && i.otherFrontMs < OWN_FRONT_TRUST_MS)) return Shown.Nothing
         // The sheet covers the app and carries its own way out, so nothing is
         // drawn over it. But a sheet nobody has touched may not be on screen:
         // Android hides app overlays over some of its pages without a word,
