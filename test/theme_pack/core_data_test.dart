@@ -1,0 +1,185 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/vehicle_data.dart';
+import 'package:opendash/screens/dashboard/dashboard_screen.dart';
+import 'package:opendash/theme/tokens.dart';
+import 'package:opendash/theme/typography.dart';
+import 'package:opendash/theme_pack/core_data.dart';
+import 'package:opendash/theme_pack/pack_scenes.dart';
+import 'package:opendash/themes/classic/classic_theme.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:opendash/widgets/controls/control_panel.dart';
+import 'package:opendash/widgets/controls/edge_handle.dart';
+import 'package:opendash/widgets/indicators/telltale_strip.dart';
+import 'package:opendash/widgets/overlays/alert_overlay.dart';
+import 'package:opendash/widgets/overlays/call_overlay.dart';
+import 'package:opendash/widgets/overlays/nav_bar.dart';
+import 'package:opendash/widgets/status_bar/status_bar.dart';
+
+import '../conformance/dashboard_layout_test.dart' show tapsFor;
+import '../conformance/support.dart';
+
+/// A cluster that draws nothing, so all that is measured is core.
+class _Probe extends DashSkin {
+  const _Probe(this.host);
+  @override
+  final HostChoices host;
+  @override
+  String get id => 'probe';
+  @override
+  String get name => 'Probe';
+  @override
+  List<PaletteSpec> get palettes => classicTheme.palettes;
+  @override
+  List<ProtectedRegion> get protectedRegions => const [];
+  @override
+  Widget buildCluster(ClusterKit kit) => const SizedBox.expand();
+}
+
+const _hosts = {
+  'top pull with shade': HostChoices(quickControls: QuickControlsPull.topPull, shade: ShadeStyle()),
+  'right edge': HostChoices(),
+  'top-right pull': HostChoices(quickControls: QuickControlsPull.topRightPull),
+  'bottom strip': HostChoices(statusStrip: StripEdge.bottom),
+  'tell-tales after the lamps, apps key': HostChoices(
+      quickControls: QuickControlsPull.topPull, telltales: TelltaleAnchor.statusLeft, appsEntry: {AppsEntry.clusterKey}),
+  'tell-tales in the strip': HostChoices(telltales: TelltaleAnchor.inStatus),
+};
+
+List<CoreLayer> _standing(HostChoices h, PackScene s) => PackCore.standing(
+      stripAtBottom: h.statusStrip == StripEdge.bottom,
+      telltales: h.telltales.name,
+      quickControls: h.quickControls.name,
+      nav: h.nav.name,
+      appsEntry: {for (final a in h.appsEntry) a.name},
+      scene: s,
+    );
+
+void main() {
+  test('the floors are core\'s', () {
+    expect(PackCore.textFloor, DashType.floor);
+    expect(PackCore.ridingLabel, DashType.ridingLabel);
+    expect(PackCore.ridingValue, DashType.ridingValue);
+    expect(PackCore.touchMin, DashTouch.min);
+    expect(PackCore.touchControl, DashTouch.control);
+    expect(PackCore.touchPrimary, DashTouch.primary);
+    expect(PackCore.touchCritical, DashTouch.critical);
+  });
+
+  test('the families are the bundled ones', () {
+    final declared = RegExp(r'^\s*- family: (.+)$', multiLine: true)
+        .allMatches(File('pubspec.yaml').readAsStringSync())
+        .map((m) => m.group(1)!.trim())
+        .toSet();
+    expect(PackCore.families.toSet(), declared);
+  });
+
+  test('the built-in ids are the registry\'s', () {
+    expect(PackCore.builtInIds, {for (final t in themeRegistry) t.id});
+  });
+
+  test('Classic\'s protected regions', () {
+    expect([for (final r in PackCore.classicProtected) (r.id, r.rect, r.kind)],
+        [for (final r in const ClassicTheme().protectedRegions) (r.id, r.rect, r.kind.name)]);
+  });
+
+  test('the lock face', () => expect(PackCore.lockFace, const LockStyle().faceRect));
+
+  test('the alert reach is the banner and the call bar under the top band', () {
+    expect(PackCore.alertReach(stripAtBottom: false),
+        Rect.fromLTRB(0, StatusBar.height, 1280, StatusBar.height + AlertOverlay.height + ActiveCallBar.height));
+    expect(PackCore.alertReach(stripAtBottom: true), PackCore.alertReach(stripAtBottom: false));
+  });
+
+  test('the tell-tale band holds every lamp at once', () {
+    // Each lamp is a cell of its icon and a gap; the speed limit lamp writes its figure beside it.
+    expect(PackCore.standing(stripAtBottom: false, telltales: 'belowStatus', quickControls: 'topPull', nav: 'bar', appsEntry: const {}, scene: PackScene.riding)
+            .firstWhere((l) => l.name == 'tell-tales').rect.height,
+        TelltaleStrip.height);
+  });
+
+  test('every control has a floor, and no floor is below what a theme is held to', () {
+    expect(PackCore.controlFloors.keys.toSet(), {
+      'modeBadge', 'modePicker', 'trip', 'temps', 'appsKey', 'settingsKey', 'trunkKey', 'shortcutKey', //
+      'mediaTransport', 'navClose', 'turnArrow', 'volumeKey', 'chargeLimitKey',
+    });
+    const keys = {
+      'modeBadge': 'mode-badge',
+      'trip': 'trip-key',
+      'temps': 'temps-key',
+      'appsKey': 'apps-key',
+      'settingsKey': 'settings-key',
+      'trunkKey': 'dash-trunk',
+      'shortcutKey': 'shortcut-key',
+      'navClose': 'nav-close',
+      'volumeKey': 'volume-key',
+      'chargeLimitKey': 'charge-limit-key',
+    };
+    for (final MapEntry(key: name, value: key) in keys.entries) {
+      final held = [for (final taps in tapsFor.values) ?taps[key]];
+      expect(held, isNotEmpty, reason: key);
+      final w = held.map((s) => s.$1).reduce((a, b) => a < b ? a : b);
+      final h = held.map((s) => s.$2).reduce((a, b) => a < b ? a : b);
+      expect(PackCore.controlFloors[name], Size(w, h), reason: name);
+    }
+    for (final key in const ['np-prev', 'np-play', 'np-next']) {
+      for (final taps in tapsFor.values) {
+        if (taps[key] case final s?) expect(PackCore.controlFloors['mediaTransport']!.width / 3, lessThanOrEqualTo(s.$1 + 0.01));
+      }
+    }
+  });
+
+  group('core\'s standing layers lie inside the data', () {
+    setUpAll(loadDashFonts);
+    for (final MapEntry(key: name, value: host) in _hosts.entries) {
+      testWidgets(name, (tester) async {
+        final d = await Dash.boot(tester, profiles.first, theme: _Probe(host));
+        final misses = <String>[];
+        Future<void> measure(PackScene scene) async {
+          await d.settle();
+          final layers = _standing(host, scene);
+          bool inside(Rect r) => layers.any((l) => l.rect.inflate(1).contains(r.topLeft) && l.rect.inflate(1).contains(r.bottomRight));
+          for (final type in [StatusBar, HostTelltales, ControlPanel, TurnCorners, NavBar, EdgeHandle]) {
+            for (final r in d.drawnUnder(find.byType(type))) {
+              final shown = r.intersect(Offset.zero & PackCore.canvas);
+              if (shown.isEmpty || shown.width <= 0 || shown.height <= 0) continue;
+              if (!inside(shown)) misses.add('${scene.name} $type $shown');
+            }
+          }
+          if (d.rect('telltale-strip-position') case final t? when t.width > 0) {
+            if (!inside(t)) misses.add('${scene.name} tell-tales $t');
+          }
+        }
+
+        await measure(PackScene.parked);
+        d.vehicle
+          ..setVehicleState(VehicleState.ready)
+          ..setSideStand(false)
+          ..setSpeed(40)
+          ..setHighBeam(true)
+          ..setTurnLeft(true)
+          ..setTurnRight(true)
+          ..setNotification(true)
+          ..setBtConnected(true)
+          ..setHillHold(true);
+        await measure(PackScene.riding);
+        d.vehicle.setMediaPlaying(true);
+        await measure(PackScene.mediaPlaying);
+        d.vehicle.setCallActive(true);
+        await measure(PackScene.callBar);
+        d.vehicle.setCallActive(false);
+        d.vehicle
+          ..setFault(true)
+          ..setFaultCode('P0A1F');
+        await measure(PackScene.ridingAlert);
+        d.vehicle.setFault(false);
+        d.vehicle.setNavDirection('Turn right onto Mahatma Gandhi Road', distance: '350 m');
+        await measure(PackScene.navActive);
+        expect(misses, isEmpty);
+      });
+    }
+  });
+}

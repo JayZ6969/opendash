@@ -12,6 +12,7 @@ import 'package:opendash/state/tech_pack.dart';
 import 'package:opendash/state/terms.dart';
 import 'package:opendash/state/theme_handoff.dart';
 import 'package:opendash/state/usage_ping.dart';
+import 'package:opendash/theme_pack/pack_format.dart';
 
 /// Everything OpenDash reads from a file or a local reply that someone else
 /// could have written: the companion inbox (any adb shell), the stock config
@@ -92,6 +93,7 @@ void main() {
   survives('release.json', OtaNotifier.incomingRelease);
   survives('channel-pending.json', companionChannelBeta);
   survives('theme-pending.json', companionThemeId);
+  survives('a theme pack', (text) => parsePack(utf8.encode(text)));
   survives('terms-pending.json', companionTermsVersion);
   survives('notices-pending.json', companionHandledIds);
   survives('usage-pending.json', (t) => stagedUsagePing(decoded(t)));

@@ -1,0 +1,157 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/theme_pack/pack_check.dart';
+import 'package:opendash/theme_pack/pack_format.dart';
+import 'package:opendash/theme_pack/pack_scenes.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+
+import '../conformance/support.dart';
+
+final _full = File('test/theme_pack/fixtures/full.odtheme').readAsStringSync();
+final _minimal = File('test/theme_pack/fixtures/minimal.odtheme').readAsStringSync();
+
+Map<String, dynamic> full() => jsonDecode(_full) as Map<String, dynamic>;
+List<dynamic> dash(Map<String, dynamic> j) => (j['dash'] as Map)['elements'] as List;
+Map<String, dynamic> el(Map<String, dynamic> j, bool Function(Map) test) => dash(j).cast<Map<String, dynamic>>().firstWhere(test);
+Map<String, dynamic> bound(Map<String, dynamic> j, String bind) => el(j, (e) => e['bind'] == bind);
+
+Pack parsed(Map<String, dynamic> j) {
+  final p = parsePack(utf8.encode(jsonEncode(j)));
+  expect(p.refusals, isEmpty, reason: p.refusals.join('\n'));
+  return p.pack!;
+}
+
+final pictures = {'badge': PackPicture(8, 8, Uint8List.fromList([for (var i = 0; i < 64; i++) ...[40, 44, 52, 255]]))};
+
+List<PackRefusal> check(Map<String, dynamic> j) => checkPack(parsed(j), pictures: pictures);
+
+void refuses(String what, void Function(Map<String, dynamic>) change, PackRule rule, String where, {PackScene? scene}) {
+  test(what, () {
+    final j = full();
+    change(j);
+    final r = check(j);
+    expect(r, hasLength(1), reason: r.join('\n'));
+    expect(r.single.rule, rule, reason: r.single.toString());
+    expect(r.single.where, contains(where));
+    if (scene != null) expect(r.single.scene, scene);
+  });
+}
+
+void passes(String what, void Function(Map<String, dynamic>) change) {
+  test(what, () {
+    final j = full();
+    change(j);
+    final r = check(j);
+    expect(r, isEmpty, reason: r.join('\n'));
+  });
+}
+
+void main() {
+  setUpAll(loadDashFonts);
+
+  test('the full pack passes', () => expect(check(full()), isEmpty, reason: check(full()).join('\n')));
+  test('the minimal pack passes', () {
+    final r = checkPack(parsePack(utf8.encode(_minimal)).pack!);
+    expect(r, isEmpty, reason: r.join('\n'));
+  });
+
+  group('on the canvas', () {
+    refuses('past the right edge', (j) => bound(j, 'hero.unit')['rect'] = [1250, 500, 160, 40], PackRule.offCanvas, 'hero.unit');
+    refuses('a page\'s element on the dots', (j) {
+      final pages = el(j, (e) => e['kind'] == 'pages');
+      (((pages['children'] as List).first as List).first as Map)['rect'] = [0, 230, 300, 80];
+    }, PackRule.offCanvas, 'range.value');
+    refuses('a control\'s child outside it', (j) {
+      final badge = el(j, (e) => e['name'] == 'modeBadge');
+      ((badge['child'] as List).first as Map)['rect'] = [0, 0, 260, 80];
+    }, PackRule.offCanvas, 'mode.label');
+    refuses('a lock element outside the face', (j) {
+      (((j['lock'] as Map)['elements'] as List).first as Map)['rect'] = [0, 0, 700, 96];
+    }, PackRule.offCanvas, 'lock.time');
+  });
+
+  group('clear of core', () {
+    refuses('a label in the tell-tale row', (j) => el(j, (e) => e['text'] == 'Battery')['rect'] = [96, 76, 200, 32],
+        PackRule.underCore, 'label "Battery"', scene: PackScene.parked);
+    refuses('the temperatures under the nav bar, navigating', (j) => el(j, (e) => e['name'] == 'temps')['rect'] = [96, 600, 200, 80],
+        PackRule.underCore, 'temps', scene: PackScene.navActive);
+    passes('a shape under the strip', (j) => dash(j).add({'kind': 'shape', 'shape': 'rect', 'rect': [0, 0, 1280, 72], 'fill': 'inkLift'}));
+    passes('the clock under the banner\'s reach is faded, not covered', (j) {});
+  });
+
+  group('nothing overlapping', () {
+    refuses('the battery on the mode badge', (j) => bound(j, 'battery.soc')['rect'] = [96, 250, 200, 72], PackRule.overlap, 'battery.soc');
+    refuses('the unit across the dial\'s ring', (j) => bound(j, 'hero.unit')['rect'] = [400, 540, 120, 40], PackRule.overlap, 'hero.unit');
+    passes('two readouts of different modes in one place', (j) {
+      for (final m in ['ECO', 'SPORT']) {
+        dash(j).add({'kind': 'label', 'text': 'Go', 'rect': [400, 120, 100, 40], 'size': 24, 'color': 'ash', 'when': 'mode:$m'});
+      }
+    });
+    refuses('two readouts of one mode in one place', (j) {
+      for (final _ in [1, 2]) {
+        dash(j).add({'kind': 'label', 'text': 'Go', 'rect': [400, 120, 100, 40], 'size': 24, 'color': 'ash', 'when': 'mode:ECO'});
+      }
+    }, PackRule.overlap, 'label "Go"');
+    passes('parked and riding readouts in one place', (j) {
+      dash(j).add({'kind': 'label', 'text': 'Stop', 'rect': [400, 120, 100, 40], 'size': 24, 'color': 'ash', 'when': 'parked'});
+      dash(j).add({'kind': 'label', 'text': 'Go', 'rect': [400, 120, 100, 40], 'size': 24, 'color': 'ash', 'when': 'riding'});
+    });
+  });
+
+  group('text fits, and is big enough', () {
+    refuses('the speed in too narrow a rect', (j) => bound(j, 'hero.text')['rect'] = [480, 300, 160, 180], PackRule.textFit, 'hero.text');
+    refuses('a label too small anywhere', (j) => el(j, (e) => e['text'] == 'Battery')['size'] = 18, PackRule.textFloor, 'label "Battery"');
+    refuses('the range too small to read on the move', (j) {
+      final pages = el(j, (e) => e['kind'] == 'pages');
+      (((pages['children'] as List).first as List).first as Map)['size'] = 24;
+    }, PackRule.textFloor, 'range.value', scene: PackScene.riding);
+  });
+
+  group('touch', () {
+    refuses('a narrow Apps key', (j) => el(j, (e) => e['name'] == 'appsKey')['rect'] = [960, 120, 60, 80], PackRule.touchFloor, 'appsKey');
+    refuses('a narrow trip reset', (j) {
+      ((el(j, (e) => e['name'] == 'trip')['reset'] as List).first as Map)['rect'] = [240, 0, 60, 64];
+    }, PackRule.touchFloor, 'trip');
+  });
+
+  group('must-haves, in every scene', () {
+    refuses('no battery', (j) => dash(j).remove(bound(j, 'battery.soc')), PackRule.mustHave, 'dash', scene: PackScene.parked);
+    refuses('the speed only at a stop', (j) => bound(j, 'hero.text')['when'] = 'parked', PackRule.mustHave, 'dash', scene: PackScene.riding);
+    refuses('the mode only on a page', (j) {
+      dash(j).remove(el(j, (e) => e['name'] == 'modeBadge'));
+      final pages = el(j, (e) => e['kind'] == 'pages');
+      ((pages['children'] as List)[1] as List)
+          .add({'kind': 'readout', 'bind': 'mode.label', 'rect': [0, 150, 300, 40], 'size': 26, 'color': 'mode'});
+    }, PackRule.mustHave, 'dash');
+    refuses('the battery where the banner reaches', (j) => bound(j, 'battery.soc')['rect'] = [320, 150, 180, 64], PackRule.mustHave, 'battery.soc');
+  });
+
+  group('art', () {
+    refuses('two arts', (j) => dash(j).insert(1, {'kind': 'art', 'name': 'ember', 'rect': [0, 0, 1280, 768]}), PackRule.cap, 'art');
+    refuses('art not on the whole canvas', (j) => (dash(j).first as Map)['rect'] = [0, 0, 640, 768], PackRule.cap, 'art');
+    refuses('art over an element', (j) => dash(j).add(dash(j).removeAt(0)), PackRule.cap, 'art');
+  });
+
+  refuses('a host core cannot draw', (j) => (j['host'] as Map)['statusStrip'] = 'bottom', PackRule.badValue, 'host');
+
+  test('a pack\'s host is refused exactly when core\'s HostChoices are', () {
+    for (final strip in StripEdge.values) {
+      for (final pull in QuickControlsPull.values) {
+        for (final anchor in TelltaleAnchor.values) {
+          for (final shade in [false, true]) {
+            for (final entries in [<AppsEntry>{}, {AppsEntry.swipeUp}, {AppsEntry.clusterKey}, AppsEntry.values.toSet()]) {
+              final core = HostChoices(
+                  statusStrip: strip, quickControls: pull, telltales: anchor, shade: shade ? const ShadeStyle() : null, appsEntry: entries);
+              final pack = PackHost(
+                  statusStrip: strip.name, quickControls: pull.name, telltales: anchor.name, shade: shade, appsEntry: {for (final e in entries) e.name});
+              expect(pack.validate().isEmpty, core.validate().isEmpty, reason: '$strip $pull $anchor $shade $entries');
+            }
+          }
+        }
+      }
+    }
+  });
+}

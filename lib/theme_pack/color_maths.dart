@@ -1,5 +1,23 @@
 import 'dart:math' as math;
-import 'dart:ui';
+
+import 'package:flutter/painting.dart';
+
+/// WCAG contrast: 4.5 for text, 3 for a gauge arc, an icon or text of 24 px
+/// and up.
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+/// Relative luminance of an 8-bit sRGB pixel.
+double luminance8(int r, int g, int b) {
+  double lin(int c) {
+    final s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
 
 /// Machado, Oliveira and Fernandes (2009), severity 1.0, on linear RGB.
 enum ColorVision {
