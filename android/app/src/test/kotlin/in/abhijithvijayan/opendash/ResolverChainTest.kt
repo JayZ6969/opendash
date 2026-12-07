@@ -24,8 +24,8 @@ class ResolverChainTest {
 
     private val down: () -> List<InetAddress> = { throw UnknownHostException("blocked") }
 
-    private fun chain(vararg r: Pair<String, Dns>, system: Pair<String, Dns> = dns("network", down), budget: Long = 12_000) =
-        ResolverChain(r.toList(), system.second, now = { clock }, budgetMs = budget, log = { logs += it })
+    private fun chain(vararg r: Pair<String, Dns>, system: Pair<String, Dns> = dns("network", down), budget: Long = 12_000, systemFirst: Boolean = false) =
+        ResolverChain(r.toList(), system.second, systemFirst = { systemFirst }, now = { clock }, budgetMs = budget, log = { logs += it })
 
     @Test
     fun theFirstResolverThatAnswersIsUsedAndAskedFirstNextTime() {
@@ -84,5 +84,17 @@ class ResolverChainTest {
     fun anEmptyAnswerCountsAsAFailure() {
         val c = chain(dns("cloudflare", { emptyList() }), dns("google", { a }))
         assertEquals(a, c.lookup("x"))
+    }
+
+    @Test
+    fun onWifiTheNetworksDnsGoesFirstAndTheResolversAfterIt() {
+        var network: () -> List<InetAddress> = { b }
+        val c = chain(dns("cloudflare", { a }), system = dns("network", { network() }), systemFirst = true)
+        assertEquals(b, c.lookup("x"))
+        assertEquals(listOf("network"), asked)
+        asked.clear()
+        network = down
+        assertEquals(a, c.lookup("x"))
+        assertEquals("the network is not asked twice", listOf("network", "cloudflare"), asked)
     }
 }

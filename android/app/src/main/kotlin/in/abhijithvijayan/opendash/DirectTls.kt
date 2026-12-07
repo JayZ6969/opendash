@@ -24,7 +24,9 @@ import okhttp3.internal.tls.OkHostnameVerifier
 /// servers then present a certificate that still covers the name, so it is
 /// checked against the name as before. Only hosts known to do that are tried.
 ///
-/// After a stalled request to such a host, the request is made again this way
+/// On mobile data ([directFirst]) such a host is asked this way first and by
+/// name only if that fails. Elsewhere, after a stalled request to such a host,
+/// the request is made again this way
 /// (HTTP/1.1, so the Host header is what the server reads; redirects followed
 /// here, each hop by address). A host that answered so is asked this way first
 /// for [PREFER_FOR_MS].
@@ -32,10 +34,12 @@ import okhttp3.internal.tls.OkHostnameVerifier
 class DirectTls(
     private val base: OkHttpClient,
     private val resolve: (String) -> List<InetAddress>,
+    private val directFirst: () -> Boolean = { false },
     private val now: () -> Long = { SystemClock.elapsedRealtime() },
     private val log: (Map<String, Any?>) -> Unit = { Analytics.log("net", "direct", it) },
 ) : Interceptor {
     private val preferUntil = ConcurrentHashMap<String, Long>()
+    private val avoidUntil = ConcurrentHashMap<String, Long>()
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -43,11 +47,12 @@ class DirectTls(
         if (!request.url.isHttps || !eligible(host)) return chain.proceed(request)
         val connectMs = chain.connectTimeoutMillis().toLong()
         val readMs = chain.readTimeoutMillis().toLong()
-        if ((preferUntil[host] ?: 0L) > now()) {
+        if ((directFirst() && (avoidUntil[host] ?: 0L) <= now()) || (preferUntil[host] ?: 0L) > now()) {
             try {
                 return direct(request, connectMs, readMs)
             } catch (e: IOException) {
                 preferUntil.remove(host)
+                avoidUntil[host] = now() + PREFER_FOR_MS
                 log(mapOf("host" to host, "ok" to false, "first" to true, "error" to LogText.error(e, 80)))
             }
             return chain.proceed(request)
