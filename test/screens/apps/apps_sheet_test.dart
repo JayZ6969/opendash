@@ -185,7 +185,7 @@ void main() {
     }
   });
 
-  testWidgets('a download shows its share on the Store card: Downloading 25 % and the bar', (t) async {
+  testWidgets('a download shows its share on the Store card: 25 % and the bar', (t) async {
     final (c, platform) = await pumpSheet(t);
     final maps = appCatalog.firstWhere((a) => a.id == 'maps');
     platform.releaseLists[maps.releaseUrl] = const [
@@ -198,7 +198,7 @@ void main() {
     unawaited(c.read(appManagerProvider.notifier).install(maps));
     await t.pump(const Duration(milliseconds: 600));
     await t.pump();
-    expect(find.descendant(of: k('app-maps'), matching: find.text('Downloading 25 %')), findsOneWidget);
+    expect(find.descendant(of: k('app-maps'), matching: find.text('25 %')), findsOneWidget);
     expect(find.descendant(of: k('app-maps'), matching: k('app-download-bar')), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
     expect(find.descendant(of: k('app-maps'), matching: k('app-download-bar')), findsNothing);

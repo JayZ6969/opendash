@@ -362,17 +362,19 @@ class _StatusLine extends StatelessWidget {
       AppStatus.notInstalled => ('Not installed', DashColors.ash),
       AppStatus.queued => ('Queued', DashColors.ash),
       AppStatus.ready => ('Ready to install', DashColors.eco),
-      AppStatus.downloading => (progress == null ? 'Downloading…' : 'Downloading ${(progress! * 100).floor()} %', DashColors.ash),
+      AppStatus.downloading => (progress == null ? 'Downloading…' : '${(progress! * 100).floor()} %', DashColors.ash),
       AppStatus.installing => ('Installing…', DashColors.ash),
       AppStatus.installed => ('Installed', DashColors.eco),
       AppStatus.updateAvailable => (newerVersion == null ? 'Update available' : 'Update: $newerVersion', DashColors.warning),
     };
     final text = Text(label, key: const ValueKey('app-status-line'), style: DashText.caption(DashType.floor, color: color));
     if (status != AppStatus.downloading || progress == null) return text;
+    // Beside Cancel the line is about 180 px: the share and the bar say
+    // "downloading" without the word.
     return Row(
       children: [
         text,
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(child: DownloadBar(progress!)),
       ],
     );
