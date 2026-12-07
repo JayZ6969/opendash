@@ -125,7 +125,7 @@ class UsagePing extends Notifier<bool> {
         v: ref.read(vehicleProvider),
         software: ref.read(scooterCapabilitiesProvider).software,
         android: device['release'] ?? '',
-        theme: ref.read(storedThemeIdProvider),
+        theme: pingTheme(ref.read(storedThemeIdProvider)),
         device: device,
         storage: ref.read(storageWearProvider),
         wcode: week == null ? '' : _codeFor(week),
@@ -324,7 +324,7 @@ class UsagePing extends Notifier<bool> {
       v: ref.read(vehicleProvider),
       software: ref.read(scooterCapabilitiesProvider).software,
       android: device['release'] ?? '',
-      theme: ref.read(storedThemeIdProvider),
+      theme: pingTheme(ref.read(storedThemeIdProvider)),
       device: device,
       storage: storage,
       wcode: wcode,
@@ -597,3 +597,6 @@ String isoWeek(DateTime t) {
   final week = thursday.difference(DateTime.utc(thursday.year)).inDays ~/ 7 + 1;
   return '${thursday.year}-W${week.toString().padLeft(2, '0')}';
 }
+
+/// A pack's id is the rider's business: the ping says only that it is one.
+String pingTheme(String id) => id.startsWith('pack:') ? 'pack' : id;

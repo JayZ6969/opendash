@@ -1,0 +1,106 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/pack_registry.dart';
+import 'package:opendash/state/pack_store.dart';
+import 'package:opendash/state/theme_choice.dart';
+import 'package:opendash/state/usage_ping.dart';
+import 'package:opendash/theme_pack/pack_format.dart';
+import 'package:opendash/themes/classic/classic_theme.dart';
+import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/pack/pack_theme.dart';
+import 'package:opendash/themes/registry.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _png = base64.encode([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]);
+
+/// The minimal fixture with a picture under the night palette and a
+/// gradient under the lock.
+Uint8List packBytes() {
+  final j = jsonDecode(File('test/theme_pack/fixtures/minimal.odtheme').readAsStringSync()) as Map<String, dynamic>;
+  j['assets'] = {'sky': {'type': 'image/png', 'data': _png}};
+  j['background'] = {'image': 'sky'};
+  j['lock'] = {'background': {'gradient': {'colors': ['ink', 'slate']}}};
+  return Uint8List.fromList(utf8.encode(jsonEncode(j)));
+}
+
+Pack pack() => parsePack(packBytes()).pack!;
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    PrefsService.resetForTest();
+    await PrefsService.init();
+    PackRegistry.clear();
+  });
+
+  test('a recolour over Classic draws Classic, in the pack\'s palettes, over its picture with the scrims found', () {
+    final t = PackRegistry.fromPack('pack:local/dusk', pack(), {'sky': '/files/sky.png'}, {'classic.speed': 0.25})!;
+    expect(t.id, 'pack:local/dusk');
+    expect(t.name, 'Dusk');
+    expect(t.palettes.map((p) => p.id), ['night']);
+    expect(t.protectedRegions.map((r) => r.id), const ClassicTheme().protectedRegions.map((r) => r.id));
+    expect(t.host.quickControls, const ClassicTheme().host.quickControls);
+    final g = t.background(t.defaultNight.palette) as ImageBackground;
+    expect(g.path, '/files/sky.png');
+    final speed = const ClassicTheme().protectedRegions.firstWhere((r) => r.id == 'speed').rect;
+    expect(g.scrims.single.rect, speed);
+    expect(g.scrims.single.opacity, 0.25);
+    expect(t.lockBackground(t.defaultNight.palette), isA<GradientBackground>());
+    expect(t.ownPicture, isFalse);
+  });
+
+  test('a picture the store does not have is no theme', () {
+    expect(PackRegistry.fromPack('pack:local/dusk', pack(), const {}, const {}), isNull);
+  });
+
+  test('found by id while installed, Classic once dropped', () {
+    final t = PackRegistry.fromPack('pack:local/dusk', pack(), {'sky': '/files/sky.png'}, const {})!;
+    PackRegistry.add(t);
+    expect(themeById('pack:local/dusk'), same(t));
+    expect(allThemes, contains(t));
+    expect(themeFolder(t), 'pack');
+    PackRegistry.drop('pack:local/dusk');
+    expect(themeById('pack:local/dusk').id, 'classic');
+  });
+
+  test('a stored choice of a pack reads back while it is installed', () {
+    PackRegistry.add(PackRegistry.fromPack('pack:local/dusk', pack(), {'sky': '/files/sky.png'}, const {})!);
+    ThemeChoice.load().switchTo('pack:local/dusk').save();
+    expect(ThemeChoice.load().theme, 'pack:local/dusk');
+    expect(ThemeChoice.load().palette, 'night');
+  });
+
+  test('the usage ping names a pack only as a pack', () {
+    expect(pingTheme('pack:local/dusk'), 'pack');
+    expect(pingTheme('apex'), 'apex');
+  });
+
+  group('at boot', () {
+    late Directory root;
+    setUp(() => root = Directory.systemTemp.createTempSync('boot'));
+    tearDown(() => root.deleteSync(recursive: true));
+
+    test('installed packs join the themes', () {
+      final store = PackStore(root);
+      store.write('pack:local/dusk', packBytes(), {'sky': Uint8List.fromList([1, 2, 3])}, const {}, name: 'Dusk', version: 1, origin: 'Yours', build: 1);
+      PackRegistry.atBoot(store: store);
+      expect(themeById('pack:local/dusk'), isA<PackTheme>());
+    });
+
+    test('a pack whose files are gone, or set aside, does not', () {
+      final store = PackStore(root);
+      store.write('pack:local/dusk', packBytes(), {'sky': Uint8List.fromList([1, 2, 3])}, const {}, name: 'Dusk', version: 1, origin: 'Yours', build: 1);
+      Directory('${root.path}/packs').deleteSync(recursive: true);
+      expect(() => PackRegistry.atBoot(store: store), returnsNormally);
+      expect(themeById('pack:local/dusk').id, 'classic');
+      store.write('pack:local/eve', packBytes(), {'sky': Uint8List.fromList([1])}, const {}, name: 'Eve', version: 1, origin: 'Yours', build: 1);
+      store.setAside('pack:local/eve', true);
+      PackRegistry.atBoot(store: store);
+      expect(themeById('pack:local/eve').id, 'classic');
+    });
+  });
+}

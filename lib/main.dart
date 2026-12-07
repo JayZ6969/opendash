@@ -82,6 +82,7 @@ import 'state/theme_handoff.dart';
 import 'state/companion_setup.dart';
 import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
+import 'state/pack_registry.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/hints.dart';
@@ -210,6 +211,7 @@ Future<void> main() async {
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
+  PackRegistry.atBoot();
   ThemeOffer.decideSeen(firstStart: firstStart);
   registerFontLicenses();
   TrustedClock.init();

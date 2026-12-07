@@ -108,7 +108,17 @@ final themeRefusalProvider = Provider.family<String?, String>((ref, id) {
 final selectableThemesProvider = Provider<List<DashSkin>>((ref) => [
       for (final t in themeRegistry)
         if (ref.watch(themeRefusalProvider(t.id)) == null) t,
+      ...ref.watch(installedThemesProvider),
     ]);
+
+/// Installed packs, as `PackRegistry` last changed them.
+final installedThemesProvider = NotifierProvider<InstalledThemes, List<DashSkin>>(InstalledThemes.new);
+
+class InstalledThemes extends Notifier<List<DashSkin>> {
+  @override
+  List<DashSkin> build() => List.unmodifiable(installedThemes);
+  void changed() => state = List.unmodifiable(installedThemes);
+}
 
 /// A theme taken off whose dialog waits for the rider's OK, as it was when
 /// taken off: its name and message are kept with it, so a restart into a
