@@ -8,6 +8,7 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/apps_state.dart';
+import '../../state/backup_controls.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/format_settings.dart';
 import '../../state/passcode_state.dart';
@@ -104,7 +105,7 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
     _syncCountdown(pass.lockedOut);
 
     final message = ref.watch(messageSpotProvider) == MessageSpot.lock ? ref.watch(shownMessageProvider) : null;
-    final handlebarFree = ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected));
+    final handlebarFree = ref.watch(vehicleProvider.select((v) => v.handlebarFree && v.hhmisConnected)) && ref.watch(handlebarLockCheckProvider);
 
     final dotColor = switch (pass.lastResult) {
       PasscodeResult.success => DashColors.eco,

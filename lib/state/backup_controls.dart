@@ -19,6 +19,25 @@ enum BackupControl {
 
 final backupControlsProvider = NotifierProvider<BackupControls, Set<BackupControl>>(BackupControls.new);
 
+final handlebarLockCheckProvider = NotifierProvider<HandlebarLockCheck, bool>(HandlebarLockCheck.new);
+
+/// Whether OpenDash says the handlebar did not lock: the lock screen's line
+/// and Lock handlebar, and the "Handlebars not locked" banner. On by
+/// default; a rider whose handlebar lock is broken (and has to be replaced
+/// anyway) turns it off, as every lock would say so. Locking itself sends
+/// the same either way. The scooter's, not a rider's.
+class HandlebarLockCheck extends Notifier<bool> {
+  @override
+  bool build() => PrefsService.getBool(PrefsKeys.handlebarLockCheck, true);
+
+  void set(bool on) {
+    if (state == on) return;
+    logSettingsChange('handlebarLockCheck', state, on);
+    state = on;
+    PrefsService.setBool(PrefsKeys.handlebarLockCheck, on);
+  }
+}
+
 /// Settings → Riding → Backup controls: which ones are on. The scooter's,
 /// not a rider's (a broken switch is broken for everyone), kept as a list
 /// of names. Off for everyone until turned on, existing installs too.
