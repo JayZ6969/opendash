@@ -975,19 +975,26 @@ class _LabelKey extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(uiThemeProvider);
-    // One rule on every theme (2026-12-06): a key that cannot be used on
-    // the move is not there on the move, as the strip's Apps and Settings
-    // and Classic's trunk; its slot stays, so nothing else shifts.
-    if (ref.watch(ridingLockoutProvider)) return SizedBox.fromSize(size: size);
+    // On the move the key stays where it is, dimmed and inert, and a tap
+    // says when it works. Hidden on the move (beta.6) left Apex's row half
+    // empty the moment the rider set off, which read as broken (owner,
+    // 2026-12-07).
+    final riding = ref.watch(ridingLockoutProvider);
     final (locked, trunkOpen) = ref.watch(vehicleProvider.select((v) => (v.locked, v.trunkOpen && v.trunkStateKnown)));
-    final enabled = kind == _KeyKind.trunk || !locked;
+    final (enabled, refusal) = switch (kind) {
+      _KeyKind.settings => (!riding && !locked, riding ? 'Settings open when the scooter is stopped' : null),
+      _KeyKind.trunk => (!riding, riding ? 'The trunk opens when the scooter is stopped' : null),
+    };
     final open = kind == _KeyKind.trunk && trunkOpen;
     return GestureDetector(
       key: ValueKey(id),
       behavior: HitTestBehavior.opaque,
       onTap: () {
         uiTap(id, {'allowed': enabled});
-        if (!enabled) return;
+        if (!enabled) {
+          if (refusal != null) ref.read(toastProvider.notifier).show(refusal);
+          return;
+        }
         switch (kind) {
           case _KeyKind.settings:
             ref.read(settingsScreenOpenProvider.notifier).open();
@@ -1355,11 +1362,10 @@ class _AppsKey extends ConsumerWidget {
     final resume = ref.watch(projectionResumeProvider);
     final riding = ref.watch(ridingLockoutProvider);
     final back = resume != null && !ref.watch(wayBackOnShortcutProvider) && (resume.usableWhileRiding || !riding);
-    // Apps waits for a stop, as the launcher itself does, and is not there
-    // on the move; the way back to an app for the ride is.
-    if (riding && !back) return SizedBox.fromSize(size: size);
+    // Apps waits for a stop, as the launcher itself does: on the move the key
+    // stays, dimmed, and says so; the way back to an app for the ride works.
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
-    final enabled = back || !locked;
+    final enabled = back || (!riding && !locked);
     return GestureDetector(
       key: const ValueKey('apps-key'),
       behavior: HitTestBehavior.opaque,
@@ -1369,6 +1375,8 @@ class _AppsKey extends ConsumerWidget {
           ref.read(appManagerProvider.notifier).resumeProjection();
         } else if (enabled) {
           ref.read(appLauncherOpenProvider.notifier).open();
+        } else if (riding) {
+          ref.read(toastProvider.notifier).show('Apps open when the scooter is stopped');
         }
       },
       child: _Dimmed(
