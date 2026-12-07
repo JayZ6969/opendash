@@ -82,6 +82,7 @@ import 'state/theme_handoff.dart';
 import 'state/companion_setup.dart';
 import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
+import 'state/pack_inbox.dart';
 import 'state/pack_registry.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
@@ -400,6 +401,8 @@ void _start() {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     bootMark('first_frame');
     _logCanvas('first_frame');
+    // Packs checked on another build are checked again, after the dash is up.
+    unawaited(container.read(packInboxProvider.notifier).recheck());
   });
   WidgetsBinding.instance.addObserver(_CanvasMetricsLog());
   // Stock HHMIC may have autostarted alongside us at cold boot. Kill it

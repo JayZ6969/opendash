@@ -23,6 +23,7 @@ import 'pack_store.dart';
 import 'riding_lockout.dart';
 import 'theme_choice.dart';
 import 'theme_states.dart';
+import 'active_theme.dart';
 import 'theme_trial.dart';
 import 'toast_state.dart';
 
@@ -102,6 +103,7 @@ class PackInbox extends Notifier<void> {
   void build() {
     void retry() {
       if (_waiting && !_held) scheduleMicrotask(() => ref.mounted ? look() : null);
+      if (_recheckWaiting && !_held) scheduleMicrotask(() => ref.mounted ? recheck() : null);
     }
 
     ref.listen(ridingLockoutProvider, (_, _) => retry());
@@ -111,6 +113,35 @@ class PackInbox extends Notifier<void> {
   bool get _held => ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked;
 
   Future<void> look() => _running ??= _look().whenComplete(() => _running = null);
+
+  /// Takes [id] off the scooter. The kept theme goes to Classic first.
+  void remove(String id) {
+    if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('removed');
+    if (ref.read(storedThemeIdProvider) == id) keepTheme(ref, classicTheme.id);
+    ref.read(packStoreProvider)?.remove(id);
+    PackRegistry.drop(id);
+    ref.read(installedThemesProvider.notifier).changed();
+    logEvent('theme', 'pack_removed', {'id': id});
+  }
+
+  /// Takes the rider's own picture off [themeId]'s dash or lock ([part]).
+  void removeOwnPicture(String themeId, String part) {
+    final grounds = {...ThemeChoice.groundsFor(themeId)};
+    final own = grounds.remove(part);
+    if (own is Map && own['file'] is String) {
+      final f = File(own['file'] as String);
+      if (f.existsSync()) f.deleteSync();
+    }
+    ThemeChoice.setGroundsFor(themeId, grounds);
+    ref.read(groundsRevisionProvider.notifier).bump();
+    logEvent('theme', 'own_picture_removed', {'part': part});
+  }
+
+  /// The background of [themeId] the rider picked.
+  void chooseBackground(String themeId, String background) {
+    ThemeChoice.setGroundsFor(themeId, {...ThemeChoice.groundsFor(themeId), 'choice': background});
+    ref.read(groundsRevisionProvider.notifier).bump();
+  }
 
   Future<void> _look() async {
     final dir = ref.read(packInboxDirProvider);
@@ -207,23 +238,9 @@ class PackInbox extends Notifier<void> {
       pngs[key] = coded.png;
     }
     if (!ref.mounted) return null;
-    final checked = checkPackFully(pack, pictures: pictures);
-    if (checked.refusals.isNotEmpty) {
-      final r = checked.refusals.first;
-      return _refuse(pack.name, r.message, id: id, rule: r.rule);
-    }
-    final scrims = {...checked.scrims};
-    if (pack.lock?.background case final lockBg?) {
-      for (final p in pack.palettes) {
-        if ((p.light ? lockBg.light : lockBg.dark) case PackImage(:final asset)) {
-          final r = checkGroundUnder(PackCore.lockRegions, [p], pictures[asset]!, where: 'lock', riding: false);
-          if (r.refusals.isNotEmpty) return _refuse(pack.name, r.refusals.first.message, id: id, rule: PackRule.picture);
-          for (final MapEntry(:key, :value) in r.scrims.entries) {
-            scrims['lock.$key'] = (scrims['lock.$key'] ?? 0) > value ? scrims['lock.$key']! : value;
-          }
-        }
-      }
-    }
+    final judged = judgePictures(pack, pictures);
+    if (judged.refusal case final r?) return _refuse(pack.name, r.message, id: id, rule: r.rule);
+    final scrims = judged.scrims;
     final origin = space == 'local' ? 'Yours' : sourceName;
     final failed = store.write(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: BuildInfo.number ?? 0);
     if (failed != null) return _refuse(pack.name, failed, id: id);
@@ -234,6 +251,51 @@ class PackInbox extends Notifier<void> {
     logEvent('theme', 'pack_installed', {'id': id, 'version': pack.version});
     ref.read(toastProvider.notifier).show('${pack.name} is installed');
     return id;
+  }
+
+  bool _recheckWaiting = false;
+
+  /// Installed packs checked on another build, checked again on this one:
+  /// a pack that no longer passes is set aside (Classic for its rider,
+  /// told once); one that passes is marked as checked here. At a stop.
+  Future<void> recheck() async {
+    final store = ref.read(packStoreProvider);
+    if (store == null) return;
+    if (_held) {
+      _recheckWaiting = true;
+      return;
+    }
+    _recheckWaiting = false;
+    final build = BuildInfo.number ?? 0;
+    for (final e in store.index()) {
+      if (e.setAside || e.checkedBuild == build) continue;
+      final why = await _stillPasses(store, e);
+      if (!ref.mounted) return;
+      if (why == null) {
+        store.checked(e.storedId, build);
+        continue;
+      }
+      ref.read(themeWithdrawalProvider.notifier).setAsideNow(e.storedId, e.name, why);
+      store.setAside(e.storedId, true);
+      PackRegistry.drop(e.storedId);
+      ref.read(installedThemesProvider.notifier).changed();
+      logEvent('theme', 'pack_set_aside', {'id': e.storedId});
+    }
+  }
+
+  /// Null when [e] still passes; otherwise why not, in the rider's words.
+  Future<String?> _stillPasses(PackStore store, StoredPack e) async {
+    final files = store.read(e);
+    if (files == null) return 'Its files changed on the scooter.';
+    final pack = parsePack(files.pack).pack;
+    if (pack == null) return 'This OpenDash cannot read it.';
+    final pictures = <String, PackPicture>{};
+    for (final MapEntry(:key, :value) in files.pngPaths.entries) {
+      final coded = await ref.read(pictureCodecProvider).recode(File(value).readAsBytesSync());
+      if (coded == null) return 'Its picture could not be read.';
+      pictures[key] = coded.rgba;
+    }
+    return judgePictures(pack, pictures).refusal?.message;
   }
 
   Future<void> _own(Directory dir, File pendingFile) async {
@@ -302,4 +364,26 @@ class PackInbox extends Notifier<void> {
     ThemeChoice.setGroundsFor(theme.id, grounds);
     ref.read(groundsRevisionProvider.notifier).bump();
   }
+}
+
+/// [pack] judged with its pictures as OpenDash decoded them: the first
+/// refusal, or the scrims to store (`classic.<region>`, `lock.<region>`).
+({PackRefusal? refusal, Map<String, double> scrims}) judgePictures(Pack pack, Map<String, PackPicture> pictures) {
+  final checked = checkPackFully(pack, pictures: pictures);
+  if (checked.refusals.isNotEmpty) return (refusal: checked.refusals.first, scrims: const {});
+  final scrims = {...checked.scrims};
+  if (pack.lock?.background case final lockBg?) {
+    for (final p in pack.palettes) {
+      if ((p.light ? lockBg.light : lockBg.dark) case PackImage(:final asset)) {
+        final picture = pictures[asset];
+        if (picture == null) return (refusal: PackRefusal(PackRule.picture, 'assets.$asset', 'The picture was not decoded.'), scrims: const {});
+        final r = checkGroundUnder(PackCore.lockRegions, [p], picture, where: 'lock', riding: false);
+        if (r.refusals.isNotEmpty) return (refusal: r.refusals.first, scrims: const {});
+        for (final MapEntry(:key, :value) in r.scrims.entries) {
+          scrims['lock.$key'] = (scrims['lock.$key'] ?? 0) > value ? scrims['lock.$key']! : value;
+        }
+      }
+    }
+  }
+  return (refusal: null, scrims: scrims);
 }

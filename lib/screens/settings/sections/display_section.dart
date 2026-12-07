@@ -170,6 +170,8 @@ class DisplaySection extends ConsumerWidget {
         const SizedBox(height: 24),
         // Its heading inside: the list scrolls into view with it.
         const ThemeList(),
+        const SizedBox(height: 16),
+        const ThemeGroundRows(),
         const SizedBox(height: 24),
         if (!skin.hasDay) ...[
           const SectionHeader('Style'),

@@ -6,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../state/active_theme.dart';
+import '../../../state/pack_inbox.dart';
+import '../../../state/theme_choice.dart';
+import '../../../state/ground.dart';
+import '../../../themes/pack/pack_theme.dart';
 import '../../../state/scooter_capabilities.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/theme_state.dart';
@@ -44,9 +48,22 @@ class ThemeList extends ConsumerWidget {
       });
     }
 
+    final menu = ref.watch(packMenuProvider);
     Widget card(DashSkin t) {
       final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
+      final pack = t is PackTheme ? t : null;
       return _Card(
+        origin: pack?.origin,
+        onLongPress: pack == null ? null : () => ref.read(packMenuProvider.notifier).open(menu == t.id ? null : t.id),
+        actions: menu != t.id
+            ? null
+            : [
+                _Key('pack-remove', 'Remove', () {
+                  ref.read(packMenuProvider.notifier).open(null);
+                  ref.read(packInboxProvider.notifier).remove(t.id);
+                }),
+                _Key('pack-keep', 'Keep it', () => ref.read(packMenuProvider.notifier).open(null)),
+              ],
         key: ValueKey('theme-family-${t.id}'),
         label: t.name,
         tag: t.id == trial?.to ? 'Preview · not saved' : t.id == kept ? 'Kept' : 'Try it',
@@ -69,14 +86,16 @@ class ThemeList extends ConsumerWidget {
 
     final families = <String, List<DashSkin>>{};
     for (final t in themes) {
+      if (t is PackTheme) continue;
       if (t.family case final f?) (families[f.id] ??= []).add(t);
     }
+    final installed = [for (final t in themes) if (t is PackTheme) t];
     return Column(
       key: const ValueKey('theme-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Theme', key: ValueKey('theme-list-top')),
-        wrap(themes.where((t) => t.family == null)),
+        wrap(themes.where((t) => t.family == null && t is! PackTheme)),
         for (final members in families.values) ...[
           const SizedBox(height: 24),
           Text(members.first.family!.name,
@@ -86,9 +105,99 @@ class ThemeList extends ConsumerWidget {
           const SizedBox(height: 12),
           wrap(members),
         ],
+        if (installed.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text('Installed', key: const ValueKey('theme-group-installed'), style: DashText.value(22, color: DashColors.bone)),
+          const SizedBox(height: 2),
+          Text('Long press one to remove it', style: DashText.caption(20, color: DashColors.ash)),
+          const SizedBox(height: 12),
+          wrap(installed),
+        ],
       ],
     );
   }
+}
+
+/// The installed pack whose Remove is showing.
+final packMenuProvider = NotifierProvider<PackMenu, String?>(PackMenu.new);
+
+class PackMenu extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void open(String? id) => state = id;
+}
+
+/// Under the kept theme: the pack's backgrounds to pick from, and the
+/// rider's own pictures with a way to take each away.
+class ThemeGroundRows extends ConsumerWidget {
+  const ThemeGroundRows({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(groundsRevisionProvider);
+    final skin = ref.watch(activeSkinProvider);
+    final grounds = ThemeChoice.groundsFor(skin.id);
+    final inbox = ref.read(packInboxProvider.notifier);
+    final names = skin is PackTheme ? skin.backgroundNames : const <String, String>{};
+    final chosen = grounds['choice'] is String && names.containsKey(grounds['choice']) ? grounds['choice'] as String : names.keys.firstOrNull;
+    final own = [
+      for (final (part, label) in const [('dash', 'Your picture on the dash'), ('lock', 'Your picture on the lock screen')])
+        if (grounds[part] is Map) (part, label),
+    ];
+    if (names.length < 2 && own.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (names.length > 1) ...[
+          const SectionHeader('Background'),
+          Wrap(spacing: 14, runSpacing: 12, children: [
+            for (final MapEntry(key: id, value: name) in names.entries)
+              _Key('pack-background-$id', name, () => inbox.chooseBackground(skin.id, id), selected: id == chosen),
+          ]),
+          const SizedBox(height: 24),
+        ],
+        for (final (part, label) in own)
+          Padding(
+            key: ValueKey('own-picture-$part'),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(children: [
+              Expanded(child: Text(label, style: DashText.caption(22, color: DashColors.bone))),
+              _Key('own-picture-$part-remove', 'Remove', () => inbox.removeOwnPicture(skin.id, part)),
+            ]),
+          ),
+      ],
+    );
+  }
+}
+
+/// A labelled key, at least `DashTouch.min` wide and `DashTouch.control` tall.
+class _Key extends StatelessWidget {
+  const _Key(this.id, this.label, this.onTap, {this.selected = false});
+  final String id;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: ValueKey(id),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          constraints: const BoxConstraints(minWidth: DashTouch.min * 1.5, minHeight: DashTouch.control),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? DashColors.bone : null,
+            borderRadius: BorderRadius.circular(DashRadius.card),
+            border: Border.all(color: selected ? DashColors.bone : DashColors.slate, width: 1.5),
+          ),
+          child: Text(label, style: DashText.caption(22, color: selected ? DashColors.ink : DashColors.bone)),
+        ),
+      );
 }
 
 /// A small true picture of [theme] in [p].
@@ -147,7 +256,17 @@ class _Card extends StatelessWidget {
     required this.onTap,
     this.tag,
     this.beta = false,
+    this.origin,
+    this.onLongPress,
+    this.actions,
   });
+
+  /// Where an installed pack came from: "Yours", or a source's name.
+  final String? origin;
+  final VoidCallback? onLongPress;
+
+  /// Shown under the card while its menu is open.
+  final List<Widget>? actions;
 
   /// On the beta channel: said on the card, so a rider knows before trying.
   final bool beta;
@@ -163,6 +282,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -204,6 +324,11 @@ class _Card extends StatelessWidget {
             ),
             // Under the name, not on the card: there it hid the preview it
             // was about.
+            if (origin case final o?)
+              SizedBox(
+                width: 190,
+                child: Text(o, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(20, color: DashColors.ash)),
+              ),
             if (tag != null)
               SizedBox(
                 width: 190,
@@ -214,6 +339,10 @@ class _Card extends StatelessWidget {
                   style: DashText.caption(20, color: DashColors.bone),
                 ),
               ),
+            if (actions case final a?) ...[
+              const SizedBox(height: 8),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final w in a) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)]),
+            ],
           ],
         ),
       );

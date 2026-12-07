@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme_pack/core_data.dart';
 import '../themes/engine/theme_api.dart';
+import '../themes/pack/pack_theme.dart';
 import 'active_theme.dart';
 import 'theme_choice.dart';
 import 'theme_state.dart';
@@ -35,6 +36,8 @@ BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?
     final own = _picture(grounds['dash'], palette, {for (final r in skin.protectedRegions) r.id: r.rect});
     if (own != null) return own;
   }
+  final choice = grounds['choice'];
+  if (skin is PackTheme) return skin.groundIn(palette, choice is String ? choice : null);
   return skin.background(palette);
 }
 

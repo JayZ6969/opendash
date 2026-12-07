@@ -181,7 +181,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   /// Keep does); offers [id] again once it is back; raises its dialog with
   /// [message] unless this rider was told about [id] since they last picked
   /// it. The notice when it raised it.
-  static WithdrawnNotice? _withdraw(String id, String message, {required String at, bool? light}) {
+  static WithdrawnNotice? _withdraw(String id, String message, {required String at, bool? light, String? name}) {
     if (id == classicTheme.id) return null;
     var next = ThemeChoice.load().switchTo(classicTheme.id);
     final side = light == null ? null : (light ? next.day : next.night);
@@ -191,7 +191,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     PrefsService.setString(PrefsKeys.themeSeen, (list(PrefsKeys.themeSeen)..remove(id)).join(','));
     final shown = list(PrefsKeys.themeWithdrawnShown);
     final tell = !shown.contains(id);
-    final notice = tell ? WithdrawnNotice(theme: id, name: themeById(id).name, message: message) : null;
+    final notice = tell ? WithdrawnNotice(theme: id, name: name ?? themeById(id).name, message: message) : null;
     if (notice != null) {
       PrefsService.setString(PrefsKeys.themeWithdrawnShown, [...shown, id].join(','));
       PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
@@ -236,6 +236,18 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     if (taken == null || !taken.takenOff || id == classicTheme.id) return;
     if (ref.read(themeGuideProvider)?.theme == id) ref.read(themeGuideProvider.notifier).close();
     final notice = _withdraw(id, taken.message, at: 'stop', light: ref.read(themeProvider).isLight);
+    ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
+    ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);
+    ref.invalidate(dayNightStylesProvider);
+    if (notice != null) state = notice;
+  }
+
+  /// An installed pack this build no longer passes, set aside at a stop:
+  /// its rider goes to Classic and is told once, as for a theme taken off.
+  void setAsideNow(String id, String name, String message) {
+    if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('set_aside');
+    if (ref.read(storedThemeIdProvider) != id) return;
+    final notice = _withdraw(id, message, at: 'recheck', light: ref.read(themeProvider).isLight, name: name);
     ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
     ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);
     ref.invalidate(dayNightStylesProvider);
