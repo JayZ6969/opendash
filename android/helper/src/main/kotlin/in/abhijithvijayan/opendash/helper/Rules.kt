@@ -15,9 +15,10 @@ object Rules {
     /// An app in full screen, untouched this long, gets the object tucked.
     const val TUCK_AFTER_MS = 5_000L
 
-    /// OpenDash brings the dash forward from a sheet untouched for 8 s; the
-    /// helper's own way back follows if it did not.
-    const val SHEET_UNSEEN_MS = 10_000L
+    /// OpenDash brings the dash forward from a sheet untouched for 15 s
+    /// (`OverlaySheet.unseenAfter`); the helper's own way back follows if it
+    /// did not.
+    const val SHEET_UNSEEN_MS = 18_000L
 
     /// How long OpenDash's "my screen is in front" outweighs another app
     /// Android has named since.

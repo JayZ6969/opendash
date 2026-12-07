@@ -376,9 +376,12 @@ class RulesTest {
     }
 
     @Test
-    fun aSheetNobodyTouchedGetsTheWayBackAfterTenSeconds() {
+    fun aSheetNobodyTouchedGetsTheWayBackAfterEighteenSeconds() {
+        // OpenDash's own handover comes at 15 s (OverlaySheet.unseenAfter):
+        // the helper's follows only if that did not happen.
+        assertEquals(18_000L, Rules.SHEET_UNSEEN_MS)
         val i = handed().copy(islandSheet = true)
-        assertEquals(Shown.Nothing, Rules.decide(i.copy(sheetUpMs = 9_000)).shown)
+        assertEquals(Shown.Nothing, Rules.decide(i.copy(sheetUpMs = 17_000)).shown)
         assertEquals("a touched sheet is on screen", Shown.Nothing, Rules.decide(i.copy(sheetUpMs = 60_000, islandSheetSeen = true)).shown)
         val back = Rules.decide(i.copy(sheetUpMs = Rules.SHEET_UNSEEN_MS)).shown as Shown.Row
         assertTrue(back.buttons.contains(Button.DASHBOARD))
