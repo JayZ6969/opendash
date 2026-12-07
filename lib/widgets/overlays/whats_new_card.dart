@@ -94,7 +94,7 @@ class WhatsNewOverlay extends ConsumerWidget {
   }
 
   Widget _shown(WidgetRef ref, ReleaseNotes? open) {
-    if (open != null) return _List(open);
+    if (open != null) return open.guide ? _Guide(open) : _List(open);
     if (!ref.watch(whatsNewTurnProvider)) return const SizedBox.shrink();
     if (ref.watch(whatsNewReturnProvider) case final visit?) return _Return(visit.notes);
     final card = ref.watch(whatsNewCardProvider);
@@ -141,8 +141,13 @@ class _CardState extends ConsumerState<_Card> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Updated to ${notes.version}', key: const ValueKey('whats-new-title'), style: DashText.value(28, color: p.bone)),
+                  Text(notes.guide ? "What's changed since 0.5" : 'Updated to ${notes.version}',
+                      key: const ValueKey('whats-new-title'), style: DashText.value(28, color: p.bone)),
                   const SizedBox(height: 10),
+                  if (notes.guide)
+                    Text('${notes.items.length} short pages: the island, Apps, themes, safety and more, at your pace.',
+                        key: const ValueKey('whats-new-guide-note'), style: DashText.caption(22, color: p.ash))
+                  else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -157,8 +162,12 @@ class _CardState extends ConsumerState<_Card> {
             ),
             const SizedBox(width: 16),
             CardActions(
-              links: [(id: 'whats-new-dismiss', label: 'Got it', onTap: ref.read(whatsNewPendingProvider.notifier).dismiss)],
-              primary: (id: 'whats-new-open', label: "What's new", onTap: () => ref.read(whatsNewListProvider.notifier).open(via: 'list')),
+              links: [(id: 'whats-new-dismiss', label: notes.guide ? 'Skip' : 'Got it', onTap: ref.read(whatsNewPendingProvider.notifier).dismiss)],
+              primary: (
+                id: 'whats-new-open',
+                label: notes.guide ? 'Show me around' : "What's new",
+                onTap: () => ref.read(whatsNewListProvider.notifier).open(via: 'list'),
+              ),
             ),
           ],
         ),
@@ -190,8 +199,9 @@ class _Return extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final left = ref.watch(whatsNewLeftProvider(notes));
     final at = ref.watch(whatsNewReturnAtProvider);
+    final name = notes.guide ? 'the guide' : "What's new";
     final key = PrimaryButton(
-      left > 0 ? "Back to What's new · $left left" : "Back to What's new",
+      left > 0 ? 'Back to $name · $left left' : 'Back to $name',
       key: const ValueKey('whats-new-return'),
       onTap: () {
         uiTap('whats-new-return');
@@ -292,6 +302,102 @@ class _List extends ConsumerWidget {
                       ),
                       const SizedBox(width: 24),
                       FollowCodes(from: 'whats_new', size: 120, text: p.bone, muted: p.ash, handles: false),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [ReleaseNotes.guide]: a page at a time, "3 of 9", the page's title and
+/// two lines, its Show me where it lands on what the page says, and Back,
+/// Next, then Done. Close is always there; it ends the guide as Done does.
+class _Guide extends ConsumerWidget {
+  const _Guide(this.notes);
+  final ReleaseNotes notes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(uiThemeProvider);
+    final list = ref.read(whatsNewListProvider.notifier);
+    final pages = ref.watch(whatsNewLinesProvider(notes));
+    final here = ref.watch(showMeHereProvider);
+    final visited = ref.watch(whatsNewVisitProvider)?.of(notes) ?? const <String>{};
+    final at = ref.watch(guidePageProvider).clamp(0, pages.length - 1);
+    final page = ref.read(guidePageProvider.notifier);
+    final n = pages[at];
+    final last = at == pages.length - 1;
+    final label = showMeLabel(n, here);
+    return Positioned.fill(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: ColoredBox(
+          color: DashModal.scrim(p),
+          child: Center(
+            child: Container(
+              key: const ValueKey('whats-new-guide'),
+              width: 1040,
+              padding: const EdgeInsets.all(28),
+              decoration: DashModal.card(palette: p),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text("What's changed since 0.5", key: const ValueKey('whats-new-heading'), style: DashText.value(30, color: p.bone)),
+                      ),
+                      Text('${at + 1} of ${pages.length}', key: const ValueKey('whats-new-guide-page'), style: DashText.caption(22, color: p.ash)),
+                      const SizedBox(width: 24),
+                      CardActions(primary: (id: 'whats-new-close', label: 'Close', onTap: list.close)),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    height: 220,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(n.text, key: const ValueKey('whats-new-guide-title'), style: DashText.value(34, color: p.bone)),
+                        const SizedBox(height: 14),
+                        Text(n.detail ?? '', key: const ValueKey('whats-new-guide-detail'), style: DashText.caption(24, color: p.bone)),
+                        const Spacer(),
+                        if (label != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _showKey(p, 'whats-new-show-$at', visited.contains(n.id) ? 'Seen' : label, () => list.act(n),
+                                seen: visited.contains(n.id)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      for (var i = 0; i < pages.length; i++)
+                        Container(
+                          width: i == at ? 28 : 10,
+                          height: 10,
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(color: i == at ? p.bone : p.slate, borderRadius: BorderRadius.circular(5)),
+                        ),
+                      const Spacer(),
+                      if (at > 0) ...[
+                        _showKey(p, 'whats-new-guide-back', 'Back', () => page.set(at - 1)),
+                        const SizedBox(width: 16),
+                      ],
+                      CardActions(
+                        primary: last
+                            ? (id: 'whats-new-guide-done', label: 'Done', onTap: list.close)
+                            : (id: 'whats-new-guide-next', label: 'Next', onTap: () => page.set(at + 1)),
+                      ),
                     ],
                   ),
                 ],
