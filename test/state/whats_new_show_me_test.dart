@@ -99,6 +99,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'apps-everywhere' => ['apps-sheet'],
       // 0.6.0-beta.8
       'island-shift-park' || 'shortcut-lock-default' || 'charging-look' || 'charging-ways-in' || 'ring-light' || 'restart-my-scooter' => null,
+      // 0.6.0-beta.9: none has a Show me.
+      'update-card' || 'update-wifi-nudge' || 'charging-tenth' || 'backup-controls' || 'chime-slider' || 'wifi-page' || 'apps-over-android' => null,
       'store-needs-you' => ['apps-sheet'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
@@ -133,7 +135,7 @@ void main() {
   });
 
   // Each version's own notes, as a rider updating to it sees them.
-  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8', '0.5.0', '0.6.0-beta.1', '0.6.0-beta.2', '0.6.0-beta.3', '0.6.0-beta.4', '0.6.0-beta.5', '0.6.0-beta.6', '0.6.0-beta.7', '0.6.0-beta.8'];
+  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8', '0.5.0', '0.6.0-beta.1', '0.6.0-beta.2', '0.6.0-beta.3', '0.6.0-beta.4', '0.6.0-beta.5', '0.6.0-beta.6', '0.6.0-beta.7', '0.6.0-beta.8', '0.6.0-beta.9'];
 
   test('every line of every audited version is in the audit, and the newest notes are audited', () {
     expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));
@@ -153,7 +155,13 @@ void main() {
             (tester) async {
           whatsNewVersion = version;
           SharedPreferences.setMockInitialValues({...acceptedTerms, 
-            PrefsKeys.whatsNewSeen: version == '0.5.0' ? '0.4.0' : '0',
+            // From 0.6.0-beta.9 a rider who saw no 0.6 notes gets the guide
+            // (its own tests): here a beta rider coming from the beta before.
+            PrefsKeys.whatsNewSeen: version == '0.5.0'
+                ? '0.4.0'
+                : version == '0.6.0-beta.9'
+                    ? '0.6.0-beta.8'
+                    : '0',
             PrefsKeys.usagePingCounted: true,
             // A 0.4.0 rider could already have tried Classic and Apex.
             PrefsKeys.themeSeen: version == '0.5.0' ? 'classic,apex' : themeRegistry.map((t) => t.id).join(','),
