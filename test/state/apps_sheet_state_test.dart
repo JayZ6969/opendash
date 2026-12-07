@@ -97,7 +97,8 @@ void handOverTests() {
     expect(platform.overlayCalls, ['open', 'close']);
   });
 
-  test('a sheet nobody touches in 8 s may not be on screen: the dash comes forward with it', () {
+  test('a sheet nobody touches in 15 s may not be on screen: the dash comes forward with it', () {
+    expect(OverlaySheet.unseenAfter, const Duration(seconds: 15), reason: 'a rider reading for 8 s was moved (2026-12-07)');
     fakeAsync((async) {
       c.read(overlaySheetProvider.notifier).open(SheetOrigin.nav);
       async.flushMicrotasks();
