@@ -145,7 +145,8 @@ class BluetoothIcon extends StatelessWidget {
   final bool on;
   final double size;
 
-  /// Small status dot at the bottom-right: music or call.
+  /// Small status dot at the bottom-right: a phone connected, coloured for
+  /// music or a call.
   final Color? dot;
   final Color? color;
 

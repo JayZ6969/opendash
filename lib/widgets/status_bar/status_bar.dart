@@ -92,13 +92,15 @@ class StatusBar extends ConsumerWidget {
     final (wifiLevel, wifiValidated) = ref.watch(vehicleProvider.select((v) => (v.wifiName.level, v.wifiValidated)));
     final hotspot = ref.watch(vehicleProvider.select((v) => v.hotspotOn));
     final bt = ref.watch(vehicleProvider.select((v) => v.btConnected));
+    // A dot whenever a phone is connected, as Android marks it; coloured for
+    // a call or music.
     final btDot = ref.watch(vehicleProvider.select((v) => !v.btConnected
         ? null
         : v.callActive
             ? DashColors.normal
             : v.mediaPlaying
                 ? DashColors.eco
-                : null));
+                : DashColors.bone));
     final riding = ref.watch(ridingLockoutProvider);
     final locked = ref.watch(vehicleProvider.select((v) => v.locked));
     // Settings, apps, Bluetooth and the OTA bell need the scooter unlocked
