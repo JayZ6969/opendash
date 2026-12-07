@@ -392,4 +392,12 @@ class RulesTest {
         val back = Rules.decide(i.copy(otherFrontMs = Rules.OWN_FRONT_TRUST_MS)).shown as Shown.Row
         assertTrue("another app for 3 s: the way back is drawn", back.buttons.contains(Button.DASHBOARD))
     }
+
+    @Test
+    fun atBootNothingIsDrawnUntilOpenDashLinksOrNinetySecondsPass() {
+        val boot = gone(carplay, goneMs = 1_000).copy(front = "com.android.settings", linkedSinceBoot = false, sinceBootMs = 30_000)
+        assertEquals(Shown.Nothing, Rules.decide(boot).shown)
+        assertTrue("OpenDash never came up: the way back after the grace", Rules.decide(boot.copy(sinceBootMs = Rules.BOOT_GRACE_MS)).shown != Shown.Nothing)
+        assertTrue("once linked, a later death is shown at once", Rules.decide(boot.copy(linkedSinceBoot = true)).shown != Shown.Nothing)
+    }
 }

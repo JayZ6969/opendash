@@ -23,6 +23,10 @@ object Rules {
     /// Android has named since.
     const val OWN_FRONT_TRUST_MS = 3_000L
 
+    /// After the head unit starts, how long a helper that has not seen
+    /// OpenDash link yet stays quiet.
+    const val BOOT_GRACE_MS = 90_000L
+
     /// This many failed opens put the stock dashboard first.
     const val FAILED_OPENS = 3
 
@@ -80,6 +84,10 @@ object Rules {
         /// How long ago Android named another app in front, after OpenDash
         /// last said its own screen was; 0 when OpenDash's word is newer.
         val otherFrontMs: Long = 0L,
+        /// OpenDash has linked at least once since the head unit started.
+        val linkedSinceBoot: Boolean = true,
+        /// Since the head unit started (elapsed realtime).
+        val sinceBootMs: Long = Long.MAX_VALUE,
         val islandShowing: Boolean = false,
         val attention: Boolean = false,
         /// The rider is carrying the island, or it is gliding to its snap.
@@ -161,6 +169,10 @@ object Rules {
         // not: an OpenDash that cannot link (an older build) is still the
         // dashboard, and Android restarts a home app that died in front.
         if (ours(front) || !i.openDashKnowsHelper) return Out(Shown.Nothing, false)
+        // Starting up, OpenDash has not linked yet and Android's boot screen
+        // (FallbackHome) is in front: nothing has gone wrong. The helper drew
+        // its row over the boot on a Gen 1 (2026-12-07).
+        if (!i.linked && !i.linkedSinceBoot && i.sinceBootMs < BOOT_GRACE_MS) return Out(Shown.Nothing, false)
         val lock = true
         val stock = front == HelperContract.STOCK
         return Out(if (i.linked) alive(i, stock) else gone(i, stock), lock && !stock)
