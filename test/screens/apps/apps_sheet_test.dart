@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -182,6 +183,25 @@ void main() {
     } else {
       expect(k('apps-store-badge'), findsNothing);
     }
+  });
+
+  testWidgets('a download shows its share on the Store card: 25 % and the bar', (t) async {
+    final (c, platform) = await pumpSheet(t);
+    final maps = appCatalog.firstWhere((a) => a.id == 'maps');
+    platform.releaseLists[maps.releaseUrl] = const [
+      Release(version: '2.0', title: '2.0', prerelease: false, asset: 'mock.apk', size: 20000000),
+    ];
+    platform.downloadBytes['maps.apk'] = 5000000;
+    await t.tap(k('apps-group-store'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    unawaited(c.read(appManagerProvider.notifier).install(maps));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump();
+    expect(find.descendant(of: k('app-maps'), matching: find.text('25 %')), findsOneWidget);
+    expect(find.descendant(of: k('app-maps'), matching: k('app-download-bar')), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    expect(find.descendant(of: k('app-maps'), matching: k('app-download-bar')), findsNothing);
   });
 
   testWidgets('Recent row: titled Recent, per-app Close and Close all', (t) async {

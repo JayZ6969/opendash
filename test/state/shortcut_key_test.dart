@@ -10,6 +10,7 @@ import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/mock_platform_service.dart';
 import 'package:opendash/services/platform_provider.dart';
+import 'package:opendash/services/platform_service.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/apps_state.dart';
 import 'package:opendash/state/catalog_state.dart';
@@ -102,6 +103,30 @@ void main() {
         expect([for (final a in c.read(shortcutChoicesProvider)) a.id].contains('weather'), beta);
       });
     }
+
+    test('Google Maps, which OpenDash never downloads, is a choice once the rider has it', () async {
+      // Tests run on a frozen catalogue older than this entry.
+      final doc = jsonDecode(CatalogStore.bundledJson) as Map<String, Object?>;
+      final entry = (jsonDecode(File('catalog/catalog.json').readAsStringSync())['apps'] as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((a) => a['id'] == 'google-maps');
+      final c = await start(bundledJson: jsonEncode({
+        ...doc,
+        'apps': [...(doc['apps']! as List).where((a) => (a as Map)['id'] != 'google-maps'), entry],
+      }));
+      await pumpEventQueue();
+      final maps = c.read(catalogProvider).firstWhere((a) => a.id == 'google-maps');
+      expect([for (final a in c.read(shortcutChoicesProvider)) a.id], isNot(contains('google-maps')), reason: 'nothing to get it from');
+      platform.setInstalled(maps.package);
+      platform.installedInfos[maps.package] =
+          ApkInfo(package: maps.package, versionCode: 1, versionName: '11.99', signer: maps.signer, signers: [maps.signer]);
+      await c.read(appManagerProvider.notifier).refresh();
+      final ids = [for (final a in c.read(shortcutChoicesProvider)) a.id];
+      expect(ids, contains('google-maps'));
+      expect(ids.indexOf('google-maps'), lessThan(ids.indexOf('brave')), reason: 'with the apps for the ride');
+      c.read(shortcutChoiceProvider.notifier).choose('google-maps');
+      expect(c.read(shortcutAppProvider)?.id, 'google-maps');
+    });
 
     test('they follow the catalogue as it is fetched', () async {
       const dir = 'test/fixtures/catalog';

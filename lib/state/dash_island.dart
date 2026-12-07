@@ -764,7 +764,7 @@ class DashIsland extends Notifier<IslandModel?> {
     _transient ??= others.isEmpty ? null : others.first;
 
     final moving = ref.read(ridingLockoutProvider);
-    var attention = _attention(v);
+    var attention = _attention(v, notForRiding: diagnostics || app.usableWhileRiding ? null : app);
     // A warning or a note does not take the panel from a rider who has it
     // open, and does not keep it shut: the speed-limit warning once
     // closed the panel under a finger, and stood for six seconds
@@ -1028,7 +1028,8 @@ class DashIsland extends Notifier<IslandModel?> {
     return list;
   }
 
-  Map<String, Object?>? _attention(VehicleData v) {
+  /// [notForRiding]: the app in front, when it is not one for the ride.
+  Map<String, Object?>? _attention(VehicleData v, {CatalogApp? notForRiding}) {
     // TODO(island auto-park): never run on the scooter. Auto-lock was off on
     // the one ride logged (15 `safety.watchdog_suppressed`), so the countdown
     // in the island, "Keep riding" and the Locking… row are proven only by
@@ -1094,6 +1095,19 @@ class DashIsland extends Notifier<IslandModel?> {
         'badge': '!',
         'title': toast.message,
         'body': '',
+      };
+    }
+    // READY over an app that is not for the ride: the motor is live, so the
+    // island says so for as long as it holds, as the side stand does. The
+    // app stays usable (riding off brings the dashboard back anyway); only
+    // the kind is logged, never the app's name.
+    if (notForRiding != null && v.vehicleState.motorOn && dataLive(v)) {
+      return {
+        'kind': notForRidingKind,
+        'priority': 'warning',
+        'badge': '!',
+        'title': 'Shift to Park',
+        'body': "${notForRiding.name} isn't for riding",
       };
     }
     return null;
@@ -1284,6 +1298,9 @@ class DashIsland extends Notifier<IslandModel?> {
   }
 
   static const derationKind = 'deration_ack';
+
+  /// READY with an app in front that is not for the ride.
+  static const notForRidingKind = 'not_for_riding';
 
   /// Attention that waits for the rider's answer: never set aside.
   static const _answered = {'auto_park', 'auto_park_lock', 'call', derationKind};

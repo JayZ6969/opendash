@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_catalog.dart';
+import '../../state/apps_state.dart';
 import '../../state/ota_shield_state.dart';
 import '../../state/theme_state.dart';
 import '../../theme/colors.dart';
@@ -267,6 +268,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                     Expanded(
                       child: _StatusLine(
                         status: status,
+                        progress: ref.watch(appDownloadProgressProvider.select((m) => m[app.id])),
                         failed: failure != null,
                         comingSoon: app.comingSoon,
                         unverified: app.downloadable && !app.pinned && !status.present,
@@ -330,8 +332,11 @@ class _Tag extends StatelessWidget {
 
 class _StatusLine extends StatelessWidget {
   const _StatusLine(
-      {required this.status, required this.comingSoon, required this.unverified, this.failed = false, this.newerVersion, this.shield});
+      {required this.status, required this.comingSoon, required this.unverified, this.failed = false, this.newerVersion, this.shield, this.progress});
   final AppStatus status;
+
+  /// How far the download has got, 0 to 1, when its size is known.
+  final double? progress;
 
   /// The last download failed; the reason is on the line above.
   final bool failed;
@@ -357,12 +362,22 @@ class _StatusLine extends StatelessWidget {
       AppStatus.notInstalled => ('Not installed', DashColors.ash),
       AppStatus.queued => ('Queued', DashColors.ash),
       AppStatus.ready => ('Ready to install', DashColors.eco),
-      AppStatus.downloading => ('Downloading…', DashColors.ash),
+      AppStatus.downloading => (progress == null ? 'Downloading…' : '${(progress! * 100).floor()} %', DashColors.ash),
       AppStatus.installing => ('Installing…', DashColors.ash),
       AppStatus.installed => ('Installed', DashColors.eco),
       AppStatus.updateAvailable => (newerVersion == null ? 'Update available' : 'Update: $newerVersion', DashColors.warning),
     };
-    return Text(label, style: DashText.caption(DashType.floor, color: color));
+    final text = Text(label, key: const ValueKey('app-status-line'), style: DashText.caption(DashType.floor, color: color));
+    if (status != AppStatus.downloading || progress == null) return text;
+    // Beside Cancel the line is about 180 px: the share and the bar say
+    // "downloading" without the word.
+    return Row(
+      children: [
+        text,
+        const SizedBox(width: 10),
+        Expanded(child: DownloadBar(progress!)),
+      ],
+    );
   }
 }
 
@@ -429,4 +444,30 @@ class _PillButton extends StatelessWidget {
 String megabytes(int bytes) {
   final mb = bytes / 1e6;
   return mb >= 10 ? '${mb.round()} MB' : '${mb.toStringAsFixed(1)} MB';
+}
+
+/// A download's share, as a thin bar: on a Store card beside "Downloading",
+/// and under an app's tile while it updates.
+class DownloadBar extends ConsumerWidget {
+  const DownloadBar(this.progress, {super.key});
+  final double progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(uiThemeProvider);
+    return ClipRRect(
+      key: const ValueKey('app-download-bar'),
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        height: 6,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: theme.slate),
+            FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: progress.clamp(0.0, 1.0), child: ColoredBox(color: theme.bone)),
+          ],
+        ),
+      ),
+    );
+  }
 }

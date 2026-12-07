@@ -2151,6 +2151,56 @@ void main() {
     });
   });
 
+  group('the motor on over an app not for the ride', () {
+    test('READY: "Shift to Park" with the app named, for as long as it holds; gone in Park', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        open(async, c, weather);
+        expect(b.sets.last['att'], isNull);
+        v.setVehicleState(VehicleState.ready);
+        async.elapse(const Duration(milliseconds: 50));
+        final att = b.sets.last['att']! as Map;
+        expect(b.sets.last['state'], 'attention');
+        expect(att['kind'], DashIsland.notForRidingKind);
+        expect(att['priority'], 'warning', reason: 'not critical: the Helper keeps its row under it');
+        expect(att['title'], 'Shift to Park');
+        expect(att['body'], "${weather.name} isn't for riding");
+        expect(c.read(outsideAppProvider)?.id, weather.id, reason: 'still usable while standing');
+        async.elapse(const Duration(seconds: 30));
+        expect((b.sets.last['att'] as Map?)?['kind'], DashIsland.notForRidingKind, reason: 'stays while READY holds');
+        expect(_logged('island', 'attention').where((e) => e['kind'] == DashIsland.notForRidingKind), hasLength(1));
+        v.setVehicleState(VehicleState.parked);
+        async.elapse(const Duration(milliseconds: 50));
+        expect(b.sets.last['att'], isNull);
+      });
+    });
+
+    test('an app for the ride: nothing to say in READY', () {
+      island((async, c, b, platform, v) {
+        open(async, c, auto);
+        v.setVehicleState(VehicleState.ready);
+        async.elapse(const Duration(milliseconds: 50));
+        expect(b.sets.last['att'], isNull);
+      });
+    });
+
+    test('riding off brings the dashboard back and says why', () {
+      island((async, c, b, platform, v) {
+        final weather = appCatalog.firstWhere((a) => a.id == 'weather');
+        platform.setInstalled(weather.package);
+        open(async, c, weather);
+        v.setVehicleState(VehicleState.ready);
+        async.elapse(const Duration(milliseconds: 50));
+        ride(v, 12);
+        async.elapse(const Duration(milliseconds: 50));
+        expect(_logged('apps', 'auto_return'), hasLength(1));
+        expect(c.read(toastProvider)?.message, "${weather.name} closed: it isn't for riding");
+        async.elapse(const Duration(seconds: 10));
+      });
+    });
+  });
+
   group('critical alerts over a projection app', () {
     void standDown(VehicleNotifier v) {
       v.setVehicleState(VehicleState.ready);

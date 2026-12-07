@@ -944,6 +944,9 @@ class _Tile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(uiThemeProvider);
     final entry = app.entry;
+    final status = entry == null ? null : ref.watch(appManagerProvider.select((m) => m[entry.id]));
+    final busy = status == AppStatus.queued || status == AppStatus.downloading || status == AppStatus.installing;
+    final progress = entry == null ? null : ref.watch(appDownloadProgressProvider.select((m) => m[entry.id]));
     // A banner over the dash pushes the sheet down and leaves a row a
     // little less than the full icon and its name: the icon gives way,
     // the name (20 px, the floor) does not.
@@ -984,6 +987,21 @@ class _Tile extends ConsumerWidget {
               alignment: Alignment.center,
               children: [
                 icon,
+                // An update on its way: its share under the icon, or a
+                // running bar while the size is not known or it installs.
+                if (busy)
+                  Positioned(
+                    key: ValueKey('apps-tile-progress-${app.id}'),
+                    left: 8,
+                    right: 8,
+                    bottom: -10,
+                    child: status == AppStatus.downloading && progress != null
+                        ? DownloadBar(progress)
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(minHeight: 6, color: theme.bone, backgroundColor: theme.slate),
+                          ),
+                  ),
                 if (app.flagged)
                   Positioned(
                     key: ValueKey('apps-tile-warn-${app.id}'),
