@@ -544,7 +544,7 @@ class PrefsService {
       if (from != namespace) {
         await _copy(prefs, [
           for (final k in _keysOf(prefs, from))
-            if (RiderPrefs.seedOf(k) == RiderSeed.fromOwner) ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(namespace)}$k'),
+            if (RiderPrefs.seedOf(k) case RiderSeed.fromOwner || RiderSeed.learned) ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(namespace)}$k'),
         ]);
         await _writeFresh(prefs, namespace);
       }
@@ -554,13 +554,15 @@ class PrefsService {
   }
 
   /// The rider in use back to the app's defaults, protections on and
-  /// guides unseen; the scooter's own switches stay as it replayed them.
+  /// guides unseen; the scooter's own switches stay as it replayed them, and
+  /// what True Range has learned stays.
   static Future<void> resetRider() async {
     final prefs = _prefs;
     if (prefs == null) return;
     final p = RiderPrefs.prefix(_rider);
     for (final k in _keysOf(prefs, _rider).toList()) {
-      if (RiderPrefs.seedOf(k) != RiderSeed.scooter) await prefs.remove('$p$k');
+      if (RiderPrefs.seedOf(k) case RiderSeed.scooter || RiderSeed.learned) continue;
+      await prefs.remove('$p$k');
     }
     await _writeFresh(prefs, _rider);
   }
