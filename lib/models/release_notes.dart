@@ -94,8 +94,10 @@ const releaseNotes = <String, ReleaseNotes>{
         kind: NoteKind.improved, showMe: ShowMe.apps),
     ReleaseNote('shortcut-lock-default', 'The shortcut key is Lock now. Pick an app for it in Settings, General.',
         kind: NoteKind.improved),
+    // No Show me: the change is seen on the charger, and the Appearance
+    // setting it opened said nothing about it (owner, 2026-12-07).
     ReleaseNote('charging-look', 'The charging screen now follows your Light, Dark or Auto setting.',
-        kind: NoteKind.improved, showMe: ShowMe.appearance),
+        kind: NoteKind.improved),
     ReleaseNote('charging-ways-in', 'Apps and Settings are on the charging screen on every theme.',
         kind: NoteKind.fixed),
     ReleaseNote('ring-light', 'The ring light shows in the status bar again, as on the stock dashboard.',
