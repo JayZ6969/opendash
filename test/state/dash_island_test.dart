@@ -1484,6 +1484,20 @@ void main() {
       });
     });
 
+    test('the last step closes with Done, the others go on with Next', () {
+      island((async, c, b, platform, v) {
+        helper5(b);
+        open(async, c, auto);
+        for (var i = 1; i < GuideStep.values.length; i++) {
+          expect(guide(b)!['index'], i);
+          expect(guide(b)!['next'], 'Next');
+          b.emit('guide', {'choice': 'next'});
+        }
+        expect(guide(b)!['index'], GuideStep.values.length);
+        expect(guide(b)!['next'], 'Done');
+      });
+    });
+
     test('Skip ends it for good', () {
       island((async, c, b, platform, v) {
         helper5(b);

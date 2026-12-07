@@ -1555,7 +1555,7 @@ class DashIsland extends Notifier<IslandModel?> {
       'index': step.index + 1,
       'of': GuideStep.values.length,
       'text': step.textFor(row: row, bottom: _atBottom),
-      'next': 'Next',
+      'next': step.index == GuideStep.values.length - 1 ? 'Done' : 'Next',
       'skip': 'Skip',
     };
   }
