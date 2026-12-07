@@ -109,7 +109,8 @@ class _AppCardState extends ConsumerState<AppCard> {
                 ? (widget.noFixYet && status == AppStatus.installed ? "This version has problems. A fixed version isn't out yet" : 'This version has problems',
                     DashColors.warning, ValueKey('app-held-${app.id}'))
                 : (app.description, theme.ash, ValueKey('app-description-${app.id}'));
-    final tags = !revoked && !held && failure == null
+    // What to know before installing: shown where the status says nothing.
+    final tags = !revoked && !held && failure == null && status == AppStatus.notInstalled
         ? [
             if (widget.isNew) _Tag('New', key: ValueKey('app-new-${app.id}'), color: look.accentColor),
             if (app.recommended) _Tag('Recommended', key: ValueKey('app-recommended-${app.id}'), color: look.accentColor),
@@ -242,7 +243,7 @@ class _AppCardState extends ConsumerState<AppCard> {
                               shield: app.id == CatalogApp.otaShieldId && status == AppStatus.installed ? ref.watch(otaShieldProvider)?.running : null,
                             ),
                           ),
-                          for (final (i, t) in tags.indexed) ...[if (i > 0 || !quiet) const SizedBox(width: 8), t],
+                          for (final (i, t) in tags.indexed) ...[if (i > 0 || !quiet) const SizedBox(width: 8), Flexible(child: t)],
                         ],
                       ),
                     ),
