@@ -1,4 +1,3 @@
-import 'battery_health_state.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -171,7 +170,6 @@ class RiderNotifier extends Notifier<bool> {
       islandGuideProvider,
       hintsOnProvider,
       welcomeTourProvider,
-      batteryHealthProvider,
     ]) {
       ref.invalidate(p);
     }

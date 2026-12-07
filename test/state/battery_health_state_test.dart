@@ -10,6 +10,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/providers/battery_diagnostics_provider.dart';
 import 'package:opendash/services/analytics_logger.dart';
 import 'package:opendash/services/prefs_service.dart';
+import 'package:opendash/state/rider_state.dart';
 import 'package:opendash/services/ride_tracker.dart';
 import 'package:opendash/state/battery_health_state.dart';
 import 'package:opendash/state/range_readout.dart';
@@ -388,6 +389,24 @@ void main() {
       v.setVehicleState(VehicleState.parked);
       async.elapse(const Duration(seconds: 31));
     }
+
+    test('another rider unlocking brings their own rides', () async {
+      SharedPreferences.setMockInitialValues({
+        PrefsKeys.riderOwner: 'aa',
+        PrefsKeys.ridersKnown: 'aa,bb',
+        PrefsKeys.riderLast: 'aa',
+        'rider.aa.${PrefsKeys.rideSegments}': stored(2),
+        'rider.bb.${PrefsKeys.rideSegments}': stored(5),
+      });
+      await PrefsService.init();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.listen(batteryHealthProvider, (_, _) {});
+      expect(c.read(batteryHealthProvider).segments.length, 2);
+      await PrefsService.useRider('bb');
+      c.read(riderEpochProvider.notifier).bump();
+      expect(c.read(batteryHealthProvider).segments.length, 5);
+    });
 
     test('a finished ride is written to prefs and read back by a new notifier', () async {
       SharedPreferences.setMockInitialValues({'rideSegments': stored(2)});
