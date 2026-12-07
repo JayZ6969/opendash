@@ -98,9 +98,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'status-messages' || 'lock-in-park' || 'chime-real' || 'handlebar-lock' || 'download-why' || 'new-rider' => null,
       'apps-everywhere' => ['apps-sheet'],
       // 0.6.0-beta.8
-      'island-shift-park' || 'shortcut-lock-default' || 'charging-ways-in' || 'ring-light' || 'restart-my-scooter' => null,
+      'island-shift-park' || 'shortcut-lock-default' || 'charging-look' || 'charging-ways-in' || 'ring-light' || 'restart-my-scooter' => null,
       'store-needs-you' => ['apps-sheet'],
-      'charging-look' => ['appearance'],
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
