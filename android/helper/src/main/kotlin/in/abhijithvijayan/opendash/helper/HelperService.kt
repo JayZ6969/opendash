@@ -56,6 +56,11 @@ class HelperService : AccessibilityService() {
     private val main get() = Hub.main
 
     private var front: String? = null
+    /// When Android last named a new app in front, and when OpenDash last
+    /// started saying its own screen is (elapsed realtime).
+    private var frontAt = 0L
+    private var ownFrontAt = 0L
+    private var lastOwnFront = false
     private var lastTouch = SystemClock.elapsedRealtime()
     private var cardClosed = false
     private var installed = true
@@ -157,6 +162,7 @@ class HelperService : AccessibilityService() {
                 if (pkg != front) {
                     front = pkg
                     lastTouch = SystemClock.elapsedRealtime()
+                    frontAt = lastTouch
                 }
                 update()
             }
@@ -228,6 +234,8 @@ class HelperService : AccessibilityService() {
         // said nothing yet.
         val said = linked && s.containsKey(HelperContract.K_OWN_FRONT)
         val ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false)
+        if (ownFront && !lastOwnFront) ownFrontAt = now
+        lastOwnFront = ownFront
         val known = when {
             front != null -> front
             said && ownFront -> HelperContract.OPENDASH
@@ -250,7 +258,10 @@ class HelperService : AccessibilityService() {
             openDashKnowsHelper = knowsHelper,
             locked = s.getBoolean(HelperContract.K_LOCKED, false),
             moving = moving,
-            ownFront = s.getBoolean(HelperContract.K_OWN_FRONT, false),
+            ownFront = ownFront,
+            // Android named another app after OpenDash last said it was in
+            // front: how long ago. 0 while OpenDash's word is the newer one.
+            otherFrontMs = if (frontAt > ownFrontAt) now - frontAt else 0L,
             islandShowing = s.getBoolean(HelperContract.K_ISLAND, false),
             attention = if (model != null) IslandWindow.holding(model) else s.getBoolean(HelperContract.K_ATTENTION, false),
             islandMoving = s.getBoolean(HelperContract.K_ISLAND_MOVING, false),

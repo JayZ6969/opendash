@@ -19,6 +19,10 @@ object Rules {
     /// helper's own way back follows if it did not.
     const val SHEET_UNSEEN_MS = 10_000L
 
+    /// How long OpenDash's "my screen is in front" outweighs another app
+    /// Android has named since.
+    const val OWN_FRONT_TRUST_MS = 3_000L
+
     /// This many failed opens put the stock dashboard first.
     const val FAILED_OPENS = 3
 
@@ -73,6 +77,9 @@ object Rules {
         val locked: Boolean = false,
         val moving: Boolean = false,
         val ownFront: Boolean = false,
+        /// How long ago Android named another app in front, after OpenDash
+        /// last said its own screen was; 0 when OpenDash's word is newer.
+        val otherFrontMs: Long = 0L,
         val islandShowing: Boolean = false,
         val attention: Boolean = false,
         /// The rider is carrying the island, or it is gliding to its snap.
@@ -160,7 +167,11 @@ object Rules {
     }
 
     private fun alive(i: Inputs, stock: Boolean): Shown {
-        if (i.locked || i.ownFront) return Shown.Nothing
+        // OpenDash saying its own screen is in front stands for a moment over
+        // what Android named (a window passing over it), then Android's word
+        // wins: a stale "in front" would leave the rider nothing to tap over
+        // another app, as a hidden Apps sheet did on a Gen 3 (2026-12-07).
+        if (i.locked || (i.ownFront && i.otherFrontMs < OWN_FRONT_TRUST_MS)) return Shown.Nothing
         // The sheet covers the app and carries its own way out, so nothing is
         // drawn over it. But a sheet nobody has touched may not be on screen:
         // Android hides app overlays over some of its pages without a word,
