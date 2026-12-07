@@ -229,7 +229,8 @@ abstract class PlatformService {
 
   /// Android's Wi-Fi panel (Android 10+): the network list and its password
   /// prompt, without the rest of Android Settings.
-  Future<bool> openWifiPanel();
+  /// Android's Wi-Fi panel, or with [fullPage] its Wi-Fi settings page.
+  Future<bool> openWifiPanel({bool fullPage = false});
   Future<bool> openNotificationAccessSettings();
 
   /// Android's "Usage access" page, where the rider lets OpenDash see which

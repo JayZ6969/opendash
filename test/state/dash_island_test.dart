@@ -1053,6 +1053,40 @@ void main() {
       });
     });
 
+    test('over Android\'s own page the Apps key brings the dash forward with the sheet on it', () {
+      island((async, c, b, platform, v) {
+        platform.notificationAccess = false;
+        helper5(b);
+        c.listen(appLauncherOpenProvider, (_, _) {});
+        c.read(appManagerProvider.notifier).launch(auto);
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        async.flushMicrotasks();
+        expect(c.read(outsideAppProvider)?.id, 'system-notification_access');
+        b.emit('tap', {'id': 'apps'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull, reason: 'Settings hides app overlays: never drawn over it');
+        expect(c.read(appLauncherOpenProvider), isTrue);
+        expect(_logged('ui', 'tap').last, {'target': 'island-all-apps', 'from': 'helper_apps', 'over': 'android_page'});
+      });
+    });
+
+    test('an app\'s own settings page counts too, once Android says Settings is in front', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        platform.setInstalled(weather.package);
+        helper5(b);
+        c.listen(appLauncherOpenProvider, (_, _) {});
+        platform.frontPackage = 'com.android.settings';
+        open(async, c, weather);
+        async.elapse(const Duration(seconds: 2));
+        b.emit('tap', {'id': 'more'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), isNull);
+        expect(c.read(appLauncherOpenProvider), isTrue);
+      });
+    });
+
     test('over a ride app the Apps key opens the sheet, never the panel', () {
       island((async, c, b, platform, v) {
         helper5(b);
