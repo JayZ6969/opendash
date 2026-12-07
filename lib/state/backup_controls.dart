@@ -10,7 +10,7 @@ import '../services/prefs_service.dart';
 /// until the rider turns it on, and best turned off once the switch is
 /// repaired.
 enum BackupControl {
-  highBeam('High beam', 'A high beam key on the island and in the quick controls');
+  highBeam('High beam key', "For a broken beam switch: a key on the island and in the quick controls. It can disagree with the switch, which doesn't know about it");
 
   const BackupControl(this.label, this.caption);
   final String label;
@@ -38,7 +38,7 @@ class HandlebarLockCheck extends Notifier<bool> {
   }
 }
 
-/// Settings → Lights → Backup controls: which ones are on. The scooter's,
+/// Settings → My scooter → Backup controls: which ones are on. The scooter's,
 /// not a rider's (a broken switch is broken for everyone), kept as a list
 /// of names. Off for everyone until turned on, existing installs too.
 class BackupControls extends Notifier<Set<BackupControl>> {

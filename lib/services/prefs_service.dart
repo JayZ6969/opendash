@@ -263,12 +263,12 @@ abstract final class PrefsKeys {
   /// not put it out yet.
   static const highBeamOverride = 'highBeamOverride';
 
-  /// Settings → Lights → Backup controls: the on-screen stand-ins for a
+  /// Settings → My scooter → Backup controls: the on-screen stand-ins for a
   /// broken handlebar switch that are on, as a comma-separated list of
   /// `BackupControl` names. The scooter's, not a rider's.
   static const backupControls = 'backupControls';
 
-  /// Settings → Lights → Backup controls → Handlebar lock check: say when
+  /// Settings → My scooter → Backup controls → Handlebar lock check: say when
   /// the handlebar did not lock, with Lock handlebar. On unless the rider
   /// turned it off for a broken handlebar lock. The scooter's.
   static const handlebarLockCheck = 'handlebarLockCheck';

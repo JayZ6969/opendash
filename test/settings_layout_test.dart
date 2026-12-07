@@ -157,7 +157,7 @@ void main() {
       expect(at('Smart headlight'), lessThan(at('Daytime running light')));
       expect(at('Take-me-home lights'), lessThan(at('INDICATORS')));
       expect(at('INDICATORS'), lessThan(at('Auto-cancel indicators')));
-      expect(at('Auto-cancel indicators'), lessThan(at('BACKUP CONTROLS')));
+      expect(texts, isNot(contains('BACKUP CONTROLS')), reason: 'in My scooter: a broken part is the scooter\'s, not a light\'s');
     });
 
     testWidgets('every riding feature is on one of the three pages, auto brightness on Display', (tester) async {
