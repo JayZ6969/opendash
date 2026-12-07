@@ -178,8 +178,10 @@ class CoreKit implements ClusterKit {
     );
   }
   @override
-  Widget settingsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) => _LabelKey(
-      id: 'settings-key', label: 'Settings', size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
+  Widget settingsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
+    placed.add('settingsKey');
+    return _LabelKey(id: 'settings-key', label: 'Settings', size: _floor(size), style: style ?? const ControlStyle(), kind: _KeyKind.settings);
+  }
   @override
   Widget trunkKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
     placed.add('trunk');

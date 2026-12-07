@@ -16,6 +16,7 @@ import '../../state/ota_state.dart';
 import '../../state/riding_lockout.dart';
 import '../../state/apps_state.dart';
 import '../../state/hotspot_state.dart';
+import '../../state/screen_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
@@ -64,8 +65,15 @@ class StatusBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final anchor = ref.watch(activeSkinProvider.select((t) => t.host.telltales));
-    final appsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
-    final settingsOnDash = ref.watch(activeSkinProvider.select((t) => t.host.settingsKey));
+    // The strip leaves Apps and Settings to a theme's own keys, but only
+    // where they are on screen: while charging, the face up (the theme's
+    // own, or Classic's) may have neither.
+    final charging = ref.watch(screenStateProvider) == ScreenState.charging;
+    final faceKeys = charging ? ref.watch(chargingFaceKeysProvider) : null;
+    final hostApps = ref.watch(activeSkinProvider.select<bool>((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
+    final hostSettings = ref.watch(activeSkinProvider.select<bool>((t) => t.host.settingsKey));
+    final appsOnDash = faceKeys == null ? hostApps : faceKeys.contains(ChargingFaceKeys.apps);
+    final settingsOnDash = faceKeys == null ? hostSettings : faceKeys.contains(ChargingFaceKeys.settings);
     final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
@@ -573,4 +581,22 @@ class _Cell extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(width: width, height: StatusBar.height, child: Center(child: child)),
       );
+}
+
+/// The Apps and Settings keys the charging face up has placed, as the
+/// charging screen learns them from its kit after a frame. Assumed placed
+/// until then, so a face with its own never shows the strip's as well.
+final chargingFaceKeysProvider = NotifierProvider<ChargingFaceKeys, Set<String>>(ChargingFaceKeys.new);
+
+class ChargingFaceKeys extends Notifier<Set<String>> {
+  static const apps = 'appsKey';
+  static const settings = 'settingsKey';
+
+  @override
+  Set<String> build() => const {apps, settings};
+
+  void set(Set<String> placed) {
+    final keys = {for (final k in const [apps, settings]) if (placed.contains(k)) k};
+    if (keys.length != state.length || !keys.containsAll(state)) state = keys;
+  }
 }
