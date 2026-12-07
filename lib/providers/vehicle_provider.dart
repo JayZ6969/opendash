@@ -975,6 +975,18 @@ class AidlVehicleNotifier extends VehicleNotifier {
   int _volumeSteps = defaultVolumeSteps;
   int? _volumeIndex;
   int? _volumeSentIndex;
+
+  /// Every step OpenDash sent, with when: a drag sends several, and HHMIS
+  /// echoes each of them a moment later (owner's log 2026-12-07: 7, 5, 11,
+  /// 3, 4 …). An echo of one of ours within [volumeEchoWithin] is not the
+  /// handlebar, and does not move the slider back under the rider's finger.
+  final _volumeSent = <int, int>{};
+  static const volumeEchoWithin = Duration(seconds: 3);
+
+  bool _sentRecently(int index) {
+    final at = _volumeSent[index];
+    return at != null && AnalyticsLogger.instance.monoMicros - at < volumeEchoWithin.inMicroseconds;
+  }
   bool _mediaLive = false;
   CallPhase _callPhase = CallPhase.none;
   int? _callId;
@@ -4928,18 +4940,19 @@ class AidlVehicleNotifier extends VehicleNotifier {
     // phone: show it, as stock does (`SettingsInfoManager.updateVolume` ->
     // `showVolumePopup`, 3 s). Once the buttons moved the volume
     // 5 to 14 and the screen showed nothing.
-    final external =
-        _volumeIndex != null &&
-        index != _volumeIndex &&
-        index != _volumeSentIndex;
+    final ours = index == _volumeSentIndex || _sentRecently(index);
+    final external = _volumeIndex != null && index != _volumeIndex && !ours;
     if (external) {
       Future.microtask(() {
         if (ref.mounted) onExternalVolume?.call();
       });
     }
     _volumeIndex = index;
+    logEvent('hhmis', 'volume', {'index': index, 'max': _volumeSteps, if (ours) 'echo': true});
+    // An earlier step of the rider's own drag: the level they moved on to
+    // stays.
+    if (ours && index != _volumeSentIndex) return state.volume;
     if (index != _volumeSentIndex) _volumeSentIndex = null;
-    logEvent('hhmis', 'volume', {'index': index, 'max': _volumeSteps});
     return volumeIndexFor(state.volume, _volumeSteps) == index
         ? state.volume
         : volumePercentFor(index, _volumeSteps);
@@ -5097,6 +5110,7 @@ class AidlVehicleNotifier extends VehicleNotifier {
     final index = volumeIndexFor(state.volume, _volumeSteps);
     if (index == _volumeSentIndex) return;
     _volumeSentIndex = index;
+    _volumeSent[index] = AnalyticsLogger.instance.monoMicros;
     _cmd('setVolume', index);
   }
 

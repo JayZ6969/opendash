@@ -150,6 +150,25 @@ void main() {
       h.dispose();
     });
 
+    test('a drag: every step it sent echoes back late, and none is the handlebar or moves the slider back', () async {
+      final h = _Harness();
+      var shown = 0;
+      h.notifier.onExternalVolume = () => shown++;
+      h.notifier.onEvent({'_connected': true, '_volume': 6});
+      await Future<void>.delayed(Duration.zero);
+      for (final v in [47, 33, 20, 27, 40, 53]) {
+        h.notifier.setVolume(v, announce: false);
+      }
+      // The echoes of 7, 5, 3, 4, 6 come after the drag has moved on to 8.
+      for (final i in [7, 5, 3, 4, 6, 8]) {
+        h.notifier.onEvent({'_volume': i});
+        await Future<void>.delayed(Duration.zero);
+        expect(h.state.volume, 53, reason: 'echo of step $i');
+      }
+      expect(shown, 0);
+      h.dispose();
+    });
+
     test('the head unit reports its own step count; a volume already read is rescaled', () async {
       final h = _Harness();
       h.notifier.onEvent({'_volume': 10});
