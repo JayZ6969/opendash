@@ -345,16 +345,23 @@ class GalleryNotifier extends Notifier<GalleryView> {
 
   /// The entries the scooter offers: the gallery's own copies only (a path
   /// under the index, never an address elsewhere), and not a theme the app
-  /// already has as code.
+  /// already has, except a built-in theme's newer version ([builtInVersion]).
   /// A beta entry only to a rider on the beta channel; one they already
   /// have stays theirs if they leave it.
   List<GalleryEntry> get offered {
     final beta = ref.read(betaChannelProvider);
+    final store = ref.read(packStoreProvider);
     return [
       for (final e in state.index?.packs ?? const <GalleryEntry>[])
-        if (!e.url.startsWith('https://') && !themeRegistry.any((t) => t.id == e.id) && (beta || !e.beta)) e,
+        if (!e.url.startsWith('https://') && galleryOffers(e, store) && (beta || !e.beta)) e,
     ];
   }
+
+  /// For a built-in theme the gallery carries, the version the rider has
+  /// (its kept gallery copy's, else the bundled one's): [e] is offered as
+  /// an Update only above it. Null for any other entry.
+  int? builtInVersion(GalleryEntry e) =>
+      PackRegistry.isBuiltInCopy(e.id) ? PackRegistry.versionInUse(ref.read(packStoreProvider), e.id) : null;
 
   /// Each host's address for [path] (relative to the index), the one the
   /// index came from first.
@@ -408,10 +415,13 @@ class GalleryNotifier extends Notifier<GalleryView> {
     }
   }
 
-  /// The installed copy of [e], if any (by the gallery's space and its id).
-  /// One set aside is not: Get puts the listed version in its place.
-  StoredPack? installed(GalleryEntry e) =>
-      ref.read(packStoreProvider)?.index().where((p) => p.storedId == 'pack:$galleryPackSpace/${e.id}' && !p.setAside).firstOrNull;
+  /// The installed copy of [e], if any (by the gallery's space and its id,
+  /// or a built-in theme's plain id). One set aside is not: Get puts the
+  /// listed version in its place.
+  StoredPack? installed(GalleryEntry e) {
+    final id = PackRegistry.isBuiltInCopy(e.id) ? e.id : 'pack:$galleryPackSpace/${e.id}';
+    return ref.read(packStoreProvider)?.index().where((p) => p.storedId == id && !p.setAside).firstOrNull;
+  }
 
   /// Get, or Update for an installed older version: fetched from the
   /// gallery's hosts, held to the index's size and hash, then the inbox's
@@ -469,8 +479,16 @@ final galleryReachableProvider = Provider<bool>((ref) {
   return v.wifi || v.mobile;
 });
 
-/// For an installed gallery pack: the higher version the verified index
-/// has, else null.
+/// Whether the gallery may offer [e] here: not a theme the app already
+/// has, unless it is a built-in theme's version above the one in use.
+/// Classic never.
+bool galleryOffers(GalleryEntry e, PackStore? store) {
+  if (PackRegistry.isBuiltInCopy(e.id)) return e.version > PackRegistry.versionInUse(store, e.id);
+  return !themeRegistry.any((t) => t.id == e.id);
+}
+
+/// For an installed gallery pack (a built-in theme's kept copy too): the
+/// higher version the verified index has, else null.
 GalleryEntry? galleryUpdateFor(GalleryIndex? index, StoredPack p) {
   if (!p.gallery || index == null) return null;
   final id = p.storedId.substring(p.storedId.indexOf('/') + 1);
@@ -493,12 +511,16 @@ class GalleryOffer extends Notifier<List<String>> {
   static List<String> _batch() => PrefsService.getString(PrefsKeys.galleryBatch, '').split(',').where((s) => s.isNotEmpty).toList();
 
   /// A verified index: the ids not told of before join the batch and light
-  /// the dot.
+  /// the dot. A built-in theme's newer version counts as new, once per
+  /// version (seen as `<id>@<version>`).
   void told(GalleryIndex index) {
     final seen = PrefsService.getString(PrefsKeys.gallerySeen, '').split(',').where((s) => s.isNotEmpty).toSet();
-    final fresh = [for (final e in index.packs) if (!seen.contains(e.id) && !themeRegistry.any((t) => t.id == e.id)) e.id];
+    final store = ref.read(packStoreProvider);
+    String key(GalleryEntry e) => PackRegistry.isBuiltInCopy(e.id) ? '${e.id}@${e.version}' : e.id;
+    final news = [for (final e in index.packs) if (!seen.contains(key(e)) && galleryOffers(e, store)) e];
+    final fresh = [for (final e in news) e.id];
     if (fresh.isEmpty) return;
-    PrefsService.setString(PrefsKeys.gallerySeen, {...seen, ...fresh}.join(','));
+    PrefsService.setString(PrefsKeys.gallerySeen, {...seen, for (final e in news) key(e)}.join(','));
     final batch = {..._batch(), ...fresh}.toList();
     PrefsService.setString(PrefsKeys.galleryBatch, batch.join(','));
     PrefsService.setBool(PrefsKeys.galleryDot, true);

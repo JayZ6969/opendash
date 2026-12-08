@@ -74,6 +74,9 @@ abstract final class BundledPacks {
     _themes = null;
   }
 
+  /// The bundled pack's version of [id]; 0 when it did not read or build.
+  static int versionOf(String id) => themes().where((t) => t.id == id).firstOrNull?.layout?.version ?? 0;
+
   /// The packs that read and build, in order.
   static List<PackTheme> themes() {
     if (_themes case final t?) return t;

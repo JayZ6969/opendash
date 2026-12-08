@@ -106,6 +106,31 @@ void main() {
     expect(PackStore(files).index(), isEmpty);
   });
 
+  testWidgets('a built-in theme drawn by its kept gallery copy stays in its place; its long press goes back to the built-in version', (tester) async {
+    final j = jsonDecode(File('assets/packs/apex.odtheme').readAsStringSync()) as Map<String, dynamic>
+      ..['version'] = 2
+      ..['name'] = 'Apex 2';
+    final store = PackStore(files);
+    expect(store.write('apex', Uint8List.fromList(utf8.encode(jsonEncode(j))), const {}, const {},
+        name: 'Apex 2', version: 2, origin: 'Gallery', build: 1, gallery: true), isNull);
+    PackRegistry.add(PackRegistry.load(store, store.index().firstWhere((p) => p.storedId == 'apex'))!);
+    ThemeChoice.load().switchTo('apex').save();
+    await open(tester);
+    await show(tester, 'theme-family-apex');
+    expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Apex 2')), findsOneWidget);
+    expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Gallery')), findsOneWidget);
+    expect(find.descendant(of: k('theme-group-installed'), matching: k('theme-family-apex')), findsNothing);
+    await tester.longPress(k('theme-family-apex'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(k('pack-remove'), findsNothing);
+    await tester.tap(k('pack-builtin'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Apex')), findsOneWidget);
+    expect(c.read(storedThemeIdProvider), 'apex');
+    expect(c.read(activeSkinProvider).name, 'Apex');
+    expect(PackStore(files).index().map((p) => p.storedId), [id]);
+  });
+
   testWidgets('a pack set aside is still listed, with a Remove that frees its room', (tester) async {
     PackStore(files).setAside(id, true);
     PackRegistry.clear();

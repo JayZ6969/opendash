@@ -182,7 +182,12 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     store ??= PackStore.atBoot();
     for (final (e, w) in _withdrawnIn(store, doc.withdrawnPacks)) {
       _setAside(store!, e.storedId, 'boot');
-      if (e.storedId == ThemeChoice.load().theme) _withdraw(e.storedId, w.message, at: 'boot', name: e.name);
+      if (e.storedId != ThemeChoice.load().theme) continue;
+      if (PackRegistry.isBuiltInCopy(e.storedId)) {
+        _backToBuiltIn(e.storedId, e.name, w.message, at: 'boot');
+      } else {
+        _withdraw(e.storedId, w.message, at: 'boot', name: e.name);
+      }
     }
   }
 
@@ -191,7 +196,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
         if (store != null && list.isNotEmpty)
           for (final e in store.index())
             if (!e.setAside)
-              if (withdrawnMatch(list, sha256: e.sha256, storedId: e.storedId, version: e.version) case final w?) (e, w),
+              if (withdrawnMatch(list, sha256: e.sha256, storedId: withdrawalId(e.storedId), version: e.version) case final w?) (e, w),
       ];
 
   /// Set aside as the after-update recheck does: kept on disk, not loaded.
@@ -222,6 +227,27 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
       PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
     }
     logEvent('theme', 'withdrawn', {'theme': logThemeId(id), 'at': at, 'dialog': tell});
+    return notice;
+  }
+
+  /// The rider's built-in theme, whose kept gallery copy was withdrawn or
+  /// set aside, is drawn by its bundled copy again: their choice stays on
+  /// that id, and they are told once, as for a theme taken off.
+  static WithdrawnNotice? _backToBuiltIn(String id, String name, String why, {required String at}) {
+    final shown = PrefsService.getString(PrefsKeys.themeWithdrawnShown, '').split(',').where((s) => s.isNotEmpty).toList();
+    final tell = !shown.contains(id);
+    final notice = tell
+        ? WithdrawnNotice(
+            theme: id,
+            name: "$name's update",
+            message: '${why.isEmpty ? '' : '$why '}Your dashboard is back on the built-in $name.',
+          )
+        : null;
+    if (notice != null) {
+      PrefsService.setString(PrefsKeys.themeWithdrawnShown, [...shown, id].join(','));
+      PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
+    }
+    logEvent('theme', 'builtin_back', {'theme': id, 'at': at, 'dialog': tell});
     return notice;
   }
 
@@ -276,9 +302,14 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
 
   /// An installed pack this build no longer passes, set aside at a stop:
   /// its rider goes to Classic and is told once, as for a theme taken off.
+  /// A built-in theme's gallery copy gives way to the bundled copy instead.
   void setAsideNow(String id, String name, String message) {
     if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('set_aside');
     if (ref.read(storedThemeIdProvider) != id) return;
+    if (PackRegistry.isBuiltInCopy(id)) {
+      if (_backToBuiltIn(id, name, message, at: 'recheck') case final notice?) state = notice;
+      return;
+    }
     final notice = _withdraw(id, message, at: 'recheck', light: ref.read(themeProvider).isLight, name: name);
     ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
     ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);

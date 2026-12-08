@@ -149,9 +149,13 @@ class PackStore {
 
   void _save(List<StoredPack> packs) => unawaited(PrefsService.setString(indexKey, jsonEncode([for (final p in packs) p.toJson()])));
 
-  /// Only a bundled pack goes by a plain id (`apex`): an installed one is
-  /// always `pack:<space>/<id>`, so it never stands in for a built-in theme.
-  static bool installedId(String storedId) => RegExp(r'^pack:([0-9a-f]{16}|local)/[a-z][a-z0-9-]{2,23}$').hasMatch(storedId);
+  /// An installed pack is `pack:<space>/<id>`, so it never stands in for a
+  /// built-in theme; the one exception is the gallery's newer version of a
+  /// built-in theme ([gallery]: proven by a verified gallery index), stored
+  /// under that theme's plain id ([PackCore.galleryIds], never Classic) to
+  /// take the bundled copy's place once kept.
+  static bool installedId(String storedId, {bool gallery = false}) =>
+      RegExp(r'^pack:([0-9a-f]{16}|local)/[a-z][a-z0-9-]{2,23}$').hasMatch(storedId) || gallery && PackCore.galleryIds.contains(storedId);
 
   /// Null when written; otherwise why not, in the rider's words.
   String? write(String storedId, Uint8List packBytes, Map<String, Uint8List> pngs, Map<String, double> scrims,
@@ -170,9 +174,12 @@ class PackStore {
   /// The next version of an installed pack, written beside it and listed
   /// apart (`theme.packNext`), so the one in use stays whole until the rider
   /// keeps the new one ([promote]) or goes back ([discard]). One at a time.
+  /// The gallery's version of a built-in theme is staged over the bundled
+  /// copy when no copy of it is stored.
   String? stage(String storedId, Uint8List packBytes, Map<String, Uint8List> pngs, Map<String, double> scrims,
       {required String name, required int version, required String origin, required int build, bool gallery = false}) {
-    if (!index().any((p) => p.storedId == storedId)) return 'It is not installed.';
+    final overBundled = gallery && PackCore.galleryIds.contains(storedId);
+    if (!overBundled && !index().any((p) => p.storedId == storedId)) return 'It is not installed.';
     discard();
     final entry = _files(storedId, packBytes, pngs, scrims, name: name, version: version, origin: origin, build: build, gallery: gallery, replacing: true);
     if (entry is String) return entry;
@@ -227,10 +234,10 @@ class PackStore {
   /// [replacing]: room is counted with the installed copy still there.
   Object _files(String storedId, Uint8List packBytes, Map<String, Uint8List> pngs, Map<String, double> scrims,
       {required String name, required int version, required String origin, required int build, required bool gallery, bool replacing = false}) {
-    if (!installedId(storedId)) return 'This theme is not from a source OpenDash knows.';
+    if (!installedId(storedId, gallery: gallery)) return 'This theme is not from a source OpenDash knows.';
     final now = index();
     final others = replacing ? now : now.where((p) => p.storedId != storedId).toList();
-    final count = replacing ? others.length - 1 : others.length;
+    final count = replacing && now.any((p) => p.storedId == storedId) ? others.length - 1 : others.length;
     if (count >= PackCore.maxPacks) return 'There is room for ${PackCore.maxPacks} themes; remove one first.';
     final bytes = packBytes.length + pngs.values.fold<int>(0, (a, b) => a + b.length);
     if (others.fold<int>(0, (a, p) => a + p.bytes) + bytes > PackCore.maxInstalledBytes) {
