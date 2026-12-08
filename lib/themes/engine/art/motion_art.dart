@@ -192,6 +192,22 @@ abstract class MotionArt {
       (power - a.power).abs() < 1e-3 &&
       (calm - (a.riding ? 1 : 0)).abs() < 1e-3;
 
+  /// The art as it stands once everything has eased, its own motion back
+  /// at its start: for a test that compares two frames of it.
+  @visibleForTesting
+  void rest(ArtInput a) {
+    speed = a.speed;
+    power = a.power;
+    calm = a.riding ? 1 : 0;
+    change = 99;
+    previous = accent = a.accent;
+    resetPhase();
+  }
+
+  /// Puts the art's own motion back at its start ([rest]).
+  @protected
+  void resetPhase() {}
+
   /// How much of the art is veiled behind the readouts ([readoutFields]),
   /// 0..1: an art that runs behind them dims there, in the ground's own
   /// colour with a soft edge, so the numbers lead.
@@ -233,6 +249,13 @@ class _ArtLayerState extends State<ArtLayer> with SingleTickerProviderStateMixin
 
   /// The art being drawn, for the tests.
   MotionArt get art => _art;
+
+  /// [MotionArt.rest], drawn on the next frame.
+  @visibleForTesting
+  void rest() {
+    _art.rest(widget.input);
+    _clock.value += _frame;
+  }
   late final _ArtPainter _painter = _ArtPainter(_art, () => widget.input, _clock, veil: widget.veil, clear: widget.clear);
 
   /// The clock when the ticker last stopped: a restart counts on from it.

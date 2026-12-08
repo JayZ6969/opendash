@@ -11,6 +11,11 @@ class TerrainArt extends MotionArt {
   bool get ambient => true;
 
   @override
+  void resetPhase() {
+    _travel = 0;
+  }
+
+  @override
   double get veil => .8;
 
   static const _lines = 15;

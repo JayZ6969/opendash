@@ -12,6 +12,11 @@ class BladesArt extends MotionArt {
   bool get ambient => true;
 
   @override
+  void resetPhase() {
+    _sheen = _strobe = 0;
+  }
+
+  @override
   double get veil => .82;
 
   static const _n = 9;

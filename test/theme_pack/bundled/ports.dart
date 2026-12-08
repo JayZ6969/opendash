@@ -36,7 +36,7 @@ Map<String, Object?> portOf(String id) {
   return switch (t) {
     ApexTheme() => apexPack(t),
     CockpitTheme() => cockpitPack(t),
-    MotionTheme() => motionPack(t),
+    MotionTheme() => motionPack(t, t.art),
     _ => throw ArgumentError(id),
   };
 }
@@ -48,6 +48,7 @@ String encodePack(Map<String, Object?> pack) => '${const JsonEncoder.withIndent(
 /// The parts of a pack every port reads from its theme.
 Map<String, Object?> packFrom(DashSkin t,
     {required Map<String, Object?> dash, List<Object?>? charging, Map<String, Object?>? lock, String blurb = '', String? note, List<Map<String, String>> thirdParty = const [], Map<String, Object?> hostChanges = const {}}) {
+  final tourMode = t.tour?.mode;
   final grounds = _grounds(t);
   return {
     'format': 1,
@@ -68,13 +69,14 @@ Map<String, Object?> packFrom(DashSkin t,
       for (final p in t.palettes)
         {
           'id': p.id,
+          'name': p.palette.name,
           'light': p.palette.isLight,
           'colors': _colours(p.palette),
           if (grounds.extras.isNotEmpty) 'extras': {for (final MapEntry(:key, :value) in grounds.extras.entries) key: _hex(value[p.id]!)},
         },
     ],
     'background': grounds.background,
-    'host': {...hostJson(t.host), ...hostChanges},
+    'host': {...hostJson(t.host), if (tourMode != null && tourMode != 'the badge') 'tourMode': tourMode, ...hostChanges},
     'dash': dash,
     'charging': ?charging,
     'lock': ?lock,
@@ -196,6 +198,7 @@ Map<String, Object?> hostJson(HostChoices h) {
       'filledButtons': lock.filledButtons,
       'upperCase': lock.upperCase,
       'emergencyHeight': lock.emergencyHeight,
+      if (lock.faceLeft != 96) 'faceLeft': lock.faceLeft,
     },
     if (!h.settings.isCore)
       'settings': {
@@ -224,16 +227,34 @@ Map<String, Object?> hostJson(HostChoices h) {
 
 List<num> r(num x, num y, num w, num h) => [x, y, w, h];
 
+/// What flows after a value: a unit binding or a short fixed text.
+Map<String, Object?> sfx({String? bind, String? text, required num size, String color = 'ash', int? weight, num? spacing, num? gap, bool keep = false}) => {
+      'bind': ?bind,
+      'text': ?text,
+      'size': size,
+      'color': color,
+      'weight': ?weight,
+      if (spacing != null && spacing != 0) 'spacing': spacing,
+      if (gap != null && gap != 0) 'gap': gap,
+      if (keep) 'keep': true,
+    };
+
+/// [when]: one condition, or a list that must all hold.
 Map<String, Object?> readout(String bind, List<num> rect,
         {required num size,
         String family = 'Archivo',
         int weight = 500,
         String color = 'bone',
         String align = 'left',
+        String? valign,
         num? spacing,
         num? lineHeight = 1.0,
         bool upperCase = false,
-        String? when,
+        Object? when,
+        Object? suffix,
+        int? lines,
+        bool shrink = false,
+        String? colorParked,
         bool? tabular}) =>
     {
       'kind': 'readout',
@@ -244,15 +265,20 @@ Map<String, Object?> readout(String bind, List<num> rect,
       'weight': weight,
       'color': color,
       'align': align,
+      'valign': ?valign,
       if (spacing != null && spacing != 0) 'spacing': spacing,
       'lineHeight': ?lineHeight,
       if (upperCase) 'upperCase': true,
       'tabular': ?tabular,
+      'suffix': ?suffix,
+      'lines': ?lines,
+      if (shrink) 'shrink': true,
+      'colorParked': ?colorParked,
       'when': ?when,
     };
 
 Map<String, Object?> label(String text, List<num> rect,
-        {required num size, String family = 'Archivo', int weight = 500, String color = 'ash', String align = 'left', num? spacing, num? lineHeight = 1.0, String? when}) =>
+        {required num size, String family = 'Archivo', int weight = 500, String color = 'ash', String align = 'left', String? valign, num? spacing, num? lineHeight = 1.0, Object? when, Object? suffix}) =>
     {
       'kind': 'label',
       'text': text,
@@ -262,12 +288,20 @@ Map<String, Object?> label(String text, List<num> rect,
       'weight': weight,
       'color': color,
       'align': align,
+      'valign': ?valign,
       if (spacing != null && spacing != 0) 'spacing': spacing,
       'lineHeight': ?lineHeight,
+      'suffix': ?suffix,
       'when': ?when,
     };
 
-Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? stroke, num? strokeWidth, num? radius, List<List<num>>? points, String? when}) => {
+Map<String, Object?> glyph(String name, List<num> rect, {required String color, String? follows, Object? when}) =>
+    {'kind': 'glyph', 'name': name, 'rect': rect, 'color': color, 'follows': ?follows, 'when': ?when};
+
+Map<String, Object?> block(String name, List<num> rect, {String family = 'Archivo', bool slanted = false, String? accent, Object? when}) =>
+    {'kind': 'block', 'name': name, 'rect': rect, 'family': family, if (slanted) 'slanted': true, 'accent': ?accent, 'when': ?when};
+
+Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? stroke, num? strokeWidth, num? radius, List<List<num>>? points, String? edge, Object? when}) => {
       'kind': 'shape',
       'shape': shape,
       'rect': rect,
@@ -276,15 +310,16 @@ Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? 
       'strokeWidth': ?strokeWidth,
       'radius': ?radius,
       'points': ?points,
+      'edge': ?edge,
       'when': ?when,
     };
 
 /// A parallelogram leaning right in [rect], its top edge set in by [lean]
 /// of its height, as Apex's slant.
-Map<String, Object?> slant(List<num> rect, {required String fill, double lean = 0.29, String? when}) {
+Map<String, Object?> slant(List<num> rect, {required String fill, double lean = 0.29, num radius = 6, Object? when}) {
   final w = rect[2].toDouble(), h = rect[3].toDouble();
   final l = (h * lean).clamp(0.0, w * 0.45);
-  return shape('poly', rect, fill: fill, when: when, points: [
+  return shape('poly', rect, fill: fill, when: when, radius: radius, points: [
     [l, 0],
     [w, 0],
     [w - l, h],
@@ -305,7 +340,10 @@ Map<String, Object?> gauge(String kind, String bind, List<num> rect,
         num? lean,
         List<List<num>>? points,
         List<(num, String)> zones = const [],
-        String? when,
+        bool roundUp = false,
+        num? radius,
+        String? regenFill,
+        Object? when,
         String? entrance}) =>
     {
       'kind': kind,
@@ -321,6 +359,9 @@ Map<String, Object?> gauge(String kind, String bind, List<num> rect,
       'count': ?count,
       'gap': ?gap,
       'lean': ?lean,
+      if (roundUp) 'roundUp': true,
+      'radius': ?radius,
+      'regenFill': ?regenFill,
       'points': ?points,
       if (zones.isNotEmpty) 'zones': [for (final (from, fill) in zones) {'from': from, 'fill': fill}],
       'when': ?when,
@@ -333,7 +374,7 @@ Map<String, Object?> control(String name, List<num> rect,
         List<Object?>? childOpen,
         List<Object?>? figure,
         List<Object?>? reset,
-        String? when}) =>
+        Object? when}) =>
     {
       'kind': 'control',
       'name': name,

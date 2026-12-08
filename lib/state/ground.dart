@@ -46,7 +46,7 @@ BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?
 
 BackgroundSpec? lockGroundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
   if (skin.ownPicture) {
-    final own = _picture(grounds['lock'], palette, {for (final r in PackCore.lockRegionsFor(skin.host.lock.layout.name)) r.id: r.rect});
+    final own = _picture(grounds['lock'], palette, {for (final r in PackCore.lockRegionsFor(skin.host.lock.layout.name, faceLeft: skin.host.lock.faceLeft)) r.id: r.rect});
     if (own != null) return own;
   }
   return skin.lockBackground(palette);

@@ -11,6 +11,11 @@ class RibbonArt extends MotionArt {
   bool get ambient => true;
 
   @override
+  void resetPhase() {
+    _phase = 0;
+  }
+
+  @override
   double get veil => .8;
 
   // The floor sits at the art's floor, clear of the figures; the arch keeps

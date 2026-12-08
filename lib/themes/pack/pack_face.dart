@@ -18,14 +18,19 @@ String packElementKey(PackElement e) {
 /// The colours an element is drawn in now: the live palette, the accent the
 /// dash wears, and the mode's own colour.
 class _Look {
-  _Look(this.theme, this.p, this.accent, this.mode);
+  _Look(this.theme, this.p, this.accent, this.mode, [this.charge]);
   final PackTheme theme;
   final DashPalette p;
   final Color accent;
   final ModeView? mode;
 
+  /// The charge's colour on the charging face: ECO's once full.
+  final Color? charge;
+
   Color of(String name) => switch (name) {
         'accent' => accent,
+        'charge' => charge ?? p.charging,
+        packRedline => p.critical,
         'mode' => mode?.colorIn(p) ?? accent,
         'brand' => p.brand ?? accent,
         'diy' => p.diy,
@@ -38,7 +43,7 @@ class _Look {
     return switch (r.level) {
       Level.critical => p.critical,
       Level.warning => p.warning,
-      Level.normal => r.dim ? p.ash : own,
+      Level.normal => r.dim ? p.ash : r.role != null ? of(r.role!) : own,
     };
   }
 }
@@ -101,17 +106,29 @@ class _Interpreter {
   bool get _dash => face == PackFace.dash;
 
   /// The colours now, rebuilt with the palette and the accent.
-  Widget look(Widget Function(_Look) build, {bool mode = false, ModeView? badge}) {
+  Widget look(Widget Function(_Look) build, {bool mode = false, ModeView? badge, bool charge = false}) {
     final k = kit;
     if (k == null) {
       final p = lock!.palette;
       return build(_Look(theme, p, p.parked, null));
+    }
+    if (charge && face == PackFace.charging) {
+      return k.look((context, p, accent) => k.charging((context, c) => build(_Look(theme, p, accent, badge, c.complete ? p.eco : p.charging))));
     }
     if (mode && badge == null) return k.look((context, p, accent) => k.mode((context, m) => build(_Look(theme, p, accent, m))));
     return k.look((context, p, accent) => build(_Look(theme, p, accent, badge)));
   }
 
   static bool _usesMode(List<String?> colours) => colours.contains('mode');
+  static bool _usesCharge(List<String?> colours) => colours.contains('charge');
+
+  /// What a pack must always show is never faded under core's banner: a
+  /// bundled pack's speed may start in its reach, as its theme's did.
+  static bool _mustHave(PackElement e) => switch (e) {
+        PackReadout(:final bind) => const {'hero.text', 'hero.unit', 'hero.caption', 'mode.label', 'battery.soc', 'battery.value'}.contains(bind),
+        PackControl(:final name) => name == 'modeBadge',
+        _ => false,
+      };
 
   /// [e] in its rect, shown when its `when` holds, faded under an alert,
   /// with its entrance and the scrim the check found under it.
@@ -141,14 +158,18 @@ class _Interpreter {
     child = _when(e, child);
     final absolute = rect.shift(s.offset);
     // The charging face too: core's banner comes down over it as over the dash.
-    if (face != PackFace.lock && !slot && s.offset == Offset.zero && absolute.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom))) {
+    // What lies in the banner's reach gives way to it. A bundled pack keeps
+    // what its theme kept: only what lies wholly there fades.
+    final reach = PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom);
+    final under = theme.bundled ? reach.inflate(0.5).contains(absolute.topLeft) && reach.inflate(0.5).contains(absolute.bottomRight) : absolute.deflate(0.5).overlaps(reach);
+    if (face != PackFace.lock && !slot && s.offset == Offset.zero && !_mustHave(e) && under) {
       final inner = child;
       child = kit!.alertShift((context, shift) => AnimatedOpacity(opacity: shift > 0 ? 0 : 1, duration: _alertFade, child: inner));
     }
     return Positioned.fromRect(rect: rect, child: child);
   }
 
-  static bool _keyed(PackElement e) => e is PackReadout || e is PackLabel || e is PackGauge;
+  static bool _keyed(PackElement e) => e is PackReadout || e is PackLabel || e is PackGauge || e is PackGlyph || e is PackBlock;
 
   /// A scrim found over a picture is drawn where a picture is: over a
   /// picture ground, or over a picture element listed before it.
@@ -170,18 +191,49 @@ class _Interpreter {
   }
 
   Widget _when(PackElement e, Widget child) {
-    final w = e.when;
-    if (w == null) return child;
-    if (!_dash) return w.kind == 'charging' && face == PackFace.charging ? child : const SizedBox.shrink();
+    for (final w in e.whens.reversed) {
+      child = _one(w, child);
+    }
+    return child;
+  }
+
+  Widget _one(PackWhen w, Widget child) {
+    const none = SizedBox.shrink();
+    if (face == PackFace.lock) {
+      return w.kind == 'lockCharging' ? lock!.view((context, v) => v.charge != null ? child : none) : none;
+    }
     final k = kit!;
+    if (face == PackFace.charging) {
+      Widget charge(bool Function(ChargingView) on) => k.charging((context, c) => on(c) ? child : none);
+      return switch (w.kind) {
+        'charging' => child,
+        'chargeBelow80' => charge((c) => c.to80At != null),
+        'chargeTimed' => charge((c) => c.to80At == null && c.fullAt != null),
+        'chargeFull' => charge((c) => c.to80At == null && c.fullAt == null && c.complete),
+        'chargeIdle' => charge((c) => c.to80At == null && c.fullAt == null && !c.complete),
+        'shortcutSet' => k.shortcutKey((context, key) => key != null ? child : none),
+        'shortcutNone' => k.shortcutKey((context, key) => key == null ? child : none),
+        _ => none,
+      };
+    }
     return switch (w.kind) {
-      'parked' => k.moving((context, moving) => moving ? const SizedBox.shrink() : child),
-      'riding' => k.moving((context, moving) => moving ? child : const SizedBox.shrink()),
-      'navActive' => k.nav((context, n) => n.active ? child : const SizedBox.shrink()),
-      'navIdle' => k.nav((context, n) => n.active ? const SizedBox.shrink() : child),
-      'mediaHasTrack' => k.media((context, m) => m.hasTrack ? child : const SizedBox.shrink()),
-      'mode' => k.mode((context, m) => _inMode(m, w.mode!) ? child : const SizedBox.shrink()),
-      _ => const SizedBox.shrink(),
+      'parked' => k.moving((context, moving) => moving ? none : child),
+      'riding' => k.moving((context, moving) => moving ? child : none),
+      'navActive' => k.nav((context, n) => n.active ? child : none),
+      'navIdle' => k.nav((context, n) => n.active ? none : child),
+      'mediaHasTrack' => k.media((context, m) => m.hasTrack ? child : none),
+      'mode' => k.mode((context, m) => _inMode(m, w.mode!) ? child : none),
+      'batteryAside' => k.batteryAside((context, a) => a.shown ? child : none),
+      'batteryAsideOff' => k.batteryAside((context, a) => a.shown ? none : child),
+      'tempsAll' => k.tempsAll((context, all) => all ? child : none),
+      'tempsOne' => k.tempsAll((context, all) => all ? none : child),
+      'heroSpeed' => k.hero((context, h) => h.kind == HeroKind.speed ? child : none),
+      'heroLetter' => k.hero((context, h) => h.kind == HeroKind.speed ? none : child),
+      'todayRated' => k.today((context, t) => t.efficiency != null ? child : none),
+      'todayUnrated' => k.today((context, t) => t.efficiency == null ? child : none),
+      'shortcutSet' => k.shortcutKey((context, key) => key != null ? child : none),
+      'shortcutNone' => k.shortcutKey((context, key) => key == null ? child : none),
+      _ => none,
     };
   }
 
@@ -201,6 +253,8 @@ class _Interpreter {
         PackImageElement() => image(e),
         PackControl() => control(e, s),
         PackPages() => pages(e, s),
+        PackGlyph() => glyph(e, s),
+        PackBlock() => block(e),
         PackArt() => const SizedBox.shrink(),
       };
 
@@ -233,25 +287,23 @@ class _Interpreter {
     };
   }
 
-  /// A gauge binding's 0..1 and level now.
-  Widget fraction(String binding, Widget Function(double, Level) build) {
+  /// What a gauge binding reads now.
+  Widget fraction(String binding, Widget Function(GaugeReading) build) {
     final dot = binding.indexOf('.');
     final view = binding.substring(0, dot), field = binding.substring(dot + 1);
     final k = kit;
-    if (view == 'lock') return lock!.view((context, v) => _gauge(lockGauge(v, field), build));
+    if (view == 'lock') return lock!.view((context, v) => build(gaugeReading(lock: v, field: field)));
     if (k == null) return const SizedBox.shrink();
     return switch (view) {
-      'hero' => k.hero((context, v) => _gauge(heroGauge(v, field), build)),
-      'power' => k.power((context, v) => _gauge(powerGauge(v, field), build)),
-      'battery' => k.battery((context, v) => _gauge(batteryGauge(v, field), build)),
-      'media' => k.media((context, v) => _gauge(mediaGauge(v, field), build)),
-      'motor' => k.motor((context, v) => _gauge(motorGauge(v, field), build)),
-      'charging' => k.charging((context, v) => _gauge(chargingGauge(v, field), build)),
+      'hero' => k.hero((context, v) => build(gaugeReading(hero: v, field: field))),
+      'power' => k.power((context, v) => build(gaugeReading(power: v, field: field))),
+      'battery' => k.battery((context, v) => build(gaugeReading(battery: v, field: field))),
+      'media' => k.media((context, v) => build(gaugeReading(media: v, field: field))),
+      'motor' => k.motor((context, v) => build(gaugeReading(motor: v, field: field))),
+      'charging' => k.charging((context, v) => build(gaugeReading(charging: v, field: field))),
       _ => const SizedBox.shrink(),
     };
   }
-
-  static Widget _gauge((double, Level) g, Widget Function(double, Level) build) => build(g.$1, g.$2);
 
   static TextStyle _style(String family, double size, int weight, Color color, {bool tabular = false, double spacing = 0, double? height}) => TextStyle(
         fontFamily: family,
@@ -264,11 +316,10 @@ class _Interpreter {
         color: color,
       );
 
-  static Alignment _align(String a) => switch (a) {
-        'center' => Alignment.center,
-        'right' => Alignment.centerRight,
-        _ => Alignment.centerLeft,
-      };
+  static Alignment _align(String a, [String v = 'center']) => Alignment(
+        switch (a) { 'center' => 0, 'right' => 1, _ => -1 },
+        switch (v) { 'top' => -1, 'bottom' => 1, _ => 0 },
+      );
 
   static TextAlign _textAlign(String a) => switch (a) {
         'center' => TextAlign.center,
@@ -276,45 +327,131 @@ class _Interpreter {
         _ => TextAlign.left,
       };
 
-  /// One line: a figure is never cut (shrunk if it ever outgrew the widest
-  /// reading the check measured), free text ends in an ellipsis.
-  static Widget _line(String text, TextStyle style, String align, {required bool free}) => Align(
-        alignment: _align(align),
-        child: free
-            ? Text(text, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, textAlign: _textAlign(align), style: style)
-            : FittedBox(fit: BoxFit.scaleDown, alignment: _align(align), child: Text(text, maxLines: 1, softWrap: false, style: style)),
+  /// The text in its rect: a figure is never cut (shrunk if it ever outgrew
+  /// the widest reading the check measured), free text ends in an ellipsis,
+  /// on [lines] lines. [after] flows behind it on its baseline.
+  static Widget _line(String text, TextStyle style, String align, {required bool free, int lines = 1, List<Widget> after = const [], String valign = 'center'}) {
+    if (after.isNotEmpty) {
+      return Align(
+        alignment: _align(align, valign),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: _align(align, valign),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [Text(text, maxLines: 1, softWrap: false, style: style), ...after],
+          ),
+        ),
       );
+    }
+    final stacked = '\n'.allMatches(text).length + 1;
+    return Align(
+      alignment: _align(align, valign),
+      child: free
+          ? Text(text, maxLines: lines, softWrap: lines > 1, overflow: TextOverflow.ellipsis, textAlign: _textAlign(align), style: style)
+          : FittedBox(fit: BoxFit.scaleDown, alignment: _align(align, valign), child: Text(text, maxLines: stacked, softWrap: false, textAlign: _textAlign(align), style: style)),
+    );
+  }
+
+  /// What flows after a value: nothing while the value is unknown.
+  ///
+  /// One in its value's own colour ([own]) follows the value's state ([now]):
+  /// a figure last seen is ash with its unit.
+  List<Widget> _suffix(List<PackSuffix> all, String family, bool tabular, double? height, _Scope s, _Look l, {bool unknown = false, String? own, Color? now}) {
+    return [
+      for (final x in all)
+        if (!unknown || x.keep) ...[
+        SizedBox(width: x.gap),
+        () {
+          TextStyle style(Color c) => _style(family, x.size, x.weight, c, tabular: tabular, spacing: x.spacing, height: height);
+          final plain = x.color == own && now != null ? now : l.of(x.color);
+          if (x.text case final t?) return Text(t, maxLines: 1, softWrap: false, style: style(plain));
+          if (!packBindings[x.bind]!.figure) return reading(x.bind!, s, (r) => Text(r.text.toUpperCase(), maxLines: 1, softWrap: false, style: style(r.level == Level.normal ? plain : l.reading(r, plain, stateColoured: true))));
+          final binding = packBindings[x.bind]!;
+          return reading(
+              x.bind!,
+              s,
+              (r) => Text(r.text.toUpperCase(),
+                  maxLines: 1, softWrap: false, style: style(l.reading(r, l.of(x.color), stateColoured: binding.stateColoured || binding.roles.isNotEmpty))));
+        }(),
+      ],
+    ];
+  }
 
   Widget readout(PackReadout e, _Scope s) {
     final binding = packBindings[e.bind]!;
+    final colours = [e.color, for (final x in e.suffix) x.color, e.colorParked];
+    Widget draw(_Look l, Color own) => reading(e.bind, s, (r) {
+          final color = l.reading(r, own, stateColoured: binding.stateColoured || binding.roles.isNotEmpty);
+          final after = _suffix(e.suffix, e.family, e.tabular, e.lineHeight, s, l, unknown: r.unknown, own: e.color, now: color);
+          return _line(e.upperCase ? r.text.toUpperCase() : r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align,
+              free: binding.widest == null && !e.shrink, lines: e.lines, after: after, valign: e.valign);
+        });
     return look(
-      mode: _usesMode([e.color]),
+      mode: _usesMode(colours),
+      charge: _usesCharge(colours),
       badge: s.badge,
-      (l) => reading(e.bind, s, (r) {
-        final color = l.reading(r, l.of(e.color), stateColoured: binding.stateColoured);
-        return _line(e.upperCase ? r.text.toUpperCase() : r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align, free: binding.widest == null);
-      }),
+      (l) => e.colorParked == null || kit == null
+          ? draw(l, l.of(e.color))
+          : kit!.hero((context, h) => draw(l, l.of(h.kind == HeroKind.park ? e.colorParked! : e.color))),
     );
   }
 
   Widget label(PackLabel e, _Scope s) => look(
-        mode: _usesMode([e.color]),
+        mode: _usesMode([e.color, for (final x in e.suffix) x.color]),
+        charge: _usesCharge([e.color, for (final x in e.suffix) x.color]),
         badge: s.badge,
-        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing, height: e.lineHeight), e.align, free: false),
+        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing, height: e.lineHeight), e.align,
+            free: false, after: _suffix(e.suffix, e.family, true, e.lineHeight, s, l), valign: e.valign),
       );
+
+  /// One of core's glyphs: with `follows`, only while that reads something,
+  /// in its state's colour.
+  Widget glyph(PackGlyph e, _Scope s) {
+    final size = math.min(e.rect.width, e.rect.height);
+    Widget draw(Color c) => Center(child: kit?.glyph(e.name, size: size, color: c) ?? lock!.glyph(e.name, size: size, color: c));
+    return look(
+      mode: _usesMode([e.color]),
+      charge: _usesCharge([e.color]),
+      badge: s.badge,
+      (l) => e.follows == null
+          ? draw(l.of(e.color))
+          : reading(e.follows!, s, (r) => r.text.isEmpty ? const SizedBox.shrink() : draw(l.reading(r, l.of(e.color), stateColoured: packBindings[e.follows]!.stateColoured))),
+    );
+  }
+
+  Widget block(PackBlock e) {
+    final k = kit;
+    if (k == null) return const SizedBox.shrink();
+    return look((l) => k.block(e.name, size: e.rect.size, style: BlockStyle(fontFamily: e.family, slanted: e.slanted, accent: l.of(e.accent))));
+  }
 
   // -------------------------------------------------------------- gauges
 
   Widget gauge(PackGauge e, _Scope s) {
     final k = kit;
     final sweep = e.entrance == 'sweep' && k != null && _dash;
+    final colours = [e.fill, e.track, e.regenFill, for (final z in e.zones) z.fill];
     Widget paint(double reveal) => look(
-          mode: _usesMode([e.fill, e.track, for (final z in e.zones) z.fill]),
+          mode: _usesMode(colours),
+          charge: _usesCharge(colours),
           badge: s.badge,
-          (l) => fraction(
-            e.bind,
-            (value, level) => TweenAnimationBuilder<double>(
-              tween: Tween(end: value),
+          (l) => fraction(e.bind, (g) {
+            final regen = g.regen && e.regenFill != null;
+            final fill = regen
+                ? l.of(e.regenFill!)
+                : !e.fillByLevel
+                    ? l.of(e.fill)
+                    : switch (g.level) {
+                        Level.critical => l.p.critical,
+                        Level.warning => l.p.warning,
+                        Level.normal => g.dim ? l.p.ash : g.role != null ? l.of(g.role!) : l.of(e.fill),
+                      };
+            final ticks = e.ticks;
+            return TweenAnimationBuilder<double>(
+              tween: Tween(end: g.value),
               duration: _gaugeEase,
               curve: Curves.easeOutCubic,
               builder: (context, v, _) => CustomPaint(
@@ -323,8 +460,8 @@ class _Interpreter {
                   kind: e.kind,
                   value: v,
                   track: e.track == null ? null : l.of(e.track!),
-                  fill: e.fillByLevel && level != Level.normal ? (level == Level.critical ? l.p.critical : l.p.warning) : l.of(e.fill),
-                  zones: e.fillByLevel ? const [] : [for (final z in e.zones) (z.from, l.of(z.fill))],
+                  fill: fill,
+                  zones: e.fillByLevel || regen ? const [] : [for (final z in e.zones) (z.from, l.of(z.fill))],
                   gap: e.gap,
                   lean: e.lean,
                   points: e.points,
@@ -334,10 +471,15 @@ class _Interpreter {
                   vertical: e.axis == 'vertical',
                   count: e.count,
                   reveal: reveal,
+                  roundUp: e.roundUp,
+                  radius: e.radius,
+                  ticks: ticks == null
+                      ? null
+                      : _Ticks(ticks, l.of(ticks.color), _style(ticks.family, ticks.size, 500, l.of(ticks.numeralColor), tabular: true, height: 1.0), g.scaleMax ?? 0),
                 ),
               ),
-            ),
-          ),
+            );
+          }),
         );
     return sweep ? k.entrance((context, t) => paint(t.clamp(0.0, 1.0))) : paint(1);
   }
@@ -346,11 +488,13 @@ class _Interpreter {
 
   Widget shape(PackShape e, _Scope s) => IgnorePointer(
         child: look(
-          mode: _usesMode([e.fill, e.stroke]),
+          mode: _usesMode([e.fill, e.stroke, e.edge]),
+          charge: _usesCharge([e.fill, e.stroke, e.edge]),
           badge: s.badge,
           (l) => CustomPaint(
             size: e.rect.size,
             painter: _ShapePainter(
+              edge: e.edge == null ? null : l.of(e.edge!),
               shape: e.shape,
               fill: e.fill == null ? null : l.of(e.fill!),
               stroke: e.stroke == null ? null : l.of(e.stroke!),
@@ -372,12 +516,13 @@ class _Interpreter {
   Widget art(PackArt e) {
     final k = kit;
     if (k == null) return const SizedBox.shrink();
+    if (e.ownFields) return k.art(e.name);
     final veil = <Rect>[], clear = <Rect>[];
     void collect(List<PackElement> list, Offset at) {
       for (final x in list) {
         final r = x.rect.shift(at);
         switch (x) {
-          case PackReadout() || PackLabel() || PackGauge():
+          case PackReadout() || PackLabel() || PackGauge() || PackGlyph() || PackBlock():
             veil.add(r);
           case PackControl(name: 'modeBadge'):
             clear.add(r);
@@ -446,6 +591,37 @@ class _Interpreter {
 
   static Rect _bounds(List<PackElement> list) => list.map((x) => x.rect).reduce((a, b) => a.expandToInclude(b));
 
+  static double _width(String text, TextStyle style) {
+    final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    final w = painter.width;
+    painter.dispose();
+    return w;
+  }
+
+  /// How wide a figure's text reads now, with what flows after it.
+  static double _natural(PackElement x, TripView t) {
+    double suffix(List<PackSuffix> all, String family, bool unknown) {
+      var w = 0.0;
+      for (final s in all) {
+        if (unknown && !s.keep) continue;
+        final text = s.text ?? (s.bind!.startsWith('trip.') ? tripReading(t, s.bind!.substring(5)).text.toUpperCase() : s.widest);
+        w += s.gap + _width(text, _style(family, s.size, s.weight, const Color(0xFF000000), spacing: s.spacing, tabular: true));
+      }
+      return w;
+    }
+
+    return switch (x) {
+      PackReadout() when x.bind.startsWith('trip.') => () {
+          final r = tripReading(t, x.bind.substring(5));
+          return math.min(x.rect.width, _width(x.upperCase ? r.text.toUpperCase() : r.text, _style(x.family, x.size, x.weight, const Color(0xFF000000), spacing: x.spacing, tabular: x.tabular))) +
+              suffix(x.suffix, x.family, r.unknown);
+        }(),
+      PackLabel() => _width(x.text, _style(x.family, x.size, x.weight, const Color(0xFF000000), spacing: x.spacing)) + suffix(x.suffix, x.family, false),
+      _ => x.rect.width,
+    }
+        .ceilToDouble();
+  }
+
   Widget control(PackControl e, _Scope s) {
     final size = e.rect.size;
     final inner = s.inside(e.rect.topLeft);
@@ -469,6 +645,31 @@ class _Interpreter {
       case 'trip':
         return k.trip((context, t, tap, reset) {
           final at = inner.inside(Offset.zero, trip: t);
+          if (e.style['flow'] case final String flow when e.figure.isNotEmpty) {
+            // The figure at the width it reads, the reset mark right after
+            // it, as a row the control's rect holds.
+            final b = _bounds(e.figure);
+            final width = e.figure.map((x) => _natural(x, t)).fold(0.0, math.max);
+            final figure = SizedBox(
+              width: width,
+              height: b.height,
+              child: Stack(clipBehavior: Clip.none, children: [
+                for (final x in e.figure)
+                  Positioned(left: 0, top: x.rect.top - b.top, width: width, height: x.rect.height, child: SizedBox(key: _keyed(x) ? ValueKey(packElementKey(x)) : null, child: draw(x, at))),
+              ]),
+            );
+            final centre = flow == 'center';
+            return SizedBox.fromSize(
+              size: size,
+              child: Align(
+                alignment: centre ? Alignment.center : Alignment.centerLeft,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: tap(Align(alignment: centre ? Alignment.center : Alignment.centerLeft, widthFactor: 1, child: figure))),
+                  if (reset != null && e.reset.isNotEmpty) reset(_part(e.reset, size, at)),
+                ]),
+              ),
+            );
+          }
           return SizedBox.fromSize(
             size: size,
             child: Stack(clipBehavior: Clip.none, children: [
@@ -513,7 +714,7 @@ class _Interpreter {
                   child: k.turnArrow(n.instruction,
                       size: math.min(size.width, size.height),
                       color: e.style['foreground'] is String ? l.of(e.style['foreground']! as String) : l.accent,
-                      hole: l.p.ink),
+                      hole: e.style['fill'] is String ? l.of(e.style['fill']! as String) : l.p.ink),
                 )
               : const SizedBox.shrink()),
         );
@@ -533,22 +734,39 @@ class _Interpreter {
     final inner = s.inside(e.rect.topLeft);
     return look(
       (l) => k.pages(
-        id: 'pack-${e.id}',
+        id: theme.pagesId(e),
         size: e.rect.size,
         children: [for (final page in e.pages) _inner(page, inner)],
-        // On any ground the check allows: an edge of ink round each dot.
-        dot: (context, active) => Container(
-          width: active ? 16 : 12,
-          height: active ? 16 : 12,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: l.of(active ? e.dotActive : e.dotIdle),
-            border: Border.all(color: l.p.ink, width: 2),
-          ),
-        ),
+        dot: (context, active) => e.dotShape == 'dash'
+            ? AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                width: active ? 40 : 18,
+                height: 10,
+                child: CustomPaint(painter: SlantPainter(l.of(active ? e.dotActive : e.dotIdle))),
+              )
+            // On any ground the check allows: an edge of ink round each dot.
+            : Container(
+                width: active ? 16 : 12,
+                height: active ? 16 : 12,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: l.of(active ? e.dotActive : e.dotIdle),
+                  border: Border.all(color: l.p.ink, width: 2),
+                ),
+              ),
       ),
     );
   }
+}
+
+/// An arc's scale as it is drawn now.
+class _Ticks {
+  const _Ticks(this.t, this.color, this.style, this.max);
+  final PackTicks t;
+  final Color color;
+  final TextStyle style;
+  final int max;
 }
 
 class _GaugePainter extends CustomPainter {
@@ -567,7 +785,13 @@ class _GaugePainter extends CustomPainter {
     required this.vertical,
     required this.count,
     required this.reveal,
+    this.roundUp = false,
+    this.radius = 0,
+    this.ticks,
   });
+  final bool roundUp;
+  final double radius;
+  final _Ticks? ticks;
   final String kind;
   final double value, thickness, start, sweep, reveal;
   final Color? track;
@@ -610,6 +834,25 @@ class _GaugePainter extends CustomPainter {
         final a0 = start * math.pi / 180, full = sweep * math.pi / 180 * reveal;
         if (track case final t?) canvas.drawArc(oval, a0, full, false, paint..color = t);
         if (v > 0) _zoned(0, v, (from, to, c) => canvas.drawArc(oval, a0 + full * from, full * (to - from), false, paint..color = c));
+        if (ticks case final k?) {
+          // Major ticks from 0 to the scale's top, minor ones between, and
+          // the numerals core reads from the scale itself.
+          final outer = r - thickness / 2 - k.t.inset, steps = k.t.count * (k.t.minor + 1);
+          final line = Paint()
+            ..color = k.color
+            ..strokeWidth = 2;
+          for (var i = 0; i <= steps; i++) {
+            final major = i % (k.t.minor + 1) == 0;
+            final a = a0 + sweep * math.pi / 180 * i / steps;
+            final dir = Offset(math.cos(a), math.sin(a)), c0 = size.center(Offset.zero);
+            canvas.drawLine(c0 + dir * outer, c0 + dir * (outer - (major ? k.t.length : k.t.length / 2)), line..strokeWidth = major ? 3 : 1.5);
+            if (major && k.t.numerals && k.max > 0) {
+              final tp = TextPainter(text: TextSpan(text: '${(k.max * i / steps).round()}', style: k.style), textDirection: TextDirection.ltr)..layout();
+              tp.paint(canvas, c0 + dir * (outer - k.t.length - 6 - tp.height * .7) - Offset(tp.width / 2, tp.height / 2));
+              tp.dispose();
+            }
+          }
+        }
       case 'bar':
         final cross = math.min(thickness, vertical ? size.width : size.height);
         final along = (vertical ? size.height : size.width) * reveal;
@@ -654,7 +897,7 @@ class _GaugePainter extends CustomPainter {
         final cross = math.min(thickness, vertical ? size.width : size.height);
         final along = vertical ? size.height : size.width;
         final each = (along - gap * (count - 1)) / count;
-        final lit = (v * count).round();
+        final lit = roundUp ? (v * count - 1e-6).ceil().clamp(0, count) : (v * count).round();
         final shown = (count * reveal).ceil();
         for (var i = 0; i < shown; i++) {
           final o = i * (each + gap);
@@ -666,11 +909,10 @@ class _GaugePainter extends CustomPainter {
           if (lean > 0 && !vertical) {
             // A slanted cut: the top edge set right of the foot by [lean] of the height.
             final l = math.min(r.height * lean, r.width * 0.45);
-            canvas.drawPath(
-                Path()..addPolygon([Offset(r.left + l, r.top), Offset(r.right, r.top), Offset(r.right - l, r.bottom), Offset(r.left, r.bottom)], true),
-                Paint()..color = c);
+            final corners = [Offset(r.left + l, r.top), Offset(r.right, r.top), Offset(r.right - l, r.bottom), Offset(r.left, r.bottom)];
+            canvas.drawPath(radius > 0 ? smoothPolygon(corners, radius) : (Path()..addPolygon(corners, true)), Paint()..color = c);
           } else {
-            canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), Paint()..color = c);
+            canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(radius > 0 ? radius : 2)), Paint()..color = c);
           }
         }
     }
@@ -679,13 +921,14 @@ class _GaugePainter extends CustomPainter {
   @override
   bool shouldRepaint(_GaugePainter o) =>
       o.value != value || o.fill != fill || o.track != track || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
+      o.ticks?.max != ticks?.max || o.ticks?.color != ticks?.color ||
       [for (var i = 0; i < zones.length; i++) zones[i] != o.zones[i]].any((x) => x);
 }
 
 class _ShapePainter extends CustomPainter {
-  _ShapePainter({required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points});
+  _ShapePainter({required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points, this.edge});
   final String shape;
-  final Color? fill, stroke;
+  final Color? fill, stroke, edge;
   final double strokeWidth, radius;
   final List<Offset> points;
 
@@ -694,7 +937,7 @@ class _ShapePainter extends CustomPainter {
     return switch (shape) {
       'rrect' => Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(radius))),
       'circle' => Path()..addOval(r),
-      'poly' => Path()..addPolygon(points, true),
+      'poly' => radius > 0 ? smoothPolygon(points, radius) : (Path()..addPolygon(points, true)),
       // Along the rect's longer side, through its middle.
       'line' => size.width >= size.height
           ? (Path()
@@ -711,6 +954,13 @@ class _ShapePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = _path(size);
     if (fill case final f? when shape != 'line') canvas.drawPath(path, Paint()..color = f);
+    if (edge case final c?) {
+      // The left 4 px, inside the shape's own corners.
+      canvas.save();
+      canvas.clipPath(path);
+      canvas.drawRect(Rect.fromLTWH(0, 0, 4, size.height), Paint()..color = c);
+      canvas.restore();
+    }
     final s = stroke ?? (shape == 'line' ? fill : null);
     if (s != null && (strokeWidth > 0 || shape == 'line')) {
       canvas.drawPath(
@@ -724,5 +974,5 @@ class _ShapePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShapePainter o) => o.fill != fill || o.stroke != stroke || o.shape != shape || o.radius != radius || o.strokeWidth != strokeWidth;
+  bool shouldRepaint(_ShapePainter o) => o.edge != edge || o.fill != fill || o.stroke != stroke || o.shape != shape || o.radius != radius || o.strokeWidth != strokeWidth;
 }

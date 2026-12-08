@@ -27,6 +27,7 @@ class PackTheme extends DashSkin {
     this.pictures = const {},
     this.scrims = const {},
     this.ownPicture = false,
+    this.bundled = false,
   }) : assert((base == null) != (layout == null));
 
   @override
@@ -69,10 +70,25 @@ class PackTheme extends DashSkin {
   @override
   final bool ownPicture;
 
+  /// Shipped inside OpenDash, under a built-in theme's plain id.
+  final bool bundled;
+
+  /// The id core knows [e] by: a bundled pack's own (the theme's it ports),
+  /// an installed pack's behind `pack-`.
+  String pagesId(PackPages e) => bundled ? e.id : 'pack-${e.id}';
+
+  PackPages? get _pages => _dashElements.whereType<PackPages>().firstOrNull;
+
   @override
   HostChoices get host => base?.host ?? layoutHost;
   @override
-  ThemeTour? get tour => base?.tour ?? (_hasBadge ? const ThemeTour(mode: 'the badge') : null);
+  ThemeTour? get tour {
+    if (base case final b?) return b.tour;
+    final pages = _pages;
+    final panel = pages == null || pages.names.isEmpty ? null : PanelPages(id: pagesId(pages), names: pages.names, trip: pages.trip);
+    if (!_hasBadge && panel == null) return null;
+    return ThemeTour(panel: panel, mode: layout?.host.tourMode ?? 'the badge', shortcutKey: _dashElements.any((e) => e is PackControl && e.name == 'shortcutKey'));
+  }
 
   bool get _hasBadge => _dashElements.any((e) => e is PackControl && e.name == 'modeBadge');
 
@@ -106,7 +122,7 @@ class PackTheme extends DashSkin {
   /// first on the same side.
   Color? extraIn(DashPalette p, String name) {
     final all = layout?.palettes ?? const <PackPalette>[];
-    final own = all.where((x) => x.id == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
+    final own = all.where((x) => x.name == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
     return own?.colors.extras[name];
   }
 
