@@ -219,7 +219,7 @@ abstract final class PackRegistry {
       ownPicture: pack.ownPicture,
       palettes: [for (final p in pack.palettes) PaletteSpec(p.id, dashThemeOf(p.name, p.colors))],
       bundled: pack.bundled,
-      keepsUnderBanner: pack.bundled && waiversOf(pack.id).contains(PackWaiver.mustHaveInBannerReach),
+      keepsUnderBanner: (pack.bundled || pack.galleryCopy) && waiversOf(pack.id).contains(PackWaiver.mustHaveInBannerReach),
       previewOf: preview,
       grounds: grounds,
       backgroundNames: {for (final b in pack.backgrounds) b.id: b.name},

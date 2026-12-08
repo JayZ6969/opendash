@@ -95,4 +95,10 @@ void main() {
     expect(r, contains('is a built-in theme\'s'));
     expect(r, contains('Art keeps every readout clear'));
   });
+
+  test('the gallery\'s copy of a built-in theme takes its waivers; the same file from anywhere else does not', () {
+    final bytes = File('assets/packs/apex.odtheme').readAsBytesSync();
+    expect(parsePack(bytes, fromGallery: true).pack?.galleryCopy, isTrue);
+    expect(parsePack(bytes).pack, isNull, reason: 'a built-in id from a source is refused');
+  });
 }
