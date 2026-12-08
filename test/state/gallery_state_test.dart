@@ -14,6 +14,7 @@ import 'package:opendash/services/trusted_clock.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/gallery_state.dart';
+import 'package:opendash/state/ota_state.dart';
 import 'package:opendash/state/pack_inbox.dart';
 import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/state/pack_store.dart';
@@ -85,7 +86,7 @@ void main() {
 
   Future<String> sign(List<int> bytes) async => base64.encode((await Ed25519().sign(bytes, keyPair: pair)).bytes);
 
-  Map<String, Object?> entryFor(Uint8List bytes, {String id = 'dusk', int version = 1, String? kind}) => {
+  Map<String, Object?> entryFor(Uint8List bytes, {String id = 'dusk', int version = 1, String? kind, String? channel}) => {
         'id': id,
         'version': version,
         'name': 'Dusk',
@@ -97,6 +98,7 @@ void main() {
         'url': 'packs/$id-$version.odtheme',
         'minOpenDash': 0,
         'kind': ?kind,
+        'channel': ?channel,
       };
 
   /// Serves an index at [at] (and its packs beside it), signed with [signer]'s key.
@@ -184,6 +186,17 @@ void main() {
     await serve(mirror, issued: 2, packs: {'dusk@1': pack()});
     await boot(builtIn: [const UpdateSource('https://mirror.example/gh')]);
     expect(c.read(galleryProvider).index?.issued, 2);
+  });
+
+  test('a beta theme is offered only on the beta channel, marked; an unknown channel never', () async {
+    final b = pack(), w = pack(id: 'wild');
+    await serve(url, issued: 1, entries: [entryFor(b), entryFor(w, id: 'wild', channel: 'beta'), entryFor(pack(id: 'odd'), id: 'odd', channel: 'nightly')]);
+    await boot();
+    final g = c.read(galleryProvider.notifier);
+    expect(g.offered.map((e) => e.id), ['dusk']);
+    c.read(otaProvider.notifier).setBeta(true);
+    expect(g.offered.map((e) => e.id).toSet(), {'dusk', 'wild'});
+    expect(g.offered.firstWhere((e) => e.id == 'wild').beta, isTrue);
   });
 
   test('an unknown kind is not offered', () async {
