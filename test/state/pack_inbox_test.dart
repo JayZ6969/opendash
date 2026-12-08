@@ -21,6 +21,7 @@ import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/state/gallery_state.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/rider_state.dart';
+import 'package:opendash/services/build_info.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -192,6 +193,21 @@ void main() {
     await c.read(packInboxProvider.notifier).look();
     expect(PackStore(files).index(), isEmpty);
     expect(themeById('pack:local/dusk').id, 'classic');
+  });
+
+  test('a pack that needs a newer OpenDash is refused', () async {
+    boot();
+    BuildInfo.number = 100;
+    addTearDown(() => BuildInfo.number = null);
+    final j = jsonDecode(utf8.decode(packBytes())) as Map<String, dynamic>;
+    j['minOpenDash'] = 101;
+    send(Uint8List.fromList(utf8.encode(jsonEncode(j))));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
+    j['minOpenDash'] = 100;
+    send(Uint8List.fromList(utf8.encode(jsonEncode(j))));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), hasLength(1));
   });
 
   test('the same version again is refused', () async {
