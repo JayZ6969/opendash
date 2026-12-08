@@ -134,6 +134,12 @@ void main() {
 
   File kept() => File('${files.path}/themes/gallery/index.json');
 
+  test('the gallery is built in: its address and the key its publish workflow checks against', () {
+    expect(kGalleryUrl, 'https://abhijithvijayan.github.io/opendash-themes/themes/v1/index.json');
+    expect(base64.decode(kGalleryKey), hasLength(32));
+    expect(galleryPackSpace, isNot('0000000000000000'));
+  });
+
   test('the space is the first 16 hex of the SHA-256 of the raw key, as the companion has it', () {
     expect(gallerySpaceOf(key), sha256Hex(base64.decode(key)).substring(0, 16));
     expect(gallerySpaceOf(''), '0000000000000000');
