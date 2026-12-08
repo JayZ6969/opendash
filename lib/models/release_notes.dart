@@ -151,6 +151,7 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.6.0-beta.12': ReleaseNotes('0.6.0-beta.12', [
+    ReleaseNote('apps-front-window', 'Apps opens over the app you were using, unless Android shows its own page.', kind: NoteKind.fixed),
     ReleaseNote('theme-handoff-restart', 'Changing themes from the phone no longer sets the current theme aside.', kind: NoteKind.fixed),
     ReleaseNote('auto-theme-restored', 'Auto appearance restores the right day or night style after a theme change.', kind: NoteKind.fixed),
   ]),

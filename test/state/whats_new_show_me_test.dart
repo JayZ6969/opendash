@@ -107,7 +107,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // 0.6.0-beta.11: none has a Show me.
       'theme-updates' || 'theme-update-try' || 'theme-back-to-built-in' || 'cockpit-pack' || 'cockpit-charge-light' => null,
       // 0.6.0-beta.12: none has a Show me.
-      'theme-handoff-restart' || 'auto-theme-restored' => null,
+      'apps-front-window' || 'theme-handoff-restart' || 'auto-theme-restored' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
