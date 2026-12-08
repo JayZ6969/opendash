@@ -10,6 +10,7 @@ import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/screens/settings/licenses_screen.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/gallery_state.dart';
 import 'package:opendash/state/ground.dart';
 import 'package:opendash/state/pack_inbox.dart';
 import 'package:opendash/state/pack_registry.dart';
@@ -52,11 +53,15 @@ void main() {
     files.deleteSync(recursive: true);
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool gallery = true}) async {
     tester.view.physicalSize = const Size(1280, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(overrides: [packStoreProvider.overrideWithValue(PackStore(files))], child: const OpenDashApp()));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      packStoreProvider.overrideWithValue(PackStore(files)),
+      // A fork's build with no gallery of its own.
+      if (!gallery) galleryConfigProvider.overrideWithValue((url: '', key: '')),
+    ], child: const OpenDashApp()));
     await tester.pump();
     c = ProviderScope.containerOf(tester.element(find.byType(OpenDashApp)));
     await tester.pump(const Duration(seconds: 3));
@@ -117,7 +122,7 @@ void main() {
   testWidgets('with no pack and no gallery, nothing stands between the themes and the styles but one gap', (tester) async {
     PackStore(files).remove(id);
     PackRegistry.clear();
-    await open(tester);
+    await open(tester, gallery: false);
     await show(tester, 'styles-day');
     final list = tester.getRect(k('theme-list'));
     final styles = tester.getRect(k('styles-day'));

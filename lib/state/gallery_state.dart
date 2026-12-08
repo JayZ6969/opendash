@@ -28,12 +28,18 @@ import 'toast_state.dart';
 import 'whats_new.dart';
 
 /// Where the gallery's signed index is published (`index.json`, with
-/// `index.json.sig` beside it). Empty in a build given none: no More themes.
-const kGalleryUrl = String.fromEnvironment('GALLERY_URL');
+/// `index.json.sig` beside it). A fork sets its own; an empty one turns More
+/// themes off.
+const kGalleryUrl = String.fromEnvironment(
+  'GALLERY_URL',
+  defaultValue: 'https://abhijithvijayan.github.io/opendash-themes/themes/v1/index.json',
+);
 
 /// The Ed25519 public key the gallery's index must be signed with, as
-/// base64 of its 32 raw bytes. Empty in a build given none.
-const kGalleryKey = String.fromEnvironment('GALLERY_KEY');
+/// base64 of its 32 raw bytes. The private half signs in the themes repo's
+/// publish workflow, which checks it against this value (its
+/// GALLERY_PUBLIC_KEY). A fork sets its own.
+const kGalleryKey = String.fromEnvironment('GALLERY_KEY', defaultValue: 'T9OCKOx82z9bl87vwpSic6yQPlp8OdBWdaZzHdX2ZUU=');
 
 /// A publisher's space: the first 16 hex of the SHA-256 of its raw public
 /// key, as the companion works it out. A space that no key can have when
@@ -264,9 +270,20 @@ class GalleryNotifier extends Notifier<GalleryView> {
 
   List<UpdateSource> get _sources => gallerySources(
         ref.read(galleryConfigProvider).url,
-        ref.read(catalogProvider.notifier).updateSources,
+        _catalogSources(),
         ref.read(builtInUpdateSourcesProvider),
       );
+
+  /// The catalogue's sources, once it has one: the gallery may look before
+  /// the catalogue has read its bundled copy, and then asks its own address.
+  List<UpdateSource>? _catalogSources() {
+    try {
+      ref.read(catalogProvider);
+      return ref.read(catalogProvider.notifier).updateSources;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// One look; true when it got nothing it could use.
   Future<bool> _refresh() async {
