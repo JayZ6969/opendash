@@ -28,6 +28,8 @@ import 'theme_states.dart';
 import 'active_theme.dart';
 import 'theme_trial.dart';
 import 'toast_state.dart';
+import '../models/catalog_format.dart' show withdrawnMatch;
+import 'catalog_state.dart' show catalogWithdrawnPacksProvider;
 
 /// `<externalFilesDir>/companion`, where the companion leaves what it sends.
 final packInboxDirProvider = Provider<Directory?>((ref) {
@@ -223,6 +225,9 @@ class PackInbox extends Notifier<void> {
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
     final id = 'pack:$space/${pack.id}';
+    if (withdrawnMatch(ref.read(catalogWithdrawnPacksProvider), sha256: sha, storedId: id, version: pack.version) != null) {
+      return _refuse(pack.name, 'it was withdrawn.', id: id);
+    }
     // A base that is another pack is not resolved yet.
     if (pack.dash case PackBase(id: final base) when base != 'classic') {
       return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);

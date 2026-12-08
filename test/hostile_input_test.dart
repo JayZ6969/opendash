@@ -121,6 +121,10 @@ void main() {
 
   // The catalogue is signed, but its parser still must not throw.
   survives('catalog', parseCatalog);
+  for (final key in ['themeSources', 'flaggedThemeSources', 'withdrawnPacks']) {
+    survives('catalog $key', (t) => parseCatalog('{"schema": 1, "issued": 1, "apps": [], "$key": $t}'));
+    survives('catalog $key, one entry', (t) => parseCatalog('{"schema": 1, "issued": 1, "apps": [], "$key": [$t, {"sha256": $t, "space": $t, "id": $t, "url": $t, "key": $t, "name": $t, "reason": $t}]}'));
+  }
 
   test('an OTA Shield report with every field of the wrong type', () {
     final r = OtaShieldReport.fromMap({

@@ -1,3 +1,5 @@
+import 'package:opendash/models/catalog_format.dart';
+import 'package:opendash/state/catalog_state.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -71,12 +73,13 @@ void main() {
     files.deleteSync(recursive: true);
   });
 
-  ProviderContainer boot({List<int> rgb = const [8, 10, 14]}) {
+  ProviderContainer boot({List<int> rgb = const [8, 10, 14], List<CatalogWithdrawnPack>? withdrawn}) {
     c = ProviderContainer(overrides: [
       packInboxDirProvider.overrideWithValue(inbox),
       packStoreProvider.overrideWithValue(PackStore(files)),
       pictureCodecProvider.overrideWithValue(FakeCodec(rgb)),
       ridingLockoutProvider.overrideWith(_Held.new),
+      if (withdrawn != null) catalogWithdrawnPacksProvider.overrideWithValue(withdrawn),
     ]);
     c.read(vehicleProvider.notifier).setLocked(false);
     return c;
@@ -110,6 +113,14 @@ void main() {
     expect(themeById('pack:local/dusk').name, 'Dusk');
     expect(PackStore(files).index().single.origin, 'Yours');
     expect(c.read(themeTrialProvider)?.to, 'pack:local/dusk');
+    expect(inboxEmpty(), isTrue);
+  });
+
+  test('a pack the catalogue withdrew is not installed again', () async {
+    boot(withdrawn: [const CatalogWithdrawnPack.pack('local', 'dusk')]);
+    send(packBytes());
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(files).index(), isEmpty);
     expect(inboxEmpty(), isTrue);
   });
 

@@ -11,6 +11,9 @@ import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'catalog_state.dart';
+import 'pack_inbox.dart';
+import 'pack_registry.dart';
+import 'pack_store.dart';
 import 'ota_state.dart';
 import 'riding_lockout.dart';
 import 'theme_choice.dart';
@@ -170,10 +173,32 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   /// Before the container is built, so the first frame never draws a theme
   /// taken off. Goes by [bootCatalogThemes]: no signature can be checked
   /// here, so a kept copy counts only if it verified on an earlier run.
-  static void atBoot({String? bundledJson}) {
+  static void atBoot({String? bundledJson, PackStore? store}) {
+    final doc = bootCatalog(bundledJson: bundledJson);
     final id = ThemeChoice.load().theme;
-    final state = themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson), build: BuildInfo.number)[id];
+    final state = themeStatesFrom(doc.themes, build: BuildInfo.number)[id];
     if (state?.takenOff ?? false) _withdraw(id, state!.message, at: 'boot');
+    if (doc.withdrawnPacks.isEmpty) return;
+    store ??= PackStore.atBoot();
+    for (final (e, w) in _withdrawnIn(store, doc.withdrawnPacks)) {
+      _setAside(store!, e.storedId, 'boot');
+      if (e.storedId == ThemeChoice.load().theme) _withdraw(e.storedId, w.message, at: 'boot', name: e.name);
+    }
+  }
+
+  /// The installed packs, not yet set aside, that [list] withdraws.
+  static List<(StoredPack, CatalogWithdrawnPack)> _withdrawnIn(PackStore? store, List<CatalogWithdrawnPack> list) => [
+        if (store != null && list.isNotEmpty)
+          for (final e in store.index())
+            if (!e.setAside)
+              if (withdrawnMatch(list, sha256: e.sha256, storedId: e.storedId, version: e.version) case final w?) (e, w),
+      ];
+
+  /// Set aside as the after-update recheck does: kept on disk, not loaded.
+  static void _setAside(PackStore store, String id, String at) {
+    store.setAside(id, true);
+    PackRegistry.drop(id);
+    logEvent('theme', 'pack_withdrawn', {'id': id, 'at': at});
   }
 
   /// Stores Classic for a rider on [id], with Classic's own choices as they
@@ -207,6 +232,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     ref.listen(themeStatesProvider, (_, _) => _queueCheck());
     ref.listen(storedThemeIdProvider, (_, _) => _queueCheck());
     ref.listen(ridingLockoutProvider, (_, _) => _queueCheck());
+    ref.listen(catalogWithdrawnPacksProvider, (_, _) => _queueCheck());
     // Providers may not change while this one builds.
     _queueCheck();
     return WithdrawnNotice.fromPrefs();
@@ -228,6 +254,12 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
 
   void _check() {
     if (!ref.mounted || ref.read(ridingLockoutProvider)) return;
+    final store = ref.read(packStoreProvider);
+    for (final (e, w) in _withdrawnIn(store, ref.read(catalogWithdrawnPacksProvider))) {
+      setAsideNow(e.storedId, e.name, w.message);
+      _setAside(store!, e.storedId, 'stop');
+      ref.read(installedThemesProvider.notifier).changed();
+    }
     final states = ref.read(themeStatesProvider);
     final trial = ref.read(themeTrialProvider);
     if (trial != null && (states[trial.to]?.takenOff ?? false)) ref.read(themeTrialProvider.notifier).revert('withdrawn');

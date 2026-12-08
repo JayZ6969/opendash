@@ -5,7 +5,10 @@ import 'dart:ui' show Size;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/models/catalog_format.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/state/catalog_state.dart';
+import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/services/build_info.dart';
 import 'package:opendash/services/picture_codec.dart';
 import 'package:opendash/services/prefs_service.dart';
@@ -29,6 +32,11 @@ class _StoredCodec extends PictureCodec {
     final rgb = bytes.length >= 7 ? bytes.sublist(4, 7) : const [8, 10, 14];
     return CodedPicture(PackPicture(16, 10, Uint8List.fromList([for (var i = 0; i < 160; i++) ...[...rgb, 255]])), bytes);
   }
+}
+
+class _Riding extends RidingLockout {
+  @override
+  bool build() => true;
 }
 
 final _png = base64.encode([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]);
@@ -60,7 +68,7 @@ void main() {
     files.deleteSync(recursive: true);
   });
 
-  ProviderContainer boot(List<int> storedRgb) {
+  ProviderContainer boot(List<int> storedRgb, {List<CatalogWithdrawnPack>? withdrawn, bool riding = false}) {
     final store = PackStore(files);
     store.write(id, packBytes(), {'sky': Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, ...storedRgb])}, const {},
         name: 'Dusk', version: 1, origin: 'Yours', build: 1);
@@ -69,6 +77,8 @@ void main() {
     c = ProviderContainer(overrides: [
       packStoreProvider.overrideWithValue(store),
       pictureCodecProvider.overrideWithValue(const _StoredCodec()),
+      if (withdrawn != null) catalogWithdrawnPacksProvider.overrideWithValue(withdrawn),
+      if (riding) ridingLockoutProvider.overrideWith(_Riding.new),
     ]);
     c.read(vehicleProvider.notifier).setLocked(false);
     return c;
@@ -97,5 +107,64 @@ void main() {
     boot(const [255, 255, 255]);
     await c.read(packInboxProvider.notifier).recheck();
     expect(PackStore(files).index().single.setAside, isFalse);
+  });
+
+  group('a pack the catalogue withdraws', () {
+    test('by its file: set aside at a stop, Classic, the rider told once with the catalogue\'s words', () async {
+      boot(const [8, 10, 14], withdrawn: [CatalogWithdrawnPack.file(sha256Hex(packBytes()), message: 'Unreadable at night')]);
+      c.read(themeWithdrawalProvider);
+      await pumpEventQueue();
+      expect(PackStore(files).index().single.setAside, isTrue);
+      expect(themeById(id).id, 'classic');
+      expect(c.read(storedThemeIdProvider), 'classic');
+      expect(c.read(themeWithdrawalProvider)?.message, 'Unreadable at night');
+    });
+
+    test('by its publisher\'s space and id, up to a version', () async {
+      boot(const [8, 10, 14], withdrawn: [const CatalogWithdrawnPack.pack('local', 'dusk', maxVersion: 1)]);
+      c.read(themeWithdrawalProvider);
+      await pumpEventQueue();
+      expect(PackStore(files).index().single.setAside, isTrue);
+    });
+
+    test('not a later version, not another publisher\'s pack of that id', () async {
+      boot(const [8, 10, 14], withdrawn: [
+        const CatalogWithdrawnPack.pack('local', 'dusk', maxVersion: 0),
+        const CatalogWithdrawnPack.pack('0123456789abcdef', 'dusk'),
+      ]);
+      c.read(themeWithdrawalProvider);
+      await pumpEventQueue();
+      expect(PackStore(files).index().single.setAside, isFalse);
+      expect(c.read(storedThemeIdProvider), id);
+    });
+
+    test('never on the move', () async {
+      boot(const [8, 10, 14], withdrawn: [const CatalogWithdrawnPack.pack('local', 'dusk')], riding: true);
+      c.read(themeWithdrawalProvider);
+      await pumpEventQueue();
+      expect(PackStore(files).index().single.setAside, isFalse);
+      expect(c.read(storedThemeIdProvider), id);
+    });
+
+    test('at boot, before anything reads the theme, from the catalogue the boot path trusts', () async {
+      final store = PackStore(files);
+      store.write(id, packBytes(), {'sky': Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 8, 10, 14])}, const {},
+          name: 'Dusk', version: 1, origin: 'Yours', build: 1);
+      PackRegistry.atBoot(store: store);
+      ThemeChoice.load().switchTo(id).save();
+      final catalog = jsonEncode({
+        'schema': 1,
+        'issued': 1,
+        'apps': [],
+        'withdrawnPacks': [
+          {'space': 'local', 'id': 'dusk', 'message': 'Taken off'},
+        ],
+      });
+      ThemeWithdrawal.atBoot(bundledJson: catalog, store: store);
+      expect(store.index().single.setAside, isTrue);
+      expect(themeById(id).id, 'classic');
+      expect(ThemeChoice.load().theme, 'classic');
+      c = ProviderContainer();
+    });
   });
 }
