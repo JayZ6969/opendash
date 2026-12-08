@@ -22,10 +22,15 @@ class StoredPack {
     required this.bytes,
     required this.checkedBuild,
     required this.pictures,
+    required this.scrimsSha,
     this.setAside = false,
     this.gallery = false,
   });
   final String storedId, sha256, name, origin;
+
+  /// The SHA-256 of `scrims.json` as OpenDash wrote it: a scrim taken away
+  /// by another hand is a pack whose files changed.
+  final String scrimsSha;
   final int version, bytes, checkedBuild;
   final bool setAside;
 
@@ -47,6 +52,7 @@ class StoredPack {
         'bytes': bytes,
         'checkedBuild': checkedBuild,
         'pictures': pictures,
+        'scrimsSha': scrimsSha,
         if (setAside) 'setAside': true,
         if (gallery) 'gallery': true,
       };
@@ -55,7 +61,7 @@ class StoredPack {
     if (j is! Map) return null;
     final pictures = j['pictures'];
     if (j['storedId'] is! String || j['sha256'] is! String || j['name'] is! String || j['version'] is! int || j['origin'] is! String) return null;
-    if (j['bytes'] is! int || j['checkedBuild'] is! int || pictures is! Map) return null;
+    if (j['bytes'] is! int || j['checkedBuild'] is! int || pictures is! Map || j['scrimsSha'] is! String) return null;
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(j['sha256'] as String)) return null;
     return StoredPack(
       storedId: j['storedId'] as String,
@@ -65,6 +71,7 @@ class StoredPack {
       origin: j['origin'] as String,
       bytes: j['bytes'] as int,
       checkedBuild: j['checkedBuild'] as int,
+      scrimsSha: j['scrimsSha'] as String,
       pictures: {
         for (final e in pictures.entries)
           if (e.key is String && e.value is String) e.key as String: e.value as String,
@@ -74,17 +81,30 @@ class StoredPack {
     );
   }
 
-  StoredPack withAside(bool on) => StoredPack(
-      storedId: storedId, sha256: sha256, name: name, version: version, origin: origin, bytes: bytes, checkedBuild: checkedBuild, pictures: pictures, setAside: on, gallery: gallery);
+  StoredPack _with({bool? aside, int? build, String? scrims}) => StoredPack(
+      storedId: storedId,
+      sha256: sha256,
+      name: name,
+      version: version,
+      origin: origin,
+      bytes: bytes,
+      checkedBuild: build ?? checkedBuild,
+      pictures: pictures,
+      scrimsSha: scrims ?? scrimsSha,
+      setAside: aside ?? setAside,
+      gallery: gallery);
 
-  StoredPack withBuild(int build) => StoredPack(
-      storedId: storedId, sha256: sha256, name: name, version: version, origin: origin, bytes: bytes, checkedBuild: build, pictures: pictures, setAside: setAside, gallery: gallery);
+  StoredPack withAside(bool on) => _with(aside: on);
+
+  StoredPack withBuild(int build) => _with(build: build);
 }
 
-/// Installed packs: `<root>/packs/<sha256>/pack.odtheme`, `<picture>.png`
-/// and `scrims.json`, written once through a temporary folder, and an index
-/// in prefs, the same for every rider. A file that no longer matches the
-/// SHA-256 the index holds is not read.
+/// Installed packs: `<root>/packs/<sha256>-<space>/pack.odtheme`,
+/// `<picture>.png` and `scrims.json`, written once through a temporary
+/// folder, and an index in prefs, the same for every rider. A file that no
+/// longer matches the SHA-256 the index holds is not read ([read]); a start
+/// goes by the files' sizes and the rest is verified once the dash is up
+/// (`PackInbox.recheck`).
 class PackStore {
   PackStore(this.root);
   final Directory root;
@@ -98,7 +118,19 @@ class PackStore {
   }
 
   Directory get _packs => Directory('${root.path}/packs');
-  Directory _dir(String sha) => Directory('${_packs.path}/$sha');
+
+  /// One folder per pack and publisher: the same file installed from two
+  /// places is two installs, and removing one leaves the other whole.
+  Directory _dir(String sha, String storedId) => Directory('${_packs.path}/${_folder(sha, storedId)}');
+
+  /// Where [p]'s files are.
+  Directory folderOf(StoredPack p) => _dir(p.sha256, p.storedId);
+
+  static String _folder(String sha, String storedId) {
+    final slash = storedId.indexOf('/');
+    final space = storedId.startsWith('pack:') && slash > 5 ? storedId.substring(5, slash) : 'x';
+    return '$sha-${space.replaceAll(RegExp(r'[^0-9a-z]'), '_')}';
+  }
 
   List<StoredPack> index() {
     final raw = PrefsService.getString(indexKey, '');
@@ -126,7 +158,7 @@ class PackStore {
     if (entry is String) return entry;
     final now = index();
     for (final old in now.where((p) => p.storedId == storedId)) {
-      if (old.sha256 != (entry as StoredPack).sha256) _drop(old.sha256);
+      if (old.sha256 != (entry as StoredPack).sha256) _drop(old);
     }
     _save([...now.where((p) => p.storedId != storedId), entry as StoredPack]);
     return null;
@@ -164,7 +196,7 @@ class PackStore {
     if (next == null) return null;
     final now = index();
     for (final old in now.where((p) => p.storedId == next.storedId)) {
-      if (old.sha256 != next.sha256) _drop(old.sha256);
+      if (old.sha256 != next.sha256) _drop(old);
     }
     _save([...now.where((p) => p.storedId != next.storedId), next]);
     unawaited(PrefsService.remove(nextKey));
@@ -175,12 +207,17 @@ class PackStore {
   void discard() {
     final next = staged();
     if (next == null) return;
-    if (!index().any((p) => p.sha256 == next.sha256)) _drop(next.sha256);
+    if (!index().any((p) => p.sha256 == next.sha256 && p.storedId == next.storedId)) _drop(next);
     unawaited(PrefsService.remove(nextKey));
   }
 
-  void _drop(String sha) {
-    if (_dir(sha).existsSync()) _dir(sha).deleteSync(recursive: true);
+  void _drop(StoredPack p) {
+    try {
+      final dir = _dir(p.sha256, p.storedId);
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Left for [tidy].
+    }
   }
 
   /// Writes the files of one pack; the entry for them, or why not.
@@ -197,7 +234,8 @@ class PackStore {
       return 'Installed themes may take 40 MB in all; remove one first.';
     }
     final sha = sha256Hex(packBytes);
-    final tmp = Directory('${_packs.path}/.tmp-$sha');
+    final tmp = Directory('${_packs.path}/.tmp-${_folder(sha, storedId)}');
+    final scrimsText = jsonEncode(scrims);
     try {
       if (tmp.existsSync()) tmp.deleteSync(recursive: true);
       tmp.createSync(recursive: true);
@@ -205,8 +243,8 @@ class PackStore {
       for (final MapEntry(:key, :value) in pngs.entries) {
         File('${tmp.path}/$key.png').writeAsBytesSync(value);
       }
-      File('${tmp.path}/scrims.json').writeAsStringSync(jsonEncode(scrims));
-      final dest = _dir(sha);
+      File('${tmp.path}/scrims.json').writeAsStringSync(scrimsText);
+      final dest = _dir(sha, storedId);
       if (dest.existsSync()) dest.deleteSync(recursive: true);
       tmp.renameSync(dest.path);
     } on FileSystemException {
@@ -222,22 +260,37 @@ class PackStore {
       bytes: bytes,
       checkedBuild: build,
       pictures: {for (final MapEntry(:key, :value) in pngs.entries) key: sha256Hex(value)},
+      scrimsSha: sha256Hex(utf8.encode(scrimsText)),
       gallery: gallery,
     );
   }
 
-  ({Uint8List pack, Map<String, String> pngPaths, Map<String, double> scrims})? read(StoredPack p) {
+  /// [p]'s files; null when one is missing or is not what was written.
+  /// [verify] off: by the files' sizes alone, for the start (hashing 40 MB
+  /// in Dart before the first frame would be seconds); the scrims, which
+  /// decide what can be read, are verified either way.
+  ({Uint8List pack, Map<String, String> pngPaths, Map<String, double> scrims})? read(StoredPack p, {bool verify = true}) {
     try {
-      final dir = _dir(p.sha256);
+      final dir = _dir(p.sha256, p.storedId);
       final pack = File('${dir.path}/pack.odtheme').readAsBytesSync();
-      if (sha256Hex(pack) != p.sha256) return null;
+      if (verify && sha256Hex(pack) != p.sha256) return null;
+      var bytes = pack.length;
       final paths = <String, String>{};
       for (final MapEntry(:key, :value) in p.pictures.entries) {
         final f = File('${dir.path}/$key.png');
-        if (sha256Hex(f.readAsBytesSync()) != value) return null;
+        if (verify) {
+          final png = f.readAsBytesSync();
+          if (sha256Hex(png) != value) return null;
+          bytes += png.length;
+        } else {
+          bytes += f.lengthSync();
+        }
         paths[key] = f.path;
       }
-      final raw = jsonDecode(File('${dir.path}/scrims.json').readAsStringSync());
+      if (bytes != p.bytes) return null;
+      final scrimsText = File('${dir.path}/scrims.json').readAsStringSync();
+      if (sha256Hex(utf8.encode(scrimsText)) != p.scrimsSha) return null;
+      final raw = jsonDecode(scrimsText);
       if (raw is! Map) return null;
       return (
         pack: pack,
@@ -254,12 +307,29 @@ class PackStore {
     }
   }
 
+  /// [storedId]'s scrims as this build's check finds them; false when they
+  /// could not be written.
+  bool rescrim(String storedId, Map<String, double> scrims) {
+    final p = index().where((p) => p.storedId == storedId).firstOrNull;
+    if (p == null) return false;
+    final text = jsonEncode(scrims);
+    final sha = sha256Hex(utf8.encode(text));
+    if (sha == p.scrimsSha) return true;
+    try {
+      final dir = _dir(p.sha256, p.storedId);
+      File('${dir.path}/scrims.json.tmp').writeAsStringSync(text);
+      File('${dir.path}/scrims.json.tmp').renameSync('${dir.path}/scrims.json');
+    } on FileSystemException {
+      return false;
+    }
+    _save([for (final e in index()) e.storedId == storedId ? e._with(scrims: sha) : e]);
+    return true;
+  }
+
   void remove(String storedId) {
     if (staged()?.storedId == storedId) discard();
     final now = index();
-    for (final p in now.where((p) => p.storedId == storedId)) {
-      if (_dir(p.sha256).existsSync()) _dir(p.sha256).deleteSync(recursive: true);
-    }
+    now.where((p) => p.storedId == storedId).forEach(_drop);
     _save([for (final p in now) if (p.storedId != storedId) p]);
   }
 
@@ -267,13 +337,18 @@ class PackStore {
 
   void checked(String storedId, int build) => _save([for (final p in index()) p.storedId == storedId ? p.withBuild(build) : p]);
 
-  /// Clears what a crash left half written, and folders the index no longer lists.
+  /// Clears what a crash left half written, and folders the index no
+  /// longer lists. Never throws: it runs before the first frame.
   void tidy() {
-    if (!_packs.existsSync()) return;
-    final kept = {for (final p in index()) p.sha256, ?staged()?.sha256};
-    for (final d in _packs.listSync().whereType<Directory>()) {
-      final name = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      if (!kept.contains(name)) d.deleteSync(recursive: true);
+    try {
+      if (!_packs.existsSync()) return;
+      final kept = {for (final p in [...index(), ?staged()]) _folder(p.sha256, p.storedId)};
+      for (final d in _packs.listSync().whereType<Directory>()) {
+        final name = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!kept.contains(name)) d.deleteSync(recursive: true);
+      }
+    } on FileSystemException {
+      // Tried again at the next start.
     }
   }
 }

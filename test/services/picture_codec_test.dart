@@ -66,6 +66,23 @@ void main() {
     });
   });
 
+  testWidgets('a pack\'s picture larger than the panel is refused; a rider\'s photo may be larger', (tester) async {
+    await tester.runAsync(() async {
+      final wide = await png(1300, 800, const Color(0xFF336699));
+      expect(await codec.recode(wide), isNull);
+      expect(await codec.recode(await png(1300, 10, const Color(0xFF336699))), isNull);
+      expect(await codec.recode(await png(10, 800, const Color(0xFF336699))), isNull);
+      expect(await codec.recode(wide, limit: PictureCodec.photoLimit), isNotNull);
+      expect(await codec.recode(await png(4100, 4, const Color(0xFF336699)), limit: PictureCodec.photoLimit), isNull);
+    });
+  });
+
+  testWidgets('a sliver that would be decoded to a million pixels tall to cover the panel is refused', (tester) async {
+    await tester.runAsync(() async {
+      expect(await codec.recode(await png(1, 700, const Color(0xFF336699))), isNull);
+    });
+  });
+
   testWidgets('truncated bytes, a GIF and nothing at all are refused', (tester) async {
     await tester.runAsync(() async {
       final good = await png(8, 8, const Color(0xFF000000));

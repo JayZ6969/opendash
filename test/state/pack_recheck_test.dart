@@ -28,7 +28,7 @@ import '../conformance/support.dart';
 class _StoredCodec extends PictureCodec {
   const _StoredCodec();
   @override
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'}) async {
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover', Size limit = const Size(1280, 768)}) async {
     final rgb = bytes.length >= 7 ? bytes.sublist(4, 7) : const [8, 10, 14];
     return CodedPicture(PackPicture(16, 10, Uint8List.fromList([for (var i = 0; i < 160; i++) ...[...rgb, 255]])), bytes);
   }

@@ -12,16 +12,29 @@ import 'pack_store.dart';
 abstract final class PackRegistry {
   /// Before anything reads a theme: every installed pack that is not set
   /// aside and whose files still match joins the themes.
+  ///
+  /// It runs before the first frame of a HOME launcher, so nothing here may
+  /// stop it: a pack that cannot be read, or that throws, is left out, and
+  /// the files are held to their sizes only. `PackInbox.recheck` verifies
+  /// every byte once the dash is up, off the UI thread.
   static void atBoot({PackStore? store}) {
-    store ??= PackStore.atBoot();
     clear();
-    if (store == null) return;
-    store.tidy();
-    // A trial does not outlive the run it was started in.
-    store.discard();
-    for (final e in store.index()) {
-      if (e.setAside) continue;
-      if (load(store, e) case final t?) add(t);
+    try {
+      store ??= PackStore.atBoot();
+      if (store == null) return;
+      store.tidy();
+      // A trial does not outlive the run it was started in.
+      store.discard();
+      for (final e in store.index()) {
+        if (e.setAside) continue;
+        try {
+          if (load(store, e, verify: false) case final t?) add(t);
+        } catch (_) {
+          // Left out; the recheck sets it aside and says why.
+        }
+      }
+    } catch (_) {
+      // No packs this run rather than no dashboard.
     }
   }
 
@@ -57,9 +70,9 @@ abstract final class PackRegistry {
   }
 
   /// [e] as a theme; null when its files changed, or no longer parse.
-  static PackTheme? load(PackStore store, StoredPack e) {
+  static PackTheme? load(PackStore store, StoredPack e, {bool verify = true}) {
     if (!PackStore.installedId(e.storedId)) return null;
-    final files = store.read(e);
+    final files = store.read(e, verify: verify);
     if (files == null) return null;
     final pack = parsePack(files.pack, bundled: CockpitCarry.isCarried(e), fromGallery: e.gallery).pack;
     if (pack == null) return null;

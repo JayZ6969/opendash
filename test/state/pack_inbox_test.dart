@@ -28,7 +28,7 @@ class FakeCodec extends PictureCodec {
   const FakeCodec(this.rgb);
   final List<int> rgb;
   @override
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'}) async {
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover', Size limit = const Size(1280, 768)}) async {
     if (bytes.isEmpty || bytes.first == 0) return null;
     return CodedPicture(PackPicture(16, 10, Uint8List.fromList([for (var i = 0; i < 160; i++) ...[...rgb, 255]])),
         Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, ...rgb]));

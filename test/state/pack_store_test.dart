@@ -52,7 +52,7 @@ void main() {
   test('a file changed on disk is not read', () {
     put('pack:local/dusk');
     final p = store.index().single;
-    final dir = Directory('${root.path}/packs/${p.sha256}');
+    final dir = store.folderOf(p);
     File('${dir.path}/pack.odtheme').writeAsStringSync('{"format":1,"x":1}');
     expect(store.read(p), isNull);
     put('pack:local/dusk', version: 2, bytes: Uint8List.fromList('{"v":2}'.codeUnits));
@@ -63,18 +63,18 @@ void main() {
 
   test('a newer version replaces the old one and its folder', () {
     put('pack:local/dusk');
-    final old = store.index().single.sha256;
+    final old = store.folderOf(store.index().single);
     put('pack:local/dusk', version: 2, bytes: Uint8List.fromList('{"v":2}'.codeUnits));
     expect(store.index().single.version, 2);
-    expect(Directory('${root.path}/packs/$old').existsSync(), isFalse);
+    expect(old.existsSync(), isFalse);
   });
 
   test('removed: the folder and the entry go', () {
     put('pack:local/dusk');
-    final sha = store.index().single.sha256;
+    final dir = store.folderOf(store.index().single);
     store.remove('pack:local/dusk');
     expect(store.index(), isEmpty);
-    expect(Directory('${root.path}/packs/$sha').existsSync(), isFalse);
+    expect(dir.existsSync(), isFalse);
   });
 
   test('set aside, and back', () {
@@ -93,6 +93,47 @@ void main() {
     expect(Directory('${root.path}/packs/.tmp-abc').existsSync(), isFalse);
     expect(Directory('${root.path}/packs/0000').existsSync(), isFalse);
     expect(store.read(store.index().single), isNotNull);
+  });
+
+  test('the same file from two publishers is two installs: removing one leaves the other whole', () {
+    expect(put('pack:local/dusk'), isNull);
+    expect(put('pack:0123456789abcdef/dusk'), isNull);
+    expect(store.index(), hasLength(2));
+    store.remove('pack:local/dusk');
+    final left = store.index().single;
+    expect(left.storedId, 'pack:0123456789abcdef/dusk');
+    expect(store.read(left), isNotNull);
+  });
+
+  test('scrims taken away by another hand are a pack whose files changed', () {
+    put('pack:local/dusk');
+    final p = store.index().single;
+    File('${store.folderOf(p).path}/scrims.json').writeAsStringSync('{}');
+    expect(store.read(p), isNull);
+    expect(store.read(p, verify: false), isNull);
+  });
+
+  test('at a start a picture of another size is not read; the full read catches one of the same size', () {
+    put('pack:local/dusk');
+    final p = store.index().single;
+    final sky = File('${store.folderOf(p).path}/sky.png');
+    sky.writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 9, 9, 9]);
+    expect(store.read(p, verify: false), isNotNull);
+    expect(store.read(p), isNull);
+    sky.writeAsBytesSync([0x89, 0x50]);
+    expect(store.read(p, verify: false), isNull);
+  });
+
+  test('scrims found again by a later build are written and still verify', () {
+    put('pack:local/dusk');
+    expect(store.rescrim('pack:local/dusk', const {'classic.speed': 0.35}), isTrue);
+    final p = store.index().single;
+    expect(store.read(p)!.scrims, {'classic.speed': 0.35});
+  });
+
+  test('tidy never throws where the folder cannot be listed', () {
+    File('${root.path}/packs').writeAsStringSync('not a folder');
+    PackStore(root).tidy();
   });
 
   test('a broken index reads as none', () async {

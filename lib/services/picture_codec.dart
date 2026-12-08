@@ -20,8 +20,13 @@ abstract class PictureCodec {
 
   /// [bytes] decoded and drawn to [size] by [fit]: `cover` (centred, cut to
   /// fit), `fill` (stretched) or `contain` (whole, the picture made in its
-  /// own shape inside [size]); null when refused.
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'});
+  /// own shape inside [size]); null when refused. A picture that says it is
+  /// larger than [limit] is refused before any of it is decoded: a pack's
+  /// picture is at most the panel, a rider's own photo at most [photoLimit].
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover', Size limit = const Size(1280, 768)});
+
+  /// A phone's photo, cut down here to the panel.
+  static const photoLimit = Size(4096, 4096);
 }
 
 /// Swapped in tests that cannot run the engine's decoder.
@@ -30,7 +35,9 @@ final pictureCodecProvider = Provider<PictureCodec>((_) => const EnginePictureCo
 class EnginePictureCodec extends PictureCodec {
   const EnginePictureCodec();
 
-  static const maxSide = 8192;
+  /// The most a decode may be asked to make on a side, whatever the fit: a
+  /// sliver of a picture scaled to cover would otherwise ask for millions.
+  static const maxDecodedSide = 4096;
 
   static bool _known(Uint8List b) =>
       (b.length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) ||
@@ -38,7 +45,7 @@ class EnginePictureCodec extends PictureCodec {
       (b.length > 12 && String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(b.sublist(8, 12)) == 'WEBP');
 
   @override
-  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover'}) async {
+  Future<CodedPicture?> recode(Uint8List bytes, {Size size = const Size(1280, 768), String fit = 'cover', Size limit = const Size(1280, 768)}) async {
     if (!_known(bytes)) return null;
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? descriptor;
@@ -48,7 +55,7 @@ class EnginePictureCodec extends PictureCodec {
       buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
       descriptor = await ui.ImageDescriptor.encoded(buffer);
       final w = descriptor.width, h = descriptor.height;
-      if (w < 1 || h < 1 || w > maxSide || h > maxSide) return null;
+      if (w < 1 || h < 1 || w > limit.width || h > limit.height) return null;
       if (fit == 'contain') {
         final s = math.min(size.width / w, size.height / h);
         size = Size(math.max(1, (w * s).round()).toDouble(), math.max(1, (h * s).round()).toDouble());
@@ -56,6 +63,7 @@ class EnginePictureCodec extends PictureCodec {
       final scale = math.max(size.width / w, size.height / h);
       final tw = fit == 'fill' ? size.width.round() : math.max(1, (w * scale).ceil());
       final th = fit == 'fill' ? size.height.round() : math.max(1, (h * scale).ceil());
+      if (tw > maxDecodedSide || th > maxDecodedSide) return null;
       codec = await descriptor.instantiateCodec(targetWidth: tw, targetHeight: th);
       source = (await codec.getNextFrame()).image;
       final from = fit == 'fill'

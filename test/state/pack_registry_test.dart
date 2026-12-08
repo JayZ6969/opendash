@@ -74,6 +74,41 @@ void main() {
     expect(ThemeChoice.load().palette, 'night');
   });
 
+  group('at a start', () {
+    late Directory root;
+    setUp(() => root = Directory.systemTemp.createTempSync('boot'));
+    tearDown(() => root.deleteSync(recursive: true));
+
+    PackStore stored() {
+      final store = PackStore(root);
+      expect(
+          store.write('pack:local/dusk', packBytes(), {'sky': Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1])}, const {},
+              name: 'Dusk', version: 1, origin: 'Yours', build: 1),
+          isNull);
+      return store;
+    }
+
+    test('an installed pack joins the themes', () {
+      PackRegistry.atBoot(store: stored());
+      expect(themeById('pack:local/dusk').id, 'pack:local/dusk');
+    });
+
+    test('a pack whose files are gone is left out, and nothing is thrown', () {
+      final store = stored();
+      store.folderOf(store.index().single).deleteSync(recursive: true);
+      PackRegistry.atBoot(store: store);
+      expect(installedThemes, isEmpty);
+    });
+
+    test('a themes folder that cannot be listed stops nothing', () {
+      final store = stored();
+      Directory('${root.path}/packs').deleteSync(recursive: true);
+      File('${root.path}/packs').writeAsStringSync('not a folder');
+      PackRegistry.atBoot(store: store);
+      expect(installedThemes, isEmpty);
+    });
+  });
+
   test('the usage ping names a pack only as a pack', () {
     expect(pingTheme('pack:local/dusk'), 'pack');
     expect(pingTheme('apex'), 'apex');
