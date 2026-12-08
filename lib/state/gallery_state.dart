@@ -270,9 +270,20 @@ class GalleryNotifier extends Notifier<GalleryView> {
 
   List<UpdateSource> get _sources => gallerySources(
         ref.read(galleryConfigProvider).url,
-        ref.read(catalogProvider.notifier).updateSources,
+        _catalogSources(),
         ref.read(builtInUpdateSourcesProvider),
       );
+
+  /// The catalogue's sources, once it has one: the gallery may look before
+  /// the catalogue has read its bundled copy, and then asks its own address.
+  List<UpdateSource>? _catalogSources() {
+    try {
+      ref.read(catalogProvider);
+      return ref.read(catalogProvider.notifier).updateSources;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// One look; true when it got nothing it could use.
   Future<bool> _refresh() async {
