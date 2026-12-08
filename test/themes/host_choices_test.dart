@@ -1,3 +1,4 @@
+import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -435,6 +436,8 @@ void main() {
       expect(t.host.appsEntry, isNotEmpty, reason: t.id);
       expect(t.host.validate(), isEmpty, reason: t.id);
       if (t.host.lock.palette case final id?) expect(t.palette(id), isNotNull, reason: '${t.id}: its lock palette is one of its own');
+      // Core's own charging screen keeps its strip at the top.
+      if (t.host.strip.onCharging) expect(t.buildChargingFace(CoreKit(t.defaultNight.palette)), isNotNull, reason: t.id);
     }
   });
 }

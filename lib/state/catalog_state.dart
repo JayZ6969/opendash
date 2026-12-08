@@ -49,7 +49,7 @@ final catalogFlaggedThemeSourcesProvider = Provider<List<CatalogFlaggedSource>>(
 /// Installed packs the catalogue takes off (`ThemeWithdrawal`).
 final catalogWithdrawnPacksProvider = Provider<List<CatalogWithdrawnPack>>((ref) {
   ref.watch(catalogProvider);
-  return ref.read(catalogProvider.notifier).doc.withdrawnPacks;
+  return ref.read(catalogProvider.notifier).withdrawnPacks;
 });
 
 final catalogNoticesProvider = Provider<List<CatalogNotice>>((ref) {
@@ -226,6 +226,9 @@ class CatalogNotifier extends Notifier<List<CatalogApp>> {
 
   /// The catalogue in use.
   CatalogDoc get doc => _held ?? _bundled;
+
+  /// Installed packs the catalogue in use takes off.
+  List<CatalogWithdrawnPack> get withdrawnPacks => doc.withdrawnPacks;
 
   /// The apps riders are warned about, from the catalogue in use.
   List<Map<String, Object?>> get flagged => (_held ?? _bundled).flagged;

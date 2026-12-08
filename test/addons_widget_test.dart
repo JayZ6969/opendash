@@ -221,4 +221,8 @@ class _Catalog extends CatalogNotifier {
   // The prompt turn asks for notices at every calm stop.
   @override
   List<CatalogNotice> get notices => const [];
+
+  // And the packs it withdraws.
+  @override
+  List<CatalogWithdrawnPack> get withdrawnPacks => const [];
 }
