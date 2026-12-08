@@ -150,6 +150,15 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.11': ReleaseNotes('0.6.0-beta.11', [
+    ReleaseNote('theme-updates', 'Apex, Pulse, Ember, Blades, Ribbon, Terrain and Cockpit can now update from the gallery.',
+        kind: NoteKind.added),
+    ReleaseNote('theme-update-try', 'A theme update opens for a 30-second try first, and Keep makes it yours.',
+        kind: NoteKind.added),
+    ReleaseNote('theme-back-to-built-in', 'Long press an updated theme to go back to its built-in version.', kind: NoteKind.added),
+    ReleaseNote('cockpit-pack', 'Cockpit is drawn the new way, like Apex: tell us if anything looks off.', kind: NoteKind.improved),
+    ReleaseNote('cockpit-charge-light', "While charging, a light runs up Cockpit's band.", kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.10': ReleaseNotes('0.6.0-beta.10', [
     ReleaseNote('themes-from-phone', 'Send a theme, or your own picture, to the dash from the OpenDash phone app.',
         kind: NoteKind.added),
