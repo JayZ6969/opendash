@@ -305,29 +305,48 @@ final heroViewProvider = Provider<HeroView>((ref) {
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
         peak: v.peaks.speedKmh,
       )));
+  return heroViewFor(
+    VehicleData(
+      speed: v.speed,
+      reverse: v.reverse,
+      vehicleState: v.state,
+      hillHoldActive: v.hold,
+      hhmisStale: v.stale,
+      parkAssist: v.assist,
+      cruiseMode: v.cruise == null ? CruiseMode.off : CruiseMode.active,
+      cruiseSetSpeed: v.cruise ?? 0,
+    ),
+    useMiles: useMiles,
+    peakKmh: v.peak,
+  );
+});
+
+HeroView heroViewFor(VehicleData v, {required bool useMiles, int? peakKmh}) {
   final unit = speedUnit(useMiles).toUpperCase();
-  final dialMax = speedDialMax(v.peak, useMiles);
-  final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
-  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
-      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
+  final dialMax = speedDialMax(peakKmh ?? v.peaks.speedKmh, useMiles);
+  final stale = v.hhmisStale;
+  final shown = toDisplayDistance(v.speed, useMiles);
+  final dial = stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
+  final cruise = v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null;
+  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) => HeroView(
+      kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax, speed: stale ? null : shown);
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
-  if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
+  if (stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
   // Reverse is a safety state and wins over everything else.
   if (v.reverse) return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE');
-  if (v.speed == 0 && v.state == VehicleState.parked) {
+  if (v.speed == 0 && v.vehicleState == VehicleState.parked) {
     return hero(kind: HeroKind.park, text: 'P', word: StateWord.parked, wordText: 'PARKED');
   }
-  if (v.speed == 0 && v.hold) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
-  final (StateWord? word, String? text) = switch (v) {
-    _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
-    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _, peak: _) =>
-      (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
-    _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
+  if (v.speed == 0 && v.hillHoldActive) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
+  final (StateWord? word, String? text) = switch (cruise) {
+    _ when v.parkAssist => (StateWord.parkAssist, 'PARK ASSIST'),
+    final int set => (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
+    _ when v.speed == 0 && v.vehicleState == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
   };
-  return hero(kind: HeroKind.speed, text: '${toDisplayDistance(v.speed, useMiles)}', word: word, wordText: text);
-});
+  return hero(kind: HeroKind.speed, text: '$shown', word: word, wordText: text);
+}
 
 /// The top of a theme's speed dial, in the rider's unit: the fastest this
 /// scooter has gone (`ScooterPeaks.speedKmh`), never under 80 km/h so a
@@ -437,23 +456,27 @@ final navViewProvider = Provider<NavView>((ref) {
   return NavView(active: n.$1, instruction: n.$2, distance: n.$3, time: n.$4, total: n.$5);
 });
 
-final mediaViewProvider = Provider<MediaView>((ref) {
-  final m = ref.watch(vehicleProvider.select((v) => (
-        playing: v.mediaPlaying,
-        title: v.songTitle,
-        artist: v.songArtist,
-        bt: v.btConnected,
-        position: v.mediaPosition,
-        duration: v.mediaDuration,
-      )));
+final mediaViewProvider = Provider<MediaView>((ref) => mediaViewFor(VehicleData(
+      mediaPlaying: ref.watch(vehicleProvider.select((v) => v.mediaPlaying)),
+      songTitle: ref.watch(vehicleProvider.select((v) => v.songTitle)),
+      songArtist: ref.watch(vehicleProvider.select((v) => v.songArtist)),
+      btConnected: ref.watch(vehicleProvider.select((v) => v.btConnected)),
+      mediaPosition: ref.watch(vehicleProvider.select((v) => v.mediaPosition)),
+      mediaDuration: ref.watch(vehicleProvider.select((v) => v.mediaDuration)),
+    )));
+
+MediaView mediaViewFor(VehicleData v) {
+  final hasProgress = v.mediaDuration > 0;
   return MediaView(
-    hasTrack: m.title.isNotEmpty,
-    title: m.title.isNotEmpty ? m.title : (m.playing ? 'Playing' : 'No media'),
-    subtitle: m.artist.isNotEmpty ? m.artist : (m.bt ? 'Phone media' : 'No phone connected'),
-    playing: m.playing,
-    progress: m.duration > 0 ? (m.position / m.duration).clamp(0.0, 1.0).toDouble() : 0,
+    hasTrack: v.songTitle.isNotEmpty,
+    title: v.songTitle.isNotEmpty ? v.songTitle : (v.mediaPlaying ? 'Playing' : 'No media'),
+    subtitle: v.songArtist.isNotEmpty ? v.songArtist : (v.btConnected ? 'Phone media' : 'No phone connected'),
+    playing: v.mediaPlaying,
+    progress: hasProgress ? (v.mediaPosition / v.mediaDuration).clamp(0.0, 1.0).toDouble() : 0,
+    connected: v.btConnected,
+    hasProgress: hasProgress,
   );
-});
+}
 
 MotorView motorViewFor(VehicleData v, {required bool useF}) {
   final r = tempReadings(v);
@@ -587,6 +610,7 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
         range(v.customRide.label.toUpperCase(), null, v.customRide.rangeKm!),
     ],
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
+    stale: v.hhmisStale,
   );
 }
 

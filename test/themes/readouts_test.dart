@@ -145,6 +145,44 @@ void main() {
     });
   });
 
+  group('the readouts PR #16 asked for', () {
+    test('the speed as a number, beside the letter: reverse still moves it, stale has none', () {
+      const moving = VehicleData(speed: 37, vehicleState: VehicleState.ready, hhmisConnected: true);
+      expect(heroViewFor(moving, useMiles: false).speed, 37);
+      final back = heroViewFor(moving.copyWith(reverse: true, speed: 4), useMiles: false);
+      expect((back.text, back.speed), ('R', 4));
+      final parked = heroViewFor(const VehicleData(vehicleState: VehicleState.parked, hhmisConnected: true), useMiles: false);
+      expect((parked.text, parked.speed), ('P', 0));
+      expect(heroViewFor(moving.copyWith(hhmisStale: true), useMiles: false).speed, isNull);
+      expect(heroViewFor(const VehicleData(speed: 100, hhmisConnected: true), useMiles: true).speed, 62);
+      expect(heroReading(heroViewFor(moving, useMiles: false), 'speed').text, '37');
+      expect(heroReading(heroViewFor(moving.copyWith(hhmisStale: true), useMiles: false), 'speed').dim, isTrue);
+    });
+
+    test('media: a phone connected, and whether the app gives a position', () {
+      final none = mediaViewFor(const VehicleData());
+      expect((none.connected, none.hasProgress), (false, false));
+      expect(mediaReading(none, 'connected').text, 'NO PHONE');
+      expect(mediaReading(none, 'connected').dim, isTrue);
+      final phone = mediaViewFor(const VehicleData(btConnected: true, songTitle: 'A', mediaPosition: 30, mediaDuration: 120));
+      expect((phone.connected, phone.hasProgress, phone.progress), (true, true, 0.25));
+      expect(mediaReading(phone, 'connected').text, 'PHONE');
+      final noPosition = mediaViewFor(const VehicleData(btConnected: true, songTitle: 'A'));
+      expect(noPosition.hasProgress, isFalse);
+      expect(mediaGauge(noPosition, 'progress').$1, 0);
+    });
+
+    test('charging: stale while the data stopped arriving', () {
+      expect(view(charging).stale, isFalse);
+      final stale = view(charging.copyWith(hhmisStale: true));
+      expect(stale.stale, isTrue);
+      expect(chargingReading(stale, 'stale').text, 'NO DATA');
+      expect(chargingReading(stale, 'stale').level, Level.warning);
+      expect(chargingReading(stale, 'soc').dim, isTrue);
+      expect(chargingReading(view(charging), 'stale').text, '');
+    });
+  });
+
   test('charge history: newest first, at most five', () {
     final rows = chargeRowsFor([
       for (var i = 0; i < 7; i++)

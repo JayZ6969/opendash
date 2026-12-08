@@ -22,8 +22,13 @@ class HeroView {
     this.wordText,
     this.dial = 0,
     this.dialMax = 120,
+    this.speed,
   });
   final HeroKind kind;
+
+  /// The speed in the rider's unit as a number, whatever letter [text]
+  /// shows (reverse still moves); null while stale.
+  final int? speed;
 
   /// The speed in the rider's unit, or P, R or H; a dash when stale.
   final String text;
@@ -47,12 +52,13 @@ class HeroView {
       other.text == text &&
       other.unit == unit &&
       other.stale == stale &&
+      other.speed == speed &&
       other.word == word &&
       other.wordText == wordText &&
       other.dial == dial &&
       other.dialMax == dialMax;
   @override
-  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, dial, dialMax);
+  int get hashCode => Object.hash(kind, text, unit, stale, speed, word, wordText, dial, dialMax);
 }
 
 class PowerView {
@@ -255,20 +261,43 @@ class NavView {
 }
 
 class MediaView {
-  const MediaView({required this.hasTrack, required this.title, required this.subtitle, required this.playing, required this.progress});
+  const MediaView({
+    required this.hasTrack,
+    required this.title,
+    required this.subtitle,
+    required this.playing,
+    required this.progress,
+    this.connected = false,
+    this.hasProgress = false,
+  });
   final bool hasTrack;
   final String title;
 
   /// The artist, or what the phone link is doing. Never the phone's name.
   final String subtitle;
   final bool playing;
+
+  /// 0 while the app gives no position ([hasProgress]).
   final double progress;
+
+  /// A phone is connected for media.
+  final bool connected;
+
+  /// The app gives a position and a length, so [progress] means something.
+  final bool hasProgress;
 
   @override
   bool operator ==(Object other) =>
-      other is MediaView && other.hasTrack == hasTrack && other.title == title && other.subtitle == subtitle && other.playing == playing && other.progress == progress;
+      other is MediaView &&
+      other.hasTrack == hasTrack &&
+      other.title == title &&
+      other.subtitle == subtitle &&
+      other.playing == playing &&
+      other.progress == progress &&
+      other.connected == connected &&
+      other.hasProgress == hasProgress;
   @override
-  int get hashCode => Object.hash(hasTrack, title, subtitle, playing, progress);
+  int get hashCode => Object.hash(hasTrack, title, subtitle, playing, progress, connected, hasProgress);
 }
 
 bool _same<T>(List<T> a, List<T> b) {
@@ -534,7 +563,11 @@ class ChargingView {
     required this.limit,
     required this.ranges,
     required this.distanceUnit,
+    this.stale = false,
   });
+
+  /// The scooter's data stopped arriving: what is shown may no longer be true.
+  final bool stale;
 
   final int? soc;
 
@@ -594,6 +627,7 @@ class ChargingView {
   bool operator ==(Object other) =>
       other is ChargingView &&
       other.soc == soc &&
+      other.stale == stale &&
       other.status == status &&
       other.charging == charging &&
       other.complete == complete &&
@@ -611,7 +645,7 @@ class ChargingView {
       _same(other.ranges, ranges) &&
       other.distanceUnit == distanceUnit;
   @override
-  int get hashCode => Object.hash(soc, status, charging, complete, notCharging, balancing, charger, to80At, fullAt, rateKw, addedKwh, started,
+  int get hashCode => Object.hash(soc, stale, status, charging, complete, notCharging, balancing, charger, to80At, fullAt, rateKw, addedKwh, started,
       pack, tempUnit, limit, Object.hashAll(ranges), distanceUnit);
 }
 
@@ -729,6 +763,7 @@ Reading _temp(TempView t) => t.text == null ? const Reading(_dash, dim: true) : 
 
 Reading heroReading(HeroView v, String field) => switch (field) {
       'text' => Reading(v.text, level: v.kind == HeroKind.reverse ? Level.warning : Level.normal, dim: v.stale && v.kind != HeroKind.reverse),
+      'speed' => v.speed == null ? const Reading(_dash, dim: true) : Reading('${v.speed}'),
       'unit' => Reading(v.unit),
       'word' => Reading(v.wordText ?? '', level: v.word == StateWord.reverse || v.word == StateWord.noData ? Level.warning : Level.normal),
       _ => _unknown('hero', field),
@@ -779,6 +814,7 @@ Reading navReading(NavView v, String field) => switch (field) {
 Reading mediaReading(MediaView v, String field) => switch (field) {
       'title' => Reading(v.title),
       'subtitle' => Reading(v.subtitle),
+      'connected' => v.connected ? const Reading('PHONE') : const Reading('NO PHONE', dim: true),
       _ => _unknown('media', field),
     };
 
@@ -818,9 +854,10 @@ Reading todayReading(TodayView v, String field) => switch (field) {
     };
 
 Reading chargingReading(ChargingView v, String field) => switch (field) {
-      'soc' => v.shownSoc == null ? const Reading(_dash, dim: true) : Reading('${v.shownSoc}', dim: v.notCharging),
+      'soc' => v.shownSoc == null ? const Reading(_dash, dim: true) : Reading('${v.shownSoc}', dim: v.notCharging || v.stale),
       'tenth' => Reading(v.tenth ?? ''),
-      'status' => Reading(v.status, dim: v.notCharging),
+      'status' => Reading(v.status, dim: v.notCharging || v.stale),
+      'stale' => v.stale ? const Reading('NO DATA', level: Level.warning) : const Reading(''),
       'to80At' => Reading(v.to80At ?? ''),
       'fullAt' => Reading(v.fullAt ?? ''),
       'rateKw' => Reading(v.rateKw ?? ''),
@@ -850,7 +887,8 @@ double _unit(double x) => x.isNaN ? 0 : x.clamp(0.0, 1.0);
 (double, Level) powerGauge(PowerView v, String field) => field == 'fraction' ? (_unit(v.fraction.abs()), Level.normal) : _unknown('power', field);
 (double, Level) batteryGauge(BatteryView v, String field) =>
     field == 'level' ? (_unit((v.soc ?? 0) / 100), v.level) : _unknown('battery', field);
-(double, Level) mediaGauge(MediaView v, String field) => field == 'progress' ? (_unit(v.progress), Level.normal) : _unknown('media', field);
+(double, Level) mediaGauge(MediaView v, String field) =>
+    field == 'progress' ? (v.hasProgress ? _unit(v.progress) : 0.0, Level.normal) : _unknown('media', field);
 (double, Level) motorGauge(MotorView v, String field) =>
     field == 'torqueFraction' ? (_unit(v.torqueFraction), Level.normal) : _unknown('motor', field);
 (double, Level) chargingGauge(ChargingView v, String field) =>
