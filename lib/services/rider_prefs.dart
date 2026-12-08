@@ -143,6 +143,7 @@ abstract final class RiderPrefs {
     PrefsKeys.galleryDot,
     PrefsKeys.galleryBatch,
     PrefsKeys.galleryCardAt,
+    PrefsKeys.galleryIssued,
     PrefsKeys.whatsNewSeen,
     PrefsKeys.whatsNewVisited,
     PrefsKeys.themeMoved,

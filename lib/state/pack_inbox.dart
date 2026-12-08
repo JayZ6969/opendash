@@ -271,7 +271,7 @@ class PackInbox extends Notifier<void> {
     ref.read(packStoreProvider)?.discard();
     stagedThemes.clear();
     logEvent('theme', 'pack_update_dropped', {'id': logThemeId(PackRegistry.stagedFor(nextId) ?? nextId)});
-    ref.read(toastProvider.notifier).show('$name was not updated. Send it again at a stop.');
+    ref.read(toastProvider.notifier).show('$name was not updated. Send it again.');
   }
 
   /// What was installed. [handed]: the hashes of a gallery index that came
@@ -509,7 +509,7 @@ class PackInbox extends Notifier<void> {
           ref.read(groundsRevisionProvider.notifier).bump();
         } else {
           removeOwnPicture(theme.id, part, why: 'recheck');
-          ref.read(toastProvider.notifier).show('Your picture no longer suits ${theme.name}, and was taken off');
+          ref.read(toastProvider.notifier).show('Your picture on ${theme.name} was taken off');
         }
       }
     }
