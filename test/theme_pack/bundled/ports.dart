@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/painting.dart';
-import 'package:opendash/themes/cockpit/cockpit_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
 import 'apex_port.dart';
@@ -20,9 +19,7 @@ import 'motion_port.dart';
 const portIds = ['apex', 'pulse', 'ember', 'blades', 'ribbon', 'terrain', 'cockpit'];
 
 /// The code themes still in the tree, by the id of the pack that ports them.
-final Map<String, DashSkin> portedThemes = {
-  'cockpit': const CockpitTheme(),
-};
+final Map<String, DashSkin> portedThemes = {};
 
 Map<String, Object?> portOf(String id) => switch (id) {
       'apex' => apexPack(),

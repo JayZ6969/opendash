@@ -51,6 +51,7 @@ List<Object?> _chevrons({required String left, required String right, required S
         'glow': 8,
         'rail': 'bone',
         'ticks': _ticks(left, numerals: true),
+        if (charging) 'flow': true,
       },
       {
         ...gauge('band', right, r(795, 120, 245, 530), points: _rel(_ro, 795, 120), track: fill, fill: fill, regenFill: charging ? null : 'charging', entrance: charging ? null : 'sweep'),
@@ -60,6 +61,7 @@ List<Object?> _chevrons({required String left, required String right, required S
         'glow': 8,
         'rail': 'bone',
         'ticks': _ticks(right, numerals: charging),
+        if (charging) 'flow': true,
       },
     ];
 
@@ -148,12 +150,12 @@ Map<String, Object?> _t(String bind, List<num> rect, num size, {String color = '
 
 List<Object?> _battery(String figure, {required String id, String? tenth}) => [
       gauge('segments', figure == 'charging.soc' ? 'charging.level' : 'battery.level', r(_side, _rowTop + 36, 134, 8),
-          count: 6, gap: 4, thickness: 8, lean: 0.48, track: 'slate', fill: figure == 'charging.soc' ? 'charging' : 'bone', fillByLevel: true, roundUp: true, id: '$id-bar'),
+          count: 6, gap: 4, thickness: 8, lean: 0.48, track: 'slate', fill: figure == 'charging.soc' ? 'charging' : 'bone', fillByLevel: true, roundUp: true, id: figure == 'charging.soc' ? null : 'cockpit-battery-bar'),
       _t(figure, r(_side + 150, _rowTop, 220, _rowH), 36, valign: 'center', id: id, suffix: tenth == null ? null : [sfx(bind: tenth, size: 36, color: 'bone'), sfx(text: '%', size: 36, color: 'bone')]),
     ];
 
-Map<String, Object?> _range(String id) =>
-    _t('range.value', r(1280 - _side - 400, _rowTop, 400, _rowH), 36, align: 'right', valign: 'center', id: id, suffix: sfx(bind: 'range.unitWord', size: 22, spacing: 1.2, gap: 8, id: '$id-caption'));
+Map<String, Object?> _range(String id, {String? caption}) =>
+    _t('range.value', r(1280 - _side - 400, _rowTop, 400, _rowH), 36, align: 'right', valign: 'center', id: id, suffix: sfx(bind: 'range.unitWord', size: 22, spacing: 1.2, gap: 8, id: caption));
 
 /// The speed and the word under it, raised while a route or a track shows.
 List<Object?> _hero() {
@@ -190,6 +192,27 @@ List<Object?> _media(num top, Object when) => [
       }),
     ];
 
+/// The temperature card, only while a part is warm or hot: the part core
+/// picked, or all four by the rider's tap, each in its level's colour.
+List<Object?> _temps() {
+  const x = 1280 - _side - _keyW;
+  List<Object?> part(String label, String value, num y, String? id) => [
+        _t(label, r(16, y, _keyW - 32, 20), 20, color: 'ash', spacing: 2, lineHeight: 1.0),
+        _t(value, r(16, y + 24, _keyW - 32, 30), 30, upperCase: true, id: id, lineHeight: 1.0, shrink: true, suffix: sfx(bind: 'temps.unit', size: 30, color: 'bone', space: true)),
+      ];
+  const allH = 12 + 4 * 54 + 3 * 8 + 12.0;
+  return [
+    control('temps', r(x, _trunkTop, _keyW, _touch), when: ['tempsHeat', 'tempsOne'], id: 'cockpit-temps', child: [
+      shape('rrect', r(0, 0, _keyW, _touch), fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 14),
+      ...part('temps.label', 'temps.text', 13, 'cockpit-temp'),
+    ]),
+    control('temps', r(x, _trunkTop, _keyW, allH), when: ['tempsHeat', 'tempsAll'], id: 'cockpit-temps', child: [
+      shape('rrect', r(0, 0, _keyW, allH), fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 14),
+      for (final (i, p) in const ['motor', 'controller', 'bms', 'pack'].indexed) ...part('temps.${p}Label', 'temps.$p', 12 + i * 62, 'cockpit-temp-$p'),
+    ]),
+  ];
+}
+
 Map<String, Object?> cockpitPack() {
   return packOver(
     'cockpit',
@@ -198,8 +221,8 @@ Map<String, Object?> cockpitPack() {
       'elements': [
         ..._decor('accent'),
         ..._chevrons(left: 'hero.dial', right: 'power.fraction', fill: 'accent', fade: 0.18),
-        _t('hero.unit', r(412, 86, 150, 28), 20, valign: 'center', id: 'cockpit-dial-unit'),
-        _t('power.word', r(718, 86, 150, 28), 20, align: 'right', valign: 'center', id: 'cockpit-power-word'),
+        _t('hero.unit', r(412, 86, 150, 28), 20, valign: 'center'),
+        _t('power.word', r(718, 86, 150, 28), 20, align: 'right', valign: 'center'),
         ..._emblem('accent'),
         control('appsKey', r(_side, _keyTop, _keyW, _touch), style: _key),
         control('trunkKey', r(_side, _trunkTop, _keyW, _touch), style: _key),
@@ -220,7 +243,9 @@ Map<String, Object?> cockpitPack() {
         control('modeBadge', r(540, _rowTop, 200, _rowH), child: [
           {...readout('mode.label', r(0, 0, 200, _rowH), size: 26, family: _f, weight: 700, spacing: 2.2, color: 'mode', align: 'center', valign: 'center', upperCase: true, id: 'cockpit-mode'), 'glow': 14},
         ]),
-        _range('cockpit-range'),
+        _range('cockpit-range', caption: 'cockpit-range-caption'),
+        ..._temps(),
+        _t('hero.gear', r(600, 638, 80, 42), 32, align: 'center', id: 'cockpit-gear'),
         control('modePicker', r(440, 236, 400, 432), style: {'radius': 10, 'fontFamily': _f, 'fill': 'inkLift', 'foreground': 'bone', 'rowShape': 'slanted'}),
       ],
     },

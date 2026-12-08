@@ -13,7 +13,7 @@ import '../conformance/support.dart';
 /// Every field a theme gets from the kit: the binding that carries it, or
 /// why a pack is not given it.
 const fields = <String, String>{
-  'HeroView.kind': 'drives hero.text (P, R, H)',
+  'HeroView.kind': 'drives hero.text (P, R, H) and hero.gear (D, H)',
   'HeroView.text': 'hero.text',
   'HeroView.unit': 'hero.unit, and hero.caption where no state word takes its place',
   'HeroView.stale': 'core colours the readout',

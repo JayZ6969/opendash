@@ -373,7 +373,12 @@ class PackGauge extends PackElement {
       this.fade = const [1, 1],
       this.head,
       this.glow = 0,
-      this.rail});
+      this.rail,
+      this.flow = false});
+
+  /// A band of the charge, on the charging face: a light runs up its fill
+  /// while the charge goes in, core's motion, never the pack's.
+  final bool flow;
 
   /// A band: its inner edge, as many points as [points] (the outer edge).
   /// The fill runs between the two from the first points to the value.
@@ -1462,7 +1467,7 @@ class _Reader {
         'block' => const {'name', 'family', 'slanted', 'accent'},
         'group' => const {'children'},
         'path' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'points', 'zones'},
-        'band' => const {'bind', 'track', 'fill', 'fillByLevel', 'points', 'inner', 'zones', 'regenFill', 'ticks', 'fade', 'head', 'glow', 'rail'},
+        'band' => const {'bind', 'track', 'fill', 'fillByLevel', 'points', 'inner', 'zones', 'regenFill', 'ticks', 'fade', 'head', 'glow', 'rail', 'flow'},
         'shape' => const {'shape', 'fill', 'stroke', 'strokeWidth', 'radius', 'points', 'edge', 'opacity', 'blur', 'fade', 'appearance'},
         'image' => const {'asset', 'fit', 'opacity'},
         'control' => const {'name', 'style', 'child', 'childOpen', 'figure', 'reset'},
@@ -1682,6 +1687,8 @@ class _Reader {
         final head = kind == 'band' ? colour(m, 'head', at) : null;
         final rail = kind == 'band' ? colour(m, 'rail', at) : null;
         final glow = kind == 'band' ? number(m, 'glow', at, max: 32) ?? 0 : 0.0;
+        final flow = kind == 'band' && (boolean(m, 'flow', at) ?? false);
+        if (flow && m['bind'] != 'charging.level') bad(_join(at, 'flow'), 'Only a band of the charge (charging.level) runs while the charge goes in.');
         final zones = <PackZone>[];
         if (list(m, 'zones', at, max: 4) case final zl?) {
           var last = 0.0;
@@ -1746,6 +1753,7 @@ class _Reader {
             head: head,
             glow: glow,
             rail: rail,
+            flow: flow,
             kind: kind,
             bind: b,
             track: track,

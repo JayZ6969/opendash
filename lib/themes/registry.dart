@@ -1,6 +1,5 @@
 import '../state/bundled_packs.dart';
 import 'classic/classic_theme.dart';
-import 'cockpit/cockpit_theme.dart';
 import 'engine/theme_api.dart';
 import 'pack/pack_theme.dart';
 
@@ -8,13 +7,12 @@ import 'pack/pack_theme.dart';
 /// A theme whose host choices do not validate is refused here; the rest of
 /// what it must meet is `test/conformance`.
 ///
-/// Apex and the Motion themes are packs shipped inside OpenDash
+/// Apex, the Motion themes and Cockpit are packs shipped inside OpenDash
 /// (`BundledPacks`), under the ids they always had. One that does not read
 /// or build is left out, and its id then resolves to Classic ([themeById]).
 final List<DashSkin> themeRegistry = _checked([
   codeClassic,
   ...BundledPacks.themes(),
-  const CockpitTheme(),
 ]);
 
 /// Classic as code: what every theme falls back to, and what a pack over

@@ -50,8 +50,17 @@ const _motionRegions = [
   ProtectedRegion('figures', Rect.fromLTWH(40, 568, 1200, 80)),
 ];
 
+const _cockpitRegions = [
+  ProtectedRegion('left-chevron', Rect.fromLTWH(240, 100, 260, 560), kind: RegionKind.gauge),
+  ProtectedRegion('right-chevron', Rect.fromLTWH(780, 100, 260, 560), kind: RegionKind.gauge),
+  ProtectedRegion('speed', Rect.fromLTWH(445, 184, 390, 276)),
+  ProtectedRegion('battery', Rect.fromLTWH(32, 680, 340, 80)),
+  ProtectedRegion('range', Rect.fromLTWH(1280 - 32 - 340, 680, 340, 80)),
+];
+
 List<ProtectedRegion>? _regionsOf(String id) => switch (id) {
       'apex' => _apexRegions,
+      'cockpit' => _cockpitRegions,
       'pulse' || 'ember' || 'blades' || 'ribbon' || 'terrain' => _motionRegions,
       _ => portedThemes[id]?.protectedRegions,
     };

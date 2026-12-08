@@ -785,7 +785,6 @@
    },
    {
     "kind": "readout",
-    "id": "cockpit-dial-unit",
     "bind": "hero.unit",
     "rect": [
      412,
@@ -802,7 +801,6 @@
    },
    {
     "kind": "readout",
-    "id": "cockpit-power-word",
     "bind": "power.word",
     "rect": [
      718,
@@ -1382,7 +1380,7 @@
    },
    {
     "kind": "segments",
-    "id": "cockpit-soc-bar",
+    "id": "cockpit-battery-bar",
     "bind": "battery.level",
     "rect": [
      32.0,
@@ -1473,6 +1471,294 @@
      "spacing": 1.2,
      "gap": 8
     }
+   },
+   {
+    "kind": "control",
+    "id": "cockpit-temps",
+    "name": "temps",
+    "rect": [
+     1064.0,
+     260.0,
+     184.0,
+     80.0
+    ],
+    "child": [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       184.0,
+       80.0
+      ],
+      "fill": "inkLift",
+      "stroke": "slate",
+      "strokeWidth": 1,
+      "radius": 14
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.label",
+      "rect": [
+       16,
+       13,
+       152.0,
+       20
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "id": "cockpit-temp",
+      "bind": "temps.text",
+      "rect": [
+       16,
+       37,
+       152.0,
+       30
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "upperCase": true,
+      "suffix": {
+       "bind": "temps.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     }
+    ],
+    "when": [
+     "tempsHeat",
+     "tempsOne"
+    ]
+   },
+   {
+    "kind": "control",
+    "id": "cockpit-temps",
+    "name": "temps",
+    "rect": [
+     1064.0,
+     260.0,
+     184.0,
+     264.0
+    ],
+    "child": [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       184.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "stroke": "slate",
+      "strokeWidth": 1,
+      "radius": 14
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.motorLabel",
+      "rect": [
+       16,
+       12,
+       152.0,
+       20
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "id": "cockpit-temp-motor",
+      "bind": "temps.motor",
+      "rect": [
+       16,
+       36,
+       152.0,
+       30
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "upperCase": true,
+      "suffix": {
+       "bind": "temps.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.controllerLabel",
+      "rect": [
+       16,
+       74,
+       152.0,
+       20
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "id": "cockpit-temp-controller",
+      "bind": "temps.controller",
+      "rect": [
+       16,
+       98,
+       152.0,
+       30
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "upperCase": true,
+      "suffix": {
+       "bind": "temps.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.bmsLabel",
+      "rect": [
+       16,
+       136,
+       152.0,
+       20
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "id": "cockpit-temp-bms",
+      "bind": "temps.bms",
+      "rect": [
+       16,
+       160,
+       152.0,
+       30
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "upperCase": true,
+      "suffix": {
+       "bind": "temps.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.packLabel",
+      "rect": [
+       16,
+       198,
+       152.0,
+       20
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "id": "cockpit-temp-pack",
+      "bind": "temps.pack",
+      "rect": [
+       16,
+       222,
+       152.0,
+       30
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "upperCase": true,
+      "suffix": {
+       "bind": "temps.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     }
+    ],
+    "when": [
+     "tempsHeat",
+     "tempsAll"
+    ]
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-gear",
+    "bind": "hero.gear",
+    "rect": [
+     600,
+     638,
+     80,
+     42
+    ],
+    "size": 32,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center"
    },
    {
     "kind": "control",
@@ -2105,7 +2391,8 @@
     "weight": 700,
     "family": "Chakra Petch",
     "inset": 18
-   }
+   },
+   "flow": true
   },
   {
    "kind": "band",
@@ -2164,7 +2451,8 @@
     "weight": 700,
     "family": "Chakra Petch",
     "inset": 18
-   }
+   },
+   "flow": true
   },
   {
    "kind": "shape",
@@ -2325,7 +2613,6 @@
   },
   {
    "kind": "segments",
-   "id": "cockpit-charge-soc-bar",
    "bind": "charging.level",
    "rect": [
     32.0,
@@ -2388,7 +2675,6 @@
    "align": "right",
    "valign": "center",
    "suffix": {
-    "id": "cockpit-charge-range-caption",
     "bind": "range.unitWord",
     "size": 22,
     "color": "ash",

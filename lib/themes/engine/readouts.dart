@@ -789,6 +789,9 @@ Reading heroReading(HeroView v, String field) => switch (field) {
       'caption' => v.wordText == null ? Reading(v.unit, dim: true) : _word(v, v.wordText!),
       // The state word on two lines, broken at its first space.
       'stacked' => v.wordText == null ? const Reading('') : _word(v, v.wordText!.replaceFirst(' ', '\n')),
+      // The gear: D while it drives, H on a hill hold; nothing parked, in
+      // reverse or on a stale reading.
+      'gear' => Reading(v.stale || v.kind == HeroKind.park || v.kind == HeroKind.reverse ? '' : (v.kind == HeroKind.hold ? 'H' : 'D')),
       _ => _unknown('hero', field),
     };
 

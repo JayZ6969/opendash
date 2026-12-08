@@ -247,6 +247,8 @@ class _Interpreter {
       'batteryAsideOff' => k.batteryAside((context, a) => a.shown ? none : child),
       'tempsAll' => k.tempsAll((context, all) => all ? child : none),
       'tempsOne' => k.tempsAll((context, all) => all ? none : child),
+      'tempsHeat' => k.temps((context, t, _) => t.heat ? child : none),
+      'tempsCalm' => k.temps((context, t, _) => t.heat ? none : child),
       'heroSpeed' => k.hero((context, h) => h.kind == HeroKind.speed ? child : none),
       'heroLetter' => k.hero((context, h) => h.kind == HeroKind.speed ? none : child),
       'todayRated' => k.today((context, t) => t.efficiency != null ? child : none),
@@ -490,7 +492,7 @@ class _Interpreter {
     final k = kit;
     final sweep = e.entrance == 'sweep' && k != null && _dash;
     final colours = [e.fill, e.track, e.regenFill, e.head, e.rail, e.ticks?.color, for (final z in e.zones) z.fill];
-    Widget paint(double reveal) => look(
+    Widget paintFlowing(double reveal, double flow) => look(
           mode: _usesMode(colours),
           charge: _usesCharge(colours),
           badge: s.badge,
@@ -537,11 +539,14 @@ class _Interpreter {
                   head: e.head == null ? null : l.of(e.head!),
                   glow: l.p.isLight ? 0 : e.glow,
                   rail: e.rail == null ? null : l.of(e.rail!),
+                  flow: flow,
                 ),
               ),
             );
           }),
         );
+    Widget paint(double reveal) => paintFlowing(reveal, 0);
+    if (e.flow && k != null) return k.charging((context, c) => _Flow(running: c.charging, builder: (flow) => paintFlowing(1, flow)));
     return sweep ? k.entrance((context, t) => paint(t.clamp(0.0, 1.0))) : paint(1);
   }
 
@@ -827,6 +832,47 @@ class _Interpreter {
   }
 }
 
+/// A band's light running up its fill while [running], every 2.2 s, and
+/// nothing animating otherwise.
+class _Flow extends StatefulWidget {
+  const _Flow({required this.running, required this.builder});
+  final bool running;
+  final Widget Function(double flow) builder;
+
+  @override
+  State<_Flow> createState() => _FlowState();
+}
+
+class _FlowState extends State<_Flow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Flow old) {
+    super.didUpdateWidget(old);
+    if (widget.running && !_c.isAnimating) _c.repeat();
+    if (!widget.running && _c.isAnimating) {
+      _c
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _c, builder: (context, _) => widget.builder(widget.running ? _c.value : 0));
+}
+
 /// An arc's scale as it is drawn now.
 class _Ticks {
   const _Ticks(this.t, this.color, this.style, this.max);
@@ -860,7 +906,9 @@ class _GaugePainter extends CustomPainter {
     this.head,
     this.glow = 0,
     this.rail,
+    this.flow = 0,
   });
+  final double flow;
   final List<Offset> inner;
   final List<double> fade;
   final Color? head, rail;
@@ -1045,6 +1093,20 @@ class _GaugePainter extends CustomPainter {
           Paint()
             ..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [c.withValues(alpha: fade[0]), c.withValues(alpha: fade[1])])
                 .createShader(Rect.fromPoints(Offset(bounds.left, points.first.dy), Offset(bounds.right, _at(inner, f).dy))));
+      if (flow > 0) {
+        // A light running up the fill, fading in and out at its ends.
+        final fade = (flow < 0.15 ? flow / 0.15 : (flow > 0.85 ? (1 - flow) / 0.15 : 1.0)).clamp(0.0, 1.0);
+        final light = Color.lerp(c, head ?? c, 0.45)!;
+        canvas.drawPath(
+            block,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [light.withValues(alpha: 0), light.withValues(alpha: 0.48 * fade), light.withValues(alpha: 0)],
+                stops: [(flow - 0.22).clamp(0.0, 1.0), flow, (flow + 0.22).clamp(0.0, 1.0)],
+              ).createShader(Rect.fromPoints(Offset(bounds.left, points.first.dy), Offset(bounds.right, _at(inner, f).dy))));
+      }
       final hOut = _at(points, f), hIn = _at(inner, f);
       if (glow > 0) {
         canvas.drawLine(
@@ -1121,7 +1183,7 @@ class _GaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GaugePainter o) =>
-      o.value != value || o.fill != fill || o.track != track || o.head != head || o.rail != rail || o.glow != glow || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
+      o.value != value || o.flow != flow || o.fill != fill || o.track != track || o.head != head || o.rail != rail || o.glow != glow || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
       o.ticks?.max != ticks?.max || o.ticks?.color != ticks?.color ||
       [for (var i = 0; i < zones.length; i++) zones[i] != o.zones[i]].any((x) => x);
 }

@@ -468,6 +468,7 @@
    "fade",
    "fill",
    "fillByLevel",
+   "flow",
    "glow",
    "head",
    "inner",
@@ -654,6 +655,8 @@
    "shortcutNone",
    "shortcutSet",
    "tempsAll",
+   "tempsCalm",
+   "tempsHeat",
    "tempsOne",
    "todayRated",
    "todayUnrated"
@@ -673,6 +676,10 @@
   [
    "tempsAll",
    "tempsOne"
+  ],
+  [
+   "tempsCalm",
+   "tempsHeat"
   ],
   [
    "chargeBelow80",
@@ -726,6 +733,7 @@
   "clock:t",
   "hero.caption:t",
   "hero.dial:f",
+  "hero.gear:t",
   "hero.speed:t",
   "hero.stacked:t",
   "hero.text:t",
