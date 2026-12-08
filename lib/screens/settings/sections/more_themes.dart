@@ -56,6 +56,7 @@ class _MoreThemesState extends ConsumerState<MoreThemes> {
       key: const ValueKey('more-themes'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SizedBox(height: 24),
         const SectionHeader('More themes'),
         if (!reachable)
           Text(

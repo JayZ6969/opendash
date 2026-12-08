@@ -93,6 +93,34 @@ void main() {
     expect(PackStore(files).index(), isEmpty);
   });
 
+  testWidgets('a pack set aside is still listed, with a Remove that frees its room', (tester) async {
+    PackStore(files).setAside(id, true);
+    PackRegistry.clear();
+    await open(tester);
+    expect(k('theme-family-$id'), findsNothing);
+    await show(tester, 'theme-group-aside');
+    expect(find.descendant(of: k('pack-aside-$id'), matching: find.text('Dusk')), findsOneWidget);
+    await tester.tap(k('pack-aside-remove-$id'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(k('theme-group-aside'), findsNothing);
+    expect(PackStore(files).index(), isEmpty);
+  });
+
+  testWidgets('with no pack and no gallery, nothing stands between the themes and the styles but one gap', (tester) async {
+    PackStore(files).remove(id);
+    PackRegistry.clear();
+    await open(tester);
+    await show(tester, 'styles-day');
+    final list = tester.getRect(k('theme-list'));
+    final styles = tester.getRect(k('styles-day'));
+    // One 24 px gap, then the header over the styles: the 40 px the two
+    // empty sections used to keep are gone.
+    final header = tester.getRect(find.text('LIGHT STYLE'));
+    // The gap, and the header's own 12 above its words.
+    expect(header.top - list.bottom, closeTo(36, 1), reason: 'the empty sections keep no room of their own');
+    expect(styles.top, greaterThan(header.top));
+  });
+
   testWidgets('a kept pack with two backgrounds lets the rider pick one', (tester) async {
     ThemeChoice.load().switchTo(id).save();
     await open(tester);

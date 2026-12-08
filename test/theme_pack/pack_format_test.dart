@@ -69,6 +69,10 @@ void main() {
     refuses('nine extras', (j) {
       ((j['palettes'] as List).first as Map)['extras'] = {for (var i = 0; i < 9; i++) 'x$i': '#5B6CFF'};
     }, PackRule.cap, 'extras');
+    refuses('two pictures named alike but for their capitals', (j) {
+      final a = (j['assets'] as Map)['badge'];
+      j['assets'] = {'badge': a, 'Badge': a};
+    }, PackRule.badValue, 'assets');
     refuses('five assets', (j) {
       final a = (j['assets'] as Map)['badge'];
       j['assets'] = {for (var i = 0; i < 5; i++) 'a$i': a, 'badge': a};

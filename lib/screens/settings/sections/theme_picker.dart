@@ -106,6 +106,9 @@ class ThemeList extends ConsumerWidget {
       if (t.family case final f?) (families[f.id] ??= []).add(t);
     }
     final installed = [for (final t in themes) if (t is PackTheme) t];
+    // Set aside: no theme to show, but still on the scooter and in the way
+    // of the room for others until the rider takes it off.
+    final aside = [for (final p in stored.values) if (p.setAside) p];
     return Column(
       key: const ValueKey('theme-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,6 +131,22 @@ class ThemeList extends ConsumerWidget {
           Text('Long press one to remove it', style: DashText.caption(20, color: DashColors.ash)),
           const SizedBox(height: 12),
           wrap(installed),
+        ],
+        if (aside.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text('Set aside', key: const ValueKey('theme-group-aside'), style: DashText.value(22, color: DashColors.bone)),
+          const SizedBox(height: 2),
+          Text('This OpenDash cannot use these. A newer version takes their place when you get it.', style: DashText.caption(20, color: DashColors.ash)),
+          const SizedBox(height: 12),
+          for (final p in aside)
+            Padding(
+              key: ValueKey('pack-aside-${p.storedId}'),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(children: [
+                Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(22, color: DashColors.bone))),
+                _Key('pack-aside-remove-${p.storedId}', 'Remove', () => ref.read(packInboxProvider.notifier).remove(p.storedId)),
+              ]),
+            ),
         ],
       ],
     );
@@ -164,6 +183,7 @@ class ThemeGroundRows extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SizedBox(height: 16),
         if (names.length > 1) ...[
           const SectionHeader('Background'),
           Wrap(spacing: 14, runSpacing: 12, children: [

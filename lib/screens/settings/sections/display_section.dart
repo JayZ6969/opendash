@@ -171,9 +171,8 @@ class DisplaySection extends ConsumerWidget {
         const SizedBox(height: 24),
         // Its heading inside: the list scrolls into view with it.
         const ThemeList(),
-        const SizedBox(height: 16),
+        // Each brings its own room above it, and none when it shows nothing.
         const ThemeGroundRows(),
-        const SizedBox(height: 24),
         const MoreThemes(),
         const SizedBox(height: 24),
         if (!skin.hasDay) ...[

@@ -146,9 +146,8 @@ class GalleryOfferCard extends ConsumerWidget {
     if (batch == null || batch.isEmpty) return const SizedBox.shrink();
     final p = ref.watch(uiThemeProvider);
     final offer = ref.read(galleryOfferProvider.notifier);
-    final names = [
-      for (final id in batch) ref.read(galleryProvider).index?.byId(id)?.name ?? id,
-    ];
+    final index = ref.watch(galleryProvider.select((v) => v.index));
+    final names = [for (final id in batch) index?.byId(id)?.name ?? id];
     final title = batch.length == 1 ? 'A new theme in the gallery' : '${batch.length} new themes in the gallery';
     final list = names.length == 1
         ? names.first

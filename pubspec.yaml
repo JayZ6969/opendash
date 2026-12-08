@@ -35,7 +35,8 @@ flutter:
     - assets/fonts/OFL-BarlowCondensed.txt
     - assets/fonts/OFL-ChakraPetch.txt
     - assets/licenses/apex-theme.txt
-    - assets/packs/
+    # Only the pack the app itself reads; the rest are held by the test suite.
+    - assets/packs/cockpit.odtheme
   fonts:
     - family: Archivo
       fonts:
