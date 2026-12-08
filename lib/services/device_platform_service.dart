@@ -320,6 +320,10 @@ class DevicePlatformService implements PlatformService {
       _read('externalFilesDir', (r) => r.externalFilesDir(), null);
 
   @override
+  String? internalFilesDir() =>
+      _read('internalFilesDir', (r) => r.internalFilesDir(), null);
+
+  @override
   Future<OtaShieldReport> otaShieldStatus({
     bool serviceWhenRunning = true,
   }) async => OtaShieldReport.fromMap(

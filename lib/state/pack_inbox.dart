@@ -42,7 +42,7 @@ final packInboxDirProvider = Provider<Directory?>((ref) {
 });
 
 final packStoreProvider = Provider<PackStore?>((ref) {
-  final dir = ref.read(platformServiceProvider).externalFilesDir();
+  final dir = ref.read(platformServiceProvider).internalFilesDir();
   return dir == null ? null : PackStore(Directory('$dir/themes'));
 });
 

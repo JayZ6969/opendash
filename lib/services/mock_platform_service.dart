@@ -499,6 +499,9 @@ class MockPlatformService implements PlatformService {
   @override
   String? externalFilesDir() => null;
 
+  @override
+  String? internalFilesDir() => null;
+
   List<Map<String, Object?>> networks = [
     {
       'transport': 'wifi',

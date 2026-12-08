@@ -157,7 +157,7 @@ class GalleryNotifier extends Notifier<GalleryView> {
   }
 
   Directory? get _dir {
-    final d = ref.read(platformServiceProvider).externalFilesDir();
+    final d = ref.read(platformServiceProvider).internalFilesDir();
     return d == null ? null : Directory('$d/themes/gallery');
   }
 

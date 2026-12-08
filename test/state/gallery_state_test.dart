@@ -31,6 +31,9 @@ class _Files extends MockPlatformService {
   final Directory dir;
   @override
   String? externalFilesDir() => dir.path;
+
+  @override
+  String? internalFilesDir() => dir.path;
 }
 
 class _Held extends RidingLockout {

@@ -111,9 +111,12 @@ class PackStore {
 
   static const indexKey = 'theme.packs';
 
-  /// `<externalFilesDir>/themes`; null when Android gives no files folder.
+  /// `<internalFilesDir>/themes`; null when Android gives no files folder.
+  /// The app's own folder, not the external one: that one can be seconds
+  /// late at a start (and a pack a rider keeps would then be missing, and
+  /// their choice read as Classic), and adb can write it.
   static PackStore? atBoot() {
-    final dir = defaultPlatformService().externalFilesDir();
+    final dir = defaultPlatformService().internalFilesDir();
     return dir == null ? null : PackStore(Directory('$dir/themes'));
   }
 

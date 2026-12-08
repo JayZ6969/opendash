@@ -498,6 +498,14 @@ class PlatformPlugin private constructor(
         (external ?: activity.filesDir)?.absolutePath
     }.also { Thread(it, "opendash-external-dir").apply { isDaemon = true }.start() }
 
+    // Already made by Android when the process starts: no wait, unlike the
+    // external folder above.
+    override fun internalFilesDir(): String? = try {
+        activity.filesDir?.absolutePath
+    } catch (_: Exception) {
+        null
+    }
+
     override fun externalFilesDir(): String? = try {
         externalDir.get(400, java.util.concurrent.TimeUnit.MILLISECONDS)
     } catch (_: Exception) {

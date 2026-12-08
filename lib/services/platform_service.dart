@@ -302,6 +302,12 @@ abstract class PlatformService {
   /// by `adb pull` without root; null where there is none.
   String? externalFilesDir();
 
+  /// The app's own files folder (`/data/user/0/<pkg>/files`): there from
+  /// the moment the app starts, and not one adb or another app can write.
+  /// Installed theme packs, riders' own pictures and the kept gallery index
+  /// live here; null where there is none (tests, the web).
+  String? internalFilesDir();
+
   /// What each network the head unit is on can reach of GitHub: one map per
   /// network (`transport`, `default`, `validated`, `dns`, `private_dns`) with
   /// a `hosts` list (`host`, `stage`, and the time each stage took).
