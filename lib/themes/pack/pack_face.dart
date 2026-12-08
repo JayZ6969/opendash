@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
@@ -239,11 +241,14 @@ class _Interpreter {
       'navActive' => k.nav((context, n) => n.active ? child : none),
       'navIdle' => k.nav((context, n) => n.active ? none : child),
       'mediaHasTrack' => k.media((context, m) => m.hasTrack ? child : none),
+      'mediaNone' => k.media((context, m) => m.hasTrack ? none : child),
       'mode' => k.mode((context, m) => _inMode(m, w.mode!) ? child : none),
       'batteryAside' => k.batteryAside((context, a) => a.shown ? child : none),
       'batteryAsideOff' => k.batteryAside((context, a) => a.shown ? none : child),
       'tempsAll' => k.tempsAll((context, all) => all ? child : none),
       'tempsOne' => k.tempsAll((context, all) => all ? none : child),
+      'tempsHeat' => k.temps((context, t, _) => t.heat ? child : none),
+      'tempsCalm' => k.temps((context, t, _) => t.heat ? none : child),
       'heroSpeed' => k.hero((context, h) => h.kind == HeroKind.speed ? child : none),
       'heroLetter' => k.hero((context, h) => h.kind == HeroKind.speed ? none : child),
       'todayRated' => k.today((context, t) => t.efficiency != null ? child : none),
@@ -335,6 +340,9 @@ class _Interpreter {
         color: color,
       );
 
+  /// A soft light in [c] round text or a glyph, [w] wide.
+  static List<Shadow> _glow(Color c, double w) => [Shadow(color: c.withValues(alpha: 0.72), blurRadius: w), Shadow(color: c.withValues(alpha: 0.40), blurRadius: w * 2)];
+
   static Alignment _align(String a, [String v = 'center']) => Alignment(
         switch (a) { 'center' => 0, 'right' => 1, _ => -1 },
         switch (v) { 'top' => -1, 'bottom' => 1, _ => 0 },
@@ -419,7 +427,8 @@ class _Interpreter {
           final color = l.reading(r, own, stateColoured: binding.stateColoured || binding.roles.isNotEmpty);
           final after = _suffix(rest, e.family, e.tabular, e.lineHeight, s, l, unknown: r.unknown, own: e.color, now: color);
           final text = '${e.upperCase ? r.text.toUpperCase() : r.text}${joined != null && (!r.unknown || joined.keep) ? tail : ''}';
-          return _line(text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align,
+          final style = _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight);
+          return _line(text, e.glow > 0 && !l.p.isLight ? style.copyWith(shadows: _glow(color, e.glow)) : style, e.align,
               free: binding.widest == null && !e.shrink, lines: e.lines, after: after, valign: e.valign, key: _named(e));
         }));
     return look(
@@ -451,7 +460,15 @@ class _Interpreter {
   /// in its state's colour.
   Widget glyph(PackGlyph e, _Scope s) {
     final size = math.min(e.rect.width, e.rect.height);
-    Widget draw(Color c) => Center(child: kit?.glyph(e.name, size: size, color: c) ?? lock!.glyph(e.name, size: size, color: c));
+    Widget plain(Color c) => Center(child: kit?.glyph(e.name, size: size, color: c) ?? lock!.glyph(e.name, size: size, color: c));
+    Widget draw(Color c) => e.glow <= 0
+        ? plain(c)
+        : look((l) => l.p.isLight
+            ? plain(c)
+            : Stack(alignment: Alignment.center, children: [
+                ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: e.glow / 2, sigmaY: e.glow / 2), child: Opacity(opacity: 0.6, child: plain(c))),
+                plain(c),
+              ]));
     return look(
       mode: _usesMode([e.color]),
       charge: _usesCharge([e.color]),
@@ -474,8 +491,8 @@ class _Interpreter {
   Widget gauge(PackGauge e, _Scope s) {
     final k = kit;
     final sweep = e.entrance == 'sweep' && k != null && _dash;
-    final colours = [e.fill, e.track, e.regenFill, for (final z in e.zones) z.fill];
-    Widget paint(double reveal) => look(
+    final colours = [e.fill, e.track, e.regenFill, e.head, e.rail, e.ticks?.color, for (final z in e.zones) z.fill];
+    Widget paintFlowing(double reveal, double flow) => look(
           mode: _usesMode(colours),
           charge: _usesCharge(colours),
           badge: s.badge,
@@ -516,12 +533,20 @@ class _Interpreter {
                   radius: e.radius,
                   ticks: ticks == null
                       ? null
-                      : _Ticks(ticks, l.of(ticks.color), _style(ticks.family, ticks.size, 500, l.of(ticks.numeralColor), tabular: true, height: 1.0), g.scaleMax ?? 0),
+                      : _Ticks(ticks, l.of(ticks.color), _style(ticks.family, ticks.size, ticks.weight, l.of(ticks.numeralColor), tabular: true, height: 1.0), g.scaleMax ?? 0),
+                  inner: e.inner,
+                  fade: e.fade,
+                  head: e.head == null ? null : l.of(e.head!),
+                  glow: l.p.isLight ? 0 : e.glow,
+                  rail: e.rail == null ? null : l.of(e.rail!),
+                  flow: flow,
                 ),
               ),
             );
           }),
         );
+    Widget paint(double reveal) => paintFlowing(reveal, 0);
+    if (e.flow && k != null) return k.charging((context, c) => _Flow(running: c.charging, builder: (flow) => paintFlowing(1, flow)));
     return sweep ? k.entrance((context, t) => paint(t.clamp(0.0, 1.0))) : paint(1);
   }
 
@@ -532,9 +557,14 @@ class _Interpreter {
           mode: _usesMode([e.fill, e.stroke, e.edge]),
           charge: _usesCharge([e.fill, e.stroke, e.edge]),
           badge: s.badge,
-          (l) => CustomPaint(
+          (l) => e.appearance != null && (e.appearance == 'light') != l.p.isLight
+              ? const SizedBox.shrink()
+              : CustomPaint(
             size: e.rect.size,
             painter: _ShapePainter(
+              opacity: e.opacity,
+              blur: e.blur,
+              fade: e.fade,
               edge: e.edge == null ? null : l.of(e.edge!),
               shape: e.shape,
               fill: e.fill == null ? null : l.of(e.fill!),
@@ -802,6 +832,47 @@ class _Interpreter {
   }
 }
 
+/// A band's light running up its fill while [running], every 2.2 s, and
+/// nothing animating otherwise.
+class _Flow extends StatefulWidget {
+  const _Flow({required this.running, required this.builder});
+  final bool running;
+  final Widget Function(double flow) builder;
+
+  @override
+  State<_Flow> createState() => _FlowState();
+}
+
+class _FlowState extends State<_Flow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Flow old) {
+    super.didUpdateWidget(old);
+    if (widget.running && !_c.isAnimating) _c.repeat();
+    if (!widget.running && _c.isAnimating) {
+      _c
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _c, builder: (context, _) => widget.builder(widget.running ? _c.value : 0));
+}
+
 /// An arc's scale as it is drawn now.
 class _Ticks {
   const _Ticks(this.t, this.color, this.style, this.max);
@@ -830,7 +901,18 @@ class _GaugePainter extends CustomPainter {
     this.roundUp = false,
     this.radius = 0,
     this.ticks,
+    this.inner = const [],
+    this.fade = const [1, 1],
+    this.head,
+    this.glow = 0,
+    this.rail,
+    this.flow = 0,
   });
+  final double flow;
+  final List<Offset> inner;
+  final List<double> fade;
+  final Color? head, rail;
+  final double glow;
   final bool roundUp;
   final double radius;
   final _Ticks? ticks;
@@ -915,6 +997,8 @@ class _GaugePainter extends CustomPainter {
           });
           canvas.restore();
         }
+      case 'band':
+        _band(canvas, v);
       case 'path':
         if (points.length < 2) return;
         final path = Path()..addPolygon(points, false);
@@ -960,15 +1044,171 @@ class _GaugePainter extends CustomPainter {
     }
   }
 
+  /// The point [t] of the way along [line], by its length.
+  static Offset _at(List<Offset> line, double t) {
+    final lengths = [for (var i = 0; i + 1 < line.length; i++) (line[i + 1] - line[i]).distance];
+    final total = lengths.fold(0.0, (a, b) => a + b);
+    var left = t.clamp(0.0, 1.0) * total;
+    for (var i = 0; i < lengths.length; i++) {
+      if (left <= lengths[i] || i == lengths.length - 1) return Offset.lerp(line[i], line[i + 1], lengths[i] == 0 ? 0 : (left / lengths[i]).clamp(0.0, 1.0))!;
+      left -= lengths[i];
+    }
+    return line.last;
+  }
+
+  /// A band between [points] (outer) and [inner]: its ground fading in
+  /// from the outer edge, the fill from the foot to [v] fading up to the
+  /// value, the bar across at the value over its glow, the edges, then the
+  /// scale along the outer edge with its numerals outside.
+  void _band(Canvas canvas, double v) {
+    if (points.length < 2 || inner.length != points.length) return;
+    final outline = Path()..addPolygon([...points, ...inner.reversed], true);
+    if (track case final t?) {
+      canvas.drawPath(outline, Paint()..shader = _across(t));
+    }
+    final f = v * reveal;
+    if (f > 0.005) {
+      canvas.save();
+      canvas.clipPath(outline);
+      // The outer edge to the value, back down the inner edge.
+      List<Offset> upTo(List<Offset> line) {
+        final out = [line.first];
+        final lengths = [for (var i = 0; i + 1 < line.length; i++) (line[i + 1] - line[i]).distance];
+        final total = lengths.fold(0.0, (a, b) => a + b);
+        var at = 0.0;
+        for (var i = 0; i < lengths.length; i++) {
+          at += lengths[i];
+          if (at / total < f) out.add(line[i + 1]);
+        }
+        out.add(_at(line, f));
+        return out;
+      }
+
+      final a = upTo(points), b = upTo(inner);
+      final block = Path()..addPolygon([...a, ...b.reversed], true);
+      final c = _fillAt(0);
+      final bounds = block.getBounds();
+      canvas.drawPath(
+          block,
+          Paint()
+            ..shader = LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [c.withValues(alpha: fade[0]), c.withValues(alpha: fade[1])])
+                .createShader(Rect.fromPoints(Offset(bounds.left, points.first.dy), Offset(bounds.right, _at(inner, f).dy))));
+      if (flow > 0) {
+        // A light running up the fill, fading in and out at its ends.
+        final fade = (flow < 0.15 ? flow / 0.15 : (flow > 0.85 ? (1 - flow) / 0.15 : 1.0)).clamp(0.0, 1.0);
+        final light = Color.lerp(c, head ?? c, 0.45)!;
+        canvas.drawPath(
+            block,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [light.withValues(alpha: 0), light.withValues(alpha: 0.48 * fade), light.withValues(alpha: 0)],
+                stops: [(flow - 0.22).clamp(0.0, 1.0), flow, (flow + 0.22).clamp(0.0, 1.0)],
+              ).createShader(Rect.fromPoints(Offset(bounds.left, points.first.dy), Offset(bounds.right, _at(inner, f).dy))));
+      }
+      final hOut = _at(points, f), hIn = _at(inner, f);
+      if (glow > 0) {
+        canvas.drawLine(
+            hOut,
+            hIn,
+            Paint()
+              ..color = c.withValues(alpha: 0.75)
+              ..strokeWidth = glow
+              ..strokeCap = StrokeCap.round
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, glow));
+      }
+      if (head case final h?) {
+        canvas.drawLine(
+            hOut,
+            hIn,
+            Paint()
+              ..color = h
+              ..strokeWidth = 3.5
+              ..strokeCap = StrokeCap.round);
+      }
+      canvas.restore();
+    }
+    if (rail case final r?) {
+      final edge = Paint()..style = PaintingStyle.stroke;
+      canvas.drawPath(Path()..addPolygon(points, false), edge..color = r..strokeWidth = 2.6);
+      canvas.drawPath(Path()..addPolygon(inner, false), edge..color = r.withValues(alpha: 0.22)..strokeWidth = 1.2);
+    }
+    if (ticks case final k?) {
+      final marks = <(double, bool, int?)>[];
+      if (k.t.step case final step?) {
+        if (k.max > 0) {
+          for (var n = 0, i = 0; n <= k.max; n += step, i++) {
+            final major = i % k.t.every == 0;
+            marks.add((n / k.max, major, major ? n : null));
+          }
+        }
+      } else {
+        final steps = k.t.count * (k.t.minor + 1);
+        for (var i = 0; i <= steps; i++) {
+          final major = i % (k.t.minor + 1) == 0;
+          marks.add((i / steps, major, major && k.max > 0 ? (k.max * i / steps).round() : null));
+        }
+      }
+      for (final (t, major, n) in marks) {
+        final o = _at(points, t), i = _at(inner, t);
+        final dir = (i - o) / math.max(1e-6, (i - o).distance);
+        final len = major ? k.t.length : k.t.length / 2;
+        canvas.drawLine(o, o + dir * len, Paint()
+          ..color = major ? k.color : k.color.withValues(alpha: k.color.a * 0.5)
+          ..strokeWidth = major ? k.t.width : k.t.width * 0.55);
+        if (n != null && k.t.numerals) {
+          final tp = TextPainter(text: TextSpan(text: '$n', style: k.style), textDirection: TextDirection.ltr)..layout();
+          // Outside the band: away from the inner edge.
+          final left = dir.dx > 0;
+          final x = left ? o.dx - k.t.inset - tp.width : o.dx + k.t.inset;
+          tp.paint(canvas, Offset(x, o.dy - tp.height / 2));
+          tp.dispose();
+        }
+      }
+    }
+  }
+
+  /// The band's ground: [t] faint at the outer edge, gone at the inner.
+  Shader _across(Color t) {
+    final mid = points.length ~/ 2;
+    final outerLeft = points[mid].dx < inner[mid].dx;
+    return LinearGradient(
+      begin: outerLeft ? Alignment.centerLeft : Alignment.centerRight,
+      end: outerLeft ? Alignment.centerRight : Alignment.centerLeft,
+      colors: [t.withValues(alpha: 0.16), t.withValues(alpha: 0.08), t.withValues(alpha: 0)],
+      stops: const [0, 0.45, 1],
+    ).createShader(Rect.fromPoints(points[mid], inner[mid]));
+  }
+
   @override
   bool shouldRepaint(_GaugePainter o) =>
-      o.value != value || o.fill != fill || o.track != track || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
+      o.value != value || o.flow != flow || o.fill != fill || o.track != track || o.head != head || o.rail != rail || o.glow != glow || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
       o.ticks?.max != ticks?.max || o.ticks?.color != ticks?.color ||
       [for (var i = 0; i < zones.length; i++) zones[i] != o.zones[i]].any((x) => x);
 }
 
 class _ShapePainter extends CustomPainter {
-  _ShapePainter({required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points, this.edge});
+  _ShapePainter({required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points, this.edge, this.opacity = 1, this.blur = 0, this.fade});
+  final double opacity, blur;
+  final PackFade? fade;
+
+  /// [c] as the shape paints it: its opacity, its fade across the rect, its soft edge.
+  Paint _paint(Color c, Size size) {
+    final p = Paint()..color = c.withValues(alpha: c.a * opacity);
+    if (fade case final f?) {
+      final (begin, end) = switch (f.to) {
+        'top' => (Alignment.bottomCenter, Alignment.topCenter),
+        'bottom' => (Alignment.topCenter, Alignment.bottomCenter),
+        'left' => (Alignment.centerRight, Alignment.centerLeft),
+        _ => (Alignment.centerLeft, Alignment.centerRight),
+      };
+      p.shader = LinearGradient(begin: begin, end: end, colors: [for (final o in f.opacity) c.withValues(alpha: c.a * o * opacity)], stops: f.stops)
+          .createShader(Offset.zero & size);
+    }
+    if (blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+    return p;
+  }
   final String shape;
   final Color? fill, stroke, edge;
   final double strokeWidth, radius;
@@ -995,7 +1235,7 @@ class _ShapePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = _path(size);
-    if (fill case final f? when shape != 'line') canvas.drawPath(path, Paint()..color = f);
+    if (fill case final f? when shape != 'line') canvas.drawPath(path, _paint(f, size));
     if (edge case final c?) {
       // The left 4 px, inside the shape's own corners.
       canvas.save();
@@ -1016,14 +1256,13 @@ class _ShapePainter extends CustomPainter {
       };
       canvas.drawPath(
         outline,
-        Paint()
+        _paint(s, size)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth > 0 ? strokeWidth : 2
-          ..color = s,
+          ..strokeWidth = strokeWidth > 0 ? strokeWidth : 2,
       );
     }
   }
 
   @override
-  bool shouldRepaint(_ShapePainter o) => o.edge != edge || o.fill != fill || o.stroke != stroke || o.shape != shape || o.radius != radius || o.strokeWidth != strokeWidth;
+  bool shouldRepaint(_ShapePainter o) => o.opacity != opacity || o.blur != blur || o.fade != fade || o.edge != edge || o.fill != fill || o.stroke != stroke || o.shape != shape || o.radius != radius || o.strokeWidth != strokeWidth;
 }

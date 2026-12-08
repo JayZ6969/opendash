@@ -22,12 +22,12 @@ import 'package:opendash/services/platform_provider.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
 import '../conformance/support.dart';
 import 'package:opendash/state/backup_controls.dart';
+import '../helpers/apex.dart';
 
 /// The lockout, held where a test puts it: the shade's gates can be seen
 /// with the scooter still on the dashboard's stopped screen.
@@ -37,7 +37,8 @@ class _HeldLockout extends RidingLockout {
   void hold(bool on) => state = on;
 }
 
-Future<ProviderContainer> boot(WidgetTester tester, {DashSkin theme = const ApexTheme(), bool holdLockout = false, MockPlatformService? platform}) async {
+Future<ProviderContainer> boot(WidgetTester tester, {DashSkin? theme, bool holdLockout = false, MockPlatformService? platform}) async {
+  theme ??= apexTheme;
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -342,7 +343,7 @@ void main() {
       expect(k('volume-meter'), findsOneWidget);
       expect(k('volume-popup'), findsNothing);
       final meter = tester.getRect(k('volume-meter'));
-      expect(meter.topLeft, const ApexTheme().host.volume.at);
+      expect(meter.topLeft, apexTheme.host.volume.at);
       expect(meter.left, greaterThanOrEqualTo(640), reason: 'right of the hero');
       expect(meter.right, lessThanOrEqualTo(ApexLayout.right), reason: 'left of the badge');
       expect(meter.bottom, lessThanOrEqualTo(ApexLayout.heroTop + 190), reason: 'above the caption');

@@ -18,13 +18,13 @@ import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
-import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show shortcutGate;
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
 import 'conformance/support.dart';
+import 'helpers/apex.dart';
 
 Finder k(String key) => find.byKey(ValueKey(key));
 
@@ -103,7 +103,7 @@ void main() {
     });
   });
 
-  final themes = <DashSkin>[const ApexTheme(), const ClassicTheme()];
+  final themes = <DashSkin>[apexTheme, const ClassicTheme()];
   for (final theme in themes) {
     final apex = theme.id == 'apex';
     // Apex writes its keys in capitals; Classic in its own words.
@@ -392,7 +392,7 @@ void main() {
 
   group('Apex bottom row', () {
     testWidgets('with the key: media, the shortcut, APPS, SETTINGS, TRUNK across the row', (tester) async {
-      await boot(tester, const ApexTheme(), installed: ['maps']);
+      await boot(tester, apexTheme, installed: ['maps']);
       final keys = ['shortcut-key', 'apps-key', 'settings-key', 'dash-trunk'];
       expect(rect(tester, 'apex-media').left, ApexLayout.left);
       expect(rect(tester, 'dash-trunk').right, ApexLayout.right + ApexLayout.rightWidth);
@@ -409,7 +409,7 @@ void main() {
     });
 
     testWidgets('None: the media tab takes the room, the other keys keep their size', (tester) async {
-      final c = await boot(tester, const ApexTheme(), installed: ['maps']);
+      final c = await boot(tester, apexTheme, installed: ['maps']);
       final apps = rect(tester, 'apps-key').size, settings = rect(tester, 'settings-key').size, trunk = rect(tester, 'dash-trunk').size;
       c.read(shortcutChoiceProvider.notifier).choose(shortcutNone);
       await settle(tester);

@@ -789,6 +789,9 @@ Reading heroReading(HeroView v, String field) => switch (field) {
       'caption' => v.wordText == null ? Reading(v.unit, dim: true) : _word(v, v.wordText!),
       // The state word on two lines, broken at its first space.
       'stacked' => v.wordText == null ? const Reading('') : _word(v, v.wordText!.replaceFirst(' ', '\n')),
+      // The gear: D while it drives, H on a hill hold; nothing parked, in
+      // reverse or on a stale reading.
+      'gear' => Reading(v.stale || v.kind == HeroKind.park || v.kind == HeroKind.reverse ? '' : (v.kind == HeroKind.hold ? 'H' : 'D')),
       _ => _unknown('hero', field),
     };
 
@@ -968,11 +971,11 @@ class GaugeReading {
 GaugeReading gaugeReading({HeroView? hero, PowerView? power, BatteryView? battery, MediaView? media, MotorView? motor, ChargingView? charging, LockView? lock, required String field}) {
   if (hero != null) return GaugeReading(heroGauge(hero, field).$1, Level.normal, scaleMax: hero.dialMax);
   if (power != null) return GaugeReading(powerGauge(power, field).$1, Level.normal, regen: power.fraction < 0);
-  if (battery != null) return GaugeReading(batteryGauge(battery, field).$1, battery.level, dim: battery.seen, role: battery.charging ? 'charging' : null);
+  if (battery != null) return GaugeReading(batteryGauge(battery, field).$1, battery.level, dim: battery.seen, role: battery.charging ? 'charging' : null, scaleMax: 100);
   if (media != null) return GaugeReading(mediaGauge(media, field).$1, Level.normal);
   if (motor != null) return GaugeReading(motorGauge(motor, field).$1, Level.normal);
-  if (charging != null) return GaugeReading(chargingGauge(charging, field).$1, Level.normal);
-  return GaugeReading(lockGauge(lock!, field).$1, lock.level, dim: lock.socSeen, role: lock.charge != null ? 'charging' : null);
+  if (charging != null) return GaugeReading(chargingGauge(charging, field).$1, Level.normal, scaleMax: 100);
+  return GaugeReading(lockGauge(lock!, field).$1, lock.level, dim: lock.socSeen, role: lock.charge != null ? 'charging' : null, scaleMax: 100);
 }
 
 /// A gauge binding's 0..1, and the level `fillByLevel` draws it in.

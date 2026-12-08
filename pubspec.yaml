@@ -47,14 +47,14 @@ flutter:
     - family: Archivo
       fonts:
         - asset: assets/fonts/Archivo-Variable.ttf
-    # The Apex theme's face (lib/themes/apex/), under the OFL.
+    # The Apex pack's face (assets/packs/apex.odtheme), under the OFL.
     - family: Barlow Condensed
       fonts:
         - asset: assets/fonts/BarlowCondensed-Regular.ttf
           weight: 400
         - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
           weight: 600
-    # The Cockpit theme's face (lib/themes/cockpit/), under the OFL.
+    # The Cockpit pack's face (assets/packs/cockpit.odtheme), under the OFL.
     - family: Chakra Petch
       fonts:
         - asset: assets/fonts/ChakraPetch-Bold.ttf

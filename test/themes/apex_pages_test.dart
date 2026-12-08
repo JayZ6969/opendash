@@ -9,13 +9,14 @@ import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
 import '../conformance/support.dart';
+import '../helpers/apex.dart';
 
-Future<ProviderContainer> boot(WidgetTester tester, {DashSkin theme = const ApexTheme()}) async {
+Future<ProviderContainer> boot(WidgetTester tester, {DashSkin? theme}) async {
+  theme ??= apexTheme;
   tester.view.physicalSize = const Size(1280, 768);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/theme_api.dart';
+import '../../engine/theme_api.dart';
 
 /// Apex in miniature: the power segments, the speed block, the brand bar
 /// under it and the mode badge with the battery segments.

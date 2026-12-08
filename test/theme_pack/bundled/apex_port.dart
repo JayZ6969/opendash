@@ -1,8 +1,6 @@
 // Apex as pack elements, in ApexLayout's coordinates: every rect is where
 // the theme's own widgets laid the thing out (a cell's content starts 4 px
 // of edge and its padding in from the cell).
-import 'package:opendash/themes/engine/theme_api.dart' show DashSkin;
-
 import 'ports.dart';
 
 const _f = 'Barlow Condensed';
@@ -81,7 +79,7 @@ List<Object?> _bottomRow() {
   ];
 }
 
-Map<String, Object?> apexPack(DashSkin t) {
+Map<String, Object?> apexPack() {
   // A cell's content: 4 px of edge and 20 of padding in.
   const cx = _l + 24, cw = _leftW - 44;
   // A label over its value, 66 tall, in the middle of the card.
@@ -90,8 +88,8 @@ Map<String, Object?> apexPack(DashSkin t) {
   // A page's content: 4 of edge and 24 in, 16 short of the right, 12 down.
   const px = 28.0, pw = _rw - 44, pBottom = _pagesH - 12;
   final asideUnit = [sfx(bind: 'range.unit', size: 20, spacing: 2, space: true)];
-  return packFrom(
-    t,
+  return packOver(
+    'apex',
     blurb: 'An orange-on-black race face',
     note: 'After Apex by Hrishikesh (Samarth Technologies).',
     thirdParty: const [

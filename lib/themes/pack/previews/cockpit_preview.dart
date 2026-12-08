@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/theme_api.dart';
+import '../../engine/theme_api.dart';
 
 /// Cockpit in miniature: the twin chevrons, speed filling the left and
 /// power the right, the mark over a big number, the mode word under it,

@@ -1,49 +1,50 @@
-// The bundled packs, built from the code themes they port: the palettes,
-// grounds and host choices are read from the theme itself, so they cannot
-// drift; the layout is written here once, in the theme's own coordinates.
+// The bundled packs. A pack whose code theme is still in the tree is built
+// from it: the palettes, grounds and host choices are read from the theme
+// itself, so they cannot drift. Once the code theme is deleted those are the
+// pack's own, kept in its file; the layout is written here, in the theme's
+// own coordinates, either way.
 // `bundled_packs_test.dart` holds `assets/packs/` equal to this and
 // rewrites it with --dart-define=WRITE_PACKS=true.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/painting.dart';
-import 'package:opendash/themes/apex/apex_theme.dart';
-import 'package:opendash/themes/cockpit/cockpit_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
-import 'package:opendash/themes/motion/blades.dart';
-import 'package:opendash/themes/motion/ember.dart';
-import 'package:opendash/themes/motion/motion_theme.dart';
-import 'package:opendash/themes/motion/pulse.dart';
-import 'package:opendash/themes/motion/ribbon.dart';
-import 'package:opendash/themes/motion/terrain.dart';
 
 import 'apex_port.dart';
 import 'cockpit_port.dart';
 import 'motion_port.dart';
 
-/// Every bundled pack, by the id of the code theme it ports.
-final Map<String, DashSkin> portedThemes = {
-  'apex': const ApexTheme(),
-  'pulse': const PulseTheme(),
-  'ember': const EmberTheme(),
-  'blades': const BladesTheme(),
-  'ribbon': const RibbonTheme(),
-  'terrain': const TerrainTheme(),
-  'cockpit': const CockpitTheme(),
-};
+/// Every bundled pack, in the registry's order.
+const portIds = ['apex', 'pulse', 'ember', 'blades', 'ribbon', 'terrain', 'cockpit'];
 
-Map<String, Object?> portOf(String id) {
-  final t = portedThemes[id]!;
-  return switch (t) {
-    ApexTheme() => apexPack(t),
-    CockpitTheme() => cockpitPack(t),
-    MotionTheme() => motionPack(t, t.art),
-    _ => throw ArgumentError(id),
-  };
-}
+/// The code themes still in the tree, by the id of the pack that ports them.
+final Map<String, DashSkin> portedThemes = {};
+
+Map<String, Object?> portOf(String id) => switch (id) {
+      'apex' => apexPack(),
+      'cockpit' => cockpitPack(),
+      'pulse' || 'ember' || 'blades' || 'ribbon' || 'terrain' => motionPack(id, id),
+      _ => throw ArgumentError(id),
+    };
 
 String encodePack(Map<String, Object?> pack) => '${const JsonEncoder.withIndent(' ').convert(pack)}\n';
 
 // ------------------------------------------------------------ the frame
+
+/// A pack whose code theme is gone: its own palettes, grounds, host
+/// choices and credits as its file has them, the faces from the port.
+Map<String, Object?> packOver(String id, {required Map<String, Object?> dash, List<Object?>? charging, Map<String, Object?>? lock, String? blurb, String? note, List<Map<String, String>>? thirdParty}) {
+  final pack = (jsonDecode(File('assets/packs/$id.odtheme').readAsStringSync()) as Map<String, Object?>);
+  if (blurb != null) pack['blurb'] = blurb;
+  final credits = pack['credits']! as Map<String, Object?>;
+  if (note != null) credits['note'] = note;
+  if (thirdParty != null) credits['thirdParty'] = thirdParty;
+  pack['dash'] = dash;
+  charging == null ? pack.remove('charging') : pack['charging'] = charging;
+  lock == null ? pack.remove('lock') : pack['lock'] = lock;
+  return pack;
+}
 
 /// The parts of a pack every port reads from its theme.
 Map<String, Object?> packFrom(DashSkin t,

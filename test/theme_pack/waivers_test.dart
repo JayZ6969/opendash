@@ -34,6 +34,7 @@ const listed = <String, Set<PackWaiver>>{
   'ember': _motion,
   'blades': _motion,
   'ribbon': _motion,
+  'cockpit': {PackWaiver.mustHaveInBannerReach, PackWaiver.shrinksToFit, PackWaiver.keysToTheAppsHandle},
   'terrain': _motion,
 };
 

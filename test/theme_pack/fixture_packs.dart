@@ -11,9 +11,9 @@ const layoutFixtures = ['full.odtheme', 'cases.odtheme', 'strip.odtheme'];
 /// `pack-<id>`, beside the code theme of the same name), for conformance.
 final packFixtureThemes = [for (final f in layoutFixtures) fixtureTheme(f), ...bundledPackThemes];
 
-/// The bundled packs still beside their code theme (assets/packs/): Apex and
-/// the Motion themes are the registry's own now, and run as themselves.
-const bundledPackIds = ['cockpit'];
+/// The bundled packs still beside their code theme (assets/packs/): none
+/// since Cockpit's code went; every bundled pack is the registry's own.
+const bundledPackIds = <String>[];
 
 final bundledPackThemes = [
   for (final id in bundledPackIds) PackRegistry.bundled(File('assets/packs/$id.odtheme').readAsBytesSync(), id: 'pack-$id')!,

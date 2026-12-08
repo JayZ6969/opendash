@@ -5,9 +5,9 @@ import 'package:opendash/state/ground.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/themes/classic/classic_theme.dart';
-import 'package:opendash/themes/cockpit/cockpit_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opendash/services/prefs_service.dart';
 
@@ -87,7 +87,7 @@ void main() {
 
     test('the theme\'s own ground when there is none, or the theme takes none', () {
       expect(groundFor(classic, palette, const {}), isA<SolidBackground>());
-      final cockpit = const CockpitTheme();
+      final cockpit = themeById('cockpit');
       expect(groundFor(cockpit, cockpit.defaultNight.palette, own), isNot(isA<ImageBackground>()));
     });
 

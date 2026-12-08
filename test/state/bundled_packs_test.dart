@@ -16,7 +16,7 @@ void main() {
     BundledPacks.debugLoadFromDisk();
     expect([for (final t in BundledPacks.themes()) t.id], BundledPacks.ids);
     expect(BundledPacks.failed, isEmpty);
-    expect([for (final t in themeRegistry) t.id], ['classic', ...BundledPacks.ids, 'cockpit']);
+    expect([for (final t in themeRegistry) t.id], ['classic', ...BundledPacks.ids]);
     for (final id in BundledPacks.ids) {
       final t = themeById(id);
       expect(t, isA<PackTheme>(), reason: id);
@@ -26,7 +26,7 @@ void main() {
       expect(t.preview(t.defaultNight.palette).runtimeType.toString(), isNot('PackPreview'), reason: 'its own card picture, as before');
       expect(t.credits, isNotNull);
     }
-    expect({for (final id in BundledPacks.ids.skip(1)) themeById(id).family?.id}, {'motion'});
+    expect({for (final id in const ['pulse', 'ember', 'blades', 'ribbon', 'terrain']) themeById(id).family?.id}, {'motion'});
     expect(themeById('apex').tour!.panel!.names, ['battery', 'performance', 'today']);
   });
 
@@ -42,14 +42,14 @@ void main() {
     expect(themeById('no-such-theme'), same(codeClassic));
   });
 
-  test('reading and building the six stays cheap', () {
+  test('reading and building them all stays cheap', () {
     final bytes = {for (final id in BundledPacks.ids) id: File('assets/packs/$id.odtheme').readAsBytesSync()};
     final clock = Stopwatch()..start();
     for (final b in bytes.values) {
       expect(PackRegistry.bundled(b), isNotNull);
     }
     // ignore: avoid_print
-    print('six bundled packs parsed and built in ${clock.elapsedMilliseconds} ms (test machine, unoptimised)');
+    print('${bytes.length} bundled packs parsed and built in ${clock.elapsedMilliseconds} ms (test machine, unoptimised)');
     expect(clock.elapsedMilliseconds, lessThan(1500));
   });
 }
