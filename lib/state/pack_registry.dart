@@ -22,8 +22,20 @@ abstract final class PackRegistry {
     }
   }
 
+  /// A pack shipped inside OpenDash, under its plain id: checked at build
+  /// time by the test suite (`test/theme_pack/bundled_packs_test.dart`),
+  /// not again on the scooter. [id] stands in for the pack's own in tests,
+  /// beside the code theme of the same name. It names no picture: none of
+  /// the bundled packs has one.
+  static PackTheme? bundled(List<int> bytes, {String? id}) {
+    final pack = parsePack(bytes, bundled: true).pack;
+    if (pack == null || !PackCore.builtInIds.contains(pack.id) || pack.assets.isNotEmpty) return null;
+    return fromPack(id ?? pack.id, pack, const {}, const {}, origin: '');
+  }
+
   /// [e] as a theme; null when its files changed, or no longer parse.
   static PackTheme? load(PackStore store, StoredPack e) {
+    if (!PackStore.installedId(e.storedId)) return null;
     final files = store.read(e);
     if (files == null) return null;
     final pack = parsePack(files.pack).pack;
@@ -68,7 +80,34 @@ abstract final class PackRegistry {
         clear: h.stripClear,
         onCharging: h.stripOnCharging,
       ),
-      lock: LockStyle(layout: LockLayout.values.byName(h.lockLayout), palette: h.lockPalette),
+      lock: LockStyle(
+        layout: LockLayout.values.byName(h.lockLayout),
+        palette: h.lockPalette,
+        keyShape: KeyShape.values.byName(h.lockLook.keyShape),
+        slantedSlots: h.lockLook.slantedSlots,
+        fontFamily: h.lockLook.fontFamily,
+        accent: role[h.lockLook.accent],
+        buttonRadius: h.lockLook.buttonRadius,
+        filledButtons: h.lockLook.filledButtons,
+        upperCase: h.lockLook.upperCase,
+        emergencyHeight: h.lockLook.emergencyHeight,
+      ),
+      settings: SettingsStyle(
+        fontFamily: h.settings.fontFamily,
+        upperCase: h.settings.upperCase,
+        accent: role[h.settings.accent] ?? PaletteRole.bone,
+        header: role[h.settings.header] ?? PaletteRole.ash,
+        radius: h.settings.radius,
+        slanted: h.settings.slanted,
+        filled: h.settings.filled,
+      ),
+      chrome: ChromeStyle(fontFamily: h.chromeFamily, upperCase: h.chromeUpperCase),
+      volume: switch (h.volume) {
+        final v? => VolumeLook(style: VolumeStyle.meter, at: v.at, fontFamily: v.fontFamily, accent: role[v.accent], onCharging: v.onCharging),
+        null => const VolumeLook(),
+      },
+      badge: h.badgeTop == null ? null : BadgePlace(top: h.badgeTop!, onCharging: h.badgeOnCharging),
+      noticeAt: h.noticeAt,
     );
     return host.validate().isEmpty ? host : null;
   }
@@ -141,6 +180,10 @@ abstract final class PackRegistry {
       backgroundNames: {for (final b in pack.backgrounds) b.id: b.name},
       lockGrounds: lockGrounds,
       credits: ThemeCredits(author: pack.credits.author, license: pack.credits.license, note: pack.credits.note),
+      family: switch (pack.family) {
+        final f? => ThemeFamily(f.id, f.name, f.blurb),
+        null => null,
+      },
       origin: origin,
     );
   }

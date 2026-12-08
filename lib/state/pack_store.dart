@@ -105,9 +105,14 @@ class PackStore {
 
   void _save(List<StoredPack> packs) => unawaited(PrefsService.setString(indexKey, jsonEncode([for (final p in packs) p.toJson()])));
 
+  /// Only a bundled pack goes by a plain id (`apex`): an installed one is
+  /// always `pack:<space>/<id>`, so it never stands in for a built-in theme.
+  static bool installedId(String storedId) => RegExp(r'^pack:([0-9a-f]{16}|local)/[a-z][a-z0-9-]{2,23}$').hasMatch(storedId);
+
   /// Null when written; otherwise why not, in the rider's words.
   String? write(String storedId, Uint8List packBytes, Map<String, Uint8List> pngs, Map<String, double> scrims,
       {required String name, required int version, required String origin, required int build}) {
+    if (!installedId(storedId)) return 'This theme is not from a source OpenDash knows.';
     final now = index();
     final replacing = now.where((p) => p.storedId == storedId).toList();
     final others = now.where((p) => p.storedId != storedId).toList();

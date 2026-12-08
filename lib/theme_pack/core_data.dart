@@ -48,6 +48,9 @@ abstract final class PackCore {
       maxInstalledBytes = 40 * 1024 * 1024;
 
   static const families = ['Archivo', 'Barlow Condensed', 'Chakra Petch'];
+
+  /// `VolumeLook.meterSize`.
+  static const volumeMeter = Size(120, 196);
   static const builtInIds = {'classic', 'apex', 'pulse', 'ember', 'blades', 'ribbon', 'terrain', 'cockpit'};
 
   /// The least room each of core's controls takes a touch in.

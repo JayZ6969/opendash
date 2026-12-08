@@ -9,10 +9,10 @@ import 'pack_scenes.dart';
 import 'palette_check.dart';
 import 'picture_check.dart';
 
-typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular});
+typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular, double spacing});
 
 /// One line of [text] as the bundled face draws it.
-Size painterMeasure(String text, {required String family, required double size, required int weight, required bool tabular}) {
+Size painterMeasure(String text, {required String family, required double size, required int weight, required bool tabular, double spacing = 0}) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -22,6 +22,7 @@ Size painterMeasure(String text, {required String family, required double size, 
         fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
         fontVariations: [FontVariation('wght', weight.toDouble())],
         fontFeatures: [if (tabular) const FontFeature.tabularFigures()],
+        letterSpacing: spacing,
       ),
     ),
     textDirection: TextDirection.ltr,
@@ -351,16 +352,17 @@ class _Check {
     return hole.contains(other.rect.topLeft) && hole.contains(other.rect.bottomRight);
   }
 
-  (String text, String family, double size, int weight, bool tabular, bool free)? _drawn(PackElement e) => switch (e) {
-        PackReadout(:final bind, :final family, :final size, :final weight, :final tabular) => (
+  (String text, String family, double size, int weight, bool tabular, bool free, double spacing)? _drawn(PackElement e) => switch (e) {
+        PackReadout(:final bind, :final family, :final size, :final weight, :final tabular, :final spacing) => (
             packBindings[bind]!.widest ?? 'Ag',
             family,
             size,
             weight,
             tabular,
             packBindings[bind]!.widest == null,
+            spacing,
           ),
-        PackLabel(:final text, :final family, :final size, :final weight) => (text, family, size, weight, false, false),
+        PackLabel(:final text, :final family, :final size, :final weight, :final spacing) => (text, family, size, weight, false, false, spacing),
         _ => null,
       };
 
@@ -372,12 +374,12 @@ class _Check {
     }
     final d = _drawn(e);
     if (d == null) return;
-    final (text, family, size, weight, tabular, free) = d;
+    final (text, family, size, weight, tabular, free, spacing) = d;
     if (size < PackCore.textFloor) {
       refuse(PackRule.textFloor, e.path, 'Text of ${size.toStringAsFixed(0)} px; text is at least ${PackCore.textFloor.toStringAsFixed(0)} anywhere.');
       return;
     }
-    final s = measure(text, family: family, size: size, weight: weight, tabular: tabular);
+    final s = measure(text, family: family, size: size, weight: weight, tabular: tabular, spacing: spacing);
     if (s.height > p.rect.height + 0.5 || (!free && s.width > p.rect.width + 0.5)) {
       refuse(PackRule.textFit, e.path,
           '"$text" at ${size.toStringAsFixed(0)} px takes ${s.width.ceil()}x${s.height.ceil()}; the rect is ${p.rect.width.floor()}x${p.rect.height.floor()}.');
@@ -488,8 +490,9 @@ class _Check {
             for (final s in states) (s, _role(p, s), PackCore.textContrast),
         ],
       PackLabel(:final color, :final size) => [for (final (n, c) in named(color)) (n, c, floor(color, size))],
-      PackGauge(:final fill, :final fillByLevel) => [
-          for (final (n, c) in named(fill)) (n, c, PackCore.gaugeContrast),
+      PackGauge(:final fill, :final fillByLevel, :final zones) => [
+          for (final f in {fill, for (final z in zones) z.fill})
+            for (final (n, c) in named(f)) (n, c, PackCore.gaugeContrast),
           if (fillByLevel)
             for (final s in const ['warning', 'critical']) (s, _role(p, s), PackCore.gaugeContrast),
         ],

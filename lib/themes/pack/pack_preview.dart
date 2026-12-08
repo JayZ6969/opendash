@@ -25,6 +25,10 @@ class PackPreview extends CustomPainter {
     for (final e in list) {
       final r = e.rect.shift(at);
       switch (e) {
+        case PackShape(shape: 'poly', :final fill, :final stroke, :final points):
+          final paint = Paint()..color = _c(fill ?? stroke);
+          if (fill == null) paint..style = PaintingStyle.stroke..strokeWidth = 4;
+          canvas.drawPath(Path()..addPolygon([for (final o in points) o + r.topLeft], true), paint);
         case PackShape(:final shape, :final fill, :final stroke, :final radius):
           final paint = Paint()..color = _c(fill ?? stroke);
           if (fill == null) paint..style = PaintingStyle.stroke..strokeWidth = 4;
@@ -36,6 +40,9 @@ class PackPreview extends CustomPainter {
             default:
               canvas.drawRect(r, paint);
           }
+        case PackGauge(kind: 'path', :final track, :final points, :final thickness):
+          final line = Path()..addPolygon([for (final o in points) o + r.topLeft], false);
+          canvas.drawPath(line, Paint()..color = _c(track ?? 'slate')..style = PaintingStyle.stroke..strokeWidth = math.max(thickness, 8));
         case PackGauge(:final kind, :final track, :final fill, :final start, :final sweep, :final thickness):
           final t = Paint()..color = _c(track ?? 'slate');
           final f = Paint()..color = _c(fill);

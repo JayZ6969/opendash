@@ -177,6 +177,7 @@ class _Interpreter {
       'parked' => k.moving((context, moving) => moving ? const SizedBox.shrink() : child),
       'riding' => k.moving((context, moving) => moving ? child : const SizedBox.shrink()),
       'navActive' => k.nav((context, n) => n.active ? child : const SizedBox.shrink()),
+      'navIdle' => k.nav((context, n) => n.active ? const SizedBox.shrink() : child),
       'mediaHasTrack' => k.media((context, m) => m.hasTrack ? child : const SizedBox.shrink()),
       'mode' => k.mode((context, m) => _inMode(m, w.mode!) ? child : const SizedBox.shrink()),
       _ => const SizedBox.shrink(),
@@ -251,9 +252,10 @@ class _Interpreter {
 
   static Widget _gauge((double, Level) g, Widget Function(double, Level) build) => build(g.$1, g.$2);
 
-  static TextStyle _style(String family, double size, int weight, Color color, {bool tabular = false}) => TextStyle(
+  static TextStyle _style(String family, double size, int weight, Color color, {bool tabular = false, double spacing = 0}) => TextStyle(
         fontFamily: family,
         fontSize: size,
+        letterSpacing: spacing,
         fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
         fontVariations: [FontVariation('wght', weight.toDouble())],
         fontFeatures: [if (tabular) const FontFeature.tabularFigures()],
@@ -288,7 +290,7 @@ class _Interpreter {
       badge: s.badge,
       (l) => reading(e.bind, s, (r) {
         final color = l.reading(r, l.of(e.color), stateColoured: binding.stateColoured);
-        return _line(r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular), e.align, free: binding.widest == null);
+        return _line(r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing), e.align, free: binding.widest == null);
       }),
     );
   }
@@ -296,7 +298,7 @@ class _Interpreter {
   Widget label(PackLabel e, _Scope s) => look(
         mode: _usesMode([e.color]),
         badge: s.badge,
-        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color)), e.align, free: false),
+        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing), e.align, free: false),
       );
 
   // -------------------------------------------------------------- gauges
@@ -305,7 +307,7 @@ class _Interpreter {
     final k = kit;
     final sweep = e.entrance == 'sweep' && k != null && _dash;
     Widget paint(double reveal) => look(
-          mode: _usesMode([e.fill, e.track]),
+          mode: _usesMode([e.fill, e.track, for (final z in e.zones) z.fill]),
           badge: s.badge,
           (l) => fraction(
             e.bind,
@@ -320,6 +322,10 @@ class _Interpreter {
                   value: v,
                   track: e.track == null ? null : l.of(e.track!),
                   fill: e.fillByLevel && level != Level.normal ? (level == Level.critical ? l.p.critical : l.p.warning) : l.of(e.fill),
+                  zones: e.fillByLevel ? const [] : [for (final z in e.zones) (z.from, l.of(z.fill))],
+                  gap: e.gap,
+                  lean: e.lean,
+                  points: e.points,
                   thickness: e.thickness,
                   start: e.start,
                   sweep: e.sweep,
@@ -402,6 +408,8 @@ class _Interpreter {
 
   static List<String?> _styleColours(Map<String, Object> style) => [for (final k in const ['fill', 'foreground', 'border']) style[k] as String?];
 
+  static Map<String, Object> _primary(Map<String, Object> style) => (style['primary'] as Map<String, Object>?) ?? const {};
+
   /// [list], in a room of its own: their rects are relative to it.
   Widget _inner(List<PackElement> list, _Scope s) =>
       Stack(clipBehavior: Clip.none, children: [for (final x in list) placed(x, s)]);
@@ -454,7 +462,7 @@ class _Interpreter {
           alignment: Alignment.topLeft,
           minHeight: 0,
           maxHeight: double.infinity,
-          child: styled((st) => k.modePicker(size: size, style: st)),
+          child: styled((st) => k.modePicker(size: size, style: st, shape: e.style['rowShape'] == 'slanted' ? RowShape.slanted : RowShape.rounded)),
         );
       case 'trip':
         return k.trip((context, t, tap, reset) {
@@ -484,7 +492,14 @@ class _Interpreter {
       case 'mediaTransport':
         return Align(
           alignment: Alignment.centerLeft,
-          child: styled((st) => k.mediaTransport(keySize: math.max(PackCore.touchMin, math.min(size.height, (size.width - 16) / 3)), style: st)),
+          child: look(
+            mode: _usesMode([..._styleColours(e.style), ..._styleColours(_primary(e.style))]),
+            (l) => k.mediaTransport(
+              keySize: math.max(PackCore.touchMin, math.min(size.height, (size.width - 16) / 3)),
+              style: _controlStyle(e.style, l),
+              primary: e.style['primary'] == null ? null : _controlStyle({..._primary(e.style), 'labelSize': 24.0}, l),
+            ),
+          ),
         );
       case 'navClose':
         return styled((st) => k.navClose(size: size, style: st));
@@ -540,6 +555,10 @@ class _GaugePainter extends CustomPainter {
     required this.value,
     required this.track,
     required this.fill,
+    this.zones = const [],
+    this.gap = 4,
+    this.lean = 0,
+    this.points = const [],
     required this.thickness,
     required this.start,
     required this.sweep,
@@ -554,6 +573,27 @@ class _GaugePainter extends CustomPainter {
   final bool vertical;
   final int count;
 
+  /// From where along the gauge the fill is another colour.
+  final List<(double, Color)> zones;
+  final double gap, lean;
+  final List<Offset> points;
+
+  Color _fillAt(double at) {
+    var c = fill;
+    for (final (from, z) in zones) {
+      if (at + 1e-9 >= from) c = z;
+    }
+    return c;
+  }
+
+  /// [fill] over the stretch [a]..[b] of the gauge, split where a zone starts.
+  void _zoned(double a, double b, void Function(double from, double to, Color c) paint) {
+    final cuts = [a, for (final (from, _) in zones) if (from > a && from < b) from, b];
+    for (var i = 0; i + 1 < cuts.length; i++) {
+      paint(cuts[i], cuts[i + 1], _fillAt(cuts[i]));
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final v = value.clamp(0.0, 1.0);
@@ -567,7 +607,7 @@ class _GaugePainter extends CustomPainter {
           ..strokeCap = StrokeCap.round;
         final a0 = start * math.pi / 180, full = sweep * math.pi / 180 * reveal;
         if (track case final t?) canvas.drawArc(oval, a0, full, false, paint..color = t);
-        if (v > 0) canvas.drawArc(oval, a0, full * v, false, paint..color = fill);
+        if (v > 0) _zoned(0, v, (from, to, c) => canvas.drawArc(oval, a0 + full * from, full * (to - from), false, paint..color = c));
       case 'bar':
         final cross = math.min(thickness, vertical ? size.width : size.height);
         final along = (vertical ? size.height : size.width) * reveal;
@@ -576,9 +616,39 @@ class _GaugePainter extends CustomPainter {
             ? Rect.fromLTWH((size.width - cross) / 2, size.height - along * f, cross, along * f)
             : Rect.fromLTWH(0, (size.height - cross) / 2, along * f, cross);
         if (track case final t?) canvas.drawRRect(RRect.fromRectAndRadius(part(1), radius), Paint()..color = t);
-        if (v > 0) canvas.drawRRect(RRect.fromRectAndRadius(part(v), radius), Paint()..color = fill);
+        if (v > 0 && zones.isEmpty) canvas.drawRRect(RRect.fromRectAndRadius(part(v), radius), Paint()..color = fill);
+        if (v > 0 && zones.isNotEmpty) {
+          canvas.save();
+          canvas.clipRRect(RRect.fromRectAndRadius(part(v), radius));
+          _zoned(0, v, (from, to, c) {
+            final r = vertical
+                ? Rect.fromLTRB(0, size.height - along * to, size.width, size.height - along * from)
+                : Rect.fromLTRB(along * from, 0, along * to, size.height);
+            canvas.drawRect(r, Paint()..color = c);
+          });
+          canvas.restore();
+        }
+      case 'path':
+        if (points.length < 2) return;
+        final path = Path()..addPolygon(points, false);
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = thickness
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        final metrics = path.computeMetrics().toList();
+        final length = metrics.fold<double>(0, (a, m) => a + m.length);
+        void along(double from, double to, Color c) {
+          var at = 0.0;
+          for (final m in metrics) {
+            final s = (from * length - at).clamp(0.0, m.length), e = (to * length - at).clamp(0.0, m.length);
+            if (e > s) canvas.drawPath(m.extractPath(s, e), paint..color = c);
+            at += m.length;
+          }
+        }
+        if (track case final t?) along(0, reveal, t);
+        if (v > 0) _zoned(0, v * reveal, along);
       default:
-        const gap = 4.0;
         final cross = math.min(thickness, vertical ? size.width : size.height);
         final along = vertical ? size.height : size.width;
         final each = (along - gap * (count - 1)) / count;
@@ -589,15 +659,25 @@ class _GaugePainter extends CustomPainter {
           final r = vertical
               ? Rect.fromLTWH((size.width - cross) / 2, size.height - o - each, cross, each)
               : Rect.fromLTWH(o, (size.height - cross) / 2, each, cross);
-          final c = i < lit ? fill : track;
-          if (c != null) canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), Paint()..color = c);
+          final c = i < lit ? _fillAt(i / count) : track;
+          if (c == null) continue;
+          if (lean > 0 && !vertical) {
+            // A slanted cut: the top edge set right of the foot by [lean] of the height.
+            final l = math.min(r.height * lean, r.width * 0.45);
+            canvas.drawPath(
+                Path()..addPolygon([Offset(r.left + l, r.top), Offset(r.right, r.top), Offset(r.right - l, r.bottom), Offset(r.left, r.bottom)], true),
+                Paint()..color = c);
+          } else {
+            canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(2)), Paint()..color = c);
+          }
         }
     }
   }
 
   @override
   bool shouldRepaint(_GaugePainter o) =>
-      o.value != value || o.fill != fill || o.track != track || o.reveal != reveal || o.kind != kind || o.thickness != thickness;
+      o.value != value || o.fill != fill || o.track != track || o.reveal != reveal || o.kind != kind || o.thickness != thickness || o.zones.length != zones.length ||
+      [for (var i = 0; i < zones.length; i++) zones[i] != o.zones[i]].any((x) => x);
 }
 
 class _ShapePainter extends CustomPainter {
