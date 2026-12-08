@@ -104,6 +104,7 @@ class _Check {
     if (pack.lock case final lock?) {
       _face(lock.elements, PackFace.lock, PackCore.lockFaceFor(pack.host.lockLayout).size, 'lock');
     }
+    if (pack.host.stripClear && pack.host.statusStrip == 'bottom') _underClearStrip();
     if (pack.host.stripOnCharging && pack.charging == null) {
       refuse(PackRule.badValue, 'host.strip.onCharging', 'The strip stays along the bottom only on the pack\'s own charging face, and it has none.');
     }
@@ -138,6 +139,24 @@ class _Check {
         _overlaps(shown, scene);
         for (final p in shown) {
           if (_drawnSize(p.e) case final size? when size >= PackCore.textFloor) _movingFloor(p, scene);
+        }
+      }
+    }
+  }
+
+  /// Under a clear strip only the ground lies: what core's icons are held
+  /// to. A shape, a picture or art there would change it unmeasured.
+  void _underClearStrip() {
+    final faces = {
+      'dash': pack.dash is PackElements ? (pack.dash as PackElements).elements : const <PackElement>[],
+      if (pack.host.stripOnCharging) 'charging': pack.charging ?? const <PackElement>[],
+    };
+    for (final list in faces.values) {
+      for (final e in list) {
+        if (e is PackArt) {
+          refuse(PackRule.underCore, e.path, 'Art moves under core\'s clear strip: a clear strip needs a still ground.');
+        } else if ((e is PackShape || e is PackImageElement) && e.rect.deflate(0.5).overlaps(PackCore.stripBand)) {
+          refuse(PackRule.underCore, e.path, 'Lies under core\'s clear strip (${PackCore.stripBand}), whose icons are held to the ground alone.');
         }
       }
     }

@@ -5,7 +5,7 @@ import 'package:opendash/theme_pack/pack_format.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
 
 /// The layout packs among the fixtures, drawn as an installed pack is.
-const layoutFixtures = ['full.odtheme', 'cases.odtheme'];
+const layoutFixtures = ['full.odtheme', 'cases.odtheme', 'strip.odtheme'];
 
 /// The layout fixtures as installed themes, for conformance.
 final packFixtureThemes = [for (final f in layoutFixtures) fixtureTheme(f)];

@@ -16,6 +16,7 @@ import '../theme/dash_theme.dart';
 import 'settings_state.dart';
 import 'theme_choice.dart';
 import 'active_theme.dart';
+import 'screen_state.dart';
 import 'toast_state.dart';
 import 'safety_screen.dart';
 import 'sun_times.dart';
@@ -137,7 +138,13 @@ final keyboardThemeProvider = Provider<void>((ref) {
 /// often at night"); Auto already turns dark at sunset, and stock's
 /// charging screen follows the rider's mood, so Light now means light
 /// (2026-12-07).
-final shownThemeProvider = Provider<DashTheme>((ref) => ref.watch(activePaletteProvider));
+final shownThemeProvider = Provider<DashTheme>((ref) {
+  // A theme may give the lock screen one of its own palettes, whatever the
+  // appearance (`LockStyle.palette`).
+  final lockPalette = ref.watch(activeSkinProvider.select((t) => t.host.lock.palette == null ? null : t.palette(t.host.lock.palette!)?.palette));
+  if (lockPalette != null && ref.watch(screenStateProvider) == ScreenState.locked) return lockPalette;
+  return ref.watch(activePaletteProvider);
+});
 
 final uiThemeProvider = NotifierProvider<UiThemeNotifier, DashTheme>(UiThemeNotifier.new);
 

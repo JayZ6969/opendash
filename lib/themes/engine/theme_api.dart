@@ -347,7 +347,8 @@ class StripStyle {
   static const band = Rect.fromLTWH(0, 696, 1280, 72);
   static const leadingRect = Rect.fromLTWH(24, 696, 216, 72);
   static const centreRect = Rect.fromLTWH(480, 696, 320, 72);
-  static const regionId = 'status-strip';
+  /// Its region and scrim, by the name the pack check gives it.
+  static const regionId = 'host.strip.clear';
 
   /// The kit's keys a slot may hold: the strip's own kind of key. Each is
   /// held to `DashTouch.min` wide and `DashTouch.control` tall, as the

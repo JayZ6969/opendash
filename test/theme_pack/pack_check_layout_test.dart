@@ -212,6 +212,14 @@ void main() {
     }
 
     checks('the strip at the bottom, no options', bottom());
+    test('the strip fixture passes, every option at once', () {
+      final r = checkPack(parsePack(File('test/theme_pack/fixtures/strip.odtheme').readAsBytesSync()).pack!, pictures: pictures);
+      expect(r, isEmpty, reason: r.join('\n'));
+    });
+    test('art, a shape or a picture under a clear strip', () {
+      final r = check(bottom(strip: slots(clear: true)));
+      expect({for (final x in r) if (x.rule == PackRule.underCore) x.where.split(' (').last}, {'art pulse)', 'shape circle)', 'image)'}, reason: r.join('\n'));
+    });
     checks('a readout in the leading slot and the trunk in the centre on the charging face',
         bottom(strip: slots(leading: [soc()], centre: [soc([0, 8, 200, 56]), trunk()], onCharging: true)));
     checks('a slot\'s element past its slot', bottom(strip: slots(leading: [soc([40, 8, 200, 56])])), rule: PackRule.offCanvas, where: 'host.strip.slots.leading');

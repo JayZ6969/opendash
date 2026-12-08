@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/screens/dashboard/dashboard_screen.dart';
+import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 import 'package:opendash/theme_pack/core_data.dart';
@@ -243,6 +244,9 @@ void main() {
         ..setServiceIndicator(false);
       await d.settle();
       expect(_near(d.rect('slot-centre'), StripStyle.centreRect), isTrue);
+      d.container.read(toastProvider.notifier).show('Park on level ground to turn on hill hold');
+      await d.settle();
+      expect(d.rect('slot-centre')?.width ?? 0, 0, reason: 'a message takes the clock\'s room and the centre\'s');
     });
 
     testWidgets('only along the bottom, and not over a full-screen page', (tester) async {

@@ -83,7 +83,8 @@ abstract final class PackRegistry {
     final host = layout ? hostOf(pack.host) : null;
     if (layout && host == null) return null;
     final base = classicTheme;
-    BackgroundSpec? ground(PackGround g, PackPalette p, Map<String, Rect> regions, String prefix) => switch (g) {
+    // [regions]: scrim name to where it lies.
+    BackgroundSpec? ground(PackGround g, PackPalette p, Map<String, Rect> regions) => switch (g) {
           PackSolid(:final color) => BackgroundSpec.solid(p.colors.role(color) ?? p.colors.ink),
           PackGradient(:final colors, :final stops, :final begin, :final end) => BackgroundSpec.gradient(
               [for (final c in colors) p.colors.role(c) ?? p.colors.ink],
@@ -95,18 +96,21 @@ abstract final class PackRegistry {
               ? null
               : ImageBackground(pngPaths[asset]!, ink: p.colors.ink, scrims: [
                   for (final MapEntry(:key, :value) in regions.entries)
-                    if (scrims['$prefix.$key'] case final s? when s > 0) ScrimRegion(value, s),
+                    if (scrims[key] case final s? when s > 0) ScrimRegion(value, s),
                 ]),
         };
 
-    // A layout's scrims are drawn under each element by the theme.
-    final dashRegions = layout ? const <String, Rect>{} : {for (final r in base.protectedRegions) r.id: r.rect};
-    final lockRegions = {for (final r in PackCore.lockRegionsFor(pack.host.lockLayout)) r.id: r.rect};
+    // A layout's scrims are drawn under each element by the theme; core's
+    // strip, drawn with no band of its own, has its own.
+    final dashRegions = layout
+        ? {if (pack.host.stripClear) StripStyle.regionId: StripStyle.band}
+        : {for (final r in base.protectedRegions) 'classic.${r.id}': r.rect};
+    final lockRegions = {for (final r in PackCore.lockRegionsFor(pack.host.lockLayout)) 'lock.${r.id}': r.rect};
     final grounds = <String, Map<String, BackgroundSpec>>{};
     for (final b in pack.backgrounds) {
       final byPalette = <String, BackgroundSpec>{};
       for (final p in pack.palettes) {
-        final g = ground(p.light ? b.light : b.dark, p, dashRegions, 'classic');
+        final g = ground(p.light ? b.light : b.dark, p, dashRegions);
         if (g == null) return null;
         byPalette[p.id] = g;
       }
@@ -115,7 +119,7 @@ abstract final class PackRegistry {
     final lockGrounds = <String, BackgroundSpec>{};
     if (pack.lock?.background case final b?) {
       for (final p in pack.palettes) {
-        final g = ground(p.light ? b.light : b.dark, p, lockRegions, 'lock');
+        final g = ground(p.light ? b.light : b.dark, p, lockRegions);
         if (g == null) return null;
         lockGrounds[p.id] = g;
       }

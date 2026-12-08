@@ -131,4 +131,40 @@ void main() {
       if (picture) expect(tester.widget<ColoredBox>(scrim).color.a, closeTo(0.3, 0.01));
     });
   }
+
+  group('a pack with core\'s options from PR #16', () {
+    final strip = fixtureTheme('strip.odtheme');
+    test('its host says them', () {
+      final h = strip.host;
+      expect((h.statusStrip, h.strip.clear, h.strip.onCharging), (StripEdge.bottom, true, true));
+      expect(h.strip.slots, {StripSlot.leading, StripSlot.centre});
+      expect((h.lock.layout, h.lock.palette), (LockLayout.centre, 'night'));
+      expect(strip.groundRegions.map((r) => r.id), contains(StripStyle.regionId));
+    });
+
+    testWidgets('its slots draw in the strip, the trunk there only on the charging face', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: strip);
+      final soc = d.rect('pack-host.strip.slots.leading[0]')!;
+      expect(StripStyle.leadingRect.inflate(0.5).contains(soc.topLeft) && StripStyle.leadingRect.inflate(0.5).contains(soc.bottomRight), isTrue, reason: '$soc');
+      expect(_text(tester, 'pack-host.strip.slots.leading[0]').$1, endsWith('%'));
+      expect(d.rect('pack-host.strip.slots.centre[0]'), isNotNull);
+      expect(find.byKey(const ValueKey('dash-trunk')), findsNothing);
+      d.vehicle.setCharging(true);
+      await d.settle();
+      await d.settle();
+      final trunk = d.rect('dash-trunk')!;
+      expect(StripStyle.centreRect.inflate(0.5).contains(trunk.topLeft) && StripStyle.centreRect.inflate(0.5).contains(trunk.bottomRight), isTrue, reason: '$trunk');
+      expect(find.byKey(const ValueKey('dash-trunk')), findsOneWidget);
+    });
+
+    testWidgets('its lock face lies in the band under the centred keys', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: strip);
+      d.vehicle.setLocked(true);
+      await d.settle();
+      final face = d.rect('lock-face')!;
+      expect(face, LockStyle.centreFace);
+      final keypad = const LockStyle(layout: LockLayout.centre).keypadRect;
+      expect(d.rect('lock-emergency')!.right, lessThanOrEqualTo(keypad.left));
+    });
+  });
 }

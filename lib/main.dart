@@ -711,7 +711,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
           height: StatusBar.height,
           child: RepaintBoundary(
             child: ColoredBox(
-              color: ref.watch(uiThemeProvider).ink,
+              color: ref.watch(stripClearProvider) ? const Color(0x00000000) : ref.watch(uiThemeProvider).ink,
               // At the bottom edge the swipe up into Apps starts on the
               // strip itself; it only listens, so the cells under it
               // still take their taps.

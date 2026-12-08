@@ -142,7 +142,7 @@ class StatusBar extends ConsumerWidget {
           if (arrows) const Positioned.fill(child: TurnCorners()),
           Positioned.fill(
             child: CustomMultiChildLayout(
-              delegate: _StripLayout(clockGivesWay: !telltalesHere),
+              delegate: _StripLayout(clockGivesWay: !telltalesHere, messageUp: message != null),
               children: [
           for (final MapEntry(key: slot, value: child) in slots.entries)
             LayoutId(id: slot == StripSlot.leading ? _Slot.leading : _Slot.centre, child: ClipRect(child: child)),
@@ -413,8 +413,11 @@ enum _Slot { leading, left, middle, right, centre }
 /// until they go: the tell-tales are what a rider must see (2026-12-01,
 /// Apex's tell-tales moved beside the lamps).
 class _StripLayout extends MultiChildLayoutDelegate {
-  _StripLayout({required this.clockGivesWay});
+  _StripLayout({required this.clockGivesWay, this.messageUp = false});
   final bool clockGivesWay;
+
+  /// A message is in the clock's place: the centre slot steps aside for it.
+  final bool messageUp;
 
   static const leftAt = 128.0;
   // The right group ends where the right turn arrow's box begins
@@ -451,9 +454,9 @@ class _StripLayout extends MultiChildLayoutDelegate {
     var from = leftFrom + left.width + gap;
     if (centred) {
       const r = StripStyle.centreRect;
-      // The lamps and connectivity are what a rider must see: the centre
-      // steps aside while either reaches it.
-      final fits = from <= r.left && rightStart - rightGap >= r.right;
+      // The lamps, connectivity and a message are what a rider must see:
+      // the centre steps aside while one reaches it.
+      final fits = !messageUp && from <= r.left && rightStart - rightGap >= r.right;
       layoutChild(_Slot.centre, BoxConstraints.tight(fits ? r.size : Size.zero));
       positionChild(_Slot.centre, Offset(r.left, 0));
       if (fits) from = r.right + gap;
@@ -473,7 +476,7 @@ class _StripLayout extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_StripLayout old) => old.clockGivesWay != clockGivesWay;
+  bool shouldRelayout(_StripLayout old) => old.clockGivesWay != clockGivesWay || old.messageUp != messageUp;
 }
 
 /// The time in the strip, made smaller when the room [_StripLayout] gives
