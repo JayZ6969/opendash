@@ -150,6 +150,13 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.14': ReleaseNotes('0.6.0-beta.14', [
+    ReleaseNote(
+      'classic-offline',
+      'Classic is built into OpenDash and stays ready without Wi-Fi.',
+      kind: NoteKind.improved,
+    ),
+  ]),
   '0.6.0-beta.13': ReleaseNotes('0.6.0-beta.13', [
     ReleaseNote(
       'themes-carry-over',
