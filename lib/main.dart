@@ -118,7 +118,6 @@ import 'widgets/overlays/firmware_overlays.dart';
 import 'state/firmware_state.dart';
 import 'state/ota_state.dart';
 import 'services/build_info.dart';
-import 'widgets/overlays/greeting_overlay.dart';
 import 'widgets/overlays/access_prompt_overlay.dart';
 import 'widgets/overlays/passcode_gate_overlay.dart';
 import 'widgets/overlays/restart_confirm_overlay.dart';
@@ -969,7 +968,6 @@ class _Root extends ConsumerWidget {
             const ConnectionBadge(),
           ],
           if (optional) ...[
-            const GreetingOverlay(),
             const VolumeOverlay(),
             const TripResetDialog(),
             const SohDialog(),

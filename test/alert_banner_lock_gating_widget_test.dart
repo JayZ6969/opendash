@@ -305,6 +305,9 @@ void main() {
       await settle(tester);
       expect(k('greeting'), findsOneWidget);
       expect(container.read(greetingProvider), endsWith(', Owner'));
+      // In the strip, as a message: over none of the theme's dash.
+      final strip = tester.getRect(find.byType(StatusBar).first), g = tester.getRect(k('greeting'));
+      expect(strip.top <= g.top && g.bottom <= strip.bottom, isTrue, reason: 'greeting $g, strip $strip');
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 600));
       expect(k('greeting'), findsNothing);
