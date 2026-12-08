@@ -1865,7 +1865,7 @@ class _TodayModes extends StatelessWidget {
             for (final m in t.modes)
               Expanded(
                 child: Padding(
-                  key: ValueKey('block-mode-${m.mode?.name ?? 'custom'}'),
+                  key: ValueKey('${style.keys ?? 'block-mode'}-${m.mode?.name ?? 'custom'}'),
                   padding: const EdgeInsets.only(right: 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1908,7 +1908,7 @@ class _ChargeRanges extends StatelessWidget {
         const SizedBox(height: 8),
         for (final r in c.ranges)
           Padding(
-            key: ValueKey('block-range-${r.mode?.name ?? 'custom'}'),
+            key: ValueKey('${style.keys ?? 'block-range'}-${r.mode?.name ?? 'custom'}'),
             padding: const EdgeInsets.only(bottom: 4),
             child: SizedBox(
               height: row,
@@ -1965,7 +1965,7 @@ class _ChargeHistory extends StatelessWidget {
             const SizedBox(height: 4),
             for (final (i, r) in rows.indexed)
               SizedBox(
-                key: ValueKey('block-history-$i'),
+                key: ValueKey('${style.keys ?? 'block-history'}-$i'),
                 height: 33,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,

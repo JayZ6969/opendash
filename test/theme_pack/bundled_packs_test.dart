@@ -14,7 +14,6 @@ import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/theme_pack/pack_check.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
-import 'package:opendash/themes/registry.dart';
 
 import '../conformance/support.dart';
 import 'bundled/ports.dart';
@@ -49,7 +48,7 @@ void main() {
       });
 
       test('is its theme: the plain id, the palettes, the host choices', () {
-        final code = themeById(id);
+        final code = portedThemes[id]!;
         final pack = PackRegistry.bundled(file.readAsBytesSync())!;
         expect(pack.id, id);
         expect(pack.name, code.name);

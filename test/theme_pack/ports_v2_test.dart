@@ -20,6 +20,23 @@ Map<String, dynamic> bundled(String id) => jsonDecode(File('assets/packs/$id.odt
 List<dynamic> dash(Map<String, dynamic> j) => (j['dash'] as Map)['elements'] as List;
 Map<String, dynamic> bound(List<dynamic> list, String bind) => list.cast<Map<String, dynamic>>().firstWhere((e) => e['bind'] == bind);
 Map<String, dynamic> named(List<dynamic> list, String name) => list.cast<Map<String, dynamic>>().firstWhere((e) => e['name'] == name);
+/// Every element under [node], groups, controls and pages opened.
+Iterable<Map<String, dynamic>> all(Object? node) sync* {
+  if (node is List) {
+    for (final x in node) {
+      yield* all(x);
+    }
+  } else if (node is Map<String, dynamic>) {
+    if (node['kind'] != null) yield node;
+    for (final k in const ['children', 'child', 'figure', 'reset']) {
+      yield* all(node[k]);
+    }
+  }
+}
+
+/// The odometer's group while the aside is off.
+Map<String, dynamic> odo(Map<String, dynamic> j) => all(dash(j)).firstWhere((e) => e['kind'] == 'group' && e['when'] is List && (e['when'] as List).contains('batteryAsideOff'));
+
 List<dynamic> page(Map<String, dynamic> j, int i) => ((dash(j).cast<Map<String, dynamic>>().firstWhere((e) => e['kind'] == 'pages'))['children'] as List)[i] as List;
 
 List<PackRefusal> parseOnly(Map<String, dynamic> j) => parsePack(utf8.encode(jsonEncode(j)), bundled: true).refusals;
@@ -92,12 +109,11 @@ void main() {
   group('conditions', () {
     test('a list must all hold, up to three, each one the format knows', () {
       final j = bundled('apex');
-      final odo = bound(dash(j), 'ride.odo');
-      expect(odo['when'], ['navIdle', 'batteryAsideOff']);
-      odo['when'] = ['navIdle', 'batteryAsideOff', 'parked', 'riding'];
+      expect(odo(j)['when'], ['navIdle', 'batteryAsideOff']);
+      odo(j)['when'] = ['navIdle', 'batteryAsideOff', 'parked', 'riding'];
       refused(j, 'up to three');
       final k = bundled('apex');
-      bound(dash(k), 'ride.odo')['when'] = ['navIdle', 'sometimes'];
+      odo(k)['when'] = ['navIdle', 'sometimes'];
       refused(k, '"sometimes" is not one of');
     });
 
@@ -221,7 +237,7 @@ void main() {
         ('ride.odo', 'colorParked', 'brand', 'Only the speed'),
       ]) {
         final j = bundled('apex');
-        bound(dash(j), bind)[key] = value;
+        all(dash(j)).firstWhere((e) => e['bind'] == bind)[key] = value;
         refused(j, why);
       }
       final j = bundled('apex');

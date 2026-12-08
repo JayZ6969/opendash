@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
-import 'apex_theme.dart';
 
 /// Apex in miniature: the power segments, the speed block, the brand bar
 /// under it and the mode badge with the battery segments.
@@ -12,7 +11,8 @@ class ApexPreview extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 190);
-    final brand = ApexTheme.brandIn(p);
+    // Apex's own orange, burnt on a light ground.
+    final brand = p.brand ?? (p.isLight ? const Color(0xFFA54700) : const Color(0xFFFF6600));
     for (var i = 0; i < 14; i++) {
       canvas.drawRect(Rect.fromLTWH(12 + i * 12, 14, 8, 10), Paint()..color = i < 9 ? (i < 6 ? p.bone : brand) : p.slate);
     }

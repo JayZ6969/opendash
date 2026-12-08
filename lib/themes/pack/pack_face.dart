@@ -87,7 +87,12 @@ class PackFaceView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = _Interpreter(theme, kit, lock, face, elements, slot: slot);
-    return Stack(clipBehavior: Clip.none, children: [for (final e in elements) i.placed(e, _Scope(face: face))]);
+    // A bundled pack's face is found as its theme's was: `apex-charging`.
+    return Stack(
+      key: theme.bundled && !slot ? ValueKey('${theme.id}-${face.name}') : null,
+      clipBehavior: Clip.none,
+      children: [for (final e in elements) i.placed(e, _Scope(face: face))],
+    );
   }
 }
 
@@ -135,7 +140,7 @@ class _Interpreter {
   Widget placed(PackElement e, _Scope s) {
     final rect = e.rect;
     if (e is PackArt) return Positioned.fill(child: art(e));
-    Widget child = SizedBox.fromSize(key: _keyed(e) ? ValueKey(packElementKey(e)) : null, size: rect.size, child: draw(e, s));
+    Widget child = SizedBox.fromSize(key: _key(e), size: rect.size, child: draw(e, s));
     child = _entrance(e, child);
     final scrim = theme.scrims[e.path] ?? 0;
     if (scrim > 0 && _scrimShows(e, s)) {
@@ -158,10 +163,11 @@ class _Interpreter {
     child = _when(e, child);
     final absolute = rect.shift(s.offset);
     // The charging face too: core's banner comes down over it as over the dash.
-    // What lies in the banner's reach gives way to it. A bundled pack keeps
-    // what its theme kept: only what lies wholly there fades.
+    // What lies in the banner's reach gives way to it. A bundled pack let
+    // off that reach keeps what its theme kept: only what lies wholly there
+    // fades.
     final reach = PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom);
-    final under = theme.bundled ? reach.inflate(0.5).contains(absolute.topLeft) && reach.inflate(0.5).contains(absolute.bottomRight) : absolute.deflate(0.5).overlaps(reach);
+    final under = theme.keepsUnderBanner ? reach.inflate(0.5).contains(absolute.topLeft) && reach.inflate(0.5).contains(absolute.bottomRight) : absolute.deflate(0.5).overlaps(reach);
     if (face != PackFace.lock && !slot && s.offset == Offset.zero && !_mustHave(e) && under) {
       final inner = child;
       child = kit!.alertShift((context, shift) => AnimatedOpacity(opacity: shift > 0 ? 0 : 1, duration: _alertFade, child: inner));
@@ -169,7 +175,17 @@ class _Interpreter {
     return Positioned.fromRect(rect: rect, child: child);
   }
 
-  static bool _keyed(PackElement e) => e is PackReadout || e is PackLabel || e is PackGauge || e is PackGlyph || e is PackBlock;
+  /// A bundled pack's element is found by its own name, as its theme's
+  /// widgets were; any other by where it is in the file.
+  /// Its text carries the name itself ([_named]), so the key measures what
+  /// is drawn, not the room it was given.
+  Key? _key(PackElement e) => theme.bundled && e.tag != null
+      ? (e is PackReadout || e is PackLabel ? null : ValueKey(e.tag!))
+      : _keyed(e) ? ValueKey(packElementKey(e)) : null;
+
+  Key? _named(PackElement e) => theme.bundled && e.tag != null ? ValueKey(e.tag!) : null;
+
+  static bool _keyed(PackElement e) => e is PackGroup || e is PackReadout || e is PackLabel || e is PackGauge || e is PackGlyph || e is PackBlock;
 
   /// A scrim found over a picture is drawn where a picture is: over a
   /// picture ground, or over a picture element listed before it.
@@ -254,6 +270,7 @@ class _Interpreter {
         PackControl() => control(e, s),
         PackPages() => pages(e, s),
         PackGlyph() => glyph(e, s),
+        PackGroup() => _inner(e.children, s.inside(e.rect.topLeft)),
         PackBlock() => block(e),
         PackArt() => const SizedBox.shrink(),
       };
@@ -330,7 +347,7 @@ class _Interpreter {
   /// The text in its rect: a figure is never cut (shrunk if it ever outgrew
   /// the widest reading the check measured), free text ends in an ellipsis,
   /// on [lines] lines. [after] flows behind it on its baseline.
-  static Widget _line(String text, TextStyle style, String align, {required bool free, int lines = 1, List<Widget> after = const [], String valign = 'center'}) {
+  static Widget _line(String text, TextStyle style, String align, {required bool free, int lines = 1, List<Widget> after = const [], String valign = 'center', Key? key}) {
     if (after.isNotEmpty) {
       return Align(
         alignment: _align(align, valign),
@@ -341,7 +358,7 @@ class _Interpreter {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
-            children: [Text(text, maxLines: 1, softWrap: false, style: style), ...after],
+            children: [Text(text, key: key, maxLines: 1, softWrap: false, style: style), ...after],
           ),
         ),
       );
@@ -350,8 +367,8 @@ class _Interpreter {
     return Align(
       alignment: _align(align, valign),
       child: free
-          ? Text(text, maxLines: lines, softWrap: lines > 1, overflow: TextOverflow.ellipsis, textAlign: _textAlign(align), style: style)
-          : FittedBox(fit: BoxFit.scaleDown, alignment: _align(align, valign), child: Text(text, maxLines: stacked, softWrap: false, textAlign: _textAlign(align), style: style)),
+          ? Text(text, key: key, maxLines: lines, softWrap: lines > 1, overflow: TextOverflow.ellipsis, textAlign: _textAlign(align), style: style)
+          : FittedBox(fit: BoxFit.scaleDown, alignment: _align(align, valign), child: Text(text, key: key, maxLines: stacked, softWrap: false, textAlign: _textAlign(align), style: style)),
     );
   }
 
@@ -367,28 +384,42 @@ class _Interpreter {
         () {
           TextStyle style(Color c) => _style(family, x.size, x.weight, c, tabular: tabular, spacing: x.spacing, height: height);
           final plain = x.color == own && now != null ? now : l.of(x.color);
-          if (x.text case final t?) return Text(t, maxLines: 1, softWrap: false, style: style(plain));
-          if (!packBindings[x.bind]!.figure) return reading(x.bind!, s, (r) => Text(r.text.toUpperCase(), maxLines: 1, softWrap: false, style: style(r.level == Level.normal ? plain : l.reading(r, plain, stateColoured: true))));
+          final key = theme.bundled && x.tag != null ? ValueKey(x.tag!) : null;
+          final lead = x.space ? ' ' : '';
+          if (x.text case final t?) return Text('$lead$t', key: key, maxLines: 1, softWrap: false, style: style(plain));
+          if (!packBindings[x.bind]!.figure) return reading(x.bind!, s, (r) => Text('$lead${r.text.toUpperCase()}', key: key, maxLines: 1, softWrap: false, style: style(r.level == Level.normal ? plain : l.reading(r, plain, stateColoured: true))));
           final binding = packBindings[x.bind]!;
           return reading(
               x.bind!,
               s,
-              (r) => Text(r.text.toUpperCase(),
-                  maxLines: 1, softWrap: false, style: style(l.reading(r, l.of(x.color), stateColoured: binding.stateColoured || binding.roles.isNotEmpty))));
+              (r) => Text('$lead${r.text.toUpperCase()}',
+                  key: key, maxLines: 1, softWrap: false, style: style(l.reading(r, l.of(x.color), stateColoured: binding.stateColoured || binding.roles.isNotEmpty))));
         }(),
       ],
     ];
   }
 
+  /// A first suffix in the value's own type, a space on: one text with it
+  /// ("128.4 KM"), as a theme writes it.
+  static bool _joins(PackSuffix x, String color, double size, int weight, double spacing) =>
+      x.space && x.gap == 0 && x.color == color && x.size == size && x.weight == weight && x.spacing == spacing && (x.bind == null || !packBindings[x.bind]!.figure);
+
+  /// [build] with the text a joined suffix adds: its word now, or nothing.
+  Widget _joined(PackSuffix? x, _Scope s, Widget Function(String) build) =>
+      x == null ? build('') : x.text != null ? build(' ${x.text}') : reading(x.bind!, s, (u) => build(' ${u.text.toUpperCase()}'));
+
   Widget readout(PackReadout e, _Scope s) {
     final binding = packBindings[e.bind]!;
     final colours = [e.color, for (final x in e.suffix) x.color, e.colorParked];
-    Widget draw(_Look l, Color own) => reading(e.bind, s, (r) {
+    final joined = e.suffix.isNotEmpty && _joins(e.suffix.first, e.color, e.size, e.weight, e.spacing) ? e.suffix.first : null;
+    final rest = joined == null ? e.suffix : e.suffix.sublist(1);
+    Widget draw(_Look l, Color own) => reading(e.bind, s, (r) => _joined(joined, s, (tail) {
           final color = l.reading(r, own, stateColoured: binding.stateColoured || binding.roles.isNotEmpty);
-          final after = _suffix(e.suffix, e.family, e.tabular, e.lineHeight, s, l, unknown: r.unknown, own: e.color, now: color);
-          return _line(e.upperCase ? r.text.toUpperCase() : r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align,
-              free: binding.widest == null && !e.shrink, lines: e.lines, after: after, valign: e.valign);
-        });
+          final after = _suffix(rest, e.family, e.tabular, e.lineHeight, s, l, unknown: r.unknown, own: e.color, now: color);
+          final text = '${e.upperCase ? r.text.toUpperCase() : r.text}${joined != null && (!r.unknown || joined.keep) ? tail : ''}';
+          return _line(text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align,
+              free: binding.widest == null && !e.shrink, lines: e.lines, after: after, valign: e.valign, key: _named(e));
+        }));
     return look(
       mode: _usesMode(colours),
       charge: _usesCharge(colours),
@@ -399,13 +430,20 @@ class _Interpreter {
     );
   }
 
-  Widget label(PackLabel e, _Scope s) => look(
-        mode: _usesMode([e.color, for (final x in e.suffix) x.color]),
-        charge: _usesCharge([e.color, for (final x in e.suffix) x.color]),
-        badge: s.badge,
-        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing, height: e.lineHeight), e.align,
-            free: false, after: _suffix(e.suffix, e.family, true, e.lineHeight, s, l), valign: e.valign),
-      );
+  Widget label(PackLabel e, _Scope s) {
+    final joined = e.suffix.isNotEmpty && _joins(e.suffix.first, e.color, e.size, e.weight, e.spacing) ? e.suffix.first : null;
+    final rest = joined == null ? e.suffix : e.suffix.sublist(1);
+    return look(
+      mode: _usesMode([e.color, for (final x in e.suffix) x.color]),
+      charge: _usesCharge([e.color, for (final x in e.suffix) x.color]),
+      badge: s.badge,
+      (l) => _joined(
+          joined,
+          s,
+          (tail) => _line('${e.text}$tail', _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing, height: e.lineHeight), e.align,
+              free: false, after: _suffix(rest, e.family, true, e.lineHeight, s, l), valign: e.valign, key: _named(e))),
+    );
+  }
 
   /// One of core's glyphs: with `follows`, only while that reads something,
   /// in its state's colour.
@@ -425,7 +463,8 @@ class _Interpreter {
   Widget block(PackBlock e) {
     final k = kit;
     if (k == null) return const SizedBox.shrink();
-    return look((l) => k.block(e.name, size: e.rect.size, style: BlockStyle(fontFamily: e.family, slanted: e.slanted, accent: l.of(e.accent))));
+    return look((l) => k.block(e.name,
+        size: e.rect.size, style: BlockStyle(fontFamily: e.family, slanted: e.slanted, accent: l.of(e.accent), keys: theme.bundled ? e.tag : null)));
   }
 
   // -------------------------------------------------------------- gauges
@@ -526,6 +565,8 @@ class _Interpreter {
             veil.add(r);
           case PackControl(name: 'modeBadge'):
             clear.add(r);
+          case PackGroup(:final children):
+            collect(children, r.topLeft);
           case PackPages(:final pages):
             for (final p in pages) {
               collect(p, r.topLeft);
@@ -604,7 +645,7 @@ class _Interpreter {
       var w = 0.0;
       for (final s in all) {
         if (unknown && !s.keep) continue;
-        final text = s.text ?? (s.bind!.startsWith('trip.') ? tripReading(t, s.bind!.substring(5)).text.toUpperCase() : s.widest);
+        final text = '${s.space ? ' ' : ''}${s.text ?? (s.bind!.startsWith('trip.') ? tripReading(t, s.bind!.substring(5)).text.toUpperCase() : s.widest.trim())}';
         w += s.gap + _width(text, _style(family, s.size, s.weight, const Color(0xFF000000), spacing: s.spacing, tabular: true));
       }
       return w;
@@ -654,7 +695,7 @@ class _Interpreter {
               height: b.height,
               child: Stack(clipBehavior: Clip.none, children: [
                 for (final x in e.figure)
-                  Positioned(left: 0, top: x.rect.top - b.top, width: width, height: x.rect.height, child: SizedBox(key: _keyed(x) ? ValueKey(packElementKey(x)) : null, child: draw(x, at))),
+                  Positioned(left: 0, top: x.rect.top - b.top, width: width, height: x.rect.height, child: SizedBox(key: _key(x), child: draw(x, at))),
               ]),
             );
             final centre = flow == 'center';

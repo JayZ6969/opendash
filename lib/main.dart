@@ -85,6 +85,7 @@ import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/pack_inbox.dart';
 import 'state/cockpit_carry.dart';
+import 'state/bundled_packs.dart';
 import 'state/pack_registry.dart';
 import 'state/pack_store.dart';
 import 'state/theme_states.dart';
@@ -174,6 +175,9 @@ Future<bool> _updateFellBack() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   bootMark('main_entered');
+  // Apex and the Motion themes are packs in the app's assets: read before
+  // anything asks for a theme (the registry is built on its first use).
+  await BundledPacks.load(rootBundle);
   // HHMIS has one callback slot. Once, right after an install,
   // stock HHMIC was still alive, took the slot a second after our bind and
   // got the passcode answer and the unlock, so the lock screen never heard.
@@ -221,9 +225,15 @@ Future<void> main() async {
   }
   PackRegistry.atBoot();
   ThemeOffer.decideSeen(firstStart: firstStart);
+  bootMark('bundled_packs_${BundledPacks.took.inMilliseconds}ms');
   registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
+  // A bundled pack that did not read or build has no code behind it: its
+  // rider has Classic for this run.
+  for (final id in BundledPacks.failed) {
+    logEvent('theme', 'failed', {'theme': id, 'error': 'bundled_pack'});
+  }
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,

@@ -207,6 +207,9 @@ class _Check {
           for (final (key, inner) in [('child', e.child), ('childOpen', e.childOpen), ('figure', e.figure), ('reset', e.reset)]) {
             placed.addAll(_place(inner, rect.topLeft, w, '${e.path}.$key', rect, page: page));
           }
+        case PackGroup():
+          // Held apart from everything else on the face, as if each stood there itself.
+          placed.addAll(_place(e.children, rect.topLeft, w, container, rect, page: page));
         case PackPages():
           // Core draws the dots in a row of touch cells at the foot.
           final pageRoom = Rect.fromLTRB(rect.left, rect.top, rect.right, rect.bottom - PackCore.touchMin);

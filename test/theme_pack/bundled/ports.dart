@@ -228,7 +228,8 @@ Map<String, Object?> hostJson(HostChoices h) {
 List<num> r(num x, num y, num w, num h) => [x, y, w, h];
 
 /// What flows after a value: a unit binding or a short fixed text.
-Map<String, Object?> sfx({String? bind, String? text, required num size, String color = 'ash', int? weight, num? spacing, num? gap, bool keep = false}) => {
+Map<String, Object?> sfx({String? bind, String? text, required num size, String color = 'ash', int? weight, num? spacing, num? gap, bool keep = false, bool space = false, String? id}) => {
+      'id': ?id,
       'bind': ?bind,
       'text': ?text,
       'size': size,
@@ -237,6 +238,7 @@ Map<String, Object?> sfx({String? bind, String? text, required num size, String 
       if (spacing != null && spacing != 0) 'spacing': spacing,
       if (gap != null && gap != 0) 'gap': gap,
       if (keep) 'keep': true,
+      if (space) 'space': true,
     };
 
 /// [when]: one condition, or a list that must all hold.
@@ -254,10 +256,12 @@ Map<String, Object?> readout(String bind, List<num> rect,
         Object? suffix,
         int? lines,
         bool shrink = false,
+        String? id,
         String? colorParked,
         bool? tabular}) =>
     {
       'kind': 'readout',
+      'id': ?id,
       'bind': bind,
       'rect': rect,
       'size': size,
@@ -278,9 +282,10 @@ Map<String, Object?> readout(String bind, List<num> rect,
     };
 
 Map<String, Object?> label(String text, List<num> rect,
-        {required num size, String family = 'Archivo', int weight = 500, String color = 'ash', String align = 'left', String? valign, num? spacing, num? lineHeight = 1.0, Object? when, Object? suffix}) =>
+        {required num size, String family = 'Archivo', int weight = 500, String color = 'ash', String align = 'left', String? valign, num? spacing, num? lineHeight = 1.0, Object? when, Object? suffix, String? id}) =>
     {
       'kind': 'label',
+      'id': ?id,
       'text': text,
       'rect': rect,
       'size': size,
@@ -295,14 +300,19 @@ Map<String, Object?> label(String text, List<num> rect,
       'when': ?when,
     };
 
-Map<String, Object?> glyph(String name, List<num> rect, {required String color, String? follows, Object? when}) =>
-    {'kind': 'glyph', 'name': name, 'rect': rect, 'color': color, 'follows': ?follows, 'when': ?when};
+/// Elements that belong together, their rects relative to [rect].
+Map<String, Object?> together(List<num> rect, List<Object?> children, {Object? when, String? id}) =>
+    {'kind': 'group', 'id': ?id, 'rect': rect, 'when': ?when, 'children': children};
 
-Map<String, Object?> block(String name, List<num> rect, {String family = 'Archivo', bool slanted = false, String? accent, Object? when}) =>
-    {'kind': 'block', 'name': name, 'rect': rect, 'family': family, if (slanted) 'slanted': true, 'accent': ?accent, 'when': ?when};
+Map<String, Object?> glyph(String name, List<num> rect, {required String color, String? follows, Object? when, String? id}) =>
+    {'kind': 'glyph', 'id': ?id, 'name': name, 'rect': rect, 'color': color, 'follows': ?follows, 'when': ?when};
 
-Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? stroke, num? strokeWidth, num? radius, List<List<num>>? points, String? edge, Object? when}) => {
+Map<String, Object?> block(String name, List<num> rect, {String family = 'Archivo', bool slanted = false, String? accent, Object? when, String? id}) =>
+    {'kind': 'block', 'id': ?id, 'name': name, 'rect': rect, 'family': family, if (slanted) 'slanted': true, 'accent': ?accent, 'when': ?when};
+
+Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? stroke, num? strokeWidth, num? radius, List<List<num>>? points, String? edge, Object? when, String? id}) => {
       'kind': 'shape',
+      'id': ?id,
       'shape': shape,
       'rect': rect,
       'fill': ?fill,
@@ -316,10 +326,10 @@ Map<String, Object?> shape(String shape, List<num> rect, {String? fill, String? 
 
 /// A parallelogram leaning right in [rect], its top edge set in by [lean]
 /// of its height, as Apex's slant.
-Map<String, Object?> slant(List<num> rect, {required String fill, double lean = 0.29, num radius = 6, Object? when}) {
+Map<String, Object?> slant(List<num> rect, {required String fill, double lean = 0.29, num radius = 6, Object? when, String? id}) {
   final w = rect[2].toDouble(), h = rect[3].toDouble();
   final l = (h * lean).clamp(0.0, w * 0.45);
-  return shape('poly', rect, fill: fill, when: when, radius: radius, points: [
+  return shape('poly', rect, fill: fill, when: when, id: id, radius: radius, points: [
     [l, 0],
     [w, 0],
     [w - l, h],
@@ -344,9 +354,11 @@ Map<String, Object?> gauge(String kind, String bind, List<num> rect,
         num? radius,
         String? regenFill,
         Object? when,
+        String? id,
         String? entrance}) =>
     {
       'kind': kind,
+      'id': ?id,
       'bind': bind,
       'rect': rect,
       'track': ?track,
@@ -374,9 +386,11 @@ Map<String, Object?> control(String name, List<num> rect,
         List<Object?>? childOpen,
         List<Object?>? figure,
         List<Object?>? reset,
-        Object? when}) =>
+        Object? when,
+        String? id}) =>
     {
       'kind': 'control',
+      'id': ?id,
       'name': name,
       'rect': rect,
       'style': ?style,

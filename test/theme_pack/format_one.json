@@ -106,6 +106,7 @@
   ],
   [
    "entrance",
+   "id",
    "kind",
    "rect",
    "when"
@@ -346,6 +347,7 @@
    "block",
    "control",
    "glyph",
+   "group",
    "image",
    "label",
    "pages",
@@ -441,6 +443,9 @@
    "slanted"
   ],
   [
+   "children"
+  ],
+  [
    "bind",
    "fill",
    "fillByLevel",
@@ -505,8 +510,10 @@
    "bind",
    "color",
    "gap",
+   "id",
    "keep",
    "size",
+   "space",
    "spacing",
    "text",
    "weight"

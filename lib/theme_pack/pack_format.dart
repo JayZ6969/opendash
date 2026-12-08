@@ -265,8 +265,12 @@ class PackLock {
 }
 
 sealed class PackElement {
-  const PackElement(this.path, this.rect, this.whens, this.entrance);
+  const PackElement(this.path, this.rect, this.whens, this.entrance, {this.tag});
   final String path;
+
+  /// The element's own name (`"id"`), unique in the pack: what an author or
+  /// a test calls it by, whatever its place in the list.
+  final String? tag;
   final Rect rect;
 
   /// Every one must hold: `"when"` is one condition, or a list of up to three.
@@ -279,7 +283,13 @@ sealed class PackElement {
 /// unit binding or a short fixed text, at its own size and colour. It is
 /// not drawn while the value is unknown (a dash).
 class PackSuffix {
-  const PackSuffix({this.bind, this.text, required this.size, required this.color, required this.weight, this.spacing = 0, this.gap = 0, this.keep = false});
+  const PackSuffix({this.bind, this.text, required this.size, required this.color, required this.weight, this.spacing = 0, this.gap = 0, this.keep = false, this.space = false, this.tag});
+
+  /// A space, in the suffix's own type, stands before it ("60 °C").
+  final bool space;
+
+  /// Its own name (`"id"`), as an element's.
+  final String? tag;
 
   /// Drawn after an unknown value too ("— %").
   final bool keep;
@@ -289,12 +299,12 @@ class PackSuffix {
   final int weight;
 
   /// The widest it reads, in capitals.
-  String get widest => (text ?? packBindings[bind]!.widest ?? '').toUpperCase();
+  String get widest => '${space ? ' ' : ''}${(text ?? packBindings[bind]!.widest ?? '').toUpperCase()}';
 }
 
 class PackReadout extends PackElement {
   const PackReadout(super.path, super.rect, super.whens, super.entrance,
-      {required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0, this.lineHeight, this.upperCase = false, this.suffix = const [], this.lines = 1, this.colorParked, this.valign = 'center', this.shrink = false});
+      {super.tag, required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0, this.lineHeight, this.upperCase = false, this.suffix = const [], this.lines = 1, this.colorParked, this.valign = 'center', this.shrink = false});
   final String bind, family, color, align;
 
   /// Where the text stands in its rect's height: top, center or bottom.
@@ -326,7 +336,7 @@ class PackReadout extends PackElement {
 
 class PackLabel extends PackElement {
   const PackLabel(super.path, super.rect, super.whens, super.entrance,
-      {required this.text, required this.size, required this.family, required this.weight, required this.color, required this.align, this.spacing = 0, this.lineHeight, this.suffix = const [], this.valign = 'center'});
+      {super.tag, required this.text, required this.size, required this.family, required this.weight, required this.color, required this.align, this.spacing = 0, this.lineHeight, this.suffix = const [], this.valign = 'center'});
   final String text, family, color, align, valign;
   final List<PackSuffix> suffix;
   final double size;
@@ -337,7 +347,7 @@ class PackLabel extends PackElement {
 
 class PackGauge extends PackElement {
   const PackGauge(super.path, super.rect, super.whens, super.entrance,
-      {required this.kind,
+      {super.tag, required this.kind,
       required this.bind,
       required this.track,
       required this.fill,
@@ -420,7 +430,7 @@ class PackZone {
 
 class PackShape extends PackElement {
   const PackShape(super.path, super.rect, super.whens, super.entrance,
-      {required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points, this.edge});
+      {super.tag, required this.shape, required this.fill, required this.stroke, required this.strokeWidth, required this.radius, required this.points, this.edge});
   final String shape;
 
   /// A rect or rrect: its left edge, 4 px, in this colour (a cell's mark).
@@ -431,14 +441,14 @@ class PackShape extends PackElement {
 }
 
 class PackImageElement extends PackElement {
-  const PackImageElement(super.path, super.rect, super.whens, super.entrance, {required this.asset, required this.fit, required this.opacity});
+  const PackImageElement(super.path, super.rect, super.whens, super.entrance, {super.tag, required this.asset, required this.fit, required this.opacity});
   final String asset, fit;
   final double opacity;
 }
 
 class PackControl extends PackElement {
   const PackControl(super.path, super.rect, super.whens, super.entrance,
-      {required this.name, required this.style, required this.child, required this.childOpen, required this.figure, required this.reset});
+      {super.tag, required this.name, required this.style, required this.child, required this.childOpen, required this.figure, required this.reset});
   final String name;
   final Map<String, Object> style;
 
@@ -451,7 +461,7 @@ class PackControl extends PackElement {
 /// One of core's glyphs by name, in its rect. With [follows], a text
 /// binding: drawn only while that reads something, in its state's colour.
 class PackGlyph extends PackElement {
-  const PackGlyph(super.path, super.rect, super.whens, super.entrance, {required this.name, required this.color, this.follows});
+  const PackGlyph(super.path, super.rect, super.whens, super.entrance, {super.tag, required this.name, required this.color, this.follows});
   final String name, color;
   final String? follows;
 
@@ -462,7 +472,7 @@ class PackGlyph extends PackElement {
 /// binding carries: today's distance by mode, a full battery's range in
 /// each mode, the last charging sessions. The pack gives the type's look.
 class PackBlock extends PackElement {
-  const PackBlock(super.path, super.rect, super.whens, super.entrance, {required this.name, required this.family, required this.slanted, required this.accent});
+  const PackBlock(super.path, super.rect, super.whens, super.entrance, {super.tag, required this.name, required this.family, required this.slanted, required this.accent});
   final String name, family, accent;
   final bool slanted;
 
@@ -475,7 +485,7 @@ class PackBlock extends PackElement {
 
 class PackPages extends PackElement {
   const PackPages(super.path, super.rect, super.whens, super.entrance,
-      {required this.id, required this.pages, required this.dotActive, required this.dotIdle, this.dotShape = 'dot', this.names = const [], this.trip});
+      {super.tag, required this.id, required this.pages, required this.dotActive, required this.dotIdle, this.dotShape = 'dot', this.names = const [], this.trip});
   final String id, dotActive, dotIdle;
 
   /// `dot`, or `dash`: a short slanted dash, longer on the page shown.
@@ -492,8 +502,16 @@ class PackPages extends PackElement {
   final List<List<PackElement>> pages;
 }
 
+/// Elements that belong together (a caption over its figure), placed and
+/// shown as one: their rects are relative to the group's, its conditions
+/// are theirs too. It draws nothing itself.
+class PackGroup extends PackElement {
+  const PackGroup(super.path, super.rect, super.whens, super.entrance, {super.tag, required this.children});
+  final List<PackElement> children;
+}
+
 class PackArt extends PackElement {
-  const PackArt(super.path, super.rect, super.whens, super.entrance, {required this.name, required this.colors, this.ownFields = false});
+  const PackArt(super.path, super.rect, super.whens, super.entrance, {super.tag, required this.name, required this.colors, this.ownFields = false});
   final String name;
 
   /// The art keeps its own fields clear (the layout it was drawn for) at
@@ -627,7 +645,7 @@ const _alignments = {'topLeft', 'topCenter', 'topRight', 'centerLeft', 'center',
 const _wrapping = {'modeBadge', 'temps', 'shortcutKey', 'chargeLimitKey', 'volumeKey'};
 const _styleKeys = {'fill', 'foreground', 'border', 'radius', 'fontFamily', 'labelSize', 'upperCase', 'onGround', 'primary', 'rowShape', 'flow'};
 const _primaryKeys = {'fill', 'foreground', 'border', 'radius'};
-const _common = {'kind', 'rect', 'when', 'entrance'};
+const _common = {'kind', 'rect', 'when', 'entrance', 'id'};
 
 const _newer = 'needs a newer OpenDash';
 
@@ -1325,7 +1343,7 @@ class _Reader {
       return null;
     }
     final kind = v['kind'];
-    const kinds = {'readout', 'label', 'arc', 'bar', 'segments', 'path', 'shape', 'image', 'control', 'pages', 'art', 'glyph', 'block'};
+    const kinds = {'readout', 'label', 'arc', 'bar', 'segments', 'path', 'shape', 'image', 'control', 'pages', 'art', 'glyph', 'block', 'group'};
     if (kind is! String || !kinds.contains(kind)) {
       refuse(PackRule.unknownKind, at0, '"$kind" is not an element this OpenDash knows: the pack $_newer.');
       return null;
@@ -1342,12 +1360,20 @@ class _Reader {
       _ => kind,
     };
     final at = '$at0 ($desc)';
+    if (kind == 'group' && (nest == _Nest.control || nest == _Nest.group)) {
+      bad(at, 'A group goes on the face or a page, never inside a control or another group.');
+      return null;
+    }
     if (kind == 'pages' && nest != _Nest.top) {
       bad(at, 'Pages go only on the face itself, never inside pages or a control.');
       return null;
     }
     if ((kind == 'control' || kind == 'art' || kind == 'block') && nest == _Nest.control) {
       bad(at, 'A control holds what it draws, never another control or art.');
+      return null;
+    }
+    if (kind == 'pages' && nest == _Nest.group) {
+      bad(at, 'Pages go only on the face itself.');
       return null;
     }
     if (kind == 'art' && nest != _Nest.top) {
@@ -1372,6 +1398,7 @@ class _Reader {
         'segments' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'axis', 'count', 'zones', 'gap', 'lean', 'roundUp', 'radius', 'regenFill'},
         'glyph' => const {'name', 'color', 'follows'},
         'block' => const {'name', 'family', 'slanted', 'accent'},
+        'group' => const {'children'},
         'path' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'points', 'zones'},
         'shape' => const {'shape', 'fill', 'stroke', 'strokeWidth', 'radius', 'points', 'edge'},
         'image' => const {'asset', 'fit', 'opacity'},
@@ -1400,6 +1427,15 @@ class _Reader {
     }
     final when = whens.firstOrNull;
     final entrance = str(m, 'entrance', at, oneOf: const {'none', 'fade', 'sweep'}) ?? 'none';
+    final tag = str(m, 'id', at, max: 32, pattern: RegExp(r'^[a-z][a-z0-9-]{1,31}$'));
+    if (tag != null) {
+      // One name, one element at a time: two may share it only where they
+      // can never show together.
+      final mine = [...ctx.inherited, ...whens];
+      final others = ctx.tags.putIfAbsent(tag, () => []);
+      if (others.any((o) => !o.any((a) => mine.any((b) => PackWhen.apart(a, b))))) bad(_join(at, 'id'), 'Two elements that can show together are "$tag".');
+      others.add(mine);
+    }
     if (refusals.where((r) => r.rule == PackRule.unknownKey).length > unknownBefore) return null;
 
     String? bind(BindKind want) {
@@ -1443,7 +1479,7 @@ class _Reader {
 
     /// A unit, a word or a figure after the value, on its baseline.
     PackSuffix? one(Object? raw, String sat, int weightOfHost) {
-      final sm = map(raw, sat, const {'bind', 'text', 'size', 'color', 'weight', 'spacing', 'gap', 'keep'}, required: const {'size', 'color'});
+      final sm = map(raw, sat, const {'bind', 'text', 'size', 'color', 'weight', 'spacing', 'gap', 'keep', 'space', 'id'}, required: const {'size', 'color'});
       if (sm == null) return null;
       if (sm.containsKey('bind') == sm.containsKey('text')) {
         bad(sat, 'A suffix is a "bind" or a "text", one of the two.');
@@ -1481,7 +1517,7 @@ class _Reader {
       final ssp = number(sm, 'spacing', sat, min: -10, max: 20) ?? 0;
       final gap = number(sm, 'gap', sat, max: 64) ?? 0;
       if (sc == null) return null;
-      return PackSuffix(bind: sb, text: st, size: ssize, color: sc, weight: sw, spacing: ssp, gap: gap, keep: boolean(sm, 'keep', sat) ?? false);
+      return PackSuffix(bind: sb, text: st, size: ssize, color: sc, weight: sw, spacing: ssp, gap: gap, keep: boolean(sm, 'keep', sat) ?? false, space: boolean(sm, 'space', sat) ?? false, tag: str(sm, 'id', sat, max: 32, pattern: RegExp(r'^[a-z][a-z0-9-]{1,31}$')));
     }
 
     List<PackSuffix> suffix(int weightOfHost) {
@@ -1531,7 +1567,7 @@ class _Reader {
         if (lines > 1 && packBindings[b]!.widest != null) bad(_join(at, 'lines'), 'Only free text (an instruction, a title) runs onto a second line.');
         if (lines > 1 && sfx.isNotEmpty) bad(_join(at, 'suffix'), 'Text on two lines has no suffix.');
         if (parked != null && b != 'hero.text') bad(_join(at, 'colorParked'), 'Only the speed (hero.text) reads P.');
-        return PackReadout(at, rect, whens, entrance,
+        return PackReadout(at, rect, whens, entrance, tag: tag,
             bind: b, size: s, family: f, weight: w, color: c, align: a, tabular: tab, spacing: sp, lineHeight: lh, upperCase: upper, suffix: sfx, lines: lines, colorParked: parked, valign: valign(), shrink: boolean(m, 'shrink', at) ?? false);
       case 'label':
         ctx.labels++;
@@ -1556,7 +1592,7 @@ class _Reader {
         final c = colour(m, 'color', at, required: true);
         final sfx = suffix(w);
         if (c == null || rect == null) return null;
-        return PackLabel(at, rect, whens, entrance, text: t, size: s, family: f, weight: w, color: c, align: a, spacing: sp, lineHeight: lh, suffix: sfx, valign: valign());
+        return PackLabel(at, rect, whens, entrance, tag: tag, text: t, size: s, family: f, weight: w, color: c, align: a, spacing: sp, lineHeight: lh, suffix: sfx, valign: valign());
       case 'arc' || 'bar' || 'segments' || 'path':
         final b = bind(BindKind.fraction);
         final track = colour(m, 'track', at);
@@ -1617,7 +1653,7 @@ class _Reader {
           }
         }
         if (b == null || rect == null) return null;
-        return PackGauge(at, rect, whens, entrance,
+        return PackGauge(at, rect, whens, entrance, tag: tag,
             roundUp: roundUp,
             radius: segRadius,
             regenFill: regenFill,
@@ -1665,13 +1701,13 @@ class _Reader {
         if (edge != null && shape != 'rect' && shape != 'rrect') bad(_join(at, 'edge'), 'Only a rect or an rrect has an edge.');
         if (fill == null && stroke == null) bad(at, 'A shape is filled, stroked or both.');
         if (shape == null || rect == null) return null;
-        return PackShape(at, rect, whens, entrance, shape: shape, fill: fill, stroke: stroke, strokeWidth: strokeWidth, radius: radius, points: points, edge: edge);
+        return PackShape(at, rect, whens, entrance, tag: tag, shape: shape, fill: fill, stroke: stroke, strokeWidth: strokeWidth, radius: radius, points: points, edge: edge);
       case 'image':
         final a = asset(m, 'asset', at, required: true);
         final fit = str(m, 'fit', at, oneOf: const {'cover', 'contain', 'fill'}) ?? 'cover';
         final opacity = number(m, 'opacity', at, max: 1) ?? 1;
         if (a == null || rect == null) return null;
-        return PackImageElement(at, rect, whens, entrance, asset: a, fit: fit, opacity: opacity);
+        return PackImageElement(at, rect, whens, entrance, tag: tag, asset: a, fit: fit, opacity: opacity);
       case 'control':
         final name = m['name'];
         if (name is! String || !PackCore.controlFloors.containsKey(name)) {
@@ -1731,7 +1767,11 @@ class _Reader {
             bad(_join(at, key), 'Expected a list of elements.');
             return const [];
           }
-          return _elements(l, _join(at, key), ctx, _Nest.control, inside: name);
+          final outer = ctx.inherited;
+          ctx.inherited = [...outer, ...whens];
+          final held = _elements(l, _join(at, key), ctx, _Nest.control, inside: name);
+          ctx.inherited = outer;
+          return held;
         }
 
         final child = inner('child', allowed: _wrapping.contains(name));
@@ -1739,7 +1779,7 @@ class _Reader {
         final figure = inner('figure', allowed: name == 'trip');
         final reset = inner('reset', allowed: name == 'trip');
         if (rect == null) return null;
-        return PackControl(at, rect, whens, entrance, name: name, style: style, child: child, childOpen: childOpen, figure: figure, reset: reset);
+        return PackControl(at, rect, whens, entrance, tag: tag, name: name, style: style, child: child, childOpen: childOpen, figure: figure, reset: reset);
       case 'pages':
         final id = str(m, 'id', at, required: true, max: 24, pattern: _key);
         final dm = m['dot'] == null ? <String, dynamic>{} : map(m['dot'], _join(at, 'dot'), const {'active', 'idle', 'shape'});
@@ -1767,7 +1807,19 @@ class _Reader {
           }
         }
         if (id == null || rect == null || pl == null) return null;
-        return PackPages(at, rect, whens, entrance, id: id, pages: pages, dotActive: active ?? 'bone', dotIdle: idle ?? 'slate', dotShape: shape ?? 'dot', names: names, trip: trip);
+        return PackPages(at, rect, whens, entrance, tag: tag, id: id, pages: pages, dotActive: active ?? 'bone', dotIdle: idle ?? 'slate', dotShape: shape ?? 'dot', names: names, trip: trip);
+      case 'group':
+        final gl = m['children'];
+        if (gl is! List || gl.isEmpty) {
+          bad(_join(at, 'children'), 'A group holds its elements.');
+          return null;
+        }
+        final outer = ctx.inherited;
+        ctx.inherited = [...outer, ...whens];
+        final held = _elements(gl, _join(at, 'children'), ctx, _Nest.group, inside: inside);
+        ctx.inherited = outer;
+        if (rect == null) return null;
+        return PackGroup(at, rect, whens, entrance, tag: tag, children: held);
       case 'glyph':
         final name = m['name'];
         if (name is! String || !PackGlyph.names.contains(name)) {
@@ -1790,7 +1842,7 @@ class _Reader {
           follows = f as String;
         }
         if (c == null || rect == null) return null;
-        return PackGlyph(at, rect, whens, entrance, name: name, color: c, follows: follows);
+        return PackGlyph(at, rect, whens, entrance, tag: tag, name: name, color: c, follows: follows);
       case 'block':
         final name = m['name'];
         if (name is! String || !PackBlock.names.contains(name)) {
@@ -1805,7 +1857,7 @@ class _Reader {
         final accent = colour(m, 'accent', at, live: false) ?? 'bone';
         final slanted = boolean(m, 'slanted', at) ?? false;
         if (rect == null) return null;
-        return PackBlock(at, rect, whens, entrance, name: name, family: f, slanted: slanted, accent: accent);
+        return PackBlock(at, rect, whens, entrance, tag: tag, name: name, family: f, slanted: slanted, accent: accent);
       default:
         final name = m['name'];
         if (name is! String || !PackArt.names.contains(name)) {
@@ -1821,12 +1873,12 @@ class _Reader {
         final fields = str(m, 'fields', at, oneOf: const {'readouts', 'art'}) ?? 'readouts';
         if (fields == 'art' && !waived(PackWaiver.artOwnFields)) bad(_join(at, 'fields'), 'Art keeps every readout clear: only "readouts".');
         if (rect == null) return null;
-        return PackArt(at, rect, whens, entrance, name: name, colors: colors, ownFields: fields == 'art');
+        return PackArt(at, rect, whens, entrance, tag: tag, name: name, colors: colors, ownFields: fields == 'art');
     }
   }
 }
 
-enum _Nest { top, pages, control }
+enum _Nest { top, pages, control, group }
 
 class _Face {
   _Face(this.face);
@@ -1836,6 +1888,11 @@ class _Face {
 
   /// A slot of the status strip, which holds less than a face.
   bool slot = false;
+
+  /// Each element's name on this face, with the conditions it shows under,
+  /// and the conditions of what holds the element being read.
+  final tags = <String, List<List<PackWhen>>>{};
+  List<PackWhen> inherited = const [];
 }
 
 String _join(String where, String key) => where.isEmpty ? key : '$where.$key';

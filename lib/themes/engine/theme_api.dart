@@ -12,7 +12,7 @@ import '../../theme/dash_theme.dart';
 export '../../models/vehicle_data.dart' show DriveMode;
 export '../../theme/dash_theme.dart' show DashTheme, DashPalette;
 export 'readouts.dart';
-export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore, PackSuffix, PackGlyph, PackBlock, PackTicks, packRedline;
+export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore, PackSuffix, PackGlyph, PackBlock, PackGroup, PackTicks, packRedline;
 export '../../theme_pack/pack_scenes.dart' show PackWhen;
 export 'shapes.dart';
 
@@ -899,10 +899,15 @@ abstract class LockKit {
 
 /// How one of core's lists ([ClusterKit.block]) is drawn.
 class BlockStyle {
-  const BlockStyle({this.fontFamily, this.slanted = false, this.accent});
+  const BlockStyle({this.fontFamily, this.slanted = false, this.accent, this.keys});
+
+  /// What each row's key starts with (`<keys>-eco`, `<keys>-0`); null
+  /// keeps core's (`block-mode-eco`, `block-range-eco`, `block-history-0`).
 
   /// A bundled family; null keeps Archivo.
   final String? fontFamily;
+
+  final String? keys;
 
   /// Marks cut as slanted tags rather than rounded ones.
   final bool slanted;

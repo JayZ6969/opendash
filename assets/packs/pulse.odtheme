@@ -156,6 +156,7 @@
     "child": [
      {
       "kind": "readout",
+      "id": "motion-mode",
       "bind": "mode.label",
       "rect": [
        0,
@@ -186,6 +187,7 @@
    },
    {
     "kind": "readout",
+    "id": "motion-hero",
     "bind": "hero.text",
     "rect": [
      440,
@@ -203,6 +205,7 @@
    },
    {
     "kind": "readout",
+    "id": "motion-unit",
     "bind": "hero.caption",
     "rect": [
      440,
@@ -221,6 +224,7 @@
    },
    {
     "kind": "readout",
+    "id": "motion-soc",
     "bind": "battery.value",
     "rect": [
      96.0,
@@ -239,8 +243,8 @@
      "size": 26,
      "color": "ash",
      "weight": 500,
-     "gap": 5.3274,
-     "keep": true
+     "keep": true,
+     "space": true
     }
    },
    {
@@ -262,6 +266,7 @@
    },
    {
     "kind": "readout",
+    "id": "motion-range",
     "bind": "range.value",
     "rect": [
      904.0,
@@ -280,8 +285,8 @@
      "size": 26,
      "color": "ash",
      "weight": 500,
-     "gap": 5.3274,
-     "keep": true
+     "keep": true,
+     "space": true
     }
    },
    {
@@ -302,187 +307,95 @@
     "lineHeight": 1.0
    },
    {
-    "kind": "control",
-    "name": "trip",
+    "kind": "group",
+    "id": "motion-figures",
     "rect": [
      40.0,
      568.0,
-     352.9411764705883,
+     1200.0,
      80.0
     ],
-    "style": {
-     "flow": "center"
-    },
-    "figure": [
+    "when": [
+     "navIdle",
+     "tempsOne"
+    ],
+    "children": [
      {
-      "kind": "readout",
-      "bind": "trip.word",
+      "kind": "control",
+      "name": "trip",
       "rect": [
        0,
        0,
        352.9411764705883,
-       20
+       80.0
       ],
-      "size": 20,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "ash",
-      "align": "center",
-      "spacing": 4,
-      "lineHeight": 1.0
+      "style": {
+       "flow": "center"
+      },
+      "figure": [
+       {
+        "kind": "readout",
+        "bind": "trip.word",
+        "rect": [
+         0,
+         0,
+         352.9411764705883,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-trip",
+        "bind": "trip.value",
+        "rect": [
+         0,
+         28,
+         352.9411764705883,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "trip.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       }
+      ],
+      "reset": [
+       {
+        "kind": "glyph",
+        "id": "motion-trip-reset-mark",
+        "name": "reset",
+        "rect": [
+         0,
+         0,
+         26,
+         26
+        ],
+        "color": "ash"
+       }
+      ]
      },
      {
-      "kind": "readout",
-      "bind": "trip.value",
+      "kind": "label",
+      "text": "ODO",
       "rect": [
-       0,
-       28,
        352.9411764705883,
-       30
-      ],
-      "size": 30,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "bone",
-      "align": "center",
-      "lineHeight": 1.0,
-      "suffix": {
-       "bind": "trip.unit",
-       "size": 30,
-       "color": "bone",
-       "gap": 6.147
-      }
-     }
-    ],
-    "reset": [
-     {
-      "kind": "glyph",
-      "name": "reset",
-      "rect": [
-       0,
-       0,
-       26,
-       26
-      ],
-      "color": "ash"
-     }
-    ],
-    "when": [
-     "navIdle",
-     "tempsOne"
-    ]
-   },
-   {
-    "kind": "label",
-    "text": "ODO",
-    "rect": [
-     392.9411764705883,
-     579.0,
-     282.3529411764706,
-     20
-    ],
-    "size": 20,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "ash",
-    "align": "center",
-    "spacing": 4,
-    "lineHeight": 1.0,
-    "when": [
-     "navIdle",
-     "tempsOne"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "ride.odo",
-    "rect": [
-     392.9411764705883,
-     607.0,
-     282.3529411764706,
-     30
-    ],
-    "size": 30,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "bone",
-    "align": "center",
-    "lineHeight": 1.0,
-    "suffix": {
-     "bind": "ride.unit",
-     "size": 30,
-     "color": "bone",
-     "gap": 6.147
-    },
-    "when": [
-     "navIdle",
-     "tempsOne"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "power.word",
-    "rect": [
-     675.2941176470589,
-     579.0,
-     282.3529411764706,
-     20
-    ],
-    "size": 20,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "ash",
-    "align": "center",
-    "spacing": 4,
-    "lineHeight": 1.0,
-    "when": [
-     "navIdle",
-     "tempsOne"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "power.magnitude",
-    "rect": [
-     675.2941176470589,
-     607.0,
-     282.3529411764706,
-     30
-    ],
-    "size": 30,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "bone",
-    "align": "center",
-    "lineHeight": 1.0,
-    "suffix": {
-     "text": "kW",
-     "size": 30,
-     "color": "bone",
-     "gap": 6.147
-    },
-    "when": [
-     "navIdle",
-     "tempsOne"
-    ]
-   },
-   {
-    "kind": "control",
-    "name": "temps",
-    "rect": [
-     957.6470588235295,
-     568.0,
-     282.3529411764705,
-     80.0
-    ],
-    "child": [
-     {
-      "kind": "readout",
-      "bind": "temps.label",
-      "rect": [
-       0,
        11.0,
-       282.3529411764705,
+       282.3529411764706,
        20
       ],
       "size": 20,
@@ -495,11 +408,11 @@
      },
      {
       "kind": "readout",
-      "bind": "temps.text",
+      "bind": "ride.odo",
       "rect": [
-       0,
+       352.9411764705883,
        39.0,
-       282.3529411764705,
+       282.3529411764706,
        30
       ],
       "size": 30,
@@ -509,38 +422,195 @@
       "align": "center",
       "lineHeight": 1.0,
       "suffix": {
-       "bind": "temps.unit",
+       "bind": "ride.unit",
        "size": 30,
        "color": "bone",
-       "gap": 6.147
+       "space": true
       }
+     },
+     {
+      "kind": "readout",
+      "bind": "power.word",
+      "rect": [
+       635.2941176470589,
+       11.0,
+       282.3529411764706,
+       20
+      ],
+      "size": 20,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "ash",
+      "align": "center",
+      "spacing": 4,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "power.magnitude",
+      "rect": [
+       635.2941176470589,
+       39.0,
+       282.3529411764706,
+       30
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "center",
+      "lineHeight": 1.0,
+      "suffix": {
+       "text": "kW",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      }
+     },
+     {
+      "kind": "control",
+      "name": "temps",
+      "rect": [
+       917.6470588235295,
+       0,
+       282.3529411764705,
+       80.0
+      ],
+      "child": [
+       {
+        "kind": "readout",
+        "bind": "temps.label",
+        "rect": [
+         0,
+         11.0,
+         282.3529411764705,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-temp",
+        "bind": "temps.text",
+        "rect": [
+         0,
+         39.0,
+         282.3529411764705,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "temps.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       }
+      ]
      }
-    ],
-    "when": [
-     "navIdle",
-     "tempsOne"
     ]
    },
    {
-    "kind": "control",
-    "name": "trip",
+    "kind": "group",
+    "id": "motion-figures",
     "rect": [
      40.0,
      568.0,
-     206.89655172413794,
+     1200.0,
      80.0
     ],
-    "style": {
-     "flow": "center"
-    },
-    "figure": [
+    "when": [
+     "navIdle",
+     "tempsAll"
+    ],
+    "children": [
      {
-      "kind": "readout",
-      "bind": "trip.word",
+      "kind": "control",
+      "name": "trip",
       "rect": [
        0,
        0,
        206.89655172413794,
+       80.0
+      ],
+      "style": {
+       "flow": "center"
+      },
+      "figure": [
+       {
+        "kind": "readout",
+        "bind": "trip.word",
+        "rect": [
+         0,
+         0,
+         206.89655172413794,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-trip",
+        "bind": "trip.value",
+        "rect": [
+         0,
+         28,
+         206.89655172413794,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "trip.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       }
+      ],
+      "reset": [
+       {
+        "kind": "glyph",
+        "id": "motion-trip-reset-mark",
+        "name": "reset",
+        "rect": [
+         0,
+         0,
+         26,
+         26
+        ],
+        "color": "ash"
+       }
+      ]
+     },
+     {
+      "kind": "label",
+      "text": "ODO",
+      "rect": [
+       206.89655172413794,
+       11.0,
+       165.51724137931035,
        20
       ],
       "size": 20,
@@ -553,11 +623,11 @@
      },
      {
       "kind": "readout",
-      "bind": "trip.value",
+      "bind": "ride.odo",
       "rect": [
-       0,
-       28,
        206.89655172413794,
+       39.0,
+       165.51724137931035,
        30
       ],
       "size": 30,
@@ -567,312 +637,242 @@
       "align": "center",
       "lineHeight": 1.0,
       "suffix": {
-       "bind": "trip.unit",
+       "bind": "ride.unit",
        "size": 30,
        "color": "bone",
-       "gap": 6.147
+       "space": true
       }
-     }
-    ],
-    "reset": [
+     },
      {
-      "kind": "glyph",
-      "name": "reset",
+      "kind": "readout",
+      "bind": "power.word",
       "rect": [
-       0,
-       0,
-       26,
-       26
+       372.41379310344826,
+       11.0,
+       165.51724137931035,
+       20
       ],
-      "color": "ash"
-     }
-    ],
-    "when": [
-     "navIdle",
-     "tempsAll"
-    ]
-   },
-   {
-    "kind": "label",
-    "text": "ODO",
-    "rect": [
-     246.89655172413794,
-     579.0,
-     165.51724137931035,
-     20
-    ],
-    "size": 20,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "ash",
-    "align": "center",
-    "spacing": 4,
-    "lineHeight": 1.0,
-    "when": [
-     "navIdle",
-     "tempsAll"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "ride.odo",
-    "rect": [
-     246.89655172413794,
-     607.0,
-     165.51724137931035,
-     30
-    ],
-    "size": 30,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "bone",
-    "align": "center",
-    "lineHeight": 1.0,
-    "suffix": {
-     "bind": "ride.unit",
-     "size": 30,
-     "color": "bone",
-     "gap": 6.147
-    },
-    "when": [
-     "navIdle",
-     "tempsAll"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "power.word",
-    "rect": [
-     412.41379310344826,
-     579.0,
-     165.51724137931035,
-     20
-    ],
-    "size": 20,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "ash",
-    "align": "center",
-    "spacing": 4,
-    "lineHeight": 1.0,
-    "when": [
-     "navIdle",
-     "tempsAll"
-    ]
-   },
-   {
-    "kind": "readout",
-    "bind": "power.magnitude",
-    "rect": [
-     412.41379310344826,
-     607.0,
-     165.51724137931035,
-     30
-    ],
-    "size": 30,
-    "family": "Archivo",
-    "weight": 500,
-    "color": "bone",
-    "align": "center",
-    "lineHeight": 1.0,
-    "suffix": {
-     "text": "kW",
-     "size": 30,
-     "color": "bone",
-     "gap": 6.147
-    },
-    "when": [
-     "navIdle",
-     "tempsAll"
-    ]
-   },
-   {
-    "kind": "control",
-    "name": "temps",
-    "rect": [
-     577.9310344827586,
-     568.0,
-     662.0689655172414,
-     80.0
-    ],
-    "child": [
+      "size": 20,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "ash",
+      "align": "center",
+      "spacing": 4,
+      "lineHeight": 1.0
+     },
      {
-      "kind": "shape",
-      "shape": "rrect",
+      "kind": "readout",
+      "bind": "power.magnitude",
       "rect": [
-       0,
+       372.41379310344826,
+       39.0,
+       165.51724137931035,
+       30
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "center",
+      "lineHeight": 1.0,
+      "suffix": {
+       "text": "kW",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      }
+     },
+     {
+      "kind": "control",
+      "name": "temps",
+      "rect": [
+       537.9310344827586,
        0,
        662.0689655172414,
        80.0
       ],
-      "stroke": "slate",
-      "strokeWidth": 1,
-      "radius": 20
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.motorLabel",
-      "rect": [
-       0.0,
-       11.0,
-       165.51724137931035,
-       20
-      ],
-      "size": 20,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "ash",
-      "align": "center",
-      "spacing": 4,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.motor",
-      "rect": [
-       0.0,
-       39.0,
-       165.51724137931035,
-       30
-      ],
-      "size": 30,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "bone",
-      "align": "center",
-      "lineHeight": 1.0,
-      "suffix": {
-       "bind": "temps.unit",
-       "size": 30,
-       "color": "bone",
-       "gap": 6.147
-      }
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.controllerLabel",
-      "rect": [
-       165.51724137931035,
-       11.0,
-       165.51724137931035,
-       20
-      ],
-      "size": 20,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "ash",
-      "align": "center",
-      "spacing": 4,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.controller",
-      "rect": [
-       165.51724137931035,
-       39.0,
-       165.51724137931035,
-       30
-      ],
-      "size": 30,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "bone",
-      "align": "center",
-      "lineHeight": 1.0,
-      "suffix": {
-       "bind": "temps.unit",
-       "size": 30,
-       "color": "bone",
-       "gap": 6.147
-      }
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.bmsLabel",
-      "rect": [
-       331.0344827586207,
-       11.0,
-       165.51724137931035,
-       20
-      ],
-      "size": 20,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "ash",
-      "align": "center",
-      "spacing": 4,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.bms",
-      "rect": [
-       331.0344827586207,
-       39.0,
-       165.51724137931035,
-       30
-      ],
-      "size": 30,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "bone",
-      "align": "center",
-      "lineHeight": 1.0,
-      "suffix": {
-       "bind": "temps.unit",
-       "size": 30,
-       "color": "bone",
-       "gap": 6.147
-      }
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.packLabel",
-      "rect": [
-       496.55172413793105,
-       11.0,
-       165.51724137931035,
-       20
-      ],
-      "size": 20,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "ash",
-      "align": "center",
-      "spacing": 4,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
-      "bind": "temps.pack",
-      "rect": [
-       496.55172413793105,
-       39.0,
-       165.51724137931035,
-       30
-      ],
-      "size": 30,
-      "family": "Archivo",
-      "weight": 500,
-      "color": "bone",
-      "align": "center",
-      "lineHeight": 1.0,
-      "suffix": {
-       "bind": "temps.unit",
-       "size": 30,
-       "color": "bone",
-       "gap": 6.147
-      }
+      "child": [
+       {
+        "kind": "shape",
+        "id": "motion-temps",
+        "shape": "rrect",
+        "rect": [
+         0,
+         0,
+         662.0689655172414,
+         80.0
+        ],
+        "stroke": "slate",
+        "strokeWidth": 1,
+        "radius": 20
+       },
+       {
+        "kind": "readout",
+        "bind": "temps.motorLabel",
+        "rect": [
+         0.0,
+         11.0,
+         165.51724137931035,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-temp-motor",
+        "bind": "temps.motor",
+        "rect": [
+         0.0,
+         39.0,
+         165.51724137931035,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "temps.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       },
+       {
+        "kind": "readout",
+        "bind": "temps.controllerLabel",
+        "rect": [
+         165.51724137931035,
+         11.0,
+         165.51724137931035,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-temp-controller",
+        "bind": "temps.controller",
+        "rect": [
+         165.51724137931035,
+         39.0,
+         165.51724137931035,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "temps.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       },
+       {
+        "kind": "readout",
+        "bind": "temps.bmsLabel",
+        "rect": [
+         331.0344827586207,
+         11.0,
+         165.51724137931035,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-temp-bms",
+        "bind": "temps.bms",
+        "rect": [
+         331.0344827586207,
+         39.0,
+         165.51724137931035,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "temps.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       },
+       {
+        "kind": "readout",
+        "bind": "temps.packLabel",
+        "rect": [
+         496.55172413793105,
+         11.0,
+         165.51724137931035,
+         20
+        ],
+        "size": 20,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "ash",
+        "align": "center",
+        "spacing": 4,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "motion-temp-pack",
+        "bind": "temps.pack",
+        "rect": [
+         496.55172413793105,
+         39.0,
+         165.51724137931035,
+         30
+        ],
+        "size": 30,
+        "family": "Archivo",
+        "weight": 500,
+        "color": "bone",
+        "align": "center",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "temps.unit",
+         "size": 30,
+         "color": "bone",
+         "space": true
+        }
+       }
+      ]
      }
-    ],
-    "when": [
-     "navIdle",
-     "tempsAll"
     ]
    },
    {
     "kind": "shape",
+    "id": "motion-nav",
     "shape": "rrect",
     "rect": [
      40.0,
@@ -939,6 +939,7 @@
    },
    {
     "kind": "readout",
+    "id": "motion-nav-totals",
     "bind": "nav.totals",
     "rect": [
      1004.0,
@@ -968,6 +969,7 @@
    },
    {
     "kind": "shape",
+    "id": "motion-media",
     "shape": "rrect",
     "rect": [
      40.0,
@@ -1061,6 +1063,7 @@
    },
    {
     "kind": "shape",
+    "id": "motion-media",
     "shape": "rrect",
     "rect": [
      40.0,
