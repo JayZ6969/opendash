@@ -698,6 +698,19 @@ class MockPlatformService implements PlatformService {
     return a;
   }
 
+  /// What [fetchBytes] answers, by URL; a URL not in it has no answer.
+  final byteAnswers = <String, ({int status, Uint8List? body})>{};
+  final fetchedBytes = <String>[];
+
+  @override
+  Future<({int status, Uint8List? body})> fetchBytes(String url, {required int max, String? cert}) async {
+    fetchedBytes.add(url);
+    final a = byteAnswers[url];
+    if (a == null) return (status: 0, body: null);
+    if (a.body != null && a.body!.length > max) return (status: 0, body: null);
+    return a;
+  }
+
   @override
   Future<Map<String, Object?>> selfUpdateCheck(
     String repo, {

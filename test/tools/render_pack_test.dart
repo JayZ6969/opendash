@@ -5,6 +5,10 @@
 //   flutter test test/tools/render_pack_test.dart \
 //     --dart-define=PACK=path/to/theme.odtheme --dart-define=OUT=path/to/folder
 //
+// The gallery's CI adds --dart-define=GALLERY=true: the pack is read as one
+// a verified gallery index lists (it may take the id of a built-in theme
+// that moved to the gallery, as the scooter allows for such a pack).
+//
 // The pack is parsed, its pictures made and checked as the scooter does;
 // a pack the check refuses is not drawn, and its refusals are written to
 // OUT/refusals.txt.
@@ -28,6 +32,7 @@ import '../conformance/support.dart';
 
 const _pack = String.fromEnvironment('PACK');
 const _out = String.fromEnvironment('OUT');
+const _gallery = bool.fromEnvironment('GALLERY');
 
 /// The scenes a pack is checked in (`PackScene`), and the extremes.
 final scenes = <String, (String face, void Function(Dash))>{
@@ -72,7 +77,7 @@ void main() {
   }
   setUpAll(loadDashFonts);
   final out = Directory(_out)..createSync(recursive: true);
-  final parsed = parsePack(File(_pack).readAsBytesSync());
+  final parsed = parsePack(File(_pack).readAsBytesSync(), fromGallery: _gallery);
   final pack = parsed.pack;
   if (pack == null) {
     test('the pack is read', () {

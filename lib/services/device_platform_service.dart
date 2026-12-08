@@ -382,6 +382,13 @@ class DevicePlatformService implements PlatformService {
   }
 
   @override
+  Future<({int status, Uint8List? body})> fetchBytes(String url, {required int max, String? cert}) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchBytes', {'url': url, 'max': max, 'cert': cert}));
+    final body = m['body'];
+    return (status: m['status'] as int? ?? 0, body: body is Uint8List ? body : null);
+  }
+
+  @override
   Future<int> usagePing(String url, String ping) async =>
       await _invoke<int>('usagePing', {'url': url, 'body': ping}) ?? 0;
 

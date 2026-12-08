@@ -339,6 +339,11 @@ abstract class PlatformService {
   /// certificate with that SHA-256, trusted alone.
   Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag, String? cert});
 
+  /// GETs the bytes at [url] (https only), at most [max] (3 MB at most): a
+  /// theme pack or its preview. `status` is the HTTP status, or 0 for no
+  /// answer or a body over [max]; `body` is there on a 200.
+  Future<({int status, Uint8List? body})> fetchBytes(String url, {required int max, String? cert});
+
   /// Posts the anonymous usage ping [ping] to [url], wrapped with a proof
   /// of work solved here (`{"ping": ping, "n": proof}`); the HTTP status,
   /// or 0 for no answer.

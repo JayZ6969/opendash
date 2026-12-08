@@ -422,7 +422,10 @@ class Pack {
 ///
 /// [bundled]: a pack shipped inside OpenDash, the only kind that may take a
 /// built-in theme's plain id (`apex`), as the code theme it replaces.
-({Pack? pack, List<PackRefusal> refusals}) parsePack(List<int> bytes, {bool bundled = false}) {
+/// [fromGallery]: a pack whose hash a verified gallery index lists, which
+/// may take the id of a built-in theme that moved to the gallery
+/// ([PackCore.galleryIds]).
+({Pack? pack, List<PackRefusal> refusals}) parsePack(List<int> bytes, {bool bundled = false, bool fromGallery = false}) {
   if (bytes.length > PackCore.maxBytes) {
     return (pack: null, refusals: [const PackRefusal(PackRule.tooBig, 'file', 'A pack may be at most 3 MB.')]);
   }
@@ -441,7 +444,7 @@ class Pack {
   } on FormatException {
     return (pack: null, refusals: [const PackRefusal(PackRule.unreadable, 'file', 'The file is not JSON.')]);
   }
-  final r = _Reader(bundled: bundled);
+  final r = _Reader(bundled: bundled, fromGallery: fromGallery);
   Pack? pack;
   try {
     pack = r.pack(json);
@@ -499,8 +502,8 @@ const _common = {'kind', 'rect', 'when', 'entrance'};
 const _newer = 'needs a newer OpenDash';
 
 class _Reader {
-  _Reader({this.bundled = false});
-  final bool bundled;
+  _Reader({this.bundled = false, this.fromGallery = false});
+  final bool bundled, fromGallery;
   final refusals = <PackRefusal>[];
   Set<String> extras = {};
   Set<String> assetKeys = {};
@@ -684,7 +687,7 @@ class _Reader {
     if (refusals.any((r) => r.rule == PackRule.unknownKey)) throw _Stop();
 
     final id = str(m, 'id', '', required: true, max: 24, pattern: _id);
-    if (id != null && PackCore.builtInIds.contains(id) && !bundled) bad('id', '"$id" is a built-in theme\'s.');
+    if (id != null && PackCore.builtInIds.contains(id) && !bundled && !(fromGallery && PackCore.galleryIds.contains(id))) bad('id', '"$id" is a built-in theme\'s.');
     final version = integer(m, 'version', '', required: true, min: 1);
     final name = str(m, 'name', '', required: true, max: 24);
     final blurb = str(m, 'blurb', '', max: 80) ?? '';
