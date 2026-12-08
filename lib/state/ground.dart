@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
 import 'active_theme.dart';
+import 'rider_state.dart' show riderEpochProvider;
 import 'theme_choice.dart';
 import 'theme_state.dart';
 
@@ -16,19 +17,22 @@ class GroundsRevision extends Notifier<int> {
   void bump() => state++;
 }
 
-/// What lies under the cluster: the rider's own picture, else the theme's.
-final groundProvider = Provider<BackgroundSpec>((ref) {
+/// The grounds this rider chose under the theme on screen. Read from the
+/// stored choice only when one of them can have changed (a new choice, the
+/// theme, the rider), not on every step of a palette's fade.
+final _groundsProvider = Provider<Map<String, Object?>>((ref) {
   ref.watch(groundsRevisionProvider);
-  final skin = ref.watch(activeSkinProvider);
-  return groundFor(skin, ref.watch(uiThemeProvider), ThemeChoice.groundsFor(skin.id));
+  ref.watch(riderEpochProvider);
+  return ThemeChoice.groundsFor(ref.watch(activeSkinProvider.select((s) => s.id)));
 });
 
+/// What lies under the cluster: the rider's own picture, else the theme's.
+final groundProvider = Provider<BackgroundSpec>(
+    (ref) => groundFor(ref.watch(activeSkinProvider), ref.watch(uiThemeProvider), ref.watch(_groundsProvider)));
+
 /// What lies under the lock screen; null keeps the canvas's ink.
-final lockGroundProvider = Provider<BackgroundSpec?>((ref) {
-  ref.watch(groundsRevisionProvider);
-  final skin = ref.watch(activeSkinProvider);
-  return lockGroundFor(skin, ref.watch(uiThemeProvider), ThemeChoice.groundsFor(skin.id));
-});
+final lockGroundProvider = Provider<BackgroundSpec?>(
+    (ref) => lockGroundFor(ref.watch(activeSkinProvider), ref.watch(uiThemeProvider), ref.watch(_groundsProvider)));
 
 BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
   if (skin.ownPicture) {

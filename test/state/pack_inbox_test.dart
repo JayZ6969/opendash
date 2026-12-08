@@ -20,6 +20,7 @@ import 'package:opendash/theme_pack/pack_format.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/state/gallery_state.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/rider_state.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -290,6 +291,16 @@ void main() {
       final own = await placed();
       File(own['file'] as String).writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 9, 9, 9]);
       await c.read(packInboxProvider.notifier).recheck();
+      expect(ThemeChoice.groundsFor(id)['dash'], isNull);
+    });
+
+    test('is held to its hash again when the rider it belongs to comes back', () async {
+      final own = await placed();
+      File(own['file'] as String).writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 9, 9, 9]);
+      c.read(riderEpochProvider.notifier).bump();
+      for (var i = 0; i < 100 && ThemeChoice.groundsFor(id)['dash'] != null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(ThemeChoice.groundsFor(id)['dash'], isNull);
     });
 

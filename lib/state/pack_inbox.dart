@@ -24,6 +24,7 @@ import '../themes/registry.dart';
 import 'ground.dart';
 import 'pack_registry.dart';
 import 'pack_store.dart';
+import 'rider_state.dart' show riderEpochProvider;
 import 'riding_lockout.dart';
 import 'theme_choice.dart';
 import 'theme_states.dart';
@@ -124,6 +125,16 @@ class PackInbox extends Notifier<void> {
       if (_recheckWaiting && !_held) scheduleMicrotask(() => ref.mounted ? recheck() : null);
     }
 
+    // Another rider's own pictures were kept under their settings: they are
+    // held to their hashes, and to this build, when that rider is here.
+    ref.listen(riderEpochProvider, (_, _) => scheduleMicrotask(() {
+          if (!ref.mounted) return;
+          if (_held) {
+            _recheckWaiting = true;
+          } else {
+            unawaited(_recheckOwn(BuildInfo.number ?? 0));
+          }
+        }));
     ref.listen(ridingLockoutProvider, (_, _) => retry());
     ref.listen(vehicleProvider.select((v) => v.locked), (_, _) => retry());
   }
