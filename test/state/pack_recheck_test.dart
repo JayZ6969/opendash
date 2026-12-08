@@ -1,3 +1,4 @@
+import 'package:opendash/themes/engine/theme_api.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -100,6 +101,57 @@ void main() {
     expect(themeById(id).id, 'classic');
     expect(c.read(storedThemeIdProvider), 'classic');
     expect(c.read(themeWithdrawalProvider)?.name, 'Dusk');
+  });
+
+  test('the scrims this build finds are the ones kept, and they still verify', () async {
+    boot(const [8, 10, 14]);
+    final store = PackStore(files);
+    expect(store.read(store.index().single)!.scrims, isEmpty);
+    await c.read(packInboxProvider.notifier).recheck();
+    final e = store.index().single;
+    expect(store.read(e)!.scrims, isNotEmpty);
+    expect((themeById(id).background(themeById(id).defaultNight.palette) as ImageBackground).scrims, isNotNull);
+  });
+
+  test('a picture changed on the scooter, at the same size, is caught once the dash is up', () async {
+    BuildInfo.number = 1;
+    boot(const [8, 10, 14]);
+    final store = PackStore(files);
+    File('${store.folderOf(store.index().single).path}/sky.png').writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 255, 255, 255]);
+    PackRegistry.atBoot(store: store);
+    expect(themeById(id).id, id, reason: 'a start goes by size alone');
+    await c.read(packInboxProvider.notifier).recheck();
+    await pumpEventQueue();
+    expect(store.index().single.setAside, isTrue);
+    expect(themeById(id).id, 'classic');
+  });
+
+  test('one an earlier build set aside gets another go, and comes back when this build passes it', () async {
+    boot(const [8, 10, 14]);
+    final store = PackStore(files);
+    store.setAside(id, true);
+    PackRegistry.drop(id);
+    await c.read(packInboxProvider.notifier).recheck();
+    expect(store.index().single.setAside, isFalse);
+    expect(store.index().single.checkedBuild, 2);
+    expect(themeById(id).id, id);
+  });
+
+  test('one set aside that still fails stays aside, and is not judged again on this build', () async {
+    boot(const [255, 255, 255]);
+    final store = PackStore(files);
+    store.setAside(id, true);
+    PackRegistry.drop(id);
+    await c.read(packInboxProvider.notifier).recheck();
+    expect(store.index().single.setAside, isTrue);
+    expect(store.index().single.checkedBuild, 2);
+  });
+
+  test('on the move nothing is set aside: it waits for the stop', () async {
+    boot(const [255, 255, 255], riding: true);
+    await c.read(packInboxProvider.notifier).recheck();
+    expect(PackStore(files).index().single.setAside, isFalse);
+    expect(c.read(storedThemeIdProvider), id);
   });
 
   test('nothing is checked again on the build it was checked on', () async {

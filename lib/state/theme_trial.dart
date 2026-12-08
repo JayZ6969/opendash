@@ -8,7 +8,7 @@ import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
-import 'pack_inbox.dart' show packStoreProvider;
+import 'pack_inbox.dart' show logThemeId, packStoreProvider;
 import 'pack_registry.dart';
 import 'safety_screen.dart';
 import 'theme_choice.dart';
@@ -64,17 +64,17 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     if (themeId == (state?.to ?? current)) return false;
     final refusal = ref.read(themeRefusalProvider(themeId));
     if (refusal != null) {
-      logEvent('theme', 'refused', {'theme': themeId, 'reason': refusal});
+      logEvent('theme', 'refused', {'theme': logThemeId(themeId), 'reason': refusal});
       return false;
     }
     if (v.locked || !v.provenStopped) {
-      logEvent('theme', 'trial', {'theme': themeId, 'source': source, 'allowed': false});
+      logEvent('theme', 'trial', {'theme': logThemeId(themeId), 'source': source, 'allowed': false});
       ref.read(toastProvider.notifier).show('Stop to try a theme');
       return false;
     }
     _tick?.cancel();
     state = ThemeTrial(from: current, to: themeId, secondsLeft: length, source: source);
-    logEvent('theme', 'trial', {'theme': themeId, 'from': current, 'source': source});
+    logEvent('theme', 'trial', {'theme': logThemeId(themeId), 'from': logThemeId(current), 'source': source});
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       final s = state;
       if (s == null) return;
@@ -96,7 +96,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     // A staged update: the new version takes the installed one's place.
     final to = PackRegistry.stagedFor(s.to) == null ? s.to : _promote() ?? s.from;
     keepTheme(ref, to);
-    logEvent('theme', 'kept', {'theme': to, 'from': s.from, if (to != s.to) 'update': true});
+    logEvent('theme', 'kept', {'theme': logThemeId(to), 'from': logThemeId(s.from), if (to != s.to) 'update': true});
     state = null;
     ref.read(themeGuideProvider.notifier).afterKeep(s.from, to);
   }
@@ -112,7 +112,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     if (theme == null) return null;
     PackRegistry.add(theme);
     ref.read(installedThemesProvider.notifier).changed();
-    logEvent('theme', 'pack_updated', {'id': e.storedId, 'version': e.version});
+    logEvent('theme', 'pack_updated', {'id': logThemeId(e.storedId), 'version': e.version});
     return e.storedId;
   }
 
@@ -128,7 +128,7 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     final s = state;
     if (s == null) return;
     _tick?.cancel();
-    logEvent('theme', 'reverted', {'theme': s.to, 'reason': reason});
+    logEvent('theme', 'reverted', {'theme': logThemeId(s.to), 'reason': reason});
     state = null;
     // A staged update gone back from: its files go, the installed one stays.
     if (PackRegistry.stagedFor(s.to) != null) {

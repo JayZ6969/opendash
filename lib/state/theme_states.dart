@@ -198,7 +198,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   static void _setAside(PackStore store, String id, String at) {
     store.setAside(id, true);
     PackRegistry.drop(id);
-    logEvent('theme', 'pack_withdrawn', {'id': id, 'at': at});
+    logEvent('theme', 'pack_withdrawn', {'id': logThemeId(id), 'at': at});
   }
 
   /// Stores Classic for a rider on [id], with Classic's own choices as they
@@ -221,7 +221,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
       PrefsService.setString(PrefsKeys.themeWithdrawnShown, [...shown, id].join(','));
       PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
     }
-    logEvent('theme', 'withdrawn', {'theme': id, 'at': at, 'dialog': tell});
+    logEvent('theme', 'withdrawn', {'theme': logThemeId(id), 'at': at, 'dialog': tell});
     return notice;
   }
 

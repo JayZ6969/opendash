@@ -216,6 +216,7 @@ void main() {
     expect(c.read(storedThemeIdProvider), id);
     final store = PackStore(Directory('${files.path}/themes'));
     final v1 = store.index().single.sha256;
+    final v1Folder = store.folderOf(store.index().single);
 
     await serve(url, issued: 2, packs: {'dusk@2': pack(version: 2)});
     await g.refresh();
@@ -226,7 +227,7 @@ void main() {
     c.read(themeTrialProvider.notifier).goBack();
     expect(store.staged(), isNull);
     expect(store.index().single.sha256, v1);
-    expect(Directory('${files.path}/themes/packs/$v1').existsSync(), isTrue);
+    expect(v1Folder.existsSync(), isTrue);
 
     await g.get(g.offered.single);
     c.read(themeTrialProvider.notifier).keep();
@@ -234,7 +235,7 @@ void main() {
     expect(store.index().single.gallery, isTrue);
     expect(c.read(storedThemeIdProvider), id);
     expect(themeById(id).id, id);
-    expect(Directory('${files.path}/themes/packs/$v1').existsSync(), isFalse, reason: 'the old files go on Keep');
+    expect(v1Folder.existsSync(), isFalse, reason: 'the old files go on Keep');
   });
 
   void handOver(Uint8List bytes, {String space = '', Uint8List? index, String? sig}) {
@@ -267,6 +268,61 @@ void main() {
     expect(stored.gallery, isTrue);
     expect(stored.storedId, 'pack:$galleryPackSpace/dusk');
     expect(c.read(galleryProvider).index?.issued, 3);
+  });
+
+  test('an old signed index replayed from the phone proves nothing: its pack is not the gallery\'s', () async {
+    // The gallery listed "dawn" at issued 3 and has dropped it since.
+    await serve(url, issued: 5, packs: {'dusk@1': pack()});
+    await boot();
+    final dropped = pack(id: 'dawn');
+    final old = await serve('https://unused.example/index.json', issued: 3, packs: {'dawn@1': dropped});
+    handOver(dropped, index: old, sig: await sign(old));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(Directory('${files.path}/themes')).index(), isEmpty);
+    expect(c.read(galleryProvider).index?.issued, 5);
+  });
+
+  test('an older index put back in the kept folder is not taken at the next start', () async {
+    await serve(url, issued: 5, packs: {'dusk@1': pack()});
+    await boot();
+    c.dispose();
+    final old = await serve('https://unused.example/index.json', issued: 3, packs: {'dawn@1': pack(id: 'dawn')});
+    kept().writeAsBytesSync(old);
+    File('${kept().path}.sig').writeAsStringSync(await sign(old));
+    p.fetchAnswers.clear();
+    await boot();
+    expect(c.read(galleryProvider).index, isNull);
+  });
+
+  test('an older index from the phone, with the kept folder emptied, is still refused', () async {
+    await serve(url, issued: 5, packs: {'dusk@1': pack()});
+    await boot();
+    c.dispose();
+    kept().deleteSync();
+    p.fetchAnswers.clear();
+    await boot();
+    final dropped = pack(id: 'dawn');
+    final old = await serve('https://unused.example/index.json', issued: 3, packs: {'dawn@1': dropped});
+    p.fetchAnswers.clear();
+    handOver(dropped, index: old, sig: await sign(old));
+    await c.read(packInboxProvider.notifier).look();
+    expect(PackStore(Directory('${files.path}/themes')).index(), isEmpty);
+  });
+
+  test('an update of a pack this rider does not keep is tried beside it too', () async {
+    await serve(url, issued: 1, packs: {'dusk@1': pack()});
+    await boot();
+    final g = c.read(galleryProvider.notifier);
+    await g.get(g.offered.single);
+    c.read(themeTrialProvider.notifier).revert('go_back');
+    final id = 'pack:$galleryPackSpace/dusk';
+    expect(c.read(storedThemeIdProvider), isNot(id));
+    await serve(url, issued: 2, packs: {'dusk@2': pack(version: 2)});
+    await g.refresh();
+    await g.get(g.offered.single);
+    final store = PackStore(Directory('${files.path}/themes'));
+    expect(store.index().single.version, 1);
+    expect(c.read(themeTrialProvider)?.to, PackRegistry.nextId(id));
   });
 
   test('a source that calls itself the gallery is not labelled Gallery, nor named in the ping', () async {

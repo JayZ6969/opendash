@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +15,6 @@ import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 import '../theme_pack/gallery_index.dart';
 import '../themes/registry.dart';
-import 'active_theme.dart';
 import 'catalog_state.dart';
 import 'pack_inbox.dart';
 import 'pack_registry.dart';
@@ -108,7 +108,9 @@ class GalleryNotifier extends Notifier<GalleryView> {
 
   Timer? _timer, _retry, _wifi;
   bool _busy = false;
-  DateTime? _lastLook;
+
+  /// Since the last look; not the wall clock, which cannot be trusted.
+  final _sinceLook = Stopwatch();
 
   /// Where the index in use was fetched from: its entries' paths are
   /// relative to it, and every gallery host serves the same tree.
@@ -169,7 +171,9 @@ class GalleryNotifier extends Notifier<GalleryView> {
       if (f.lengthSync() > galleryIndexMaxBytes || s.lengthSync() > gallerySigMaxBytes) return null;
       final bytes = f.readAsBytesSync();
       if (!await verifyCatalog(bytes, s.readAsStringSync(), ref.read(galleryConfigProvider).key)) return null;
-      return parseGalleryIndex(bytes);
+      final index = parseGalleryIndex(bytes);
+      // The folder is one adb can write: an older index put back there is not taken.
+      return index == null || index.issued < _floor ? null : index;
     } on FileSystemException {
       return null;
     }
@@ -195,12 +199,18 @@ class GalleryNotifier extends Notifier<GalleryView> {
   /// gallery's.
   bool proven(String sha256) => state.index?.hashes.contains(sha256) ?? false;
 
+  /// The highest `issued` ever verified here, kept in prefs.
+  int get _floor => PrefsService.getInt(PrefsKeys.galleryIssued, 0);
+
   /// A gallery index the companion handed over with its packs. The hashes it
-  /// lists when it verifies, else none. One newer than the kept index is
-  /// kept as if fetched; an older one still proves what it lists (it was
-  /// signed by the gallery), and is not kept.
+  /// lists when it verifies and is no older than the newest index seen
+  /// here, else none: an old index replayed would prove a pack the gallery
+  /// has since dropped. One newer than the kept index is kept as if fetched.
   Future<Set<String>> handOver(Uint8List? bytes, Uint8List? sig) async {
     if (bytes == null || sig == null || !configured) return const {};
+    // The kept copy first, so this one is weighed against it.
+    await started;
+    if (!ref.mounted) return const {};
     final String sigText;
     try {
       sigText = utf8.decode(sig);
@@ -213,7 +223,12 @@ class GalleryNotifier extends Notifier<GalleryView> {
     }
     final index = parseGalleryIndex(bytes);
     if (index == null || !ref.mounted) return const {};
-    if (index.issued >= (state.index?.issued ?? 0)) {
+    final held = math.max(state.index?.issued ?? 0, _floor);
+    if (index.issued < held) {
+      logEvent('gallery', 'rejected', {'reason': 'older', 'issued': index.issued, 'from': 'companion'});
+      return const {};
+    }
+    if (index.issued > (state.index?.issued ?? -1)) {
       _keep(bytes, sigText);
       _use(index, announce: true);
       logEvent('gallery', 'loaded', {'issued': index.issued, 'from': 'companion'});
@@ -224,8 +239,7 @@ class GalleryNotifier extends Notifier<GalleryView> {
   /// Asks again when the last look is older than [lookOnOpenAfter].
   void opened() {
     if (!configured) return;
-    final last = _lastLook;
-    if (last == null || DateTime.now().difference(last) > lookOnOpenAfter) refresh();
+    if (!_sinceLook.isRunning || _sinceLook.elapsed > lookOnOpenAfter) refresh();
   }
 
   Future<void> refresh() => _look(retry: false);
@@ -237,7 +251,9 @@ class GalleryNotifier extends Notifier<GalleryView> {
     state = state.copyWith(looking: true);
     try {
       final again = await _refresh();
-      _lastLook = DateTime.now();
+      _sinceLook
+        ..reset()
+        ..start();
       if (!ref.mounted) return;
       state = state.copyWith(looking: false, failed: again);
       if (again && !retry) _retry = Timer(retryAfter, () => _look(retry: true));
@@ -275,7 +291,7 @@ class GalleryNotifier extends Notifier<GalleryView> {
         continue;
       }
       if (!ref.mounted) return false;
-      final held = state.index?.issued ?? -1;
+      final held = math.max(state.index?.issued ?? -1, _floor);
       if (index.issued < held) {
         logEvent('gallery', 'rejected', {'reason': 'older', 'issued': index.issued, if (i > 0) 'source': i});
         return false;
@@ -304,6 +320,7 @@ class GalleryNotifier extends Notifier<GalleryView> {
   }
 
   void _use(GalleryIndex index, {required bool announce}) {
+    if (index.issued > _floor) PrefsService.setInt(PrefsKeys.galleryIssued, index.issued);
     state = state.copyWith(index: index);
     if (announce) ref.read(galleryOfferProvider.notifier).told(index);
   }
@@ -369,8 +386,9 @@ class GalleryNotifier extends Notifier<GalleryView> {
   }
 
   /// The installed copy of [e], if any (by the gallery's space and its id).
+  /// One set aside is not: Get puts the listed version in its place.
   StoredPack? installed(GalleryEntry e) =>
-      ref.read(packStoreProvider)?.index().where((p) => p.storedId == 'pack:$galleryPackSpace/${e.id}').firstOrNull;
+      ref.read(packStoreProvider)?.index().where((p) => p.storedId == 'pack:$galleryPackSpace/${e.id}' && !p.setAside).firstOrNull;
 
   /// Get, or Update for an installed older version: fetched from the
   /// gallery's hosts, held to the index's size and hash, then the inbox's
@@ -389,7 +407,6 @@ class GalleryNotifier extends Notifier<GalleryView> {
     }
     state = state.copyWith(getting: {...state.getting, e.id});
     try {
-      final old = installed(e);
       Uint8List? bytes;
       for (final host in _hostsFor(e.url)) {
         final r = await _bytes(host, e.bytes);
@@ -404,14 +421,18 @@ class GalleryNotifier extends Notifier<GalleryView> {
         ref.read(toastProvider.notifier).show('${e.name} could not be fetched. Try again later.');
         return;
       }
+      // An update of an installed pack is never put in its place here,
+      // whoever keeps it: it is tried beside it, and kept only on Keep.
       final inbox = ref.read(packInboxProvider.notifier);
-      final keptId = 'pack:$galleryPackSpace/${e.id}';
-      final staging = old != null && ref.read(storedThemeIdProvider) == keptId;
-      final id = await inbox.installBytes(bytes, space: galleryPackSpace, sourceName: 'Gallery', gallery: true, stage: staging);
-      if (!ref.mounted || id == null) return;
-      logEvent('gallery', old == null ? 'got' : 'updated', {'id': e.id, 'version': e.version, if (staging) 'trial': true});
+      final got = await inbox.installBytes(bytes, space: galleryPackSpace, sourceName: 'Gallery', gallery: true);
+      if (!ref.mounted || got == null) return;
+      logEvent('gallery', got.staged ? 'updated' : 'got', {'id': e.id, 'version': e.version, if (got.staged) 'trial': true});
       ref.read(installedThemesProvider.notifier).changed();
-      ref.read(themeTrialProvider.notifier).start(id, source: 'gallery');
+      if (got.staged) {
+        inbox.tryUpdate(got.id, got.name, source: 'gallery');
+      } else {
+        ref.read(themeTrialProvider.notifier).start(got.id, source: 'gallery');
+      }
     } finally {
       if (ref.mounted) state = state.copyWith(getting: {...state.getting}..remove(e.id));
     }

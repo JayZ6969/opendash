@@ -107,6 +107,10 @@ abstract final class PrefsKeys {
   static const galleryBatch = 'gallery.batch';
   static const galleryCardAt = 'gallery.cardAt';
 
+  /// The highest `issued` of a gallery index OpenDash has verified: an older
+  /// signed index is never taken again, whatever happened to the kept file.
+  static const galleryIssued = 'gallery.issued';
+
   /// The newest app version whose What's new the rider has closed; "0" for
   /// an install that ran before the notes existed.
   static const whatsNewSeen = 'whatsNew.seen';

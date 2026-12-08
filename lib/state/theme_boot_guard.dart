@@ -9,6 +9,7 @@ import 'active_theme.dart';
 import 'screen_state.dart';
 import 'theme_choice.dart';
 import 'toast_state.dart';
+import 'pack_inbox.dart' show logThemeId;
 
 /// The kept theme across boots. `ThemeFailure` catches what a theme throws,
 /// for one session; this catches what throws nothing (a hang, a kill, a
@@ -35,14 +36,14 @@ class ThemeBootGuard {
     var hangs = _count(PrefsKeys.themeHangs, choice.theme);
     if (hung == choice.theme) {
       hangs++;
-      logEvent('theme', 'hang_counted', {'theme': choice.theme, 'hangs': hangs});
+      logEvent('theme', 'hang_counted', {'theme': logThemeId(choice.theme), 'hangs': hangs});
     }
     if (boots >= limit || hangs >= limit) {
       choice.switchTo(classicTheme.id).save();
       PrefsService.remove(PrefsKeys.themeStrikes);
       PrefsService.remove(PrefsKeys.themeHangs);
       PrefsService.setString(PrefsKeys.themeSetAside, choice.theme);
-      logEvent('theme', 'set_aside', {'theme': choice.theme, if (boots >= limit) 'boots': boots else 'hangs': hangs});
+      logEvent('theme', 'set_aside', {'theme': logThemeId(choice.theme), if (boots >= limit) 'boots': boots else 'hangs': hangs});
       return;
     }
     PrefsService.setString(PrefsKeys.themeStrikes, '${choice.theme}:${boots + 1}');

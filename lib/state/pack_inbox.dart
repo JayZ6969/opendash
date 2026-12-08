@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/mock_provider.dart';
@@ -17,6 +18,7 @@ import '../theme_pack/ground_check.dart';
 import '../theme_pack/pack_check.dart';
 import '../theme_pack/pack_format.dart';
 import '../theme_pack/picture_check.dart';
+import '../themes/engine/theme_api.dart' show DashSkin;
 import '../themes/pack/pack_theme.dart';
 import '../themes/registry.dart';
 import 'ground.dart';
@@ -47,6 +49,16 @@ final packStoreProvider = Provider<PackStore?>((ref) {
 final _sha = RegExp(r'^[0-9a-f]{64}$');
 final _space = RegExp(r'^(local|[0-9a-f]{16})$');
 final _unsafe = RegExp(r'[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2069\uFEFF]', unicode: true);
+
+/// A theme's id as the log may hold it: a built-in's and the gallery's are
+/// public; any other pack is only "a pack" (its publisher's space and the
+/// rider's own are theirs).
+String logThemeId(String id) {
+  if (!id.startsWith('pack:')) return id;
+  return id.startsWith('pack:$galleryPackSpace/') ? id : 'pack';
+}
+
+Future<String> _shaOf(Uint8List bytes) => Isolate.run(() => sha256Hex(bytes));
 
 const _pendingMax = 16 * 1024;
 const _pictureMax = 8 * 1024 * 1024;
@@ -124,23 +136,39 @@ class PackInbox extends Notifier<void> {
   void remove(String id) {
     if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('removed');
     if (ref.read(storedThemeIdProvider) == id) keepTheme(ref, classicTheme.id);
+    _dropOwn(id);
     ref.read(packStoreProvider)?.remove(id);
     PackRegistry.drop(id);
     ref.read(installedThemesProvider.notifier).changed();
-    logEvent('theme', 'pack_removed', {'id': id});
+    logEvent('theme', 'pack_removed', {'id': logThemeId(id)});
   }
 
   /// Takes the rider's own picture off [themeId]'s dash or lock ([part]).
-  void removeOwnPicture(String themeId, String part) {
+  void removeOwnPicture(String themeId, String part, {String why = 'rider'}) {
     final grounds = {...ThemeChoice.groundsFor(themeId)};
     final own = grounds.remove(part);
-    if (own is Map && own['file'] is String) {
-      final f = File(own['file'] as String);
-      if (f.existsSync()) f.deleteSync();
-    }
+    if (own == null) return;
+    if (own is Map && own['file'] is String) _delete(File(own['file'] as String));
     ThemeChoice.setGroundsFor(themeId, grounds);
     ref.read(groundsRevisionProvider.notifier).bump();
-    logEvent('theme', 'own_picture_removed', {'part': part});
+    logEvent('theme', 'own_picture_removed', {'part': part, 'why': why});
+  }
+
+  /// This rider's own pictures under [themeId], and what the theme kept of
+  /// them: they were judged against a pack that is going.
+  void _dropOwn(String themeId) {
+    final grounds = ThemeChoice.groundsFor(themeId);
+    for (final part in const ['dash', 'lock']) {
+      if (grounds[part] != null) removeOwnPicture(themeId, part, why: 'pack_removed');
+    }
+  }
+
+  void _delete(File f) {
+    try {
+      if (f.existsSync()) f.deleteSync();
+    } on FileSystemException {
+      // Nothing reads it again.
+    }
   }
 
   /// The background of [themeId] the rider picked.
@@ -194,7 +222,7 @@ class PackInbox extends Notifier<void> {
   }
 
   Null _refuse(String what, String why, {String? id, PackRule? rule}) {
-    logEvent('theme', 'pack_refused', {'id': ?id, 'rule': rule?.name ?? why});
+    logEvent('theme', 'pack_refused', {'id': ?(id == null ? null : logThemeId(id)), 'rule': rule?.name ?? 'other'});
     ref.read(toastProvider.notifier).show('$what was not installed: $why');
   }
 
@@ -213,22 +241,46 @@ class PackInbox extends Notifier<void> {
         );
     if (!ref.mounted) return;
     String? tryId;
+    // An update is tried beside the version in use, one at a time.
+    ({String id, String name})? update;
     for (final p in pending.packs) {
-      final id = await _install(dir, p.sha256, p.space, p.sourceName, handed);
-      if (id != null && p.sha256 == pending.tryIt) tryId = id;
+      final got = await _install(dir, p.sha256, p.space, p.sourceName, handed, mayStage: update == null);
       if (!ref.mounted) return;
+      if (got == null) continue;
+      if (got.staged) {
+        update = (id: got.id, name: got.name);
+      } else if (p.sha256 == pending.tryIt) {
+        tryId = got.id;
+      }
     }
     _clear(Directory('${dir.path}/theme-packs'));
     ref.read(installedThemesProvider.notifier).changed();
     ref.read(groundsRevisionProvider.notifier).bump();
-    if (tryId != null) ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
+    if (update != null) {
+      tryUpdate(update.id, update.name, source: 'companion');
+    } else if (tryId != null) {
+      ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
+    }
   }
 
-  /// The stored id when installed. [handed]: the hashes of a gallery index
-  /// that came with the packs and verified.
-  Future<String?> _install(Directory dir, String sha, String space, String sourceName, Set<String> handed) async {
+  /// Puts a staged update on trial. One that cannot be tried now (the rider
+  /// set off, or locked, while it was being checked) is dropped: it is
+  /// never kept unseen.
+  void tryUpdate(String nextId, String name, {required String source}) {
+    if (ref.read(themeTrialProvider.notifier).start(nextId, source: source)) return;
+    ref.read(packStoreProvider)?.discard();
+    stagedThemes.clear();
+    logEvent('theme', 'pack_update_dropped', {'id': logThemeId(PackRegistry.stagedFor(nextId) ?? nextId)});
+    ref.read(toastProvider.notifier).show('$name was not updated. Send it again at a stop.');
+  }
+
+  /// What was installed. [handed]: the hashes of a gallery index that came
+  /// with the packs and verified.
+  Future<({String id, String name, bool staged})?> _install(Directory dir, String sha, String space, String sourceName, Set<String> handed,
+      {required bool mayStage}) async {
     final bytes = _takeBytes(File('${dir.path}/theme-packs/$sha.odtheme'), PackCore.maxBytes);
-    if (bytes == null || sha256Hex(bytes) != sha) return _refuse('A theme', 'the file did not arrive whole.');
+    if (bytes == null || await _shaOf(bytes) != sha) return _refuse('A theme', 'the file did not arrive whole.');
+    if (!ref.mounted) return null;
     final gallery = handed.contains(sha) || ref.read(galleryProvider.notifier).proven(sha);
     // Only a verified index makes a pack the gallery's; one that says so
     // and is in none is refused. One that is listed is the gallery's
@@ -236,20 +288,26 @@ class PackInbox extends Notifier<void> {
     if (space == galleryPackSpace && !gallery) {
       return _refuse('A theme', 'it says it is from the gallery, and the gallery does not list it.', rule: PackRule.format);
     }
-    return installBytes(bytes, space: gallery ? galleryPackSpace : space, sourceName: gallery ? 'Gallery' : sourceName, gallery: gallery);
+    return installBytes(bytes, space: gallery ? galleryPackSpace : space, sourceName: gallery ? 'Gallery' : sourceName, gallery: gallery, mayStage: mayStage);
   }
 
   /// Checks [bytes] as the scooter checks every pack, re-encodes its
-  /// pictures and stores it: the inbox's path and the gallery's. The stored
-  /// id when installed; null, with the rider told why, when not.
-  /// [gallery]: its hash is in a gallery index OpenDash verified.
-  /// [stage]: the next version of an installed pack, written beside it for a
-  /// trial (`PackStore.stage`); the installed one stays until Keep.
-  Future<String?> installBytes(Uint8List bytes, {required String space, required String sourceName, bool gallery = false, bool stage = false}) async {
+  /// pictures and stores it: the inbox's path and the gallery's. Null, with
+  /// the rider told why, when refused. [gallery]: its hash is in a gallery
+  /// index OpenDash verified.
+  ///
+  /// A pack that is not installed yet is installed, and changes nothing on
+  /// screen. A newer version of an installed one is never put in its place
+  /// here: it is written beside it (`PackStore.stage`, `staged` in the
+  /// answer, its id the one to try) and takes the place only when a rider
+  /// has tried it and pressed Keep. [mayStage] off refuses such an update:
+  /// only one can be tried at a time.
+  Future<({String id, String name, bool staged})?> installBytes(Uint8List bytes,
+      {required String space, required String sourceName, bool gallery = false, bool mayStage = true}) async {
     final store = ref.read(packStoreProvider);
     if (store == null) return null;
-    final sha = sha256Hex(bytes);
-    final parsed = await Isolate.run(() => parsePack(bytes, fromGallery: gallery));
+    final (parsed, sha) = await Isolate.run(() => (parsePack(bytes, fromGallery: gallery), sha256Hex(bytes)));
+    if (!ref.mounted) return null;
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
     final id = 'pack:$space/${pack.id}';
@@ -261,22 +319,25 @@ class PackInbox extends Notifier<void> {
       return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
     }
     final old = store.index().where((p) => p.storedId == id).firstOrNull;
-    if (old != null && old.version >= pack.version) {
+    // One set aside is in nobody's use: any version may take its place.
+    final inUse = old != null && !old.setAside;
+    if (inUse && old.version >= pack.version) {
       return _refuse(pack.name, 'version ${old.version} is already installed.', id: id);
     }
-    if (stage && old == null) return _refuse(pack.name, 'it is not installed.', id: id);
+    if (inUse && !mayStage) return _refuse(pack.name, 'one update is tried at a time. Send it again.', id: id);
     final codec = ref.read(pictureCodecProvider);
     final pictures = <String, PackPicture>{};
     final pngs = <String, Uint8List>{};
     for (final MapEntry(:key, :value) in pack.assets.entries) {
       final room = pictureRoom(pack, key);
       final coded = await codec.recode(value.data, size: room.size, fit: room.fit);
+      if (!ref.mounted) return null;
       if (coded == null) return _refuse(pack.name, 'the picture "$key" could not be read.', id: id, rule: PackRule.picture);
       pictures[key] = coded.rgba;
       pngs[key] = coded.png;
     }
+    final judged = await judgePicturesOffThread(pack, pictures);
     if (!ref.mounted) return null;
-    final judged = judgePictures(pack, pictures);
     if (judged.refusal case final r?) return _refuse(pack.name, r.message, id: id, rule: r.rule);
     final scrims = judged.scrims;
     // "Gallery" is said only of a pack the gallery's index proved; a source
@@ -289,7 +350,7 @@ class PackInbox extends Notifier<void> {
                 ? 'Other source'
                 : sourceName;
     final build = BuildInfo.number ?? 0;
-    if (stage) {
+    if (inUse) {
       final failed = store.stage(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: build, gallery: gallery);
       if (failed != null) return _refuse(pack.name, failed, id: id);
       final theme = PackRegistry.loadStaged(store);
@@ -297,59 +358,110 @@ class PackInbox extends Notifier<void> {
         store.discard();
         return _refuse(pack.name, 'it could not be read back.', id: id);
       }
-      logEvent('theme', 'pack_staged', {'id': id, 'version': pack.version, 'from': old!.version});
-      return theme.id;
+      logEvent('theme', 'pack_staged', {'id': logThemeId(id), 'version': pack.version, 'from': old.version});
+      return (id: theme.id, name: pack.name, staged: true);
     }
+    // It replaces one set aside: what this rider kept of that one goes with it.
+    if (old != null) _dropOwn(id);
     final failed = store.write(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: build, gallery: gallery);
     if (failed != null) return _refuse(pack.name, failed, id: id);
     final entry = store.index().firstWhere((p) => p.storedId == id);
     final theme = PackRegistry.load(store, entry);
-    if (theme == null) return _refuse(pack.name, 'it could not be read back.', id: id);
+    if (theme == null) {
+      // Never an entry with nothing behind it.
+      store.remove(id);
+      return _refuse(pack.name, 'it could not be read back.', id: id);
+    }
     PackRegistry.add(theme);
-    logEvent('theme', 'pack_installed', {'id': id, 'version': pack.version, if (gallery) 'gallery': true});
-    ref.read(toastProvider.notifier).show(old == null ? '${pack.name} is installed' : '${pack.name} is updated');
-    return id;
+    logEvent('theme', 'pack_installed', {'id': logThemeId(id), 'version': pack.version, if (gallery) 'gallery': true});
+    ref.read(toastProvider.notifier).show('${pack.name} is installed');
+    return (id: id, name: pack.name, staged: false);
   }
 
   bool _recheckWaiting = false;
+  bool _verified = false;
 
-  /// Installed packs checked on another build, checked again on this one:
-  /// a pack that no longer passes is set aside (Classic for its rider,
-  /// told once); one that passes is marked as checked here. At a stop.
+  /// Once the dash is up, at a stop, off the UI thread:
+  ///
+  /// - every installed pack's files are held to their hashes (a start reads
+  ///   them by size alone), once a run;
+  /// - a pack checked on another build is checked again on this one, its
+  ///   scrims found again; one set aside by an earlier build gets another
+  ///   go, and comes back if it passes now;
+  /// - this rider's own pictures likewise.
+  ///
+  /// A pack that fails is set aside (Classic for its rider, told once). It
+  /// stays listed, to be removed or replaced. Nothing is switched on the
+  /// move or while locked: the rest waits for the next stop.
   Future<void> recheck() async {
     final store = ref.read(packStoreProvider);
     if (store == null) return;
-    if (_held) {
-      _recheckWaiting = true;
-      return;
-    }
-    _recheckWaiting = false;
     final build = BuildInfo.number ?? 0;
+    final everyByte = !_verified;
     for (final e in store.index()) {
-      if (e.setAside || e.checkedBuild == build) continue;
-      final why = await _stillPasses(store, e);
+      if (_held) {
+        _recheckWaiting = true;
+        return;
+      }
+      final newBuild = e.checkedBuild != build;
+      if (e.setAside ? !newBuild : !newBuild && !everyByte) continue;
+      final r = await _stillPasses(store, e, judge: newBuild);
       if (!ref.mounted) return;
-      if (why == null) {
+      if (_held) {
+        _recheckWaiting = true;
+        return;
+      }
+      if (r.why == null) {
+        if (!newBuild) continue;
+        final scrims = r.scrims;
+        if (scrims != null) store.rescrim(e.storedId, scrims);
+        store.checked(e.storedId, build);
+        if (e.setAside) store.setAside(e.storedId, false);
+        final now = store.index().where((p) => p.storedId == e.storedId).firstOrNull;
+        final theme = now == null ? null : PackRegistry.load(store, now);
+        if (theme != null) {
+          PackRegistry.add(theme);
+          ref.read(installedThemesProvider.notifier).changed();
+          ref.read(groundsRevisionProvider.notifier).bump();
+          if (e.setAside) logEvent('theme', 'pack_back', {'id': logThemeId(e.storedId)});
+        }
+        continue;
+      }
+      if (e.setAside) {
         store.checked(e.storedId, build);
         continue;
       }
-      ref.read(themeWithdrawalProvider.notifier).setAsideNow(e.storedId, e.name, why);
+      ref.read(themeWithdrawalProvider.notifier).setAsideNow(e.storedId, e.name, r.why!);
       store.setAside(e.storedId, true);
+      if (newBuild) store.checked(e.storedId, build);
       PackRegistry.drop(e.storedId);
       ref.read(installedThemesProvider.notifier).changed();
-      logEvent('theme', 'pack_set_aside', {'id': e.storedId});
+      logEvent('theme', 'pack_set_aside', {'id': logThemeId(e.storedId)});
     }
+    _verified = true;
+    _recheckWaiting = false;
+    await _recheckOwn(build);
   }
 
-  /// Null when [e] still passes; otherwise why not, in the rider's words.
-  Future<String?> _stillPasses(PackStore store, StoredPack e) async {
-    final files = store.read(e);
-    if (files == null) return 'Its files changed on the scooter.';
-    final pack = parsePack(files.pack, fromGallery: e.gallery).pack;
-    if (pack == null) return 'This OpenDash cannot read it.';
-    final pictures = await _storedPictures(pack, files.pngPaths);
-    if (pictures == null) return 'Its picture could not be read.';
-    return judgePictures(pack, pictures).refusal?.message;
+  /// Null `why` when [e] still passes; otherwise why not, in the rider's
+  /// words. [judge]: checked in full, with the scrims this build finds;
+  /// otherwise only that its files are what was written.
+  Future<({String? why, Map<String, double>? scrims})> _stillPasses(PackStore store, StoredPack e, {required bool judge}) async {
+    final root = store.root.path;
+    final gallery = e.gallery;
+    final read = await Isolate.run(() {
+      final files = PackStore(Directory(root)).read(e);
+      if (files == null) return null;
+      return (pack: judge ? parsePack(files.pack, fromGallery: gallery).pack : null, pngPaths: files.pngPaths, read: true);
+    });
+    if (read == null) return (why: 'Its files changed on the scooter.', scrims: null);
+    if (!judge) return (why: null, scrims: null);
+    final pack = read.pack;
+    if (pack == null) return (why: 'This OpenDash cannot read it.', scrims: null);
+    final pictures = await _storedPictures(pack, read.pngPaths);
+    if (pictures == null) return (why: 'Its picture could not be read.', scrims: null);
+    final judged = await judgePicturesOffThread(pack, pictures);
+    return (why: judged.refusal?.message, scrims: judged.refusal == null ? judged.scrims : null);
   }
 
   /// [pack]'s pictures as stored, decoded again for the check; null when one
@@ -358,11 +470,95 @@ class PackInbox extends Notifier<void> {
     final pictures = <String, PackPicture>{};
     for (final MapEntry(:key, :value) in pngPaths.entries) {
       final room = pictureRoom(pack, key);
-      final coded = await ref.read(pictureCodecProvider).recode(File(value).readAsBytesSync(), size: room.size, fit: room.fit);
+      final Uint8List png;
+      try {
+        png = File(value).readAsBytesSync();
+      } on FileSystemException {
+        return null;
+      }
+      final coded = await ref.read(pictureCodecProvider).recode(png, size: room.size, fit: room.fit);
       if (coded == null) return null;
       pictures[key] = coded.rgba;
     }
     return pictures;
+  }
+
+  /// This rider's own pictures, under every theme that has one: the file is
+  /// the one OpenDash wrote, and on a build that has not judged it, or under
+  /// a pack that changed since, it is judged again and its scrims found
+  /// again. One that fails is taken off, and the theme's own ground shows.
+  Future<void> _recheckOwn(int build) async {
+    for (final theme in [...allThemes]) {
+      if (PackRegistry.stagedFor(theme.id) != null) continue;
+      for (final part in const ['dash', 'lock']) {
+        final own = ThemeChoice.groundsFor(theme.id)[part];
+        if (own is! Map) continue;
+        if (_held) {
+          _recheckWaiting = true;
+          return;
+        }
+        final ok = await _ownStillPasses(theme, part, own, build);
+        if (!ref.mounted) return;
+        if (_held) {
+          _recheckWaiting = true;
+          return;
+        }
+        if (ok != null) {
+          final grounds = {...ThemeChoice.groundsFor(theme.id), part: ok};
+          ThemeChoice.setGroundsFor(theme.id, grounds);
+          ref.read(groundsRevisionProvider.notifier).bump();
+        } else {
+          removeOwnPicture(theme.id, part, why: 'recheck');
+          ref.read(toastProvider.notifier).show('Your picture no longer suits ${theme.name}, and was taken off');
+        }
+      }
+    }
+  }
+
+  /// The pack a theme's own pictures were judged under: its id and version.
+  String _under(DashSkin theme) {
+    final e = ref.read(packStoreProvider)?.index().where((p) => p.storedId == theme.id).firstOrNull;
+    return e == null ? theme.id : '${e.sha256.substring(0, 12)}:${e.version}';
+  }
+
+  /// [own] as it may stay (the same entry, or with scrims found again); null
+  /// when it may not.
+  Future<Map<String, Object?>?> _ownStillPasses(DashSkin theme, String part, Map own, int build) async {
+    final path = own['file'], sha = own['sha'], side = own['side'] ?? 'both', extra = own['extra'] ?? 0;
+    if (!theme.ownPicture || path is! String || sha is! String || side is! String || extra is! num) return null;
+    final Uint8List png;
+    try {
+      png = File(path).readAsBytesSync();
+    } on FileSystemException {
+      return null;
+    }
+    if (await _shaOf(png) != sha) return null;
+    final entry = Map<String, Object?>.from(own);
+    if (own['build'] == build && own['under'] == _under(theme)) return entry;
+    final coded = await ref.read(pictureCodecProvider).recode(png);
+    if (coded == null || !ref.mounted) return null;
+    final judged = await _judgeOwn(theme, part, coded.rgba, side, extra.toDouble().clamp(0.0, 0.4));
+    if (judged.refusal != null) return null;
+    return {...entry, 'scrims': judged.scrims, 'build': build, 'under': _under(theme)};
+  }
+
+  List<PackPalette> _sideOf(DashSkin theme, String side) => [
+        for (final p in theme.palettes)
+          if (side == 'both' || p.palette.isLight == (side == 'light')) PackPalette(p.id, packColorsOf(p.palette)),
+      ];
+
+  /// A rider's picture under [theme]'s dash or lock, on [side]'s palettes:
+  /// the scrims to draw with it, or why it may not be used.
+  Future<({String? refusal, Map<String, double> scrims})> _judgeOwn(DashSkin theme, String part, PackPicture picture, String side, double extra) async {
+    final palettes = _sideOf(theme, side);
+    if (palettes.isEmpty) return (refusal: '${theme.name} has no $side palette.', scrims: const <String, double>{});
+    if (part == 'dash' && theme is PackTheme && theme.layout != null) return _ownUnderLayout(theme, palettes, picture, extra);
+    final regions = part == 'dash'
+        ? [for (final r in theme.groundRegions) CoreRegion(r.id, r.rect, r.kind.name)]
+        : PackCore.lockRegionsFor(theme.host.lock.layout.name);
+    final riding = part == 'dash';
+    final r = await Isolate.run(() => checkGroundUnder(regions, palettes, picture, where: 'picture', extra: extra, riding: riding));
+    return (refusal: r.refusals.firstOrNull?.message, scrims: r.refusals.isEmpty ? r.scrims : const <String, double>{});
   }
 
   /// A rider's picture under a layout pack's dash, held to its elements as a
@@ -399,7 +595,7 @@ class PackInbox extends Notifier<void> {
       lock: null,
       preview: pack.preview,
     );
-    final checked = checkPackFully(under, pictures: {...pictures, own: picture});
+    final checked = await checkPackOffThread(under, {...pictures, own: picture});
     if (checked.refusals.isNotEmpty) return (refusal: checked.refusals.first.message, scrims: const <String, double>{});
     return (refusal: null, scrims: {for (final MapEntry(:key, :value) in checked.scrims.entries) key: (value + extra).clamp(0.0, 1.0)});
   }
@@ -420,49 +616,33 @@ class PackInbox extends Notifier<void> {
     final store = ref.read(packStoreProvider);
     if (store == null) return _clear(folder);
     final grounds = {...ThemeChoice.groundsFor(theme.id)};
-    final palettes = [
-      for (final p in theme.palettes)
-        if (pending.side == 'both' || p.palette.isLight == (pending.side == 'light')) PackPalette(p.id, packColorsOf(p.palette)),
-    ];
-    if (palettes.isEmpty) {
+    if (_sideOf(theme, pending.side).isEmpty) {
       _clear(folder);
       return _refuse('Your picture', '${theme.name} has no ${pending.side} palette.');
     }
+    final build = BuildInfo.number ?? 0;
     for (final (part, sha) in [('dash', pending.dash), ('lock', pending.lock)]) {
       if (sha == null) continue;
       final bytes = _takeBytes(File('${folder.path}/$sha.img'), _pictureMax);
-      if (bytes == null || sha256Hex(bytes) != sha) {
+      if (bytes == null || await _shaOf(bytes) != sha) {
         _refuse('Your picture', 'the file did not arrive whole.');
         continue;
       }
-      final coded = await ref.read(pictureCodecProvider).recode(bytes);
+      final coded = await ref.read(pictureCodecProvider).recode(bytes, limit: PictureCodec.photoLimit);
       if (!ref.mounted) return;
       if (coded == null) {
         _refuse('Your picture', 'it could not be read.');
         continue;
       }
-      final Map<String, double> scrims;
-      if (part == 'dash' && theme is PackTheme && theme.layout != null) {
-        final r = await _ownUnderLayout(theme, palettes, coded.rgba, pending.extra);
-        if (!ref.mounted) return;
-        if (r.refusal != null) {
-          _refuse('Your picture', r.refusal!, rule: PackRule.picture);
-          continue;
-        }
-        scrims = r.scrims;
-      } else {
-        final regions = part == 'dash'
-            ? [for (final r in theme.groundRegions) CoreRegion(r.id, r.rect, r.kind.name)]
-            : PackCore.lockRegionsFor(theme.host.lock.layout.name);
-        final r = checkGroundUnder(regions, palettes, coded.rgba, where: 'picture', extra: pending.extra, riding: part == 'dash');
-        if (r.refusals.isNotEmpty) {
-          _refuse('Your picture', r.refusals.first.message, rule: PackRule.picture);
-          continue;
-        }
-        scrims = r.scrims;
+      final judged = await _judgeOwn(theme, part, coded.rgba, pending.side, pending.extra);
+      if (!ref.mounted) return;
+      if (judged.refusal != null) {
+        _refuse('Your picture', judged.refusal!, rule: PackRule.picture);
+        continue;
       }
+      final pngSha = await _shaOf(coded.png);
       final safe = theme.id.replaceAll(RegExp(r'[^a-z0-9-]'), '_');
-      final file = File('${store.root.path}/own/$safe-$part-${sha256Hex(coded.png).substring(0, 12)}.png');
+      final file = File('${store.root.path}/own/$safe-$part-${pngSha.substring(0, 12)}.png');
       try {
         file.parent.createSync(recursive: true);
         file.writeAsBytesSync(coded.png);
@@ -471,11 +651,9 @@ class PackInbox extends Notifier<void> {
         continue;
       }
       final before = grounds[part];
-      if (before is Map && before['file'] is String && before['file'] != file.path) {
-        final old = File(before['file'] as String);
-        if (old.existsSync()) old.deleteSync();
-      }
-      grounds[part] = {'file': file.path, 'scrims': scrims, 'side': pending.side};
+      if (before is Map && before['file'] is String && before['file'] != file.path) _delete(File(before['file'] as String));
+      // The hash, in prefs: a file put in its place by another hand is not drawn.
+      grounds[part] = {'file': file.path, 'sha': pngSha, 'scrims': judged.scrims, 'side': pending.side, 'extra': pending.extra, 'build': build, 'under': _under(theme)};
       logEvent('theme', 'own_picture', {'theme': theme.id.startsWith('pack:') ? 'pack' : theme.id, 'part': part});
     }
     _clear(folder);
@@ -484,10 +662,42 @@ class PackInbox extends Notifier<void> {
   }
 }
 
+/// [checkPackFully] off the UI thread. Text can only be measured on it (the
+/// bundled faces are loaded there), so the pack is first walked here with
+/// one-pixel pictures, which costs nothing, to measure every text it asks
+/// about; the walk over the real pictures then runs in an isolate with
+/// those measures. A text not measured here counts as not fitting.
+Future<({List<PackRefusal> refusals, Map<String, double> scrims})> checkPackOffThread(Pack pack, Map<String, PackPicture> pictures) async {
+  final sizes = <String, Size>{};
+  final dot = Uint8List.fromList(const [0, 0, 0, 255]);
+  checkPackFully(pack, pictures: {for (final k in pictures.keys) k: PackPicture(1, 1, dot)}, measure: (text,
+      {required family, required size, required weight, required tabular, spacing = 0, height}) {
+    return sizes[_measureKey(text, family, size, weight, tabular, spacing, height)] =
+        painterMeasure(text, family: family, size: size, weight: weight, tabular: tabular, spacing: spacing, height: height);
+  });
+  return Isolate.run(() => checkPackFully(pack, pictures: pictures, measure: (text,
+          {required family, required size, required weight, required tabular, spacing = 0, height}) =>
+      sizes[_measureKey(text, family, size, weight, tabular, spacing, height)] ?? Size.infinite));
+}
+
+String _measureKey(String text, String family, double size, int weight, bool tabular, double spacing, double? height) =>
+    '$family|$size|$weight|$tabular|$spacing|$height|$text';
+
+/// [judgePictures] off the UI thread ([checkPackOffThread]).
+Future<({PackRefusal? refusal, Map<String, double> scrims})> judgePicturesOffThread(Pack pack, Map<String, PackPicture> pictures) async {
+  final checked = await checkPackOffThread(pack, pictures);
+  return Isolate.run(() => _lockScrims(pack, pictures, checked));
+}
+
 /// [pack] judged with its pictures as OpenDash decoded them: the first
 /// refusal, or the scrims to store (`classic.<region>`, `lock.<region>`).
-({PackRefusal? refusal, Map<String, double> scrims}) judgePictures(Pack pack, Map<String, PackPicture> pictures) {
-  final checked = checkPackFully(pack, pictures: pictures);
+/// On the calling thread: a start-up or a test's; an install uses
+/// [judgePicturesOffThread].
+({PackRefusal? refusal, Map<String, double> scrims}) judgePictures(Pack pack, Map<String, PackPicture> pictures) =>
+    _lockScrims(pack, pictures, checkPackFully(pack, pictures: pictures));
+
+({PackRefusal? refusal, Map<String, double> scrims}) _lockScrims(
+    Pack pack, Map<String, PackPicture> pictures, ({List<PackRefusal> refusals, Map<String, double> scrims}) checked) {
   if (checked.refusals.isNotEmpty) return (refusal: checked.refusals.first, scrims: const {});
   final scrims = {...checked.scrims};
   if (pack.lock?.background case final lockBg?) {

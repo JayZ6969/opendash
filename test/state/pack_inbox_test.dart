@@ -18,6 +18,8 @@ import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
+import 'package:opendash/state/gallery_state.dart';
+import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -191,16 +193,128 @@ void main() {
     expect(themeById('pack:local/dusk').id, 'classic');
   });
 
-  test('the same version again is refused; a newer one replaces it', () async {
+  test('the same version again is refused', () async {
     boot();
     send(packBytes(), tryIt: false);
     await c.read(packInboxProvider.notifier).look();
     send(packBytes(), tryIt: false);
     await c.read(packInboxProvider.notifier).look();
     expect(PackStore(files).index().single.version, 1);
-    send(packBytes(version: 2), tryIt: false);
-    await c.read(packInboxProvider.notifier).look();
-    expect(PackStore(files).index().single.version, 2);
+    expect(PackStore(files).staged(), isNull);
+  });
+
+  group('a newer version of an installed pack', () {
+    const id = 'pack:local/dusk';
+    Future<void> installed() async {
+      boot();
+      send(packBytes(), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+    }
+
+    test('is never put in its place: it is tried beside it, whoever keeps it', () async {
+      await installed();
+      expect(c.read(storedThemeIdProvider), 'classic', reason: 'not this rider\'s theme');
+      send(packBytes(version: 2), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      final store = PackStore(files);
+      expect(store.index().single.version, 1, reason: 'nothing replaced before Keep');
+      expect(store.read(store.index().single), isNotNull, reason: 'the version in use is whole');
+      expect(store.staged()?.version, 2);
+      expect(c.read(themeTrialProvider)?.to, PackRegistry.nextId(id));
+    });
+
+    test('Keep takes the new one; Go back leaves the old', () async {
+      await installed();
+      send(packBytes(version: 2), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      c.read(themeTrialProvider.notifier).revert('go_back');
+      expect(PackStore(files).index().single.version, 1);
+      expect(PackStore(files).staged(), isNull);
+
+      send(packBytes(version: 2), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      c.read(themeTrialProvider.notifier).keep();
+      expect(PackStore(files).index().single.version, 2);
+      expect(c.read(storedThemeIdProvider), id);
+    });
+
+    test('that cannot be tried now is dropped, never kept unseen', () async {
+      await installed();
+      c.read(vehicleProvider.notifier).setSpeed(20);
+      send(packBytes(version: 2), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      expect(c.read(themeTrialProvider), isNull);
+      expect(PackStore(files).index().single.version, 1);
+      expect(PackStore(files).staged(), isNull);
+    });
+
+    test('one set aside is in nobody\'s use: the same version takes its place at once', () async {
+      await installed();
+      PackStore(files).setAside(id, true);
+      PackRegistry.drop(id);
+      send(packBytes(), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      final p = PackStore(files).index().single;
+      expect((p.version, p.setAside), (1, false));
+      expect(PackStore(files).staged(), isNull);
+      expect(themeById(id).id, id);
+    });
+  });
+
+  group('a rider\'s own picture', () {
+    const id = 'pack:local/dusk-full';
+    Future<Map> placed() async {
+      boot();
+      send(fullBytes(), tryIt: false);
+      await c.read(packInboxProvider.notifier).look();
+      sendPicture(id, Uint8List.fromList([1, 2, 3]));
+      await c.read(packInboxProvider.notifier).look();
+      return ThemeChoice.groundsFor(id)['dash'] as Map;
+    }
+
+    test('is kept with the hash of the file OpenDash wrote', () async {
+      final own = await placed();
+      expect(own['sha'], sha256Hex(File(own['file'] as String).readAsBytesSync()));
+    });
+
+    test('goes with its pack when the pack is removed', () async {
+      final own = await placed();
+      final file = File(own['file'] as String);
+      expect(file.existsSync(), isTrue);
+      c.read(packInboxProvider.notifier).remove(id);
+      expect(file.existsSync(), isFalse);
+      expect(ThemeChoice.groundsFor(id)['dash'], isNull);
+    });
+
+    test('put in its place by another hand, it is taken off at the recheck', () async {
+      final own = await placed();
+      File(own['file'] as String).writeAsBytesSync([0x89, 0x50, 0x4E, 0x47, 9, 9, 9]);
+      await c.read(packInboxProvider.notifier).recheck();
+      expect(ThemeChoice.groundsFor(id)['dash'], isNull);
+    });
+
+    test('untouched, it stays through a recheck on the same build', () async {
+      final own = await placed();
+      await c.read(packInboxProvider.notifier).recheck();
+      expect((ThemeChoice.groundsFor(id)['dash'] as Map)['file'], own['file']);
+    });
+
+    test('judged on another build, or under a pack that has changed since, has its scrims found again', () async {
+      final own = await placed();
+      ThemeChoice.setGroundsFor(id, {'dash': {...own, 'scrims': const <String, double>{}, 'build': -1}});
+      await c.read(packInboxProvider.notifier).recheck();
+      final now = ThemeChoice.groundsFor(id)['dash'] as Map;
+      expect(now['scrims'], own['scrims']);
+      expect(now['build'], own['build']);
+    });
+  });
+
+  test('a pack\'s id from a publisher or the rider is only "pack" in the log', () {
+    expect(logThemeId('pack:local/dusk'), 'pack');
+    expect(logThemeId('pack:0123456789abcdef/dusk'), 'pack');
+    expect(logThemeId('pack:local/dusk@next'), 'pack');
+    expect(logThemeId('apex'), 'apex');
+    expect(logThemeId('pack:$galleryPackSpace/dusk'), 'pack:$galleryPackSpace/dusk');
   });
 
   test('held while riding, installed at the stop', () async {
