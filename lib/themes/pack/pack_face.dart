@@ -180,7 +180,8 @@ class _Interpreter {
   /// Its text carries the name itself ([_named]), so the key measures what
   /// is drawn, not the room it was given.
   Key? _key(PackElement e) => theme.bundled && e.tag != null
-      ? (e is PackReadout || e is PackLabel ? null : ValueKey(e.tag!))
+      // A list's name is what its rows' keys start with, not a key of its own.
+      ? (e is PackReadout || e is PackLabel || e is PackBlock || e is PackPages ? null : ValueKey(e.tag!))
       : _keyed(e) ? ValueKey(packElementKey(e)) : null;
 
   Key? _named(PackElement e) => theme.bundled && e.tag != null ? ValueKey(e.tag!) : null;
@@ -270,7 +271,8 @@ class _Interpreter {
         PackControl() => control(e, s),
         PackPages() => pages(e, s),
         PackGlyph() => glyph(e, s),
-        PackGroup() => _inner(e.children, s.inside(e.rect.topLeft)),
+        // Found where it stands, as one thing, without taking a touch.
+        PackGroup() => MetaData(behavior: HitTestBehavior.translucent, child: _inner(e.children, s.inside(e.rect.topLeft))),
         PackBlock() => block(e),
         PackArt() => const SizedBox.shrink(),
       };
