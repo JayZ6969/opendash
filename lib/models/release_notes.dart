@@ -150,6 +150,28 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.13': ReleaseNotes('0.6.0-beta.13', [
+    ReleaseNote(
+      'themes-carry-over',
+      'Your themes carry over when OpenDash updates, even without Wi-Fi.',
+      kind: NoteKind.improved,
+    ),
+    ReleaseNote(
+      'theme-choices',
+      'Each rider keeps their own theme, palette and colours.',
+      kind: NoteKind.improved,
+    ),
+    ReleaseNote(
+      'remove-gallery-theme',
+      'Remove a gallery theme to return to Classic.',
+      kind: NoteKind.added,
+    ),
+    ReleaseNote(
+      'classic-fallback',
+      'Classic is ready if a theme is unavailable.',
+      kind: NoteKind.improved,
+    ),
+  ]),
   '0.6.0-beta.12': ReleaseNotes('0.6.0-beta.12', [
     ReleaseNote('apps-front-window', 'Apps opens over the app you were using, unless Android shows its own page.', kind: NoteKind.fixed),
     ReleaseNote('theme-handoff-restart', 'Changing themes from the phone no longer sets the current theme aside.', kind: NoteKind.fixed),
