@@ -11,6 +11,7 @@ import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/greeting_state.dart';
+import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/widget_panel_state.dart';
@@ -305,6 +306,9 @@ void main() {
       await settle(tester);
       expect(k('greeting'), findsOneWidget);
       expect(container.read(greetingProvider), endsWith(', Owner'));
+      // In the strip, as a message: over none of the theme's dash.
+      final strip = tester.getRect(find.byType(StatusBar).first), g = tester.getRect(k('greeting'));
+      expect(strip.top <= g.top && g.bottom <= strip.bottom, isTrue, reason: 'greeting $g, strip $strip');
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 600));
       expect(k('greeting'), findsNothing);
