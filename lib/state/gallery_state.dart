@@ -138,9 +138,14 @@ class GalleryNotifier extends Notifier<GalleryView> {
         _wifi = Timer(wifiSettle, refresh);
       }
     });
-    scheduleMicrotask(_start);
+    _started = Future.microtask(_start);
     return const GalleryView();
   }
+
+  Future<void>? _started;
+
+  /// The first look (the kept copy, then a fetch), for tests.
+  Future<void> get started => _started ?? Future.value();
 
   Future<void> _start() async {
     final kept = await _kept();
