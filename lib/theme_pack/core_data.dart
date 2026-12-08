@@ -44,6 +44,7 @@ abstract final class PackCore {
       maxPolyPoints = 32,
       maxThirdParty = 16,
       maxPacks = 12,
+      maxSlotElements = 8,
       maxInstalledBytes = 40 * 1024 * 1024;
 
   static const families = ['Archivo', 'Barlow Condensed', 'Chakra Petch'];
@@ -68,6 +69,24 @@ abstract final class PackCore {
     'volumeKey': Size(touchMin, touchMin),
     'chargeLimitKey': Size(touchMin, touchMin),
   };
+
+  /// `StripStyle.rectOf`: the slots of the bottom strip, on the canvas.
+  static const stripSlots = <String, Rect>{
+    'leading': Rect.fromLTWH(24, 696, 216, 72),
+    'centre': Rect.fromLTWH(480, 696, 320, 72),
+  };
+
+  /// `StripStyle.band`.
+  static const stripBand = Rect.fromLTWH(0, 696, 1280, 72);
+
+  /// `StripStyle.slotControls`, and the least room each takes a touch in
+  /// there: the strip's height, never under the trip's floor.
+  static const slotControls = {'appsKey', 'settingsKey', 'trunkKey', 'shortcutKey'};
+  static const slotTouch = Size(touchMin, touchControl);
+
+  /// The colours core draws the strip's icons, words and clock in, with the
+  /// contrast each is held to over a ground it does not band.
+  static const stripInks = {'bone': textContrast, 'ash': textContrast, 'warning': textContrast, 'critical': textContrast};
 
   /// `LockStyle().faceRect`: where a lock face is drawn.
   static const lockFace = Rect.fromLTRB(96, 88, 676, 592);

@@ -55,6 +55,20 @@ abstract class DashSkin {
   /// every safety layer. Must not paint an opaque ground over the canvas.
   Widget buildCluster(ClusterKit kit);
 
+  /// What the theme puts in a slot of the status strip it asked for
+  /// ([StripStyle.slots]), drawn in [StripStyle.rectOf] from the kit's
+  /// readouts and the strip's keys ([StripStyle.slotControls]). [charging]
+  /// on the charging face, with [StripStyle.onCharging]. Null leaves the
+  /// slot empty.
+  Widget? buildStripSlot(StripSlot slot, ClusterKit kit, {bool charging = false}) => null;
+
+  /// What a picture under the dash is measured under: [protectedRegions],
+  /// and core's strip when it is drawn with no band of its own.
+  List<ProtectedRegion> get groundRegions => [
+        ...protectedRegions,
+        if (host.statusStrip == StripEdge.bottom && host.strip.clear) const ProtectedRegion(StripStyle.regionId, StripStyle.band),
+      ];
+
   /// The charging screen, drawn the same way as the cluster, from
   /// [ClusterKit.charging] and the kit's parts. Null keeps core's own
   /// charging screen. Core keeps the charge logic, the charge-limit popup,
@@ -213,6 +227,7 @@ class PanelPages {
 class HostChoices {
   const HostChoices({
     this.statusStrip = StripEdge.top,
+    this.strip = const StripStyle(),
     this.quickControls = QuickControlsPull.rightEdge,
     this.appsEntry = const {AppsEntry.swipeUp},
     this.telltales = TelltaleAnchor.belowStatus,
@@ -228,6 +243,10 @@ class HostChoices {
   });
 
   final StripEdge statusStrip;
+
+  /// What the strip along the bottom also does: the theme's slots in it, no
+  /// band of its own, the same edge on the charging face.
+  final StripStyle strip;
   final QuickControlsPull quickControls;
   final Set<AppsEntry> appsEntry;
   final TelltaleAnchor telltales;
@@ -260,6 +279,7 @@ class HostChoices {
   List<String> validate() => [
         ...lock.validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
+        if (statusStrip != StripEdge.bottom && !strip.isCore) StripStyle.needsBottom,
         // A top pull with the tell-tales under the strip is not refused: core
         // hangs the band or shade under their row and draws them above it,
         // so they are never covered (`ControlPanel.telltaleBand`).
@@ -301,6 +321,47 @@ enum StripEdge {
   /// right above the strip, the alert banner and call bar under the top
   /// band as before. A swipe up into Apps starts on the strip itself.
   bottom,
+}
+
+enum StripSlot { leading, centre }
+
+/// The bottom strip's options. Core keeps the strip's own groups: the lamps
+/// and warnings from the left, connectivity, Apps and Settings on the right,
+/// the clock between. A theme's slot never covers them: the centre gives way
+/// while the lamps reach it, as the clock does.
+class StripStyle {
+  const StripStyle({this.slots = const {}, this.clear = false, this.onCharging = false});
+
+  /// The slots the theme fills ([DashSkin.buildStripSlot]): the leading one
+  /// before the lamps, the centre one with the clock moved to its right.
+  final Set<StripSlot> slots;
+
+  /// The strip is drawn over the theme's ground with no band of its own; its
+  /// icons, words and clock are then held to the ground as the theme's text.
+  final bool clear;
+
+  /// The strip stays along the bottom on the theme's own charging face, with
+  /// the turn signals and tell-tales in the top band as on the dash.
+  final bool onCharging;
+
+  static const band = Rect.fromLTWH(0, 696, 1280, 72);
+  static const leadingRect = Rect.fromLTWH(24, 696, 216, 72);
+  static const centreRect = Rect.fromLTWH(480, 696, 320, 72);
+  static const regionId = 'status-strip';
+
+  /// The kit's keys a slot may hold: the strip's own kind of key. Each is
+  /// held to `DashTouch.min` wide and `DashTouch.control` tall, as the
+  /// trip and the way out of navigation are.
+  static const slotControls = {'appsKey', 'settingsKey', 'trunkKey', 'shortcutKey'};
+
+  static const needsBottom = 'the strip\'s slots, a clear strip and the strip on the charging face need the status strip at the bottom';
+
+  static Rect rectOf(StripSlot slot) => switch (slot) {
+        StripSlot.leading => leadingRect,
+        StripSlot.centre => centreRect,
+      };
+
+  bool get isCore => slots.isEmpty && !clear && !onCharging;
 }
 
 /// Where the quick controls (hazard, beam, brightness, settings, restart)
@@ -472,6 +533,16 @@ enum PaletteRole {
       };
 }
 
+enum LockLayout {
+  /// The keys on the right, the face to their left, Emergency and the way
+  /// out under the face.
+  side,
+
+  /// The keys in the middle, the face in a band under them, Emergency left
+  /// of them and the way out right of them, each at its full target.
+  centre,
+}
+
 /// The lock screen's look. Core keeps the passcode, its timing and limits,
 /// the keypad's rules, the standby view, Emergency (a 112 px target, always
 /// there), the way out to the stock dashboard, the brightness key and what
@@ -489,6 +560,8 @@ class LockStyle {
     this.filledButtons = false,
     this.upperCase = false,
     this.emergencyHeight = 56,
+    this.layout = LockLayout.side,
+    this.palette,
   });
   final KeyShape keyShape;
   final bool slantedSlots;
@@ -518,6 +591,15 @@ class LockStyle {
   /// whatever this is.
   final double emergencyHeight;
 
+  /// Where the keys stand: [LockLayout.centre] ignores [keypadCentreX] and
+  /// [faceLeft].
+  final LockLayout layout;
+
+  /// One of the theme's own palettes (its id) for the lock screen, whatever
+  /// the appearance; null keeps the dash's. It is one of the palettes every
+  /// palette check already holds.
+  final String? palette;
+
   static const keypadSize = Size(376, 496);
   static const keypadTop = 160.0;
 
@@ -528,9 +610,27 @@ class LockStyle {
   static const faceTop = 88.0;
   static const faceBottom = 592.0;
 
-  Rect get keypadRect => Rect.fromLTWH(keypadCentreX - keypadSize.width / 2, keypadTop, keypadSize.width, keypadSize.height);
+  bool get centred => layout == LockLayout.centre;
 
-  Rect get faceRect => Rect.fromLTRB(faceLeft, faceTop, keypadRect.left - keypadClearance, faceBottom);
+  Rect get keypadRect =>
+      Rect.fromLTWH((centred ? 640 : keypadCentreX) - keypadSize.width / 2, keypadTop, keypadSize.width, keypadSize.height);
+
+  Rect get faceRect => centred ? centreFace : Rect.fromLTRB(faceLeft, faceTop, keypadRect.left - keypadClearance, faceBottom);
+
+  /// The centred layout's face: a band under the keys, clear of the
+  /// brightness key at its right.
+  static const centreFace = Rect.fromLTRB(96, 672, 1144, 752);
+
+  /// Where Emergency's 112 px target stands, from its left; its bottom is
+  /// always [faceBottom].
+  Rect get emergencyRoom => centred
+      ? Rect.fromLTRB(96, faceBottom - 112, keypadRect.left - 24, faceBottom)
+      : Rect.fromLTRB(faceLeft, faceBottom - 112, faceRect.right, faceBottom);
+
+  /// Where the way out to the stock dashboard, and Lock handlebar above it,
+  /// stand in the centred layout: right of the keys. Beside Emergency in the
+  /// side layout.
+  Rect get wayOutRoom => centred ? Rect.fromLTRB(keypadRect.right + 24, keypadTop, 1184, faceBottom) : emergencyRoom;
 
   /// Every reason core cannot use this; empty when it can.
   List<String> validate() => [

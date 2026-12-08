@@ -71,6 +71,28 @@ Future<void> settle(WidgetTester tester) async {
 void main() {
   group('validation', () {
     test("Classic's choices are valid", () => expect(const HostChoices().validate(), isEmpty));
+
+    test('the strip\'s slots, a clear strip and the strip on charging need it at the bottom', () {
+      for (final strip in const [
+        StripStyle(slots: {StripSlot.leading}),
+        StripStyle(clear: true),
+        StripStyle(onCharging: true),
+      ]) {
+        expect(HostChoices(strip: strip).validate(), [StripStyle.needsBottom]);
+        expect(HostChoices(statusStrip: StripEdge.bottom, strip: strip).validate(), isEmpty);
+      }
+    });
+
+    test('the centred lock keeps its keys in the middle and its face in a band under them', () {
+      const lock = LockStyle(layout: LockLayout.centre, keypadCentreX: 900, faceLeft: 300);
+      expect(lock.validate(), isEmpty);
+      expect(lock.keypadRect.center.dx, 640);
+      expect(lock.faceRect, LockStyle.centreFace);
+      expect(lock.faceRect.top, greaterThanOrEqualTo(lock.keypadRect.bottom + 16));
+      expect(lock.emergencyRoom.right, lessThanOrEqualTo(lock.keypadRect.left - 24));
+      expect(lock.wayOutRoom.left, greaterThanOrEqualTo(lock.keypadRect.right + 24));
+      expect(lock.emergencyRoom.height, 112);
+    });
     test('no way into Apps is refused', () {
       expect(const HostChoices(appsEntry: {}).validate(), ['no way into Apps']);
     });

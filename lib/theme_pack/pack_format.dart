@@ -123,6 +123,11 @@ class PackHost {
     this.shadeFamily,
     this.shadeAccent,
     this.settingsKey = false,
+    this.slots = const {},
+    this.stripClear = false,
+    this.stripOnCharging = false,
+    this.lockLayout = 'side',
+    this.lockPalette,
   });
   final String statusStrip, quickControls, telltales, nav;
   final Set<String> appsEntry;
@@ -130,15 +135,27 @@ class PackHost {
   final double shadeRadius;
   final String? shadeFamily, shadeAccent;
 
+  /// `strip.slots`: slot name (`leading`, `centre`) to what is drawn there,
+  /// rects relative to the slot (`PackCore.stripSlots`).
+  final Map<String, List<PackElement>> slots;
+  final bool stripClear, stripOnCharging;
+
+  /// `lock.layout`, and `lock.palette`: one of the pack's palettes by id.
+  final String lockLayout;
+  final String? lockPalette;
+
   static const strips = {'top', 'bottom'};
   static const pulls = {'rightEdge', 'topPull', 'topRightPull'};
   static const entries = {'swipeUp', 'clusterKey'};
   static const anchors = {'belowStatus', 'inStatus', 'statusLeft'};
   static const navs = {'bar', 'cluster'};
+  static const lockLayouts = {'side', 'centre'};
 
   /// The rules of `HostChoices.validate()` this subset can break, held equal by a test.
   List<String> validate() => [
         if (appsEntry.isEmpty) 'no way into Apps',
+        if (statusStrip != 'bottom' && (slots.isNotEmpty || stripClear || stripOnCharging))
+          'the strip\'s slots, a clear strip and the strip on the charging face need the status strip at the bottom',
         if (statusStrip == 'bottom' && quickControls != 'rightEdge') 'quick controls pulled from the top need the status strip at the top',
         if (statusStrip == 'bottom' && telltales != 'belowStatus') 'tell-tales in a bottom strip would sit at the edge furthest from the road',
         if (shade && quickControls == 'topRightPull') 'a quick shade has no room in the panel pulled from the top-right',
@@ -375,6 +392,7 @@ class _Reader {
   Set<String> assetKeys = {};
   bool complete = false;
   final usedAssets = <(String, String)>[];
+  Set<String> paletteIds = {};
 
   void refuse(PackRule rule, String where, String message) => refusals.add(PackRefusal(rule, where, message));
   void bad(String where, String message) => refuse(PackRule.badValue, where, message);
@@ -768,6 +786,7 @@ class _Reader {
       ));
     }
     extras = {...extras, ...?extraNames};
+    paletteIds = ids;
     complete = out.length == l.length;
     return out;
   }
@@ -834,8 +853,37 @@ class _Reader {
 
   PackHost? _host(Object? v) {
     if (v == null) return null;
-    final m = map(v, 'host', const {'statusStrip', 'quickControls', 'appsEntry', 'telltales', 'nav', 'shade', 'settingsKey'});
+    final m = map(v, 'host', const {'statusStrip', 'quickControls', 'appsEntry', 'telltales', 'nav', 'shade', 'settingsKey', 'strip', 'lock'});
     if (m == null) return null;
+    final slots = <String, List<PackElement>>{};
+    var clear = false, onCharging = false;
+    if (m['strip'] != null) {
+      final sm = map(m['strip'], 'host.strip', const {'slots', 'clear', 'onCharging'});
+      if (sm != null) {
+        clear = boolean(sm, 'clear', 'host.strip') ?? false;
+        onCharging = boolean(sm, 'onCharging', 'host.strip') ?? false;
+        if (sm['slots'] != null) {
+          final slm = map(sm['slots'], 'host.strip.slots', PackCore.stripSlots.keys.toSet());
+          if (slm != null) {
+            for (final name in PackCore.stripSlots.keys) {
+              if (slm[name] != null) slots[name] = _face(slm[name], 'host.strip.slots.$name', PackFace.dash, slot: true);
+            }
+          }
+        }
+      }
+    }
+    var lockLayout = 'side';
+    String? lockPalette;
+    if (m['lock'] != null) {
+      final lm = map(m['lock'], 'host.lock', const {'layout', 'palette'});
+      if (lm != null) {
+        lockLayout = str(lm, 'layout', 'host.lock', oneOf: PackHost.lockLayouts) ?? 'side';
+        lockPalette = str(lm, 'palette', 'host.lock', max: 24);
+        if (lockPalette != null && complete && !paletteIds.contains(lockPalette)) {
+          bad('host.lock.palette', '"$lockPalette" is not one of the pack\'s palettes.');
+        }
+      }
+    }
     final entries = <String>{};
     if (list(m, 'appsEntry', 'host', max: 2) case final l?) {
       for (final (i, e) in l.indexed) {
@@ -865,6 +913,11 @@ class _Reader {
       shadeFamily: shadeFamily,
       shadeAccent: shadeAccent,
       settingsKey: boolean(m, 'settingsKey', 'host') ?? false,
+      slots: slots,
+      stripClear: clear,
+      stripOnCharging: onCharging,
+      lockLayout: lockLayout,
+      lockPalette: lockPalette,
     );
   }
 
@@ -888,16 +941,17 @@ class _Reader {
   }
 
   /// A face's element list, with its caps.
-  List<PackElement> _face(Object? v, String at, PackFace face) {
+  List<PackElement> _face(Object? v, String at, PackFace face, {bool slot = false}) {
     if (v is! List) {
       bad(at, 'Expected a list of elements.');
       return const [];
     }
-    final ctx = _Face(face);
+    final ctx = _Face(face)..slot = slot;
     final out = _elements(v, at, ctx, _Nest.top);
-    final faceName = at.split('.').first;
-    if (ctx.count > PackCore.maxElements) {
-      refuse(PackRule.cap, faceName, 'At most ${PackCore.maxElements} elements on a face; this has ${ctx.count}.');
+    final faceName = slot ? at : at.split('.').first;
+    final cap = slot ? PackCore.maxSlotElements : PackCore.maxElements;
+    if (ctx.count > cap) {
+      refuse(PackRule.cap, faceName, 'At most $cap elements ${slot ? 'in a slot' : 'on a face'}; this has ${ctx.count}.');
     }
     if (ctx.labels > PackCore.maxLabels) {
       refuse(PackRule.cap, '$faceName: labels', 'At most ${PackCore.maxLabels} labels on a face; this has ${ctx.labels}.');
@@ -944,6 +998,14 @@ class _Reader {
       bad(at, 'Art goes only on the face itself.');
       return null;
     }
+    if (ctx.slot && !const {'readout', 'label', 'arc', 'bar', 'segments', 'control'}.contains(kind)) {
+      bad(at, 'A strip slot holds readouts, gauges and the strip\'s keys only.');
+      return null;
+    }
+    if (ctx.slot && kind == 'control' && !PackCore.slotControls.contains(v['name'])) {
+      bad(at, 'A strip slot holds only the strip\'s keys: ${PackCore.slotControls.join(', ')}.');
+      return null;
+    }
     final allowed = {
       ..._common,
       ...switch (kind) {
@@ -983,7 +1045,12 @@ class _Reader {
         bad(_join(at, 'bind'), want == BindKind.text ? '"$b" is a gauge\'s 0 to 1, not text.' : '"$b" is text, not a gauge\'s 0 to 1.');
         return null;
       }
-      if (!binding.faces.contains(ctx.face)) {
+      if (ctx.slot) {
+        if (!binding.faces.contains(PackFace.dash) && !(binding.faces.contains(PackFace.charging) && when?.kind == 'charging')) {
+          bad(_join(at, 'bind'), '"$b" is shown in the strip only on the charging face: give it "when": "charging".');
+          return null;
+        }
+      } else if (!binding.faces.contains(ctx.face)) {
         bad(_join(at, 'bind'), '"$b" is not shown on the ${ctx.face.name} face.');
         return null;
       }
@@ -1166,6 +1233,9 @@ class _Face {
   final PackFace face;
   int count = 0;
   int labels = 0;
+
+  /// A slot of the status strip, which holds less than a face.
+  bool slot = false;
 }
 
 String _join(String where, String key) => where.isEmpty ? key : '$where.$key';

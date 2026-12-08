@@ -143,11 +143,29 @@ void main() {
         for (final anchor in TelltaleAnchor.values) {
           for (final shade in [false, true]) {
             for (final entries in [<AppsEntry>{}, {AppsEntry.swipeUp}, {AppsEntry.clusterKey}, AppsEntry.values.toSet()]) {
-              final core = HostChoices(
-                  statusStrip: strip, quickControls: pull, telltales: anchor, shade: shade ? const ShadeStyle() : null, appsEntry: entries);
-              final pack = PackHost(
-                  statusStrip: strip.name, quickControls: pull.name, telltales: anchor.name, shade: shade, appsEntry: {for (final e in entries) e.name});
-              expect(pack.validate().isEmpty, core.validate().isEmpty, reason: '$strip $pull $anchor $shade $entries');
+              for (final (slots, clear, onCharging) in [(false, false, false), (true, false, false), (false, true, false), (false, false, true)]) {
+                for (final layout in LockLayout.values) {
+                  final core = HostChoices(
+                      statusStrip: strip,
+                      quickControls: pull,
+                      telltales: anchor,
+                      shade: shade ? const ShadeStyle() : null,
+                      appsEntry: entries,
+                      strip: StripStyle(slots: slots ? const {StripSlot.centre} : const {}, clear: clear, onCharging: onCharging),
+                      lock: LockStyle(layout: layout));
+                  final pack = PackHost(
+                      statusStrip: strip.name,
+                      quickControls: pull.name,
+                      telltales: anchor.name,
+                      shade: shade,
+                      appsEntry: {for (final e in entries) e.name},
+                      slots: slots ? const {'centre': []} : const {},
+                      stripClear: clear,
+                      stripOnCharging: onCharging,
+                      lockLayout: layout.name);
+                  expect(pack.validate().isEmpty, core.validate().isEmpty, reason: '$strip $pull $anchor $shade $entries $slots $clear $onCharging $layout');
+                }
+              }
             }
           }
         }
