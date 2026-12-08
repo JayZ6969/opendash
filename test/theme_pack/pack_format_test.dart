@@ -69,6 +69,10 @@ void main() {
     refuses('nine extras', (j) {
       ((j['palettes'] as List).first as Map)['extras'] = {for (var i = 0; i < 9; i++) 'x$i': '#5B6CFF'};
     }, PackRule.cap, 'extras');
+    refuses('two pictures named alike but for their capitals', (j) {
+      final a = (j['assets'] as Map)['badge'];
+      j['assets'] = {'badge': a, 'Badge': a};
+    }, PackRule.badValue, 'assets');
     refuses('five assets', (j) {
       final a = (j['assets'] as Map)['badge'];
       j['assets'] = {for (var i = 0; i < 5; i++) 'a$i': a, 'badge': a};
@@ -132,6 +136,62 @@ void main() {
     unknown('an unknown kind', (j) => dashOf(j).add({'kind': 'script', 'rect': [0, 0, 1, 1]}), PackRule.unknownKind);
     unknown('an unknown binding', (j) => (dashOf(j)[7] as Map)['bind'] = 'hero.speedTimesTwo', PackRule.unknownBinding);
     unknown('an unknown art', (j) => (dashOf(j)[0] as Map)['name'] = 'fireworks', PackRule.unknownKind);
+  });
+
+  group('core\'s options as data', () {
+    Map<String, dynamic> bottom() => jsonDecode(jsonEncode(full()
+      ..['host'] = {
+        'statusStrip': 'bottom',
+        'quickControls': 'rightEdge',
+        'appsEntry': ['swipeUp'],
+        'strip': {
+          'clear': true,
+          'onCharging': true,
+          'slots': {
+            'leading': [
+              {'kind': 'readout', 'bind': 'battery.soc', 'rect': [0, 8, 200, 56], 'size': 40, 'color': 'bone'},
+            ],
+            'centre': [
+              {'kind': 'readout', 'bind': 'charging.stale', 'rect': [0, 8, 200, 56], 'size': 24, 'color': 'bone', 'when': 'charging'},
+              {'kind': 'control', 'name': 'trunkKey', 'rect': [216, 0, 96, 72], 'when': 'charging'},
+            ],
+          },
+        },
+        'lock': {'layout': 'centre', 'palette': 'night'},
+      })) as Map<String, dynamic>;
+    Map slot(Map<String, dynamic> j, String name) => (((j['host'] as Map)['strip'] as Map)['slots'] as Map);
+
+    test('the strip and the lock are read by name', () {
+      final p = parsePack(utf8.encode(jsonEncode(bottom())));
+      expect(p.refusals, isEmpty, reason: p.refusals.join('\n'));
+      final h = p.pack!.host;
+      expect((h.stripClear, h.stripOnCharging, h.lockLayout, h.lockPalette), (true, true, 'centre', 'night'));
+      expect(h.slots.keys, ['leading', 'centre']);
+      expect(h.slots['centre']!.last, isA<PackControl>());
+    });
+
+    void slotRefuses(String what, void Function(Map<String, dynamic>) change, String where) {
+      test(what, () {
+        final j = bottom();
+        change(j);
+        final r = refusals(j);
+        expect(r, hasLength(1), reason: r.join('\n'));
+        expect(r.single.where, contains(where));
+      });
+    }
+
+    slotRefuses('a slot that is not core\'s', (j) => slot(j, '')['middle'] = [], 'host.strip.slots.middle');
+    slotRefuses('a shape in a slot', (j) => (slot(j, '')['leading'] as List).add({'kind': 'shape', 'shape': 'rect', 'fill': 'ash', 'rect': [0, 0, 8, 8]}),
+        'host.strip.slots.leading[1]');
+    slotRefuses('the mode badge in a slot', (j) => (slot(j, '')['leading'] as List).add({'kind': 'control', 'name': 'modeBadge', 'rect': [0, 0, 80, 72]}),
+        'host.strip.slots.leading[1]');
+    slotRefuses('a charging reading in the strip without when: charging', (j) => ((slot(j, '')['centre'] as List).first as Map).remove('when'),
+        'host.strip.slots.centre[0]');
+    slotRefuses('a lock palette the pack does not have', (j) => ((j['host'] as Map)['lock'] as Map)['palette'] = 'dawn', 'host.lock.palette');
+    slotRefuses('a lock layout core does not draw', (j) => ((j['host'] as Map)['lock'] as Map)['layout'] = 'top', 'host.lock.layout');
+    slotRefuses('more than eight in a slot',
+        (j) => (slot(j, '')['leading'] as List).addAll([for (var i = 0; i < 8; i++) {'kind': 'readout', 'bind': 'clock', 'rect': [0, 0, 8, 8], 'size': 20, 'color': 'ash'}]),
+        'host.strip.slots.leading');
   });
 
   test('a licensed pack is refused', () {

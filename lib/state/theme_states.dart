@@ -11,6 +11,9 @@ import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'catalog_state.dart';
+import 'pack_inbox.dart';
+import 'pack_registry.dart';
+import 'pack_store.dart';
 import 'ota_state.dart';
 import 'riding_lockout.dart';
 import 'theme_choice.dart';
@@ -108,7 +111,17 @@ final themeRefusalProvider = Provider.family<String?, String>((ref, id) {
 final selectableThemesProvider = Provider<List<DashSkin>>((ref) => [
       for (final t in themeRegistry)
         if (ref.watch(themeRefusalProvider(t.id)) == null) t,
+      ...ref.watch(installedThemesProvider),
     ]);
+
+/// Installed packs, as `PackRegistry` last changed them.
+final installedThemesProvider = NotifierProvider<InstalledThemes, List<DashSkin>>(InstalledThemes.new);
+
+class InstalledThemes extends Notifier<List<DashSkin>> {
+  @override
+  List<DashSkin> build() => List.unmodifiable(installedThemes);
+  void changed() => state = List.unmodifiable(installedThemes);
+}
 
 /// A theme taken off whose dialog waits for the rider's OK, as it was when
 /// taken off: its name and message are kept with it, so a restart into a
@@ -160,10 +173,32 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   /// Before the container is built, so the first frame never draws a theme
   /// taken off. Goes by [bootCatalogThemes]: no signature can be checked
   /// here, so a kept copy counts only if it verified on an earlier run.
-  static void atBoot({String? bundledJson}) {
+  static void atBoot({String? bundledJson, PackStore? store}) {
+    final doc = bootCatalog(bundledJson: bundledJson);
     final id = ThemeChoice.load().theme;
-    final state = themeStatesFrom(bootCatalogThemes(bundledJson: bundledJson), build: BuildInfo.number)[id];
+    final state = themeStatesFrom(doc.themes, build: BuildInfo.number)[id];
     if (state?.takenOff ?? false) _withdraw(id, state!.message, at: 'boot');
+    if (doc.withdrawnPacks.isEmpty) return;
+    store ??= PackStore.atBoot();
+    for (final (e, w) in _withdrawnIn(store, doc.withdrawnPacks)) {
+      _setAside(store!, e.storedId, 'boot');
+      if (e.storedId == ThemeChoice.load().theme) _withdraw(e.storedId, w.message, at: 'boot', name: e.name);
+    }
+  }
+
+  /// The installed packs, not yet set aside, that [list] withdraws.
+  static List<(StoredPack, CatalogWithdrawnPack)> _withdrawnIn(PackStore? store, List<CatalogWithdrawnPack> list) => [
+        if (store != null && list.isNotEmpty)
+          for (final e in store.index())
+            if (!e.setAside)
+              if (withdrawnMatch(list, sha256: e.sha256, storedId: e.storedId, version: e.version) case final w?) (e, w),
+      ];
+
+  /// Set aside as the after-update recheck does: kept on disk, not loaded.
+  static void _setAside(PackStore store, String id, String at) {
+    store.setAside(id, true);
+    PackRegistry.drop(id);
+    logEvent('theme', 'pack_withdrawn', {'id': logThemeId(id), 'at': at});
   }
 
   /// Stores Classic for a rider on [id], with Classic's own choices as they
@@ -171,7 +206,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
   /// Keep does); offers [id] again once it is back; raises its dialog with
   /// [message] unless this rider was told about [id] since they last picked
   /// it. The notice when it raised it.
-  static WithdrawnNotice? _withdraw(String id, String message, {required String at, bool? light}) {
+  static WithdrawnNotice? _withdraw(String id, String message, {required String at, bool? light, String? name}) {
     if (id == classicTheme.id) return null;
     var next = ThemeChoice.load().switchTo(classicTheme.id);
     final side = light == null ? null : (light ? next.day : next.night);
@@ -181,12 +216,12 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     PrefsService.setString(PrefsKeys.themeSeen, (list(PrefsKeys.themeSeen)..remove(id)).join(','));
     final shown = list(PrefsKeys.themeWithdrawnShown);
     final tell = !shown.contains(id);
-    final notice = tell ? WithdrawnNotice(theme: id, name: themeById(id).name, message: message) : null;
+    final notice = tell ? WithdrawnNotice(theme: id, name: name ?? themeById(id).name, message: message) : null;
     if (notice != null) {
       PrefsService.setString(PrefsKeys.themeWithdrawnShown, [...shown, id].join(','));
       PrefsService.setString(PrefsKeys.themeWithdrawnPending, notice.toJson());
     }
-    logEvent('theme', 'withdrawn', {'theme': id, 'at': at, 'dialog': tell});
+    logEvent('theme', 'withdrawn', {'theme': logThemeId(id), 'at': at, 'dialog': tell});
     return notice;
   }
 
@@ -197,6 +232,7 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     ref.listen(themeStatesProvider, (_, _) => _queueCheck());
     ref.listen(storedThemeIdProvider, (_, _) => _queueCheck());
     ref.listen(ridingLockoutProvider, (_, _) => _queueCheck());
+    ref.listen(catalogWithdrawnPacksProvider, (_, _) => _queueCheck());
     // Providers may not change while this one builds.
     _queueCheck();
     return WithdrawnNotice.fromPrefs();
@@ -218,6 +254,12 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
 
   void _check() {
     if (!ref.mounted || ref.read(ridingLockoutProvider)) return;
+    final store = ref.read(packStoreProvider);
+    for (final (e, w) in _withdrawnIn(store, ref.read(catalogWithdrawnPacksProvider))) {
+      setAsideNow(e.storedId, e.name, w.message);
+      _setAside(store!, e.storedId, 'stop');
+      ref.read(installedThemesProvider.notifier).changed();
+    }
     final states = ref.read(themeStatesProvider);
     final trial = ref.read(themeTrialProvider);
     if (trial != null && (states[trial.to]?.takenOff ?? false)) ref.read(themeTrialProvider.notifier).revert('withdrawn');
@@ -226,6 +268,18 @@ class ThemeWithdrawal extends Notifier<WithdrawnNotice?> {
     if (taken == null || !taken.takenOff || id == classicTheme.id) return;
     if (ref.read(themeGuideProvider)?.theme == id) ref.read(themeGuideProvider.notifier).close();
     final notice = _withdraw(id, taken.message, at: 'stop', light: ref.read(themeProvider).isLight);
+    ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
+    ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);
+    ref.invalidate(dayNightStylesProvider);
+    if (notice != null) state = notice;
+  }
+
+  /// An installed pack this build no longer passes, set aside at a stop:
+  /// its rider goes to Classic and is told once, as for a theme taken off.
+  void setAsideNow(String id, String name, String message) {
+    if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('set_aside');
+    if (ref.read(storedThemeIdProvider) != id) return;
+    final notice = _withdraw(id, message, at: 'recheck', light: ref.read(themeProvider).isLight, name: name);
     ref.read(storedThemeIdProvider.notifier).set(classicTheme.id);
     ref.read(themeProvider.notifier).show(ThemeChoice.load().shownPalette);
     ref.invalidate(dayNightStylesProvider);

@@ -57,6 +57,9 @@ class PlatformPlugin private constructor(
         private const val SCOOTER_MODE = "persist.ola.security.scootermode"
         private const val CHANNEL = "in.abhijithvijayan.opendash.platform"
         private const val FETCH_TEXT_CAP = 1L shl 20
+        /// A theme pack is at most 3 MB (`PackCore.maxBytes`); nothing
+        /// fetched as bytes is larger.
+        private const val FETCH_BYTES_CAP = 3L shl 20
 
         // Both: on Android 9 and 10 an APK file read with the newer flag
         // alone can come back with no signing info.
@@ -215,6 +218,15 @@ class PlatformPlugin private constructor(
                 val cert = call.argument<String>("cert")
                 Thread {
                     val answer = fetchText(url, etag, cert)
+                    activity.runOnUiThread { result.success(answer) }
+                }.start()
+            }
+            "fetchBytes" -> {
+                val url = call.argument<String>("url")!!
+                val max = (call.argument<Int>("max") ?: 0).toLong().coerceIn(0, FETCH_BYTES_CAP)
+                val cert = call.argument<String>("cert")
+                Thread {
+                    val answer = fetchBytes(url, max, cert)
                     activity.runOnUiThread { result.success(answer) }
                 }.start()
             }
@@ -485,6 +497,14 @@ class PlatformPlugin private constructor(
         }
         (external ?: activity.filesDir)?.absolutePath
     }.also { Thread(it, "opendash-external-dir").apply { isDaemon = true }.start() }
+
+    // Already made by Android when the process starts: no wait, unlike the
+    // external folder above.
+    override fun internalFilesDir(): String? = try {
+        activity.filesDir?.absolutePath
+    } catch (_: Exception) {
+        null
+    }
 
     override fun externalFilesDir(): String? = try {
         externalDir.get(400, java.util.concurrent.TimeUnit.MILLISECONDS)
@@ -800,6 +820,22 @@ class PlatformPlugin private constructor(
             val body = response.body!!
             if (body.source().request(FETCH_TEXT_CAP + 1)) return@use mapOf<String, Any?>("status" to 0, "error" to "too-large")
             mapOf<String, Any?>("status" to 200, "etag" to tag, "body" to body.string())
+        }
+    } catch (e: Exception) {
+        mapOf<String, Any?>("status" to 0, "error" to e.javaClass.simpleName)
+    }
+
+    /// A small binary file (a theme pack or its preview from the gallery):
+    /// `status` and `body` on a 200. Status 0 for no answer, or for a body
+    /// over [max] bytes. Through [Net.download]: a pack is a few MB on a
+    /// slow link, and its read timeout is per read.
+    private fun fetchBytes(url: String, max: Long, cert: String?): Map<String, Any?> = try {
+        if (!url.startsWith("https://")) throw IllegalArgumentException("https only")
+        (if (cert.isNullOrEmpty()) Net.download else PinnedSource.client(Net.download, cert)).newCall(request(url).build()).execute().use { response ->
+            if (response.code != 200) return@use mapOf<String, Any?>("status" to response.code)
+            val source = response.body!!.source()
+            if (source.request(max + 1)) return@use mapOf<String, Any?>("status" to 0, "error" to "too-large")
+            mapOf<String, Any?>("status" to 200, "body" to source.readByteArray())
         }
     } catch (e: Exception) {
         mapOf<String, Any?>("status" to 0, "error" to e.javaClass.simpleName)

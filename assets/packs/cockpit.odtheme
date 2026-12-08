@@ -1,0 +1,995 @@
+{
+ "format": 1,
+ "id": "cockpit",
+ "version": 1,
+ "name": "Cockpit",
+ "blurb": "Twin chevrons around a big speed",
+ "credits": {
+  "author": "Yatinmanjunath8",
+  "license": "GPL-3.0",
+  "note": "Twin chevrons around a big speed. Speed on the left, power on the right."
+ },
+ "appearance": "both",
+ "palettes": [
+  {
+   "id": "cockpit",
+   "light": false,
+   "colors": {
+    "ink": "#010204",
+    "inkLift": "#0C121E",
+    "bone": "#F4F6FA",
+    "ash": "#8894A8",
+    "slate": "#1E293B",
+    "eco": "#39D353",
+    "normal": "#4CB4FF",
+    "sport": "#FF6600",
+    "hyper": "#FF2EC4",
+    "charging": "#22C55E",
+    "parked": "#94A3B8",
+    "critical": "#FF3B30",
+    "warning": "#FFC53D",
+    "brand": "#4CB4FF",
+    "diy": "#E0457B"
+   }
+  },
+  {
+   "id": "cockpit-light",
+   "light": true,
+   "colors": {
+    "ink": "#F2F4F8",
+    "inkLift": "#FFFFFF",
+    "bone": "#0B0F17",
+    "ash": "#475569",
+    "slate": "#CBD5E1",
+    "eco": "#127534",
+    "normal": "#1858BD",
+    "sport": "#A54700",
+    "hyper": "#A6158F",
+    "charging": "#066991",
+    "parked": "#475569",
+    "critical": "#A80C24",
+    "warning": "#7A5C00",
+    "brand": "#1858BD",
+    "diy": "#9E1F55"
+   }
+  }
+ ],
+ "background": {
+  "dark": {
+   "color": "ink"
+  },
+  "light": {
+   "color": "ink"
+  }
+ },
+ "host": {
+  "statusStrip": "top",
+  "quickControls": "topPull",
+  "appsEntry": [
+   "swipeUp",
+   "clusterKey"
+  ],
+  "telltales": "statusLeft",
+  "nav": "cluster",
+  "shade": {
+   "radius": 12.0,
+   "accent": "brand"
+  },
+  "lock": {
+   "keyShape": "square",
+   "slantedSlots": false,
+   "fontFamily": "Chakra Petch",
+   "accent": "brand",
+   "buttonRadius": 12.0,
+   "filledButtons": false,
+   "upperCase": true,
+   "emergencyHeight": 64.0
+  },
+  "settings": {
+   "fontFamily": "Chakra Petch",
+   "upperCase": true,
+   "accent": "brand",
+   "header": "brand",
+   "radius": 10.0,
+   "slanted": false,
+   "filled": true
+  },
+  "badge": {
+   "top": 132.0,
+   "onCharging": true
+  },
+  "noticeAt": [
+   480.0,
+   578.0
+  ]
+ },
+ "dash": {
+  "elements": [
+   {
+    "kind": "path",
+    "bind": "hero.dial",
+    "rect": [
+     240,
+     120,
+     205,
+     530
+    ],
+    "track": "slate",
+    "fill": "accent",
+    "thickness": 36,
+    "points": [
+     [
+      205,
+      530
+     ],
+     [
+      47.5,
+      264
+     ],
+     [
+      205,
+      0
+     ]
+    ],
+    "entrance": "sweep"
+   },
+   {
+    "kind": "path",
+    "bind": "power.fraction",
+    "rect": [
+     835,
+     120,
+     206,
+     530
+    ],
+    "track": "slate",
+    "fill": "accent",
+    "thickness": 36,
+    "points": [
+     [
+      0,
+      530
+     ],
+     [
+      157.5,
+      264
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "entrance": "sweep"
+   },
+   {
+    "kind": "control",
+    "name": "appsKey",
+    "rect": [
+     32.0,
+     168.0,
+     184.0,
+     80.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "border": "slate",
+     "foreground": "bone",
+     "radius": 14,
+     "fontFamily": "Chakra Petch",
+     "labelSize": 22
+    }
+   },
+   {
+    "kind": "control",
+    "name": "trunkKey",
+    "rect": [
+     32.0,
+     260.0,
+     184.0,
+     80.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "border": "slate",
+     "foreground": "bone",
+     "radius": 14,
+     "fontFamily": "Chakra Petch",
+     "labelSize": 22
+    }
+   },
+   {
+    "kind": "control",
+    "name": "shortcutKey",
+    "rect": [
+     1032.0,
+     168.0,
+     216.0,
+     80.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "border": "slate",
+     "foreground": "bone",
+     "radius": 14,
+     "fontFamily": "Chakra Petch",
+     "labelSize": 22
+    }
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.text",
+    "rect": [
+     445.0,
+     290.0,
+     390.0,
+     134
+    ],
+    "size": 152,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center",
+    "spacing": -2,
+    "lineHeight": 0.88
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.unit",
+    "rect": [
+     445.0,
+     428.0,
+     390.0,
+     26
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "center",
+    "spacing": 1.4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     420.0,
+     460.0,
+     440.0,
+     88.0
+    ],
+    "fill": "inkLift",
+    "stroke": "slate",
+    "strokeWidth": 2,
+    "radius": 14,
+    "when": "navActive"
+   },
+   {
+    "kind": "control",
+    "name": "turnArrow",
+    "rect": [
+     434.0,
+     476.0,
+     56,
+     56
+    ],
+    "style": {
+     "foreground": "brand"
+    },
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.distance",
+    "rect": [
+     502.0,
+     470.0,
+     150,
+     36
+    ],
+    "size": 32,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "brand",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.total",
+    "rect": [
+     656.0,
+     476.0,
+     120,
+     24
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.instruction",
+    "rect": [
+     502.0,
+     512.0,
+     274,
+     26
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": "navActive"
+   },
+   {
+    "kind": "control",
+    "name": "navClose",
+    "rect": [
+     776.0,
+     462.0,
+     80,
+     84.0
+    ],
+    "style": {
+     "foreground": "ash"
+    },
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "media.title",
+    "rect": [
+     450.0,
+     552.0,
+     380,
+     26
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center",
+    "lineHeight": 1.0,
+    "when": "mediaHasTrack"
+   },
+   {
+    "kind": "control",
+    "name": "mediaTransport",
+    "rect": [
+     512,
+     582.0,
+     256,
+     80
+    ],
+    "style": {
+     "fill": "inkLift",
+     "border": "slate",
+     "foreground": "bone",
+     "radius": 14,
+     "primary": {
+      "fill": "brand",
+      "foreground": "ink",
+      "radius": 14
+     }
+    },
+    "when": "mediaHasTrack"
+   },
+   {
+    "kind": "control",
+    "name": "trip",
+    "rect": [
+     32.0,
+     532.0,
+     248.0,
+     64
+    ],
+    "figure": [
+     {
+      "kind": "label",
+      "text": "TRIP",
+      "rect": [
+       0,
+       0,
+       100,
+       24
+      ],
+      "size": 20,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "trip.value",
+      "rect": [
+       0,
+       26,
+       170,
+       38
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "trip.unit",
+      "rect": [
+       176,
+       26,
+       60,
+       38
+      ],
+      "size": 30,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ]
+   },
+   {
+    "kind": "label",
+    "text": "ODO",
+    "rect": [
+     1148.0,
+     532.0,
+     100,
+     24
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "right",
+    "spacing": 2,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "ride.odo",
+    "rect": [
+     1000.0,
+     558.0,
+     182.0,
+     38
+    ],
+    "size": 30,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "right",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "ride.unit",
+    "rect": [
+     1188.0,
+     558.0,
+     60,
+     38
+    ],
+    "size": 30,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "right",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "segments",
+    "bind": "battery.level",
+    "rect": [
+     32.0,
+     708.0,
+     200,
+     24
+    ],
+    "track": "slate",
+    "fill": "bone",
+    "fillByLevel": true,
+    "thickness": 24,
+    "count": 10,
+    "gap": 4
+   },
+   {
+    "kind": "readout",
+    "bind": "battery.soc",
+    "rect": [
+     248.0,
+     680.0,
+     140,
+     80.0
+    ],
+    "size": 36,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left"
+   },
+   {
+    "kind": "control",
+    "name": "modeBadge",
+    "rect": [
+     540,
+     664.0,
+     200,
+     80
+    ],
+    "child": [
+     {
+      "kind": "readout",
+      "bind": "mode.label",
+      "rect": [
+       0,
+       24,
+       200,
+       32
+      ],
+      "size": 26,
+      "family": "Chakra Petch",
+      "weight": 700,
+      "color": "mode",
+      "align": "center",
+      "spacing": 2.2,
+      "lineHeight": 1.0,
+      "upperCase": true
+     }
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "range.value",
+    "rect": [
+     920,
+     680.0,
+     110,
+     80.0
+    ],
+    "size": 36,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "right"
+   },
+   {
+    "kind": "readout",
+    "bind": "range.unit",
+    "rect": [
+     1036,
+     680.0,
+     44,
+     80.0
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left"
+   },
+   {
+    "kind": "readout",
+    "bind": "range.word",
+    "rect": [
+     1084,
+     680.0,
+     164,
+     80.0
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left",
+    "spacing": 1.2,
+    "upperCase": true
+   },
+   {
+    "kind": "control",
+    "name": "modePicker",
+    "rect": [
+     440,
+     236,
+     400,
+     432
+    ],
+    "style": {
+     "radius": 10,
+     "fontFamily": "Chakra Petch",
+     "fill": "inkLift",
+     "foreground": "bone",
+     "rowShape": "slanted"
+    }
+   }
+  ]
+ },
+ "charging": [
+  {
+   "kind": "path",
+   "bind": "charging.level",
+   "rect": [
+    240,
+    120,
+    205,
+    530
+   ],
+   "track": "slate",
+   "fill": "charging",
+   "thickness": 36,
+   "points": [
+    [
+     205,
+     530
+    ],
+    [
+     47.5,
+     264
+    ],
+    [
+     205,
+     0
+    ]
+   ],
+   "entrance": "sweep"
+  },
+  {
+   "kind": "path",
+   "bind": "charging.level",
+   "rect": [
+    835,
+    120,
+    206,
+    530
+   ],
+   "track": "slate",
+   "fill": "charging",
+   "thickness": 36,
+   "points": [
+    [
+     0,
+     530
+    ],
+    [
+     157.5,
+     264
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "entrance": "sweep"
+  },
+  {
+   "kind": "control",
+   "name": "trunkKey",
+   "rect": [
+    32.0,
+    260.0,
+    184.0,
+    80.0
+   ],
+   "style": {
+    "fill": "inkLift",
+    "border": "slate",
+    "foreground": "bone",
+    "radius": 14,
+    "fontFamily": "Chakra Petch",
+    "labelSize": 22
+   }
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.soc",
+   "rect": [
+    445.0,
+    248.0,
+    390.0,
+    184
+   ],
+   "size": 160,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "charging",
+   "align": "center",
+   "lineHeight": 0.88
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.status",
+   "rect": [
+    440.0,
+    204,
+    400.0,
+    26
+   ],
+   "size": 22,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "charging",
+   "align": "center",
+   "lineHeight": 1.0
+  },
+  {
+   "kind": "control",
+   "name": "chargeLimitKey",
+   "rect": [
+    420.0,
+    444.0,
+    440.0,
+    80
+   ],
+   "style": {
+    "fill": "inkLift",
+    "border": "slate",
+    "radius": 14
+   },
+   "child": [
+    {
+     "kind": "label",
+     "text": "LIMIT",
+     "rect": [
+      20,
+      24,
+      100,
+      32
+     ],
+     "size": 28,
+     "family": "Chakra Petch",
+     "weight": 700,
+     "color": "bone",
+     "align": "left",
+     "spacing": 0.8,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "bind": "charging.limit",
+     "rect": [
+      130,
+      24,
+      120,
+      32
+     ],
+     "size": 28,
+     "family": "Chakra Petch",
+     "weight": 700,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "segments",
+   "bind": "battery.level",
+   "rect": [
+    32.0,
+    708.0,
+    200,
+    24
+   ],
+   "track": "slate",
+   "fill": "bone",
+   "fillByLevel": true,
+   "thickness": 24,
+   "count": 10,
+   "gap": 4
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.soc",
+   "rect": [
+    248.0,
+    680.0,
+    140,
+    80.0
+   ],
+   "size": 36,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "bone",
+   "align": "left"
+  },
+  {
+   "kind": "readout",
+   "bind": "range.value",
+   "rect": [
+    920,
+    680.0,
+    110,
+    80.0
+   ],
+   "size": 36,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "bone",
+   "align": "right"
+  },
+  {
+   "kind": "readout",
+   "bind": "range.unit",
+   "rect": [
+    1036,
+    680.0,
+    44,
+    80.0
+   ],
+   "size": 22,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "ash",
+   "align": "left"
+  },
+  {
+   "kind": "readout",
+   "bind": "range.word",
+   "rect": [
+    1084,
+    680.0,
+    164,
+    80.0
+   ],
+   "size": 22,
+   "family": "Chakra Petch",
+   "weight": 700,
+   "color": "ash",
+   "align": "left",
+   "spacing": 1.2,
+   "upperCase": true
+  }
+ ],
+ "lock": {
+  "elements": [
+   {
+    "kind": "readout",
+    "bind": "lock.time",
+    "rect": [
+     0,
+     44,
+     580,
+     156
+    ],
+    "size": 124,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 0.92
+   },
+   {
+    "kind": "readout",
+    "bind": "lock.date",
+    "rect": [
+     0,
+     206,
+     580,
+     28
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left",
+    "spacing": 2,
+    "lineHeight": 1.0,
+    "upperCase": true
+   },
+   {
+    "kind": "readout",
+    "bind": "lock.soc",
+    "rect": [
+     0,
+     256,
+     150,
+     70
+    ],
+    "size": 56,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "lock.range",
+    "rect": [
+     182,
+     256,
+     140,
+     70
+    ],
+    "size": 56,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "lock.unit",
+    "rect": [
+     330,
+     280,
+     50,
+     30
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left",
+    "spacing": 1.4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "label",
+    "text": "RANGE",
+    "rect": [
+     384,
+     280,
+     100,
+     30
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "left",
+    "spacing": 1.4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "segments",
+    "bind": "lock.level",
+    "rect": [
+     0,
+     338,
+     300,
+     24
+    ],
+    "track": "slate",
+    "fill": "bone",
+    "fillByLevel": true,
+    "thickness": 24,
+    "count": 10,
+    "gap": 4
+   },
+   {
+    "kind": "readout",
+    "bind": "lock.charge",
+    "rect": [
+     14,
+     420,
+     560,
+     30
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "charging",
+    "align": "left",
+    "spacing": 0.8,
+    "lineHeight": 1.0
+   }
+  ]
+ }
+}

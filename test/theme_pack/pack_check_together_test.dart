@@ -68,6 +68,15 @@ void main() {
       dash(j).add({'kind': 'shape', 'shape': 'rrect', 'rect': [552, 492, 176, 56], 'stroke': 'slate', 'strokeWidth': 2, 'radius': 4});
       expect(check(j), isEmpty);
     });
+    test('a shape listed after the mode picker would cover it when it opens', () {
+      final j = full();
+      dash(j).add({'kind': 'control', 'name': 'modePicker', 'rect': [420, 224, 300, 400]});
+      expect(check(j).where((x) => x.rule == PackRule.overlap), isEmpty, reason: 'the picker itself opens over what is there');
+      dash(j).add({'kind': 'shape', 'shape': 'rect', 'rect': [420, 224, 300, 400], 'fill': 'inkLift'});
+      final r = check(j);
+      expect(r.where((x) => x.rule == PackRule.overlap && x.where.contains('shape rect') && x.message.contains('modePicker')), isNotEmpty,
+          reason: r.join('\n'));
+    });
     test('a riding-only shape over a parked-only label never meets it', () {
       final j = full();
       dash(j).add({'kind': 'label', 'text': 'Stop', 'rect': [400, 120, 100, 40], 'size': 24, 'color': 'ash', 'when': 'parked'});

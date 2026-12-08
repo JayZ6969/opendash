@@ -10,6 +10,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 import '../../../theme/tokens.dart';
+import 'more_themes.dart';
 import 'theme_picker.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/auto_brightness.dart';
@@ -96,8 +97,11 @@ class DisplaySection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
-            switch (appearance) {
-              Appearance.light => skin.hasDay ? 'The light style, day and night.' : '${skin.name} has no light style: it looks the same either way.',
+            // A theme made for one side keeps it: say so, so the switch never looks broken.
+            skin.onlySide != null
+                ? '${skin.name} is ${skin.onlySide} only: it looks the same by day and by night.'
+                : switch (appearance) {
+              Appearance.light => 'The light style, day and night.',
               Appearance.dark => 'The dark style, day and night.',
               Appearance.auto => switch (schedule) {
                   _Schedule.sun => 'Light from sunrise (${time(bounds.light)}), dark from sunset (${time(bounds.dark)}).',
@@ -170,6 +174,9 @@ class DisplaySection extends ConsumerWidget {
         const SizedBox(height: 24),
         // Its heading inside: the list scrolls into view with it.
         const ThemeList(),
+        // Each brings its own room above it, and none when it shows nothing.
+        const ThemeGroundRows(),
+        const MoreThemes(),
         const SizedBox(height: 24),
         if (!skin.hasDay) ...[
           const SectionHeader('Style'),

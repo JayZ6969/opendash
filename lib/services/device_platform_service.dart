@@ -320,6 +320,10 @@ class DevicePlatformService implements PlatformService {
       _read('externalFilesDir', (r) => r.externalFilesDir(), null);
 
   @override
+  String? internalFilesDir() =>
+      _read('internalFilesDir', (r) => r.internalFilesDir(), null);
+
+  @override
   Future<OtaShieldReport> otaShieldStatus({
     bool serviceWhenRunning = true,
   }) async => OtaShieldReport.fromMap(
@@ -379,6 +383,13 @@ class DevicePlatformService implements PlatformService {
   Future<({int status, String? etag, String? body})> fetchText(String url, {String? etag, String? cert}) async {
     final m = _typed(await _invoke<Map<Object?, Object?>>('fetchText', {'url': url, 'etag': etag, 'cert': cert}));
     return (status: m['status'] as int? ?? 0, etag: m['etag'] as String?, body: m['body'] as String?);
+  }
+
+  @override
+  Future<({int status, Uint8List? body})> fetchBytes(String url, {required int max, String? cert}) async {
+    final m = _typed(await _invoke<Map<Object?, Object?>>('fetchBytes', {'url': url, 'max': max, 'cert': cert}));
+    final body = m['body'];
+    return (status: m['status'] as int? ?? 0, body: body is Uint8List ? body : null);
   }
 
   @override

@@ -1,0 +1,795 @@
+{
+ "format": 1,
+ "id": "ember",
+ "version": 1,
+ "name": "Ember",
+ "blurb": "The mode and the speed in the middle, its art moving behind",
+ "credits": {
+  "author": "Nivas001",
+  "license": "GPL-3.0",
+  "note": "From the S1 Dash layouts."
+ },
+ "appearance": "both",
+ "family": {
+  "id": "motion",
+  "name": "Motion",
+  "blurb": "One layout, each with its own moving art"
+ },
+ "palettes": [
+  {
+   "id": "ember-dusk",
+   "light": false,
+   "colors": {
+    "ink": "#0C0605",
+    "inkLift": "#1B1210",
+    "bone": "#F2F2F2",
+    "ash": "#9A9A9A",
+    "slate": "#33221E",
+    "eco": "#39D353",
+    "normal": "#5AA9FF",
+    "sport": "#FF6600",
+    "hyper": "#FF2EC4",
+    "charging": "#33C3F5",
+    "parked": "#8A8A8A",
+    "critical": "#FF3B30",
+    "warning": "#FFC53D",
+    "brand": "#FF5A1F",
+    "diy": "#E0457B"
+   },
+   "extras": {
+    "ground2": "#2E1209"
+   }
+  },
+  {
+   "id": "ember-day",
+   "light": true,
+   "colors": {
+    "ink": "#F3EEEA",
+    "inkLift": "#FFFFFF",
+    "bone": "#0D0D0D",
+    "ash": "#4B4B4B",
+    "slate": "#DDD2CB",
+    "eco": "#127534",
+    "normal": "#1858BD",
+    "sport": "#A54700",
+    "hyper": "#A6158F",
+    "charging": "#066991",
+    "parked": "#6A6A6A",
+    "critical": "#A80C24",
+    "warning": "#7A5C00",
+    "brand": "#D9531A",
+    "diy": "#B0245A"
+   },
+   "extras": {
+    "ground2": "#F1E5DE"
+   }
+  }
+ ],
+ "background": {
+  "dark": {
+   "gradient": {
+    "colors": [
+     "ink",
+     "ink",
+     "ground2"
+    ],
+    "stops": [
+     0.0,
+     0.55,
+     1.0
+    ],
+    "begin": "topCenter",
+    "end": "bottomCenter"
+   }
+  },
+  "light": {
+   "gradient": {
+    "colors": [
+     "ink",
+     "ink",
+     "ground2"
+    ],
+    "stops": [
+     0.0,
+     0.55,
+     1.0
+    ],
+    "begin": "topCenter",
+    "end": "bottomCenter"
+   }
+  }
+ },
+ "host": {
+  "statusStrip": "top",
+  "quickControls": "topPull",
+  "appsEntry": [
+   "swipeUp",
+   "clusterKey"
+  ],
+  "telltales": "belowStatus",
+  "nav": "cluster",
+  "shade": {
+   "radius": 16.0
+  },
+  "settingsKey": true,
+  "lock": {
+   "keyShape": "round",
+   "slantedSlots": false,
+   "filledButtons": false,
+   "upperCase": false,
+   "emergencyHeight": 56.0
+  },
+  "badge": {
+   "top": 548.0,
+   "onCharging": false
+  },
+  "noticeAt": [
+   96.0,
+   428.0
+  ]
+ },
+ "dash": {
+  "elements": [
+   {
+    "kind": "art",
+    "name": "ember",
+    "rect": [
+     0,
+     0,
+     1280,
+     768
+    ]
+   },
+   {
+    "kind": "control",
+    "name": "modeBadge",
+    "rect": [
+     540.0,
+     216.0,
+     200.0,
+     80.0
+    ],
+    "child": [
+     {
+      "kind": "readout",
+      "bind": "mode.label",
+      "rect": [
+       0,
+       19.5,
+       200.0,
+       28
+      ],
+      "size": 28,
+      "family": "Archivo",
+      "weight": 600,
+      "color": "mode",
+      "align": "center",
+      "spacing": 5.5,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "shape",
+      "shape": "rect",
+      "rect": [
+       76.0,
+       57.5,
+       48,
+       3
+      ],
+      "fill": "mode"
+     }
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.text",
+    "rect": [
+     440.0,
+     296.0,
+     400.0,
+     156.0
+    ],
+    "size": 156.0,
+    "family": "Archivo",
+    "weight": 300,
+    "color": "bone",
+    "align": "center",
+    "spacing": -4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.unit",
+    "rect": [
+     440.0,
+     452.0,
+     400.0,
+     32
+    ],
+    "size": 22,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "center",
+    "spacing": 4,
+    "lineHeight": 1.0,
+    "upperCase": true
+   },
+   {
+    "kind": "readout",
+    "bind": "battery.soc",
+    "rect": [
+     96.0,
+     309.0,
+     280.0,
+     64
+    ],
+    "size": 64,
+    "family": "Archivo",
+    "weight": 300,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "label",
+    "text": "BATTERY",
+    "rect": [
+     96.0,
+     383.0,
+     280.0,
+     20
+    ],
+    "size": 20,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "left",
+    "spacing": 4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "range.value",
+    "rect": [
+     904.0,
+     309.0,
+     228.0,
+     64
+    ],
+    "size": 64,
+    "family": "Archivo",
+    "weight": 300,
+    "color": "bone",
+    "align": "right",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "range.unit",
+    "rect": [
+     1136.0,
+     339.0,
+     48,
+     26
+    ],
+    "size": 26,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "left",
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "readout",
+    "bind": "range.word",
+    "rect": [
+     904.0,
+     383.0,
+     280.0,
+     20
+    ],
+    "size": 20,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "right",
+    "spacing": 4,
+    "lineHeight": 1.0
+   },
+   {
+    "kind": "control",
+    "name": "trip",
+    "rect": [
+     40.0,
+     568.0,
+     352.94117647058823,
+     80.0
+    ],
+    "figure": [
+     {
+      "kind": "label",
+      "text": "TRIP",
+      "rect": [
+       0,
+       9.0,
+       352.94117647058823,
+       24
+      ],
+      "size": 20,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "ash",
+      "align": "center",
+      "spacing": 4,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "trip.value",
+      "rect": [
+       0,
+       37.0,
+       182.47058823529412,
+       36
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "right",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "trip.unit",
+      "rect": [
+       188.47058823529412,
+       37.0,
+       60,
+       36
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ],
+    "when": "navIdle"
+   },
+   {
+    "kind": "label",
+    "text": "ODO",
+    "rect": [
+     392.94117647058823,
+     579.0,
+     282.3529411764706,
+     20
+    ],
+    "size": 20,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "center",
+    "spacing": 4,
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "readout",
+    "bind": "ride.odo",
+    "rect": [
+     392.94117647058823,
+     607.0,
+     171.1764705882353,
+     30
+    ],
+    "size": 30,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "right",
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "readout",
+    "bind": "ride.unit",
+    "rect": [
+     570.1176470588235,
+     607.0,
+     60,
+     30
+    ],
+    "size": 30,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "label",
+    "text": "POWER",
+    "rect": [
+     675.2941176470588,
+     579.0,
+     282.3529411764706,
+     20
+    ],
+    "size": 20,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "center",
+    "spacing": 4,
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "readout",
+    "bind": "power.kw",
+    "rect": [
+     675.2941176470588,
+     607.0,
+     151.1764705882353,
+     30
+    ],
+    "size": 30,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "right",
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "label",
+    "text": "kW",
+    "rect": [
+     834.4705882352941,
+     607.0,
+     50,
+     30
+    ],
+    "size": 30,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": "navIdle"
+   },
+   {
+    "kind": "control",
+    "name": "temps",
+    "rect": [
+     957.6470588235294,
+     568.0,
+     282.3529411764706,
+     80.0
+    ],
+    "child": [
+     {
+      "kind": "label",
+      "text": "MOTOR",
+      "rect": [
+       0,
+       11.0,
+       282.3529411764706,
+       20
+      ],
+      "size": 20,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "ash",
+      "align": "center",
+      "spacing": 4,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.text",
+      "rect": [
+       0,
+       39.0,
+       149.1764705882353,
+       30
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "right",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.unit",
+      "rect": [
+       155.1764705882353,
+       39.0,
+       60,
+       30
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ],
+    "when": "navIdle"
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     40.0,
+     568.0,
+     1200.0,
+     80.0
+    ],
+    "fill": "inkLift",
+    "stroke": "slate",
+    "strokeWidth": 1,
+    "radius": 20,
+    "when": "navActive"
+   },
+   {
+    "kind": "control",
+    "name": "turnArrow",
+    "rect": [
+     60.0,
+     584.0,
+     48,
+     48
+    ],
+    "style": {
+     "foreground": "accent"
+    },
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.distance",
+    "rect": [
+     124.0,
+     568.0,
+     150,
+     80.0
+    ],
+    "size": 40,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "left",
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.instruction",
+    "rect": [
+     286.0,
+     568.0,
+     640,
+     80.0
+    ],
+    "size": 24,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "bone",
+    "align": "left",
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "bind": "nav.total",
+    "rect": [
+     938.0,
+     568.0,
+     210,
+     80.0
+    ],
+    "size": 22,
+    "family": "Archivo",
+    "weight": 500,
+    "color": "ash",
+    "align": "right",
+    "when": "navActive"
+   },
+   {
+    "kind": "control",
+    "name": "navClose",
+    "rect": [
+     1160.0,
+     568.0,
+     80,
+     80.0
+    ],
+    "when": "navActive"
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     40.0,
+     656.0,
+     482.0,
+     92.0
+    ],
+    "fill": "inkLift",
+    "stroke": "slate",
+    "strokeWidth": 1,
+    "radius": 20
+   },
+   {
+    "kind": "control",
+    "name": "volumeKey",
+    "rect": [
+     60.0,
+     656.0,
+     186.0,
+     92.0
+    ],
+    "child": [
+     {
+      "kind": "readout",
+      "bind": "media.title",
+      "rect": [
+       0,
+       15.0,
+       186.0,
+       24
+      ],
+      "size": 24,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "media.subtitle",
+      "rect": [
+       0,
+       45.0,
+       186.0,
+       20
+      ],
+      "size": 20,
+      "family": "Archivo",
+      "weight": 400,
+      "color": "ash",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "bar",
+      "bind": "media.progress",
+      "rect": [
+       0,
+       73.0,
+       186.0,
+       4
+      ],
+      "track": "slate",
+      "fill": "accent",
+      "thickness": 4
+     }
+    ]
+   },
+   {
+    "kind": "control",
+    "name": "mediaTransport",
+    "rect": [
+     258.0,
+     662.0,
+     256,
+     80
+    ],
+    "style": {
+     "fill": "slate",
+     "foreground": "bone",
+     "radius": 40,
+     "primary": {
+      "fill": "accent",
+      "foreground": "ink",
+      "radius": 40
+     }
+    }
+   },
+   {
+    "kind": "control",
+    "name": "shortcutKey",
+    "rect": [
+     532.0,
+     656.0,
+     240.0,
+     92.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "foreground": "bone",
+     "radius": 20,
+     "fontFamily": "Archivo",
+     "labelSize": 22,
+     "border": "slate"
+    }
+   },
+   {
+    "kind": "control",
+    "name": "appsKey",
+    "rect": [
+     782.0,
+     656.0,
+     150.0,
+     92.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "foreground": "bone",
+     "radius": 20,
+     "fontFamily": "Archivo",
+     "labelSize": 22,
+     "border": "slate"
+    }
+   },
+   {
+    "kind": "control",
+    "name": "settingsKey",
+    "rect": [
+     942.0,
+     656.0,
+     176.0,
+     92.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "foreground": "bone",
+     "radius": 20,
+     "fontFamily": "Archivo",
+     "labelSize": 22,
+     "border": "slate"
+    }
+   },
+   {
+    "kind": "control",
+    "name": "trunkKey",
+    "rect": [
+     1128.0,
+     656.0,
+     112.0,
+     92.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "foreground": "bone",
+     "radius": 20,
+     "fontFamily": "Archivo",
+     "labelSize": 22,
+     "border": "slate"
+    }
+   },
+   {
+    "kind": "control",
+    "name": "modePicker",
+    "rect": [
+     440,
+     184,
+     400,
+     432
+    ],
+    "style": {
+     "radius": 20,
+     "fontFamily": "Archivo"
+    }
+   }
+  ]
+ }
+}

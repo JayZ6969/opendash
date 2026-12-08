@@ -8,6 +8,8 @@ import '../../models/vehicle_data.dart';
 import '../../providers/mock_provider.dart';
 import '../../services/analytics_logger.dart';
 import '../../state/apps_state.dart';
+import '../../state/ground.dart';
+import '../../themes/engine/core_kit.dart' show BackgroundLayer;
 import '../../state/backup_controls.dart';
 import '../../state/crash_recovery.dart';
 import '../../state/format_settings.dart';
@@ -113,21 +115,24 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
       _ => lockStyle.accent?.of(DashColors.current) ?? DashColors.parked,
     };
 
+    final ground = ref.watch(lockGroundProvider);
     return Stack(
       children: [
+        if (ground != null) Positioned.fill(key: const ValueKey('lock-ground'), child: BackgroundLayer(ground, dimWhileRiding: false)),
         if (face != null)
           Positioned.fromRect(rect: faceRect, child: KeyedSubtree(key: const ValueKey('lock-face'), child: face))
         else
-          Positioned.fromRect(rect: faceRect, child: _ClassicLockFace(now: widget.now)),
+          Positioned.fromRect(rect: faceRect, child: lockStyle.centred ? _BandLockFace(now: widget.now) : _ClassicLockFace(now: widget.now)),
         // Emergency is a safety action: a 112 px target whatever is drawn,
         // on every lock screen, under no theme's face. It never moves: the
         // row's bottom is its bottom. Lock handlebar, when the handlebar is
         // free, stands beside it at its height, with the line saying why
-        // above the key.
+        // above the key; with the keys in the middle, both stand right of
+        // them, the way out under the handlebar.
         Positioned(
-          left: lockStyle.faceLeft,
-          right: 1280 - faceRect.right,
-          bottom: 768 - LockStyle.faceBottom - DashTouch.critical,
+          left: lockStyle.emergencyRoom.left,
+          right: 1280 - lockStyle.emergencyRoom.right,
+          bottom: 768 - lockStyle.emergencyRoom.bottom,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -143,38 +148,31 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
                   ),
                 ),
               ),
-              // Never wider than this: the handlebar line beside it keeps its room.
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: SizedBox(height: DashTouch.critical, child: Center(widthFactor: 1, child: _StockWayOut(lockStyle))),
-              ),
-              Flexible(
-                child: _fade(
-                  handlebarFree
-                      ? Padding(
-                          key: const ValueKey('handlebar'),
-                          padding: const EdgeInsets.only(left: 16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _HandlebarKey.message,
-                                key: const ValueKey('lock-handlebar'),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: DashText.caption(DashType.floor, color: DashColors.warning),
-                              ),
-                              _HandlebarKey(lockStyle),
-                            ],
-                          ),
-                        )
-                      : const SizedBox.shrink(key: ValueKey('no-handlebar')),
+              if (!lockStyle.centred) ...[
+                // Never wider than this: the handlebar line beside it keeps its room.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: SizedBox(height: DashTouch.critical, child: Center(widthFactor: 1, child: _StockWayOut(lockStyle))),
                 ),
-              ),
+                Flexible(child: _handlebar(handlebarFree, lockStyle)),
+              ],
             ],
           ),
         ),
+        if (lockStyle.centred)
+          Positioned.fromRect(
+            rect: lockStyle.wayOutRoom,
+            child: Column(
+              key: const ValueKey('lock-way-out-room'),
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(child: _handlebar(handlebarFree, lockStyle, gap: 0)),
+                const SizedBox(height: 16),
+                SizedBox(height: DashTouch.critical, child: Align(alignment: Alignment.centerLeft, child: _StockWayOut(lockStyle, gap: 0))),
+              ],
+            ),
+          ),
         Positioned(
           left: keypadRect.center.dx - 200,
           width: 400,
@@ -251,7 +249,9 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
         ),
         Positioned(
           left: 24,
-          bottom: 16,
+          // The centred face's band reaches the bottom left.
+          top: lockStyle.centred ? 16 : null,
+          bottom: lockStyle.centred ? null : 16,
           child: Text(
             'v$appVersion',
             key: const ValueKey('lock-version'),
@@ -265,6 +265,31 @@ class _LockedScreenState extends ConsumerState<LockedScreen> {
       ],
     );
   }
+}
+
+extension on _LockedScreenState {
+  Widget _handlebar(bool free, LockStyle style, {double gap = 16}) => _fade(
+        free
+            ? Padding(
+                key: const ValueKey('handlebar'),
+                padding: EdgeInsets.only(left: gap),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _HandlebarKey.message,
+                      key: const ValueKey('lock-handlebar'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashText.caption(DashType.floor, color: DashColors.warning),
+                    ),
+                    _HandlebarKey(style),
+                  ],
+                ),
+              )
+            : const SizedBox.shrink(key: ValueKey('no-handlebar')),
+      );
 }
 
 /// "Wrong passcode" under the dots for a moment after each failure, with
@@ -329,8 +354,9 @@ class _WrongPinHintState extends State<_WrongPinHint> {
 /// nothing more than Emergency; and it is not inside the Emergency sheet,
 /// which is the finder's.
 class _StockWayOut extends ConsumerWidget {
-  const _StockWayOut(this.style);
+  const _StockWayOut(this.style, {this.gap = 16});
   final LockStyle style;
+  final double gap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -343,7 +369,7 @@ class _StockWayOut extends ConsumerWidget {
         // Removed or turned off on this scooter: why there is no way out.
         if (missing != null) {
           return Padding(
-            padding: const EdgeInsets.only(left: 16),
+            padding: EdgeInsets.only(left: gap),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 300),
               child: Text(StockMissing.text(missing), key: const ValueKey('lock-stock-missing'), style: DashText.caption(DashType.floor)),
@@ -351,7 +377,7 @@ class _StockWayOut extends ConsumerWidget {
           );
         }
         return Padding(
-          padding: const EdgeInsets.only(left: 16),
+          padding: EdgeInsets.only(left: gap),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,6 +618,46 @@ class _AsleepLockViewState extends State<AsleepLockView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Core's face in the centred layout's band: the time and date (or the
+/// charger's line) on the left,
+/// the battery and the range on the right, one line each, from the same
+/// [LockView] as Classic's face.
+class _BandLockFace extends ConsumerWidget {
+  const _BandLockFace({this.now});
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(lockViewProvider);
+    final p = ref.watch(uiThemeProvider);
+    final date = now != null ? formatDate(now!, order: ref.watch(dateOrderProvider)) : v.date;
+    final socColor = v.socSeen ? p.ash : levelColor(v.level, p, p.bone);
+    final rangeColor = levelColor(v.rangeLevel, p, v.rangeDim ? p.ash : p.bone);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(v.time, key: const ValueKey('lock-time'), style: DashText.value(56)),
+        const SizedBox(width: 24),
+        // The charger's line takes the date's place while there is one.
+        Flexible(
+          child: v.charge != null
+              ? Text(v.charge!, key: const ValueKey('lock-charge-status'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(24, color: v.notCharging ? p.warning : p.charging))
+              : Text(date ?? '', key: const ValueKey('lock-date'), maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(24)),
+        ),
+        const Spacer(),
+        Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(48, color: socColor)),
+        Text('%', style: DashText.caption(24)),
+        const SizedBox(width: 32),
+        Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: DashText.value(48, color: rangeColor)),
+        const SizedBox(width: 8),
+        Text(v.unit, key: const ValueKey('lock-range-caption'), style: DashText.caption(24, color: levelColor(v.rangeLevel, p, p.ash))),
+      ],
     );
   }
 }

@@ -499,6 +499,9 @@ class MockPlatformService implements PlatformService {
   @override
   String? externalFilesDir() => null;
 
+  @override
+  String? internalFilesDir() => null;
+
   List<Map<String, Object?>> networks = [
     {
       'transport': 'wifi',
@@ -695,6 +698,19 @@ class MockPlatformService implements PlatformService {
     final a = fetchAnswers[url];
     if (a == null) return (status: 0, etag: null, body: null);
     if (a.status == 200 && etag != null && etag == a.etag) return (status: 304, etag: etag, body: null);
+    return a;
+  }
+
+  /// What [fetchBytes] answers, by URL; a URL not in it has no answer.
+  final byteAnswers = <String, ({int status, Uint8List? body})>{};
+  final fetchedBytes = <String>[];
+
+  @override
+  Future<({int status, Uint8List? body})> fetchBytes(String url, {required int max, String? cert}) async {
+    fetchedBytes.add(url);
+    final a = byteAnswers[url];
+    if (a == null) return (status: 0, body: null);
+    if (a.body != null && a.body!.length > max) return (status: 0, body: null);
     return a;
   }
 

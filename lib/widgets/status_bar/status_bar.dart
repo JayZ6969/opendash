@@ -20,7 +20,9 @@ import '../../state/screen_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/theme_state.dart';
 import '../../state/active_theme.dart';
-import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, TelltaleAnchor;
+import '../../themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull, StripSlot, StripStyle, TelltaleAnchor;
+import '../../themes/engine/core_kit.dart';
+import '../../state/ground.dart';
 import '../indicators/telltale_icons.dart';
 import '../indicators/telltale_strip.dart';
 import '../../screens/diagnostics/diagnostics_screen.dart';
@@ -72,8 +74,12 @@ class StatusBar extends ConsumerWidget {
     final faceKeys = charging ? ref.watch(chargingFaceKeysProvider) : null;
     final hostApps = ref.watch(activeSkinProvider.select<bool>((t) => t.host.appsEntry.contains(AppsEntry.clusterKey)));
     final hostSettings = ref.watch(activeSkinProvider.select<bool>((t) => t.host.settingsKey));
-    final appsOnDash = faceKeys == null ? hostApps : faceKeys.contains(ChargingFaceKeys.apps);
-    final settingsOnDash = faceKeys == null ? hostSettings : faceKeys.contains(ChargingFaceKeys.settings);
+    final atBottom = ref.watch(stripAtBottomProvider);
+    final slotKeys = atBottom ? ref.watch(stripSlotKeysProvider) : const <String>{};
+    final appsOnDash = (faceKeys == null ? hostApps : faceKeys.contains(ChargingFaceKeys.apps)) || slotKeys.contains(ChargingFaceKeys.apps);
+    final settingsOnDash =
+        (faceKeys == null ? hostSettings : faceKeys.contains(ChargingFaceKeys.settings)) || slotKeys.contains(ChargingFaceKeys.settings);
+    final slots = atBottom ? _slots(ref, charging) : const <StripSlot, Widget>{};
     final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
@@ -125,7 +131,6 @@ class StatusBar extends ConsumerWidget {
     // A toast takes the clock's place while it shows, in all the room
     // between the two groups (`messageSpotProvider`).
     final bannerUp = ref.watch(alertBannerShiftProvider) > 0;
-    final atBottom = ref.watch(stripAtBottomProvider);
     final message = !telltalesHere && ref.watch(messageSpotProvider) == MessageSpot.strip ? ref.watch(shownMessageProvider) : null;
 
     return SizedBox(
@@ -137,8 +142,10 @@ class StatusBar extends ConsumerWidget {
           if (arrows) const Positioned.fill(child: TurnCorners()),
           Positioned.fill(
             child: CustomMultiChildLayout(
-              delegate: _StripLayout(clockGivesWay: !telltalesHere),
+              delegate: _StripLayout(clockGivesWay: !telltalesHere, messageUp: message != null),
               children: [
+          for (final MapEntry(key: slot, value: child) in slots.entries)
+            LayoutId(id: slot == StripSlot.leading ? _Slot.leading : _Slot.centre, child: ClipRect(child: child)),
           LayoutId(
             id: _Slot.left,
             child: SizedBox(
@@ -370,9 +377,33 @@ class StatusBar extends ConsumerWidget {
       ),
     );
   }
+
+  /// What the theme put in the slots it asked for, built from a kit of
+  /// its own; the keys it placed are learnt after the frame, so the strip
+  /// leaves out its own Apps or Settings when a slot holds one.
+  Map<StripSlot, Widget> _slots(WidgetRef ref, bool charging) {
+    final skin = ref.watch(activeSkinProvider);
+    final strip = skin.host.strip;
+    if (strip.slots.isEmpty || (charging && !strip.onCharging)) return const {};
+    final palette = ref.watch(uiThemeProvider);
+    final kit = CoreKit(palette, ground: ref.watch(groundProvider), stripSlot: true);
+    final out = <StripSlot, Widget>{};
+    try {
+      for (final slot in StripSlot.values) {
+        if (!strip.slots.contains(slot)) continue;
+        if (skin.buildStripSlot(slot, kit, charging: charging) case final w?) out[slot] = KeyedSubtree(key: ValueKey('strip-slot-${slot.name}'), child: w);
+      }
+    } catch (e) {
+      if (skin.id == 'classic') rethrow;
+      Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
+      return const {};
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(stripSlotKeysProvider.notifier).set(kit.placed));
+    return out;
+  }
 }
 
-enum _Slot { left, middle, right }
+enum _Slot { leading, left, middle, right, centre }
 
 /// The strip's three groups: the lamps from the left (after the left turn
 /// signal), connectivity to the right (before the right one), the clock or
@@ -382,8 +413,11 @@ enum _Slot { left, middle, right }
 /// until they go: the tell-tales are what a rider must see (2026-12-01,
 /// Apex's tell-tales moved beside the lamps).
 class _StripLayout extends MultiChildLayoutDelegate {
-  _StripLayout({required this.clockGivesWay});
+  _StripLayout({required this.clockGivesWay, this.messageUp = false});
   final bool clockGivesWay;
+
+  /// A message is in the clock's place: the centre slot steps aside for it.
+  final bool messageUp;
 
   static const leftAt = 128.0;
   // The right group ends where the right turn arrow's box begins
@@ -397,30 +431,52 @@ class _StripLayout extends MultiChildLayoutDelegate {
   /// clock in the middle (test/conformance/strip_clock_test.dart).
   static const rightGap = 4.0;
 
+  /// The right group's inset in a strip along the bottom with a centre slot.
+  static const bottomInset = 24.0;
+
   @override
   void performLayout(Size size) {
+    var leftFrom = leftAt;
+    if (hasChild(_Slot.leading)) {
+      const r = StripStyle.leadingRect;
+      layoutChild(_Slot.leading, BoxConstraints.tight(r.size));
+      positionChild(_Slot.leading, Offset(r.left, 0));
+      leftFrom = r.right + gap;
+    }
     final left = layoutChild(_Slot.left, BoxConstraints.loose(size));
-    positionChild(_Slot.left, const Offset(leftAt, 0));
+    positionChild(_Slot.left, Offset(leftFrom, 0));
+    // With a centre slot the clock needs the room right of it: there is no
+    // turn arrow in a strip along the bottom to keep clear of.
+    final centred = hasChild(_Slot.centre);
     final right = layoutChild(_Slot.right, BoxConstraints.loose(size));
-    final rightStart = size.width - rightInset - right.width;
+    final rightStart = size.width - (centred ? bottomInset : rightInset) - right.width;
     positionChild(_Slot.right, Offset(rightStart, (size.height - right.height) / 2));
+    var from = leftFrom + left.width + gap;
+    if (centred) {
+      const r = StripStyle.centreRect;
+      // The lamps, connectivity and a message are what a rider must see:
+      // the centre steps aside while one reaches it.
+      final fits = !messageUp && from <= r.left && rightStart - rightGap >= r.right;
+      layoutChild(_Slot.centre, BoxConstraints.tight(fits ? r.size : Size.zero));
+      positionChild(_Slot.centre, Offset(r.left, 0));
+      if (fits) from = r.right + gap;
+    }
     if (!clockGivesWay) {
       final m = layoutChild(_Slot.middle, BoxConstraints.loose(size));
       positionChild(_Slot.middle, Offset((size.width - m.width) / 2, (size.height - m.height) / 2));
       return;
     }
-    final from = leftAt + left.width + gap;
     final to = rightStart - rightGap;
     final room = to - from;
     final m = layoutChild(_Slot.middle, BoxConstraints(maxWidth: room < 0 ? 0 : room, maxHeight: size.height));
-    var x = (size.width - m.width) / 2;
+    var x = centred ? from + (room - m.width) / 2 : (size.width - m.width) / 2;
     if (x < from) x = from;
     if (x + m.width > to) x = to - m.width;
     positionChild(_Slot.middle, Offset(x, (size.height - m.height) / 2));
   }
 
   @override
-  bool shouldRelayout(_StripLayout old) => old.clockGivesWay != clockGivesWay;
+  bool shouldRelayout(_StripLayout old) => old.clockGivesWay != clockGivesWay || old.messageUp != messageUp;
 }
 
 /// The time in the strip, made smaller when the room [_StripLayout] gives
@@ -583,6 +639,20 @@ class _Cell extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(width: width, height: StatusBar.height, child: Center(child: child)),
       );
+}
+
+/// The kit's keys the strip's slots placed, as the strip learns them after
+/// a frame: the strip then leaves its own Apps or Settings out.
+final stripSlotKeysProvider = NotifierProvider<StripSlotKeys, Set<String>>(StripSlotKeys.new);
+
+class StripSlotKeys extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void set(Set<String> placed) {
+    final keys = {for (final k in const ['appsKey', 'settingsKey', 'trunk', 'shortcut']) if (placed.contains(k)) k};
+    if (keys.length != state.length || !keys.containsAll(state)) state = keys;
+  }
 }
 
 /// The Apps and Settings keys the charging face up has placed, as the

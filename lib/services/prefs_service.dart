@@ -69,6 +69,11 @@ abstract final class PrefsKeys {
   /// [themeLastDark], which are read once to migrate and then left alone.
   static const themeChoice = 'theme.choice';
 
+  /// The carried Cockpit pack was installed for a rider who kept Cockpit
+  /// (or there was none to install), and the SHA-256 of what was installed.
+  static const cockpitCarried = 'theme.cockpitCarried';
+  static const cockpitCarriedSha = 'theme.cockpitCarriedSha';
+
   /// The registered theme ids the rider has been offered or has kept, comma
   /// separated: a theme not in it is new to them (the card after an update).
   static const themeSeen = 'theme.seen';
@@ -87,6 +92,24 @@ abstract final class PrefsKeys {
   /// A theme was offered and the rider said "Not now": a dot on Settings →
   /// Display until they open it.
   static const themeDot = 'theme.dot';
+
+  /// The gallery's pack ids the scooter has been told of, comma separated;
+  /// absent until the first verified gallery index.
+  static const gallerySeen = 'gallery.seen';
+
+  /// Gallery themes it has not looked at yet: a dot on Settings → Display
+  /// until More themes is open.
+  static const galleryDot = 'gallery.dot';
+
+  /// Gallery ids told of and not yet on a card (comma separated), and when
+  /// the last card was answered (ms since 1970, by `TrustedClock`): at most
+  /// one card in `GalleryOffer.every`.
+  static const galleryBatch = 'gallery.batch';
+  static const galleryCardAt = 'gallery.cardAt';
+
+  /// The highest `issued` of a gallery index OpenDash has verified: an older
+  /// signed index is never taken again, whatever happened to the kept file.
+  static const galleryIssued = 'gallery.issued';
 
   /// The newest app version whose What's new the rider has closed; "0" for
   /// an install that ran before the notes existed.

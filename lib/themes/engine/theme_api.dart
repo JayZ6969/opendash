@@ -12,6 +12,7 @@ import '../../theme/dash_theme.dart';
 export '../../models/vehicle_data.dart' show DriveMode;
 export '../../theme/dash_theme.dart' show DashTheme, DashPalette;
 export 'readouts.dart';
+export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore;
 
 import 'readouts.dart';
 
@@ -38,6 +39,13 @@ abstract class DashSkin {
 
   BackgroundSpec background(DashPalette p) => BackgroundSpec.solid(p.ink);
 
+  /// Whether a rider may put their own picture under this theme (and,
+  /// separately, the lock screen). It is checked against [protectedRegions].
+  bool get ownPicture => false;
+
+  /// The lock screen's ground; null keeps the canvas's ink.
+  BackgroundSpec? lockBackground(DashPalette p) => null;
+
   /// Where the cluster's text, digits and gauges sit, in design pixels: what
   /// a background has to stay readable under.
   List<ProtectedRegion> get protectedRegions;
@@ -46,6 +54,20 @@ abstract class DashSkin {
   /// core's host layer (status strip, tell-tales, nav bar, entry zones) and
   /// every safety layer. Must not paint an opaque ground over the canvas.
   Widget buildCluster(ClusterKit kit);
+
+  /// What the theme puts in a slot of the status strip it asked for
+  /// ([StripStyle.slots]), drawn in [StripStyle.rectOf] from the kit's
+  /// readouts and the strip's keys ([StripStyle.slotControls]). [charging]
+  /// on the charging face, with [StripStyle.onCharging]. Null leaves the
+  /// slot empty.
+  Widget? buildStripSlot(StripSlot slot, ClusterKit kit, {bool charging = false}) => null;
+
+  /// What a picture under the dash is measured under: [protectedRegions],
+  /// and core's strip when it is drawn with no band of its own.
+  List<ProtectedRegion> get groundRegions => [
+        ...protectedRegions,
+        if (host.statusStrip == StripEdge.bottom && host.strip.clear) const ProtectedRegion(StripStyle.regionId, StripStyle.band),
+      ];
 
   /// The charging screen, drawn the same way as the cluster, from
   /// [ClusterKit.charging] and the kit's parts. Null keeps core's own
@@ -86,6 +108,13 @@ abstract class DashSkin {
   }
 
   bool get hasDay => defaultDay != null;
+
+  /// `dark` or `light` when every palette is on that side: the theme looks
+  /// the same whatever the appearance setting says. Null with both.
+  String? get onlySide {
+    final light = palettes.where((p) => p.palette.isLight).length;
+    return light == 0 ? 'dark' : light == palettes.length ? 'light' : null;
+  }
 }
 
 class ThemeFamily {
@@ -153,12 +182,21 @@ class GradientBackground extends BackgroundSpec {
   final Alignment end;
 }
 
-/// A rider's picture. Declared so the layer, the stored overrides and the
-/// pixel contrast test already have a place for it; not built
-/// (`research/design/theme-engine.md`, "The image background, later").
+/// A picture OpenDash decoded and stored itself (a pack's, or the rider's
+/// own), drawn to cover the canvas. Under each region the check measured, a
+/// panel of [ink] at the opacity it found, so what core and the theme draw
+/// there stays readable; 30 % black over all of it while riding.
 class ImageBackground extends BackgroundSpec {
-  const ImageBackground(this.path);
+  const ImageBackground(this.path, {this.ink = const Color(0xFF000000), this.scrims = const []});
   final String path;
+  final Color ink;
+  final List<ScrimRegion> scrims;
+}
+
+class ScrimRegion {
+  const ScrimRegion(this.rect, this.opacity);
+  final Rect rect;
+  final double opacity;
 }
 
 /// The guide's words for a theme ("Where things are on" it), beside
@@ -196,6 +234,7 @@ class PanelPages {
 class HostChoices {
   const HostChoices({
     this.statusStrip = StripEdge.top,
+    this.strip = const StripStyle(),
     this.quickControls = QuickControlsPull.rightEdge,
     this.appsEntry = const {AppsEntry.swipeUp},
     this.telltales = TelltaleAnchor.belowStatus,
@@ -211,6 +250,10 @@ class HostChoices {
   });
 
   final StripEdge statusStrip;
+
+  /// What the strip along the bottom also does: the theme's slots in it, no
+  /// band of its own, the same edge on the charging face.
+  final StripStyle strip;
   final QuickControlsPull quickControls;
   final Set<AppsEntry> appsEntry;
   final TelltaleAnchor telltales;
@@ -243,6 +286,7 @@ class HostChoices {
   List<String> validate() => [
         ...lock.validate(),
         if (appsEntry.isEmpty) 'no way into Apps',
+        if (statusStrip != StripEdge.bottom && !strip.isCore) StripStyle.needsBottom,
         // A top pull with the tell-tales under the strip is not refused: core
         // hangs the band or shade under their row and draws them above it,
         // so they are never covered (`ControlPanel.telltaleBand`).
@@ -284,6 +328,48 @@ enum StripEdge {
   /// right above the strip, the alert banner and call bar under the top
   /// band as before. A swipe up into Apps starts on the strip itself.
   bottom,
+}
+
+enum StripSlot { leading, centre }
+
+/// The bottom strip's options. Core keeps the strip's own groups: the lamps
+/// and warnings from the left, connectivity, Apps and Settings on the right,
+/// the clock between. A theme's slot never covers them: the centre gives way
+/// while the lamps reach it, as the clock does.
+class StripStyle {
+  const StripStyle({this.slots = const {}, this.clear = false, this.onCharging = false});
+
+  /// The slots the theme fills ([DashSkin.buildStripSlot]): the leading one
+  /// before the lamps, the centre one with the clock moved to its right.
+  final Set<StripSlot> slots;
+
+  /// The strip is drawn over the theme's ground with no band of its own; its
+  /// icons, words and clock are then held to the ground as the theme's text.
+  final bool clear;
+
+  /// The strip stays along the bottom on the theme's own charging face, with
+  /// the turn signals and tell-tales in the top band as on the dash.
+  final bool onCharging;
+
+  static const band = Rect.fromLTWH(0, 696, 1280, 72);
+  static const leadingRect = Rect.fromLTWH(24, 696, 216, 72);
+  static const centreRect = Rect.fromLTWH(480, 696, 320, 72);
+  /// Its region and scrim, by the name the pack check gives it.
+  static const regionId = 'host.strip.clear';
+
+  /// The kit's keys a slot may hold: the strip's own kind of key. Each is
+  /// held to `DashTouch.min` wide and `DashTouch.control` tall, as the
+  /// trip and the way out of navigation are.
+  static const slotControls = {'appsKey', 'settingsKey', 'trunkKey', 'shortcutKey'};
+
+  static const needsBottom = 'the strip\'s slots, a clear strip and the strip on the charging face need the status strip at the bottom';
+
+  static Rect rectOf(StripSlot slot) => switch (slot) {
+        StripSlot.leading => leadingRect,
+        StripSlot.centre => centreRect,
+      };
+
+  bool get isCore => slots.isEmpty && !clear && !onCharging;
 }
 
 /// Where the quick controls (hazard, beam, brightness, settings, restart)
@@ -455,6 +541,16 @@ enum PaletteRole {
       };
 }
 
+enum LockLayout {
+  /// The keys on the right, the face to their left, Emergency and the way
+  /// out under the face.
+  side,
+
+  /// The keys in the middle, the face in a band under them, Emergency left
+  /// of them and the way out right of them, each at its full target.
+  centre,
+}
+
 /// The lock screen's look. Core keeps the passcode, its timing and limits,
 /// the keypad's rules, the standby view, Emergency (a 112 px target, always
 /// there), the way out to the stock dashboard, the brightness key and what
@@ -472,6 +568,8 @@ class LockStyle {
     this.filledButtons = false,
     this.upperCase = false,
     this.emergencyHeight = 56,
+    this.layout = LockLayout.side,
+    this.palette,
   });
   final KeyShape keyShape;
   final bool slantedSlots;
@@ -501,6 +599,15 @@ class LockStyle {
   /// whatever this is.
   final double emergencyHeight;
 
+  /// Where the keys stand: [LockLayout.centre] ignores [keypadCentreX] and
+  /// [faceLeft].
+  final LockLayout layout;
+
+  /// One of the theme's own palettes (its id) for the lock screen, whatever
+  /// the appearance; null keeps the dash's. It is one of the palettes every
+  /// palette check already holds.
+  final String? palette;
+
   static const keypadSize = Size(376, 496);
   static const keypadTop = 160.0;
 
@@ -511,9 +618,27 @@ class LockStyle {
   static const faceTop = 88.0;
   static const faceBottom = 592.0;
 
-  Rect get keypadRect => Rect.fromLTWH(keypadCentreX - keypadSize.width / 2, keypadTop, keypadSize.width, keypadSize.height);
+  bool get centred => layout == LockLayout.centre;
 
-  Rect get faceRect => Rect.fromLTRB(faceLeft, faceTop, keypadRect.left - keypadClearance, faceBottom);
+  Rect get keypadRect =>
+      Rect.fromLTWH((centred ? 640 : keypadCentreX) - keypadSize.width / 2, keypadTop, keypadSize.width, keypadSize.height);
+
+  Rect get faceRect => centred ? centreFace : Rect.fromLTRB(faceLeft, faceTop, keypadRect.left - keypadClearance, faceBottom);
+
+  /// The centred layout's face: a band under the keys, clear of the
+  /// brightness key at its right.
+  static const centreFace = Rect.fromLTRB(96, 672, 1144, 752);
+
+  /// Where Emergency's 112 px target stands, from its left: under the face
+  /// from [faceBottom], or left of the centred keys, level with their foot.
+  Rect get emergencyRoom => centred
+      ? Rect.fromLTRB(96, keypadRect.bottom - 112, keypadRect.left - 24, keypadRect.bottom)
+      : Rect.fromLTRB(faceLeft, faceBottom, faceRect.right, faceBottom + 112);
+
+  /// Where the way out to the stock dashboard, and Lock handlebar above it,
+  /// stand in the centred layout: right of the keys. Beside Emergency in the
+  /// side layout.
+  Rect get wayOutRoom => centred ? Rect.fromLTRB(keypadRect.right + 24, keypadTop, 1184, keypadRect.bottom) : emergencyRoom;
 
   /// Every reason core cannot use this; empty when it can.
   List<String> validate() => [
@@ -646,6 +771,24 @@ abstract class ClusterKit {
   /// parked, reverse).
   Widget look(Widget Function(BuildContext, DashPalette palette, Color accent) builder);
 
+  /// One of core's moving backdrops by name (`pulse`, `ember`, `blades`,
+  /// `ribbon`, `terrain`), drawn over the whole canvas from the hero, the
+  /// power, the live accent and the entrance; it takes no taps. In [veil]
+  /// (the readouts) no art runs, with a soft edge of the ground around them;
+  /// null keeps the Motion layout's fields. In [clear] (the mode badge) none
+  /// is drawn at all. [accent] stands in for the live accent, which in
+  /// NORMAL is the palette's own colour where it has one.
+  Widget art(String name, {List<Rect>? veil, List<Rect>? clear, Color? accent});
+
+  /// Whether the scooter is on the move as core judges it (the riding
+  /// lockout): what `when: riding` and `when: parked` follow.
+  Widget moving(Widget Function(BuildContext, bool) builder);
+
+  /// A picture OpenDash decoded and stored itself, as a still layer in the
+  /// room it is given; 30 % black over it while riding, as over a
+  /// background picture.
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1});
+
   /// The cluster's entrance, 0 to 1 over 1.2 s, then 1: at start and at
   /// each unlock, standing still only, never on a way back from a page.
   /// Core decides when; the theme decides how its art, arcs and needles
@@ -732,6 +875,9 @@ abstract class LockKit {
 
   /// Rebuilds on the lock screen's own fields only.
   Widget view(Widget Function(BuildContext, LockView) builder);
+
+  /// A picture OpenDash decoded and stored itself, as a still layer.
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1});
 }
 
 enum RowShape { rounded, slanted }

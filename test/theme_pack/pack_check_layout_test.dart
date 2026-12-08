@@ -143,15 +143,125 @@ void main() {
         for (final anchor in TelltaleAnchor.values) {
           for (final shade in [false, true]) {
             for (final entries in [<AppsEntry>{}, {AppsEntry.swipeUp}, {AppsEntry.clusterKey}, AppsEntry.values.toSet()]) {
-              final core = HostChoices(
-                  statusStrip: strip, quickControls: pull, telltales: anchor, shade: shade ? const ShadeStyle() : null, appsEntry: entries);
-              final pack = PackHost(
-                  statusStrip: strip.name, quickControls: pull.name, telltales: anchor.name, shade: shade, appsEntry: {for (final e in entries) e.name});
-              expect(pack.validate().isEmpty, core.validate().isEmpty, reason: '$strip $pull $anchor $shade $entries');
+              for (final (slots, clear, onCharging) in [(false, false, false), (true, false, false), (false, true, false), (false, false, true)]) {
+                for (final layout in LockLayout.values) {
+                  final core = HostChoices(
+                      statusStrip: strip,
+                      quickControls: pull,
+                      telltales: anchor,
+                      shade: shade ? const ShadeStyle() : null,
+                      appsEntry: entries,
+                      strip: StripStyle(slots: slots ? const {StripSlot.centre} : const {}, clear: clear, onCharging: onCharging),
+                      lock: LockStyle(layout: layout));
+                  final pack = PackHost(
+                      statusStrip: strip.name,
+                      quickControls: pull.name,
+                      telltales: anchor.name,
+                      shade: shade,
+                      appsEntry: {for (final e in entries) e.name},
+                      slots: slots ? const {'centre': []} : const {},
+                      stripClear: clear,
+                      stripOnCharging: onCharging,
+                      lockLayout: layout.name);
+                  expect(pack.validate().isEmpty, core.validate().isEmpty, reason: '$strip $pull $anchor $shade $entries $slots $clear $onCharging $layout');
+                }
+              }
             }
           }
         }
       }
     }
+  });
+
+  group('core\'s options from PR #16', () {
+    /// The full fixture with the strip along the bottom: the right edge's
+    /// handle needs the pages and the trip 4 px further left.
+    Map<String, dynamic> bottom({Map<String, dynamic>? strip, Map<String, dynamic>? lock}) {
+      final j = full();
+      j['host'] = {
+        'statusStrip': 'bottom',
+        'quickControls': 'rightEdge',
+        'appsEntry': ['swipeUp', 'clusterKey'],
+        'strip': ?strip,
+        'lock': ?lock,
+      };
+      for (final e in dash(j).cast<Map<String, dynamic>>()) {
+        if (e['kind'] == 'pages' || e['name'] == 'trip') e['rect'] = [936, (e['rect'] as List)[1], 300, (e['rect'] as List)[3]];
+      }
+      return jsonDecode(jsonEncode(j)) as Map<String, dynamic>;
+    }
+
+    Map<String, dynamic> slots({List<Map<String, dynamic>>? leading, List<Map<String, dynamic>>? centre, bool onCharging = false, bool clear = false}) => {
+          'slots': {'leading': ?leading, 'centre': ?centre},
+          'onCharging': onCharging,
+          'clear': clear,
+        };
+    Map<String, dynamic> soc([List<num> rect = const [0, 8, 200, 56]]) => {'kind': 'readout', 'bind': 'battery.soc', 'rect': rect, 'size': 40, 'color': 'bone'};
+    Map<String, dynamic> trunk([List<num> rect = const [216, 0, 96, 72]]) => {'kind': 'control', 'name': 'trunkKey', 'rect': rect, 'when': 'charging'};
+
+    void checks(String what, Map<String, dynamic> j, {PackRule? rule, String? where}) {
+      test(what, () {
+        final r = check(j);
+        if (rule == null) {
+          expect(r, isEmpty, reason: r.join('\n'));
+        } else {
+          expect(r, isNotEmpty);
+          expect(r.every((x) => x.rule == rule && x.where.contains(where!)), isTrue, reason: r.join('\n'));
+        }
+      });
+    }
+
+    checks('the strip at the bottom, no options', bottom());
+    test('the strip fixture passes, every option at once', () {
+      final r = checkPack(parsePack(File('test/theme_pack/fixtures/strip.odtheme').readAsBytesSync()).pack!, pictures: pictures);
+      expect(r, isEmpty, reason: r.join('\n'));
+    });
+    test('art, a shape or a picture under a clear strip', () {
+      final r = check(bottom(strip: slots(clear: true)));
+      expect({for (final x in r) if (x.rule == PackRule.underCore) x.where.split(' (').last}, {'art pulse)', 'shape circle)', 'image)'}, reason: r.join('\n'));
+    });
+    checks('a readout in the leading slot and the trunk in the centre on the charging face',
+        bottom(strip: slots(leading: [soc()], centre: [soc([0, 8, 200, 56]), trunk()], onCharging: true)));
+    checks('a slot\'s element past its slot', bottom(strip: slots(leading: [soc([40, 8, 200, 56])])), rule: PackRule.offCanvas, where: 'host.strip.slots.leading');
+    checks('a key in a slot under the strip\'s floor', bottom(strip: slots(centre: [trunk([0, 0, 72, 72])], onCharging: true)),
+        rule: PackRule.touchFloor, where: 'host.strip.slots.centre');
+    checks('two in a slot over each other', bottom(strip: slots(centre: [soc(), soc([100, 8, 200, 56])])), rule: PackRule.overlap, where: 'host.strip.slots.centre');
+    checks('a figure in a slot under the riding floor', bottom(strip: slots(leading: [soc()..['size'] = 22])), rule: PackRule.textFloor, where: 'host.strip.slots.leading');
+    checks('the strip on charging with no charging face of the pack\'s', bottom(strip: slots(onCharging: true))..remove('charging'),
+        rule: PackRule.badValue, where: 'host.strip.onCharging');
+    checks('a slot\'s text that the strip\'s ink cannot hold', bottom(strip: slots(leading: [soc()..['color'] = 'slate'])),
+        rule: PackRule.contrast, where: 'host.strip.slots.leading');
+
+    test('a clear strip is held to the ground under it: core\'s words over a gradient that turns light under it are refused', () {
+      final j = bottom(strip: slots(clear: true));
+      final grounds = j['backgrounds'] as List;
+      for (final b in grounds.cast<Map<String, dynamic>>()) {
+        b
+          ..remove('gradient')
+          ..remove('dark')
+          ..remove('light')
+          ..['gradient'] = {'colors': ['ink', 'ink', 'bone'], 'stops': [0, 0.9, 1]};
+      }
+      final r = check(j);
+      expect(r.where((x) => x.where == 'host.strip.clear' && x.rule == PackRule.contrast), isNotEmpty, reason: r.join('\n'));
+    });
+
+    test('a clear strip over a picture finds the scrim it needs', () {
+      final j = bottom(strip: slots(clear: true));
+      j['backgrounds'] = [
+        {'id': 'pic', 'name': 'Picture', 'image': 'badge'},
+      ];
+      final grey = PackPicture(1280, 768, Uint8List.fromList([for (var i = 0; i < 1280 * 768; i++) ...[120, 120, 120, 255]]));
+      final result = checkPackFully(parsed(j), pictures: {...pictures, 'badge': grey});
+      expect(result.scrims['host.strip.clear'], greaterThan(0), reason: result.refusals.join('\n'));
+    });
+
+    checks('the centred lock with a face in its band', bottom(lock: {'layout': 'centre'})
+      ..['lock'] = {
+        'elements': [
+          {'kind': 'readout', 'bind': 'lock.time', 'rect': [0, 0, 400, 80], 'size': 56, 'color': 'bone'},
+        ],
+      });
+    checks('a lock face too tall for the centred band', bottom(lock: {'layout': 'centre'}), rule: PackRule.offCanvas, where: 'lock');
   });
 }

@@ -119,6 +119,8 @@ abstract final class RiderPrefs {
   /// data and the VIN, the bus log, Bluetooth, the side stand, the charge
   /// limit.
   static const device = <String>{
+    PrefsKeys.cockpitCarried,
+    PrefsKeys.cockpitCarriedSha,
     PrefsKeys.projectionMusicAsked,
     PrefsKeys.appInstalledTag,
     PrefsKeys.accessWelcomed,
@@ -137,6 +139,11 @@ abstract final class RiderPrefs {
     PrefsKeys.appsKept,
     PrefsKeys.flaggedAnswered,
     PrefsKeys.themeDot,
+    PrefsKeys.gallerySeen,
+    PrefsKeys.galleryDot,
+    PrefsKeys.galleryBatch,
+    PrefsKeys.galleryCardAt,
+    PrefsKeys.galleryIssued,
     PrefsKeys.whatsNewSeen,
     PrefsKeys.whatsNewVisited,
     PrefsKeys.themeMoved,

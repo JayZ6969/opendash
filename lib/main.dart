@@ -67,6 +67,7 @@ import 'state/alert_state.dart';
 import 'state/access_state.dart';
 import 'state/apps_state.dart';
 import 'state/catalog_state.dart';
+import 'state/gallery_state.dart';
 import 'state/crash_recovery.dart';
 import 'state/theme_boot_guard.dart';
 import 'state/ui_alive.dart';
@@ -82,6 +83,10 @@ import 'state/theme_handoff.dart';
 import 'state/companion_setup.dart';
 import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
+import 'state/pack_inbox.dart';
+import 'state/cockpit_carry.dart';
+import 'state/pack_registry.dart';
+import 'state/pack_store.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/hints.dart';
@@ -210,6 +215,11 @@ Future<void> main() async {
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
+  if (carryCockpit) {
+    final carried = (await rootBundle.load('assets/packs/cockpit.odtheme')).buffer.asUint8List();
+    CockpitCarry.atBoot(store: PackStore.atBoot(), bytes: carried);
+  }
+  PackRegistry.atBoot();
   ThemeOffer.decideSeen(firstStart: firstStart);
   registerFontLicenses();
   TrustedClock.init();
@@ -398,6 +408,8 @@ void _start() {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     bootMark('first_frame');
     _logCanvas('first_frame');
+    // Packs checked on another build are checked again, after the dash is up.
+    unawaited(container.read(packInboxProvider.notifier).recheck());
   });
   WidgetsBinding.instance.addObserver(_CanvasMetricsLog());
   // Stock HHMIC may have autostarted alongside us at cold boot. Kill it
@@ -706,7 +718,7 @@ class _ChromeState extends ConsumerState<_Chrome> {
           height: StatusBar.height,
           child: RepaintBoundary(
             child: ColoredBox(
-              color: ref.watch(uiThemeProvider).ink,
+              color: ref.watch(stripClearProvider) ? const Color(0x00000000) : ref.watch(uiThemeProvider).ink,
               // At the bottom edge the swipe up into Apps starts on the
               // strip itself; it only listens, so the cells under it
               // still take their taps.
@@ -792,6 +804,9 @@ class _Root extends ConsumerWidget {
     ref.listen(otaProvider, (_, _) {});
     // The list of apps: the kept copy at start, then the published one.
     ref.listen(catalogProvider, (_, _) {});
+    // The gallery's index: kept at start, then the published one; new
+    // themes in it are announced.
+    ref.listen(galleryProvider, (_, _) {});
     // Apps the list warns about are noted (by id) from start, and Apps
     // opens on them the first time.
     ref.listen(outsideAppsProvider, (_, _) {});
@@ -928,6 +943,7 @@ class _Root extends ConsumerWidget {
             const ThemeTrialBar(),
             const StylePreviewBar(),
             const ThemeOfferCard(),
+            const GalleryOfferCard(),
             const ThemeWithdrawnCard(),
             const ThemeGuideCard(),
             const WhatsNewOverlay(),

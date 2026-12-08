@@ -8,6 +8,7 @@ import 'motion/motion_theme.dart';
 import 'motion/pulse.dart';
 import 'motion/ribbon.dart';
 import 'motion/terrain.dart';
+import 'pack/pack_theme.dart';
 
 /// Every theme a rider can choose. Classic is first and is the fallback.
 /// A theme whose host choices do not validate is refused here; the rest of
@@ -23,13 +24,24 @@ final List<DashSkin> themeRegistry = _checked(const [
   CockpitTheme(),
 ]);
 
+/// Theme packs the rider installed, after the registry's (`PackRegistry`).
+final List<DashSkin> installedThemes = [];
+
+/// The next version of an installed pack while the rider tries it, under
+/// `<stored id>@next`: never in the picker, only on trial.
+final List<DashSkin> stagedThemes = [];
+
+/// Every theme there is: the registry's, then installed packs, then a
+/// staged update on trial.
+List<DashSkin> get allThemes => [...themeRegistry, ...installedThemes, ...stagedThemes];
+
 /// The folder under `lib/themes` that holds a theme's own code: the Motion
-/// themes share one.
-String themeFolder(DashSkin t) => t is MotionTheme ? 'motion' : t.id;
+/// themes share one, and every pack is drawn by `pack/`.
+String themeFolder(DashSkin t) => t is MotionTheme ? 'motion' : t is PackTheme ? 'pack' : t.id;
 
 DashSkin get classicTheme => themeRegistry.first;
 
-DashSkin themeById(String id) => themeRegistry.firstWhere((t) => t.id == id, orElse: () => classicTheme);
+DashSkin themeById(String id) => allThemes.firstWhere((t) => t.id == id, orElse: () => classicTheme);
 
 List<DashSkin> _checked(List<DashSkin> themes) {
   final ids = <String>{};

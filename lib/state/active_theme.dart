@@ -7,6 +7,7 @@ import '../themes/registry.dart';
 import 'theme_choice.dart';
 import 'theme_trial.dart';
 import 'toast_state.dart';
+import 'pack_inbox.dart' show logThemeId;
 
 /// The theme the rider has kept (`ThemeChoice.theme`).
 final storedThemeIdProvider = NotifierProvider<StoredThemeId, String>(StoredThemeId.new);
@@ -47,7 +48,7 @@ class ThemeFailure extends Notifier<String?> {
   void fail(DashSkin theme, Object error) {
     if (theme.id == classicTheme.id || state == theme.id) return;
     state = theme.id;
-    logEvent('theme', 'failed', {'theme': theme.id, 'error': error.runtimeType.toString()});
+    logEvent('theme', 'failed', {'theme': logThemeId(theme.id), 'error': error.runtimeType.toString()});
     ref.read(toastProvider.notifier).show('${theme.name} failed; showing Classic', type: ToastType.warning);
   }
 }

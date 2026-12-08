@@ -20,6 +20,7 @@ const fields = <String, String>{
   'HeroView.word': 'drives hero.word',
   'HeroView.wordText': 'hero.word',
   'HeroView.dial': 'hero.dial',
+  'HeroView.speed': 'hero.speed',
   'HeroView.dialMax': 'a dial\'s ticks are core\'s, phase 3',
   'PowerView.kw': 'power.kw',
   'PowerView.fraction': 'power.fraction',
@@ -64,6 +65,8 @@ const fields = <String, String>{
   'MediaView.subtitle': 'media.subtitle',
   'MediaView.playing': 'core\'s transport draws it',
   'MediaView.progress': 'media.progress',
+  'MediaView.connected': 'media.connected',
+  'MediaView.hasProgress': 'media.progress reads 0 without it',
   'TempView.text': 'temps.text',
   'TempView.level': 'core colours the readout',
   'TempsView.part': 'core\'s temps control decides',
@@ -115,6 +118,7 @@ const fields = <String, String>{
   'ChargingView.limit': 'charging.limit',
   'ChargingView.ranges': 'a list: a later binding',
   'ChargingView.distanceUnit': 'charging.distanceUnit',
+  'ChargingView.stale': 'charging.stale',
   'LockView.time': 'lock.time',
   'LockView.date': 'lock.date',
   'LockView.soc': 'lock.soc',
@@ -155,6 +159,7 @@ class _Seen {
   RideView? ride;
   TripView? trip;
   NavView? nav;
+  MediaView? media;
   TempsView? temps;
   MotorView? motor;
   TodayView? today;
@@ -187,6 +192,7 @@ class _Probe extends DashSkin {
         kit.clock((_, v) => (_seen.clock = v, _none()).$2),
         kit.ride((_, v) => (_seen.ride = v, _none()).$2),
         kit.nav((_, v) => (_seen.nav = v, _none()).$2),
+        kit.media((_, v) => (_seen.media = v, _none()).$2),
         kit.motor((_, v) => (_seen.motor = v, _none()).$2),
         kit.today((_, v) => (_seen.today = v, _none()).$2),
         kit.trip((_, v, tap, reset) => (_seen.trip = v, _none()).$2),
@@ -200,66 +206,47 @@ class _Probe extends DashSkin {
   Widget? buildLockFace(LockKit kit) => kit.view((_, v) => (_seen.lock = v, _none()).$2);
 }
 
-String _t(TempView t) => t.text ?? '—';
+/// Each text binding's live reading, through core's own reading functions:
+/// what the interpreter draws.
+Map<String, Reading> _readings(_Seen s) {
+  Reading? read(String binding) {
+    final dot = binding.indexOf('.');
+    final (view, field) = dot < 0 ? (binding, '') : (binding.substring(0, dot), binding.substring(dot + 1));
+    return switch (view) {
+      'hero' => s.hero == null ? null : heroReading(s.hero!, field),
+      'power' => s.power == null ? null : powerReading(s.power!, field),
+      'mode' => s.mode == null ? null : modeReading(s.mode!, field),
+      'battery' => s.battery == null ? null : batteryReading(s.battery!, field),
+      'range' => s.range == null ? null : rangeReading(s.range!, field),
+      'clock' => s.clock == null ? null : clockReading(s.clock!),
+      'ride' => s.ride == null ? null : rideReading(s.ride!, field),
+      'trip' => s.trip == null ? null : tripReading(s.trip!, field),
+      'nav' => s.nav == null ? null : navReading(s.nav!, field),
+      'media' => s.media == null ? null : mediaReading(s.media!, field),
+      'temps' => s.temps == null ? null : tempsReading(s.temps!, field),
+      'motor' => s.motor == null ? null : motorReading(s.motor!, field),
+      'today' => s.today == null ? null : todayReading(s.today!, field),
+      'charging' => s.charging == null ? null : chargingReading(s.charging!, field),
+      'lock' => s.lock == null ? null : lockReading(s.lock!, field),
+      _ => throw StateError('no reading for $binding'),
+    };
+  }
 
-/// Each text binding's live reading, as the interpreter will draw it.
-Map<String, String> _readings(_Seen s) => {
-      if (s.hero case final h?) ...{'hero.text': h.text, 'hero.unit': h.unit, 'hero.word': h.wordText ?? ''},
-      if (s.power case final p?) ...{'power.kw': p.kw.toStringAsFixed(1), 'power.limitedWord': p.limited ? 'LIMITED' : ''},
-      'mode.label': ?s.mode?.label,
-      if (s.battery case final b?) 'battery.soc': b.soc == null ? '—' : '${b.soc}%',
-      if (s.range case final r?) ...{'range.value': r.value == null ? '—' : '${r.value}', 'range.unit': r.unit, 'range.word': r.word},
-      'clock': ?s.clock,
-      if (s.ride case final r?) ...{'ride.odo': r.odo ?? '—', 'ride.unit': r.distanceUnit},
-      if (s.trip case final t?) ...{'trip.value': t.text, 'trip.unit': t.distanceUnit},
-      if (s.temps case final t?) ...{
-        'temps.text': _t(t.single),
-        'temps.unit': t.unit,
-        'temps.motor': _t(t.motor),
-        'temps.controller': _t(t.controller),
-        'temps.bms': _t(t.bms),
-        'temps.pack': _t(t.pack),
-      },
-      if (s.motor case final m?) ...{
-        'motor.torque': m.torque,
-        'motor.rpm': m.rpm,
-        'motor.motorTemp': _t(m.motor),
-        'motor.controllerTemp': _t(m.controller),
-        'motor.bmsTemp': _t(m.bms),
-        'motor.packTemp': _t(m.pack),
-        'motor.tempUnit': m.tempUnit,
-      },
-      if (s.today case final t?) ...{
-        'today.rideDistance': t.rideDistance,
-        'today.distance': t.distance,
-        'today.top': t.top,
-        'today.average': t.average,
-        'today.used': t.used,
-        'today.regen': t.regen,
-        'today.efficiency': t.efficiency ?? '—',
-        'today.distanceUnit': t.distanceUnit,
-        'today.speedUnit': t.speedUnit,
-        'today.efficiencyUnit': t.efficiencyUnit,
-      },
-      if (s.charging case final c?) ...{
-        'charging.soc': c.shownSoc == null ? '—' : '${c.shownSoc}',
-        'charging.tenth': c.tenth ?? '',
-        'charging.to80At': c.to80At ?? '',
-        'charging.fullAt': c.fullAt ?? '',
-        'charging.rateKw': c.rateKw ?? '',
-        'charging.addedKwh': c.addedKwh,
-        'charging.started': c.started ?? '',
-        'charging.packTemp': _t(c.pack),
-        'charging.tempUnit': c.tempUnit,
-        'charging.limit': c.limit == null ? '' : '${c.limit}%',
-        'charging.distanceUnit': c.distanceUnit,
-      },
-      if (s.lock case final l?) ...{
-        'lock.time': l.time,
-        'lock.soc': l.soc == null ? '—' : '${l.soc}%',
-        'lock.range': l.range == null ? '—' : '${l.range}',
-        'lock.unit': l.unit,
-      },
+  return {
+    for (final MapEntry(:key, :value) in packBindings.entries)
+      if (value.kind == BindKind.text) key: ?read(key),
+  };
+}
+
+/// Each gauge binding's live fraction.
+Map<String, (double, Level)> _fractions(_Seen s) => {
+      if (s.hero case final v?) 'hero.dial': heroGauge(v, 'dial'),
+      if (s.power case final v?) 'power.fraction': powerGauge(v, 'fraction'),
+      if (s.battery case final v?) 'battery.level': batteryGauge(v, 'level'),
+      if (s.media case final v?) 'media.progress': mediaGauge(v, 'progress'),
+      if (s.motor case final v?) 'motor.torqueFraction': motorGauge(v, 'torqueFraction'),
+      if (s.charging case final v?) 'charging.level': chargingGauge(v, 'level'),
+      if (s.lock case final v?) 'lock.level': lockGauge(v, 'level'),
     };
 
 double _width(String s) => (TextPainter(
@@ -322,12 +309,29 @@ void main() {
             await d.settle();
             await tester.pump(const Duration(seconds: 2));
             await d.settle();
-            final wider = <String>[];
-            for (final MapEntry(:key, :value) in _readings(_seen).entries) {
+            final wider = <String>[], coloured = <String>[];
+            final readings = _readings(_seen);
+            for (final MapEntry(:key, :value) in readings.entries) {
               final widest = packBindings[key]!.widest;
-              if (widest != null && _width(value) > _width(widest) + 0.5) wider.add('$key: "$value" is wider than "$widest"');
+              if (widest != null && _width(value.text) > _width(widest) + 0.5) wider.add('$key: "${value.text}" is wider than "$widest"');
+              if (!packBindings[key]!.stateColoured && (value.level != Level.normal || value.dim)) coloured.add(key);
             }
             expect(wider, isEmpty);
+            expect(coloured, isEmpty, reason: 'core colours only what the check holds in its state colours');
+            for (final MapEntry(:key, value: (f, _)) in _fractions(_seen).entries) {
+              expect(f, inInclusiveRange(0, 1), reason: key);
+            }
+            final read = {...readings.keys, ..._fractions(_seen).keys};
+            final expected = {
+              for (final MapEntry(:key, :value) in packBindings.entries)
+                if (switch (where) {
+                  'lock' => value.faces.contains(PackFace.lock),
+                  'charging' => key.startsWith('charging.'),
+                  _ => value.faces.contains(PackFace.dash),
+                })
+                  key,
+            };
+            expect(expected.difference(read), isEmpty, reason: 'every binding of the face is read');
           });
         }
       }

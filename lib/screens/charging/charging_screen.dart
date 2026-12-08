@@ -3,6 +3,7 @@ import '../dashboard/dashboard_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../widgets/status_bar/status_bar.dart';
+import '../../state/strip_edge.dart';
 
 import '../../models/charge_session.dart';
 import '../../models/vehicle_data.dart';
@@ -63,7 +64,7 @@ class _ChargingFaceState extends ConsumerState<ChargingScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(chargingFaceKeysProvider.notifier).set(kit.placed);
-      final placed = kit.placed.contains('trunk');
+      final placed = kit.placed.contains('trunk') || ref.read(stripSlotKeysProvider).contains('trunk');
       if (placed != _faceTrunk) setState(() => _faceTrunk = placed);
     });
     final ground = skin.background(palette);
@@ -72,6 +73,10 @@ class _ChargingFaceState extends ConsumerState<ChargingScreen> {
       children: [
         if (!(ground is SolidBackground && ground.color == palette.ink)) Positioned.fill(child: BackgroundLayer(ground)),
         Positioned.fill(child: face),
+        // With the strip along the bottom the turn signals keep the top
+        // corners, as on the dash.
+        if (ref.watch(stripAtBottomProvider))
+          const Positioned(left: 0, right: 0, top: 0, height: StatusBar.height, child: RepaintBoundary(child: TurnCorners())),
         if (!_faceTrunk)
           const Positioned(
             left: 72,

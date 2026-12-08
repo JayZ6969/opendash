@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -58,11 +59,16 @@ import '../../util/format.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/status_bar/status_icons.dart' show AppsIcon, GearIcon;
 import '../../services/analytics_logger.dart';
+import 'art/motion_art.dart';
 import 'theme_api.dart';
 
 /// Core's side of [ClusterKit]. Not exported to themes.
 class CoreKit implements ClusterKit {
-  CoreKit(this.palette, {BackgroundSpec? ground}) : ground = ground ?? BackgroundSpec.solid(palette.ink);
+  CoreKit(this.palette, {BackgroundSpec? ground, this.stripSlot = false}) : ground = ground ?? BackgroundSpec.solid(palette.ink);
+
+  /// For a slot of the status strip: its keys are held to the strip's
+  /// height, `DashTouch.control` tall, as the trip is.
+  final bool stripSlot;
 
   @override
   final DashPalette palette;
@@ -79,7 +85,7 @@ class CoreKit implements ClusterKit {
     return const _ClassicParts();
   }
 
-  static Size _floor(Size s) => Size(math.max(s.width, DashTouch.min), math.max(s.height, DashTouch.min));
+  Size _floor(Size s) => Size(math.max(s.width, DashTouch.min), math.max(s.height, stripSlot ? DashTouch.control : DashTouch.min));
 
   @override
   Widget appsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {
@@ -99,6 +105,56 @@ class CoreKit implements ClusterKit {
     placed.add('entrance');
     return _Entrance(builder);
   }
+  @override
+  Widget art(String name, {List<Rect>? veil, List<Rect>? clear, Color? accent}) {
+    placed.add('art');
+    final ground = this.ground;
+    return _Entrance(
+      (context, t) => Consumer(
+        builder: (context, ref, _) {
+          final p = ref.watch(uiThemeProvider), live = ref.watch(accentProvider);
+          final h = ref.watch(heroViewProvider), pw = ref.watch(powerViewProvider);
+          return ArtLayer(
+            key: ValueKey('art-$name'),
+            create: () => createArt(name),
+            veil: veil,
+            clear: clear,
+            input: ArtInput(
+              palette: p,
+              accent: accent ?? (live == p.normal ? (p.brand ?? live) : live),
+              speed: h.dial,
+              power: pw.fraction.abs().clamp(0.0, 1.0),
+              regen: pw.regen,
+              kind: h.kind,
+              riding: h.dial > 0,
+              entrance: t,
+              ground: ground,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget moving(Widget Function(BuildContext, bool) builder) => Consumer(builder: (context, ref, _) => builder(context, ref.watch(ridingLockoutProvider)));
+
+  @override
+  Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1}) => RepaintBoundary(
+        child: Consumer(
+          builder: (context, ref, _) => Image.file(
+            File(path),
+            fit: fit,
+            opacity: AlwaysStoppedAnimation(opacity.clamp(0.0, 1.0)),
+            // Only over the picture's own pixels, as the check dims it.
+            color: ref.watch(ridingLockoutProvider) ? const Color(0x4D000000) : null,
+            colorBlendMode: BlendMode.srcATop,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+
   @override
   Widget power(Widget Function(BuildContext, PowerView) builder) => _read('power', powerViewProvider, builder);
   @override
@@ -253,29 +309,48 @@ final heroViewProvider = Provider<HeroView>((ref) {
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
         peak: v.peaks.speedKmh,
       )));
+  return heroViewFor(
+    VehicleData(
+      speed: v.speed,
+      reverse: v.reverse,
+      vehicleState: v.state,
+      hillHoldActive: v.hold,
+      hhmisStale: v.stale,
+      parkAssist: v.assist,
+      cruiseMode: v.cruise == null ? CruiseMode.off : CruiseMode.active,
+      cruiseSetSpeed: v.cruise ?? 0,
+    ),
+    useMiles: useMiles,
+    peakKmh: v.peak,
+  );
+});
+
+HeroView heroViewFor(VehicleData v, {required bool useMiles, int? peakKmh}) {
   final unit = speedUnit(useMiles).toUpperCase();
-  final dialMax = speedDialMax(v.peak, useMiles);
-  final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
-  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
-      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
+  final dialMax = speedDialMax(peakKmh ?? v.peaks.speedKmh, useMiles);
+  final stale = v.hhmisStale;
+  final shown = toDisplayDistance(v.speed, useMiles);
+  final dial = stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
+  final cruise = v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null;
+  HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) => HeroView(
+      kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax, speed: stale ? null : shown);
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
-  if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
+  if (stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
   // Reverse is a safety state and wins over everything else.
   if (v.reverse) return hero(kind: HeroKind.reverse, text: 'R', word: StateWord.reverse, wordText: 'REVERSE');
-  if (v.speed == 0 && v.state == VehicleState.parked) {
+  if (v.speed == 0 && v.vehicleState == VehicleState.parked) {
     return hero(kind: HeroKind.park, text: 'P', word: StateWord.parked, wordText: 'PARKED');
   }
-  if (v.speed == 0 && v.hold) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
-  final (StateWord? word, String? text) = switch (v) {
-    _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
-    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _, peak: _) =>
-      (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
-    _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
+  if (v.speed == 0 && v.hillHoldActive) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
+  final (StateWord? word, String? text) = switch (cruise) {
+    _ when v.parkAssist => (StateWord.parkAssist, 'PARK ASSIST'),
+    final int set => (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
+    _ when v.speed == 0 && v.vehicleState == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
   };
-  return hero(kind: HeroKind.speed, text: '${toDisplayDistance(v.speed, useMiles)}', word: word, wordText: text);
-});
+  return hero(kind: HeroKind.speed, text: '$shown', word: word, wordText: text);
+}
 
 /// The top of a theme's speed dial, in the rider's unit: the fastest this
 /// scooter has gone (`ScooterPeaks.speedKmh`), never under 80 km/h so a
@@ -385,23 +460,27 @@ final navViewProvider = Provider<NavView>((ref) {
   return NavView(active: n.$1, instruction: n.$2, distance: n.$3, time: n.$4, total: n.$5);
 });
 
-final mediaViewProvider = Provider<MediaView>((ref) {
-  final m = ref.watch(vehicleProvider.select((v) => (
-        playing: v.mediaPlaying,
-        title: v.songTitle,
-        artist: v.songArtist,
-        bt: v.btConnected,
-        position: v.mediaPosition,
-        duration: v.mediaDuration,
-      )));
+final mediaViewProvider = Provider<MediaView>((ref) => mediaViewFor(VehicleData(
+      mediaPlaying: ref.watch(vehicleProvider.select((v) => v.mediaPlaying)),
+      songTitle: ref.watch(vehicleProvider.select((v) => v.songTitle)),
+      songArtist: ref.watch(vehicleProvider.select((v) => v.songArtist)),
+      btConnected: ref.watch(vehicleProvider.select((v) => v.btConnected)),
+      mediaPosition: ref.watch(vehicleProvider.select((v) => v.mediaPosition)),
+      mediaDuration: ref.watch(vehicleProvider.select((v) => v.mediaDuration)),
+    )));
+
+MediaView mediaViewFor(VehicleData v) {
+  final hasProgress = v.mediaDuration > 0;
   return MediaView(
-    hasTrack: m.title.isNotEmpty,
-    title: m.title.isNotEmpty ? m.title : (m.playing ? 'Playing' : 'No media'),
-    subtitle: m.artist.isNotEmpty ? m.artist : (m.bt ? 'Phone media' : 'No phone connected'),
-    playing: m.playing,
-    progress: m.duration > 0 ? (m.position / m.duration).clamp(0.0, 1.0).toDouble() : 0,
+    hasTrack: v.songTitle.isNotEmpty,
+    title: v.songTitle.isNotEmpty ? v.songTitle : (v.mediaPlaying ? 'Playing' : 'No media'),
+    subtitle: v.songArtist.isNotEmpty ? v.songArtist : (v.btConnected ? 'Phone media' : 'No phone connected'),
+    playing: v.mediaPlaying,
+    progress: hasProgress ? (v.mediaPosition / v.mediaDuration).clamp(0.0, 1.0).toDouble() : 0,
+    connected: v.btConnected,
+    hasProgress: hasProgress,
   );
-});
+}
 
 MotorView motorViewFor(VehicleData v, {required bool useF}) {
   final r = tempReadings(v);
@@ -535,6 +614,7 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
         range(v.customRide.label.toUpperCase(), null, v.customRide.rangeKm!),
     ],
     distanceUnit: distanceUnit(useMiles).toUpperCase(),
+    stale: v.hhmisStale,
   );
 }
 
@@ -1581,8 +1661,11 @@ class _ClassicParts implements ClassicParts {
 
 /// Core's background layer, from the theme's description.
 class BackgroundLayer extends StatelessWidget {
-  const BackgroundLayer(this.spec, {super.key});
+  const BackgroundLayer(this.spec, {super.key, this.dimWhileRiding = true});
   final BackgroundSpec spec;
+
+  /// The lock screen is never ridden with.
+  final bool dimWhileRiding;
 
   @override
   Widget build(BuildContext context) => switch (spec) {
@@ -1590,8 +1673,38 @@ class BackgroundLayer extends StatelessWidget {
         GradientBackground(:final colors, :final stops, :final begin, :final end) => DecoratedBox(
             decoration: BoxDecoration(gradient: LinearGradient(colors: colors, stops: stops, begin: begin, end: end)),
           ),
-        ImageBackground() => throw UnimplementedError('image backgrounds are not built'),
+        ImageBackground image => RepaintBoundary(child: _PictureGround(image, dimWhileRiding: dimWhileRiding)),
       };
+}
+
+class _PictureGround extends StatelessWidget {
+  const _PictureGround(this.image, {required this.dimWhileRiding});
+  final ImageBackground image;
+  final bool dimWhileRiding;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(key: const ValueKey('ground-ink'), color: image.ink),
+          Image.file(File(image.path), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          for (final (i, s) in image.scrims.indexed)
+            Positioned.fromRect(
+              key: ValueKey('scrim-$i'),
+              rect: s.rect.inflate(8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(DashRadius.dialog),
+                child: ColoredBox(color: image.ink.withValues(alpha: s.opacity.clamp(0.0, 1.0))),
+              ),
+            ),
+          if (dimWhileRiding)
+            Consumer(
+              builder: (context, ref, _) => ref.watch(ridingLockoutProvider)
+                  ? const ColoredBox(key: ValueKey('riding-dim'), color: Color(0x4D000000))
+                  : const SizedBox.shrink(),
+            ),
+        ],
+      );
 }
 
 

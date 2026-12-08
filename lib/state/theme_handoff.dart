@@ -10,6 +10,7 @@ import '../themes/registry.dart';
 import 'active_theme.dart';
 import 'companion_setup.dart';
 import 'ota_state.dart';
+import 'pack_inbox.dart';
 import 'riding_lockout.dart';
 import 'theme_states.dart';
 import 'theme_trial.dart';
@@ -69,6 +70,8 @@ class ThemeHandoff extends Notifier<void> {
       // with the beta channel would otherwise be refused as off it.
       await ref.read(otaProvider.notifier).takeChannel();
       if (!ref.mounted) return;
+      // Packs and pictures the companion sent wait for a stop themselves.
+      unawaited(ref.read(packInboxProvider.notifier).look());
       final platform = ref.read(platformServiceProvider);
       final raw = await platform.companionThemePending();
       if (raw == null || !ref.mounted) return;

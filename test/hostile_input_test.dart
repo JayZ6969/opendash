@@ -12,6 +12,7 @@ import 'package:opendash/state/tech_pack.dart';
 import 'package:opendash/state/terms.dart';
 import 'package:opendash/state/theme_handoff.dart';
 import 'package:opendash/state/usage_ping.dart';
+import 'package:opendash/state/pack_inbox.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
 
 /// Everything OpenDash reads from a file or a local reply that someone else
@@ -94,6 +95,8 @@ void main() {
   survives('channel-pending.json', companionChannelBeta);
   survives('theme-pending.json', companionThemeId);
   survives('a theme pack', (text) => parsePack(utf8.encode(text)));
+  survives('theme-pack-pending.json', readPackPending);
+  survives('own-picture-pending.json', readOwnPicturePending);
   survives('terms-pending.json', companionTermsVersion);
   survives('notices-pending.json', companionHandledIds);
   survives('usage-pending.json', (t) => stagedUsagePing(decoded(t)));
@@ -118,6 +121,10 @@ void main() {
 
   // The catalogue is signed, but its parser still must not throw.
   survives('catalog', parseCatalog);
+  for (final key in ['themeSources', 'flaggedThemeSources', 'withdrawnPacks']) {
+    survives('catalog $key', (t) => parseCatalog('{"schema": 1, "issued": 1, "apps": [], "$key": $t}'));
+    survives('catalog $key, one entry', (t) => parseCatalog('{"schema": 1, "issued": 1, "apps": [], "$key": [$t, {"sha256": $t, "space": $t, "id": $t, "url": $t, "key": $t, "name": $t, "reason": $t}]}'));
+  }
 
   test('an OTA Shield report with every field of the wrong type', () {
     final r = OtaShieldReport.fromMap({
