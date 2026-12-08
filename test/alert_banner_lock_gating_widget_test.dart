@@ -11,7 +11,6 @@ import 'package:opendash/screens/locked/locked_screen.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/error_state.dart';
 import 'package:opendash/state/greeting_state.dart';
-import 'package:opendash/widgets/status_bar/status_bar.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/widget_panel_state.dart';
