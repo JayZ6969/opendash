@@ -150,6 +150,10 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.12': ReleaseNotes('0.6.0-beta.12', [
+    ReleaseNote('theme-handoff-restart', 'Changing themes from the phone no longer sets the current theme aside.', kind: NoteKind.fixed),
+    ReleaseNote('auto-theme-restored', 'Auto appearance restores the right day or night style after a theme change.', kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.11': ReleaseNotes('0.6.0-beta.11', [
     ReleaseNote('theme-updates', 'Apex, Pulse, Ember, Blades, Ribbon, Terrain and Cockpit can now update from the gallery.',
         kind: NoteKind.added),

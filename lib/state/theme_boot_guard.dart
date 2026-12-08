@@ -25,7 +25,7 @@ class ThemeBootGuard {
   static const stableAfter = Duration(seconds: 30);
 
   /// Before the container is built, so nothing has read the choice yet.
-  static void atBoot({String? hung}) {
+  static void atBoot({String? hung, bool themeHandoffPending = false}) {
     final choice = ThemeChoice.load();
     if (choice.theme == classicTheme.id) {
       PrefsService.remove(PrefsKeys.themeStrikes);
@@ -38,16 +38,20 @@ class ThemeBootGuard {
       hangs++;
       logEvent('theme', 'hang_counted', {'theme': logThemeId(choice.theme), 'hangs': hangs});
     }
-    if (boots >= limit || hangs >= limit) {
+    if (hangs >= limit || (!themeHandoffPending && boots >= limit)) {
       choice.switchTo(classicTheme.id).save();
       PrefsService.remove(PrefsKeys.themeStrikes);
       PrefsService.remove(PrefsKeys.themeHangs);
       PrefsService.setString(PrefsKeys.themeSetAside, choice.theme);
-      logEvent('theme', 'set_aside', {'theme': logThemeId(choice.theme), if (boots >= limit) 'boots': boots else 'hangs': hangs});
+      logEvent('theme', 'set_aside', {
+        'theme': logThemeId(choice.theme),
+        if (!themeHandoffPending && boots >= limit) 'boots': boots else 'hangs': hangs,
+      });
       return;
     }
-    PrefsService.setString(PrefsKeys.themeStrikes, '${choice.theme}:${boots + 1}');
     if (hangs > 0) PrefsService.setString(PrefsKeys.themeHangs, '${choice.theme}:$hangs');
+    if (themeHandoffPending) return;
+    PrefsService.setString(PrefsKeys.themeStrikes, '${choice.theme}:${boots + 1}');
   }
 
   /// A `<themeId>:<n>` count, 0 when it is another theme's.

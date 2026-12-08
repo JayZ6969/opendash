@@ -133,6 +133,17 @@ void main() {
       s.evaluateAmbient(5);
       expect(c.read(themeProvider), DashTheme.light, reason: 'off never switches');
     });
+
+    test('restores dark palette when the saved decision is already dark', () {
+      c.read(autoDarkModeProvider.notifier).setMode(AutoThemeMode.timeBased);
+      s.evaluate(const TimeOfDay(hour: 22, minute: 0));
+      expect(c.read(themeProvider).isLight, isFalse);
+
+      c.read(themeProvider.notifier).setTheme(DashTheme.light);
+      s.evaluate(const TimeOfDay(hour: 22, minute: 0));
+
+      expect(c.read(themeProvider).isLight, isFalse);
+    });
   });
 
   group('a theme picked by hand', () {

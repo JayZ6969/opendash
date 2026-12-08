@@ -595,17 +595,19 @@ class AutoThemeScheduler extends Notifier<bool> {
   void _apply(bool light) {
     // Stock never changes the theme with the motor on, in reverse or in
     // park assist; the next stop brings the switch.
-    if (!_byRider && _decided != light && _rideHold) {
+    final current = ref.read(themeProvider);
+    final styles = ref.read(dayNightStylesProvider);
+    final needsPaletteSwitch = styles.day != styles.night && (light ? !current.isLight : current.isLight);
+    if (!_byRider && (_decided != light || needsPaletteSwitch) && _rideHold) {
       if (!_held) logEvent('theme', 'auto_switch_held', {'to': light ? 'light' : 'dark'});
       _held = true;
       return;
     }
     state = light;
-    if (_decided == light) return;
-    _decided = light;
-    PrefsService.setString(PrefsKeys.autoThemeDecision, '${light ? 'light' : 'dark'}|${clock().millisecondsSinceEpoch}');
-    final current = ref.read(themeProvider);
-    final styles = ref.read(dayNightStylesProvider);
+    if (_decided != light) {
+      _decided = light;
+      PrefsService.setString(PrefsKeys.autoThemeDecision, '${light ? 'light' : 'dark'}|${clock().millisecondsSinceEpoch}');
+    }
     // A theme without a light palette does not switch by time of day.
     if (styles.day == styles.night) return;
     if (light && !current.isLight) {

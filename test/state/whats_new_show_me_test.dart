@@ -106,6 +106,8 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       'themes-from-phone' || 'bt-dot' || 'true-range-rider' || 'keys-on-the-move' || 'slider-steps' || 'settings-crash' => null,
       // 0.6.0-beta.11: none has a Show me.
       'theme-updates' || 'theme-update-try' || 'theme-back-to-built-in' || 'cockpit-pack' || 'cockpit-charge-light' => null,
+      // 0.6.0-beta.12: none has a Show me.
+      'theme-handoff-restart' || 'auto-theme-restored' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 
@@ -139,7 +141,7 @@ void main() {
   });
 
   // Each version's own notes, as a rider updating to it sees them.
-  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8', '0.5.0', '0.6.0-beta.1', '0.6.0-beta.2', '0.6.0-beta.3', '0.6.0-beta.4', '0.6.0-beta.5', '0.6.0-beta.6', '0.6.0-beta.7', '0.6.0-beta.8', '0.6.0-beta.9', '0.6.0-beta.10', '0.6.0-beta.11'];
+  const versions = ['0.4.0', '0.5.0-beta.1', '0.5.0-beta.2', '0.5.0-beta.3', '0.5.0-beta.4', '0.5.0-beta.5', '0.5.0-beta.6', '0.5.0-beta.7', '0.5.0-beta.8', '0.5.0', '0.6.0-beta.1', '0.6.0-beta.2', '0.6.0-beta.3', '0.6.0-beta.4', '0.6.0-beta.5', '0.6.0-beta.6', '0.6.0-beta.7', '0.6.0-beta.8', '0.6.0-beta.9', '0.6.0-beta.10', '0.6.0-beta.11', '0.6.0-beta.12'];
 
   test('every line of every audited version is in the audit, and the newest notes are audited', () {
     expect(versions, contains(releaseNotes.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b)));
@@ -169,6 +171,8 @@ void main() {
                         ? '0.6.0-beta.9'
                         : version == '0.6.0-beta.11'
                             ? '0.6.0-beta.10'
+                            : version == '0.6.0-beta.12'
+                                ? '0.6.0-beta.11'
                             : '0',
             PrefsKeys.usagePingCounted: true,
             // A 0.4.0 rider could already have tried Classic and Apex.

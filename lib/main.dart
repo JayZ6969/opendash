@@ -241,8 +241,12 @@ Future<void> main() async {
   // A dash that froze and never came back, as the Android watchdog saw it.
   _hungAtBoot = await defaultPlatformService().uiHangTake();
   if (_hungAtBoot != null) logEvent('app', 'ui_hang_last_run', {'theme': _hungAtBoot});
+  var themeHandoffPending = false;
+  try {
+    themeHandoffPending = await defaultPlatformService().companionThemePending() != null;
+  } catch (_) {}
   AppErrorNotifier.onRestart = _start;
-  _start();
+  _start(themeHandoffPending: themeHandoffPending);
 }
 
 /// The theme the last process froze on, for the first [_start] only.
@@ -374,12 +378,12 @@ Future<void> _startAnalytics() async {
 }
 
 /// A fresh container every time, so a retry after a crash starts clean.
-void _start() {
+void _start({bool themeHandoffPending = false}) {
   ErrorWidget.builder = (_) => ColoredBox(color: DashColors.ink);
   // Before anything reads the theme: one the catalogue took off is left
   // here, and one that keeps OpenDash from starting is set aside.
   ThemeWithdrawal.atBoot();
-  ThemeBootGuard.atBoot(hung: _hungAtBoot);
+  ThemeBootGuard.atBoot(hung: _hungAtBoot, themeHandoffPending: themeHandoffPending);
   _hungAtBoot = null;
   final container = ProviderContainer();
   _currentContainer = container;
