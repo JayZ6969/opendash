@@ -26,6 +26,7 @@
  "palettes": [
   {
    "id": "apex",
+   "name": "Apex",
    "light": false,
    "colors": {
     "ink": "#0A0A0A",
@@ -47,6 +48,7 @@
   },
   {
    "id": "apex-light",
+   "name": "Apex Light",
    "light": true,
    "colors": {
     "ink": "#F2F2F2",
@@ -98,7 +100,8 @@
    "buttonRadius": 4.0,
    "filledButtons": true,
    "upperCase": true,
-   "emergencyHeight": 64.0
+   "emergencyHeight": 64.0,
+   "faceLeft": 40.0
   },
   "settings": {
    "fontFamily": "Barlow Condensed",
@@ -127,8 +130,8 @@
    "onCharging": true
   },
   "noticeAt": [
-   652,
-   150
+   40.0,
+   228.0
   ]
  },
  "dash": {
@@ -148,21 +151,27 @@
     "count": 30,
     "gap": 6,
     "lean": 0.29,
+    "radius": 4,
+    "regenFill": "charging",
     "zones": [
      {
       "from": 0.6,
       "fill": "brand"
+     },
+     {
+      "from": 0.866,
+      "fill": "redline"
      }
     ]
    },
    {
-    "kind": "label",
-    "text": "PWR",
+    "kind": "readout",
+    "bind": "power.shortWord",
     "rect": [
      40.0,
-     132.0,
-     120,
-     28
+     133.0,
+     300,
+     26
     ],
     "size": 26,
     "family": "Barlow Condensed",
@@ -174,28 +183,11 @@
    },
    {
     "kind": "readout",
-    "bind": "power.limitedWord",
+    "bind": "power.magnitude",
     "rect": [
-     170.0,
+     934.0,
      132.0,
-     140,
-     28
-    ],
-    "size": 26,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "power.kw",
-    "rect": [
-     1074.0,
-     132.0,
-     110,
+     300,
      28
     ],
     "size": 28,
@@ -204,41 +196,32 @@
     "color": "bone",
     "align": "right",
     "spacing": 1,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "label",
-    "text": "KW",
-    "rect": [
-     1190.0,
-     132.0,
-     44,
-     28
-    ],
-    "size": 28,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "bone",
-    "align": "left",
-    "spacing": 1,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "suffix": {
+     "text": "KW",
+     "size": 28,
+     "color": "bone",
+     "spacing": 1,
+     "gap": 6.6000000000000005
+    }
    },
    {
     "kind": "readout",
     "bind": "hero.text",
     "rect": [
      20,
-     216.0,
+     188.0,
      620,
-     272.0
+     300.0
     ],
-    "size": 272.0,
+    "size": 300,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "bone",
     "align": "right",
     "spacing": -4,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "colorParked": "brand"
    },
    {
     "kind": "readout",
@@ -255,40 +238,46 @@
     "color": "ash",
     "align": "left",
     "spacing": 3,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "when": "heroSpeed"
    },
    {
     "kind": "readout",
-    "bind": "hero.word",
+    "bind": "hero.stacked",
     "rect": [
      652,
      422.0,
-     166,
-     30
-    ],
-    "size": 24,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "accent",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "battery.soc",
-    "rect": [
-     652,
-     458.0,
      160,
-     30
+     60
     ],
     "size": 28,
     "family": "Barlow Condensed",
     "weight": 600,
-    "color": "bone",
+    "color": "accent",
     "align": "left",
-    "lineHeight": 1.0
+    "valign": "top",
+    "spacing": 3,
+    "lineHeight": 1.0,
+    "when": "heroSpeed"
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.stacked",
+    "rect": [
+     652,
+     386.0,
+     160,
+     60
+    ],
+    "size": 28,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "accent",
+    "align": "left",
+    "valign": "top",
+    "spacing": 3,
+    "lineHeight": 1.0,
+    "when": "heroLetter"
    },
    {
     "kind": "shape",
@@ -300,6 +289,7 @@
      14
     ],
     "fill": "brand",
+    "radius": 6,
     "points": [
      [
       4.06,
@@ -330,37 +320,29 @@
     ],
     "fill": "inkLift",
     "radius": 4,
-    "when": "navIdle"
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     528.0,
-     4,
-     100.0
-    ],
-    "fill": "slate",
+    "edge": "slate",
     "when": "navIdle"
    },
    {
     "kind": "control",
     "name": "trip",
     "rect": [
-     60.0,
+     64.0,
      528.0,
-     340,
+     169.0,
      100.0
     ],
+    "style": {
+     "flow": "left"
+    },
     "figure": [
      {
-      "kind": "label",
-      "text": "TRIP",
+      "kind": "readout",
+      "bind": "trip.word",
       "rect": [
        0,
-       17.0,
-       60,
+       0,
+       169.0,
        20
       ],
       "size": 20,
@@ -369,32 +351,22 @@
       "color": "ash",
       "align": "left",
       "spacing": 2,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
-      "bind": "trip.unit",
-      "rect": [
-       64,
-       17.0,
-       60,
-       20
-      ],
-      "size": 20,
-      "family": "Barlow Condensed",
-      "weight": 600,
-      "color": "ash",
-      "align": "left",
-      "spacing": 2,
-      "lineHeight": 1.0
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "trip.unit",
+       "size": 20,
+       "color": "ash",
+       "spacing": 2,
+       "gap": 6.0
+      }
      },
      {
       "kind": "readout",
       "bind": "trip.value",
       "rect": [
        0,
-       43.0,
-       300,
+       26,
+       169.0,
        40
       ],
       "size": 40,
@@ -405,15 +377,28 @@
       "lineHeight": 1.0
      }
     ],
+    "reset": [
+     {
+      "kind": "glyph",
+      "name": "reset",
+      "rect": [
+       0,
+       0,
+       28,
+       28
+      ],
+      "color": "brand"
+     }
+    ],
     "when": "navIdle"
    },
    {
     "kind": "label",
     "text": "ODO",
     "rect": [
-     400.0,
+     402.0,
      545.0,
-     50,
+     338.0,
      20
     ],
     "size": 20,
@@ -423,33 +408,25 @@
     "align": "left",
     "spacing": 2,
     "lineHeight": 1.0,
-    "when": "navIdle"
-   },
-   {
-    "kind": "readout",
-    "bind": "ride.unit",
-    "rect": [
-     454.0,
-     545.0,
-     60,
-     20
-    ],
-    "size": 20,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0,
-    "when": "navIdle"
+    "suffix": {
+     "bind": "ride.unit",
+     "size": 20,
+     "color": "ash",
+     "spacing": 2,
+     "gap": 6.0
+    },
+    "when": [
+     "navIdle",
+     "batteryAsideOff"
+    ]
    },
    {
     "kind": "readout",
     "bind": "ride.odo",
     "rect": [
-     400.0,
+     402.0,
      571.0,
-     320,
+     338.0,
      40
     ],
     "size": 40,
@@ -458,7 +435,149 @@
     "color": "bone",
     "align": "left",
     "lineHeight": 1.0,
-    "when": "navIdle"
+    "when": [
+     "navIdle",
+     "batteryAsideOff"
+    ]
+   },
+   {
+    "kind": "label",
+    "text": "ODO",
+    "rect": [
+     233.0,
+     545.0,
+     169.0,
+     20
+    ],
+    "size": 20,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "ash",
+    "align": "left",
+    "spacing": 2,
+    "lineHeight": 1.0,
+    "suffix": {
+     "bind": "ride.unit",
+     "size": 20,
+     "color": "ash",
+     "spacing": 2,
+     "gap": 6.0
+    },
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "ride.odo",
+    "rect": [
+     233.0,
+     571.0,
+     169.0,
+     40
+    ],
+    "size": 40,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
+   },
+   {
+    "kind": "label",
+    "text": "BATTERY",
+    "rect": [
+     402.0,
+     545.0,
+     169.0,
+     20
+    ],
+    "size": 20,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "ash",
+    "align": "left",
+    "spacing": 2,
+    "lineHeight": 1.0,
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "battery.soc",
+    "rect": [
+     402.0,
+     571.0,
+     169.0,
+     40
+    ],
+    "size": 40,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "range.word",
+    "rect": [
+     571.0,
+     545.0,
+     169.0,
+     20
+    ],
+    "size": 20,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "ash",
+    "align": "left",
+    "spacing": 2,
+    "lineHeight": 1.0,
+    "suffix": [
+     {
+      "bind": "range.unit",
+      "size": 20,
+      "color": "ash",
+      "spacing": 2,
+      "gap": 6.0
+     }
+    ],
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
+   },
+   {
+    "kind": "readout",
+    "bind": "range.value",
+    "rect": [
+     571.0,
+     571.0,
+     169.0,
+     40
+    ],
+    "size": 40,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "bone",
+    "align": "left",
+    "lineHeight": 1.0,
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ]
    },
    {
     "kind": "shape",
@@ -471,31 +590,21 @@
     ],
     "fill": "inkLift",
     "radius": 4,
-    "when": "navActive"
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     528.0,
-     4,
-     100.0
-    ],
-    "fill": "brand",
+    "edge": "brand",
     "when": "navActive"
    },
    {
     "kind": "control",
     "name": "turnArrow",
     "rect": [
-     56.0,
+     60.0,
      552.0,
      52,
      52
     ],
     "style": {
-     "foreground": "brand"
+     "foreground": "brand",
+     "fill": "inkLift"
     },
     "when": "navActive"
    },
@@ -503,7 +612,7 @@
     "kind": "readout",
     "bind": "nav.distance",
     "rect": [
-     122.0,
+     126.0,
      528.0,
      140,
      100.0
@@ -513,15 +622,17 @@
     "weight": 600,
     "color": "brand",
     "align": "left",
+    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
     "kind": "readout",
     "bind": "nav.instruction",
     "rect": [
-     272.0,
+     276.0,
      528.0,
-     300,
+     224,
      100.0
     ],
     "size": 28,
@@ -529,23 +640,27 @@
     "weight": 600,
     "color": "bone",
     "align": "left",
+    "lineHeight": 1.0,
+    "lines": 2,
     "when": "navActive"
    },
    {
     "kind": "readout",
-    "bind": "nav.total",
+    "bind": "nav.totals",
     "rect": [
-     582.0,
+     506.0,
      528.0,
-     96,
+     174,
      100.0
     ],
     "size": 28,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "ash",
-    "align": "left",
+    "align": "right",
     "spacing": 1,
+    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
@@ -564,21 +679,47 @@
     "name": "modeBadge",
     "rect": [
      820.0,
-     216.0,
+     188.0,
      420.0,
-     80
+     96.0
     ],
-    "style": {
-     "fill": "mode",
-     "radius": 6
-    },
     "child": [
+     {
+      "kind": "shape",
+      "shape": "poly",
+      "rect": [
+       0,
+       0,
+       420.0,
+       96.0
+      ],
+      "fill": "mode",
+      "radius": 6,
+      "points": [
+       [
+        27.839999999999996,
+        0
+       ],
+       [
+        420.0,
+        0
+       ],
+       [
+        392.16,
+        96.0
+       ],
+       [
+        0,
+        96.0
+       ]
+      ]
+     },
      {
       "kind": "readout",
       "bind": "mode.label",
       "rect": [
        48,
-       8,
+       16,
        324.0,
        64
       ],
@@ -603,8 +744,15 @@
     ],
     "dot": {
      "active": "brand",
-     "idle": "slate"
+     "idle": "slate",
+     "shape": "dash"
     },
+    "names": [
+     "battery",
+     "performance",
+     "today"
+    ],
+    "trip": 2,
     "children": [
      [
       {
@@ -617,26 +765,16 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "readout",
-       "bind": "battery.soc",
+       "bind": "battery.value",
        "rect": [
-        24,
+        28.0,
         16,
-        300,
+        376.0,
         96
        ],
        "size": 96,
@@ -644,15 +782,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "%",
+        "size": 36,
+        "color": "ash",
+        "keep": true
+       }
       },
       {
        "kind": "segments",
        "bind": "battery.level",
        "rect": [
-        24,
+        28.0,
         122,
-        346,
+        364,
         24
        ],
        "track": "slate",
@@ -661,15 +805,17 @@
        "thickness": 24,
        "count": 10,
        "gap": 6,
-       "lean": 0.29
+       "lean": 0.29,
+       "roundUp": true,
+       "radius": 4
       },
       {
        "kind": "readout",
        "bind": "range.value",
        "rect": [
-        24,
+        28.0,
         196.0,
-        120,
+        376.0,
         56
        ],
        "size": 56,
@@ -677,41 +823,16 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "range.unit",
-       "rect": [
-        150,
-        224.0,
-        50,
-        26
-       ],
-       "size": 26,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "range.word",
-       "rect": [
-        204,
-        224.0,
-        190,
-        26
-       ],
-       "size": 26,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "valign": "bottom",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "range.unitWord",
+        "size": 26,
+        "color": "ash",
+        "spacing": 2,
+        "gap": 8,
+        "keep": true
+       }
       }
      ],
      [
@@ -725,24 +846,14 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "label",
        "text": "PERFORMANCE",
        "rect": [
-        24,
+        28.0,
         12,
         300,
         20
@@ -756,12 +867,12 @@
        "lineHeight": 1.0
       },
       {
-       "kind": "label",
-       "text": "POWER",
+       "kind": "readout",
+       "bind": "power.word",
        "rect": [
-        24,
+        28.0,
         40,
-        138.1818181818182,
+        136.72727272727272,
         20
        ],
        "size": 20,
@@ -774,11 +885,11 @@
       },
       {
        "kind": "readout",
-       "bind": "power.kw",
+       "bind": "power.magnitude",
        "rect": [
-        24,
+        28.0,
         66,
-        138.1818181818182,
+        136.72727272727272,
         40
        ],
        "size": 40,
@@ -786,15 +897,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "KW",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       },
       {
        "kind": "label",
        "text": "TORQUE",
        "rect": [
-        162.1818181818182,
+        164.72727272727272,
         40,
-        103.63636363636364,
+        102.54545454545455,
         20
        ],
        "size": 20,
@@ -809,9 +926,9 @@
        "kind": "readout",
        "bind": "motor.torque",
        "rect": [
-        162.1818181818182,
+        164.72727272727272,
         66,
-        103.63636363636364,
+        102.54545454545455,
         40
        ],
        "size": 40,
@@ -819,15 +936,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "NM",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       },
       {
        "kind": "label",
        "text": "RPM",
        "rect": [
-        265.8181818181818,
+        267.27272727272725,
         40,
-        138.1818181818182,
+        136.72727272727272,
         20
        ],
        "size": 20,
@@ -842,9 +965,9 @@
        "kind": "readout",
        "bind": "motor.rpm",
        "rect": [
-        265.8181818181818,
+        267.27272727272725,
         66,
-        138.1818181818182,
+        136.72727272727272,
         40
        ],
        "size": 40,
@@ -858,7 +981,7 @@
        "kind": "segments",
        "bind": "power.fraction",
        "rect": [
-        24,
+        28.0,
         114,
         364,
         12
@@ -869,20 +992,26 @@
        "count": 16,
        "gap": 4,
        "lean": 0.29,
+       "radius": 4,
+       "regenFill": "charging",
        "zones": [
         {
          "from": 0.625,
          "fill": "brand"
+        },
+        {
+         "from": 0.875,
+         "fill": "redline"
         }
        ]
       },
       {
-       "kind": "label",
-       "text": "MOTOR",
+       "kind": "readout",
+       "bind": "motor.motorLabel",
        "rect": [
-        24.0,
+        28.0,
         190.0,
-        91.0,
+        94.0,
         20
        ],
        "size": 20,
@@ -897,9 +1026,9 @@
        "kind": "readout",
        "bind": "motor.motorTemp",
        "rect": [
-        24.0,
+        28.0,
         216.0,
-        91.0,
+        94.0,
         36
        ],
        "size": 36,
@@ -907,15 +1036,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "motor.tempUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       },
       {
-       "kind": "label",
-       "text": "MCU",
+       "kind": "readout",
+       "bind": "motor.controllerLabel",
        "rect": [
-        119.0,
+        122.0,
         190.0,
-        91.0,
+        94.0,
         20
        ],
        "size": 20,
@@ -930,9 +1065,9 @@
        "kind": "readout",
        "bind": "motor.controllerTemp",
        "rect": [
-        119.0,
+        122.0,
         216.0,
-        91.0,
+        94.0,
         36
        ],
        "size": 36,
@@ -940,15 +1075,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "motor.tempUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       },
       {
-       "kind": "label",
-       "text": "BMS",
+       "kind": "readout",
+       "bind": "motor.bmsLabel",
        "rect": [
-        214.0,
+        216.0,
         190.0,
-        91.0,
+        94.0,
         20
        ],
        "size": 20,
@@ -963,9 +1104,9 @@
        "kind": "readout",
        "bind": "motor.bmsTemp",
        "rect": [
-        214.0,
         216.0,
-        91.0,
+        216.0,
+        94.0,
         36
        ],
        "size": 36,
@@ -973,15 +1114,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "motor.tempUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       },
       {
-       "kind": "label",
-       "text": "PACK",
+       "kind": "readout",
+       "bind": "motor.packLabel",
        "rect": [
-        309.0,
+        310.0,
         190.0,
-        91.0,
+        94.0,
         20
        ],
        "size": 20,
@@ -996,9 +1143,9 @@
        "kind": "readout",
        "bind": "motor.packTemp",
        "rect": [
-        309.0,
+        310.0,
         216.0,
-        91.0,
+        94.0,
         36
        ],
        "size": 36,
@@ -1006,7 +1153,13 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "motor.tempUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       }
       }
      ],
      [
@@ -1020,24 +1173,14 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "label",
        "text": "TODAY",
        "rect": [
-        24,
+        28.0,
         12,
         80,
         20
@@ -1048,15 +1191,34 @@
        "color": "brand",
        "align": "left",
        "spacing": 3,
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "label",
+       "text": "TODAY",
+       "rect": [
+        28.0,
+        18.6664,
+        80,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "brand",
+       "align": "left",
+       "spacing": 3,
+       "lineHeight": 1.0,
+       "when": "todayRated"
       },
       {
        "kind": "readout",
        "bind": "today.efficiency",
        "rect": [
-        120,
-        4,
-        90,
+        109.0,
+        12,
+        260,
         28
        ],
        "size": 28,
@@ -1064,15 +1226,23 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.efficiencyUnit",
+        "size": 20,
+        "color": "ash",
+        "spacing": 1,
+        "gap": 4
+       },
+       "when": "todayRated"
       },
       {
-       "kind": "readout",
-       "bind": "today.efficiencyUnit",
+       "kind": "label",
+       "text": "THIS RIDE",
        "rect": [
-        214,
-        10,
-        80,
+        28.0,
+        38.0,
+        117.33333333333333,
         20
        ],
        "size": 20,
@@ -1080,16 +1250,40 @@
        "weight": 600,
        "color": "ash",
        "align": "left",
-       "spacing": 1,
-       "lineHeight": 1.0
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.rideDistance",
+       "rect": [
+        28.0,
+        64.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
       },
       {
        "kind": "label",
        "text": "DISTANCE",
        "rect": [
-        24,
-        38,
-        118.66666666666667,
+        153.33333333333331,
+        38.0,
+        117.33333333333333,
         20
        ],
        "size": 20,
@@ -1098,15 +1292,16 @@
        "color": "ash",
        "align": "left",
        "spacing": 2,
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
       },
       {
        "kind": "readout",
        "bind": "today.distance",
        "rect": [
-        24,
-        64,
-        118.66666666666667,
+        153.33333333333331,
+        64.0,
+        117.33333333333333,
         36
        ],
        "size": 36,
@@ -1114,15 +1309,22 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
       },
       {
        "kind": "label",
        "text": "TOP",
        "rect": [
-        150.66666666666669,
-        38,
-        118.66666666666667,
+        278.66666666666663,
+        38.0,
+        117.33333333333333,
         20
        ],
        "size": 20,
@@ -1131,15 +1333,16 @@
        "color": "ash",
        "align": "left",
        "spacing": 2,
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
       },
       {
        "kind": "readout",
        "bind": "today.top",
        "rect": [
-        150.66666666666669,
-        64,
-        118.66666666666667,
+        278.66666666666663,
+        64.0,
+        117.33333333333333,
         36
        ],
        "size": 36,
@@ -1147,15 +1350,22 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.speedUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
       },
       {
        "kind": "label",
        "text": "USED",
        "rect": [
-        277.33333333333337,
-        38,
-        118.66666666666667,
+        28.0,
+        108.0,
+        117.33333333333333,
         20
        ],
        "size": 20,
@@ -1164,15 +1374,16 @@
        "color": "ash",
        "align": "left",
        "spacing": 2,
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
       },
       {
        "kind": "readout",
        "bind": "today.used",
        "rect": [
-        277.33333333333337,
-        64,
-        118.66666666666667,
+        28.0,
+        134.0,
+        117.33333333333333,
         36
        ],
        "size": 36,
@@ -1180,7 +1391,353 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "KWH",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "label",
+       "text": "REGEN",
+       "rect": [
+        153.33333333333331,
+        108.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.regen",
+       "rect": [
+        153.33333333333331,
+        134.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "charging",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "label",
+       "text": "AVG",
+       "rect": [
+        278.66666666666663,
+        108.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.average",
+       "rect": [
+        278.66666666666663,
+        134.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.speedUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "label",
+       "text": "THIS RIDE",
+       "rect": [
+        28.0,
+        46.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.rideDistance",
+       "rect": [
+        28.0,
+        72.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "label",
+       "text": "DISTANCE",
+       "rect": [
+        153.33333333333331,
+        46.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.distance",
+       "rect": [
+        153.33333333333331,
+        72.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "label",
+       "text": "TOP",
+       "rect": [
+        278.66666666666663,
+        46.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.top",
+       "rect": [
+        278.66666666666663,
+        72.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.speedUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "label",
+       "text": "USED",
+       "rect": [
+        28.0,
+        116.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.used",
+       "rect": [
+        28.0,
+        142.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "KWH",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "label",
+       "text": "REGEN",
+       "rect": [
+        153.33333333333331,
+        116.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.regen",
+       "rect": [
+        153.33333333333331,
+        142.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "charging",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.distanceUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "label",
+       "text": "AVG",
+       "rect": [
+        278.66666666666663,
+        116.0,
+        117.33333333333333,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "ash",
+       "align": "left",
+       "spacing": 2,
+       "lineHeight": 1.0,
+       "when": "todayRated"
+      },
+      {
+       "kind": "readout",
+       "bind": "today.average",
+       "rect": [
+        278.66666666666663,
+        142.0,
+        117.33333333333333,
+        36
+       ],
+       "size": 36,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "bone",
+       "align": "left",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.speedUnit",
+        "size": 20,
+        "color": "ash",
+        "gap": 4
+       },
+       "when": "todayRated"
+      },
+      {
+       "kind": "block",
+       "name": "todayModes",
+       "rect": [
+        28.0,
+        188.0,
+        376.0,
+        64
+       ],
+       "family": "Barlow Condensed"
       }
      ]
     ]
@@ -1195,26 +1752,17 @@
      96.0
     ],
     "fill": "inkLift",
-    "radius": 4
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     648.0,
-     4,
-     96.0
-    ],
-    "fill": "slate"
+    "radius": 4,
+    "edge": "slate",
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
     "name": "volumeKey",
     "rect": [
-     58.0,
+     62.0,
      648.0,
-     226.0,
+     222.0,
      96.0
     ],
     "child": [
@@ -1224,7 +1772,7 @@
       "rect": [
        0,
        15.0,
-       226.0,
+       222.0,
        28
       ],
       "size": 28,
@@ -1240,7 +1788,7 @@
       "rect": [
        0,
        47.0,
-       226.0,
+       222.0,
        22
       ],
       "size": 22,
@@ -1256,14 +1804,14 @@
       "rect": [
        0,
        77.0,
-       226.0,
+       222.0,
        4
       ],
-      "track": "slate",
       "fill": "brand",
       "thickness": 4
      }
-    ]
+    ],
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
@@ -1283,7 +1831,100 @@
       "foreground": "ink",
       "radius": 4
      }
-    }
+    },
+    "when": "shortcutSet"
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     40.0,
+     648.0,
+     730.0,
+     96.0
+    ],
+    "fill": "inkLift",
+    "radius": 4,
+    "edge": "slate",
+    "when": "shortcutNone"
+   },
+   {
+    "kind": "control",
+    "name": "volumeKey",
+    "rect": [
+     62.0,
+     648.0,
+     432.0,
+     96.0
+    ],
+    "child": [
+     {
+      "kind": "readout",
+      "bind": "media.title",
+      "rect": [
+       0,
+       15.0,
+       432.0,
+       28
+      ],
+      "size": 28,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "media.subtitle",
+      "rect": [
+       0,
+       47.0,
+       432.0,
+       22
+      ],
+      "size": 22,
+      "family": "Barlow Condensed",
+      "weight": 400,
+      "color": "ash",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "bar",
+      "bind": "media.progress",
+      "rect": [
+       0,
+       77.0,
+       432.0,
+       4
+      ],
+      "fill": "brand",
+      "thickness": 4
+     }
+    ],
+    "when": "shortcutNone"
+   },
+   {
+    "kind": "control",
+    "name": "mediaTransport",
+    "rect": [
+     506.0,
+     656.0,
+     256,
+     80
+    ],
+    "style": {
+     "fill": "slate",
+     "foreground": "bone",
+     "radius": 4,
+     "primary": {
+      "fill": "brand",
+      "foreground": "ink",
+      "radius": 4
+     }
+    },
+    "when": "shortcutNone"
    },
    {
     "kind": "control",
@@ -1302,7 +1943,8 @@
      "labelSize": 26,
      "onGround": true,
      "border": "brand"
-    }
+    },
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
@@ -1365,7 +2007,7 @@
      820.0,
      296.0,
      420.0,
-     432
+     344.0
     ],
     "style": {
      "radius": 4,
@@ -1386,25 +2028,27 @@
     40
    ],
    "track": "slate",
-   "fill": "charging",
+   "fill": "charge",
    "thickness": 40,
    "count": 30,
    "gap": 6,
-   "lean": 0.29
+   "lean": 0.29,
+   "roundUp": true,
+   "radius": 4
   },
   {
    "kind": "readout",
-   "bind": "charging.status",
+   "bind": "charging.line",
    "rect": [
     40.0,
-    132.0,
+    133.0,
     500,
-    28
+    26
    ],
    "size": 26,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "charging",
+   "color": "charge",
    "align": "left",
    "spacing": 2,
    "lineHeight": 1.0
@@ -1413,9 +2057,9 @@
    "kind": "readout",
    "bind": "charging.rateKw",
    "rect": [
-    1074.0,
+    934.0,
     132.0,
-    110,
+    300,
     28
    ],
    "size": 28,
@@ -1424,49 +2068,39 @@
    "color": "bone",
    "align": "right",
    "spacing": 1,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "KW",
-   "rect": [
-    1190.0,
-    132.0,
-    44,
-    28
-   ],
-   "size": 28,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "spacing": 1,
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KW",
+    "size": 28,
+    "color": "bone",
+    "spacing": 1,
+    "gap": 6.6000000000000005
+   }
   },
   {
    "kind": "readout",
    "bind": "charging.soc",
    "rect": [
     20,
-    216.0,
+    188.0,
     620,
-    272.0
+    300.0
    ],
-   "size": 272.0,
+   "size": 300,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "charging",
+   "color": "charge",
    "align": "right",
    "spacing": -4,
    "lineHeight": 1.0
   },
   {
    "kind": "readout",
-   "bind": "charging.tenth",
+   "bind": "charging.tenthSign",
    "rect": [
     652,
     378.0,
-    60,
+    160,
     36
    ],
    "size": 36,
@@ -1478,18 +2112,18 @@
    "lineHeight": 1.0
   },
   {
-   "kind": "label",
-   "text": "%",
+   "kind": "readout",
+   "bind": "charging.fullWord",
    "rect": [
-    714,
-    378.0,
-    40,
-    36
+    652,
+    422.0,
+    160,
+    28
    ],
-   "size": 36,
+   "size": 28,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "ash",
+   "color": "eco",
    "align": "left",
    "spacing": 3,
    "lineHeight": 1.0
@@ -1504,6 +2138,7 @@
     14
    ],
    "fill": "brand",
+   "radius": 6,
    "points": [
     [
      4.06,
@@ -1533,26 +2168,16 @@
     100.0
    ],
    "fill": "inkLift",
-   "radius": 4
-  },
-  {
-   "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    40.0,
-    528.0,
-    4,
-    100.0
-   ],
-   "fill": "charging"
+   "radius": 4,
+   "edge": "charge"
   },
   {
    "kind": "label",
-   "text": "FULL AT",
+   "text": "80% AT",
    "rect": [
-    60.0,
+    64.0,
     545.0,
-    160,
+    169.0,
     20
    ],
    "size": 20,
@@ -1561,15 +2186,16 @@
    "color": "ash",
    "align": "left",
    "spacing": 2,
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
   },
   {
    "kind": "readout",
-   "bind": "charging.fullAt",
+   "bind": "charging.to80At",
    "rect": [
-    60.0,
+    64.0,
     571.0,
-    160,
+    169.0,
     40
    ],
    "size": 40,
@@ -1577,15 +2203,16 @@
    "weight": 600,
    "color": "charging",
    "align": "left",
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
   },
   {
    "kind": "label",
-   "text": "ADDED",
+   "text": "FULL AT",
    "rect": [
-    230.0,
+    233.0,
     545.0,
-    108,
+    169.0,
     20
    ],
    "size": 20,
@@ -1594,15 +2221,51 @@
    "color": "ash",
    "align": "left",
    "spacing": 2,
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.fullAt",
+   "rect": [
+    233.0,
+    571.0,
+    169.0,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "charging",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
+  },
+  {
+   "kind": "label",
+   "text": "ADDED",
+   "rect": [
+    402.0,
+    545.0,
+    169.0,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
   },
   {
    "kind": "readout",
    "bind": "charging.addedKwh",
    "rect": [
-    230.0,
+    402.0,
     571.0,
-    108,
+    169.0,
     40
    ],
    "size": 40,
@@ -1610,31 +2273,22 @@
    "weight": 600,
    "color": "bone",
    "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "KWH",
-   "rect": [
-    340.0,
-    589.0,
-    50,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KWH",
+    "size": 20,
+    "color": "ash",
+    "gap": 4
+   },
+   "when": "chargeBelow80"
   },
   {
    "kind": "label",
    "text": "STARTED",
    "rect": [
-    400.0,
+    571.0,
     545.0,
-    200,
+    169.0,
     20
    ],
    "size": 20,
@@ -1643,15 +2297,16 @@
    "color": "ash",
    "align": "left",
    "spacing": 2,
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
   },
   {
    "kind": "readout",
    "bind": "charging.started",
    "rect": [
-    400.0,
     571.0,
-    200,
+    571.0,
+    169.0,
     32
    ],
    "size": 32,
@@ -1659,27 +2314,344 @@
    "weight": 600,
    "color": "bone",
    "align": "left",
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "when": "chargeBelow80"
+  },
+  {
+   "kind": "label",
+   "text": "FULL AT",
+   "rect": [
+    64.0,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.fullAt",
+   "rect": [
+    64.0,
+    571.0,
+    225.33333333333334,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "charging",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "label",
+   "text": "ADDED",
+   "rect": [
+    289.33333333333337,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.addedKwh",
+   "rect": [
+    289.33333333333337,
+    571.0,
+    225.33333333333334,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KWH",
+    "size": 20,
+    "color": "ash",
+    "gap": 4
+   },
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "label",
+   "text": "STARTED",
+   "rect": [
+    514.6666666666667,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.started",
+   "rect": [
+    514.6666666666667,
+    571.0,
+    225.33333333333334,
+    32
+   ],
+   "size": 32,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeTimed"
+  },
+  {
+   "kind": "label",
+   "text": "BATTERY",
+   "rect": [
+    64.0,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeFull"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.fullWord",
+   "rect": [
+    64.0,
+    571.0,
+    225.33333333333334,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "eco",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeFull"
+  },
+  {
+   "kind": "label",
+   "text": "ADDED",
+   "rect": [
+    289.33333333333337,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeFull"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.addedKwh",
+   "rect": [
+    289.33333333333337,
+    571.0,
+    225.33333333333334,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KWH",
+    "size": 20,
+    "color": "ash",
+    "gap": 4
+   },
+   "when": "chargeFull"
+  },
+  {
+   "kind": "label",
+   "text": "STARTED",
+   "rect": [
+    514.6666666666667,
+    545.0,
+    225.33333333333334,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeFull"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.started",
+   "rect": [
+    514.6666666666667,
+    571.0,
+    225.33333333333334,
+    32
+   ],
+   "size": 32,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeFull"
+  },
+  {
+   "kind": "label",
+   "text": "ADDED",
+   "rect": [
+    64.0,
+    545.0,
+    338.0,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeIdle"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.addedKwh",
+   "rect": [
+    64.0,
+    571.0,
+    338.0,
+    40
+   ],
+   "size": 40,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KWH",
+    "size": 20,
+    "color": "ash",
+    "gap": 4
+   },
+   "when": "chargeIdle"
+  },
+  {
+   "kind": "label",
+   "text": "STARTED",
+   "rect": [
+    402.0,
+    545.0,
+    338.0,
+    20
+   ],
+   "size": 20,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "ash",
+   "align": "left",
+   "spacing": 2,
+   "lineHeight": 1.0,
+   "when": "chargeIdle"
+  },
+  {
+   "kind": "readout",
+   "bind": "charging.started",
+   "rect": [
+    402.0,
+    571.0,
+    338.0,
+    32
+   ],
+   "size": 32,
+   "family": "Barlow Condensed",
+   "weight": 600,
+   "color": "bone",
+   "align": "left",
+   "lineHeight": 1.0,
+   "when": "chargeIdle"
   },
   {
    "kind": "shape",
-   "shape": "rrect",
+   "shape": "poly",
    "rect": [
     820.0,
-    216.0,
+    188.0,
     420.0,
-    68.0
+    96.0
    ],
    "fill": "mode",
-   "radius": 6
+   "radius": 6,
+   "points": [
+    [
+     27.839999999999996,
+     0
+    ],
+    [
+     420.0,
+     0
+    ],
+    [
+     392.16,
+     96.0
+    ],
+    [
+     0,
+     96.0
+    ]
+   ]
   },
   {
    "kind": "readout",
    "bind": "mode.label",
    "rect": [
-    868.0,
-    224.0,
-    324.0,
+    848.0,
+    208.0,
+    364.0,
     56
    ],
    "size": 56,
@@ -1691,165 +2663,286 @@
    "lineHeight": 1.0
   },
   {
-   "kind": "shape",
-   "shape": "rrect",
+   "kind": "pages",
+   "id": "apex-charge-panel",
    "rect": [
     820.0,
     296.0,
     420.0,
-    264.0
+    344.0
    ],
-   "fill": "inkLift",
-   "radius": 4
-  },
-  {
-   "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    820.0,
-    296.0,
-    4,
-    264.0
-   ],
-   "fill": "slate"
-  },
-  {
-   "kind": "label",
-   "text": "CHARGE",
-   "rect": [
-    844.0,
-    308.0,
-    120,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "brand",
-   "align": "left",
-   "spacing": 3,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "RANGE",
-   "rect": [
-    844.0,
-    336.0,
-    190.0,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "range.value",
-   "rect": [
-    844.0,
-    362.0,
-    190.0,
-    64
-   ],
-   "size": 64,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "PACK",
-   "rect": [
-    1034.0,
-    336.0,
-    190.0,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.packTemp",
-   "rect": [
-    1034.0,
-    362.0,
-    190.0,
-    64
-   ],
-   "size": 64,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "control",
-   "name": "chargeLimitKey",
-   "rect": [
-    844.0,
-    468.0,
-    380.0,
-    80
-   ],
-   "child": [
-    {
-     "kind": "shape",
-     "shape": "rect",
-     "rect": [
-      0,
-      0,
-      4,
-      80
-     ],
-     "fill": "brand"
-    },
-    {
-     "kind": "label",
-     "text": "LIMIT",
-     "rect": [
-      18,
-      8,
-      120,
-      20
-     ],
-     "size": 20,
-     "family": "Barlow Condensed",
-     "weight": 600,
-     "color": "brand",
-     "align": "left",
-     "spacing": 2,
-     "lineHeight": 1.0
-    },
-    {
-     "kind": "readout",
-     "bind": "charging.limit",
-     "rect": [
-      18,
-      34,
-      200,
-      36
-     ],
-     "size": 36,
-     "family": "Barlow Condensed",
-     "weight": 600,
-     "color": "bone",
-     "align": "left",
-     "lineHeight": 1.0
-    }
+   "dot": {
+    "active": "brand",
+    "idle": "slate",
+    "shape": "dash"
+   },
+   "children": [
+    [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "label",
+      "text": "CHARGE",
+      "rect": [
+       28.0,
+       12,
+       120,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "brand",
+      "align": "left",
+      "spacing": 3,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "range.word",
+      "rect": [
+       28.0,
+       40,
+       188.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "range.value",
+      "rect": [
+       28.0,
+       66,
+       188.0,
+       64
+      ],
+      "size": 64,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "range.unit",
+       "size": 20,
+       "color": "ash",
+       "gap": 4,
+       "keep": true
+      }
+     },
+     {
+      "kind": "label",
+      "text": "PACK",
+      "rect": [
+       216.0,
+       40,
+       188.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "charging.packTemp",
+      "rect": [
+       216.0,
+       66,
+       188.0,
+       64
+      ],
+      "size": 64,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "charging.tempUnit",
+       "size": 20,
+       "color": "ash",
+       "gap": 4
+      }
+     },
+     {
+      "kind": "shape",
+      "shape": "rect",
+      "rect": [
+       28.0,
+       172.0,
+       4,
+       80
+      ],
+      "fill": "slate"
+     },
+     {
+      "kind": "label",
+      "text": "CHARGER",
+      "rect": [
+       46.0,
+       181.0,
+       160,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "charging.charger",
+      "rect": [
+       46.0,
+       207.0,
+       160,
+       36
+      ],
+      "size": 36,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "control",
+      "name": "chargeLimitKey",
+      "rect": [
+       221.0,
+       172.0,
+       183.0,
+       80
+      ],
+      "child": [
+       {
+        "kind": "shape",
+        "shape": "rect",
+        "rect": [
+         0,
+         0,
+         4,
+         80
+        ],
+        "fill": "brand"
+       },
+       {
+        "kind": "label",
+        "text": "LIMIT · EDIT",
+        "rect": [
+         18,
+         9,
+         160,
+         20
+        ],
+        "size": 20,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "brand",
+        "align": "left",
+        "spacing": 2,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "bind": "charging.limitWord",
+        "rect": [
+         18,
+         35,
+         160,
+         36
+        ],
+        "size": 36,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "bone",
+        "align": "left",
+        "lineHeight": 1.0
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "block",
+      "name": "chargeRanges",
+      "rect": [
+       28.0,
+       12,
+       376.0,
+       240
+      ],
+      "family": "Barlow Condensed",
+      "slanted": true,
+      "accent": "brand"
+     }
+    ],
+    [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "block",
+      "name": "chargeHistory",
+      "rect": [
+       28.0,
+       12,
+       376.0,
+       240
+      ],
+      "family": "Barlow Condensed",
+      "accent": "brand"
+     }
+    ]
    ]
   },
   {
@@ -1862,26 +2955,17 @@
     96.0
    ],
    "fill": "inkLift",
-   "radius": 4
-  },
-  {
-   "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    40.0,
-    648.0,
-    4,
-    96.0
-   ],
-   "fill": "slate"
+   "radius": 4,
+   "edge": "slate",
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
    "name": "volumeKey",
    "rect": [
-    58.0,
+    62.0,
     648.0,
-    226.0,
+    222.0,
     96.0
    ],
    "child": [
@@ -1891,7 +2975,7 @@
      "rect": [
       0,
       15.0,
-      226.0,
+      222.0,
       28
      ],
      "size": 28,
@@ -1907,7 +2991,7 @@
      "rect": [
       0,
       47.0,
-      226.0,
+      222.0,
       22
      ],
      "size": 22,
@@ -1923,14 +3007,14 @@
      "rect": [
       0,
       77.0,
-      226.0,
+      222.0,
       4
      ],
-     "track": "slate",
      "fill": "brand",
      "thickness": 4
     }
-   ]
+   ],
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
@@ -1950,7 +3034,100 @@
      "foreground": "ink",
      "radius": 4
     }
-   }
+   },
+   "when": "shortcutSet"
+  },
+  {
+   "kind": "shape",
+   "shape": "rrect",
+   "rect": [
+    40.0,
+    648.0,
+    730.0,
+    96.0
+   ],
+   "fill": "inkLift",
+   "radius": 4,
+   "edge": "slate",
+   "when": "shortcutNone"
+  },
+  {
+   "kind": "control",
+   "name": "volumeKey",
+   "rect": [
+    62.0,
+    648.0,
+    432.0,
+    96.0
+   ],
+   "child": [
+    {
+     "kind": "readout",
+     "bind": "media.title",
+     "rect": [
+      0,
+      15.0,
+      432.0,
+      28
+     ],
+     "size": 28,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "bind": "media.subtitle",
+     "rect": [
+      0,
+      47.0,
+      432.0,
+      22
+     ],
+     "size": 22,
+     "family": "Barlow Condensed",
+     "weight": 400,
+     "color": "ash",
+     "align": "left",
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "bar",
+     "bind": "media.progress",
+     "rect": [
+      0,
+      77.0,
+      432.0,
+      4
+     ],
+     "fill": "brand",
+     "thickness": 4
+    }
+   ],
+   "when": "shortcutNone"
+  },
+  {
+   "kind": "control",
+   "name": "mediaTransport",
+   "rect": [
+    506.0,
+    656.0,
+    256,
+    80
+   ],
+   "style": {
+    "fill": "slate",
+    "foreground": "bone",
+    "radius": 4,
+    "primary": {
+     "fill": "brand",
+     "foreground": "ink",
+     "radius": 4
+    }
+   },
+   "when": "shortcutNone"
   },
   {
    "kind": "control",
@@ -1969,7 +3146,8 @@
     "labelSize": 26,
     "onGround": true,
     "border": "brand"
-   }
+   },
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
@@ -2029,12 +3207,23 @@
  "lock": {
   "elements": [
    {
-    "kind": "label",
-    "text": "LOCKED",
+    "kind": "glyph",
+    "name": "lock",
     "rect": [
      0,
      12,
-     160,
+     26,
+     26
+    ],
+    "color": "brand"
+   },
+   {
+    "kind": "label",
+    "text": "LOCKED",
+    "rect": [
+     36,
+     12,
+     200,
      26
     ],
     "size": 26,
@@ -2051,10 +3240,10 @@
     "rect": [
      0,
      44,
-     580,
+     636,
      190
     ],
-    "size": 170,
+    "size": 190,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "bone",
@@ -2067,7 +3256,7 @@
     "rect": [
      4,
      238,
-     576,
+     600,
      30
     ],
     "size": 30,
@@ -2085,21 +3274,22 @@
     "rect": [
      0,
      292,
-     580,
+     600,
      12
     ],
     "fill": "brand",
+    "radius": 6,
     "points": [
      [
       3.4799999999999995,
       0
      ],
      [
-      580.0,
+      600.0,
       0
      ],
      [
-      576.52,
+      596.52,
       12.0
      ],
      [
@@ -2110,11 +3300,11 @@
    },
    {
     "kind": "readout",
-    "bind": "lock.soc",
+    "bind": "lock.value",
     "rect": [
      0,
      316,
-     184,
+     636,
      84
     ],
     "size": 80,
@@ -2122,65 +3312,39 @@
     "weight": 600,
     "color": "bone",
     "align": "left",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "lock.range",
-    "rect": [
-     196,
-     316,
-     156,
-     84
-    ],
-    "size": 80,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "bone",
-    "align": "left",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "lock.unit",
-    "rect": [
-     356,
-     362,
-     60,
-     30
-    ],
-    "size": 30,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "label",
-    "text": "RANGE",
-    "rect": [
-     420,
-     362,
-     120,
-     30
-    ],
-    "size": 30,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
+    "valign": "bottom",
+    "lineHeight": 1.0,
+    "suffix": [
+     {
+      "text": "%",
+      "size": 34,
+      "color": "ash",
+      "keep": true
+     },
+     {
+      "bind": "lock.range",
+      "size": 80,
+      "color": "bone",
+      "gap": 44,
+      "keep": true
+     },
+     {
+      "bind": "lock.unitWord",
+      "size": 30,
+      "color": "ash",
+      "spacing": 2,
+      "gap": 8,
+      "keep": true
+     }
+    ]
    },
    {
     "kind": "segments",
     "bind": "lock.level",
     "rect": [
      0,
-     404,
-     580,
+     412,
+     594,
      26
     ],
     "track": "slate",
@@ -2189,16 +3353,30 @@
     "thickness": 26,
     "count": 10,
     "gap": 6,
-    "lean": 0.29
+    "lean": 0.29,
+    "roundUp": true,
+    "radius": 4
+   },
+   {
+    "kind": "glyph",
+    "name": "bolt",
+    "rect": [
+     0,
+     460,
+     26,
+     26
+    ],
+    "color": "charging",
+    "follows": "lock.charge"
    },
    {
     "kind": "readout",
     "bind": "lock.charge",
     "rect": [
-     0,
-     434,
-     580,
-     28
+     32,
+     461,
+     560,
+     24
     ],
     "size": 24,
     "family": "Barlow Condensed",

@@ -865,6 +865,10 @@ Reading tempsReading(TempsView v, String field) => switch (field) {
       'pack' => _temp(v.pack),
       // The part the one figure shows, in its level's colour.
       'label' => Reading(v.part.label, level: v.single.level),
+      'motorLabel' => Reading(TempPart.motor.label, level: v.motor.level),
+      'controllerLabel' => Reading(TempPart.controller.label, level: v.controller.level),
+      'bmsLabel' => Reading(TempPart.bms.label, level: v.bms.level),
+      'packLabel' => Reading(TempPart.pack.label, level: v.pack.level),
       _ => _unknown('temps', field),
     };
 
@@ -876,6 +880,11 @@ Reading motorReading(MotorView v, String field) => switch (field) {
       'bmsTemp' => _temp(v.bms),
       'packTemp' => _temp(v.pack),
       'tempUnit' => Reading(v.tempUnit),
+      // Each part's name, in its level's colour: a hot part reads hot twice.
+      'motorLabel' => Reading(TempPart.motor.label, level: v.motor.level),
+      'controllerLabel' => Reading(TempPart.controller.label, level: v.controller.level),
+      'bmsLabel' => Reading(TempPart.bms.label, level: v.bms.level),
+      'packLabel' => Reading(TempPart.pack.label, level: v.pack.level),
       _ => _unknown('motor', field),
     };
 

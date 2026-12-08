@@ -51,9 +51,9 @@ Map<String, Object?> motionPack(DashSkin t, String art) {
       else
         control('temps', r(x3, _figTop, tw, _figH), when: when, child: [
           shape('rrect', r(0, 0, tw, _figH), stroke: 'slate', strokeWidth: 1, radius: 20),
-          for (final (i, (name, bind)) in const [('MOTOR', 'temps.motor'), ('MCU', 'temps.controller'), ('BMS', 'temps.bms'), ('PACK', 'temps.pack')].indexed) ...[
-            label(name, r(i * tw / 4, cap, tw / 4, 20), size: 20, spacing: 4, align: 'center'),
-            readout(bind, r(i * tw / 4, val, tw / 4, 30), size: 30, align: 'center', suffix: unit(bind: 'temps.unit')),
+          for (final (i, part) in const ['motor', 'controller', 'bms', 'pack'].indexed) ...[
+            readout('temps.${part}Label', r(i * tw / 4, cap, tw / 4, 20), size: 20, color: 'ash', spacing: 4, align: 'center'),
+            readout('temps.$part', r(i * tw / 4, val, tw / 4, 30), size: 30, align: 'center', suffix: unit(bind: 'temps.unit')),
           ],
         ]),
     ];

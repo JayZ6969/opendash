@@ -618,8 +618,7 @@ class _Interpreter {
         }(),
       PackLabel() => _width(x.text, _style(x.family, x.size, x.weight, const Color(0xFF000000), spacing: x.spacing)) + suffix(x.suffix, x.family, false),
       _ => x.rect.width,
-    }
-        .ceilToDouble();
+    };
   }
 
   Widget control(PackControl e, _Scope s) {
@@ -963,8 +962,17 @@ class _ShapePainter extends CustomPainter {
     }
     final s = stroke ?? (shape == 'line' ? fill : null);
     if (s != null && (strokeWidth > 0 || shape == 'line')) {
+      // An outline lies inside its rect, as a border does.
+      final w = strokeWidth > 0 ? strokeWidth : 2.0;
+      final inner = (Offset.zero & size).deflate(w / 2);
+      final outline = switch (shape) {
+        'rect' => Path()..addRect(inner),
+        'rrect' => Path()..addRRect(RRect.fromRectAndRadius(inner, Radius.circular(math.max(0, radius - w / 2)))),
+        'circle' => Path()..addOval(inner),
+        _ => path,
+      };
       canvas.drawPath(
-        path,
+        outline,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = strokeWidth > 0 ? strokeWidth : 2

@@ -638,7 +638,7 @@ class _Reader {
   String? packId;
 
   /// Whether this pack is let off [w]: a bundled pack only, by its id.
-  bool waived(PackWaiver w) => bundled && (bundledWaivers[packId]?.contains(w) ?? false);
+  bool waived(PackWaiver w) => bundled && waiversOf(packId).contains(w);
   Set<String> extras = {};
   Set<String> assetKeys = {};
   bool complete = false;

@@ -63,6 +63,13 @@ const bundledWaivers = <String, Set<PackWaiver>>{
   'terrain': _motion,
 };
 
+/// For the waivers' own test, which takes them away one at a time: stands
+/// in for [bundledWaivers] while set.
+Map<String, Set<PackWaiver>>? debugWaivers;
+
+/// What the bundled pack [id] is let off.
+Set<PackWaiver> waiversOf(String? id) => (debugWaivers ?? bundledWaivers)[id] ?? const {};
+
 const _motion = {
   PackWaiver.mustHaveInBannerReach,
   PackWaiver.stateWordForUnit,

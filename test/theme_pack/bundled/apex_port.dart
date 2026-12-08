@@ -160,8 +160,8 @@ Map<String, Object?> apexPack(DashSkin t) {
               ..._figure('TORQUE', 'motor.torque', px + pw * 4 / 11, 40, pw * 3 / 11, unit: _unit(text: 'NM')),
               ..._figure('RPM', 'motor.rpm', px + pw * 7 / 11, 40, pw * 4 / 11),
               gauge('segments', 'power.fraction', r(px, 114, 364, 12), count: 16, gap: 4, lean: 0.29, radius: 4, thickness: 12, track: 'slate', fill: 'bone', zones: [(0.625, 'brand'), (0.875, 'redline')], regenFill: 'charging'),
-              for (final (i, (name, bind)) in const [('MOTOR', 'motor.motorTemp'), ('MCU', 'motor.controllerTemp'), ('BMS', 'motor.bmsTemp'), ('PACK', 'motor.packTemp')].indexed)
-                ..._figure(name, bind, px + i * pw / 4, pBottom - 62, pw / 4, size: 36, unit: _unit(bind: 'motor.tempUnit')),
+              for (final (i, part) in const ['motor', 'controller', 'bms', 'pack'].indexed)
+                ..._bound('motor.${part}Label', 'motor.${part}Temp', px + i * pw / 4, pBottom - 62, pw / 4, size: 36, unit: _unit(bind: 'motor.tempUnit')),
             ],
             [
               _cell(r(0, 0, _rw, _pagesH)),

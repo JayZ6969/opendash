@@ -13,6 +13,7 @@
  "palettes": [
   {
    "id": "cockpit",
+   "name": "Cockpit",
    "light": false,
    "colors": {
     "ink": "#010204",
@@ -34,6 +35,7 @@
   },
   {
    "id": "cockpit-light",
+   "name": "Cockpit Light",
    "light": true,
    "colors": {
     "ink": "#F2F4F8",
@@ -101,7 +103,8 @@
   "noticeAt": [
    480.0,
    578.0
-  ]
+  ],
+  "tourMode": "the word at the foot"
  },
  "dash": {
   "elements": [

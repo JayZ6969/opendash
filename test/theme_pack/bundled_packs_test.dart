@@ -79,8 +79,11 @@ void main() {
         expect([h.volume.style, h.volume.at, h.volume.fontFamily, h.volume.accent, h.volume.onCharging],
             [ch.volume.style, ch.volume.at, ch.volume.fontFamily, ch.volume.accent, ch.volume.onCharging]);
         expect([h.badge?.top, h.badge?.onCharging], [ch.badge?.top, ch.badge?.onCharging]);
-        // Apex's way back from What's new moves (apex_port.dart).
-        if (id != 'apex') expect(h.noticeAt, ch.noticeAt);
+        expect(h.noticeAt, ch.noticeAt);
+        expect([h.lock.faceLeft, h.lock.keypadRect], [ch.lock.faceLeft, ch.lock.keypadRect]);
+        expect([pack.tour?.mode, pack.tour?.shortcutKey, pack.tour?.panel?.id, pack.tour?.panel?.names, pack.tour?.panel?.trip],
+            [code.tour?.mode, code.tour?.shortcutKey, code.tour?.panel?.id, code.tour?.panel?.names, code.tour?.panel?.trip]);
+        expect([for (final p in pack.palettes) p.palette.name], [for (final p in code.palettes) p.palette.name]);
       });
     });
   }
