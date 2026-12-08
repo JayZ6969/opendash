@@ -566,7 +566,7 @@ class PackInbox extends Notifier<void> {
     if (part == 'dash' && theme is PackTheme && theme.layout != null) return _ownUnderLayout(theme, palettes, picture, extra);
     final regions = part == 'dash'
         ? [for (final r in theme.groundRegions) CoreRegion(r.id, r.rect, r.kind.name)]
-        : PackCore.lockRegionsFor(theme.host.lock.layout.name);
+        : PackCore.lockRegionsFor(theme.host.lock.layout.name, faceLeft: theme.host.lock.faceLeft);
     final riding = part == 'dash';
     final r = await Isolate.run(() => checkGroundUnder(regions, palettes, picture, where: 'picture', extra: extra, riding: riding));
     return (refusal: r.refusals.firstOrNull?.message, scrims: r.refusals.isEmpty ? r.scrims : const <String, double>{});
@@ -716,7 +716,7 @@ Future<({PackRefusal? refusal, Map<String, double> scrims})> judgePicturesOffThr
       if ((p.light ? lockBg.light : lockBg.dark) case PackImage(:final asset)) {
         final picture = pictures[asset];
         if (picture == null) return (refusal: PackRefusal(PackRule.picture, 'assets.$asset', 'The picture was not decoded.'), scrims: const {});
-        final r = checkGroundUnder(PackCore.lockRegionsFor(pack.host.lockLayout), [p], picture, where: 'lock', riding: false);
+        final r = checkGroundUnder(PackCore.lockRegionsFor(pack.host.lockLayout, faceLeft: pack.host.lockLook.faceLeft), [p], picture, where: 'lock', riding: false);
         if (r.refusals.isNotEmpty) return (refusal: r.refusals.first, scrims: const {});
         for (final MapEntry(:key, :value) in r.scrims.entries) {
           scrims['lock.$key'] = (scrims['lock.$key'] ?? 0) > value ? scrims['lock.$key']! : value;

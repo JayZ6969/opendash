@@ -36,6 +36,12 @@ flutter:
     - assets/fonts/OFL-ChakraPetch.txt
     - assets/licenses/apex-theme.txt
     # Only the pack the app itself reads; the rest are held by the test suite.
+    - assets/packs/apex.odtheme
+    - assets/packs/pulse.odtheme
+    - assets/packs/ember.odtheme
+    - assets/packs/blades.odtheme
+    - assets/packs/ribbon.odtheme
+    - assets/packs/terrain.odtheme
     - assets/packs/cockpit.odtheme
   fonts:
     - family: Archivo

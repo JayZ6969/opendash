@@ -17,6 +17,9 @@ import 'package:opendash/themes/registry.dart';
 
 import 'package:opendash/theme_pack/color_maths.dart';
 
+import 'package:opendash/themes/pack/pack_theme.dart';
+
+import '../theme_pack/bundled/ports.dart';
 import '../theme_pack/fixture_packs.dart';
 import 'support.dart';
 
@@ -25,8 +28,10 @@ import 'support.dart';
 /// are one per element, keys and empty tracks among them, which no code
 /// theme is measured by).
 final _measured = [
-  ...themeRegistry,
-  for (final p in bundledPackThemes) _Ported(p, themeById(p.id.substring('pack-'.length))),
+  // Apex and the Motion themes are packs now: each is measured by the
+  // regions its code theme declared, as it was beside it.
+  for (final t in themeRegistry) portedThemes.containsKey(t.id) && t is PackTheme ? _Ported(t, portedThemes[t.id]!) : t,
+  for (final p in bundledPackThemes) _Ported(p, portedThemes[p.id.substring('pack-'.length)]!),
 ];
 
 class _Ported extends DashSkin {

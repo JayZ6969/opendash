@@ -32,6 +32,12 @@ class PulseArt extends MotionArt {
   @override
   bool get ambient => true;
 
+  @override
+  void resetPhase() {
+    _phase = 0;
+    _ring.fillRange(0, _ring.length, 0);
+  }
+
   // The speed's digits keep a clear field, as the mode badge does: no dots
   // within 16 px of the hero, fading in over the next 24 px.
   static final _hero = ArtLayout.hero.inflate(16);

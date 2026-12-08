@@ -55,7 +55,8 @@ class ThemeList extends ConsumerWidget {
     final stored = {for (final p in ref.read(packStoreProvider)?.index() ?? const <StoredPack>[]) p.storedId: p};
     Widget card(DashSkin t) {
       final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
-      final pack = t is PackTheme ? t : null;
+      // A pack shipped inside OpenDash is one of its own themes: no origin, no Remove.
+      final pack = t is PackTheme && !t.bundled ? t : null;
       // Offered, never applied: the rider starts it, as a trial.
       final update = switch (stored[t.id]) {
         final p? => galleryUpdateFor(galleryIndex, p),
@@ -106,10 +107,10 @@ class ThemeList extends ConsumerWidget {
 
     final families = <String, List<DashSkin>>{};
     for (final t in themes) {
-      if (t is PackTheme) continue;
+      if (t is PackTheme && !t.bundled) continue;
       if (t.family case final f?) (families[f.id] ??= []).add(t);
     }
-    final installed = [for (final t in themes) if (t is PackTheme) t];
+    final installed = [for (final t in themes) if (t is PackTheme && !t.bundled) t];
     // Set aside: no theme to show, but still on the scooter and in the way
     // of the room for others until the rider takes it off.
     final aside = [for (final p in stored.values) if (p.setAside) p];
@@ -118,7 +119,7 @@ class ThemeList extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Theme', key: ValueKey('theme-list-top')),
-        wrap(themes.where((t) => t.family == null && t is! PackTheme)),
+        wrap(themes.where((t) => t.family == null && !(t is PackTheme && !t.bundled))),
         for (final members in families.values) ...[
           const SizedBox(height: 24),
           Text(members.first.family!.name,

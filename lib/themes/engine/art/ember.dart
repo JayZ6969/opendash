@@ -23,6 +23,11 @@ class EmberArt extends MotionArt {
   @override
   bool get ambient => true;
 
+  @override
+  void resetPhase() {
+    _road = _hills = 0;
+  }
+
   Path _capsule(Offset c, double w, double h) =>
       Path()..addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: w, height: h), Radius.circular(h / 2)));
 

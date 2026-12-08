@@ -276,6 +276,9 @@ class CoreKit implements ClusterKit {
     );
   }
   @override
+  Widget tempsAll(Widget Function(BuildContext, bool) builder) =>
+      Consumer(builder: (context, ref, _) => builder(context, ref.watch(tempsViewProvider.select((t) => t.all))));
+  @override
   Widget today(Widget Function(BuildContext, TodayView) builder) => _read('today', todayViewProvider, builder);
   @override
   Widget charging(Widget Function(BuildContext, ChargingView) builder) => _read('charging', chargingViewProvider, builder);
@@ -286,6 +289,26 @@ class CoreKit implements ClusterKit {
   Widget pages({required String id, required Size size, required List<Widget> children, required Widget Function(BuildContext, bool) dot}) {
     placed.add('pages');
     return _Pages(id: id, size: size, pages: children, dot: dot);
+  }
+
+  @override
+  Widget glyph(String name, {required double size, required Color color}) => coreGlyph(name, size: size, color: color);
+
+  @override
+  Widget block(String name, {required Size size, required BlockStyle style}) {
+    placed.add('block');
+    return SizedBox.fromSize(
+      size: size,
+      child: Consumer(builder: (context, ref, _) {
+        final p = ref.watch(uiThemeProvider);
+        return switch (name) {
+          'todayModes' => _TodayModes(ref.watch(todayViewProvider), p, style),
+          'chargeRanges' => _ChargeRanges(ref.watch(chargingViewProvider), p, style),
+          'chargeHistory' => _ChargeHistory(ref.watch(chargeRowsProvider), p, style),
+          _ => const SizedBox.shrink(),
+        };
+      }),
+    );
   }
 
   @override
@@ -1801,4 +1824,175 @@ class _Entrance extends StatelessWidget {
     if (a == null) return builder(context, 1);
     return AnimatedBuilder(animation: a, builder: (context, _) => builder(context, a.value));
   }
+}
+
+/// Core's glyphs a theme or a pack may place, by name.
+Widget coreGlyph(String name, {required double size, required Color color}) => Icon(
+      switch (name) {
+        'lock' => Icons.lock_rounded,
+        'bolt' => Icons.bolt_rounded,
+        _ => Icons.refresh_rounded,
+      },
+      size: size,
+      color: color,
+    );
+
+// ------------------------------------------------------------------ lists
+// Core's lists (`ClusterKit.block`), first drawn for Apex's pages.
+
+TextStyle _blockType(BlockStyle s, double size, Color color, {double spacing = 0}) => TextStyle(
+      fontFamily: s.fontFamily ?? 'Archivo',
+      fontSize: size,
+      height: 1.0,
+      letterSpacing: spacing,
+      color: color,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+/// Today's distance in each mode: a bar, the mode, its distance.
+class _TodayModes extends StatelessWidget {
+  const _TodayModes(this.t, this.p, this.style);
+  final TodayView t;
+  final DashPalette p;
+  final BlockStyle style;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.bottomLeft,
+        child: Row(
+          children: [
+            for (final m in t.modes)
+              Expanded(
+                child: Padding(
+                  key: ValueKey('${style.keys ?? 'block-mode'}-${m.mode?.name ?? 'custom'}'),
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, c) => Stack(children: [
+                          Container(height: 6, color: p.slate),
+                          Container(height: 6, width: c.maxWidth * m.fraction, color: m.colorIn(p)),
+                        ]),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _blockType(style, 20, m.colorIn(p), spacing: 1)),
+                      Text(m.distance, style: _blockType(style, 28, p.bone)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+Widget _blockTitle(String text, DashPalette p, BlockStyle s) => Text(text, style: _blockType(s, 20, s.accent ?? p.ash, spacing: 3));
+
+/// What a full battery is worth in each mode the scooter has.
+class _ChargeRanges extends StatelessWidget {
+  const _ChargeRanges(this.c, this.p, this.style);
+  final ChargingView c;
+  final DashPalette p;
+  final BlockStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = c.ranges.length > 4 ? 36.0 : 44.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _blockTitle('RANGE BY MODE', p, style),
+        const SizedBox(height: 8),
+        for (final r in c.ranges)
+          Padding(
+            key: ValueKey('${style.keys ?? 'block-range'}-${r.mode?.name ?? 'custom'}'),
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SizedBox(
+              height: row,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 160,
+                    height: row - 4,
+                    child: CustomPaint(
+                      painter: SlantPainter(r.colorIn(p), lean: style.slanted ? 0.29 : 0),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _blockType(style, 22, p.ink, spacing: 2)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(r.value, style: _blockType(style, row - 6, r.approx ? p.ash : p.bone)),
+                  const SizedBox(width: 8),
+                  SizedBox(width: 44, child: Text(c.distanceUnit, style: _blockType(style, 20, p.ash, spacing: 1))),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The last five sessions.
+class _ChargeHistory extends StatelessWidget {
+  const _ChargeHistory(this.rows, this.p, this.style);
+  final List<ChargeRow> rows;
+  final DashPalette p;
+  final BlockStyle style;
+
+  static const _cols = [86.0, 114.0, 104.0, 72.0];
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _blockTitle('CHARGE HISTORY', p, style),
+          const SizedBox(height: 8),
+          if (rows.isEmpty)
+            Expanded(child: Center(child: Text('NO SESSIONS YET', style: _blockType(style, 24, p.ash, spacing: 2))))
+          else ...[
+            Row(children: [
+              for (final (i, h) in const ['DATE', 'BATTERY', 'ENERGY', 'TIME'].indexed)
+                SizedBox(width: _cols[i], child: Text(h, style: _blockType(style, 20, p.ash, spacing: 1))),
+            ]),
+            const SizedBox(height: 4),
+            for (final (i, r) in rows.indexed)
+              SizedBox(
+                key: ValueKey('${style.keys ?? 'block-history'}-$i'),
+                height: 33,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    SizedBox(width: _cols[0], child: Text(r.date.toUpperCase(), style: _blockType(style, 28, p.ash))),
+                    SizedBox(width: _cols[1], child: Text('${r.from}–${r.to}%', style: _blockType(style, 28, p.bone))),
+                    SizedBox(
+                      width: _cols[2],
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [Text(r.kwh, style: _blockType(style, 28, p.charging)), Text(' KWH', style: _blockType(style, 20, p.ash))],
+                      ),
+                    ),
+                    SizedBox(
+                      width: _cols[3],
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [Text('${r.minutes}', style: _blockType(style, 28, p.bone)), Text(' MIN', style: _blockType(style, 20, p.ash))],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      );
 }

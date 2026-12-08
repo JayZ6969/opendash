@@ -50,7 +50,9 @@ void main() {
       "export '../../models/vehicle_data.dart' show DriveMode;",
       "export '../../theme/dash_theme.dart' show DashTheme, DashPalette;",
       "export 'readouts.dart';",
-      "export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore;",
+      "export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore, PackSuffix, PackGlyph, PackBlock, PackGroup, PackTicks, packRedline;",
+      "export '../../theme_pack/pack_scenes.dart' show PackWhen;",
+      "export 'shapes.dart';",
       "import 'readouts.dart';",
     ]);
     expect(directives('lib/themes/engine/readouts.dart'), [

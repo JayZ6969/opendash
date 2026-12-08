@@ -26,6 +26,7 @@
  "palettes": [
   {
    "id": "apex",
+   "name": "Apex",
    "light": false,
    "colors": {
     "ink": "#0A0A0A",
@@ -47,6 +48,7 @@
   },
   {
    "id": "apex-light",
+   "name": "Apex Light",
    "light": true,
    "colors": {
     "ink": "#F2F2F2",
@@ -98,7 +100,8 @@
    "buttonRadius": 4.0,
    "filledButtons": true,
    "upperCase": true,
-   "emergencyHeight": 64.0
+   "emergencyHeight": 64.0,
+   "faceLeft": 40.0
   },
   "settings": {
    "fontFamily": "Barlow Condensed",
@@ -127,14 +130,15 @@
    "onCharging": true
   },
   "noticeAt": [
-   652,
-   150
+   40.0,
+   228.0
   ]
  },
  "dash": {
   "elements": [
    {
     "kind": "segments",
+    "id": "apex-power",
     "bind": "power.fraction",
     "rect": [
      40.0,
@@ -148,21 +152,28 @@
     "count": 30,
     "gap": 6,
     "lean": 0.29,
+    "radius": 4,
+    "regenFill": "charging",
     "zones": [
      {
       "from": 0.6,
       "fill": "brand"
+     },
+     {
+      "from": 0.866,
+      "fill": "redline"
      }
     ]
    },
    {
-    "kind": "label",
-    "text": "PWR",
+    "kind": "readout",
+    "id": "apex-power-label",
+    "bind": "power.shortWord",
     "rect": [
      40.0,
-     132.0,
-     120,
-     28
+     133.0,
+     300,
+     26
     ],
     "size": 26,
     "family": "Barlow Condensed",
@@ -174,28 +185,12 @@
    },
    {
     "kind": "readout",
-    "bind": "power.limitedWord",
+    "id": "apex-power-value",
+    "bind": "power.magnitude",
     "rect": [
-     170.0,
+     934.0,
      132.0,
-     140,
-     28
-    ],
-    "size": 26,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "power.kw",
-    "rect": [
-     1074.0,
-     132.0,
-     110,
+     300,
      28
     ],
     "size": 28,
@@ -204,44 +199,37 @@
     "color": "bone",
     "align": "right",
     "spacing": 1,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "label",
-    "text": "KW",
-    "rect": [
-     1190.0,
-     132.0,
-     44,
-     28
-    ],
-    "size": 28,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "bone",
-    "align": "left",
-    "spacing": 1,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "suffix": {
+     "text": "KW",
+     "size": 28,
+     "color": "bone",
+     "spacing": 1,
+     "space": true
+    }
    },
    {
     "kind": "readout",
+    "id": "apex-hero",
     "bind": "hero.text",
     "rect": [
      20,
-     216.0,
+     188.0,
      620,
-     272.0
+     300.0
     ],
-    "size": 272.0,
+    "size": 300,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "bone",
     "align": "right",
     "spacing": -4,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "colorParked": "brand"
    },
    {
     "kind": "readout",
+    "id": "apex-caption",
     "bind": "hero.unit",
     "rect": [
      652,
@@ -255,43 +243,50 @@
     "color": "ash",
     "align": "left",
     "spacing": 3,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "when": "heroSpeed"
    },
    {
     "kind": "readout",
-    "bind": "hero.word",
+    "bind": "hero.stacked",
     "rect": [
      652,
      422.0,
-     166,
-     30
-    ],
-    "size": 24,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "accent",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "battery.soc",
-    "rect": [
-     652,
-     458.0,
      160,
-     30
+     60
     ],
     "size": 28,
     "family": "Barlow Condensed",
     "weight": 600,
-    "color": "bone",
+    "color": "accent",
     "align": "left",
-    "lineHeight": 1.0
+    "valign": "top",
+    "spacing": 3,
+    "lineHeight": 1.0,
+    "when": "heroSpeed"
+   },
+   {
+    "kind": "readout",
+    "bind": "hero.stacked",
+    "rect": [
+     652,
+     386.0,
+     160,
+     60
+    ],
+    "size": 28,
+    "family": "Barlow Condensed",
+    "weight": 600,
+    "color": "accent",
+    "align": "left",
+    "valign": "top",
+    "spacing": 3,
+    "lineHeight": 1.0,
+    "when": "heroLetter"
    },
    {
     "kind": "shape",
+    "id": "apex-slash",
     "shape": "poly",
     "rect": [
      40.0,
@@ -300,6 +295,7 @@
      14
     ],
     "fill": "brand",
+    "radius": 6,
     "points": [
      [
       4.06,
@@ -321,6 +317,7 @@
    },
    {
     "kind": "shape",
+    "id": "apex-stats",
     "shape": "rrect",
     "rect": [
      40.0,
@@ -330,37 +327,29 @@
     ],
     "fill": "inkLift",
     "radius": 4,
-    "when": "navIdle"
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     528.0,
-     4,
-     100.0
-    ],
-    "fill": "slate",
+    "edge": "slate",
     "when": "navIdle"
    },
    {
     "kind": "control",
     "name": "trip",
     "rect": [
-     60.0,
+     64.0,
      528.0,
-     340,
+     169.0,
      100.0
     ],
+    "style": {
+     "flow": "left"
+    },
     "figure": [
      {
-      "kind": "label",
-      "text": "TRIP",
+      "kind": "readout",
+      "bind": "trip.word",
       "rect": [
        0,
-       17.0,
-       60,
+       0,
+       169.0,
        20
       ],
       "size": 20,
@@ -369,32 +358,23 @@
       "color": "ash",
       "align": "left",
       "spacing": 2,
-      "lineHeight": 1.0
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "trip.unit",
+       "size": 20,
+       "color": "ash",
+       "spacing": 2,
+       "space": true
+      }
      },
      {
       "kind": "readout",
-      "bind": "trip.unit",
-      "rect": [
-       64,
-       17.0,
-       60,
-       20
-      ],
-      "size": 20,
-      "family": "Barlow Condensed",
-      "weight": 600,
-      "color": "ash",
-      "align": "left",
-      "spacing": 2,
-      "lineHeight": 1.0
-     },
-     {
-      "kind": "readout",
+      "id": "apex-trip",
       "bind": "trip.value",
       "rect": [
        0,
-       43.0,
-       300,
+       26,
+       169.0,
        40
       ],
       "size": 40,
@@ -405,63 +385,242 @@
       "lineHeight": 1.0
      }
     ],
-    "when": "navIdle"
-   },
-   {
-    "kind": "label",
-    "text": "ODO",
-    "rect": [
-     400.0,
-     545.0,
-     50,
-     20
+    "reset": [
+     {
+      "kind": "glyph",
+      "id": "apex-trip-reset-mark",
+      "name": "reset",
+      "rect": [
+       0,
+       0,
+       28,
+       28
+      ],
+      "color": "brand"
+     }
     ],
-    "size": 20,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0,
     "when": "navIdle"
    },
    {
-    "kind": "readout",
-    "bind": "ride.unit",
+    "kind": "group",
     "rect": [
-     454.0,
+     402.0,
      545.0,
-     60,
-     20
+     338.0,
+     66
     ],
-    "size": 20,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0,
-    "when": "navIdle"
+    "when": [
+     "navIdle",
+     "batteryAsideOff"
+    ],
+    "children": [
+     {
+      "kind": "label",
+      "text": "ODO",
+      "rect": [
+       0,
+       0,
+       338.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "ride.unit",
+       "size": 20,
+       "color": "ash",
+       "spacing": 2,
+       "space": true
+      }
+     },
+     {
+      "kind": "readout",
+      "bind": "ride.odo",
+      "rect": [
+       0,
+       26,
+       338.0,
+       40
+      ],
+      "size": 40,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ]
    },
    {
-    "kind": "readout",
-    "bind": "ride.odo",
+    "kind": "group",
     "rect": [
-     400.0,
+     233.0,
+     545.0,
+     169.0,
+     66
+    ],
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ],
+    "children": [
+     {
+      "kind": "label",
+      "text": "ODO",
+      "rect": [
+       0,
+       0,
+       169.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0,
+      "suffix": {
+       "bind": "ride.unit",
+       "size": 20,
+       "color": "ash",
+       "spacing": 2,
+       "space": true
+      }
+     },
+     {
+      "kind": "readout",
+      "bind": "ride.odo",
+      "rect": [
+       0,
+       26,
+       169.0,
+       40
+      ],
+      "size": 40,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "id": "apex-battery-aside",
+    "rect": [
+     402.0,
+     545.0,
+     169.0,
+     66
+    ],
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ],
+    "children": [
+     {
+      "kind": "label",
+      "text": "BATTERY",
+      "rect": [
+       0,
+       0,
+       169.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "battery.soc",
+      "rect": [
+       0,
+       26,
+       169.0,
+       40
+      ],
+      "size": 40,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ]
+   },
+   {
+    "kind": "group",
+    "id": "apex-range-aside",
+    "rect": [
      571.0,
-     320,
-     40
+     545.0,
+     169.0,
+     66
     ],
-    "size": 40,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "bone",
-    "align": "left",
-    "lineHeight": 1.0,
-    "when": "navIdle"
+    "when": [
+     "navIdle",
+     "batteryAside"
+    ],
+    "children": [
+     {
+      "kind": "readout",
+      "bind": "range.word",
+      "rect": [
+       0,
+       0,
+       169.0,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "ash",
+      "align": "left",
+      "spacing": 2,
+      "lineHeight": 1.0,
+      "suffix": [
+       {
+        "bind": "range.unit",
+        "size": 20,
+        "color": "ash",
+        "spacing": 2,
+        "space": true
+       }
+      ]
+     },
+     {
+      "kind": "readout",
+      "bind": "range.value",
+      "rect": [
+       0,
+       26,
+       169.0,
+       40
+      ],
+      "size": 40,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     }
+    ]
    },
    {
     "kind": "shape",
+    "id": "apex-nav",
     "shape": "rrect",
     "rect": [
      40.0,
@@ -471,39 +630,30 @@
     ],
     "fill": "inkLift",
     "radius": 4,
-    "when": "navActive"
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     528.0,
-     4,
-     100.0
-    ],
-    "fill": "brand",
+    "edge": "brand",
     "when": "navActive"
    },
    {
     "kind": "control",
     "name": "turnArrow",
     "rect": [
-     56.0,
+     60.0,
      552.0,
      52,
      52
     ],
     "style": {
-     "foreground": "brand"
+     "foreground": "brand",
+     "fill": "inkLift"
     },
     "when": "navActive"
    },
    {
     "kind": "readout",
+    "id": "apex-nav-distance",
     "bind": "nav.distance",
     "rect": [
-     122.0,
+     126.0,
      528.0,
      140,
      100.0
@@ -513,15 +663,17 @@
     "weight": 600,
     "color": "brand",
     "align": "left",
+    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
     "kind": "readout",
     "bind": "nav.instruction",
     "rect": [
-     272.0,
+     276.0,
      528.0,
-     300,
+     224,
      100.0
     ],
     "size": 28,
@@ -529,23 +681,28 @@
     "weight": 600,
     "color": "bone",
     "align": "left",
+    "lineHeight": 1.0,
+    "lines": 2,
     "when": "navActive"
    },
    {
     "kind": "readout",
-    "bind": "nav.total",
+    "id": "apex-nav-totals",
+    "bind": "nav.totals",
     "rect": [
-     582.0,
+     506.0,
      528.0,
-     96,
+     174,
      100.0
     ],
     "size": 28,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "ash",
-    "align": "left",
+    "align": "right",
     "spacing": 1,
+    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
@@ -564,21 +721,48 @@
     "name": "modeBadge",
     "rect": [
      820.0,
-     216.0,
+     188.0,
      420.0,
-     80
+     96.0
     ],
-    "style": {
-     "fill": "mode",
-     "radius": 6
-    },
     "child": [
      {
+      "kind": "shape",
+      "shape": "poly",
+      "rect": [
+       0,
+       0,
+       420.0,
+       96.0
+      ],
+      "fill": "mode",
+      "radius": 6,
+      "points": [
+       [
+        27.839999999999996,
+        0
+       ],
+       [
+        420.0,
+        0
+       ],
+       [
+        392.16,
+        96.0
+       ],
+       [
+        0,
+        96.0
+       ]
+      ]
+     },
+     {
       "kind": "readout",
+      "id": "apex-mode-label",
       "bind": "mode.label",
       "rect": [
        48,
-       8,
+       16,
        324.0,
        64
       ],
@@ -603,12 +787,20 @@
     ],
     "dot": {
      "active": "brand",
-     "idle": "slate"
+     "idle": "slate",
+     "shape": "dash"
     },
+    "names": [
+     "battery",
+     "performance",
+     "today"
+    ],
+    "trip": 2,
     "children": [
      [
       {
        "kind": "shape",
+       "id": "apex-battery",
        "shape": "rrect",
        "rect": [
         0,
@@ -617,26 +809,17 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "readout",
-       "bind": "battery.soc",
+       "id": "apex-soc",
+       "bind": "battery.value",
        "rect": [
-        24,
+        28.0,
         16,
-        300,
+        376.0,
         96
        ],
        "size": 96,
@@ -644,15 +827,21 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "text": "%",
+        "size": 36,
+        "color": "ash",
+        "keep": true
+       }
       },
       {
        "kind": "segments",
        "bind": "battery.level",
        "rect": [
-        24,
+        28.0,
         122,
-        346,
+        364,
         24
        ],
        "track": "slate",
@@ -661,15 +850,18 @@
        "thickness": 24,
        "count": 10,
        "gap": 6,
-       "lean": 0.29
+       "lean": 0.29,
+       "roundUp": true,
+       "radius": 4
       },
       {
        "kind": "readout",
+       "id": "apex-range",
        "bind": "range.value",
        "rect": [
-        24,
+        28.0,
         196.0,
-        120,
+        376.0,
         56
        ],
        "size": 56,
@@ -677,46 +869,22 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "range.unit",
-       "rect": [
-        150,
-        224.0,
-        50,
-        26
-       ],
-       "size": 26,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "range.word",
-       "rect": [
-        204,
-        224.0,
-        190,
-        26
-       ],
-       "size": 26,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "valign": "bottom",
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "range.unitWord",
+        "size": 26,
+        "color": "ash",
+        "spacing": 2,
+        "gap": 8,
+        "keep": true
+       }
       }
      ],
      [
       {
        "kind": "shape",
+       "id": "apex-performance",
        "shape": "rrect",
        "rect": [
         0,
@@ -725,24 +893,14 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "label",
        "text": "PERFORMANCE",
        "rect": [
-        24,
+        28.0,
         12,
         300,
         20
@@ -756,109 +914,158 @@
        "lineHeight": 1.0
       },
       {
-       "kind": "label",
-       "text": "POWER",
+       "kind": "group",
+       "id": "apex-perf-power",
        "rect": [
-        24,
+        28.0,
         40,
-        138.1818181818182,
-        20
+        136.72727272727272,
+        66
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "readout",
+         "bind": "power.word",
+         "rect": [
+          0,
+          0,
+          136.72727272727272,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "bind": "power.magnitude",
+         "rect": [
+          0,
+          26,
+          136.72727272727272,
+          40
+         ],
+         "size": 40,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "text": "KW",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "power.kw",
+       "kind": "group",
+       "id": "apex-perf-torque",
        "rect": [
-        24,
-        66,
-        138.1818181818182,
-        40
-       ],
-       "size": 40,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "label",
-       "text": "TORQUE",
-       "rect": [
-        162.1818181818182,
+        164.72727272727272,
         40,
-        103.63636363636364,
-        20
+        102.54545454545455,
+        66
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "label",
+         "text": "TORQUE",
+         "rect": [
+          0,
+          0,
+          102.54545454545455,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "bind": "motor.torque",
+         "rect": [
+          0,
+          26,
+          102.54545454545455,
+          40
+         ],
+         "size": 40,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "text": "NM",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "motor.torque",
+       "kind": "group",
+       "id": "apex-perf-rpm",
        "rect": [
-        162.1818181818182,
-        66,
-        103.63636363636364,
-        40
-       ],
-       "size": 40,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "label",
-       "text": "RPM",
-       "rect": [
-        265.8181818181818,
+        267.27272727272725,
         40,
-        138.1818181818182,
-        20
+        136.72727272727272,
+        66
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "motor.rpm",
-       "rect": [
-        265.8181818181818,
-        66,
-        138.1818181818182,
-        40
-       ],
-       "size": 40,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "label",
+         "text": "RPM",
+         "rect": [
+          0,
+          0,
+          136.72727272727272,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "bind": "motor.rpm",
+         "rect": [
+          0,
+          26,
+          136.72727272727272,
+          40
+         ],
+         "size": 40,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0
+        }
+       ]
       },
       {
        "kind": "segments",
+       "id": "apex-perf-bar",
        "bind": "power.fraction",
        "rect": [
-        24,
+        28.0,
         114,
         364,
         12
@@ -869,149 +1076,228 @@
        "count": 16,
        "gap": 4,
        "lean": 0.29,
+       "radius": 4,
+       "regenFill": "charging",
        "zones": [
         {
          "from": 0.625,
          "fill": "brand"
+        },
+        {
+         "from": 0.875,
+         "fill": "redline"
         }
        ]
       },
       {
-       "kind": "label",
-       "text": "MOTOR",
+       "kind": "group",
        "rect": [
-        24.0,
+        28.0,
         190.0,
-        91.0,
-        20
+        94.0,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "readout",
+         "bind": "motor.motorLabel",
+         "rect": [
+          0,
+          0,
+          94.0,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-temp-motor",
+         "bind": "motor.motorTemp",
+         "rect": [
+          0,
+          26,
+          94.0,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "motor.tempUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "motor.motorTemp",
+       "kind": "group",
        "rect": [
-        24.0,
-        216.0,
-        91.0,
-        36
-       ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "label",
-       "text": "MCU",
-       "rect": [
-        119.0,
+        122.0,
         190.0,
-        91.0,
-        20
+        94.0,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "readout",
+         "bind": "motor.controllerLabel",
+         "rect": [
+          0,
+          0,
+          94.0,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-temp-controller",
+         "bind": "motor.controllerTemp",
+         "rect": [
+          0,
+          26,
+          94.0,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "motor.tempUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "motor.controllerTemp",
+       "kind": "group",
        "rect": [
-        119.0,
         216.0,
-        91.0,
-        36
-       ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "label",
-       "text": "BMS",
-       "rect": [
-        214.0,
         190.0,
-        91.0,
-        20
+        94.0,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "readout",
+         "bind": "motor.bmsLabel",
+         "rect": [
+          0,
+          0,
+          94.0,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-temp-bms",
+         "bind": "motor.bmsTemp",
+         "rect": [
+          0,
+          26,
+          94.0,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "motor.tempUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "motor.bmsTemp",
+       "kind": "group",
        "rect": [
-        214.0,
-        216.0,
-        91.0,
-        36
-       ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "label",
-       "text": "PACK",
-       "rect": [
-        309.0,
+        310.0,
         190.0,
-        91.0,
-        20
+        94.0,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
-      },
-      {
-       "kind": "readout",
-       "bind": "motor.packTemp",
-       "rect": [
-        309.0,
-        216.0,
-        91.0,
-        36
-       ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
+       "children": [
+        {
+         "kind": "readout",
+         "bind": "motor.packLabel",
+         "rect": [
+          0,
+          0,
+          94.0,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-temp-pack",
+         "bind": "motor.packTemp",
+         "rect": [
+          0,
+          26,
+          94.0,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "motor.tempUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       }
      ],
      [
       {
        "kind": "shape",
+       "id": "apex-today",
        "shape": "rrect",
        "rect": [
         0,
@@ -1020,24 +1306,14 @@
         264.0
        ],
        "fill": "inkLift",
-       "radius": 4
-      },
-      {
-       "kind": "shape",
-       "shape": "rect",
-       "rect": [
-        0,
-        0,
-        4,
-        264.0
-       ],
-       "fill": "slate"
+       "radius": 4,
+       "edge": "slate"
       },
       {
        "kind": "label",
        "text": "TODAY",
        "rect": [
-        24,
+        28.0,
         12,
         80,
         20
@@ -1048,15 +1324,35 @@
        "color": "brand",
        "align": "left",
        "spacing": 3,
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "when": "todayUnrated"
+      },
+      {
+       "kind": "label",
+       "text": "TODAY",
+       "rect": [
+        28.0,
+        18.6664,
+        80,
+        20
+       ],
+       "size": 20,
+       "family": "Barlow Condensed",
+       "weight": 600,
+       "color": "brand",
+       "align": "left",
+       "spacing": 3,
+       "lineHeight": 1.0,
+       "when": "todayRated"
       },
       {
        "kind": "readout",
+       "id": "apex-today-efficiency",
        "bind": "today.efficiency",
        "rect": [
-        120,
-        4,
-        90,
+        109.0,
+        12,
+        260,
         28
        ],
        "size": 28,
@@ -1064,129 +1360,658 @@
        "weight": 600,
        "color": "bone",
        "align": "left",
-       "lineHeight": 1.0
+       "lineHeight": 1.0,
+       "suffix": {
+        "bind": "today.efficiencyUnit",
+        "size": 20,
+        "color": "ash",
+        "spacing": 1,
+        "gap": 4
+       },
+       "when": "todayRated"
       },
       {
-       "kind": "readout",
-       "bind": "today.efficiencyUnit",
+       "kind": "group",
        "rect": [
-        214,
-        10,
-        80,
-        20
+        28.0,
+        38.0,
+        117.33333333333333,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 1,
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "THIS RIDE",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-ride",
+         "bind": "today.rideDistance",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "label",
-       "text": "DISTANCE",
+       "kind": "group",
        "rect": [
-        24,
-        38,
-        118.66666666666667,
-        20
+        153.33333333333331,
+        38.0,
+        117.33333333333333,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "DISTANCE",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-distance",
+         "bind": "today.distance",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "today.distance",
+       "kind": "group",
        "rect": [
-        24,
-        64,
-        118.66666666666667,
-        36
+        278.66666666666663,
+        38.0,
+        117.33333333333333,
+        62
        ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "TOP",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-top",
+         "bind": "today.top",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.speedUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "label",
-       "text": "TOP",
+       "kind": "group",
        "rect": [
-        150.66666666666669,
-        38,
-        118.66666666666667,
-        20
+        28.0,
+        108.0,
+        117.33333333333333,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "USED",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-used",
+         "bind": "today.used",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "text": "KWH",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "today.top",
+       "kind": "group",
        "rect": [
-        150.66666666666669,
-        64,
-        118.66666666666667,
-        36
+        153.33333333333331,
+        108.0,
+        117.33333333333333,
+        62
        ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "REGEN",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-regen",
+         "bind": "today.regen",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "charging",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "label",
-       "text": "USED",
+       "kind": "group",
        "rect": [
-        277.33333333333337,
-        38,
-        118.66666666666667,
-        20
+        278.66666666666663,
+        108.0,
+        117.33333333333333,
+        62
        ],
-       "size": 20,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "ash",
-       "align": "left",
-       "spacing": 2,
-       "lineHeight": 1.0
+       "when": "todayUnrated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "AVG",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-avg",
+         "bind": "today.average",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.speedUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
       },
       {
-       "kind": "readout",
-       "bind": "today.used",
+       "kind": "group",
        "rect": [
-        277.33333333333337,
-        64,
-        118.66666666666667,
-        36
+        28.0,
+        46.0,
+        117.33333333333333,
+        62
        ],
-       "size": 36,
-       "family": "Barlow Condensed",
-       "weight": 600,
-       "color": "bone",
-       "align": "left",
-       "lineHeight": 1.0
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "THIS RIDE",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-ride",
+         "bind": "today.rideDistance",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "group",
+       "rect": [
+        153.33333333333331,
+        46.0,
+        117.33333333333333,
+        62
+       ],
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "DISTANCE",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-distance",
+         "bind": "today.distance",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "group",
+       "rect": [
+        278.66666666666663,
+        46.0,
+        117.33333333333333,
+        62
+       ],
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "TOP",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-top",
+         "bind": "today.top",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.speedUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "group",
+       "rect": [
+        28.0,
+        116.0,
+        117.33333333333333,
+        62
+       ],
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "USED",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-used",
+         "bind": "today.used",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "text": "KWH",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "group",
+       "rect": [
+        153.33333333333331,
+        116.0,
+        117.33333333333333,
+        62
+       ],
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "REGEN",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-regen",
+         "bind": "today.regen",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "charging",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.distanceUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "group",
+       "rect": [
+        278.66666666666663,
+        116.0,
+        117.33333333333333,
+        62
+       ],
+       "when": "todayRated",
+       "children": [
+        {
+         "kind": "label",
+         "text": "AVG",
+         "rect": [
+          0,
+          0,
+          117.33333333333333,
+          20
+         ],
+         "size": 20,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "ash",
+         "align": "left",
+         "spacing": 2,
+         "lineHeight": 1.0
+        },
+        {
+         "kind": "readout",
+         "id": "apex-today-avg",
+         "bind": "today.average",
+         "rect": [
+          0,
+          26,
+          117.33333333333333,
+          36
+         ],
+         "size": 36,
+         "family": "Barlow Condensed",
+         "weight": 600,
+         "color": "bone",
+         "align": "left",
+         "lineHeight": 1.0,
+         "suffix": {
+          "bind": "today.speedUnit",
+          "size": 20,
+          "color": "ash",
+          "gap": 4
+         }
+        }
+       ]
+      },
+      {
+       "kind": "block",
+       "id": "apex-mode",
+       "name": "todayModes",
+       "rect": [
+        28.0,
+        188.0,
+        376.0,
+        64
+       ],
+       "family": "Barlow Condensed"
       }
      ]
     ]
    },
    {
     "kind": "shape",
+    "id": "apex-media",
     "shape": "rrect",
     "rect": [
      40.0,
@@ -1195,26 +2020,17 @@
      96.0
     ],
     "fill": "inkLift",
-    "radius": 4
-   },
-   {
-    "kind": "shape",
-    "shape": "rect",
-    "rect": [
-     40.0,
-     648.0,
-     4,
-     96.0
-    ],
-    "fill": "slate"
+    "radius": 4,
+    "edge": "slate",
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
     "name": "volumeKey",
     "rect": [
-     58.0,
+     62.0,
      648.0,
-     226.0,
+     222.0,
      96.0
     ],
     "child": [
@@ -1224,7 +2040,7 @@
       "rect": [
        0,
        15.0,
-       226.0,
+       222.0,
        28
       ],
       "size": 28,
@@ -1240,7 +2056,7 @@
       "rect": [
        0,
        47.0,
-       226.0,
+       222.0,
        22
       ],
       "size": 22,
@@ -1256,14 +2072,14 @@
       "rect": [
        0,
        77.0,
-       226.0,
+       222.0,
        4
       ],
-      "track": "slate",
       "fill": "brand",
       "thickness": 4
      }
-    ]
+    ],
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
@@ -1283,7 +2099,101 @@
       "foreground": "ink",
       "radius": 4
      }
-    }
+    },
+    "when": "shortcutSet"
+   },
+   {
+    "kind": "shape",
+    "id": "apex-media",
+    "shape": "rrect",
+    "rect": [
+     40.0,
+     648.0,
+     730.0,
+     96.0
+    ],
+    "fill": "inkLift",
+    "radius": 4,
+    "edge": "slate",
+    "when": "shortcutNone"
+   },
+   {
+    "kind": "control",
+    "name": "volumeKey",
+    "rect": [
+     62.0,
+     648.0,
+     432.0,
+     96.0
+    ],
+    "child": [
+     {
+      "kind": "readout",
+      "bind": "media.title",
+      "rect": [
+       0,
+       15.0,
+       432.0,
+       28
+      ],
+      "size": 28,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "bone",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "media.subtitle",
+      "rect": [
+       0,
+       47.0,
+       432.0,
+       22
+      ],
+      "size": 22,
+      "family": "Barlow Condensed",
+      "weight": 400,
+      "color": "ash",
+      "align": "left",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "bar",
+      "bind": "media.progress",
+      "rect": [
+       0,
+       77.0,
+       432.0,
+       4
+      ],
+      "fill": "brand",
+      "thickness": 4
+     }
+    ],
+    "when": "shortcutNone"
+   },
+   {
+    "kind": "control",
+    "name": "mediaTransport",
+    "rect": [
+     506.0,
+     656.0,
+     256,
+     80
+    ],
+    "style": {
+     "fill": "slate",
+     "foreground": "bone",
+     "radius": 4,
+     "primary": {
+      "fill": "brand",
+      "foreground": "ink",
+      "radius": 4
+     }
+    },
+    "when": "shortcutNone"
    },
    {
     "kind": "control",
@@ -1302,7 +2212,8 @@
      "labelSize": 26,
      "onGround": true,
      "border": "brand"
-    }
+    },
+    "when": "shortcutSet"
    },
    {
     "kind": "control",
@@ -1365,7 +2276,7 @@
      820.0,
      296.0,
      420.0,
-     432
+     344.0
     ],
     "style": {
      "radius": 4,
@@ -1378,6 +2289,7 @@
  "charging": [
   {
    "kind": "segments",
+   "id": "apex-charge-band",
    "bind": "charging.level",
    "rect": [
     40.0,
@@ -1386,36 +2298,40 @@
     40
    ],
    "track": "slate",
-   "fill": "charging",
+   "fill": "charge",
    "thickness": 40,
    "count": 30,
    "gap": 6,
-   "lean": 0.29
+   "lean": 0.29,
+   "roundUp": true,
+   "radius": 4
   },
   {
    "kind": "readout",
-   "bind": "charging.status",
+   "id": "apex-charge-status",
+   "bind": "charging.line",
    "rect": [
     40.0,
-    132.0,
+    133.0,
     500,
-    28
+    26
    ],
    "size": 26,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "charging",
+   "color": "charge",
    "align": "left",
    "spacing": 2,
    "lineHeight": 1.0
   },
   {
    "kind": "readout",
+   "id": "apex-charge-rate",
    "bind": "charging.rateKw",
    "rect": [
-    1074.0,
+    934.0,
     132.0,
-    110,
+    300,
     28
    ],
    "size": 28,
@@ -1424,49 +2340,41 @@
    "color": "bone",
    "align": "right",
    "spacing": 1,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "KW",
-   "rect": [
-    1190.0,
-    132.0,
-    44,
-    28
-   ],
-   "size": 28,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "spacing": 1,
-   "lineHeight": 1.0
+   "lineHeight": 1.0,
+   "suffix": {
+    "text": "KW",
+    "size": 28,
+    "color": "bone",
+    "spacing": 1,
+    "space": true
+   }
   },
   {
    "kind": "readout",
+   "id": "apex-hero",
    "bind": "charging.soc",
    "rect": [
     20,
-    216.0,
+    188.0,
     620,
-    272.0
+    300.0
    ],
-   "size": 272.0,
+   "size": 300,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "charging",
+   "color": "charge",
    "align": "right",
    "spacing": -4,
    "lineHeight": 1.0
   },
   {
    "kind": "readout",
-   "bind": "charging.tenth",
+   "id": "apex-charge-unit",
+   "bind": "charging.tenthSign",
    "rect": [
     652,
     378.0,
-    60,
+    160,
     36
    ],
    "size": 36,
@@ -1478,24 +2386,25 @@
    "lineHeight": 1.0
   },
   {
-   "kind": "label",
-   "text": "%",
+   "kind": "readout",
+   "bind": "charging.fullWord",
    "rect": [
-    714,
-    378.0,
-    40,
-    36
+    652,
+    422.0,
+    160,
+    28
    ],
-   "size": 36,
+   "size": 28,
    "family": "Barlow Condensed",
    "weight": 600,
-   "color": "ash",
+   "color": "eco",
    "align": "left",
    "spacing": 3,
    "lineHeight": 1.0
   },
   {
    "kind": "shape",
+   "id": "apex-slash",
    "shape": "poly",
    "rect": [
     40.0,
@@ -1504,6 +2413,7 @@
     14
    ],
    "fill": "brand",
+   "radius": 6,
    "points": [
     [
      4.06,
@@ -1525,6 +2435,7 @@
   },
   {
    "kind": "shape",
+   "id": "apex-charge-card",
    "shape": "rrect",
    "rect": [
     40.0,
@@ -1533,153 +2444,623 @@
     100.0
    ],
    "fill": "inkLift",
-   "radius": 4
+   "radius": 4,
+   "edge": "charge"
+  },
+  {
+   "kind": "group",
+   "rect": [
+    64.0,
+    545.0,
+    169.0,
+    66
+   ],
+   "when": "chargeBelow80",
+   "children": [
+    {
+     "kind": "label",
+     "text": "80% AT",
+     "rect": [
+      0,
+      0,
+      169.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-80",
+     "bind": "charging.to80At",
+     "rect": [
+      0,
+      26,
+      169.0,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "charging",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    233.0,
+    545.0,
+    169.0,
+    66
+   ],
+   "when": "chargeBelow80",
+   "children": [
+    {
+     "kind": "label",
+     "text": "FULL AT",
+     "rect": [
+      0,
+      0,
+      169.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-full",
+     "bind": "charging.fullAt",
+     "rect": [
+      0,
+      26,
+      169.0,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "charging",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    402.0,
+    545.0,
+    169.0,
+    66
+   ],
+   "when": "chargeBelow80",
+   "children": [
+    {
+     "kind": "label",
+     "text": "ADDED",
+     "rect": [
+      0,
+      0,
+      169.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-added",
+     "bind": "charging.addedKwh",
+     "rect": [
+      0,
+      26,
+      169.0,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0,
+     "suffix": {
+      "text": "KWH",
+      "size": 20,
+      "color": "ash",
+      "gap": 4
+     }
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    571.0,
+    545.0,
+    169.0,
+    58
+   ],
+   "when": "chargeBelow80",
+   "children": [
+    {
+     "kind": "label",
+     "text": "STARTED",
+     "rect": [
+      0,
+      0,
+      169.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-started",
+     "bind": "charging.started",
+     "rect": [
+      0,
+      26,
+      169.0,
+      32
+     ],
+     "size": 32,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    64.0,
+    545.0,
+    225.33333333333334,
+    66
+   ],
+   "when": "chargeTimed",
+   "children": [
+    {
+     "kind": "label",
+     "text": "FULL AT",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-full",
+     "bind": "charging.fullAt",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "charging",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    289.33333333333337,
+    545.0,
+    225.33333333333334,
+    66
+   ],
+   "when": "chargeTimed",
+   "children": [
+    {
+     "kind": "label",
+     "text": "ADDED",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-added",
+     "bind": "charging.addedKwh",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0,
+     "suffix": {
+      "text": "KWH",
+      "size": 20,
+      "color": "ash",
+      "gap": 4
+     }
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    514.6666666666667,
+    545.0,
+    225.33333333333334,
+    58
+   ],
+   "when": "chargeTimed",
+   "children": [
+    {
+     "kind": "label",
+     "text": "STARTED",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-started",
+     "bind": "charging.started",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      32
+     ],
+     "size": 32,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    64.0,
+    545.0,
+    225.33333333333334,
+    66
+   ],
+   "when": "chargeFull",
+   "children": [
+    {
+     "kind": "label",
+     "text": "BATTERY",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-done",
+     "bind": "charging.fullWord",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "eco",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    289.33333333333337,
+    545.0,
+    225.33333333333334,
+    66
+   ],
+   "when": "chargeFull",
+   "children": [
+    {
+     "kind": "label",
+     "text": "ADDED",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-added",
+     "bind": "charging.addedKwh",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0,
+     "suffix": {
+      "text": "KWH",
+      "size": 20,
+      "color": "ash",
+      "gap": 4
+     }
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    514.6666666666667,
+    545.0,
+    225.33333333333334,
+    58
+   ],
+   "when": "chargeFull",
+   "children": [
+    {
+     "kind": "label",
+     "text": "STARTED",
+     "rect": [
+      0,
+      0,
+      225.33333333333334,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-started",
+     "bind": "charging.started",
+     "rect": [
+      0,
+      26,
+      225.33333333333334,
+      32
+     ],
+     "size": 32,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    64.0,
+    545.0,
+    338.0,
+    66
+   ],
+   "when": "chargeIdle",
+   "children": [
+    {
+     "kind": "label",
+     "text": "ADDED",
+     "rect": [
+      0,
+      0,
+      338.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-added",
+     "bind": "charging.addedKwh",
+     "rect": [
+      0,
+      26,
+      338.0,
+      40
+     ],
+     "size": 40,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0,
+     "suffix": {
+      "text": "KWH",
+      "size": 20,
+      "color": "ash",
+      "gap": 4
+     }
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "rect": [
+    402.0,
+    545.0,
+    338.0,
+    58
+   ],
+   "when": "chargeIdle",
+   "children": [
+    {
+     "kind": "label",
+     "text": "STARTED",
+     "rect": [
+      0,
+      0,
+      338.0,
+      20
+     ],
+     "size": 20,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "ash",
+     "align": "left",
+     "spacing": 2,
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "id": "apex-charge-started",
+     "bind": "charging.started",
+     "rect": [
+      0,
+      26,
+      338.0,
+      32
+     ],
+     "size": 32,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    }
+   ]
   },
   {
    "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    40.0,
-    528.0,
-    4,
-    100.0
-   ],
-   "fill": "charging"
-  },
-  {
-   "kind": "label",
-   "text": "FULL AT",
-   "rect": [
-    60.0,
-    545.0,
-    160,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.fullAt",
-   "rect": [
-    60.0,
-    571.0,
-    160,
-    40
-   ],
-   "size": 40,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "charging",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "ADDED",
-   "rect": [
-    230.0,
-    545.0,
-    108,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.addedKwh",
-   "rect": [
-    230.0,
-    571.0,
-    108,
-    40
-   ],
-   "size": 40,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "KWH",
-   "rect": [
-    340.0,
-    589.0,
-    50,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "STARTED",
-   "rect": [
-    400.0,
-    545.0,
-    200,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.started",
-   "rect": [
-    400.0,
-    571.0,
-    200,
-    32
-   ],
-   "size": 32,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "shape",
-   "shape": "rrect",
+   "id": "apex-charge-badge",
+   "shape": "poly",
    "rect": [
     820.0,
-    216.0,
+    188.0,
     420.0,
-    68.0
+    96.0
    ],
    "fill": "mode",
-   "radius": 6
+   "radius": 6,
+   "points": [
+    [
+     27.839999999999996,
+     0
+    ],
+    [
+     420.0,
+     0
+    ],
+    [
+     392.16,
+     96.0
+    ],
+    [
+     0,
+     96.0
+    ]
+   ]
   },
   {
    "kind": "readout",
    "bind": "mode.label",
    "rect": [
-    868.0,
-    224.0,
-    324.0,
+    848.0,
+    208.0,
+    364.0,
     56
    ],
    "size": 56,
@@ -1691,169 +3072,332 @@
    "lineHeight": 1.0
   },
   {
-   "kind": "shape",
-   "shape": "rrect",
+   "kind": "pages",
+   "id": "apex-charge-panel",
    "rect": [
     820.0,
     296.0,
     420.0,
-    264.0
+    344.0
    ],
-   "fill": "inkLift",
-   "radius": 4
-  },
-  {
-   "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    820.0,
-    296.0,
-    4,
-    264.0
-   ],
-   "fill": "slate"
-  },
-  {
-   "kind": "label",
-   "text": "CHARGE",
-   "rect": [
-    844.0,
-    308.0,
-    120,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "brand",
-   "align": "left",
-   "spacing": 3,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "RANGE",
-   "rect": [
-    844.0,
-    336.0,
-    190.0,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "range.value",
-   "rect": [
-    844.0,
-    362.0,
-    190.0,
-    64
-   ],
-   "size": 64,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "label",
-   "text": "PACK",
-   "rect": [
-    1034.0,
-    336.0,
-    190.0,
-    20
-   ],
-   "size": 20,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "ash",
-   "align": "left",
-   "spacing": 2,
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.packTemp",
-   "rect": [
-    1034.0,
-    362.0,
-    190.0,
-    64
-   ],
-   "size": 64,
-   "family": "Barlow Condensed",
-   "weight": 600,
-   "color": "bone",
-   "align": "left",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "control",
-   "name": "chargeLimitKey",
-   "rect": [
-    844.0,
-    468.0,
-    380.0,
-    80
-   ],
-   "child": [
-    {
-     "kind": "shape",
-     "shape": "rect",
-     "rect": [
-      0,
-      0,
-      4,
-      80
-     ],
-     "fill": "brand"
-    },
-    {
-     "kind": "label",
-     "text": "LIMIT",
-     "rect": [
-      18,
-      8,
-      120,
-      20
-     ],
-     "size": 20,
-     "family": "Barlow Condensed",
-     "weight": 600,
-     "color": "brand",
-     "align": "left",
-     "spacing": 2,
-     "lineHeight": 1.0
-    },
-    {
-     "kind": "readout",
-     "bind": "charging.limit",
-     "rect": [
-      18,
-      34,
-      200,
-      36
-     ],
-     "size": 36,
-     "family": "Barlow Condensed",
-     "weight": 600,
-     "color": "bone",
-     "align": "left",
-     "lineHeight": 1.0
-    }
+   "dot": {
+    "active": "brand",
+    "idle": "slate",
+    "shape": "dash"
+   },
+   "children": [
+    [
+     {
+      "kind": "shape",
+      "id": "apex-charge-info",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "label",
+      "text": "CHARGE",
+      "rect": [
+       28.0,
+       12,
+       120,
+       20
+      ],
+      "size": 20,
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "color": "brand",
+      "align": "left",
+      "spacing": 3,
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "group",
+      "id": "apex-charge-range",
+      "rect": [
+       28.0,
+       40,
+       188.0,
+       90
+      ],
+      "children": [
+       {
+        "kind": "readout",
+        "bind": "range.word",
+        "rect": [
+         0,
+         0,
+         188.0,
+         20
+        ],
+        "size": 20,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "ash",
+        "align": "left",
+        "spacing": 2,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "bind": "range.value",
+        "rect": [
+         0,
+         26,
+         188.0,
+         64
+        ],
+        "size": 64,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "bone",
+        "align": "left",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "range.unit",
+         "size": 20,
+         "color": "ash",
+         "gap": 4,
+         "keep": true
+        }
+       }
+      ]
+     },
+     {
+      "kind": "group",
+      "id": "apex-charge-pack",
+      "rect": [
+       216.0,
+       40,
+       188.0,
+       90
+      ],
+      "children": [
+       {
+        "kind": "label",
+        "text": "PACK",
+        "rect": [
+         0,
+         0,
+         188.0,
+         20
+        ],
+        "size": 20,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "ash",
+        "align": "left",
+        "spacing": 2,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "bind": "charging.packTemp",
+        "rect": [
+         0,
+         26,
+         188.0,
+         64
+        ],
+        "size": 64,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "bone",
+        "align": "left",
+        "lineHeight": 1.0,
+        "suffix": {
+         "bind": "charging.tempUnit",
+         "size": 20,
+         "color": "ash",
+         "gap": 4
+        }
+       }
+      ]
+     },
+     {
+      "kind": "shape",
+      "shape": "rect",
+      "rect": [
+       28.0,
+       172.0,
+       4,
+       80
+      ],
+      "fill": "slate"
+     },
+     {
+      "kind": "group",
+      "id": "apex-charge-charger",
+      "rect": [
+       46.0,
+       181.0,
+       160,
+       62
+      ],
+      "children": [
+       {
+        "kind": "label",
+        "text": "CHARGER",
+        "rect": [
+         0,
+         0,
+         160,
+         20
+        ],
+        "size": 20,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "ash",
+        "align": "left",
+        "spacing": 2,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "bind": "charging.charger",
+        "rect": [
+         0,
+         26,
+         160,
+         36
+        ],
+        "size": 36,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "bone",
+        "align": "left",
+        "lineHeight": 1.0
+       }
+      ]
+     },
+     {
+      "kind": "control",
+      "name": "chargeLimitKey",
+      "rect": [
+       221.0,
+       172.0,
+       183.0,
+       80
+      ],
+      "child": [
+       {
+        "kind": "shape",
+        "shape": "rect",
+        "rect": [
+         0,
+         0,
+         4,
+         80
+        ],
+        "fill": "brand"
+       },
+       {
+        "kind": "label",
+        "text": "LIMIT · EDIT",
+        "rect": [
+         18,
+         9,
+         160,
+         20
+        ],
+        "size": 20,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "brand",
+        "align": "left",
+        "spacing": 2,
+        "lineHeight": 1.0
+       },
+       {
+        "kind": "readout",
+        "id": "apex-charge-limit",
+        "bind": "charging.limitWord",
+        "rect": [
+         18,
+         35,
+         160,
+         36
+        ],
+        "size": 36,
+        "family": "Barlow Condensed",
+        "weight": 600,
+        "color": "bone",
+        "align": "left",
+        "lineHeight": 1.0
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "kind": "shape",
+      "id": "apex-ranges",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "block",
+      "id": "apex-range",
+      "name": "chargeRanges",
+      "rect": [
+       28.0,
+       12,
+       376.0,
+       240
+      ],
+      "family": "Barlow Condensed",
+      "slanted": true,
+      "accent": "brand"
+     }
+    ],
+    [
+     {
+      "kind": "shape",
+      "shape": "rrect",
+      "rect": [
+       0,
+       0,
+       420.0,
+       264.0
+      ],
+      "fill": "inkLift",
+      "radius": 4,
+      "edge": "slate"
+     },
+     {
+      "kind": "block",
+      "id": "apex-history",
+      "name": "chargeHistory",
+      "rect": [
+       28.0,
+       12,
+       376.0,
+       240
+      ],
+      "family": "Barlow Condensed",
+      "accent": "brand"
+     }
+    ]
    ]
   },
   {
    "kind": "shape",
+   "id": "apex-media",
    "shape": "rrect",
    "rect": [
     40.0,
@@ -1862,26 +3406,17 @@
     96.0
    ],
    "fill": "inkLift",
-   "radius": 4
-  },
-  {
-   "kind": "shape",
-   "shape": "rect",
-   "rect": [
-    40.0,
-    648.0,
-    4,
-    96.0
-   ],
-   "fill": "slate"
+   "radius": 4,
+   "edge": "slate",
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
    "name": "volumeKey",
    "rect": [
-    58.0,
+    62.0,
     648.0,
-    226.0,
+    222.0,
     96.0
    ],
    "child": [
@@ -1891,7 +3426,7 @@
      "rect": [
       0,
       15.0,
-      226.0,
+      222.0,
       28
      ],
      "size": 28,
@@ -1907,7 +3442,7 @@
      "rect": [
       0,
       47.0,
-      226.0,
+      222.0,
       22
      ],
      "size": 22,
@@ -1923,14 +3458,14 @@
      "rect": [
       0,
       77.0,
-      226.0,
+      222.0,
       4
      ],
-     "track": "slate",
      "fill": "brand",
      "thickness": 4
     }
-   ]
+   ],
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
@@ -1950,7 +3485,101 @@
      "foreground": "ink",
      "radius": 4
     }
-   }
+   },
+   "when": "shortcutSet"
+  },
+  {
+   "kind": "shape",
+   "id": "apex-media",
+   "shape": "rrect",
+   "rect": [
+    40.0,
+    648.0,
+    730.0,
+    96.0
+   ],
+   "fill": "inkLift",
+   "radius": 4,
+   "edge": "slate",
+   "when": "shortcutNone"
+  },
+  {
+   "kind": "control",
+   "name": "volumeKey",
+   "rect": [
+    62.0,
+    648.0,
+    432.0,
+    96.0
+   ],
+   "child": [
+    {
+     "kind": "readout",
+     "bind": "media.title",
+     "rect": [
+      0,
+      15.0,
+      432.0,
+      28
+     ],
+     "size": 28,
+     "family": "Barlow Condensed",
+     "weight": 600,
+     "color": "bone",
+     "align": "left",
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "readout",
+     "bind": "media.subtitle",
+     "rect": [
+      0,
+      47.0,
+      432.0,
+      22
+     ],
+     "size": 22,
+     "family": "Barlow Condensed",
+     "weight": 400,
+     "color": "ash",
+     "align": "left",
+     "lineHeight": 1.0
+    },
+    {
+     "kind": "bar",
+     "bind": "media.progress",
+     "rect": [
+      0,
+      77.0,
+      432.0,
+      4
+     ],
+     "fill": "brand",
+     "thickness": 4
+    }
+   ],
+   "when": "shortcutNone"
+  },
+  {
+   "kind": "control",
+   "name": "mediaTransport",
+   "rect": [
+    506.0,
+    656.0,
+    256,
+    80
+   ],
+   "style": {
+    "fill": "slate",
+    "foreground": "bone",
+    "radius": 4,
+    "primary": {
+     "fill": "brand",
+     "foreground": "ink",
+     "radius": 4
+    }
+   },
+   "when": "shortcutNone"
   },
   {
    "kind": "control",
@@ -1969,7 +3598,8 @@
     "labelSize": 26,
     "onGround": true,
     "border": "brand"
-   }
+   },
+   "when": "shortcutSet"
   },
   {
    "kind": "control",
@@ -2029,12 +3659,24 @@
  "lock": {
   "elements": [
    {
-    "kind": "label",
-    "text": "LOCKED",
+    "kind": "glyph",
+    "name": "lock",
     "rect": [
      0,
      12,
-     160,
+     26,
+     26
+    ],
+    "color": "brand"
+   },
+   {
+    "kind": "label",
+    "id": "lock-apex-tag",
+    "text": "LOCKED",
+    "rect": [
+     36,
+     12,
+     200,
      26
     ],
     "size": 26,
@@ -2047,14 +3689,15 @@
    },
    {
     "kind": "readout",
+    "id": "lock-time",
     "bind": "lock.time",
     "rect": [
      0,
      44,
-     580,
+     636,
      190
     ],
-    "size": 170,
+    "size": 190,
     "family": "Barlow Condensed",
     "weight": 600,
     "color": "bone",
@@ -2063,11 +3706,12 @@
    },
    {
     "kind": "readout",
+    "id": "lock-date",
     "bind": "lock.date",
     "rect": [
      4,
      238,
-     576,
+     600,
      30
     ],
     "size": 30,
@@ -2085,21 +3729,22 @@
     "rect": [
      0,
      292,
-     580,
+     600,
      12
     ],
     "fill": "brand",
+    "radius": 6,
     "points": [
      [
       3.4799999999999995,
       0
      ],
      [
-      580.0,
+      600.0,
       0
      ],
      [
-      576.52,
+      596.52,
       12.0
      ],
      [
@@ -2110,11 +3755,12 @@
    },
    {
     "kind": "readout",
-    "bind": "lock.soc",
+    "id": "lock-soc",
+    "bind": "lock.value",
     "rect": [
      0,
      316,
-     184,
+     636,
      84
     ],
     "size": 80,
@@ -2122,65 +3768,42 @@
     "weight": 600,
     "color": "bone",
     "align": "left",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "lock.range",
-    "rect": [
-     196,
-     316,
-     156,
-     84
-    ],
-    "size": 80,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "bone",
-    "align": "left",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "lock.unit",
-    "rect": [
-     356,
-     362,
-     60,
-     30
-    ],
-    "size": 30,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "label",
-    "text": "RANGE",
-    "rect": [
-     420,
-     362,
-     120,
-     30
-    ],
-    "size": 30,
-    "family": "Barlow Condensed",
-    "weight": 600,
-    "color": "ash",
-    "align": "left",
-    "spacing": 2,
-    "lineHeight": 1.0
+    "valign": "bottom",
+    "lineHeight": 1.0,
+    "suffix": [
+     {
+      "text": "%",
+      "size": 34,
+      "color": "ash",
+      "keep": true
+     },
+     {
+      "id": "lock-range",
+      "bind": "lock.range",
+      "size": 80,
+      "color": "bone",
+      "gap": 44,
+      "keep": true
+     },
+     {
+      "id": "lock-range-caption",
+      "bind": "lock.unitWord",
+      "size": 30,
+      "color": "ash",
+      "spacing": 2,
+      "gap": 8,
+      "keep": true
+     }
+    ]
    },
    {
     "kind": "segments",
+    "id": "lock-apex-segments",
     "bind": "lock.level",
     "rect": [
      0,
-     404,
-     580,
+     412,
+     594,
      26
     ],
     "track": "slate",
@@ -2189,16 +3812,31 @@
     "thickness": 26,
     "count": 10,
     "gap": 6,
-    "lean": 0.29
+    "lean": 0.29,
+    "roundUp": true,
+    "radius": 4
+   },
+   {
+    "kind": "glyph",
+    "name": "bolt",
+    "rect": [
+     0,
+     460,
+     26,
+     26
+    ],
+    "color": "charging",
+    "follows": "lock.charge"
    },
    {
     "kind": "readout",
+    "id": "lock-charge-status",
     "bind": "lock.charge",
     "rect": [
-     0,
-     434,
-     580,
-     28
+     32,
+     461,
+     560,
+     24
     ],
     "size": 24,
     "family": "Barlow Condensed",

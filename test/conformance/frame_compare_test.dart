@@ -18,8 +18,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/state/theme_state.dart';
+import 'package:opendash/themes/engine/art/motion_art.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
@@ -53,14 +55,23 @@ Future<Uint8List> _frame(WidgetTester tester, DisplayProfile profile) async {
 }
 
 Future<Uint8List> _render(WidgetTester tester, DisplayProfile profile, DashSkin theme, String palette, String face, void Function(Dash) scene) async {
+  // Each render starts as a first start: what one left in the settings (the
+  // trip showing this ride, a notice already given) is not the other's.
+  PrefsService.resetForTest();
   final d = await Dash.boot(tester, profile, theme: theme);
-  d.container.read(themeProvider.notifier).setTheme(theme.palette(palette)!.palette);
+  d.container.read(themeProvider.notifier).setTheme(theme.palette(palette)!.palette, toast: false);
   if (face == 'lock') d.vehicle.setLocked(true);
   if (face == 'charging') d.vehicle.setCharging(true);
   await d.settle();
   scene(d);
   await d.settle();
   await tester.pump(const Duration(seconds: 2));
+  // Moving art is compared at rest: what it has eased to, its own motion at
+  // its start, whatever each render's frames did before.
+  for (final s in tester.stateList(find.byType(ArtLayer))) {
+    (s as dynamic).rest();
+  }
+  await tester.pump(const Duration(milliseconds: 40));
   return _frame(tester, profile);
 }
 
@@ -163,8 +174,15 @@ void main() {
               continue;
             }
             final key = '${profile.name} ${palette.id}: $name';
+            // Each in a test of its own: a second start in one test is not
+            // a first start (a notice already given, a timer still due).
+            Uint8List? theirs;
+            testWidgets('$key (the code theme)', (tester) async {
+              theirs = await _render(tester, profile, code, palette.id, face, scene);
+              expect(tester.takeException(), isNull);
+            });
             testWidgets(key, (tester) async {
-              final a = await _render(tester, profile, code, palette.id, face, scene);
+              final a = theirs ?? fail('the code theme was not drawn first');
               final b = await _render(tester, profile, pack, palette.id, face, scene);
               expect(tester.takeException(), isNull);
               final (share, diff) = _compare(a, b);

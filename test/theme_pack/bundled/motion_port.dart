@@ -1,96 +1,119 @@
-// The Motion layout (lib/themes/motion/motion_theme.dart) as pack elements,
-// in MotionLayout's coordinates. One layout for the five; each names its art.
-import 'package:flutter/painting.dart';
-import 'package:opendash/themes/motion/motion_theme.dart';
+// The Motion layout as pack elements, in MotionLayout's coordinates: one
+// layout for the five, each naming its art.
+import 'package:opendash/themes/engine/theme_api.dart' show DashSkin;
 
 import 'ports.dart';
 
-const _l = MotionLayout.left, _w = MotionLayout.width;
+/// MotionLayout.
+const _l = 40.0, _w = 1200.0;
+const _figTop = 568.0, _figH = 80.0, _rowTop = 656.0, _rowH = 96.0;
+const _sideL = 96.0, _sideR = 904.0, _sideW = 280.0;
 
-/// The figures' cells: flex 5, 4, 4, 4 across the row.
-double _cellW(int i) => (i == 0 ? 5 : 4) * _w / 17;
-double _cellX(int i) => _l + [for (var k = 0; k < i; k++) _cellW(k)].fold(0.0, (a, b) => a + b);
+Map<String, Object?> _card(List<num> rect, {Object? when, String? id}) => shape('rrect', rect, fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 20, when: when, id: id);
 
-Map<String, Object?> motionPack(MotionTheme t) {
-  const figTop = MotionLayout.figuresTop, figH = MotionLayout.figuresHeight;
-  // A figure: its caption over its value, centred as a column of 20 + 8 + 30.
-  const capTop = figTop + (figH - 58) / 2, valTop = capTop + 28;
-  // Four px short of MotionLayout's 96: the keys stop where core's handle
-  // into Apps starts (y 748).
-  const rowTop = MotionLayout.rowTop, rowH = MotionLayout.rowHeight - 4;
-  // The bottom row with the shortcut key (Lock until the rider chooses).
-  const shortcutW = 240.0, appsW = 150.0, settingsW = 176.0, trunkW = 112.0, gap = 10.0;
-  const mediaW = _w - shortcutW - appsW - settingsW - trunkW - 4 * gap;
-  const keys = {'fill': 'inkLift', 'foreground': 'bone', 'radius': 20, 'fontFamily': 'Archivo', 'labelSize': 22, 'border': 'slate'};
-  // The media card's column: title 24, 6, subtitle 20, 8, the line 4.
-  const mediaTextW = mediaW - 20 - 8 - 256 - 12, colTop = (rowH - 62) / 2;
-  // A must-have stays out of the banner's reach (to y 216): the badge comes
-  // down 20 px from MotionLayout's and the speed gives it 12 px of its top.
-  final b = MotionLayout.badge.translate(0, 20), h = Rect.fromLTRB(MotionLayout.hero.left, 296, MotionLayout.hero.right, MotionLayout.hero.bottom);
-  const side = MotionLayout.sideTop + (MotionLayout.sideHeight - 94) / 2;
+Map<String, Object?> motionPack(DashSkin t, String art) {
   const nav = 'navActive', idle = 'navIdle';
+  // A figure: its caption (20) over its value (30), 8 apart, in the middle
+  // of the row.
+  const cap = (_figH - 58) / 2, val = cap + 28;
+  // A big figure (64) over its caption (20), 10 apart, in the middle of 112.
+  const side = 300 + (112 - 94) / 2;
+  Map<String, Object?> unit({String? bind, String? text, String color = 'bone'}) => sfx(bind: bind, text: text, size: 30, color: color, space: true);
+  /// The row's cells from the left, as one group: the trip, the odometer,
+  /// the power, the temperature (one figure), or all four in a cell as wide
+  /// as four.
+  Map<String, Object?> figures(bool all) {
+    final u = _w / (all ? 29 : 17);
+    final x1 = 5 * u, x2 = 9 * u, x3 = 13 * u, tw = _w - x3;
+    return together(r(_l, _figTop, _w, _figH), when: [idle, all ? 'tempsAll' : 'tempsOne'], id: 'motion-figures', [
+      control('trip', r(0, 0, 5 * u, _figH), style: {
+        'flow': 'center'
+      }, figure: [
+        readout('trip.word', r(0, 0, 5 * u, 20), size: 20, color: 'ash', spacing: 4, align: 'center'),
+        readout('trip.value', r(0, 28, 5 * u, 30), size: 30, align: 'center', id: 'motion-trip', suffix: unit(bind: 'trip.unit')),
+      ], reset: [
+        glyph('reset', r(0, 0, 26, 26), color: 'ash', id: 'motion-trip-reset-mark'),
+      ]),
+      label('ODO', r(x1, cap, 4 * u, 20), size: 20, spacing: 4, align: 'center'),
+      readout('ride.odo', r(x1, val, 4 * u, 30), size: 30, align: 'center', suffix: unit(bind: 'ride.unit')),
+      readout('power.word', r(x2, cap, 4 * u, 20), size: 20, color: 'ash', spacing: 4, align: 'center'),
+      readout('power.magnitude', r(x2, val, 4 * u, 30), size: 30, align: 'center', suffix: unit(text: 'kW')),
+      if (!all)
+        control('temps', r(x3, 0, tw, _figH), child: [
+          readout('temps.label', r(0, cap, tw, 20), size: 20, color: 'ash', spacing: 4, align: 'center'),
+          readout('temps.text', r(0, val, tw, 30), size: 30, align: 'center', id: 'motion-temp', suffix: unit(bind: 'temps.unit')),
+        ])
+      else
+        control('temps', r(x3, 0, tw, _figH), child: [
+          shape('rrect', r(0, 0, tw, _figH), stroke: 'slate', strokeWidth: 1, radius: 20, id: 'motion-temps'),
+          for (final (i, part) in const ['motor', 'controller', 'bms', 'pack'].indexed) ...[
+            readout('temps.${part}Label', r(i * tw / 4, cap, tw / 4, 20), size: 20, color: 'ash', spacing: 4, align: 'center'),
+            readout('temps.$part', r(i * tw / 4, val, tw / 4, 30), size: 30, align: 'center', id: 'motion-temp-$part', suffix: unit(bind: 'temps.unit')),
+          ],
+        ]),
+    ]);
+  }
+
+  // Now playing, then the rider's shortcut, APPS, SETTINGS and the trunk;
+  // with no shortcut chosen the media card takes its room.
+  const shortcutW = 240.0, appsW = 150.0, settingsW = 176.0, trunkW = 112.0, gap = 10.0;
+  const rest = appsW + settingsW + trunkW + 3 * gap;
+  const keys = {'fill': 'inkLift', 'foreground': 'bone', 'radius': 20, 'fontFamily': 'Archivo', 'labelSize': 22, 'border': 'slate'};
+  // The media card's column: title 24, 6, artist 20, 8, the line 4.
+  const col = (_rowH - 62) / 2;
+  List<Object?> media(double mediaW, String when) {
+    final textW = mediaW - 20 - 8 - 256 - 12;
+    return [
+      _card(r(_l, _rowTop, mediaW, _rowH), when: when, id: 'motion-media'),
+      control('volumeKey', r(_l + 20, _rowTop, textW, _rowH), when: when, child: [
+        readout('media.title', r(0, col, textW, 24), size: 24),
+        readout('media.subtitle', r(0, col + 30, textW, 20), size: 20, weight: 400, color: 'ash'),
+        // No track: the theme's line is as long as the track has played.
+        gauge('bar', 'media.progress', r(0, col + 58, textW, 4), fill: 'accent', thickness: 4),
+      ]),
+      control('mediaTransport', r(_l + mediaW - 8 - 256, _rowTop + (_rowH - 80) / 2, 256, 80), when: when, style: {
+        'fill': 'slate',
+        'foreground': 'bone',
+        'radius': 40,
+        'primary': {'fill': 'accent', 'foreground': 'ink', 'radius': 40},
+      }),
+    ];
+  }
+
   return packFrom(
     t,
     blurb: 'The mode and the speed in the middle, its art moving behind',
     dash: {
       'elements': [
-        {'kind': 'art', 'name': t.art, 'rect': r(0, 0, 1280, 768)},
-        control('modeBadge', r(b.left, b.top, b.width, b.height), child: [
-          readout('mode.label', r(0, (b.height - 41) / 2, b.width, 28), size: 28, weight: 600, spacing: 5.5, color: 'mode', align: 'center'),
-          shape('rect', r((b.width - 48) / 2, (b.height - 41) / 2 + 38, 48, 3), fill: 'mode'),
+        {'kind': 'art', 'name': art, 'rect': r(0, 0, 1280, 768), 'fields': 'art'},
+        // The mode's word in its colour over a hairline of it: 28, 10, 3.
+        control('modeBadge', r(540, 196, 200, 80), child: [
+          readout('mode.label', r(0, 19.5, 200, 28), size: 28, weight: 600, spacing: 6, color: 'mode', align: 'center', id: 'motion-mode'),
+          shape('rect', r(76, 57.5, 48, 3), fill: 'mode'),
         ]),
-        readout('hero.text', r(h.left, h.top, h.width, h.height), size: h.height, weight: 300, spacing: -4, align: 'center'),
-        // Motion's line under the speed is the state word when there is one
-        // (READY, CRUISE); a pack always shows the unit (a must-have).
-        readout('hero.unit', r(h.left, MotionLayout.unitTop, h.width, 32), size: 22, spacing: 4, color: 'ash', align: 'center', upperCase: true),
-        // The battery on the left, the range on the right: the figure over its caption.
-        readout('battery.soc', r(MotionLayout.sideLeft, side, MotionLayout.sideWidth, 64), size: 64, weight: 300),
-        label('BATTERY', r(MotionLayout.sideLeft, side + 74, MotionLayout.sideWidth, 20), size: 20, spacing: 4),
-        readout('range.value', r(MotionLayout.sideRight, side, MotionLayout.sideWidth - 52, 64), size: 64, weight: 300, align: 'right'),
-        readout('range.unit', r(MotionLayout.sideRight + MotionLayout.sideWidth - 48, side + 30, 48, 26), size: 26, color: 'ash'),
-        readout('range.word', r(MotionLayout.sideRight, side + 74, MotionLayout.sideWidth, 20), size: 20, spacing: 4, color: 'ash', align: 'right'),
-        // The figures, while no route runs.
-        control('trip', r(_cellX(0), figTop, _cellW(0), figH), when: idle, figure: [
-          label('TRIP', r(0, capTop - figTop - 2, _cellW(0), 24), size: 20, spacing: 4, align: 'center'),
-          readout('trip.value', r(0, valTop - figTop - 2, _cellW(0) / 2 + 6, 36), size: 30, align: 'right'),
-          readout('trip.unit', r(_cellW(0) / 2 + 12, valTop - figTop - 2, 60, 36), size: 30),
-        ]),
-        label('ODO', r(_cellX(1), capTop, _cellW(1), 20), size: 20, spacing: 4, align: 'center', when: idle),
-        readout('ride.odo', r(_cellX(1), valTop, _cellW(1) / 2 + 30, 30), size: 30, align: 'right', when: idle),
-        readout('ride.unit', r(_cellX(1) + _cellW(1) / 2 + 36, valTop, 60, 30), size: 30, when: idle),
-        label('POWER', r(_cellX(2), capTop, _cellW(2), 20), size: 20, spacing: 4, align: 'center', when: idle),
-        readout('power.kw', r(_cellX(2), valTop, _cellW(2) / 2 + 10, 30), size: 30, align: 'right', when: idle),
-        label('kW', r(_cellX(2) + _cellW(2) / 2 + 18, valTop, 50, 30), size: 30, color: 'bone', when: idle),
-        control('temps', r(_cellX(3), figTop, _cellW(3), figH), when: idle, child: [
-          label('MOTOR', r(0, capTop - figTop, _cellW(3), 20), size: 20, spacing: 4, align: 'center'),
-          readout('temps.text', r(0, valTop - figTop, _cellW(3) / 2 + 8, 30), size: 30, align: 'right'),
-          readout('temps.unit', r(_cellW(3) / 2 + 14, valTop - figTop, 60, 30), size: 30),
-        ]),
+        readout('hero.text', r(440, 284, 400, 168), size: 168, weight: 300, spacing: -4, align: 'center', id: 'motion-hero'),
+        // The unit, or what the scooter is doing (READY, CRUISE, REVERSE).
+        readout('hero.caption', r(440, 452, 400, 32), size: 22, spacing: 4, color: 'ash', align: 'center', upperCase: true, id: 'motion-unit'),
+        readout('battery.value', r(_sideL, side, _sideW, 64), size: 64, weight: 300, id: 'motion-soc', suffix: sfx(text: '%', size: 26, weight: 500, space: true, keep: true)),
+        label('BATTERY', r(_sideL, side + 74, _sideW, 20), size: 20, spacing: 4),
+        readout('range.value', r(_sideR, side, _sideW, 64), size: 64, weight: 300, align: 'right', id: 'motion-range', suffix: sfx(bind: 'range.unit', size: 26, weight: 500, space: true, keep: true)),
+        readout('range.word', r(_sideR, side + 74, _sideW, 20), size: 20, spacing: 4, color: 'ash', align: 'right'),
+        figures(false),
+        figures(true),
         // The turn, in the figures' place while navigation runs.
-        shape('rrect', r(_l, figTop, _w, figH), fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 20, when: nav),
-        control('turnArrow', r(_l + 20, figTop + (figH - 48) / 2, 48, 48), style: {'foreground': 'accent'}, when: nav),
-        readout('nav.distance', r(_l + 84, figTop, 150, figH), size: 40, lineHeight: null, when: nav),
-        readout('nav.instruction', r(_l + 246, figTop, 640, figH), size: 24, lineHeight: null, when: nav),
-        readout('nav.total', r(_l + 898, figTop, 210, figH), size: 22, color: 'ash', align: 'right', lineHeight: null, when: nav),
-        control('navClose', r(_l + _w - 80, figTop, 80, figH), when: nav),
-        // Now playing, then the rider's shortcut, APPS, SETTINGS and the trunk.
-        shape('rrect', r(_l, rowTop, mediaW, rowH), fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 20),
-        control('volumeKey', r(_l + 20, rowTop, mediaTextW, rowH), child: [
-          readout('media.title', r(0, colTop, mediaTextW, 24), size: 24),
-          readout('media.subtitle', r(0, colTop + 30, mediaTextW, 20), size: 20, weight: 400, color: 'ash'),
-          gauge('bar', 'media.progress', r(0, colTop + 58, mediaTextW, 4), track: 'slate', fill: 'accent', thickness: 4),
-        ]),
-        control('mediaTransport', r(_l + mediaW - 8 - 256, rowTop + (rowH - 80) / 2, 256, 80), style: {
-          'fill': 'slate',
-          'foreground': 'bone',
-          'radius': 40,
-          'primary': {'fill': 'accent', 'foreground': 'ink', 'radius': 40},
-        }),
-        control('shortcutKey', r(_l + mediaW + gap, rowTop, shortcutW, rowH), style: keys),
-        control('appsKey', r(_l + mediaW + shortcutW + 2 * gap, rowTop, appsW, rowH), style: keys),
-        control('settingsKey', r(_l + mediaW + shortcutW + appsW + 3 * gap, rowTop, settingsW, rowH), style: keys),
-        control('trunkKey', r(_l + _w - trunkW, rowTop, trunkW, rowH), style: keys),
-        control('modePicker', r(440, 184, 400, 432), style: {'radius': 20, 'fontFamily': 'Archivo'}),
+        _card(r(_l, _figTop, _w, _figH), when: nav, id: 'motion-nav'),
+        control('turnArrow', r(_l + 20, _figTop + (_figH - 48) / 2, 48, 48), style: {'foreground': 'accent', 'fill': 'inkLift'}, when: nav),
+        readout('nav.distance', r(_l + 84, _figTop, 150, _figH), size: 40, shrink: true, when: nav),
+        readout('nav.instruction', r(_l + 246, _figTop, 706, _figH), size: 24, lines: 2, when: nav),
+        readout('nav.totals', r(_l + 964, _figTop, 156, _figH), size: 22, color: 'ash', align: 'right', shrink: true, when: nav, id: 'motion-nav-totals'),
+        control('navClose', r(_l + _w - 80, _figTop, 80, _figH), when: nav),
+        ...media(_w - rest - shortcutW - gap, 'shortcutSet'),
+        ...media(_w - rest, 'shortcutNone'),
+        control('shortcutKey', r(_l + _w - rest - shortcutW, _rowTop, shortcutW, _rowH), when: 'shortcutSet', style: keys),
+        control('appsKey', r(_l + _w - rest + gap, _rowTop, appsW, _rowH), style: keys),
+        control('settingsKey', r(_l + _w - trunkW - gap - settingsW, _rowTop, settingsW, _rowH), style: keys),
+        control('trunkKey', r(_l + _w - trunkW, _rowTop, trunkW, _rowH), style: keys),
+        control('modePicker', r(440, 184, 400, 368), style: {'radius': 20, 'fontFamily': 'Archivo'}),
       ],
     },
   );

@@ -44,6 +44,19 @@
    "sport"
   ],
   [
+   "bolt",
+   "lock",
+   "reset"
+  ],
+  [
+   "chargeHistory",
+   "chargeRanges",
+   "todayModes"
+  ],
+  [
+   "todayModes"
+  ],
+  [
    "blades",
    "ember",
    "pulse",
@@ -75,6 +88,7 @@
   [
    "border",
    "fill",
+   "flow",
    "fontFamily",
    "foreground",
    "labelSize",
@@ -92,6 +106,7 @@
   ],
   [
    "entrance",
+   "id",
    "kind",
    "rect",
    "when"
@@ -197,7 +212,8 @@
    "colors",
    "extras",
    "id",
-   "light"
+   "light",
+   "name"
   ],
   [
    "colors",
@@ -207,8 +223,10 @@
   [
    "accent",
    "brand",
+   "charge",
    "diy",
-   "mode"
+   "mode",
+   "redline"
   ],
   [
    "begin",
@@ -256,6 +274,7 @@
    "statusStrip",
    "strip",
    "telltales",
+   "tourMode",
    "volume"
   ],
   [
@@ -267,6 +286,7 @@
    "accent",
    "buttonRadius",
    "emergencyHeight",
+   "faceLeft",
    "filledButtons",
    "fontFamily",
    "keyShape",
@@ -324,7 +344,10 @@
    "arc",
    "art",
    "bar",
+   "block",
    "control",
+   "glyph",
+   "group",
    "image",
    "label",
    "pages",
@@ -346,12 +369,17 @@
    "align",
    "bind",
    "color",
+   "colorParked",
    "family",
    "lineHeight",
+   "lines",
+   "shrink",
    "size",
    "spacing",
+   "suffix",
    "tabular",
    "upperCase",
+   "valign",
    "weight"
   ],
   [
@@ -361,16 +389,20 @@
    "lineHeight",
    "size",
    "spacing",
+   "suffix",
    "text",
+   "valign",
    "weight"
   ],
   [
    "bind",
    "fill",
    "fillByLevel",
+   "regenFill",
    "start",
    "sweep",
    "thickness",
+   "ticks",
    "track",
    "zones"
   ],
@@ -379,6 +411,7 @@
    "bind",
    "fill",
    "fillByLevel",
+   "regenFill",
    "thickness",
    "track",
    "zones"
@@ -391,9 +424,26 @@
    "fillByLevel",
    "gap",
    "lean",
+   "radius",
+   "regenFill",
+   "roundUp",
    "thickness",
    "track",
    "zones"
+  ],
+  [
+   "color",
+   "follows",
+   "name"
+  ],
+  [
+   "accent",
+   "family",
+   "name",
+   "slanted"
+  ],
+  [
+   "children"
   ],
   [
    "bind",
@@ -405,6 +455,7 @@
    "zones"
   ],
   [
+   "edge",
    "fill",
    "points",
    "radius",
@@ -428,10 +479,13 @@
   [
    "children",
    "dot",
-   "id"
+   "id",
+   "names",
+   "trip"
   ],
   [
    "colors",
+   "fields",
    "name"
   ],
   [
@@ -448,6 +502,27 @@
    "right"
   ],
   [
+   "bottom",
+   "center",
+   "top"
+  ],
+  [
+   "bind",
+   "color",
+   "gap",
+   "id",
+   "keep",
+   "size",
+   "space",
+   "spacing",
+   "text",
+   "weight"
+  ],
+  [
+   "color",
+   "size"
+  ],
+  [
    "horizontal",
    "vertical"
   ],
@@ -458,6 +533,21 @@
   [
    "fill",
    "from"
+  ],
+  [
+   "color",
+   "count",
+   "family",
+   "inset",
+   "length",
+   "minor",
+   "numeralColor",
+   "numerals",
+   "size"
+  ],
+  [
+   "color",
+   "count"
   ],
   [
    "circle",
@@ -472,22 +562,76 @@
    "fill"
   ],
   [
+   "center",
+   "left"
+  ],
+  [
    "rounded",
    "slanted"
   ],
   [
    "active",
-   "idle"
+   "idle",
+   "shape"
+  ],
+  [
+   "dash",
+   "dot"
+  ],
+  [
+   "art",
+   "readouts"
   ]
  ],
  "lib/theme_pack/pack_scenes.dart": [
   [
+   "batteryAside",
+   "batteryAsideOff",
+   "chargeBelow80",
+   "chargeFull",
+   "chargeIdle",
+   "chargeTimed",
    "charging",
+   "heroLetter",
+   "heroSpeed",
+   "lockCharging",
    "mediaHasTrack",
    "navActive",
    "navIdle",
    "parked",
-   "riding"
+   "riding",
+   "shortcutNone",
+   "shortcutSet",
+   "tempsAll",
+   "tempsOne",
+   "todayRated",
+   "todayUnrated"
+  ],
+  [
+   "batteryAside",
+   "batteryAsideOff"
+  ],
+  [
+   "tempsAll",
+   "tempsOne"
+  ],
+  [
+   "chargeBelow80",
+   "chargeFull",
+   "chargeIdle",
+   "chargeTimed"
+  ],
+  [
+   "shortcutNone",
+   "shortcutSet"
+  ],
+  [
+   "heroLetter",
+   "heroSpeed"
+  ],
+  [
+   "todayRated",
+   "todayUnrated"
   ],
   [
    "DIY",
@@ -500,11 +644,16 @@
  "bindings": [
   "battery.level:f",
   "battery.soc:t",
+  "battery.value:t",
   "charging.addedKwh:t",
+  "charging.charger:t",
   "charging.distanceUnit:t",
   "charging.fullAt:t",
+  "charging.fullWord:t",
   "charging.level:f",
   "charging.limit:t",
+  "charging.limitWord:t",
+  "charging.line:t",
   "charging.packTemp:t",
   "charging.rateKw:t",
   "charging.soc:t",
@@ -513,10 +662,13 @@
   "charging.status:t",
   "charging.tempUnit:t",
   "charging.tenth:t",
+  "charging.tenthSign:t",
   "charging.to80At:t",
   "clock:t",
+  "hero.caption:t",
   "hero.dial:f",
   "hero.speed:t",
+  "hero.stacked:t",
   "hero.text:t",
   "hero.unit:t",
   "hero.word:t",
@@ -527,14 +679,20 @@
   "lock.soc:t",
   "lock.time:t",
   "lock.unit:t",
+  "lock.unitWord:t",
+  "lock.value:t",
   "media.connected:t",
   "media.progress:f",
   "media.subtitle:t",
   "media.title:t",
   "mode.label:t",
+  "motor.bmsLabel:t",
   "motor.bmsTemp:t",
+  "motor.controllerLabel:t",
   "motor.controllerTemp:t",
+  "motor.motorLabel:t",
   "motor.motorTemp:t",
+  "motor.packLabel:t",
   "motor.packTemp:t",
   "motor.rpm:t",
   "motor.tempUnit:t",
@@ -544,18 +702,28 @@
   "nav.instruction:t",
   "nav.time:t",
   "nav.total:t",
+  "nav.totals:t",
   "power.fraction:f",
   "power.kw:t",
   "power.limitedWord:t",
+  "power.magnitude:t",
+  "power.shortWord:t",
+  "power.word:t",
   "range.unit:t",
+  "range.unitWord:t",
   "range.value:t",
   "range.word:t",
   "ride.odo:t",
   "ride.unit:t",
   "temps.bms:t",
+  "temps.bmsLabel:t",
   "temps.controller:t",
+  "temps.controllerLabel:t",
+  "temps.label:t",
   "temps.motor:t",
+  "temps.motorLabel:t",
   "temps.pack:t",
+  "temps.packLabel:t",
   "temps.text:t",
   "temps.unit:t",
   "today.average:t",
@@ -569,7 +737,8 @@
   "today.top:t",
   "today.used:t",
   "trip.unit:t",
-  "trip.value:t"
+  "trip.value:t",
+  "trip.word:t"
  ],
  "controls": [
   "appsKey",

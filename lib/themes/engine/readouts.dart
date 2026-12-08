@@ -740,19 +740,27 @@ Color levelColor(Level l, DashPalette p, Color normal) => switch (l) {
 
 /// What a pack's binding reads, as core decides it: the text, and core's
 /// state colour by name. A [level] above normal is drawn in the palette's
-/// warning or critical, [dim] in ash, whatever colour the pack asked for.
-/// Held to `packBindings` (widest reading, which bindings core colours) by
-/// `test/theme_pack/pack_bindings_test.dart`.
+/// warning or critical, [dim] in ash, and [role] in that colour of the
+/// palette (`accent` for the live accent), whatever colour the pack asked
+/// for. Held to `packBindings` (widest reading, which bindings core colours,
+/// and in what) by `test/theme_pack/pack_bindings_test.dart`.
 class Reading {
-  const Reading(this.text, {this.level = Level.normal, this.dim = false});
+  const Reading(this.text, {this.level = Level.normal, this.dim = false, this.role});
   final String text;
   final Level level;
   final bool dim;
 
+  /// A colour of the palette by name that says the state: `eco` for a
+  /// charge that is full, `charging` for regen.
+  final String? role;
+
+  /// Not known (a dash) or nothing to say: a unit is not drawn after it.
+  bool get unknown => text == _dash || text.isEmpty;
+
   @override
-  bool operator ==(Object other) => other is Reading && other.text == text && other.level == level && other.dim == dim;
+  bool operator ==(Object other) => other is Reading && other.text == text && other.level == level && other.dim == dim && other.role == role;
   @override
-  int get hashCode => Object.hash(text, level, dim);
+  int get hashCode => Object.hash(text, level, dim, role);
 }
 
 Never _unknown(String view, String field) => throw ArgumentError('$view.$field is not a reading');
@@ -761,17 +769,41 @@ const _dash = '—';
 
 Reading _temp(TempView t) => t.text == null ? const Reading(_dash, dim: true) : Reading(t.text!, level: t.level);
 
+/// The state word's colour, as every theme has drawn it: reverse and no
+/// data in the warning colour, cruise in ECO's, park assist in NORMAL's,
+/// ready and hill hold in the live accent, parked in ash.
+Reading _word(HeroView v, String text) => switch (v.word) {
+      StateWord.reverse || StateWord.noData => Reading(text, level: Level.warning),
+      StateWord.cruise => Reading(text, role: 'eco'),
+      StateWord.parkAssist => Reading(text, role: 'normal'),
+      StateWord.ready || StateWord.hillHold => Reading(text, role: 'accent'),
+      StateWord.parked || null => Reading(text, dim: true),
+    };
+
 Reading heroReading(HeroView v, String field) => switch (field) {
       'text' => Reading(v.text, level: v.kind == HeroKind.reverse ? Level.warning : Level.normal, dim: v.stale && v.kind != HeroKind.reverse),
       'speed' => v.speed == null ? const Reading(_dash, dim: true) : Reading('${v.speed}'),
       'unit' => Reading(v.unit),
       'word' => Reading(v.wordText ?? '', level: v.word == StateWord.reverse || v.word == StateWord.noData ? Level.warning : Level.normal),
+      // The line under the speed: what the scooter is doing, else the unit.
+      'caption' => v.wordText == null ? Reading(v.unit, dim: true) : _word(v, v.wordText!),
+      // The state word on two lines, broken at its first space.
+      'stacked' => v.wordText == null ? const Reading('') : _word(v, v.wordText!.replaceFirst(' ', '\n')),
       _ => _unknown('hero', field),
     };
 
+Reading _powerWord(PowerView v, String out) => v.regen
+    ? const Reading('REGEN', role: 'charging')
+    : v.limited
+        ? const Reading('LIMIT', level: Level.warning)
+        : Reading(out);
+
 Reading powerReading(PowerView v, String field) => switch (field) {
       'kw' => Reading(v.kw.toStringAsFixed(1)),
+      'magnitude' => Reading(v.kw.abs().toStringAsFixed(1)),
       'limitedWord' => Reading(v.limited ? 'LIMITED' : '', level: v.limited ? Level.warning : Level.normal),
+      'word' => _powerWord(v, 'POWER'),
+      'shortWord' => _powerWord(v, 'PWR'),
       _ => _unknown('power', field),
     };
 
@@ -779,6 +811,9 @@ Reading modeReading(ModeView v, String field) => field == 'label' ? Reading(v.la
 
 Reading batteryReading(BatteryView v, String field) => switch (field) {
       'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}%', level: v.level, dim: v.seen),
+      'value' => v.soc == null
+          ? const Reading(_dash, dim: true)
+          : Reading('${v.soc}', level: v.level, dim: v.seen, role: v.charging ? 'charging' : null),
       _ => _unknown('battery', field),
     };
 
@@ -786,6 +821,7 @@ Reading rangeReading(RangeView v, String field) => switch (field) {
       'value' => v.value == null ? const Reading(_dash, dim: true) : Reading('${v.value}', level: v.level, dim: v.approx || v.seen),
       'unit' => Reading(v.unit),
       'word' => Reading(v.word, level: v.level),
+      'unitWord' => Reading('${v.unit} ${v.word}', level: v.level),
       _ => _unknown('range', field),
     };
 
@@ -798,21 +834,23 @@ Reading rideReading(RideView v, String field) => switch (field) {
     };
 
 Reading tripReading(TripView v, String field) => switch (field) {
-      'value' => Reading(v.text),
+      'value' => Reading(v.text, dim: v.value == null),
       'unit' => Reading(v.distanceUnit),
+      'word' => Reading(v.ride ? 'THIS RIDE' : 'TRIP'),
       _ => _unknown('trip', field),
     };
 
 Reading navReading(NavView v, String field) => switch (field) {
       'instruction' => Reading(v.instruction),
-      'distance' => Reading(v.distance),
+      'distance' => Reading(v.distance.isEmpty ? _dash : v.distance),
       'time' => Reading(v.time),
       'total' => Reading(v.total),
+      'totals' => Reading(v.totals),
       _ => _unknown('nav', field),
     };
 
 Reading mediaReading(MediaView v, String field) => switch (field) {
-      'title' => Reading(v.title),
+      'title' => Reading(v.title, dim: !v.hasTrack),
       'subtitle' => Reading(v.subtitle),
       'connected' => v.connected ? const Reading('PHONE') : const Reading('NO PHONE', dim: true),
       _ => _unknown('media', field),
@@ -825,6 +863,12 @@ Reading tempsReading(TempsView v, String field) => switch (field) {
       'controller' => _temp(v.controller),
       'bms' => _temp(v.bms),
       'pack' => _temp(v.pack),
+      // The part the one figure shows, in its level's colour.
+      'label' => Reading(v.part.label, level: v.single.level),
+      'motorLabel' => Reading(TempPart.motor.label, level: v.motor.level),
+      'controllerLabel' => Reading(TempPart.controller.label, level: v.controller.level),
+      'bmsLabel' => Reading(TempPart.bms.label, level: v.bms.level),
+      'packLabel' => Reading(TempPart.pack.label, level: v.pack.level),
       _ => _unknown('temps', field),
     };
 
@@ -836,6 +880,11 @@ Reading motorReading(MotorView v, String field) => switch (field) {
       'bmsTemp' => _temp(v.bms),
       'packTemp' => _temp(v.pack),
       'tempUnit' => Reading(v.tempUnit),
+      // Each part's name, in its level's colour: a hot part reads hot twice.
+      'motorLabel' => Reading(TempPart.motor.label, level: v.motor.level),
+      'controllerLabel' => Reading(TempPart.controller.label, level: v.controller.level),
+      'bmsLabel' => Reading(TempPart.bms.label, level: v.bms.level),
+      'packLabel' => Reading(TempPart.pack.label, level: v.pack.level),
       _ => _unknown('motor', field),
     };
 
@@ -853,18 +902,32 @@ Reading todayReading(TodayView v, String field) => switch (field) {
       _ => _unknown('today', field),
     };
 
+/// The charger's line beside the mode's word, as Apex first drew it: what
+/// [ChargingView.status] adds to CHARGING, and what is wrong or going on.
+String chargingLine(ChargingView v) => [
+      if (v.statusBesideMode case final s?) s.toUpperCase(),
+      if (v.notCharging) 'CHECK CHARGER CONNECTION',
+      if (v.balancing) 'BALANCING CELLS',
+    ].join(' · ');
+
 Reading chargingReading(ChargingView v, String field) => switch (field) {
       'soc' => v.shownSoc == null ? const Reading(_dash, dim: true) : Reading('${v.shownSoc}', dim: v.notCharging || v.stale),
       'tenth' => Reading(v.tenth ?? ''),
+      // ".4%", or the sign alone at a whole number.
+      'tenthSign' => Reading('${v.tenth ?? ''}%'),
       'status' => Reading(v.status, dim: v.notCharging || v.stale),
+      'line' => Reading(chargingLine(v), level: v.notCharging ? Level.warning : Level.normal),
+      'fullWord' => v.complete ? const Reading('FULL', role: 'eco') : const Reading(''),
+      'charger' => Reading(switch (v.charger) { ChargerKind.hyper => 'HYPER', ChargerKind.boost => 'BOOST', ChargerKind.standard => 'STANDARD' }),
       'stale' => v.stale ? const Reading('NO DATA', level: Level.warning) : const Reading(''),
       'to80At' => Reading(v.to80At ?? ''),
       'fullAt' => Reading(v.fullAt ?? ''),
       'rateKw' => Reading(v.rateKw ?? ''),
       'addedKwh' => Reading(v.addedKwh),
-      'started' => Reading(v.started ?? ''),
+      'started' => Reading(v.started ?? _dash),
       'packTemp' => _temp(v.pack),
       'limit' => Reading(v.limit == null ? '' : '${v.limit}%'),
+      'limitWord' => Reading(v.limit == null ? '' : v.limit! >= 100 ? 'NONE' : '${v.limit}%'),
       'tempUnit' => Reading(v.tempUnit),
       'distanceUnit' => Reading(v.distanceUnit),
       _ => _unknown('charging', field),
@@ -874,13 +937,43 @@ Reading lockReading(LockView v, String field) => switch (field) {
       'time' => Reading(v.time),
       'date' => Reading(v.date ?? ''),
       'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}%', level: v.level, dim: v.socSeen),
+      'value' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}', level: v.level, dim: v.socSeen),
       'range' => v.range == null ? const Reading(_dash, dim: true) : Reading('${v.range}', level: v.rangeLevel, dim: v.rangeDim),
       'unit' => Reading(v.unit),
-      'charge' => Reading(v.charge ?? ''),
+      'unitWord' => Reading('${v.unit} ${v.limp ? 'limp' : 'range'}'.toUpperCase(), level: v.rangeLevel),
+      'charge' => Reading(v.charge ?? '', level: v.notCharging ? Level.warning : Level.normal),
       _ => _unknown('lock', field),
     };
 
 double _unit(double x) => x.isNaN ? 0 : x.clamp(0.0, 1.0);
+
+/// What a gauge binding reads: its 0..1, the level `fillByLevel` draws it
+/// in, and core's own colour for its state: [dim] (last seen, not a reading)
+/// in ash, [role] (on the charger) in that colour, with `fillByLevel`.
+class GaugeReading {
+  const GaugeReading(this.value, this.level, {this.dim = false, this.role, this.regen = false, this.scaleMax});
+  final double value;
+  final Level level;
+  final bool dim;
+  final String? role;
+
+  /// Power going back in: a gauge with `regenFill` draws in that colour.
+  final bool regen;
+
+  /// The binding's full scale in the rider's unit, where it has one: what
+  /// core labels a gauge's ticks from.
+  final int? scaleMax;
+}
+
+GaugeReading gaugeReading({HeroView? hero, PowerView? power, BatteryView? battery, MediaView? media, MotorView? motor, ChargingView? charging, LockView? lock, required String field}) {
+  if (hero != null) return GaugeReading(heroGauge(hero, field).$1, Level.normal, scaleMax: hero.dialMax);
+  if (power != null) return GaugeReading(powerGauge(power, field).$1, Level.normal, regen: power.fraction < 0);
+  if (battery != null) return GaugeReading(batteryGauge(battery, field).$1, battery.level, dim: battery.seen, role: battery.charging ? 'charging' : null);
+  if (media != null) return GaugeReading(mediaGauge(media, field).$1, Level.normal);
+  if (motor != null) return GaugeReading(motorGauge(motor, field).$1, Level.normal);
+  if (charging != null) return GaugeReading(chargingGauge(charging, field).$1, Level.normal);
+  return GaugeReading(lockGauge(lock!, field).$1, lock.level, dim: lock.socSeen, role: lock.charge != null ? 'charging' : null);
+}
 
 /// A gauge binding's 0..1, and the level `fillByLevel` draws it in.
 (double, Level) heroGauge(HeroView v, String field) => field == 'dial' ? (_unit(v.dial), Level.normal) : _unknown('hero', field);

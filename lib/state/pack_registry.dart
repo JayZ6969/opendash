@@ -1,4 +1,4 @@
-import 'package:flutter/painting.dart' show Alignment, Rect;
+import 'package:flutter/widgets.dart' show Alignment, CustomPainter, Rect;
 
 import '../theme/pack_colors.dart';
 import '../theme_pack/pack_format.dart';
@@ -63,10 +63,10 @@ abstract final class PackRegistry {
   /// not again on the scooter. [id] stands in for the pack's own in tests,
   /// beside the code theme of the same name. It names no picture: none of
   /// the bundled packs has one.
-  static PackTheme? bundled(List<int> bytes, {String? id}) {
+  static PackTheme? bundled(List<int> bytes, {String? id, CustomPainter? Function(DashPalette)? preview}) {
     final pack = parsePack(bytes, bundled: true).pack;
     if (pack == null || !PackCore.builtInIds.contains(pack.id) || pack.assets.isNotEmpty) return null;
-    return fromPack(id ?? pack.id, pack, const {}, const {}, origin: '');
+    return fromPack(id ?? pack.id, pack, const {}, const {}, origin: '', preview: preview);
   }
 
   /// [e] as a theme; null when its files changed, or no longer parse.
@@ -130,6 +130,7 @@ abstract final class PackRegistry {
         filledButtons: h.lockLook.filledButtons,
         upperCase: h.lockLook.upperCase,
         emergencyHeight: h.lockLook.emergencyHeight,
+        faceLeft: h.lockLook.faceLeft,
       ),
       settings: SettingsStyle(
         fontFamily: h.settings.fontFamily,
@@ -155,12 +156,14 @@ abstract final class PackRegistry {
   /// base this OpenDash does not have, or when a picture it names is not
   /// among [pngPaths]. [scrims] are the check's: keyed by element path, and
   /// `classic.<region>` and `lock.<region>`.
-  static PackTheme? fromPack(String storedId, Pack pack, Map<String, String> pngPaths, Map<String, double> scrims, {String origin = ''}) {
+  static PackTheme? fromPack(String storedId, Pack pack, Map<String, String> pngPaths, Map<String, double> scrims,
+      {String origin = '', CustomPainter? Function(DashPalette)? preview}) {
     final layout = pack.dash is PackElements;
     if (pack.dash case PackBase(:final id) when id != 'classic') return null;
     final host = layout ? hostOf(pack.host) : null;
     if (layout && host == null) return null;
-    final base = classicTheme;
+    // The code Classic itself: this runs while the registry is being built.
+    final base = codeClassic;
     // [regions]: scrim name to where it lies.
     BackgroundSpec? ground(PackGround g, PackPalette p, Map<String, Rect> regions) => switch (g) {
           PackSolid(:final color) => BackgroundSpec.solid(p.colors.role(color) ?? p.colors.ink),
@@ -183,14 +186,14 @@ abstract final class PackRegistry {
     final dashRegions = layout
         ? {if (pack.host.stripClear) StripStyle.regionId: StripStyle.band}
         : {for (final r in base.protectedRegions) 'classic.${r.id}': r.rect};
-    final lockRegions = {for (final r in PackCore.lockRegionsFor(pack.host.lockLayout)) 'lock.${r.id}': r.rect};
+    final lockRegions = {for (final r in PackCore.lockRegionsFor(pack.host.lockLayout, faceLeft: pack.host.lockLook.faceLeft)) 'lock.${r.id}': r.rect};
     final grounds = <String, Map<String, BackgroundSpec>>{};
     for (final b in pack.backgrounds) {
       final byPalette = <String, BackgroundSpec>{};
       for (final p in pack.palettes) {
         final g = ground(p.light ? b.light : b.dark, p, dashRegions);
         if (g == null) return null;
-        byPalette[p.id] = g;
+        byPalette[p.name] = g;
       }
       grounds[b.id] = byPalette;
     }
@@ -199,7 +202,7 @@ abstract final class PackRegistry {
       for (final p in pack.palettes) {
         final g = ground(p.light ? b.light : b.dark, p, lockRegions);
         if (g == null) return null;
-        lockGrounds[p.id] = g;
+        lockGrounds[p.name] = g;
       }
     }
     for (final asset in _elementPictures(pack)) {
@@ -214,7 +217,10 @@ abstract final class PackRegistry {
       pictures: layout ? pngPaths : const {},
       scrims: layout ? scrims : const {},
       ownPicture: pack.ownPicture,
-      palettes: [for (final p in pack.palettes) PaletteSpec(p.id, dashThemeOf(p.id, p.colors))],
+      palettes: [for (final p in pack.palettes) PaletteSpec(p.id, dashThemeOf(p.name, p.colors))],
+      bundled: pack.bundled,
+      keepsUnderBanner: pack.bundled && waiversOf(pack.id).contains(PackWaiver.mustHaveInBannerReach),
+      previewOf: preview,
       grounds: grounds,
       backgroundNames: {for (final b in pack.backgrounds) b.id: b.name},
       lockGrounds: lockGrounds,
@@ -245,6 +251,8 @@ abstract final class PackRegistry {
             yield asset;
           case PackControl():
             yield* walk(e.inner.toList());
+          case PackGroup(:final children):
+            yield* walk(children);
           case PackPages(:final pages):
             for (final p in pages) {
               yield* walk(p);

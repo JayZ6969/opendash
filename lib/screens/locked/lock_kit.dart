@@ -9,6 +9,7 @@ import '../../services/trusted_clock.dart';
 import '../../state/format_settings.dart';
 import '../../state/last_known.dart';
 import '../../state/range_readout.dart';
+import '../../themes/engine/core_kit.dart' show coreGlyph;
 import '../../themes/engine/theme_api.dart';
 import '../charging/charging_screen.dart' show chargeLabel;
 
@@ -63,4 +64,7 @@ class CoreLockKit implements LockKit {
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => const SizedBox.shrink(),
       );
+
+  @override
+  Widget glyph(String name, {required double size, required Color color}) => coreGlyph(name, size: size, color: color);
 }

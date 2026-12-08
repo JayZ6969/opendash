@@ -27,6 +27,9 @@ class PackTheme extends DashSkin {
     this.pictures = const {},
     this.scrims = const {},
     this.ownPicture = false,
+    this.bundled = false,
+    this.keepsUnderBanner = false,
+    this.previewOf,
   }) : assert((base == null) != (layout == null));
 
   @override
@@ -69,10 +72,32 @@ class PackTheme extends DashSkin {
   @override
   final bool ownPicture;
 
+  /// Shipped inside OpenDash, under a built-in theme's plain id.
+  final bool bundled;
+
+  /// A bundled pack let off the banner's reach: what lies only partly in it
+  /// stays drawn under an alert, as on the theme it ports.
+  final bool keepsUnderBanner;
+
+  /// The theme's own card picture, where core has one for it.
+  final CustomPainter? Function(DashPalette)? previewOf;
+
+  /// The id core knows [e] by: a bundled pack's own (the theme's it ports),
+  /// an installed pack's behind `pack-`.
+  String pagesId(PackPages e) => bundled ? e.id : 'pack-${e.id}';
+
+  PackPages? get _pages => _dashElements.whereType<PackPages>().firstOrNull;
+
   @override
   HostChoices get host => base?.host ?? layoutHost;
   @override
-  ThemeTour? get tour => base?.tour ?? (_hasBadge ? const ThemeTour(mode: 'the badge') : null);
+  ThemeTour? get tour {
+    if (base case final b?) return b.tour;
+    final pages = _pages;
+    final panel = pages == null || pages.names.isEmpty ? null : PanelPages(id: pagesId(pages), names: pages.names, trip: pages.trip);
+    if (!_hasBadge && panel == null) return null;
+    return ThemeTour(panel: panel, mode: layout?.host.tourMode ?? 'the badge', shortcutKey: _dashElements.any((e) => e is PackControl && e.name == 'shortcutKey'));
+  }
 
   bool get _hasBadge => _dashElements.any((e) => e is PackControl && e.name == 'modeBadge');
 
@@ -91,6 +116,7 @@ class PackTheme extends DashSkin {
           if (e is PackReadout || e is PackLabel || e is PackControl) ProtectedRegion(e.path, e.rect.shift(at)),
           if (e is PackGauge) ProtectedRegion(e.path, e.rect.shift(at), kind: RegionKind.gauge),
           if (e is PackControl) ..._regions([...e.child, ...e.childOpen, ...e.figure, ...e.reset], at + e.rect.topLeft),
+          if (e is PackGroup) ..._regions(e.children, at + e.rect.topLeft),
           if (e is PackPages)
             for (final page in e.pages) ..._regions(page, at + e.rect.topLeft),
         ],
@@ -106,7 +132,7 @@ class PackTheme extends DashSkin {
   /// first on the same side.
   Color? extraIn(DashPalette p, String name) {
     final all = layout?.palettes ?? const <PackPalette>[];
-    final own = all.where((x) => x.id == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
+    final own = all.where((x) => x.name == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
     return own?.colors.extras[name];
   }
 
@@ -141,5 +167,5 @@ class PackTheme extends DashSkin {
   }
 
   @override
-  CustomPainter? preview(DashPalette p) => base != null ? base!.preview(p) : PackPreview(p, _dashElements, extraIn);
+  CustomPainter? preview(DashPalette p) => base != null ? base!.preview(p) : previewOf?.call(p) ?? PackPreview(p, _dashElements, extraIn);
 }

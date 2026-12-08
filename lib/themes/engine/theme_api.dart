@@ -12,7 +12,9 @@ import '../../theme/dash_theme.dart';
 export '../../models/vehicle_data.dart' show DriveMode;
 export '../../theme/dash_theme.dart' show DashTheme, DashPalette;
 export 'readouts.dart';
-export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore;
+export '../../theme_pack/pack_format.dart' show Pack, PackPalette, PackElements, PackElement, PackReadout, PackLabel, PackGauge, PackShape, PackImageElement, PackControl, PackPages, PackArt, PackFace, packBindings, PackCore, PackSuffix, PackGlyph, PackBlock, PackGroup, PackTicks, packRedline;
+export '../../theme_pack/pack_scenes.dart' show PackWhen;
+export 'shapes.dart';
 
 import 'readouts.dart';
 
@@ -755,6 +757,9 @@ abstract class ClusterKit {
   /// holds the area to at least `DashTouch.min` wide and `DashTouch.control`
   /// tall; wrap only what is drawn, so nothing invisible takes a tap.
   Widget temps(Widget Function(BuildContext context, TempsView t, Widget Function(Widget child) tap) place);
+  /// Whether the rider has the temperatures as all four ([TempsView.all]):
+  /// for what makes room beside them. The figures and the tap are [temps].
+  Widget tempsAll(Widget Function(BuildContext, bool all) builder);
   Widget today(Widget Function(BuildContext, TodayView) builder);
   Widget charging(Widget Function(BuildContext, ChargingView) builder);
 
@@ -856,6 +861,15 @@ abstract class ClusterKit {
   /// take a tap but a kit control.
   Widget pages({required String id, required Size size, required List<Widget> children, required Widget Function(BuildContext, bool active) dot});
 
+  /// One of core's glyphs by name (`lock`, `bolt`, `reset`), [size] square.
+  Widget glyph(String name, {required double size, required Color color});
+
+  /// One of core's lists by name, drawn in [size] in the theme's type:
+  /// `todayModes` (today's distance in each mode, as bars), `chargeRanges`
+  /// (what a full battery is worth in each mode), `chargeHistory` (the last
+  /// sessions). Readouts: they take no taps.
+  Widget block(String name, {required Size size, required BlockStyle style});
+
   /// [child] opens core's charge-limit popup, only on a charger that stops
   /// at the limit ([ChargingView.limit] not null).
   Widget chargeLimitKey(Widget child);
@@ -878,6 +892,28 @@ abstract class LockKit {
 
   /// A picture OpenDash decoded and stored itself, as a still layer.
   Widget picture(String path, {BoxFit fit = BoxFit.fill, double opacity = 1});
+
+  /// One of core's glyphs by name, as [ClusterKit.glyph].
+  Widget glyph(String name, {required double size, required Color color});
+}
+
+/// How one of core's lists ([ClusterKit.block]) is drawn.
+class BlockStyle {
+  const BlockStyle({this.fontFamily, this.slanted = false, this.accent, this.keys});
+
+  /// What each row's key starts with (`<keys>-eco`, `<keys>-0`); null
+  /// keeps core's (`block-mode-eco`, `block-range-eco`, `block-history-0`).
+
+  /// A bundled family; null keeps Archivo.
+  final String? fontFamily;
+
+  final String? keys;
+
+  /// Marks cut as slanted tags rather than rounded ones.
+  final bool slanted;
+
+  /// The list's title; null keeps the palette's ash.
+  final Color? accent;
 }
 
 enum RowShape { rounded, slanted }
