@@ -322,6 +322,11 @@ class PackInbox extends Notifier<void> {
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
     final id = 'pack:$space/${pack.id}';
+    // A pack that says it needs a newer OpenDash is taken at its word: it may
+    // count on drawing this build does not do.
+    if ((pack.minOpenDash ?? 0) > (BuildInfo.number ?? 0)) {
+      return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
+    }
     if (withdrawnMatch(ref.read(catalogWithdrawnPacksProvider), sha256: sha, storedId: id, version: pack.version) != null) {
       return _refuse(pack.name, 'it was withdrawn.', id: id);
     }
@@ -469,6 +474,7 @@ class PackInbox extends Notifier<void> {
     if (!judge) return (why: null, scrims: null);
     final pack = read.pack;
     if (pack == null) return (why: 'This OpenDash cannot read it.', scrims: null);
+    if ((pack.minOpenDash ?? 0) > (BuildInfo.number ?? 0)) return (why: 'It needs a newer OpenDash.', scrims: null);
     final pictures = await _storedPictures(pack, read.pngPaths);
     if (pictures == null) return (why: 'Its picture could not be read.', scrims: null);
     final judged = await judgePicturesOffThread(pack, pictures);
