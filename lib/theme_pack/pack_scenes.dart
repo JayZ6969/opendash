@@ -9,7 +9,7 @@ class PackWhen {
   final String? mode;
 
   static const kinds = {
-    'parked', 'riding', 'navActive', 'navIdle', 'mediaHasTrack', 'charging', //
+    'parked', 'riding', 'navActive', 'navIdle', 'mediaHasTrack', 'mediaNone', 'charging', //
     'batteryAside', 'batteryAsideOff', 'tempsAll', 'tempsOne', 'chargeBelow80', 'chargeTimed', 'chargeFull', 'chargeIdle', 'lockCharging', 'shortcutSet', 'shortcutNone', 'heroSpeed', 'heroLetter', 'todayRated', 'todayUnrated',
   };
 
@@ -22,6 +22,8 @@ class PackWhen {
   /// speed reads a number (`heroSpeed`) or a letter, P, R or H; today's
   /// efficiency is known (`todayRated`) or not yet.
   static const exclusive = [
+    {'navActive', 'navIdle'},
+    {'mediaHasTrack', 'mediaNone'},
     {'batteryAside', 'batteryAsideOff'},
     {'tempsAll', 'tempsOne'},
     {'chargeBelow80', 'chargeTimed', 'chargeFull', 'chargeIdle'},
@@ -79,6 +81,7 @@ enum PackScene {
         'navActive' => nav,
         'navIdle' => face == PackFace.dash && !nav,
         'mediaHasTrack' => media,
+        'mediaNone' => face == PackFace.dash && !media,
         'charging' => face == PackFace.charging,
         'mode' => face == PackFace.dash,
         'batteryAside' || 'batteryAsideOff' || 'tempsAll' || 'tempsOne' || 'heroSpeed' || 'heroLetter' || 'todayRated' || 'todayUnrated' => face == PackFace.dash,

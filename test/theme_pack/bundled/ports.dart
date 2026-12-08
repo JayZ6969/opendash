@@ -26,7 +26,7 @@ final Map<String, DashSkin> portedThemes = {
 
 Map<String, Object?> portOf(String id) => switch (id) {
       'apex' => apexPack(),
-      'cockpit' => cockpitPack(const CockpitTheme()),
+      'cockpit' => cockpitPack(),
       'pulse' || 'ember' || 'blades' || 'ribbon' || 'terrain' => motionPack(id, id),
       _ => throw ArgumentError(id),
     };

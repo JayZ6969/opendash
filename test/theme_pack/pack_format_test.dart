@@ -132,7 +132,7 @@ void main() {
     }
 
     unknown('an unknown top-level key', (j) => j['sparkle'] = true, PackRule.unknownKey);
-    unknown('an unknown key in an element', (j) => (dashOf(j)[7] as Map)['glow'] = 3, PackRule.unknownKey);
+    unknown('an unknown key in an element', (j) => (dashOf(j)[7] as Map)['sparkle'] = 3, PackRule.unknownKey);
     unknown('an unknown kind', (j) => dashOf(j).add({'kind': 'script', 'rect': [0, 0, 1, 1]}), PackRule.unknownKind);
     unknown('an unknown binding', (j) => (dashOf(j)[7] as Map)['bind'] = 'hero.speedTimesTwo', PackRule.unknownBinding);
     unknown('an unknown art', (j) => (dashOf(j)[0] as Map)['name'] = 'fireworks', PackRule.unknownKind);

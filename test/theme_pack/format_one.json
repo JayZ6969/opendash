@@ -44,6 +44,12 @@
    "sport"
   ],
   [
+   "battery.level",
+   "charging.level",
+   "hero.dial",
+   "lock.level"
+  ],
+  [
    "bolt",
    "lock",
    "reset"
@@ -343,6 +349,7 @@
   [
    "arc",
    "art",
+   "band",
    "bar",
    "block",
    "control",
@@ -371,6 +378,7 @@
    "color",
    "colorParked",
    "family",
+   "glow",
    "lineHeight",
    "lines",
    "shrink",
@@ -434,6 +442,7 @@
   [
    "color",
    "follows",
+   "glow",
    "name"
   ],
   [
@@ -455,8 +464,27 @@
    "zones"
   ],
   [
-   "edge",
+   "bind",
+   "fade",
    "fill",
+   "fillByLevel",
+   "glow",
+   "head",
+   "inner",
+   "points",
+   "rail",
+   "regenFill",
+   "ticks",
+   "track",
+   "zones"
+  ],
+  [
+   "appearance",
+   "blur",
+   "edge",
+   "fade",
+   "fill",
+   "opacity",
    "points",
    "radius",
    "shape",
@@ -537,17 +565,20 @@
   [
    "color",
    "count",
+   "every",
    "family",
    "inset",
    "length",
    "minor",
    "numeralColor",
    "numerals",
-   "size"
+   "size",
+   "step",
+   "weight",
+   "width"
   ],
   [
-   "color",
-   "count"
+   "color"
   ],
   [
    "circle",
@@ -555,6 +586,25 @@
    "poly",
    "rect",
    "rrect"
+  ],
+  [
+   "dark",
+   "light"
+  ],
+  [
+   "opacity",
+   "stops",
+   "to"
+  ],
+  [
+   "opacity",
+   "to"
+  ],
+  [
+   "bottom",
+   "left",
+   "right",
+   "top"
   ],
   [
    "contain",
@@ -596,6 +646,7 @@
    "heroSpeed",
    "lockCharging",
    "mediaHasTrack",
+   "mediaNone",
    "navActive",
    "navIdle",
    "parked",
@@ -606,6 +657,14 @@
    "tempsOne",
    "todayRated",
    "todayUnrated"
+  ],
+  [
+   "navActive",
+   "navIdle"
+  ],
+  [
+   "mediaHasTrack",
+   "mediaNone"
   ],
   [
    "batteryAside",

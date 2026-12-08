@@ -109,60 +109,802 @@
  "dash": {
   "elements": [
    {
-    "kind": "path",
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     286.2,
+     458.48,
+     198.8,
+     191.51999999999998
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      118.80000000000001,
+      191.51999999999998
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      90.80000000000001,
+      0.0
+     ],
+     [
+      198.8,
+      191.51999999999998
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.2,
+      0.38,
+      0
+     ],
+     "stops": [
+      0,
+      0.45,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     349.0,
+     151.68000000000004,
+     158.0,
+     466.4
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      132.0,
+      466.4
+     ],
+     [
+      0.0,
+      232.31999999999996
+     ],
+     [
+      132.0,
+      0.0
+     ],
+     [
+      158.0,
+      0.0
+     ],
+     [
+      26.0,
+      232.31999999999996
+     ],
+     [
+      158.0,
+      466.4
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.04,
+      0.48,
+      0.72
+     ],
+     "stops": [
+      0,
+      0.45,
+      1
+     ]
+    },
+    "blur": 10
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     349.0,
+     151.68000000000004,
+     158.0,
+     466.4
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      132.0,
+      466.4
+     ],
+     [
+      0.0,
+      232.31999999999996
+     ],
+     [
+      132.0,
+      0.0
+     ],
+     [
+      158.0,
+      0.0
+     ],
+     [
+      26.0,
+      232.31999999999996
+     ],
+     [
+      158.0,
+      466.4
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.14,
+      0.62,
+      0.96
+     ],
+     "stops": [
+      0,
+      0.42,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     405.0,
+     118.8,
+     50.0,
+     2.4
+    ],
+    "fill": "bone",
+    "strokeWidth": 2.4
+   },
+   {
+    "kind": "shape",
+    "shape": "rect",
+    "rect": [
+     460.0,
+     118.5,
+     45,
+     3
+    ],
+    "fill": "accent"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     405.0,
+     649.25,
+     74.0,
+     1.5
+    ],
+    "fill": "bone",
+    "strokeWidth": 1.5,
+    "opacity": 0.45
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     437.0,
+     657.0,
+     73.0,
+     2
+    ],
+    "fill": "accent",
+    "strokeWidth": 2,
+    "opacity": 0.75
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     60.0,
+     645.0,
+     291.0,
+     10
+    ],
+    "fill": "accent",
+    "strokeWidth": 10,
+    "fade": {
+     "to": "left",
+     "opacity": [
+      0,
+      0.72,
+      0.3,
+      0
+     ],
+     "stops": [
+      0,
+      0.18,
+      0.6,
+      1
+     ]
+    },
+    "blur": 10,
+    "appearance": "dark"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     60.0,
+     648.7,
+     291.0,
+     2.6
+    ],
+    "fill": "accent",
+    "strokeWidth": 2.6,
+    "fade": {
+     "to": "left",
+     "opacity": [
+      0,
+      0.88,
+      0.4,
+      0
+     ],
+     "stops": [
+      0,
+      0.16,
+      0.58,
+      1
+     ]
+    },
+    "blur": 3,
+    "appearance": "dark"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     60.0,
+     649.2,
+     291.0,
+     1.6
+    ],
+    "fill": "bone",
+    "strokeWidth": 1.6,
+    "fade": {
+     "to": "left",
+     "opacity": [
+      0,
+      0.72,
+      0.25,
+      0
+     ],
+     "stops": [
+      0,
+      0.14,
+      0.58,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     795.0,
+     447.84000000000003,
+     205.39999999999998,
+     202.15999999999997
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      80.0,
+      202.15999999999997
+     ],
+     [
+      205.39999999999998,
+      0.0
+     ],
+     [
+      114.0,
+      0.0
+     ],
+     [
+      0.0,
+      202.15999999999997
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.22,
+      0.42,
+      0
+     ],
+     "stops": [
+      0,
+      0.45,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     773.0,
+     151.68000000000004,
+     158.0,
+     466.4
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      26.0,
+      466.4
+     ],
+     [
+      158.0,
+      232.31999999999996
+     ],
+     [
+      26.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      132.0,
+      232.31999999999996
+     ],
+     [
+      0.0,
+      466.4
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.04,
+      0.48,
+      0.72
+     ],
+     "stops": [
+      0,
+      0.45,
+      1
+     ]
+    },
+    "blur": 10
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     773.0,
+     151.68000000000004,
+     158.0,
+     466.4
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      26.0,
+      466.4
+     ],
+     [
+      158.0,
+      232.31999999999996
+     ],
+     [
+      26.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      132.0,
+      232.31999999999996
+     ],
+     [
+      0.0,
+      466.4
+     ]
+    ],
+    "fade": {
+     "to": "top",
+     "opacity": [
+      0.14,
+      0.62,
+      0.96
+     ],
+     "stops": [
+      0,
+      0.42,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     825.0,
+     118.8,
+     50.0,
+     2.4
+    ],
+    "fill": "bone",
+    "strokeWidth": 2.4
+   },
+   {
+    "kind": "shape",
+    "shape": "rect",
+    "rect": [
+     775.0,
+     118.5,
+     45,
+     3
+    ],
+    "fill": "accent"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     801.0,
+     649.25,
+     74.0,
+     1.5
+    ],
+    "fill": "bone",
+    "strokeWidth": 1.5,
+    "opacity": 0.45
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     770.0,
+     657.0,
+     73.0,
+     2
+    ],
+    "fill": "accent",
+    "strokeWidth": 2,
+    "opacity": 0.75
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     929.0,
+     645.0,
+     291.0,
+     10
+    ],
+    "fill": "accent",
+    "strokeWidth": 10,
+    "fade": {
+     "to": "right",
+     "opacity": [
+      0,
+      0.72,
+      0.3,
+      0
+     ],
+     "stops": [
+      0,
+      0.18,
+      0.6,
+      1
+     ]
+    },
+    "blur": 10,
+    "appearance": "dark"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     929.0,
+     648.7,
+     291.0,
+     2.6
+    ],
+    "fill": "accent",
+    "strokeWidth": 2.6,
+    "fade": {
+     "to": "right",
+     "opacity": [
+      0,
+      0.88,
+      0.4,
+      0
+     ],
+     "stops": [
+      0,
+      0.16,
+      0.58,
+      1
+     ]
+    },
+    "blur": 3,
+    "appearance": "dark"
+   },
+   {
+    "kind": "shape",
+    "shape": "line",
+    "rect": [
+     929.0,
+     649.2,
+     291.0,
+     1.6
+    ],
+    "fill": "bone",
+    "strokeWidth": 1.6,
+    "fade": {
+     "to": "right",
+     "opacity": [
+      0,
+      0.72,
+      0.25,
+      0
+     ],
+     "stops": [
+      0,
+      0.14,
+      0.58,
+      1
+     ]
+    }
+   },
+   {
+    "kind": "band",
     "bind": "hero.dial",
     "rect": [
      240,
      120,
-     205,
+     245,
      530
     ],
-    "track": "slate",
+    "track": "accent",
     "fill": "accent",
-    "thickness": 36,
     "points": [
      [
-      205,
-      530
+      165.0,
+      530.0
      ],
      [
-      47.5,
-      264
+      0.0,
+      264.0
      ],
      [
-      205,
-      0
+      165.0,
+      0.0
      ]
     ],
-    "entrance": "sweep"
+    "entrance": "sweep",
+    "inner": [
+     [
+      245.0,
+      530.0
+     ],
+     [
+      95.0,
+      264.0
+     ],
+     [
+      245.0,
+      0.0
+     ]
+    ],
+    "fade": [
+     0.18,
+     0.85
+    ],
+    "head": "bone",
+    "glow": 8,
+    "rail": "bone",
+    "ticks": {
+     "step": 10,
+     "every": 2,
+     "color": "bone",
+     "length": 29,
+     "width": 2.4,
+     "numerals": true,
+     "size": 22,
+     "weight": 700,
+     "family": "Chakra Petch",
+     "inset": 18
+    }
    },
    {
-    "kind": "path",
+    "kind": "band",
     "bind": "power.fraction",
     "rect": [
-     835,
+     795,
      120,
-     206,
+     245,
      530
     ],
-    "track": "slate",
+    "track": "accent",
     "fill": "accent",
-    "thickness": 36,
+    "regenFill": "charging",
+    "points": [
+     [
+      80.0,
+      530.0
+     ],
+     [
+      245.0,
+      264.0
+     ],
+     [
+      80.0,
+      0.0
+     ]
+    ],
+    "entrance": "sweep",
+    "inner": [
+     [
+      0.0,
+      530.0
+     ],
+     [
+      150.0,
+      264.0
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "fade": [
+     0.18,
+     0.85
+    ],
+    "head": "bone",
+    "glow": 8,
+    "rail": "bone",
+    "ticks": {
+     "count": 4,
+     "minor": 1,
+     "color": "bone",
+     "length": 29,
+     "width": 2.4,
+     "numerals": false,
+     "size": 22,
+     "weight": 700,
+     "family": "Chakra Petch",
+     "inset": 18
+    }
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-dial-unit",
+    "bind": "hero.unit",
+    "rect": [
+     412,
+     86,
+     150,
+     28
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "left",
+    "valign": "center"
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-power-word",
+    "bind": "power.word",
+    "rect": [
+     718,
+     86,
+     150,
+     28
+    ],
+    "size": 20,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "right",
+    "valign": "center"
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     599.0,
+     92,
+     31.0,
+     28.0
+    ],
+    "fill": "accent",
     "points": [
      [
       0,
-      530
+      0
      ],
      [
-      157.5,
-      264
+      15.0,
+      28.0
      ],
+     [
+      31.0,
+      28.0
+     ],
+     [
+      16.0,
+      0
+     ]
+    ]
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     622.0,
+     92,
+     31.0,
+     28.0
+    ],
+    "fill": "accent",
+    "points": [
      [
       0,
       0
+     ],
+     [
+      15.0,
+      28.0
+     ],
+     [
+      31.0,
+      28.0
+     ],
+     [
+      16.0,
+      0
      ]
     ],
-    "entrance": "sweep"
+    "opacity": 0.7
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     645.0,
+     92,
+     31.0,
+     28.0
+    ],
+    "fill": "accent",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      15.0,
+      28.0
+     ],
+     [
+      31.0,
+      28.0
+     ],
+     [
+      16.0,
+      0
+     ]
+    ],
+    "opacity": 0.45
    },
    {
     "kind": "control",
@@ -220,10 +962,91 @@
    },
    {
     "kind": "readout",
+    "id": "cockpit-speed",
+    "bind": "hero.text",
+    "rect": [
+     495,
+     184,
+     290,
+     134
+    ],
+    "size": 152,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center",
+    "spacing": -2,
+    "lineHeight": 0.88,
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-word",
+    "bind": "hero.caption",
+    "rect": [
+     445.0,
+     320,
+     390.0,
+     30
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "center",
+    "spacing": 1.4,
+    "when": "navActive"
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-speed",
+    "bind": "hero.text",
+    "rect": [
+     495,
+     184,
+     290,
+     134
+    ],
+    "size": 152,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center",
+    "spacing": -2,
+    "lineHeight": 0.88,
+    "when": [
+     "navIdle",
+     "mediaHasTrack"
+    ]
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-word",
+    "bind": "hero.caption",
+    "rect": [
+     445.0,
+     320,
+     390.0,
+     30
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "ash",
+    "align": "center",
+    "spacing": 1.4,
+    "when": [
+     "navIdle",
+     "mediaHasTrack"
+    ]
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-speed",
     "bind": "hero.text",
     "rect": [
      445.0,
-     290.0,
+     290,
      390.0,
      134
     ],
@@ -233,16 +1056,21 @@
     "color": "bone",
     "align": "center",
     "spacing": -2,
-    "lineHeight": 0.88
+    "lineHeight": 0.88,
+    "when": [
+     "navIdle",
+     "mediaNone"
+    ]
    },
    {
     "kind": "readout",
-    "bind": "hero.unit",
+    "id": "cockpit-word",
+    "bind": "hero.caption",
     "rect": [
      445.0,
-     428.0,
+     426,
      390.0,
-     26
+     30
     ],
     "size": 22,
     "family": "Chakra Petch",
@@ -250,16 +1078,20 @@
     "color": "ash",
     "align": "center",
     "spacing": 1.4,
-    "lineHeight": 1.0
+    "when": [
+     "navIdle",
+     "mediaNone"
+    ]
    },
    {
     "kind": "shape",
+    "id": "cockpit-nav",
     "shape": "rrect",
     "rect": [
      420.0,
-     460.0,
+     356.0,
      440.0,
-     88.0
+     96.0
     ],
     "fill": "inkLift",
     "stroke": "slate",
@@ -272,74 +1104,77 @@
     "name": "turnArrow",
     "rect": [
      434.0,
-     476.0,
+     376.0,
      56,
      56
     ],
     "style": {
-     "foreground": "brand"
+     "foreground": "brand",
+     "fill": "inkLift"
     },
     "when": "navActive"
    },
    {
     "kind": "readout",
+    "id": "cockpit-nav-distance",
     "bind": "nav.distance",
     "rect": [
      502.0,
-     470.0,
+     364.0,
      150,
-     36
+     42
     ],
     "size": 32,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "brand",
     "align": "left",
-    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
     "kind": "readout",
-    "bind": "nav.total",
+    "id": "cockpit-nav-totals",
+    "bind": "nav.totals",
     "rect": [
      656.0,
-     476.0,
+     378.0,
      120,
-     24
+     26
     ],
     "size": 20,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "ash",
     "align": "left",
-    "lineHeight": 1.0,
+    "shrink": true,
     "when": "navActive"
    },
    {
     "kind": "readout",
+    "id": "cockpit-nav-instruction",
     "bind": "nav.instruction",
     "rect": [
      502.0,
-     512.0,
+     408.0,
      274,
-     26
+     30
     ],
     "size": 22,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "left",
-    "lineHeight": 1.0,
     "when": "navActive"
    },
    {
     "kind": "control",
     "name": "navClose",
     "rect": [
-     776.0,
-     462.0,
-     80,
-     84.0
+     778.0,
+     358.0,
+     80.0,
+     92.0
     ],
     "style": {
      "foreground": "ash"
@@ -348,29 +1183,32 @@
    },
    {
     "kind": "readout",
+    "id": "cockpit-media-title",
     "bind": "media.title",
     "rect": [
-     450.0,
-     552.0,
+     450,
+     356.0,
      380,
-     26
+     30
     ],
     "size": 22,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "center",
-    "lineHeight": 1.0,
-    "when": "mediaHasTrack"
+    "when": [
+     "navIdle",
+     "mediaHasTrack"
+    ]
    },
    {
     "kind": "control",
     "name": "mediaTransport",
     "rect": [
      512,
-     582.0,
+     390.0,
      256,
-     80
+     80.0
     ],
     "style": {
      "fill": "inkLift",
@@ -383,7 +1221,55 @@
       "radius": 14
      }
     },
-    "when": "mediaHasTrack"
+    "when": [
+     "navIdle",
+     "mediaHasTrack"
+    ]
+   },
+   {
+    "kind": "readout",
+    "id": "cockpit-media-title",
+    "bind": "media.title",
+    "rect": [
+     450,
+     460.0,
+     380,
+     30
+    ],
+    "size": 22,
+    "family": "Chakra Petch",
+    "weight": 700,
+    "color": "bone",
+    "align": "center",
+    "when": [
+     "navActive",
+     "mediaHasTrack"
+    ]
+   },
+   {
+    "kind": "control",
+    "name": "mediaTransport",
+    "rect": [
+     512,
+     494.0,
+     256,
+     80.0
+    ],
+    "style": {
+     "fill": "inkLift",
+     "border": "slate",
+     "foreground": "bone",
+     "radius": 14,
+     "primary": {
+      "fill": "brand",
+      "foreground": "ink",
+      "radius": 14
+     }
+    },
+    "when": [
+     "navActive",
+     "mediaHasTrack"
+    ]
    },
    {
     "kind": "control",
@@ -394,14 +1280,17 @@
      248.0,
      64
     ],
+    "style": {
+     "flow": "left"
+    },
     "figure": [
      {
-      "kind": "label",
-      "text": "TRIP",
+      "kind": "readout",
+      "bind": "trip.word",
       "rect": [
        0,
        0,
-       100,
+       200,
        24
       ],
       "size": 20,
@@ -414,35 +1303,40 @@
      },
      {
       "kind": "readout",
+      "id": "cockpit-trip",
       "bind": "trip.value",
       "rect": [
        0,
-       26,
-       170,
-       38
+       24,
+       200,
+       40
       ],
       "size": 30,
       "family": "Chakra Petch",
       "weight": 700,
       "color": "bone",
       "align": "left",
-      "lineHeight": 1.0
-     },
+      "suffix": {
+       "bind": "trip.unit",
+       "size": 30,
+       "color": "bone",
+       "space": true
+      },
+      "shrink": true
+     }
+    ],
+    "reset": [
      {
-      "kind": "readout",
-      "bind": "trip.unit",
+      "kind": "glyph",
+      "id": "cockpit-trip-reset",
+      "name": "reset",
       "rect": [
-       176,
-       26,
-       60,
-       38
+       0,
+       0,
+       28,
+       28
       ],
-      "size": 30,
-      "family": "Chakra Petch",
-      "weight": 700,
-      "color": "bone",
-      "align": "left",
-      "lineHeight": 1.0
+      "color": "brand"
      }
     ]
    },
@@ -465,143 +1359,120 @@
    },
    {
     "kind": "readout",
+    "id": "cockpit-odo",
     "bind": "ride.odo",
     "rect": [
      1000.0,
-     558.0,
-     182.0,
-     38
+     556.0,
+     248.0,
+     40
     ],
     "size": 30,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "right",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "ride.unit",
-    "rect": [
-     1188.0,
-     558.0,
-     60,
-     38
-    ],
-    "size": 30,
-    "family": "Chakra Petch",
-    "weight": 700,
-    "color": "bone",
-    "align": "right",
-    "lineHeight": 1.0
+    "suffix": {
+     "bind": "ride.unit",
+     "size": 30,
+     "color": "bone",
+     "space": true
+    },
+    "shrink": true
    },
    {
     "kind": "segments",
+    "id": "cockpit-soc-bar",
     "bind": "battery.level",
     "rect": [
      32.0,
-     708.0,
-     200,
-     24
+     716.0,
+     134,
+     8
     ],
     "track": "slate",
     "fill": "bone",
     "fillByLevel": true,
-    "thickness": 24,
-    "count": 10,
-    "gap": 4
+    "thickness": 8,
+    "count": 6,
+    "gap": 4,
+    "lean": 0.48,
+    "roundUp": true
    },
    {
     "kind": "readout",
+    "id": "cockpit-soc",
     "bind": "battery.soc",
     "rect": [
-     248.0,
+     182.0,
      680.0,
-     140,
+     220,
      80.0
     ],
     "size": 36,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
-    "align": "left"
+    "align": "left",
+    "valign": "center"
    },
    {
     "kind": "control",
     "name": "modeBadge",
     "rect": [
      540,
-     664.0,
+     680.0,
      200,
-     80
+     80.0
     ],
     "child": [
      {
       "kind": "readout",
+      "id": "cockpit-mode",
       "bind": "mode.label",
       "rect": [
        0,
-       24,
+       0,
        200,
-       32
+       80.0
       ],
       "size": 26,
       "family": "Chakra Petch",
       "weight": 700,
       "color": "mode",
       "align": "center",
+      "valign": "center",
       "spacing": 2.2,
       "lineHeight": 1.0,
-      "upperCase": true
+      "upperCase": true,
+      "glow": 14
      }
     ]
    },
    {
     "kind": "readout",
+    "id": "cockpit-range",
     "bind": "range.value",
     "rect": [
-     920,
+     848.0,
      680.0,
-     110,
+     400,
      80.0
     ],
     "size": 36,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
-    "align": "right"
-   },
-   {
-    "kind": "readout",
-    "bind": "range.unit",
-    "rect": [
-     1036,
-     680.0,
-     44,
-     80.0
-    ],
-    "size": 22,
-    "family": "Chakra Petch",
-    "weight": 700,
-    "color": "ash",
-    "align": "left"
-   },
-   {
-    "kind": "readout",
-    "bind": "range.word",
-    "rect": [
-     1084,
-     680.0,
-     164,
-     80.0
-    ],
-    "size": 22,
-    "family": "Chakra Petch",
-    "weight": 700,
-    "color": "ash",
-    "align": "left",
-    "spacing": 1.2,
-    "upperCase": true
+    "align": "right",
+    "valign": "center",
+    "suffix": {
+     "id": "cockpit-range-caption",
+     "bind": "range.unitWord",
+     "size": 22,
+     "color": "ash",
+     "spacing": 1.2,
+     "gap": 8
+    }
    },
    {
     "kind": "control",
@@ -624,60 +1495,815 @@
  },
  "charging": [
   {
-   "kind": "path",
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    286.2,
+    458.48,
+    198.8,
+    191.51999999999998
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     118.80000000000001,
+     191.51999999999998
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     90.80000000000001,
+     0.0
+    ],
+    [
+     198.8,
+     191.51999999999998
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.2,
+     0.38,
+     0
+    ],
+    "stops": [
+     0,
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    349.0,
+    151.68000000000004,
+    158.0,
+    466.4
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     132.0,
+     466.4
+    ],
+    [
+     0.0,
+     232.31999999999996
+    ],
+    [
+     132.0,
+     0.0
+    ],
+    [
+     158.0,
+     0.0
+    ],
+    [
+     26.0,
+     232.31999999999996
+    ],
+    [
+     158.0,
+     466.4
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.04,
+     0.48,
+     0.72
+    ],
+    "stops": [
+     0,
+     0.45,
+     1
+    ]
+   },
+   "blur": 10
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    349.0,
+    151.68000000000004,
+    158.0,
+    466.4
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     132.0,
+     466.4
+    ],
+    [
+     0.0,
+     232.31999999999996
+    ],
+    [
+     132.0,
+     0.0
+    ],
+    [
+     158.0,
+     0.0
+    ],
+    [
+     26.0,
+     232.31999999999996
+    ],
+    [
+     158.0,
+     466.4
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.14,
+     0.62,
+     0.96
+    ],
+    "stops": [
+     0,
+     0.42,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    405.0,
+    118.8,
+    50.0,
+    2.4
+   ],
+   "fill": "bone",
+   "strokeWidth": 2.4
+  },
+  {
+   "kind": "shape",
+   "shape": "rect",
+   "rect": [
+    460.0,
+    118.5,
+    45,
+    3
+   ],
+   "fill": "charging"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    405.0,
+    649.25,
+    74.0,
+    1.5
+   ],
+   "fill": "bone",
+   "strokeWidth": 1.5,
+   "opacity": 0.45
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    437.0,
+    657.0,
+    73.0,
+    2
+   ],
+   "fill": "charging",
+   "strokeWidth": 2,
+   "opacity": 0.75
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    60.0,
+    645.0,
+    291.0,
+    10
+   ],
+   "fill": "charging",
+   "strokeWidth": 10,
+   "fade": {
+    "to": "left",
+    "opacity": [
+     0,
+     0.72,
+     0.3,
+     0
+    ],
+    "stops": [
+     0,
+     0.18,
+     0.6,
+     1
+    ]
+   },
+   "blur": 10,
+   "appearance": "dark"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    60.0,
+    648.7,
+    291.0,
+    2.6
+   ],
+   "fill": "charging",
+   "strokeWidth": 2.6,
+   "fade": {
+    "to": "left",
+    "opacity": [
+     0,
+     0.88,
+     0.4,
+     0
+    ],
+    "stops": [
+     0,
+     0.16,
+     0.58,
+     1
+    ]
+   },
+   "blur": 3,
+   "appearance": "dark"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    60.0,
+    649.2,
+    291.0,
+    1.6
+   ],
+   "fill": "bone",
+   "strokeWidth": 1.6,
+   "fade": {
+    "to": "left",
+    "opacity": [
+     0,
+     0.72,
+     0.25,
+     0
+    ],
+    "stops": [
+     0,
+     0.14,
+     0.58,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    795.0,
+    447.84000000000003,
+    205.39999999999998,
+    202.15999999999997
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     80.0,
+     202.15999999999997
+    ],
+    [
+     205.39999999999998,
+     0.0
+    ],
+    [
+     114.0,
+     0.0
+    ],
+    [
+     0.0,
+     202.15999999999997
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.22,
+     0.42,
+     0
+    ],
+    "stops": [
+     0,
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    773.0,
+    151.68000000000004,
+    158.0,
+    466.4
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     26.0,
+     466.4
+    ],
+    [
+     158.0,
+     232.31999999999996
+    ],
+    [
+     26.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     132.0,
+     232.31999999999996
+    ],
+    [
+     0.0,
+     466.4
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.04,
+     0.48,
+     0.72
+    ],
+    "stops": [
+     0,
+     0.45,
+     1
+    ]
+   },
+   "blur": 10
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    773.0,
+    151.68000000000004,
+    158.0,
+    466.4
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     26.0,
+     466.4
+    ],
+    [
+     158.0,
+     232.31999999999996
+    ],
+    [
+     26.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     132.0,
+     232.31999999999996
+    ],
+    [
+     0.0,
+     466.4
+    ]
+   ],
+   "fade": {
+    "to": "top",
+    "opacity": [
+     0.14,
+     0.62,
+     0.96
+    ],
+    "stops": [
+     0,
+     0.42,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    825.0,
+    118.8,
+    50.0,
+    2.4
+   ],
+   "fill": "bone",
+   "strokeWidth": 2.4
+  },
+  {
+   "kind": "shape",
+   "shape": "rect",
+   "rect": [
+    775.0,
+    118.5,
+    45,
+    3
+   ],
+   "fill": "charging"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    801.0,
+    649.25,
+    74.0,
+    1.5
+   ],
+   "fill": "bone",
+   "strokeWidth": 1.5,
+   "opacity": 0.45
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    770.0,
+    657.0,
+    73.0,
+    2
+   ],
+   "fill": "charging",
+   "strokeWidth": 2,
+   "opacity": 0.75
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    929.0,
+    645.0,
+    291.0,
+    10
+   ],
+   "fill": "charging",
+   "strokeWidth": 10,
+   "fade": {
+    "to": "right",
+    "opacity": [
+     0,
+     0.72,
+     0.3,
+     0
+    ],
+    "stops": [
+     0,
+     0.18,
+     0.6,
+     1
+    ]
+   },
+   "blur": 10,
+   "appearance": "dark"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    929.0,
+    648.7,
+    291.0,
+    2.6
+   ],
+   "fill": "charging",
+   "strokeWidth": 2.6,
+   "fade": {
+    "to": "right",
+    "opacity": [
+     0,
+     0.88,
+     0.4,
+     0
+    ],
+    "stops": [
+     0,
+     0.16,
+     0.58,
+     1
+    ]
+   },
+   "blur": 3,
+   "appearance": "dark"
+  },
+  {
+   "kind": "shape",
+   "shape": "line",
+   "rect": [
+    929.0,
+    649.2,
+    291.0,
+    1.6
+   ],
+   "fill": "bone",
+   "strokeWidth": 1.6,
+   "fade": {
+    "to": "right",
+    "opacity": [
+     0,
+     0.72,
+     0.25,
+     0
+    ],
+    "stops": [
+     0,
+     0.14,
+     0.58,
+     1
+    ]
+   }
+  },
+  {
+   "kind": "band",
    "bind": "charging.level",
    "rect": [
     240,
     120,
-    205,
+    245,
     530
    ],
-   "track": "slate",
+   "track": "charging",
    "fill": "charging",
-   "thickness": 36,
    "points": [
     [
-     205,
-     530
+     165.0,
+     530.0
     ],
     [
-     47.5,
-     264
+     0.0,
+     264.0
     ],
     [
-     205,
-     0
+     165.0,
+     0.0
     ]
    ],
-   "entrance": "sweep"
+   "inner": [
+    [
+     245.0,
+     530.0
+    ],
+    [
+     95.0,
+     264.0
+    ],
+    [
+     245.0,
+     0.0
+    ]
+   ],
+   "fade": [
+    0.12,
+    0.85
+   ],
+   "head": "bone",
+   "glow": 8,
+   "rail": "bone",
+   "ticks": {
+    "step": 10,
+    "every": 2,
+    "color": "bone",
+    "length": 29,
+    "width": 2.4,
+    "numerals": true,
+    "size": 22,
+    "weight": 700,
+    "family": "Chakra Petch",
+    "inset": 18
+   }
   },
   {
-   "kind": "path",
+   "kind": "band",
    "bind": "charging.level",
    "rect": [
-    835,
+    795,
     120,
-    206,
+    245,
     530
    ],
-   "track": "slate",
+   "track": "charging",
    "fill": "charging",
-   "thickness": 36,
+   "points": [
+    [
+     80.0,
+     530.0
+    ],
+    [
+     245.0,
+     264.0
+    ],
+    [
+     80.0,
+     0.0
+    ]
+   ],
+   "inner": [
+    [
+     0.0,
+     530.0
+    ],
+    [
+     150.0,
+     264.0
+    ],
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "fade": [
+    0.12,
+    0.85
+   ],
+   "head": "bone",
+   "glow": 8,
+   "rail": "bone",
+   "ticks": {
+    "step": 10,
+    "every": 2,
+    "color": "bone",
+    "length": 29,
+    "width": 2.4,
+    "numerals": true,
+    "size": 22,
+    "weight": 700,
+    "family": "Chakra Petch",
+    "inset": 18
+   }
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    599.0,
+    92,
+    31.0,
+    28.0
+   ],
+   "fill": "charging",
    "points": [
     [
      0,
-     530
+     0
     ],
     [
-     157.5,
-     264
+     15.0,
+     28.0
     ],
+    [
+     31.0,
+     28.0
+    ],
+    [
+     16.0,
+     0
+    ]
+   ]
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    622.0,
+    92,
+    31.0,
+    28.0
+   ],
+   "fill": "charging",
+   "points": [
     [
      0,
      0
+    ],
+    [
+     15.0,
+     28.0
+    ],
+    [
+     31.0,
+     28.0
+    ],
+    [
+     16.0,
+     0
     ]
    ],
-   "entrance": "sweep"
+   "opacity": 0.7
+  },
+  {
+   "kind": "shape",
+   "shape": "poly",
+   "rect": [
+    645.0,
+    92,
+    31.0,
+    28.0
+   ],
+   "fill": "charging",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     15.0,
+     28.0
+    ],
+    [
+     31.0,
+     28.0
+    ],
+    [
+     16.0,
+     0
+    ]
+   ],
+   "opacity": 0.45
+  },
+  {
+   "kind": "glyph",
+   "id": "cockpit-charge-bolt",
+   "name": "bolt",
+   "rect": [
+    548.0,
+    248,
+    184,
+    184
+   ],
+   "color": "charge",
+   "glow": 12
+  },
+  {
+   "kind": "control",
+   "name": "chargeLimitKey",
+   "rect": [
+    420.0,
+    444,
+    440.0,
+    80.0
+   ],
+   "style": {
+    "fill": "inkLift",
+    "border": "slate",
+    "radius": 14
+   },
+   "child": [
+    {
+     "kind": "readout",
+     "id": "cockpit-charge-time",
+     "bind": "charging.line",
+     "rect": [
+      16,
+      0,
+      408.0,
+      80.0
+     ],
+     "size": 28,
+     "family": "Chakra Petch",
+     "weight": 700,
+     "color": "bone",
+     "align": "center",
+     "valign": "center",
+     "spacing": 0.8,
+     "upperCase": true,
+     "lines": 2
+    }
+   ]
   },
   {
    "kind": "control",
@@ -698,196 +2324,212 @@
    }
   },
   {
+   "kind": "segments",
+   "id": "cockpit-charge-soc-bar",
+   "bind": "charging.level",
+   "rect": [
+    32.0,
+    716.0,
+    134,
+    8
+   ],
+   "track": "slate",
+   "fill": "charging",
+   "fillByLevel": true,
+   "thickness": 8,
+   "count": 6,
+   "gap": 4,
+   "lean": 0.48,
+   "roundUp": true
+  },
+  {
    "kind": "readout",
+   "id": "cockpit-charge-soc",
    "bind": "charging.soc",
    "rect": [
-    445.0,
-    248.0,
-    390.0,
-    184
+    182.0,
+    680.0,
+    220,
+    80.0
    ],
-   "size": 160,
+   "size": 36,
    "family": "Chakra Petch",
    "weight": 700,
-   "color": "charging",
-   "align": "center",
-   "lineHeight": 0.88
-  },
-  {
-   "kind": "readout",
-   "bind": "charging.status",
-   "rect": [
-    440.0,
-    204,
-    400.0,
-    26
-   ],
-   "size": 22,
-   "family": "Chakra Petch",
-   "weight": 700,
-   "color": "charging",
-   "align": "center",
-   "lineHeight": 1.0
-  },
-  {
-   "kind": "control",
-   "name": "chargeLimitKey",
-   "rect": [
-    420.0,
-    444.0,
-    440.0,
-    80
-   ],
-   "style": {
-    "fill": "inkLift",
-    "border": "slate",
-    "radius": 14
-   },
-   "child": [
+   "color": "bone",
+   "align": "left",
+   "valign": "center",
+   "suffix": [
     {
-     "kind": "label",
-     "text": "LIMIT",
-     "rect": [
-      20,
-      24,
-      100,
-      32
-     ],
-     "size": 28,
-     "family": "Chakra Petch",
-     "weight": 700,
-     "color": "bone",
-     "align": "left",
-     "spacing": 0.8,
-     "lineHeight": 1.0
+     "bind": "charging.tenth",
+     "size": 36,
+     "color": "bone"
     },
     {
-     "kind": "readout",
-     "bind": "charging.limit",
-     "rect": [
-      130,
-      24,
-      120,
-      32
-     ],
-     "size": 28,
-     "family": "Chakra Petch",
-     "weight": 700,
-     "color": "bone",
-     "align": "left",
-     "lineHeight": 1.0
+     "text": "%",
+     "size": 36,
+     "color": "bone"
     }
    ]
   },
   {
-   "kind": "segments",
-   "bind": "battery.level",
-   "rect": [
-    32.0,
-    708.0,
-    200,
-    24
-   ],
-   "track": "slate",
-   "fill": "bone",
-   "fillByLevel": true,
-   "thickness": 24,
-   "count": 10,
-   "gap": 4
-  },
-  {
    "kind": "readout",
-   "bind": "charging.soc",
-   "rect": [
-    248.0,
-    680.0,
-    140,
-    80.0
-   ],
-   "size": 36,
-   "family": "Chakra Petch",
-   "weight": 700,
-   "color": "bone",
-   "align": "left"
-  },
-  {
-   "kind": "readout",
+   "id": "cockpit-charge-range",
    "bind": "range.value",
    "rect": [
-    920,
+    848.0,
     680.0,
-    110,
+    400,
     80.0
    ],
    "size": 36,
    "family": "Chakra Petch",
    "weight": 700,
    "color": "bone",
-   "align": "right"
-  },
-  {
-   "kind": "readout",
-   "bind": "range.unit",
-   "rect": [
-    1036,
-    680.0,
-    44,
-    80.0
-   ],
-   "size": 22,
-   "family": "Chakra Petch",
-   "weight": 700,
-   "color": "ash",
-   "align": "left"
-  },
-  {
-   "kind": "readout",
-   "bind": "range.word",
-   "rect": [
-    1084,
-    680.0,
-    164,
-    80.0
-   ],
-   "size": 22,
-   "family": "Chakra Petch",
-   "weight": 700,
-   "color": "ash",
-   "align": "left",
-   "spacing": 1.2,
-   "upperCase": true
+   "align": "right",
+   "valign": "center",
+   "suffix": {
+    "id": "cockpit-charge-range-caption",
+    "bind": "range.unitWord",
+    "size": 22,
+    "color": "ash",
+    "spacing": 1.2,
+    "gap": 8
+   }
   }
  ],
  "lock": {
   "elements": [
    {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     1.44,
+     0,
+     22.32,
+     20.16
+    ],
+    "fill": "brand",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      10.799999999999999,
+      20.16
+     ],
+     [
+      22.32,
+      20.16
+     ],
+     [
+      11.52,
+      0
+     ]
+    ]
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     18.0,
+     0,
+     22.32,
+     20.16
+    ],
+    "fill": "brand",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      10.799999999999999,
+      20.16
+     ],
+     [
+      22.32,
+      20.16
+     ],
+     [
+      11.52,
+      0
+     ]
+    ],
+    "opacity": 0.7
+   },
+   {
+    "kind": "shape",
+    "shape": "poly",
+    "rect": [
+     34.56,
+     0,
+     22.32,
+     20.16
+    ],
+    "fill": "brand",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      10.799999999999999,
+      20.16
+     ],
+     [
+      22.32,
+      20.16
+     ],
+     [
+      11.52,
+      0
+     ]
+    ],
+    "opacity": 0.45
+   },
+   {
+    "kind": "glyph",
+    "name": "lock",
+    "rect": [
+     76,
+     0,
+     22,
+     22
+    ],
+    "color": "ash"
+   },
+   {
     "kind": "readout",
+    "id": "lock-time",
     "bind": "lock.time",
     "rect": [
      0,
-     44,
+     38,
      580,
      156
     ],
-    "size": 124,
+    "size": 164,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "left",
-    "lineHeight": 0.92
+    "lineHeight": 0.92,
+    "shrink": true
    },
    {
     "kind": "readout",
+    "id": "lock-date",
     "bind": "lock.date",
     "rect": [
      0,
-     206,
+     200,
      580,
      28
     ],
     "size": 22,
     "family": "Chakra Petch",
-    "weight": 700,
+    "weight": 600,
     "color": "ash",
     "align": "left",
     "spacing": 2,
@@ -896,102 +2538,130 @@
    },
    {
     "kind": "readout",
-    "bind": "lock.soc",
+    "id": "lock-soc",
+    "bind": "lock.value",
     "rect": [
      0,
-     256,
-     150,
-     70
+     247,
+     140,
+     76
     ],
     "size": 56,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "left",
-    "lineHeight": 1.0
+    "suffix": {
+     "text": "%",
+     "size": 24,
+     "color": "ash",
+     "keep": true
+    }
    },
    {
     "kind": "readout",
+    "id": "lock-range",
     "bind": "lock.range",
     "rect": [
-     182,
-     256,
-     140,
-     70
+     172,
+     247,
+     400,
+     76
     ],
     "size": 56,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "bone",
     "align": "left",
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "readout",
-    "bind": "lock.unit",
-    "rect": [
-     330,
-     280,
-     50,
-     30
-    ],
-    "size": 20,
-    "family": "Chakra Petch",
-    "weight": 700,
-    "color": "ash",
-    "align": "left",
-    "spacing": 1.4,
-    "lineHeight": 1.0
-   },
-   {
-    "kind": "label",
-    "text": "RANGE",
-    "rect": [
-     384,
-     280,
-     100,
-     30
-    ],
-    "size": 20,
-    "family": "Chakra Petch",
-    "weight": 700,
-    "color": "ash",
-    "align": "left",
-    "spacing": 1.4,
-    "lineHeight": 1.0
+    "suffix": {
+     "id": "lock-range-caption",
+     "bind": "lock.unitWord",
+     "size": 20,
+     "color": "ash",
+     "spacing": 1.4,
+     "gap": 8
+    }
    },
    {
     "kind": "segments",
+    "id": "lock-battery-bar",
     "bind": "lock.level",
     "rect": [
      0,
-     338,
-     300,
-     24
+     332,
+     226,
+     8
     ],
     "track": "slate",
     "fill": "bone",
     "fillByLevel": true,
-    "thickness": 24,
+    "thickness": 8,
     "count": 10,
-    "gap": 4
+    "gap": 4,
+    "lean": 0.48,
+    "roundUp": true
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     0,
+     452,
+     400,
+     40
+    ],
+    "fill": "charging",
+    "radius": 10,
+    "when": "lockCharging",
+    "opacity": 0.14
+   },
+   {
+    "kind": "shape",
+    "shape": "rrect",
+    "rect": [
+     0,
+     452,
+     400,
+     40
+    ],
+    "stroke": "charging",
+    "strokeWidth": 1,
+    "radius": 10,
+    "when": "lockCharging",
+    "opacity": 0.55
+   },
+   {
+    "kind": "glyph",
+    "name": "bolt",
+    "rect": [
+     14,
+     461,
+     22,
+     22
+    ],
+    "color": "charging",
+    "follows": "lock.charge",
+    "when": "lockCharging"
    },
    {
     "kind": "readout",
+    "id": "lock-charge-status",
     "bind": "lock.charge",
     "rect": [
-     14,
-     420,
-     560,
-     30
+     44,
+     452,
+     340,
+     40
     ],
     "size": 20,
     "family": "Chakra Petch",
     "weight": 700,
     "color": "charging",
     "align": "left",
+    "valign": "center",
     "spacing": 0.8,
-    "lineHeight": 1.0
+    "lineHeight": 1.0,
+    "when": "lockCharging"
    }
   ]
  }
