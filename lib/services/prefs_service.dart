@@ -69,6 +69,11 @@ abstract final class PrefsKeys {
   /// [themeLastDark], which are read once to migrate and then left alone.
   static const themeChoice = 'theme.choice';
 
+  /// The carried Cockpit pack was installed for a rider who kept Cockpit
+  /// (or there was none to install), and the SHA-256 of what was installed.
+  static const cockpitCarried = 'theme.cockpitCarried';
+  static const cockpitCarriedSha = 'theme.cockpitCarriedSha';
+
   /// The registered theme ids the rider has been offered or has kept, comma
   /// separated: a theme not in it is new to them (the card after an update).
   static const themeSeen = 'theme.seen';

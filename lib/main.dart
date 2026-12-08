@@ -83,7 +83,9 @@ import 'state/companion_setup.dart';
 import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/pack_inbox.dart';
+import 'state/cockpit_carry.dart';
 import 'state/pack_registry.dart';
+import 'state/pack_store.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/hints.dart';
@@ -212,6 +214,10 @@ Future<void> main() async {
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
+  if (carryCockpit) {
+    final carried = (await rootBundle.load('assets/packs/cockpit.odtheme')).buffer.asUint8List();
+    CockpitCarry.atBoot(store: PackStore.atBoot(), bytes: carried);
+  }
   PackRegistry.atBoot();
   ThemeOffer.decideSeen(firstStart: firstStart);
   registerFontLicenses();

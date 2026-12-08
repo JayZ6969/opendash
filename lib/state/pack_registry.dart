@@ -5,6 +5,7 @@ import '../theme_pack/pack_format.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
 import '../themes/registry.dart';
+import 'cockpit_carry.dart';
 import 'pack_store.dart';
 
 /// Turns installed packs into themes, and keeps `installedThemes` in step.
@@ -38,7 +39,7 @@ abstract final class PackRegistry {
     if (!PackStore.installedId(e.storedId)) return null;
     final files = store.read(e);
     if (files == null) return null;
-    final pack = parsePack(files.pack).pack;
+    final pack = parsePack(files.pack, bundled: CockpitCarry.isCarried(e)).pack;
     if (pack == null) return null;
     return fromPack(e.storedId, pack, files.pngPaths, files.scrims, origin: e.origin);
   }
