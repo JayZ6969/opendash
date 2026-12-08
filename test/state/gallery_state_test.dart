@@ -54,6 +54,7 @@ void main() {
   late Directory files, inbox;
   late _Files p;
   late ProviderContainer c;
+  var up = false;
 
   setUpAll(() async {
     await loadDashFonts();
@@ -72,7 +73,8 @@ void main() {
     p = _Files(files);
   });
   tearDown(() {
-    c.dispose();
+    if (up) c.dispose();
+    up = false;
     files.deleteSync(recursive: true);
     inbox.deleteSync(recursive: true);
     TrustedClock.wall = DateTime.now;
@@ -120,6 +122,7 @@ void main() {
       packInboxDirProvider.overrideWithValue(inbox),
       ridingLockoutProvider.overrideWith(_Held.new),
     ]);
+    up = true;
     c.read(vehicleProvider.notifier).setLocked(false);
     c.read(galleryProvider);
     await c.read(galleryProvider.notifier).started;
