@@ -621,16 +621,16 @@ class LockStyle {
   /// brightness key at its right.
   static const centreFace = Rect.fromLTRB(96, 672, 1144, 752);
 
-  /// Where Emergency's 112 px target stands, from its left; its bottom is
-  /// always [faceBottom].
+  /// Where Emergency's 112 px target stands, from its left: under the face
+  /// from [faceBottom], or left of the centred keys, level with their foot.
   Rect get emergencyRoom => centred
-      ? Rect.fromLTRB(96, faceBottom - 112, keypadRect.left - 24, faceBottom)
-      : Rect.fromLTRB(faceLeft, faceBottom - 112, faceRect.right, faceBottom);
+      ? Rect.fromLTRB(96, keypadRect.bottom - 112, keypadRect.left - 24, keypadRect.bottom)
+      : Rect.fromLTRB(faceLeft, faceBottom, faceRect.right, faceBottom + 112);
 
   /// Where the way out to the stock dashboard, and Lock handlebar above it,
   /// stand in the centred layout: right of the keys. Beside Emergency in the
   /// side layout.
-  Rect get wayOutRoom => centred ? Rect.fromLTRB(keypadRect.right + 24, keypadTop, 1184, faceBottom) : emergencyRoom;
+  Rect get wayOutRoom => centred ? Rect.fromLTRB(keypadRect.right + 24, keypadTop, 1184, keypadRect.bottom) : emergencyRoom;
 
   /// Every reason core cannot use this; empty when it can.
   List<String> validate() => [

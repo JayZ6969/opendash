@@ -39,6 +39,17 @@ class _Probe extends DashSkin {
   Widget buildCluster(ClusterKit kit) => const SizedBox.expand();
 }
 
+/// A probe that fills each slot of the bottom strip with a keyed box.
+class _Slots extends _Probe {
+  const _Slots(super.host);
+  @override
+  Widget? buildStripSlot(StripSlot slot, ClusterKit kit, {bool charging = false}) => SizedBox.expand(key: ValueKey('slot-${slot.name}'));
+}
+
+bool _near(Rect? a, Rect b) => a != null && [(a.left, b.left), (a.top, b.top), (a.right, b.right), (a.bottom, b.bottom)].every((p) => (p.$1 - p.$2).abs() < 0.5);
+
+const _bothSlots = HostChoices(statusStrip: StripEdge.bottom, strip: StripStyle(slots: {StripSlot.leading, StripSlot.centre}));
+
 const _hosts = {
   'top pull with shade': HostChoices(quickControls: QuickControlsPull.topPull, shade: ShadeStyle()),
   'right edge': HostChoices(),
@@ -152,6 +163,93 @@ void main() {
     expect(region('way-out').left, region('emergency').right);
     expect(region('way-out').right, const LockStyle().faceRect.right);
   });
+
+  testWidgets('with the keys in the middle, are where that lock screen draws', (tester) async {
+    const style = LockStyle(layout: LockLayout.centre);
+    final d = await Dash.boot(tester, profiles.first, theme: const _Probe(HostChoices(lock: style)));
+    d.vehicle
+      ..setConnected(false)
+      ..setLocked(true);
+    await d.settle();
+    Rect region(String id) => PackCore.lockRegionsCentre.firstWhere((r) => r.id == id).rect;
+    bool inside(Rect outer, Rect r) => outer.inflate(1).contains(r.topLeft) && outer.inflate(1).contains(r.bottomRight);
+    expect(PackCore.lockFaceCentre, style.faceRect);
+    expect(PackCore.lockFaceFor('centre'), style.faceRect);
+    expect(PackCore.lockRegionsFor('side'), PackCore.lockRegions);
+    expect(region('keypad'), style.keypadRect);
+    expect(region('face'), style.faceRect);
+    final emergency = d.rect('lock-emergency')!;
+    expect(_near(emergency, region('emergency')), isTrue, reason: '$emergency');
+    expect(emergency.height, DashTouch.critical);
+    expect(inside(region('brightness'), d.rect('lock-brightness')!), isTrue);
+    expect(inside(region('heading'), (d.rect('lock-heading') ?? d.rect('lock-not-connected'))!), isTrue);
+    expect(region('way-out'), style.wayOutRoom);
+    final stock = d.rect('lock-stock')!;
+    expect(inside(region('way-out'), stock), isTrue, reason: '$stock');
+    expect(stock.height, greaterThanOrEqualTo(DashTouch.min));
+    for (final k in ['lock-time', 'lock-soc', 'lock-range']) {
+      expect(inside(region('face'), d.rect(k)!), isTrue, reason: k);
+    }
+    expect(d.rect('lock-version')!.overlaps(region('face')), isFalse);
+    for (final a in PackCore.lockRegionsCentre) {
+      for (final b in PackCore.lockRegionsCentre) {
+        if (a.id.compareTo(b.id) < 0) expect(a.rect.deflate(0.5).overlaps(b.rect.deflate(0.5)), isFalse, reason: '${a.id} ${b.id}');
+      }
+    }
+  });
+  });
+
+  test('the strip\'s slots and band are core\'s', () {
+    expect(PackCore.stripSlots, {for (final s in StripSlot.values) s.name: StripStyle.rectOf(s)});
+    expect(PackCore.stripBand, StripStyle.band);
+    expect(PackCore.stripBand, Rect.fromLTWH(0, 768 - StatusBar.height, 1280, StatusBar.height));
+    expect(PackCore.slotControls, StripStyle.slotControls);
+    expect(PackCore.slotTouch, const Size(DashTouch.min, DashTouch.control));
+    for (final r in PackCore.stripSlots.values) {
+      expect(PackCore.stripBand.contains(r.topLeft) && PackCore.stripBand.inflate(0.1).contains(r.bottomRight), isTrue);
+      expect(r.height, greaterThanOrEqualTo(PackCore.slotTouch.height));
+    }
+  });
+
+  group('the strip\'s slots', () {
+    setUpAll(loadDashFonts);
+    testWidgets('lie where the data says, the lamps after the leading one, the clock right of the centre', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: const _Slots(_bothSlots));
+      await d.settle();
+      for (final s in StripSlot.values) {
+        final r = d.rect('slot-${s.name}')!;
+        expect(_near(r, StripStyle.rectOf(s)), isTrue, reason: '${s.name}: $r');
+      }
+      final clock = d.rect('status-clock')!;
+      expect(clock.left, greaterThanOrEqualTo(StripStyle.centreRect.right));
+    });
+
+    testWidgets('the centre gives way while the lamps reach it, and the leading one never covers them', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: const _Slots(_bothSlots));
+      d.vehicle
+        ..setDerating(true)
+        ..setSideStand(true)
+        ..setTrunkOpen(true)
+        ..setServiceIndicator(true)
+        ..setHighBeam(true);
+      await d.settle();
+      expect(d.rect('slot-centre')?.width ?? 0, 0, reason: 'the lamps reach the centre slot');
+      final chip = d.rect('status-derated')!;
+      expect(chip.left, greaterThanOrEqualTo(StripStyle.leadingRect.right));
+      d.vehicle
+        ..setDerating(false)
+        ..setSideStand(false)
+        ..setTrunkOpen(false)
+        ..setServiceIndicator(false);
+      await d.settle();
+      expect(_near(d.rect('slot-centre'), StripStyle.centreRect), isTrue);
+    });
+
+    testWidgets('only along the bottom, and not over a full-screen page', (tester) async {
+      final d = await Dash.boot(tester, profiles.first, theme: const _Slots(HostChoices(strip: StripStyle(slots: {StripSlot.centre}))));
+      await d.settle();
+      expect(find.byKey(const ValueKey('slot-centre')), findsNothing);
+    });
   });
 
   group('core\'s standing layers lie inside the data', () {

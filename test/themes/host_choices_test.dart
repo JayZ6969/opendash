@@ -92,6 +92,7 @@ void main() {
       expect(lock.emergencyRoom.right, lessThanOrEqualTo(lock.keypadRect.left - 24));
       expect(lock.wayOutRoom.left, greaterThanOrEqualTo(lock.keypadRect.right + 24));
       expect(lock.emergencyRoom.height, 112);
+      expect(const LockStyle().emergencyRoom.top, LockStyle.faceBottom);
     });
     test('no way into Apps is refused', () {
       expect(const HostChoices(appsEntry: {}).validate(), ['no way into Apps']);

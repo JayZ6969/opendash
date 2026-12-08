@@ -63,6 +63,12 @@ abstract final class PackRegistry {
       nav: NavPlacement.values.byName(h.nav),
       shade: h.shade ? ShadeStyle(radius: h.shadeRadius, fontFamily: h.shadeFamily, accent: role[h.shadeAccent]) : null,
       settingsKey: h.settingsKey,
+      strip: StripStyle(
+        slots: {for (final name in h.slots.keys) StripSlot.values.byName(name)},
+        clear: h.stripClear,
+        onCharging: h.stripOnCharging,
+      ),
+      lock: LockStyle(layout: LockLayout.values.byName(h.lockLayout), palette: h.lockPalette),
     );
     return host.validate().isEmpty ? host : null;
   }
@@ -95,7 +101,7 @@ abstract final class PackRegistry {
 
     // A layout's scrims are drawn under each element by the theme.
     final dashRegions = layout ? const <String, Rect>{} : {for (final r in base.protectedRegions) r.id: r.rect};
-    final lockRegions = {for (final r in PackCore.lockRegions) r.id: r.rect};
+    final lockRegions = {for (final r in PackCore.lockRegionsFor(pack.host.lockLayout)) r.id: r.rect};
     final grounds = <String, Map<String, BackgroundSpec>>{};
     for (final b in pack.backgrounds) {
       final byPalette = <String, BackgroundSpec>{};

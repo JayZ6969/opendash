@@ -77,6 +77,7 @@ class _Check {
   final _pictureChecked = <String, bool>{};
   final out = <PackRefusal>[];
   final placedByFace = <PackFace, List<_Placed>>{};
+  final slotPlaced = <_Placed>[];
 
   void refuse(PackRule rule, String where, String message, {PackScene? scene, String? palette}) =>
       out.add(PackRefusal(rule, where, message, scene: scene, palette: palette));
@@ -101,15 +102,60 @@ class _Check {
       _face(charging, PackFace.charging, PackCore.chargingCanvas.size, 'charging');
     }
     if (pack.lock case final lock?) {
-      _face(lock.elements, PackFace.lock, PackCore.lockFace.size, 'lock');
+      _face(lock.elements, PackFace.lock, PackCore.lockFaceFor(pack.host.lockLayout).size, 'lock');
     }
+    if (pack.host.stripOnCharging && pack.charging == null) {
+      refuse(PackRule.badValue, 'host.strip.onCharging', 'The strip stays along the bottom only on the pack\'s own charging face, and it has none.');
+    }
+    _slots();
     for (final palette in pack.palettes) {
       _palette(palette);
       for (final MapEntry(key: face, value: placed) in placedByFace.entries) {
         _colours(face, placed, palette);
       }
+      _colours(PackFace.dash, slotPlaced, palette, band: !pack.host.stripClear);
+      _clearStrip(palette);
       if (pack.dash case PackBase(id: 'classic')) _classic(palette);
     }
+  }
+
+  /// What a pack puts in the strip's slots, each in its slot: checked as a
+  /// face's elements are, on every dash scene and, with the strip on the
+  /// charging face, there too. Core's lamps and keys make room for them.
+  void _slots() {
+    final h = pack.host;
+    final scenes = [for (final s in PackScene.values) if (s.face == PackFace.dash || (s.face == PackFace.charging && h.stripOnCharging)) s];
+    for (final MapEntry(key: name, value: list) in h.slots.entries) {
+      final room = PackCore.stripSlots[name]!;
+      final placed = _place(list, room.topLeft, const [], 'host.strip.slots.$name', room);
+      slotPlaced.addAll(placed);
+      for (final p in placed) {
+        _text(p);
+        _touch(p, slot: true);
+      }
+      for (final scene in scenes) {
+        final shown = [for (final p in placed) if (p.shows(scene)) p];
+        _overlaps(shown, scene);
+        for (final p in shown) {
+          if (_drawnSize(p.e) case final size? when size >= PackCore.textFloor) _movingFloor(p, scene);
+        }
+      }
+    }
+  }
+
+  /// Core's strip with no band of its own: its icons, words and clock are
+  /// held to the grounds under it as a pack's text is.
+  void _clearStrip(PackPalette p) {
+    if (!pack.host.stripClear) return;
+    const at = 'host.strip.clear';
+    final inks = [for (final MapEntry(:key, :value) in PackCore.stripInks.entries) ('core\'s $key', _role(p, key), value)];
+    for (final (name, ink, need) in inks) {
+      for (final (what, ground) in _groundUnder(PackFace.dash, PackCore.stripBand, p)) {
+        final got = contrast(ink, ground);
+        if (got + 1e-9 < need) refuse(PackRule.contrast, at, '$name in the strip on $what: ${got.toStringAsFixed(2)}:1, needs ${need.toStringAsFixed(1)}:1.', palette: p.id);
+      }
+    }
+    _overPictures(at, PackCore.stripBand, inks, _picturesUnder(PackFace.dash, p), p, parked: true, riding: true);
   }
 
   List<_Placed> _place(List<PackElement> list, Offset at, List<PackWhen> whens, String container, Rect room, {String? page}) {
@@ -246,6 +292,7 @@ class _Check {
             nav: pack.host.nav,
             appsEntry: pack.host.appsEntry,
             scene: scene,
+            stripOnCharging: pack.host.stripOnCharging,
           );
     for (final p in shown) {
       if (!p.coreCovers) continue;
@@ -339,10 +386,10 @@ class _Check {
     }
   }
 
-  void _touch(_Placed p) {
+  void _touch(_Placed p, {bool slot = false}) {
     final e = p.e;
     if (e is! PackControl) return;
-    final floor = PackCore.controlFloors[e.name]!;
+    final floor = slot ? PackCore.slotTouch : PackCore.controlFloors[e.name]!;
     void hold(Rect r, String what) {
       if (r.width + 0.5 < floor.width || r.height + 0.5 < floor.height) {
         refuse(PackRule.touchFloor, e.path,
@@ -403,9 +450,10 @@ class _Check {
 
   /// Where the face's ground lies, in the face's own coordinates: a lock
   /// face is a part of the screen its background fills.
-  static Rect _room(PackFace face) => face == PackFace.lock
-      ? Rect.fromLTWH(-PackCore.lockFace.left, -PackCore.lockFace.top, PackCore.canvas.width, PackCore.canvas.height)
-      : Offset.zero & PackCore.canvas;
+  Rect _room(PackFace face) {
+    final lock = PackCore.lockFaceFor(pack.host.lockLayout);
+    return face == PackFace.lock ? Rect.fromLTWH(-lock.left, -lock.top, PackCore.canvas.width, PackCore.canvas.height) : Offset.zero & PackCore.canvas;
+  }
 
   static const _accentRoles = {'eco', 'normal', 'sport', 'hyper', 'diy', 'charging', 'parked'};
 
@@ -489,13 +537,16 @@ class _Check {
     return [colourAt(lo), colourAt(hi), for (var i = 0; i < stops.length; i++) if (stops[i] > lo && stops[i] < hi) colors[i]];
   }
 
-  void _colours(PackFace face, List<_Placed> placed, PackPalette p) {
+  /// [band]: the elements lie on core's strip, the palette's ink.
+  void _colours(PackFace face, List<_Placed> placed, PackPalette p, {bool band = false}) {
     final scenes = _scenes(face);
     for (final (i, el) in placed.indexed) {
       final inks = _inks(el.e, p);
       if (inks.isEmpty) continue;
-      var grounds = [for (final (what, c) in _groundUnder(face, el.rect, p)) (what, c, null as String?)];
-      var pics = _picturesUnder(face, p);
+      var grounds = band
+          ? [('the strip (ink)', p.colors.ink, null as String?)]
+          : [for (final (what, c) in _groundUnder(face, el.rect, p)) (what, c, null as String?)];
+      var pics = band ? const <(String, PackPicture, Rect)>[] : _picturesUnder(face, p);
       for (final below in placed.take(i)) {
         if (!below.rect.overlaps(el.rect) || !_together(below, el, scenes)) continue;
         if (below.e case final PackImageElement image) {

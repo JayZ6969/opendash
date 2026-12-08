@@ -91,6 +91,11 @@ abstract final class PackCore {
   /// `LockStyle().faceRect`: where a lock face is drawn.
   static const lockFace = Rect.fromLTRB(96, 88, 676, 592);
 
+  /// `LockStyle(layout: LockLayout.centre).faceRect`: the band under the keys.
+  static const lockFaceCentre = Rect.fromLTRB(96, 672, 1144, 752);
+
+  static Rect lockFaceFor(String layout) => layout == 'centre' ? lockFaceCentre : lockFace;
+
   /// The charging face has the whole canvas; core's strip stays at the top.
   static const chargingCanvas = Rect.fromLTWH(0, 0, 1280, 768);
 
@@ -110,9 +115,10 @@ abstract final class PackCore {
     required String nav,
     required Set<String> appsEntry,
     required PackScene scene,
+    bool stripOnCharging = false,
   }) {
     final dash = scene.face == PackFace.dash;
-    final bottom = stripAtBottom && dash;
+    final bottom = stripAtBottom && (dash || (scene.face == PackFace.charging && stripOnCharging));
     return [
       if (bottom) ...[const CoreLayer('turn signals and tell-tales', _top), const CoreLayer('status strip', _bottom)]
       else const CoreLayer('status strip', _top),
@@ -143,6 +149,19 @@ abstract final class PackCore {
     CoreRegion('brightness', Rect.fromLTRB(1168, 662, 1248, 742), 'gauge'),
     CoreRegion('face', Rect.fromLTRB(96, 88, 676, 592), 'text'),
   ];
+
+  /// [lockRegions] with the keys in the middle: Emergency left of them, the
+  /// way out and Lock handlebar right of them, the face in a band under.
+  static const lockRegionsCentre = <CoreRegion>[
+    CoreRegion('keypad', Rect.fromLTWH(452, 160, 376, 496), 'text'),
+    CoreRegion('emergency', Rect.fromLTRB(96, 544, 247, 656), 'text'),
+    CoreRegion('way-out', Rect.fromLTRB(852, 160, 1184, 656), 'text'),
+    CoreRegion('heading', Rect.fromLTRB(452, 40, 828, 96), 'text'),
+    CoreRegion('brightness', Rect.fromLTRB(1168, 662, 1248, 742), 'gauge'),
+    CoreRegion('face', lockFaceCentre, 'text'),
+  ];
+
+  static List<CoreRegion> lockRegionsFor(String layout) => layout == 'centre' ? lockRegionsCentre : lockRegions;
 
   /// `ClassicTheme().protectedRegions`.
   static const classicProtected = <CoreRegion>[

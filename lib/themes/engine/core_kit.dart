@@ -64,7 +64,11 @@ import 'theme_api.dart';
 
 /// Core's side of [ClusterKit]. Not exported to themes.
 class CoreKit implements ClusterKit {
-  CoreKit(this.palette, {BackgroundSpec? ground}) : ground = ground ?? BackgroundSpec.solid(palette.ink);
+  CoreKit(this.palette, {BackgroundSpec? ground, this.stripSlot = false}) : ground = ground ?? BackgroundSpec.solid(palette.ink);
+
+  /// For a slot of the status strip: its keys are held to the strip's
+  /// height, `DashTouch.control` tall, as the trip is.
+  final bool stripSlot;
 
   @override
   final DashPalette palette;
@@ -81,7 +85,7 @@ class CoreKit implements ClusterKit {
     return const _ClassicParts();
   }
 
-  static Size _floor(Size s) => Size(math.max(s.width, DashTouch.min), math.max(s.height, DashTouch.min));
+  Size _floor(Size s) => Size(math.max(s.width, DashTouch.min), math.max(s.height, stripSlot ? DashTouch.control : DashTouch.min));
 
   @override
   Widget appsKey({Size size = const Size(DashTouch.min, DashTouch.min), ControlStyle? style}) {

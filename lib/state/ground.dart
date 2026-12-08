@@ -32,7 +32,7 @@ final lockGroundProvider = Provider<BackgroundSpec?>((ref) {
 
 BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
   if (skin.ownPicture) {
-    final own = _picture(grounds['dash'], palette, {for (final r in skin.protectedRegions) r.id: r.rect});
+    final own = _picture(grounds['dash'], palette, {for (final r in skin.groundRegions) r.id: r.rect});
     if (own != null) return own;
   }
   final choice = grounds['choice'];
@@ -42,7 +42,7 @@ BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?
 
 BackgroundSpec? lockGroundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
   if (skin.ownPicture) {
-    final own = _picture(grounds['lock'], palette, {for (final r in PackCore.lockRegions) r.id: r.rect});
+    final own = _picture(grounds['lock'], palette, {for (final r in PackCore.lockRegionsFor(skin.host.lock.layout.name)) r.id: r.rect});
     if (own != null) return own;
   }
   return skin.lockBackground(palette);

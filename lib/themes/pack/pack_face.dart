@@ -69,22 +69,26 @@ class _Scope {
 /// its rect. Everything shown is read through the kit, so each readout keeps
 /// its own rebuild and core's rules; the pack only places and colours.
 class PackFaceView extends StatelessWidget {
-  const PackFaceView({super.key, required this.theme, required this.elements, required this.face, this.kit, this.lock});
+  const PackFaceView({super.key, required this.theme, required this.elements, required this.face, this.kit, this.lock, this.slot = false});
   final PackTheme theme;
   final List<PackElement> elements;
   final PackFace face;
   final ClusterKit? kit;
   final LockKit? lock;
 
+  /// A slot of the status strip: below the banner's reach, never faded.
+  final bool slot;
+
   @override
   Widget build(BuildContext context) {
-    final i = _Interpreter(theme, kit, lock, face, elements);
+    final i = _Interpreter(theme, kit, lock, face, elements, slot: slot);
     return Stack(clipBehavior: Clip.none, children: [for (final e in elements) i.placed(e, _Scope(face: face))]);
   }
 }
 
 class _Interpreter {
-  _Interpreter(this.theme, this.kit, this.lock, this.face, this.elements);
+  _Interpreter(this.theme, this.kit, this.lock, this.face, this.elements, {this.slot = false});
+  final bool slot;
   final PackTheme theme;
   final ClusterKit? kit;
   final LockKit? lock;
@@ -136,7 +140,7 @@ class _Interpreter {
     }
     child = _when(e, child);
     final absolute = rect.shift(s.offset);
-    if (_dash && s.offset == Offset.zero && absolute.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom))) {
+    if (_dash && !slot && s.offset == Offset.zero && absolute.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom))) {
       final inner = child;
       child = kit!.alertShift((context, shift) => AnimatedOpacity(opacity: shift > 0 ? 0 : 1, duration: _alertFade, child: inner));
     }

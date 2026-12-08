@@ -127,6 +127,13 @@ class PackTheme extends DashSkin {
   }
 
   @override
+  Widget? buildStripSlot(StripSlot slot, ClusterKit kit, {bool charging = false}) {
+    final elements = layout?.host.slots[slot.name];
+    if (elements == null || elements.isEmpty) return null;
+    return PackFaceView(theme: this, elements: elements, face: charging ? PackFace.charging : PackFace.dash, kit: kit, slot: true);
+  }
+
+  @override
   Widget? buildLockFace(LockKit kit) {
     if (base case final b?) return b.buildLockFace(kit);
     final elements = layout!.lock?.elements ?? const [];
