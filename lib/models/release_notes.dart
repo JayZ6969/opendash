@@ -150,6 +150,16 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.10': ReleaseNotes('0.6.0-beta.10', [
+    ReleaseNote('themes-from-phone', 'Send a theme, or your own picture, to the dash from the OpenDash phone app.',
+        kind: NoteKind.added),
+    ReleaseNote('bt-dot', 'A dot on the Bluetooth icon shows when a phone is connected.', kind: NoteKind.added),
+    ReleaseNote('true-range-rider', "True Range learns from each rider's own rides.", kind: NoteKind.improved),
+    ReleaseNote('keys-on-the-move', 'Apps, Settings and the trunk key stay in place while riding, dimmed.',
+        kind: NoteKind.fixed),
+    ReleaseNote('slider-steps', 'The + and − beside a slider move it one step at a time.', kind: NoteKind.fixed),
+    ReleaseNote('settings-crash', 'Settings no longer crashes the dashboard behind it.', kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.9': ReleaseNotes('0.6.0-beta.9', [
     ReleaseNote('update-card', 'Updates download by themselves on Wi-Fi, then a card at a stop offers to install them.',
         kind: NoteKind.added),
