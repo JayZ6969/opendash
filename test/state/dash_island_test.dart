@@ -1088,6 +1088,24 @@ void main() {
       });
     });
 
+    test('a system page left behind does not hold the sheet back: what Android says is in front decides', () {
+      island((async, c, b, platform, v) {
+        v.setVehicleState(VehicleState.parked);
+        platform.setInstalled(weather.package);
+        helper5(b);
+        c.listen(appLauncherOpenProvider, (_, _) {});
+        open(async, c, weather);
+        // The app opened last was a system page; the rider is in Weather now.
+        c.read(outsideAppProvider.notifier).set(const CatalogApp(id: 'system-wifi', name: 'Wi-Fi', package: '', description: '', releaseUrl: '', license: ''));
+        platform.frontPackage = weather.package;
+        async.elapse(const Duration(seconds: 2));
+        b.emit('tap', {'id': 'apps'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav, reason: 'over Weather the sheet opens over it');
+        expect(c.read(appLauncherOpenProvider), isFalse);
+      });
+    });
+
     test('over a ride app the Apps key opens the sheet, never the panel', () {
       island((async, c, b, platform, v) {
         helper5(b);

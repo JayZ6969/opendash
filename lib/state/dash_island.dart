@@ -270,12 +270,29 @@ class DashIsland extends Notifier<IslandModel?> {
   /// to the app: a Gen 3 rider's Apps sheet opened there and was never seen
   /// (log 2026-12-07). The island is drawn by the helper and stays. Over such
   /// a page Apps brings the dash forward with the sheet instead.
+  ///
+  /// What Android says is in front decides when it has said: the app last
+  /// opened from Apps can be long gone (a Wi-Fi page left for an app opened
+  /// another way), and then every Apps tap brought the dash forward. Only
+  /// without usage access does the app opened last stand in for it.
   bool get _overAndroidPage {
+    final front = _front;
+    if (front != null) return androidPagePackages.contains(front);
     final app = ref.read(outsideAppProvider);
-    return _front == androidSettingsPackage || (app != null && (app.id == CatalogApp.androidSettingsId || app.id.startsWith('system-')));
+    return app != null && (app.id == CatalogApp.androidSettingsId || app.id.startsWith('system-'));
   }
 
   static const androidSettingsPackage = 'com.android.settings';
+
+  /// Android's own pages that hide other apps' overlays: Settings, and the
+  /// installer and permission screens OpenDash sends the rider to.
+  static const androidPagePackages = {
+    androidSettingsPackage,
+    'com.android.packageinstaller',
+    'com.google.android.packageinstaller',
+    'com.android.permissioncontroller',
+    'com.google.android.permissioncontroller',
+  };
 
   /// The rider has opened the panel at least once (kept in prefs): until
   /// then a parked island says it opens.
