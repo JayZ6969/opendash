@@ -5,6 +5,7 @@ import '../theme_pack/pack_format.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
 import '../themes/registry.dart';
+import 'bundled_packs.dart';
 import 'cockpit_carry.dart';
 import 'pack_store.dart';
 
@@ -69,26 +70,54 @@ abstract final class PackRegistry {
     return fromPack(id ?? pack.id, pack, const {}, const {}, origin: '', preview: preview);
   }
 
-  /// [e] as a theme; null when its files changed, or no longer parse.
+  /// [e] as a theme; null when its files changed, or no longer parse. The
+  /// gallery's copy of a built-in theme keeps the bundled copy's card
+  /// picture.
   static PackTheme? load(PackStore store, StoredPack e, {bool verify = true}) {
-    if (!PackStore.installedId(e.storedId)) return null;
+    if (!PackStore.installedId(e.storedId, gallery: e.gallery)) return null;
     final files = store.read(e, verify: verify);
     if (files == null) return null;
     final pack = parsePack(files.pack, bundled: CockpitCarry.isCarried(e), fromGallery: e.gallery).pack;
     if (pack == null) return null;
-    return fromPack(e.storedId, pack, files.pngPaths, files.scrims, origin: e.origin);
+    final builtIn = isBuiltInCopy(e.storedId);
+    if (builtIn && (pack.id != e.storedId || !pack.galleryCopy)) return null;
+    return fromPack(e.storedId, pack, files.pngPaths, files.scrims,
+        origin: e.origin, preview: builtIn ? BundledPacks.previewOf(e.storedId) : null);
   }
 
+  /// [id] is a built-in theme's that the gallery may carry a newer copy of:
+  /// stored under that plain id, it takes the bundled copy's place.
+  static bool isBuiltInCopy(String id) => PackCore.galleryIds.contains(id);
+
+  /// The version of built-in theme [id] in use: its kept gallery copy's,
+  /// else the bundled pack's (0 when neither is there).
+  static int versionInUse(PackStore? store, String id) {
+    final copy = store?.index().where((p) => p.storedId == id && !p.setAside).firstOrNull;
+    return copy?.version ?? BundledPacks.versionOf(id);
+  }
+
+  /// An installed pack joins the themes; a built-in theme's gallery copy
+  /// takes the bundled copy's place under the same id instead.
   static void add(DashSkin skin) {
+    if (isBuiltInCopy(skin.id)) {
+      supersede(skin);
+      return;
+    }
     installedThemes.removeWhere((t) => t.id == skin.id);
     installedThemes.add(skin);
   }
 
-  static void drop(String id) => installedThemes.removeWhere((t) => t.id == id);
+  /// [id] leaves the themes; for a built-in theme's gallery copy, the
+  /// bundled copy is drawn again.
+  static void drop(String id) {
+    if (isBuiltInCopy(id)) return restoreBundled(id);
+    installedThemes.removeWhere((t) => t.id == id);
+  }
 
   static void clear() {
     installedThemes.clear();
     stagedThemes.clear();
+    restoreAllBundled();
   }
 
   static const _alignments = {

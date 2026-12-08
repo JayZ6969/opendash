@@ -59,6 +59,10 @@ String logThemeId(String id) {
   return id.startsWith('pack:$galleryPackSpace/') ? id : 'pack';
 }
 
+/// The id the catalogue withdraws [storedId] by: a built-in theme's gallery
+/// copy, stored under its plain id, is the gallery's pack of that id.
+String withdrawalId(String storedId) => PackRegistry.isBuiltInCopy(storedId) ? 'pack:$galleryPackSpace/$storedId' : storedId;
+
 Future<String> _shaOf(Uint8List bytes) => Isolate.run(() => sha256Hex(bytes));
 
 const _pendingMax = 16 * 1024;
@@ -144,14 +148,23 @@ class PackInbox extends Notifier<void> {
   Future<void> look() => _running ??= _look().whenComplete(() => _running = null);
 
   /// Takes [id] off the scooter. The kept theme goes to Classic first.
+  ///
+  /// For the gallery's copy of a built-in theme this is "go back to the
+  /// built-in version": the stored copy goes, the bundled one is drawn
+  /// again, and the rider's choice stays on that id.
   void remove(String id) {
-    if (ref.read(themeTrialProvider)?.to == id) ref.read(themeTrialProvider.notifier).revert('removed');
-    if (ref.read(storedThemeIdProvider) == id) keepTheme(ref, classicTheme.id);
-    _dropOwn(id);
+    final builtIn = PackRegistry.isBuiltInCopy(id);
+    final trial = ref.read(themeTrialProvider)?.to;
+    if (trial == id || builtIn && trial == PackRegistry.nextId(id)) ref.read(themeTrialProvider.notifier).revert('removed');
+    if (!builtIn && ref.read(storedThemeIdProvider) == id) keepTheme(ref, classicTheme.id);
+    if (!builtIn) _dropOwn(id);
     ref.read(packStoreProvider)?.remove(id);
     PackRegistry.drop(id);
     ref.read(installedThemesProvider.notifier).changed();
-    logEvent('theme', 'pack_removed', {'id': logThemeId(id)});
+    ref.read(groundsRevisionProvider.notifier).bump();
+    logEvent('theme', builtIn ? 'pack_builtin_back' : 'pack_removed', {'id': logThemeId(id)});
+    // What the rider kept of the copy is judged again under the bundled one.
+    if (builtIn && !_held) unawaited(_recheckOwn(BuildInfo.number ?? 0));
   }
 
   /// Takes the rider's own picture off [themeId]'s dash or lock ([part]).
@@ -321,11 +334,14 @@ class PackInbox extends Notifier<void> {
     if (!ref.mounted) return null;
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
-    final id = 'pack:$space/${pack.id}';
+    // The gallery's newer version of a built-in theme goes by that theme's
+    // plain id: kept, it takes the bundled copy's place.
+    final builtIn = gallery && PackRegistry.isBuiltInCopy(pack.id);
+    final id = builtIn ? pack.id : 'pack:$space/${pack.id}';
     // A pack that says it needs a newer OpenDash is taken at its word: it may
     // count on drawing this build does not do.
     if (_tooNew(pack)) return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
-    if (withdrawnMatch(ref.read(catalogWithdrawnPacksProvider), sha256: sha, storedId: id, version: pack.version) != null) {
+    if (withdrawnMatch(ref.read(catalogWithdrawnPacksProvider), sha256: sha, storedId: withdrawalId(id), version: pack.version) != null) {
       return _refuse(pack.name, 'it was withdrawn.', id: id);
     }
     // A base that is another pack is not resolved yet.
@@ -333,10 +349,15 @@ class PackInbox extends Notifier<void> {
       return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
     }
     final old = store.index().where((p) => p.storedId == id).firstOrNull;
-    // One set aside is in nobody's use: any version may take its place.
-    final inUse = old != null && !old.setAside;
-    if (inUse && old.version >= pack.version) {
-      return _refuse(pack.name, 'version ${old.version} is already installed.', id: id);
+    // One set aside is in nobody's use: any version may take its place. A
+    // built-in theme is always in use, as its kept copy or the bundled one.
+    final inUse = builtIn || old != null && !old.setAside;
+    final have = builtIn ? PackRegistry.versionInUse(store, id) : old?.version ?? 0;
+    if (builtIn && have >= pack.version) {
+      return _refuse(pack.name, have == pack.version ? 'OpenDash already has this version.' : 'OpenDash already has version $have.', id: id);
+    }
+    if (!builtIn && inUse && have >= pack.version) {
+      return _refuse(pack.name, 'version $have is already installed.', id: id);
     }
     if (inUse && !mayStage) return _refuse(pack.name, 'one update is tried at a time. Send it again.', id: id);
     final codec = ref.read(pictureCodecProvider);
@@ -372,7 +393,7 @@ class PackInbox extends Notifier<void> {
         store.discard();
         return _refuse(pack.name, 'it could not be read back.', id: id);
       }
-      logEvent('theme', 'pack_staged', {'id': logThemeId(id), 'version': pack.version, 'from': old.version});
+      logEvent('theme', 'pack_staged', {'id': logThemeId(id), 'version': pack.version, 'from': have, if (builtIn) 'builtIn': true});
       return (id: theme.id, name: pack.name, staged: true);
     }
     // It replaces one set aside: what this rider kept of that one goes with it.

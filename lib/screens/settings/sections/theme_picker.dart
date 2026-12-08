@@ -8,6 +8,7 @@ import '../../../providers/mock_provider.dart';
 import '../../../state/active_theme.dart';
 import '../../../state/gallery_state.dart';
 import '../../../state/pack_inbox.dart';
+import '../../../state/pack_registry.dart';
 import '../../../state/pack_store.dart';
 import '../../../state/theme_choice.dart';
 import '../../../state/ground.dart';
@@ -57,6 +58,8 @@ class ThemeList extends ConsumerWidget {
       final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
       // A pack shipped inside OpenDash is one of its own themes: no origin, no Remove.
       final pack = t is PackTheme && !t.bundled ? t : null;
+      // The gallery's copy of a built-in theme: its Remove goes back to the built-in version.
+      final copy = pack != null && PackRegistry.isBuiltInCopy(t.id);
       // Offered, never applied: the rider starts it, as a trial.
       final update = switch (stored[t.id]) {
         final p? => galleryUpdateFor(galleryIndex, p),
@@ -79,10 +82,16 @@ class ThemeList extends ConsumerWidget {
                     await ref.read(galleryProvider.notifier).get(update);
                     if (ref.read(themeTrialProvider) != null) ref.read(settingsScreenOpenProvider.notifier).close();
                   }),
-                _Key('pack-remove', 'Remove', () {
-                  ref.read(packMenuProvider.notifier).open(null);
-                  ref.read(packInboxProvider.notifier).remove(t.id);
-                }),
+                if (copy)
+                  _Key('pack-builtin', 'Back to built-in', () {
+                    ref.read(packMenuProvider.notifier).open(null);
+                    ref.read(packInboxProvider.notifier).remove(t.id);
+                  })
+                else
+                  _Key('pack-remove', 'Remove', () {
+                    ref.read(packMenuProvider.notifier).open(null);
+                    ref.read(packInboxProvider.notifier).remove(t.id);
+                  }),
                 _Key('pack-keep', 'Keep it', () => ref.read(packMenuProvider.notifier).open(null)),
               ],
         key: ValueKey('theme-family-${t.id}'),
@@ -105,12 +114,14 @@ class ThemeList extends ConsumerWidget {
 
     Widget wrap(Iterable<DashSkin> ts) => Wrap(spacing: 14, runSpacing: 16, children: [for (final t in ts) card(t)]);
 
+    // A built-in theme stays in its place when its gallery copy draws it.
+    bool installedPack(DashSkin t) => t is PackTheme && !t.bundled && !PackRegistry.isBuiltInCopy(t.id);
     final families = <String, List<DashSkin>>{};
     for (final t in themes) {
-      if (t is PackTheme && !t.bundled) continue;
+      if (installedPack(t)) continue;
       if (t.family case final f?) (families[f.id] ??= []).add(t);
     }
-    final installed = [for (final t in themes) if (t is PackTheme && !t.bundled) t];
+    final installed = [for (final t in themes) if (installedPack(t)) t];
     // Set aside: no theme to show, but still on the scooter and in the way
     // of the room for others until the rider takes it off.
     final aside = [for (final p in stored.values) if (p.setAside) p];
@@ -119,7 +130,7 @@ class ThemeList extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Theme', key: ValueKey('theme-list-top')),
-        wrap(themes.where((t) => t.family == null && !(t is PackTheme && !t.bundled))),
+        wrap(themes.where((t) => t.family == null && !installedPack(t))),
         for (final members in families.values) ...[
           const SizedBox(height: 24),
           Text(members.first.family!.name,

@@ -96,13 +96,16 @@ class _GalleryCard extends ConsumerWidget {
     final gallery = ref.read(galleryProvider.notifier);
     final getting = ref.watch(galleryProvider.select((v) => v.getting.contains(e.id)));
     final have = gallery.installed(e);
-    final update = have != null && have.version < e.version;
+    // A built-in theme is only listed when this is newer than the one in use.
+    final builtIn = gallery.builtInVersion(e);
+    final had = builtIn ?? have?.version;
+    final update = had != null && had < e.version;
     final action = getting
         ? 'Getting…'
-        : have == null
-            ? 'Get'
-            : update
-                ? 'Update'
+        : update
+            ? 'Update'
+            : have == null
+                ? 'Get'
                 : 'Installed';
     return SizedBox(
       key: ValueKey('gallery-card-${e.id}'),
@@ -130,9 +133,9 @@ class _GalleryCard extends ConsumerWidget {
             style: DashText.caption(20, color: DashColors.ash),
           ),
           if (update)
-            Text('Version ${e.version} is out; you have ${have.version}', style: DashText.caption(20, color: DashColors.bone)),
+            Text('Version ${e.version} is out; you have $had', style: DashText.caption(20, color: DashColors.bone)),
           const SizedBox(height: 8),
-          if (have == null || update)
+          if (update || have == null)
             PrimaryButton(
               action,
               key: ValueKey('gallery-get-${e.id}'),

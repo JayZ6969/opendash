@@ -5,6 +5,7 @@ import '../services/analytics_logger.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'theme_choice.dart';
+import 'theme_states.dart' show installedThemesProvider;
 import 'theme_trial.dart';
 import 'toast_state.dart';
 import 'pack_inbox.dart' show logThemeId;
@@ -21,6 +22,9 @@ class StoredThemeId extends Notifier<String> {
 
 /// The theme meant to be on screen: one on trial, else the kept one.
 final chosenSkinProvider = Provider<DashSkin>((ref) {
+  // A built-in theme's kept gallery copy, or its bundled copy again, is
+  // the same id drawn by another theme.
+  ref.watch(installedThemesProvider);
   final trial = ref.watch(themeTrialProvider);
   return themeById(trial?.to ?? ref.watch(storedThemeIdProvider));
 });
