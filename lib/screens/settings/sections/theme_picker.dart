@@ -63,7 +63,11 @@ class ThemeList extends ConsumerWidget {
       };
       return _Card(
         // "Gallery" only for a pack the gallery's index proved.
-        origin: pack == null ? null : [pack.origin == 'Gallery' && stored[t.id]?.gallery != true ? 'Other source' : pack.origin, if (update != null) 'version ${update.version} out'].where((s) => s.isNotEmpty).join(' · '),
+        origin: pack == null ? null : [
+                pack.origin == 'Gallery' && stored[t.id]?.gallery != true ? 'Other source' : pack.origin,
+                if (t.onlySide case final side?) '${side == 'dark' ? 'Dark' : 'Light'} only',
+                if (update != null) 'version ${update.version} out',
+              ].where((s) => s.isNotEmpty).join(' · '),
         onLongPress: pack == null ? null : () => ref.read(packMenuProvider.notifier).open(menu == t.id ? null : t.id),
         actions: menu != t.id
             ? null

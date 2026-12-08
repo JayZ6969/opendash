@@ -53,6 +53,18 @@ void main() {
     expect(t.ownPicture, isFalse);
   });
 
+  test('a pack made for one side says so; its credits name everyone whose work it carries', () {
+    final j = jsonDecode(utf8.decode(packBytes())) as Map<String, dynamic>;
+    (j['credits'] as Map)['note'] = 'Drawn on a train.';
+    (j['credits'] as Map)['thirdParty'] = [
+      {'what': 'Leaf icons', 'author': 'A. Maker', 'license': 'CC-BY-3.0', 'url': 'https://example.org/leaves'},
+    ];
+    final t = PackRegistry.fromPack('pack:local/dusk', parsePack(utf8.encode(jsonEncode(j))).pack!, {'sky': '/files/sky.png'}, const {})!;
+    expect(t.onlySide, 'dark');
+    expect(const ClassicTheme().onlySide, isNull);
+    expect(t.credits!.note, 'Drawn on a train.\n\nLeaf icons, by A. Maker. Licence: CC-BY-3.0. https://example.org/leaves');
+  });
+
   test('a picture the store does not have is no theme', () {
     expect(PackRegistry.fromPack('pack:local/dusk', pack(), const {}, const {}), isNull);
   });

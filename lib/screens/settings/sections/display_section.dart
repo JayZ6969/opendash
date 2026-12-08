@@ -97,8 +97,11 @@ class DisplaySection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
-            switch (appearance) {
-              Appearance.light => skin.hasDay ? 'The light style, day and night.' : '${skin.name} has no light style: it looks the same either way.',
+            // A theme made for one side keeps it: say so, so the switch never looks broken.
+            skin.onlySide != null
+                ? '${skin.name} is ${skin.onlySide} only: it looks the same by day and by night.'
+                : switch (appearance) {
+              Appearance.light => 'The light style, day and night.',
               Appearance.dark => 'The dark style, day and night.',
               Appearance.auto => switch (schedule) {
                   _Schedule.sun => 'Light from sunrise (${time(bounds.light)}), dark from sunset (${time(bounds.dark)}).',

@@ -218,13 +218,23 @@ abstract final class PackRegistry {
       grounds: grounds,
       backgroundNames: {for (final b in pack.backgrounds) b.id: b.name},
       lockGrounds: lockGrounds,
-      credits: ThemeCredits(author: pack.credits.author, license: pack.credits.license, note: pack.credits.note),
+      credits: ThemeCredits(author: pack.credits.author, license: pack.credits.license, note: _creditNote(pack.credits)),
       family: switch (pack.family) {
         final f? => ThemeFamily(f.id, f.name, f.blurb),
         null => null,
       },
       origin: origin,
     );
+  }
+
+  /// The pack's note and, under it, everyone whose work it carries: what
+  /// Licences shows. An address is text, never opened here.
+  static String? _creditNote(PackCredits c) {
+    final lines = [
+      if (c.note.isNotEmpty) c.note,
+      for (final t in c.thirdParty) '${t.what}, by ${t.author}. Licence: ${t.license}${t.url.isEmpty ? '' : '. ${t.url}'}',
+    ];
+    return lines.isEmpty ? null : lines.join('\n\n');
   }
 
   static Iterable<String> _elementPictures(Pack pack) sync* {

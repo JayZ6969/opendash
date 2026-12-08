@@ -108,6 +108,13 @@ abstract class DashSkin {
   }
 
   bool get hasDay => defaultDay != null;
+
+  /// `dark` or `light` when every palette is on that side: the theme looks
+  /// the same whatever the appearance setting says. Null with both.
+  String? get onlySide {
+    final light = palettes.where((p) => p.palette.isLight).length;
+    return light == 0 ? 'dark' : light == palettes.length ? 'light' : null;
+  }
 }
 
 class ThemeFamily {

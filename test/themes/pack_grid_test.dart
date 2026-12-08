@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/main.dart';
 import 'package:opendash/providers/mock_provider.dart';
+import 'package:opendash/screens/settings/licenses_screen.dart';
 import 'package:opendash/services/prefs_service.dart';
 import 'package:opendash/state/active_theme.dart';
 import 'package:opendash/state/ground.dart';
@@ -76,7 +77,14 @@ void main() {
     await open(tester);
     await show(tester, 'theme-family-$id');
     expect(k('theme-group-installed'), findsOneWidget);
-    expect(find.descendant(of: k('theme-family-$id'), matching: find.text('Yours')), findsOneWidget);
+    expect(find.descendant(of: k('theme-family-$id'), matching: find.text('Yours · Dark only')), findsOneWidget);
+  });
+
+  testWidgets('kept, a pack made for one side says the appearance switch changes nothing, and is credited in Licences', (tester) async {
+    ThemeChoice.load().switchTo(id).save();
+    await open(tester);
+    expect(find.text('Dusk is dark only: it looks the same by day and by night.', skipOffstage: false), findsOneWidget);
+    expect(themeCredits().map((e) => e.$1), contains('Dusk theme'));
   });
 
   testWidgets('a long press offers Remove; the pack goes, and Classic takes its place when it was kept', (tester) async {
