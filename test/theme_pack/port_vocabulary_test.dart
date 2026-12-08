@@ -140,7 +140,7 @@ void main() {
       final j = full();
       bound(j, 'hero.unit')['spacing'] = 4.5;
       final spacings = <double>[];
-      checkPack(parsed(j), measure: (t, {required family, required size, required weight, required tabular, spacing = 0}) {
+      checkPack(parsed(j), measure: (t, {required family, required size, required weight, required tabular, spacing = 0, height}) {
         spacings.add(spacing);
         return const Size(1, 1);
       });
@@ -157,6 +157,32 @@ void main() {
     });
 
     test('is bounded', () => refused(full()..['dash']['elements'][8]['spacing'] = 40, 'spacing'));
+  });
+
+  group('line height', () {
+    test('is measured by the check: a figure set tight fits where a loose one does not', () {
+      final j = full();
+      bound(j, 'hero.text')
+        ..['size'] = 168
+        ..['rect'] = [440, 300, 400, 170];
+      expect(checkPack(parsed(j)).where((r) => r.rule == PackRule.textFit).map((r) => r.where).join(), contains('hero.text'));
+      bound(j, 'hero.text')['lineHeight'] = 1.0;
+      expect(checkPack(parsed(j)).where((r) => r.rule == PackRule.textFit && r.where.contains('hero.text')), isEmpty);
+    });
+
+    test('is bounded', () => refused(full()..['dash']['elements'][7]['lineHeight'] = 0.5, 'lineHeight'));
+  });
+
+  test('hero.caption is the word when there is one, else the unit, dimmed', () {
+    HeroView hero({StateWord? word, String? wordText}) => HeroView(
+        kind: HeroKind.speed, text: '42', unit: 'KM/H', stale: false, word: word, wordText: wordText, dial: 0.2, dialMax: 120, speed: 42);
+    expect(heroReading(hero(), 'caption').text, 'KM/H');
+    expect(heroReading(hero(), 'caption').dim, isTrue);
+    expect(heroReading(hero(word: StateWord.ready, wordText: 'READY'), 'caption').text, 'READY');
+    expect(heroReading(hero(word: StateWord.ready, wordText: 'READY'), 'caption').dim, isFalse);
+    expect(heroReading(hero(word: StateWord.reverse, wordText: 'REVERSE'), 'caption').level, Level.warning);
+    expect(heroReading(hero(word: StateWord.parked, wordText: 'PARKED'), 'caption').dim, isTrue);
+    expect(packBindings['hero.caption']!.stateColoured, isTrue);
   });
 
   test('navIdle shows on the dash while no route runs, never with one', () {
@@ -213,6 +239,21 @@ void main() {
           'points[1]');
       refused(full()..['dash']['elements'].add({'kind': 'path', 'bind': 'power.fraction', 'rect': [400, 640, 400, 40], 'points': [[0, 40]], 'fill': 'accent'}),
           'points');
+    });
+  });
+
+  group('the mode picker', () {
+    test('opens over the face: only while the rider has it open from the badge, so it is held apart from nothing', () {
+      final j = full();
+      dash(j).add({'kind': 'control', 'name': 'modePicker', 'rect': [440, 184, 400, 432]});
+      expect(checkPack(parsed(j)).where((r) => r.rule == PackRule.overlap), isEmpty);
+    });
+
+    test('still keeps its touch floor and clear of core\'s layers', () {
+      final j = full();
+      dash(j).add({'kind': 'control', 'name': 'modePicker', 'rect': [440, 40, 400, 300]});
+      final rules = checkPack(parsed(j)).where((r) => r.where.contains('modePicker')).map((r) => r.rule).toSet();
+      expect(rules, containsAll({PackRule.touchFloor, PackRule.underCore}));
     });
   });
 

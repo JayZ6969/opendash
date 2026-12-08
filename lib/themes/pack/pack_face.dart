@@ -252,10 +252,11 @@ class _Interpreter {
 
   static Widget _gauge((double, Level) g, Widget Function(double, Level) build) => build(g.$1, g.$2);
 
-  static TextStyle _style(String family, double size, int weight, Color color, {bool tabular = false, double spacing = 0}) => TextStyle(
+  static TextStyle _style(String family, double size, int weight, Color color, {bool tabular = false, double spacing = 0, double? height}) => TextStyle(
         fontFamily: family,
         fontSize: size,
         letterSpacing: spacing,
+        height: height,
         fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
         fontVariations: [FontVariation('wght', weight.toDouble())],
         fontFeatures: [if (tabular) const FontFeature.tabularFigures()],
@@ -290,7 +291,7 @@ class _Interpreter {
       badge: s.badge,
       (l) => reading(e.bind, s, (r) {
         final color = l.reading(r, l.of(e.color), stateColoured: binding.stateColoured);
-        return _line(r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing), e.align, free: binding.widest == null);
+        return _line(r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align, free: binding.widest == null);
       }),
     );
   }
@@ -298,7 +299,7 @@ class _Interpreter {
   Widget label(PackLabel e, _Scope s) => look(
         mode: _usesMode([e.color]),
         badge: s.badge,
-        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing), e.align, free: false),
+        (l) => _line(e.text, _style(e.family, e.size, e.weight, l.of(e.color), spacing: e.spacing, height: e.lineHeight), e.align, free: false),
       );
 
   // -------------------------------------------------------------- gauges

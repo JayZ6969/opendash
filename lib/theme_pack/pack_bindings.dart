@@ -39,6 +39,7 @@ final packBindings = <String, PackBinding>{
   'hero.speed': _t('199', figure: true, state: true),
   'hero.unit': _t('KM/H'),
   'hero.word': _t('PARK ASSIST', state: true),
+  'hero.caption': _t('PARK ASSIST', state: true),
   'hero.dial': _f(),
   'power.kw': _t('-99.9', figure: true),
   'power.fraction': _f(),

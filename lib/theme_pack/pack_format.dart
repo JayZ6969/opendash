@@ -259,23 +259,26 @@ sealed class PackElement {
 
 class PackReadout extends PackElement {
   const PackReadout(super.path, super.rect, super.when, super.entrance,
-      {required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0});
+      {required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0, this.lineHeight});
   final String bind, family, color, align;
   final double size;
   final int weight;
   final bool tabular;
 
-  /// Letter spacing in design pixels, as the check measures it.
+  /// Letter spacing in design pixels, and the line's height as a multiple
+  /// of the size (null: the face's own), as the check measures them.
   final double spacing;
+  final double? lineHeight;
 }
 
 class PackLabel extends PackElement {
   const PackLabel(super.path, super.rect, super.when, super.entrance,
-      {required this.text, required this.size, required this.family, required this.weight, required this.color, required this.align, this.spacing = 0});
+      {required this.text, required this.size, required this.family, required this.weight, required this.color, required this.align, this.spacing = 0, this.lineHeight});
   final String text, family, color, align;
   final double size;
   final int weight;
   final double spacing;
+  final double? lineHeight;
 }
 
 class PackGauge extends PackElement {
@@ -1207,8 +1210,8 @@ class _Reader {
     final allowed = {
       ..._common,
       ...switch (kind) {
-        'readout' => const {'bind', 'size', 'family', 'weight', 'color', 'align', 'tabular', 'spacing'},
-        'label' => const {'text', 'size', 'family', 'weight', 'color', 'align', 'spacing'},
+        'readout' => const {'bind', 'size', 'family', 'weight', 'color', 'align', 'tabular', 'spacing', 'lineHeight'},
+        'label' => const {'text', 'size', 'family', 'weight', 'color', 'align', 'spacing', 'lineHeight'},
         'arc' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'start', 'sweep', 'zones'},
         'bar' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'axis', 'zones'},
         'segments' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'axis', 'count', 'zones', 'gap', 'lean'},
@@ -1270,6 +1273,7 @@ class _Reader {
 
     String align() => str(m, 'align', at, oneOf: const {'left', 'center', 'right'}) ?? 'left';
     double spacing() => number(m, 'spacing', at, min: -10, max: 20) ?? 0;
+    double? lineHeight() => number(m, 'lineHeight', at, min: 0.8, max: 2);
 
     /// Points [x, y] inside the element's rect, 2 or 3 at least.
     List<Offset> points(int least) {
@@ -1298,9 +1302,9 @@ class _Reader {
         final s = size(), f = family(), w = weight(), a = align();
         final c = colour(m, 'color', at, required: true);
         final tab = boolean(m, 'tabular', at) ?? true;
-        final sp = spacing();
+        final sp = spacing(), lh = lineHeight();
         if (b == null || c == null || rect == null) return null;
-        return PackReadout(at, rect, when, entrance, bind: b, size: s, family: f, weight: w, color: c, align: a, tabular: tab, spacing: sp);
+        return PackReadout(at, rect, when, entrance, bind: b, size: s, family: f, weight: w, color: c, align: a, tabular: tab, spacing: sp, lineHeight: lh);
       case 'label':
         ctx.labels++;
         final t = m['text'];
@@ -1320,10 +1324,10 @@ class _Reader {
           refuse(PackRule.label, _join(at, 'text'), 'The label "$t" has a digit; a label may not, so it never reads as a figure.');
           return null;
         }
-        final s = size(), f = family(), w = weight(), a = align(), sp = spacing();
+        final s = size(), f = family(), w = weight(), a = align(), sp = spacing(), lh = lineHeight();
         final c = colour(m, 'color', at, required: true);
         if (c == null || rect == null) return null;
-        return PackLabel(at, rect, when, entrance, text: t, size: s, family: f, weight: w, color: c, align: a, spacing: sp);
+        return PackLabel(at, rect, when, entrance, text: t, size: s, family: f, weight: w, color: c, align: a, spacing: sp, lineHeight: lh);
       case 'arc' || 'bar' || 'segments' || 'path':
         final b = bind(BindKind.fraction);
         final track = colour(m, 'track', at);

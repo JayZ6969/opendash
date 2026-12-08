@@ -9,10 +9,10 @@ import 'pack_scenes.dart';
 import 'palette_check.dart';
 import 'picture_check.dart';
 
-typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular, double spacing});
+typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular, double spacing, double? height});
 
 /// One line of [text] as the bundled face draws it.
-Size painterMeasure(String text, {required String family, required double size, required int weight, required bool tabular, double spacing = 0}) {
+Size painterMeasure(String text, {required String family, required double size, required int weight, required bool tabular, double spacing = 0, double? height}) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -23,6 +23,7 @@ Size painterMeasure(String text, {required String family, required double size, 
         fontVariations: [FontVariation('wght', weight.toDouble())],
         fontFeatures: [if (tabular) const FontFeature.tabularFigures()],
         letterSpacing: spacing,
+        height: height,
       ),
     ),
     textDirection: TextDirection.ltr,
@@ -64,6 +65,10 @@ class _Placed {
   bool get read => e is PackReadout || e is PackLabel || e is PackGauge || e is PackControl || e is PackPages;
 
   bool get solid => e is PackReadout || e is PackLabel || e is PackGauge || e is PackControl || e is PackPages;
+
+  /// Core's mode picker: shown only while the rider has opened it from the
+  /// badge, over whatever lies there, as it opens on every theme.
+  bool get opened => e is PackControl && (e as PackControl).name == 'modePicker';
   /// What core's layers may not lie over; a control answers for what it holds.
   bool get coreCovers => !container.contains('(control ') && (e is PackReadout || e is PackLabel || e is PackGauge || e is PackControl);
   bool shows(PackScene s) => whens.every(s.shows);
@@ -255,7 +260,7 @@ class _Check {
     for (final (j, d) in placed.indexed) {
       if (d.e is! PackShape && d.e is! PackImageElement) continue;
       for (final s in placed.take(j)) {
-        if (!s.read || d.container.startsWith(s.e.path)) continue;
+        if (!s.read || s.opened || d.container.startsWith(s.e.path)) continue;
         if (!d.rect.deflate(0.5).overlaps(s.rect.deflate(0.5)) || !_together(s, d, scenes)) continue;
         if (_inHole(s, d) || _frames(d, s.rect)) continue;
         refuse(PackRule.overlap, d.e.path, 'Is drawn over ${s.e.path}: list what decorates before what it lies under.');
@@ -329,7 +334,7 @@ class _Check {
     for (var i = 0; i < solid.length; i++) {
       for (var j = i + 1; j < solid.length; j++) {
         final a = solid[i], b = solid[j];
-        if (a.container != b.container) continue;
+        if (a.container != b.container || a.opened || b.opened) continue;
         if (_otherModes(a, b)) continue;
         if (_inHole(a, b) || _inHole(b, a)) continue;
         if (a.rect.deflate(0.5).overlaps(b.rect.deflate(0.5))) {
@@ -352,8 +357,8 @@ class _Check {
     return hole.contains(other.rect.topLeft) && hole.contains(other.rect.bottomRight);
   }
 
-  (String text, String family, double size, int weight, bool tabular, bool free, double spacing)? _drawn(PackElement e) => switch (e) {
-        PackReadout(:final bind, :final family, :final size, :final weight, :final tabular, :final spacing) => (
+  (String text, String family, double size, int weight, bool tabular, bool free, double spacing, double? height)? _drawn(PackElement e) => switch (e) {
+        PackReadout(:final bind, :final family, :final size, :final weight, :final tabular, :final spacing, :final lineHeight) => (
             packBindings[bind]!.widest ?? 'Ag',
             family,
             size,
@@ -361,8 +366,9 @@ class _Check {
             tabular,
             packBindings[bind]!.widest == null,
             spacing,
+            lineHeight,
           ),
-        PackLabel(:final text, :final family, :final size, :final weight, :final spacing) => (text, family, size, weight, false, false, spacing),
+        PackLabel(:final text, :final family, :final size, :final weight, :final spacing, :final lineHeight) => (text, family, size, weight, false, false, spacing, lineHeight),
         _ => null,
       };
 
@@ -374,12 +380,12 @@ class _Check {
     }
     final d = _drawn(e);
     if (d == null) return;
-    final (text, family, size, weight, tabular, free, spacing) = d;
+    final (text, family, size, weight, tabular, free, spacing, height) = d;
     if (size < PackCore.textFloor) {
       refuse(PackRule.textFloor, e.path, 'Text of ${size.toStringAsFixed(0)} px; text is at least ${PackCore.textFloor.toStringAsFixed(0)} anywhere.');
       return;
     }
-    final s = measure(text, family: family, size: size, weight: weight, tabular: tabular, spacing: spacing);
+    final s = measure(text, family: family, size: size, weight: weight, tabular: tabular, spacing: spacing, height: height);
     if (s.height > p.rect.height + 0.5 || (!free && s.width > p.rect.width + 0.5)) {
       refuse(PackRule.textFit, e.path,
           '"$text" at ${size.toStringAsFixed(0)} px takes ${s.width.ceil()}x${s.height.ceil()}; the rect is ${p.rect.width.floor()}x${p.rect.height.floor()}.');
