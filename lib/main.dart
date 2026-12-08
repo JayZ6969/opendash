@@ -239,7 +239,17 @@ Future<void> main() async {
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
-  PackRegistry.atBoot();
+  List<int>? systemClassic;
+  try {
+    final bytes = await rootBundle.load('assets/system/classic.odtheme');
+    systemClassic = bytes.buffer.asUint8List(
+      bytes.offsetInBytes,
+      bytes.lengthInBytes,
+    );
+  } catch (_) {
+    // Keep the code Classic available if the bundled system pack is missing.
+  }
+  PackRegistry.atBoot(systemClassic: systemClassic);
   ThemeOffer.decideSeen(firstStart: firstStart);
   bootMark('installed_themes_loaded');
   registerFontLicenses();

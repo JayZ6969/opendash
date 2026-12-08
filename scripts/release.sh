@@ -82,6 +82,10 @@ for id in apex pulse ember blades ribbon terrain cockpit; do
     exit 1
   fi
 done
+if [[ ! -s "assets/system/classic.odtheme" ]]; then
+  echo "Refusing: the bundled Classic system pack is missing. Run scripts/prepare-theme-migrations.sh after checking out ../opendash-themes." >&2
+  exit 1
+fi
 
 BUILD="$(scripts/build-number.sh "$VERSION" "${TRIAL:+trial}")"
 GIT_SHA="$(git rev-parse --short HEAD)"

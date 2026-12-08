@@ -48,8 +48,8 @@ if [[ "$STATE" != "device" ]]; then
 fi
 
 echo "=== Building release APK ==="
-# The migration packs are generated from the themes repo, the same source as
-# the online gallery. The release embeds them so upgrades remain offline-safe.
+# Classic and the migration packs are generated from the themes repo. The
+# release embeds them so Classic and upgrades work offline.
 scripts/prepare-theme-migrations.sh
 # The SHA lands in every log's app.start event, so a pulled log names its build.
 GIT_SHA="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- lib android || echo -dirty)"

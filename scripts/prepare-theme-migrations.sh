@@ -1,18 +1,50 @@
 #!/usr/bin/env bash
-# Build the offline compatibility packs from the themes repository. The
-# generated files are included in OpenDash releases only to migrate saved
-# profile choices; the themes repository remains their source of truth.
+# Build the bundled Classic system pack and offline compatibility packs from
+# the themes repository. Gallery migration files preserve saved choices from
+# older app builds; Classic is loaded as the dashboard's system theme.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 THEMES_DIR="${1:-${OPENDASH_THEMES_DIR:-$ROOT/../opendash-themes}}"
 PACKS_DIR="$THEMES_DIR/build/packs"
 OUT="$ROOT/assets/theme-migrations"
+SYSTEM_SOURCE="$THEMES_DIR/system/classic/pack.json"
+SYSTEM_OUT="$ROOT/assets/system/classic.odtheme"
 
 if [[ ! -d "$PACKS_DIR" ]]; then
   echo "Theme packs are not assembled at $PACKS_DIR. Run dart pub get and dart run bin/gallery.dart assemble in $THEMES_DIR/tool first." >&2
   exit 1
 fi
+
+if [[ ! -s "$SYSTEM_SOURCE" ]]; then
+  echo "Missing bundled Classic source at $SYSTEM_SOURCE" >&2
+  exit 1
+fi
+
+python3 - "$SYSTEM_SOURCE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding='utf-8') as source:
+    pack = json.load(source)
+
+parts = {
+    'speedDial', 'powerBar', 'stateWordmark', 'modeLadder',
+    'leftKeys', 'resumeProjection', 'widgetPages', 'tripStrip',
+}
+elements = pack.get('dash', {}).get('elements', [])
+if pack.get('format') != 1 or pack.get('id') != 'classic' or pack.get('name') != 'Classic':
+    raise SystemExit('The bundled system pack must be format 1, id classic, name Classic.')
+if len(elements) != len(parts) or {e.get('name') for e in elements if e.get('kind') == 'classic'} != parts:
+    raise SystemExit('Classic needs one system part each: ' + ', '.join(sorted(parts)))
+if pack.get('assets') or pack.get('ownPicture') is not True:
+    raise SystemExit('Classic has no pack artwork and keeps its rider picture option.')
+if not 1 <= len(pack.get('palettes', [])) <= 9:
+    raise SystemExit('Classic needs 1 to 9 palettes.')
+PY
+
+mkdir -p "$(dirname "$SYSTEM_OUT")"
+cp "$SYSTEM_SOURCE" "$SYSTEM_OUT"
 
 mkdir -p "$OUT"
 python3 - "$PACKS_DIR" "$OUT" <<'PY'

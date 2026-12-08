@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /assets/theme-migrations/
+/assets/system/
 /coverage/
 
 # Symbolication related

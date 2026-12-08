@@ -16,8 +16,9 @@ abstract final class PackRegistry {
   /// stop it: a pack that cannot be read, or that throws, is left out, and
   /// the files are held to their sizes only. `PackInbox.recheck` verifies
   /// every byte once the dash is up, off the UI thread.
-  static void atBoot({PackStore? store}) {
+  static void atBoot({PackStore? store, List<int>? systemClassic}) {
     clear();
+    _registerSystemClassic(systemClassic);
     for (final id in PackCore.galleryThemeIds) {
       unregisterGalleryTheme(id);
     }
@@ -38,6 +39,43 @@ abstract final class PackRegistry {
     } catch (_) {
       // No packs this run rather than no dashboard.
     }
+  }
+
+  /// Loads Classic from the bundled system pack. A missing, damaged or
+  /// refused definition leaves the code theme at the head of the registry.
+  static bool _registerSystemClassic(List<int>? bytes) {
+    themeRegistry.removeWhere((t) => t.id == codeClassic.id);
+    themeRegistry.insert(0, codeClassic);
+    if (bytes == null) return false;
+    try {
+      final pack = parsePack(bytes, fromSystemClassic: true).pack;
+      if (pack == null ||
+          !pack.systemClassic ||
+          pack.id != codeClassic.id ||
+          pack.name != 'Classic' ||
+          !_hasSystemClassicLayout(pack) ||
+          pack.assets.isNotEmpty ||
+          !pack.ownPicture) {
+        return false;
+      }
+      final skin = fromPack('classic', pack, const {}, const {});
+      if (skin == null || skin.host.validate().isNotEmpty) return false;
+      themeRegistry[0] = skin;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _hasSystemClassicLayout(Pack pack) {
+    if (pack.dash is! PackElements) return false;
+    final elements = (pack.dash as PackElements).elements;
+    final parts = elements.whereType<PackClassic>().toList();
+    final names = parts.map((e) => e.name).toSet();
+    return elements.length == PackClassic.names.length &&
+        parts.length == PackClassic.names.length &&
+        names.length == PackClassic.names.length &&
+        names.containsAll(PackClassic.names);
   }
 
   /// The id a staged update of [storedId] is tried under.
@@ -216,10 +254,13 @@ abstract final class PackRegistry {
   }) {
     final layout = pack.dash is PackElements;
     if (pack.dash case PackBase(:final id) when id != 'classic') return null;
+    if (pack.systemClassic && storedId != 'classic') return null;
+    if (!pack.systemClassic && storedId == 'classic') return null;
     final host = layout ? hostOf(pack.host) : null;
     if (layout && host == null) return null;
-    // The code Classic itself: this runs while the registry is being built.
-    final base = codeClassic;
+    // Gallery packs that name Classic use the loaded system pack, or the
+    // emergency code theme when the bundled definition could not be read.
+    final base = classicTheme;
     // [regions]: scrim name to where it lies.
     BackgroundSpec? ground(
       PackGround g,
@@ -297,6 +338,7 @@ abstract final class PackRegistry {
           PaletteSpec(p.id, dashThemeOf(p.name, p.colors)),
       ],
       galleryTheme: pack.galleryCopy,
+      systemClassic: pack.systemClassic,
       keepsUnderBanner:
           pack.galleryCopy &&
           waiversOf(pack.id).contains(PackWaiver.mustHaveInBannerReach),

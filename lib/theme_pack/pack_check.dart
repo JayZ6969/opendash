@@ -108,6 +108,7 @@ class _Check {
   }
 
   void run() {
+    if (pack.systemClassic) _systemClassic();
     for (final problem in pack.host.validate()) {
       refuse(PackRule.badValue, 'host', 'Core cannot draw this: $problem.');
     }
@@ -256,7 +257,7 @@ class _Check {
       for (final p in shown) {
         if (_drawnSize(p.e) case final size? when size >= PackCore.textFloor) _movingFloor(p, scene);
       }
-      if (face == PackFace.dash) _mustHaves(present, scene, name);
+      if (face == PackFace.dash && !pack.systemClassic) _mustHaves(present, scene, name);
     }
     if (face == PackFace.dash) {
       final reach = PackCore.alertReach(stripAtBottom: pack.host.statusStrip == 'bottom');
@@ -265,6 +266,36 @@ class _Check {
           refuse(PackRule.mustHave, p.e.path, 'Lies where core\'s banner and call bar reach ($reach), which fades it: a must-have stays in view.');
         }
       }
+    }
+  }
+
+  void _systemClassic() {
+    if (pack.id != 'classic' || pack.name != 'Classic') {
+      refuse(PackRule.badValue, 'pack', 'The system theme is named Classic.');
+    }
+    if (pack.dash is! PackElements) {
+      refuse(PackRule.badValue, 'dash', 'Classic draws its own bundled layout.');
+      return;
+    }
+    final elements = (pack.dash as PackElements).elements;
+    final parts = elements.whereType<PackClassic>().toList();
+    final names = parts.map((e) => e.name).toSet();
+    if (elements.length != PackClassic.names.length ||
+        parts.length != PackClassic.names.length ||
+        names.length != PackClassic.names.length ||
+        !names.containsAll(PackClassic.names)) {
+      refuse(
+        PackRule.mustHave,
+        'dash.elements',
+        'Classic needs one of each core part: ${PackClassic.names.join(', ')}.',
+      );
+    }
+    if (pack.assets.isNotEmpty || !pack.ownPicture) {
+      refuse(
+        PackRule.badValue,
+        'pack',
+        'Classic has no pack artwork and keeps its rider picture option.',
+      );
     }
   }
 

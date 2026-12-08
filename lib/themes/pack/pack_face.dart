@@ -201,6 +201,7 @@ class _Interpreter {
   /// with its entrance and the scrim the check found under it.
   Widget placed(PackElement e, _Scope s) {
     final rect = e.rect;
+    if (e is PackClassic) return classic(e);
     if (e is PackArt) return Positioned.fill(child: art(e));
     Widget child = SizedBox.fromSize(
       key: _key(e),
@@ -394,6 +395,7 @@ class _Interpreter {
   };
 
   Widget draw(PackElement e, _Scope s) => switch (e) {
+    PackClassic() => classic(e),
     PackReadout() => readout(e, s),
     PackLabel() => label(e, s),
     PackGauge() => gauge(e, s),
@@ -410,6 +412,61 @@ class _Interpreter {
     PackBlock() => block(e),
     PackArt() => const SizedBox.shrink(),
   };
+
+  /// Classic's widgets retain their established intrinsic sizing and anchor
+  /// semantics; the system pack supplies the positions and the gaps.
+  Widget classic(PackClassic e) {
+    final k = kit;
+    if (k == null) return const SizedBox.shrink();
+    final r = e.rect;
+    final parts = k.classic;
+    return switch (e.name) {
+      'speedDial' => Positioned(
+        left: r.left,
+        top: r.top,
+        child: parts.speedDial(),
+      ),
+      'powerBar' => Positioned(
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        child: parts.powerBar(),
+      ),
+      'stateWordmark' => Positioned(
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        child: parts.stateWordmark(),
+      ),
+      'modeLadder' => Positioned(
+        left: r.left,
+        bottom: PackCore.canvas.height - r.bottom,
+        child: parts.modeLadder(),
+      ),
+      'leftKeys' => Positioned(
+        left: r.left,
+        top: r.top,
+        child: parts.leftKeys(gap: e.gap),
+      ),
+      'resumeProjection' => Positioned(
+        left: r.left,
+        top: r.top,
+        child: parts.resumeProjection(),
+      ),
+      'widgetPages' => Positioned(
+        left: r.left,
+        top: r.top,
+        child: parts.widgetPages(),
+      ),
+      'tripStrip' => Positioned(
+        left: r.left,
+        right: PackCore.canvas.width - r.right,
+        bottom: PackCore.canvas.height - r.bottom,
+        child: parts.tripStrip(),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
 
   // ------------------------------------------------------------ readouts
 

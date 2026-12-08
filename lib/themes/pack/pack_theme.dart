@@ -6,10 +6,10 @@ import 'pack_preview.dart';
 
 export 'pack_face.dart' show packElementKey;
 
-/// A theme pack, built by core from a pack the scooter checked: either over
-/// a built-in layout ([base], phase 2: Classic), whose layout, regions and
-/// host choices it keeps, or a layout of its own ([layout]), drawn element
-/// by element. The palettes, grounds and name are the pack's.
+/// A theme pack, built by core from a checked pack: either over the bundled
+/// Classic system theme ([base]), whose layout, regions and host choices it
+/// keeps, or a layout of its own ([layout]), drawn element by element. The
+/// palettes, grounds and name are the pack's.
 class PackTheme extends DashSkin {
   const PackTheme({
     required this.id,
@@ -28,6 +28,7 @@ class PackTheme extends DashSkin {
     this.scrims = const {},
     this.ownPicture = false,
     this.galleryTheme = false,
+    this.systemClassic = false,
     this.keepsUnderBanner = false,
     this.previewOf,
   }) : assert((base == null) != (layout == null));
@@ -75,6 +76,10 @@ class PackTheme extends DashSkin {
   /// A built-in theme installed from the signed gallery, under its public id.
   final bool galleryTheme;
 
+  /// Classic's bundled system pack, which shares the same pack renderer but
+  /// is neither installed nor delivered through the gallery.
+  final bool systemClassic;
+
   /// A bundled pack let off the banner's reach: what lies only partly in it
   /// stays drawn under an alert, as on the theme it ports.
   final bool keepsUnderBanner;
@@ -84,7 +89,8 @@ class PackTheme extends DashSkin {
 
   /// The id core knows [e] by: a gallery theme's public id, or an installed
   /// pack's id behind `pack-`.
-  String pagesId(PackPages e) => galleryTheme ? e.id : 'pack-${e.id}';
+  String pagesId(PackPages e) =>
+      galleryTheme || systemClassic ? e.id : 'pack-${e.id}';
 
   PackPages? get _pages => _dashElements.whereType<PackPages>().firstOrNull;
 
@@ -93,6 +99,17 @@ class PackTheme extends DashSkin {
   @override
   ThemeTour? get tour {
     if (base case final b?) return b.tour;
+    if (systemClassic) {
+      return const ThemeTour(
+        panel: PanelPages(
+          id: ClassicParts.widgetPagesId,
+          names: ['battery', 'motor', 'trip'],
+          trip: 2,
+        ),
+        mode: 'the ladder at the left',
+        shortcutKey: true,
+      );
+    }
     final pages = _pages;
     final panel = pages == null || pages.names.isEmpty
         ? null
@@ -119,7 +136,21 @@ class PackTheme extends DashSkin {
   /// rider reads, where it lies on the canvas, by its path in the pack.
   @override
   List<ProtectedRegion> get protectedRegions =>
-      base?.protectedRegions ?? _regions(_dashElements, Offset.zero);
+      base?.protectedRegions ??
+      (systemClassic
+          ? [
+              for (final r in PackCore.classicProtected)
+                ProtectedRegion(
+                  r.id,
+                  r.rect,
+                  kind: switch (r.kind) {
+                    'gauge' => RegionKind.gauge,
+                    'accentText' => RegionKind.accentText,
+                    _ => RegionKind.text,
+                  },
+                ),
+            ]
+          : _regions(_dashElements, Offset.zero));
 
   static List<ProtectedRegion> _regions(List<PackElement> list, Offset at) => [
     for (final e in list) ...[

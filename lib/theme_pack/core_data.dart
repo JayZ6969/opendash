@@ -26,6 +26,7 @@ class CoreRegion {
 /// `test/theme_pack/core_data_test.dart`, which measures the dashboard.
 abstract final class PackCore {
   static const canvas = Size(1280, 768);
+  static const maxSystemClassicPalettes = 9;
 
   static const textFloor = 20.0, ridingLabel = 20.0, ridingValue = 26.0;
   static const touchMin = 80.0,
@@ -65,11 +66,10 @@ abstract final class PackCore {
     'cockpit',
   };
 
-  /// Built-in themes the gallery also carries (owner, 2026-12-08: every theme
-  /// OpenDash has is in the themes repo): the gallery may publish a pack
-  /// under one of these ids, and nobody else. Classic stays the app's.
   /// Built-in gallery themes, in the order the picker and gallery use.
   /// Their definitions live in the signed theme gallery, not in OpenDash.
+  /// Classic is reserved for the bundled system pack and never enters the
+  /// public gallery.
   static const galleryThemeIds = [
     'apex',
     'pulse',
@@ -278,7 +278,8 @@ abstract final class PackCore {
             },
         ];
 
-  /// `ClassicTheme().protectedRegions`.
+  /// Classic's protected regions, held equal to its system pack and code
+  /// fallback by conformance checks.
   static const classicProtected = <CoreRegion>[
     CoreRegion('speed', Rect.fromLTWH(300, 90, 680, 560), 'gauge'),
     CoreRegion('mode-ladder', Rect.fromLTWH(72, 120, 200, 360), 'accentText'),

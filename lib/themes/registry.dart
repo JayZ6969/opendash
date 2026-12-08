@@ -2,16 +2,17 @@ import 'classic/classic_theme.dart';
 import 'engine/theme_api.dart';
 import 'pack/pack_theme.dart';
 
-/// Every theme a rider can choose. Classic is first and is the fallback.
+/// Every theme a rider can choose. The bundled Classic pack is first when it
+/// loads; the code Classic remains first as its emergency fallback.
 /// A theme whose host choices do not validate is refused here; the rest of
 /// what it must meet is `test/conformance`.
 ///
-/// Classic is the only theme built into OpenDash. Other gallery themes join
-/// this registry after their signed pack is installed.
+/// Classic is the only system theme. Gallery themes join this registry after
+/// their signed pack is installed.
 final List<DashSkin> themeRegistry = [codeClassic];
 
-/// Classic as code: what every theme falls back to, and what a pack over
-/// Classic (`dash.base`) is drawn by.
+/// Emergency Classic as code: what every theme falls back to if the bundled
+/// system pack cannot load, and what `dash.base: classic` uses in that case.
 const DashSkin codeClassic = ClassicTheme();
 
 /// Theme packs the rider installed, after the registry's (`PackRegistry`).

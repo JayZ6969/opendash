@@ -73,11 +73,11 @@ jobs:
           path: opendash-themes
           persist-credentials: false
 
-      - name: Assemble theme migration packs
+      - name: Assemble theme gallery packs
         working-directory: opendash-themes/tool
         run: dart pub get && dart run bin/gallery.dart assemble
 
-      - name: Prepare offline theme migration packs
+      - name: Prepare Classic and offline migration packs
         run: scripts/prepare-theme-migrations.sh "$GITHUB_WORKSPACE/opendash-themes"
 
       - run: flutter pub get
