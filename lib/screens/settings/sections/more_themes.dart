@@ -124,7 +124,7 @@ class _GalleryCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(22, color: DashColors.bone)),
           Text(
-            [if (e.author.isNotEmpty) 'by ${e.author}', size(e.bytes), ?e.sideLabel].join(' · '),
+            [if (e.beta) 'Beta', if (e.author.isNotEmpty) 'by ${e.author}', size(e.bytes), ?e.sideLabel].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: DashText.caption(20, color: DashColors.ash),

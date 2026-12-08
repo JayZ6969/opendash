@@ -15,6 +15,7 @@ import '../services/prefs_service.dart';
 import '../services/trusted_clock.dart';
 import '../theme_pack/gallery_index.dart';
 import '../themes/registry.dart';
+import 'ota_state.dart' show betaChannelProvider;
 import 'catalog_state.dart';
 import 'pack_inbox.dart';
 import 'pack_registry.dart';
@@ -345,10 +346,15 @@ class GalleryNotifier extends Notifier<GalleryView> {
   /// The entries the scooter offers: the gallery's own copies only (a path
   /// under the index, never an address elsewhere), and not a theme the app
   /// already has as code.
-  List<GalleryEntry> get offered => [
-        for (final e in state.index?.packs ?? const <GalleryEntry>[])
-          if (!e.url.startsWith('https://') && !themeRegistry.any((t) => t.id == e.id)) e,
-      ];
+  /// A beta entry only to a rider on the beta channel; one they already
+  /// have stays theirs if they leave it.
+  List<GalleryEntry> get offered {
+    final beta = ref.read(betaChannelProvider);
+    return [
+      for (final e in state.index?.packs ?? const <GalleryEntry>[])
+        if (!e.url.startsWith('https://') && !themeRegistry.any((t) => t.id == e.id) && (beta || !e.beta)) e,
+    ];
+  }
 
   /// Each host's address for [path] (relative to the index), the one the
   /// index came from first.
