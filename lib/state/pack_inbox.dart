@@ -324,9 +324,7 @@ class PackInbox extends Notifier<void> {
     final id = 'pack:$space/${pack.id}';
     // A pack that says it needs a newer OpenDash is taken at its word: it may
     // count on drawing this build does not do.
-    if ((pack.minOpenDash ?? 0) > (BuildInfo.number ?? 0)) {
-      return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
-    }
+    if (_tooNew(pack)) return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
     if (withdrawnMatch(ref.read(catalogWithdrawnPacksProvider), sha256: sha, storedId: id, version: pack.version) != null) {
       return _refuse(pack.name, 'it was withdrawn.', id: id);
     }
@@ -392,6 +390,13 @@ class PackInbox extends Notifier<void> {
     logEvent('theme', 'pack_installed', {'id': logThemeId(id), 'version': pack.version, if (gallery) 'gallery': true});
     ref.read(toastProvider.notifier).show('${pack.name} is installed');
     return (id: id, name: pack.name, staged: false);
+  }
+
+  /// It asks for a newer OpenDash than this build. A build of unknown number
+  /// (a development run) is not held to it.
+  static bool _tooNew(Pack pack) {
+    final build = BuildInfo.number;
+    return build != null && (pack.minOpenDash ?? 0) > build;
   }
 
   bool _recheckWaiting = false;
@@ -474,7 +479,7 @@ class PackInbox extends Notifier<void> {
     if (!judge) return (why: null, scrims: null);
     final pack = read.pack;
     if (pack == null) return (why: 'This OpenDash cannot read it.', scrims: null);
-    if ((pack.minOpenDash ?? 0) > (BuildInfo.number ?? 0)) return (why: 'It needs a newer OpenDash.', scrims: null);
+    if (_tooNew(pack)) return (why: 'It needs a newer OpenDash.', scrims: null);
     final pictures = await _storedPictures(pack, read.pngPaths);
     if (pictures == null) return (why: 'Its picture could not be read.', scrims: null);
     final judged = await judgePicturesOffThread(pack, pictures);
