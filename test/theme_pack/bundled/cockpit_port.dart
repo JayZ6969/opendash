@@ -99,7 +99,8 @@ Map<String, Object?> cockpitPack(CockpitTheme t) {
         readout('lock.unit', r(330, 280, 50, 30), size: 20, family: _f, weight: 700, spacing: 1.4, color: 'ash'),
         label('RANGE', r(384, 280, 100, 30), size: 20, family: _f, weight: 700, spacing: 1.4),
         gauge('segments', 'lock.level', r(0, 338, 300, 24), count: 10, gap: 4, thickness: 24, track: 'slate', fill: 'bone', fillByLevel: true),
-        readout('lock.charge', r(14, 456, 560, 30), size: 20, family: _f, weight: 700, spacing: 0.8, color: 'charging'),
+        // Clear of core's handlebar note (y 552 on the screen).
+        readout('lock.charge', r(14, 420, 560, 30), size: 20, family: _f, weight: 700, spacing: 0.8, color: 'charging'),
       ],
     },
   );

@@ -65,6 +65,10 @@ Map<String, Object?> apexPack(ApexTheme t) {
   return packFrom(
     t,
     blurb: 'An orange-on-black race face',
+    // Apex keeps What's new's way back left of its speed, which reads one
+    // glyph at a stop; a pack's speed takes its whole rect, so it goes
+    // between the band and the badge.
+    hostChanges: const {'noticeAt': [652, 150]},
     note: 'After Apex by Hrishikesh (Samarth Technologies).',
     thirdParty: const [
       {'what': 'Apex, the look', 'author': 'Hrishikesh (Samarth Technologies)', 'license': 'MIT'},
@@ -194,8 +198,9 @@ Map<String, Object?> apexPack(ApexTheme t) {
         readout('lock.range', r(196, 316, 156, 84), size: 80, family: _f, weight: 600),
         readout('lock.unit', r(356, 362, 60, 30), size: 30, family: _f, weight: 600, spacing: 2, color: 'ash'),
         label('RANGE', r(420, 362, 120, 30), size: 30, family: _f, weight: 600, spacing: 2),
-        gauge('segments', 'lock.level', r(0, 412, 580, 26), count: 10, gap: 6, lean: 0.29, thickness: 26, track: 'slate', fill: 'bone', fillByLevel: true),
-        readout('lock.charge', r(0, 460, 580, 28), size: 24, family: _f, weight: 600, spacing: 2, color: 'charging', upperCase: true),
+        gauge('segments', 'lock.level', r(0, 404, 580, 26), count: 10, gap: 6, lean: 0.29, thickness: 26, track: 'slate', fill: 'bone', fillByLevel: true),
+        // Clear of core's handlebar note (y 552 on the screen).
+        readout('lock.charge', r(0, 434, 580, 28), size: 24, family: _f, weight: 600, spacing: 2, color: 'charging', upperCase: true),
       ],
     },
   );

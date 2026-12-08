@@ -47,7 +47,7 @@ String encodePack(Map<String, Object?> pack) => '${const JsonEncoder.withIndent(
 
 /// The parts of a pack every port reads from its theme.
 Map<String, Object?> packFrom(DashSkin t,
-    {required Map<String, Object?> dash, List<Object?>? charging, Map<String, Object?>? lock, String blurb = '', String? note, List<Map<String, String>> thirdParty = const []}) {
+    {required Map<String, Object?> dash, List<Object?>? charging, Map<String, Object?>? lock, String blurb = '', String? note, List<Map<String, String>> thirdParty = const [], Map<String, Object?> hostChanges = const {}}) {
   final grounds = _grounds(t);
   return {
     'format': 1,
@@ -74,7 +74,7 @@ Map<String, Object?> packFrom(DashSkin t,
         },
     ],
     'background': grounds.background,
-    'host': hostJson(t.host),
+    'host': {...hostJson(t.host), ...hostChanges},
     'dash': dash,
     'charging': ?charging,
     'lock': ?lock,

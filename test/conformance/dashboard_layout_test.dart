@@ -1669,7 +1669,8 @@ const _classicLockFace = {'lock-time', 'lock-date', 'lock-soc', 'lock-range', 'l
 /// A layout pack's lock face beside core's keys, held as a built-in face is.
 void packLockFaces() {
   group('a layout pack\'s lock face', () {
-    for (final theme in packFixtureThemes) {
+    // A pack with no lock face of its own has core's, held with the code themes.
+    for (final theme in packFixtureThemes.where((t) => t.layout!.lock?.elements.isNotEmpty ?? false)) {
       final face = packRegionKeys(theme.layout!.lock?.elements ?? const []);
       final regions = [...lockRegions.where((r) => !_classicLockFace.contains(r)), ...face];
       for (final profile in profiles) {

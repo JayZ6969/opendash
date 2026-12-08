@@ -140,7 +140,8 @@ class _Interpreter {
     }
     child = _when(e, child);
     final absolute = rect.shift(s.offset);
-    if (_dash && !slot && s.offset == Offset.zero && absolute.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom))) {
+    // The charging face too: core's banner comes down over it as over the dash.
+    if (face != PackFace.lock && !slot && s.offset == Offset.zero && absolute.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: theme.host.statusStrip == StripEdge.bottom))) {
       final inner = child;
       child = kit!.alertShift((context, shift) => AnimatedOpacity(opacity: shift > 0 ? 0 : 1, duration: _alertFade, child: inner));
     }

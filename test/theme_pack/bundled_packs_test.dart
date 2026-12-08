@@ -78,7 +78,9 @@ void main() {
         expect([h.chrome.fontFamily, h.chrome.upperCase], [ch.chrome.fontFamily, ch.chrome.upperCase]);
         expect([h.volume.style, h.volume.at, h.volume.fontFamily, h.volume.accent, h.volume.onCharging],
             [ch.volume.style, ch.volume.at, ch.volume.fontFamily, ch.volume.accent, ch.volume.onCharging]);
-        expect([h.badge?.top, h.badge?.onCharging, h.noticeAt], [ch.badge?.top, ch.badge?.onCharging, ch.noticeAt]);
+        expect([h.badge?.top, h.badge?.onCharging], [ch.badge?.top, ch.badge?.onCharging]);
+        // Apex's way back from What's new moves (apex_port.dart).
+        if (id != 'apex') expect(h.noticeAt, ch.noticeAt);
       });
     });
   }

@@ -36,17 +36,17 @@ void main() {
 
   test('a thirteenth pack is refused', () {
     for (var i = 0; i < 12; i++) {
-      expect(put('pack:local/p$i', bytes: Uint8List.fromList('{"n":$i}'.codeUnits)), isNull);
+      expect(put('pack:local/pk$i', bytes: Uint8List.fromList('{"n":$i}'.codeUnits)), isNull);
     }
-    expect(put('pack:local/p12', bytes: Uint8List.fromList('{"n":12}'.codeUnits)), contains('12'));
+    expect(put('pack:local/pk12', bytes: Uint8List.fromList('{"n":12}'.codeUnits)), contains('12'));
     expect(store.index(), hasLength(12));
   });
 
   test('more than 40 MB in all is refused', () {
     final big = Uint8List(15 * 1024 * 1024);
-    expect(put('pack:local/a', pngs: {'x': big}), isNull);
-    expect(put('pack:local/b', bytes: Uint8List.fromList('{"b":1}'.codeUnits), pngs: {'x': big}), isNull);
-    expect(put('pack:local/c', bytes: Uint8List.fromList('{"c":1}'.codeUnits), pngs: {'x': big}), contains('40 MB'));
+    expect(put('pack:local/aaa', pngs: {'x': big}), isNull);
+    expect(put('pack:local/bbb', bytes: Uint8List.fromList('{"b":1}'.codeUnits), pngs: {'x': big}), isNull);
+    expect(put('pack:local/ccc', bytes: Uint8List.fromList('{"c":1}'.codeUnits), pngs: {'x': big}), contains('40 MB'));
   });
 
   test('a file changed on disk is not read', () {

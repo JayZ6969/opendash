@@ -50,6 +50,9 @@
     "critical": "#FF6973",
     "warning": "#FFCC68",
     "brand": "#A8E879"
+   },
+   "extras": {
+    "glow": "#122E25"
    }
   },
   {
@@ -71,6 +74,9 @@
     "critical": "#A80C24",
     "warning": "#7A5C00",
     "brand": "#376642"
+   },
+   "extras": {
+    "glow": "#E4ECE2"
    }
   },
   {
@@ -90,6 +96,9 @@
     "parked": "#B0BCA8",
     "critical": "#FF6973",
     "warning": "#FFCC68"
+   },
+   "extras": {
+    "glow": "#101010"
    }
   }
  ],
@@ -192,8 +201,7 @@
       ],
       "when": "parked",
       "style": {
-       "fill": "bone",
-       "foreground": "ink",
+       "foreground": "bone",
        "radius": 30,
        "labelSize": 24
       }
@@ -209,8 +217,7 @@
       ],
       "when": "charging",
       "style": {
-       "fill": "bone",
-       "foreground": "ink",
+       "foreground": "bone",
        "radius": 30,
        "labelSize": 24
       }
@@ -237,15 +244,26 @@
     "fit": "contain"
    },
    {
+    "kind": "shape",
+    "shape": "circle",
+    "rect": [
+     480,
+     166,
+     320,
+     320
+    ],
+    "fill": "glow"
+   },
+   {
     "kind": "readout",
     "bind": "hero.text",
     "rect": [
-     484,
-     230,
-     312,
-     166
+     516,
+     236,
+     248,
+     140
     ],
-    "size": 148,
+    "size": 124,
     "family": "Archivo",
     "weight": 600,
     "color": "bone",
@@ -256,9 +274,9 @@
     "kind": "readout",
     "bind": "hero.unit",
     "rect": [
-     484,
-     396,
-     312,
+     560,
+     380,
+     160,
      27
     ],
     "size": 24,
@@ -273,7 +291,7 @@
     "name": "modeBadge",
     "rect": [
      540,
-     432,
+     566,
      200,
      80
     ],
@@ -301,7 +319,7 @@
     "bind": "battery.soc",
     "rect": [
      540,
-     514,
+     650,
      200,
      36
     ],
@@ -803,12 +821,23 @@
    "fit": "contain"
   },
   {
+   "kind": "shape",
+   "shape": "circle",
+   "rect": [
+    467,
+    173,
+    300,
+    300
+   ],
+   "fill": "glow"
+  },
+  {
    "kind": "readout",
    "bind": "charging.soc",
    "rect": [
-    457,
+    497,
     250,
-    320,
+    240,
     135
    ],
    "size": 120,
@@ -822,9 +851,9 @@
    "kind": "readout",
    "bind": "charging.status",
    "rect": [
-    457,
+    517,
     390,
-    320,
+    200,
     26
    ],
    "size": 20,
@@ -868,7 +897,7 @@
   },
   {
    "kind": "label",
-   "text": "CHARGING POWER",
+   "text": "CHARGE RATE",
    "rect": [
     98,
     303,
@@ -980,7 +1009,7 @@
   },
   {
    "kind": "label",
-   "text": "CHARGE STARTED",
+   "text": "STARTED",
    "rect": [
     925,
     442,

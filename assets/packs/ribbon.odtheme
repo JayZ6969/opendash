@@ -496,14 +496,30 @@
       "rect": [
        0,
        39.0,
-       282.3529411764706,
+       149.1764705882353,
        30
       ],
       "size": 30,
       "family": "Archivo",
       "weight": 500,
       "color": "bone",
-      "align": "center",
+      "align": "right",
+      "lineHeight": 1.0
+     },
+     {
+      "kind": "readout",
+      "bind": "temps.unit",
+      "rect": [
+       155.1764705882353,
+       39.0,
+       60,
+       30
+      ],
+      "size": 30,
+      "family": "Archivo",
+      "weight": 500,
+      "color": "bone",
+      "align": "left",
       "lineHeight": 1.0
      }
     ],

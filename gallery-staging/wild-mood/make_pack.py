@@ -130,15 +130,19 @@ def dash():
     }
     return [
         image("ride", ART),
-        readout("hero.text", rect(484, 230, 312, 166), 148, align="center"),
-        readout("hero.unit", rect(484, 396, 312, 27), 24, color="ash", align="center"),
+        # The PR's glow in the wreath's opening (its top colour: the check
+        # cannot hold text to a fade into the picture), the speed on it: over
+        # the wreath itself the speed missed its floor even under a 60 % scrim.
+        {"kind": "shape", "shape": "circle", "rect": rect(480, 166, 320, 320), "fill": "glow"},
+        readout("hero.text", rect(516, 236, 248, 140), 124, align="center"),
+        readout("hero.unit", rect(560, 380, 160, 27), 24, color="ash", align="center"),
         # The PR shows the mode and the battery only in the strip; the check
         # holds must-haves to the face (a slot gives way to core's lamps), so
-        # both are here too, at the wreath's foot.
-        control("modeBadge", rect(540, 432, 200, 80), child=[
+        # both are here too, under the wreath.
+        control("modeBadge", rect(540, 566, 200, 80), child=[
             readout("mode.label", rect(0, 20, 200, 40), 30, color="mode", align="center"),
         ]),
-        readout("battery.soc", rect(540, 514, 200, 36), 28, align="center"),
+        readout("battery.soc", rect(540, 650, 200, 36), 28, align="center"),
         left_pages,
         right_pages,
         control("turnArrow", rect(930, 486, 45, 45), when="navActive", style={"foreground": "brand"}),
@@ -152,12 +156,13 @@ def dash():
 def charging():
     return [
         image("charge", rect(380, 86, 474, 474)),
-        readout("charging.soc", rect(457, 250, 320, 135), 120, align="center"),
-        readout("charging.status", rect(457, 390, 320, 26), 20, color="ash", align="center", lh=1.12),
-        *metric("charging.rateKw", "CHARGING POWER", 98, SIDE_TOP, 238, unit_label="kW"),
+        {"kind": "shape", "shape": "circle", "rect": rect(467, 173, 300, 300), "fill": "glow"},
+        readout("charging.soc", rect(497, 250, 240, 135), 120, align="center"),
+        readout("charging.status", rect(517, 390, 200, 26), 20, color="ash", align="center", lh=1.12),
+        *metric("charging.rateKw", "CHARGE RATE", 98, SIDE_TOP, 238, unit_label="kW"),
         *metric("charging.addedKwh", "ENERGY USED", 98, SIDE_TOP + 90, 238, unit_label="kWh"),
         *metric("charging.packTemp", "BATTERY TEMP", 925, 309, 260),
-        *metric("charging.started", "CHARGE STARTED", 925, 399, 260),
+        *metric("charging.started", "STARTED", 925, 399, 260),
         control("chargeLimitKey", rect(386, 560, 508, 80), child=[
             label("CHARGE LIMIT", rect(16, 26, 200, 28), 24, color="bone", weight=600),
             readout("charging.limit", rect(380, 26, 112, 28), 24, align="right"),
@@ -190,9 +195,9 @@ def pack():
         },
         "appearance": "both",
         "palettes": [
-            {"id": "wild-mood", "light": False, "colors": NIGHT},
-            {"id": "wild-mood-day", "light": True, "colors": DAY},
-            {"id": "wild-mood-lock", "light": False, "colors": LOCK},
+            {"id": "wild-mood", "light": False, "colors": NIGHT, "extras": {"glow": "#122E25"}},
+            {"id": "wild-mood-day", "light": True, "colors": DAY, "extras": {"glow": "#E4ECE2"}},
+            {"id": "wild-mood-lock", "light": False, "colors": LOCK, "extras": {"glow": "#101010"}},
         ],
         "assets": {k: {"type": t, "data": base64.b64encode((HERE / f).read_bytes()).decode()} for k, (t, f) in assets.items()},
         # The PR washes the foliage 84 % toward a pale green by day; a pack
@@ -214,9 +219,9 @@ def pack():
                     "centre": [
                         readout("mode.label", rect(0, 16, 320, 40), 31, when="riding", align="center"),
                         control("trunkKey", rect(62, 4, 196, 64), when="parked",
-                                style={"fill": "bone", "foreground": "ink", "radius": 30, "labelSize": 24}),
+                                style={"foreground": "bone", "radius": 30, "labelSize": 24}),
                         control("trunkKey", rect(62, 4, 196, 64), when="charging",
-                                style={"fill": "bone", "foreground": "ink", "radius": 30, "labelSize": 24}),
+                                style={"foreground": "bone", "radius": 30, "labelSize": 24}),
                     ],
                 },
             },

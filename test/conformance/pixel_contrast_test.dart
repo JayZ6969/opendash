@@ -21,8 +21,35 @@ import '../theme_pack/fixture_packs.dart';
 import 'support.dart';
 
 /// The registered themes and the bundled packs that port them: a port is
-/// held to what its theme is held to.
-final _measured = [...themeRegistry, ...bundledPackThemes];
+/// held to what its theme is held to, its regions included (a pack's own
+/// are one per element, keys and empty tracks among them, which no code
+/// theme is measured by).
+final _measured = [
+  ...themeRegistry,
+  for (final p in bundledPackThemes) _Ported(p, themeById(p.id.substring('pack-'.length))),
+];
+
+class _Ported extends DashSkin {
+  const _Ported(this.pack, this.code);
+  final DashSkin pack, code;
+
+  @override
+  String get id => pack.id;
+  @override
+  String get name => pack.name;
+  @override
+  List<PaletteSpec> get palettes => pack.palettes;
+  @override
+  HostChoices get host => pack.host;
+  @override
+  List<ProtectedRegion> get protectedRegions => code.protectedRegions;
+  @override
+  BackgroundSpec background(DashPalette p) => pack.background(p);
+  @override
+  Widget buildCluster(ClusterKit kit) => pack.buildCluster(kit);
+  @override
+  Widget? buildChargingFace(ClusterKit kit) => pack.buildChargingFace(kit);
+}
 
 /// A theme drawn over a ground it does not paint itself, which a rider's
 /// picture will one day be. Contrast is measured on the frame as drawn: for

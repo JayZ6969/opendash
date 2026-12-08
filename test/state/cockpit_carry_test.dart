@@ -46,7 +46,7 @@ void main() {
       'palette': 'cockpit-light',
       'day': 'cockpit-light',
       'night': 'cockpit',
-      'overrides': {'accents': {'sport': 0xFF112233}, 'kept': {'cockpit': {'eco': 0xFF445566}}},
+      'overrides': {'accents': {'SPORT': 0xFF112233}, 'kept': {'cockpit': {'ECO': 0xFF445566}}},
       'others': {'apex': {'theme': 'apex', 'palette': 'apex'}},
     });
     CockpitCarry.atBoot(store: PackStore(files), bytes: bytes, enabled: true);
@@ -56,14 +56,14 @@ void main() {
     final c = kept();
     expect(c['theme'], carried);
     expect([c['palette'], c['day'], c['night']], ['cockpit-light', 'cockpit-light', 'cockpit']);
-    expect(c['overrides'], {'accents': {'sport': 0xFF112233}, 'kept': {'cockpit': {'eco': 0xFF445566}}});
+    expect(c['overrides'], {'accents': {'SPORT': 0xFF112233}, 'kept': {'cockpit': {'ECO': 0xFF445566}}});
     expect((c['others'] as Map).keys, ['apex']);
     PackRegistry.atBoot(store: PackStore(files));
     final t = themeById(carried);
     expect(t.id, carried);
     expect(t.name, 'Cockpit');
     expect(ThemeChoice.load().palette, 'cockpit-light');
-    expect(ThemeChoice.load().accents, {'sport': 0xFF112233});
+    expect(ThemeChoice.load().accents, {'SPORT': 0xFF112233});
   });
 
   test('runs once', () {
