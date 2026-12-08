@@ -1,7 +1,16 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
 import 'package:opendash/themes/engine/art/motion_art.dart';
-import 'package:opendash/themes/motion/motion_theme.dart';
+
+/// Where the Motion layout (now the Motion packs, assets/packs/) puts its
+/// figures, as its code had them.
+abstract final class MotionLayout {
+  static const center = Offset(640, 370);
+  static const hero = Rect.fromLTWH(440, 284, 400, 168);
+  static const unitTop = 452.0;
+  static const figuresTop = 568.0;
+}
 
 void main() {
   test('the art keeps to the Motion layout it was drawn for', () {

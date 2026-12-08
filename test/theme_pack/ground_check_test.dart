@@ -5,19 +5,19 @@ import 'package:opendash/theme/pack_colors.dart';
 import 'package:opendash/theme_pack/core_data.dart';
 import 'package:opendash/theme_pack/ground_check.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
-import 'package:opendash/themes/apex/apex_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import '../helpers/apex.dart';
 
 PackPicture flat(int r, int g, int b) => PackPicture(16, 16, Uint8List.fromList([for (var i = 0; i < 256; i++) ...[r, g, b, 255]]));
 
 List<CoreRegion> regionsOf(DashSkin t) => [for (final r in t.protectedRegions) CoreRegion(r.id, r.rect, r.kind.name)];
 
 final night = PackPalette('dark', packColorsOf(DashTheme.dark));
-final day = PackPalette('light', packColorsOf(ApexTheme.day));
+final day = PackPalette('light', packColorsOf(apexDay));
 
 void main() {
   test('a near-ink picture needs no scrim under Classic or Apex', () {
-    for (final regions in [PackCore.classicProtected, regionsOf(const ApexTheme())]) {
+    for (final regions in [PackCore.classicProtected, regionsOf(apexTheme)]) {
       final r = checkGroundUnder(regions, [night], flat(8, 10, 14));
       expect(r.refusals, isEmpty);
       expect(r.scrims.keys.toSet(), {for (final x in regions) x.id});

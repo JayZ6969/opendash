@@ -3,8 +3,8 @@ import 'dart:io' show File;
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:flutter/widgets.dart' show CustomPainter;
 
-import '../themes/apex/apex_preview.dart';
-import '../themes/motion/motion_preview.dart';
+import '../themes/pack/previews/apex_preview.dart';
+import '../themes/pack/previews/motion_preview.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
 import 'pack_registry.dart';

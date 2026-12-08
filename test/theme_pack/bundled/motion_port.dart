@@ -1,7 +1,5 @@
 // The Motion layout as pack elements, in MotionLayout's coordinates: one
 // layout for the five, each naming its art.
-import 'package:opendash/themes/engine/theme_api.dart' show DashSkin;
-
 import 'ports.dart';
 
 /// MotionLayout.
@@ -11,7 +9,7 @@ const _sideL = 96.0, _sideR = 904.0, _sideW = 280.0;
 
 Map<String, Object?> _card(List<num> rect, {Object? when, String? id}) => shape('rrect', rect, fill: 'inkLift', stroke: 'slate', strokeWidth: 1, radius: 20, when: when, id: id);
 
-Map<String, Object?> motionPack(DashSkin t, String art) {
+Map<String, Object?> motionPack(String id, String art) {
   const nav = 'navActive', idle = 'navIdle';
   // A figure: its caption (20) over its value (30), 8 apart, in the middle
   // of the row.
@@ -80,8 +78,8 @@ Map<String, Object?> motionPack(DashSkin t, String art) {
     ];
   }
 
-  return packFrom(
-    t,
+  return packOver(
+    id,
     blurb: 'The mode and the speed in the middle, its art moving behind',
     dash: {
       'elements': [

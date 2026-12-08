@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../engine/theme_api.dart';
+import '../../engine/theme_api.dart';
 
 enum MotionArtPreview { pulse, ember, blades, ribbon, terrain }
 

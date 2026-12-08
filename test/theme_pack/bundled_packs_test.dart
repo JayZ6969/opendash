@@ -1,6 +1,7 @@
 // The bundled packs (assets/packs/), checked at build time as the spec asks:
-// they are what the builder makes from the code themes, they pass the pack
-// check, and they carry their theme's id, palettes and host choices. They
+// they are what the builder makes, they pass the pack check, and while a
+// code theme is still in the tree they carry its id, palettes and host
+// choices. They
 // are not checked again on the scooter.
 //
 //   flutter test test/theme_pack/bundled_packs_test.dart --dart-define=WRITE_PACKS=true
@@ -29,7 +30,7 @@ Object _ground(BackgroundSpec g) => switch (g) {
 void main() {
   setUpAll(loadDashFonts);
 
-  for (final id in portedThemes.keys) {
+  for (final id in portIds) {
     group(id, () {
       final file = File('assets/packs/$id.odtheme');
 
@@ -47,7 +48,7 @@ void main() {
         expect(checked.refusals, isEmpty, reason: checked.refusals.join('\n'));
       });
 
-      test('is its theme: the plain id, the palettes, the host choices', () {
+      test('is its theme: the plain id, the palettes, the host choices', skip: portedThemes.containsKey(id) ? false : 'its code theme is deleted: the pack is the theme', () {
         final code = portedThemes[id]!;
         final pack = PackRegistry.bundled(file.readAsBytesSync())!;
         expect(pack.id, id);
@@ -89,7 +90,7 @@ void main() {
 
   test('every bundled pack is listed, and nothing else is in the folder', () {
     final files = {for (final f in Directory('assets/packs').listSync()) f.uri.pathSegments.last};
-    expect(files, {for (final id in portedThemes.keys) '$id.odtheme'});
+    expect(files, {for (final id in portIds) '$id.odtheme'});
   });
 
   test('the bundled packs are assets of the app', () {

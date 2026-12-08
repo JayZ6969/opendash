@@ -30,13 +30,36 @@ import 'support.dart';
 final _measured = [
   // Apex and the Motion themes are packs now: each is measured by the
   // regions its code theme declared, as it was beside it.
-  for (final t in themeRegistry) portedThemes.containsKey(t.id) && t is PackTheme ? _Ported(t, portedThemes[t.id]!) : t,
-  for (final p in bundledPackThemes) _Ported(p, portedThemes[p.id.substring('pack-'.length)]!),
+  for (final t in themeRegistry) _regionsOf(t.id) != null && t is PackTheme ? _Ported(t, _regionsOf(t.id)!) : t,
+  for (final p in bundledPackThemes) _Ported(p, _regionsOf(p.id.substring('pack-'.length))!),
 ];
 
+/// The regions the deleted code themes declared, as they had them.
+const _apexRegions = [
+  ProtectedRegion('power', Rect.fromLTWH(40, 84, 1194, 76), kind: RegionKind.gauge),
+  ProtectedRegion('hero', Rect.fromLTWH(20, 188, 620, 300)),
+  ProtectedRegion('mode', Rect.fromLTWH(820, 188, 420, 96)),
+  ProtectedRegion('panel', Rect.fromLTWH(820, 296, 420, 264)),
+  ProtectedRegion('card', Rect.fromLTWH(40, 528, 720, 100)),
+];
+const _motionRegions = [
+  ProtectedRegion('mode', Rect.fromLTWH(540, 196, 200, 80), kind: RegionKind.accentText),
+  ProtectedRegion('hero', Rect.fromLTWH(440, 284, 400, 168)),
+  ProtectedRegion('battery', Rect.fromLTWH(96, 300, 280, 112)),
+  ProtectedRegion('range', Rect.fromLTWH(904, 300, 280, 112)),
+  ProtectedRegion('figures', Rect.fromLTWH(40, 568, 1200, 80)),
+];
+
+List<ProtectedRegion>? _regionsOf(String id) => switch (id) {
+      'apex' => _apexRegions,
+      'pulse' || 'ember' || 'blades' || 'ribbon' || 'terrain' => _motionRegions,
+      _ => portedThemes[id]?.protectedRegions,
+    };
+
 class _Ported extends DashSkin {
-  const _Ported(this.pack, this.code);
-  final DashSkin pack, code;
+  const _Ported(this.pack, this.regions);
+  final DashSkin pack;
+  final List<ProtectedRegion> regions;
 
   @override
   String get id => pack.id;
@@ -47,7 +70,7 @@ class _Ported extends DashSkin {
   @override
   HostChoices get host => pack.host;
   @override
-  List<ProtectedRegion> get protectedRegions => code.protectedRegions;
+  List<ProtectedRegion> get protectedRegions => regions;
   @override
   BackgroundSpec background(DashPalette p) => pack.background(p);
   @override

@@ -26,7 +26,7 @@ MotionArt createArt(String name) => switch (name) {
 
 /// Where the art is drawn on the 1280x768 canvas: its dial, the speed's
 /// field it keeps clear, and the rows it stops above. The Motion layout's
-/// (`MotionLayout`), held equal by `test/themes/art_test.dart`.
+/// (the Motion packs), held equal by `test/themes/art_test.dart`.
 abstract final class ArtLayout {
   static const center = Offset(640, 370);
   static const hero = Rect.fromLTWH(440, 284, 400, 168);
@@ -307,7 +307,7 @@ const clearField = Rect.fromLTWH(530, 190, 220, 92);
 
 /// What a veil keeps clear: the battery, the range and the speed with its
 /// unit line, each the whole box the dash protects for it
-/// (`MotionTheme.protectedRegions`). Inside, no art at all: the figures
+/// (the Motion packs' protected regions). Inside, no art at all: the figures
 /// stand on the ground itself; around, the art fades in over [veilFeather].
 /// Dimmed art left inside once made most of a box faint art and its digits
 /// a few per cent of what was drawn there (Blades by day, 3.4:1 measured on
