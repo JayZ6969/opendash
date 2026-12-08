@@ -4,9 +4,8 @@
 #
 # Jobs side by side: the analyzer; the Dart tests split into shards (the
 # slowest part; `--total-shards` splits by test, so the large conformance
-# files spread over every shard); the build and Kotlin tests, which need no
-# Dart tests. The release workflow calls this one with `tests_only` for its
-# checks.
+# files spread over every shard); the APK build and Kotlin tests. The release
+# workflow calls this one with `tests_only` for its checks.
 name: CI
 
 on:
@@ -101,12 +100,27 @@ jobs:
       # installing over a release.
       - run: flutter build apk --debug
 
-      - name: Kotlin unit tests
-        working-directory: android
-        run: ./gradlew :app:testDebugUnitTest
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opendash-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
+
+  kotlin:
+    if: ${{ !inputs.tests_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest

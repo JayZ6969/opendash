@@ -157,6 +157,7 @@ class GalleryNotifier extends Notifier<GalleryView> {
   Future<void> get started => _started ?? Future.value();
 
   Future<void> _start() async {
+    if (!ref.mounted) return;
     final kept = await _kept();
     if (!ref.mounted) return;
     if (kept != null) _use(kept, announce: false);

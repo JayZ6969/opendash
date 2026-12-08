@@ -352,6 +352,7 @@ class FirmwareNotifier extends Notifier<FirmwareState> {
     vehicle.onHhmisAttached = onHhmisAttached;
     // What arrived before this notifier existed.
     Future.microtask(() {
+      if (!ref.mounted) return;
       final v = ref.read(vehicleProvider);
       if (v.stockAutoDownload != null) _autoDownloadSeen(v.stockAutoDownload!);
       _maybeSwitchAutoDownloadOff();

@@ -79,7 +79,7 @@ class StatusBar extends ConsumerWidget {
     final appsOnDash = (faceKeys == null ? hostApps : faceKeys.contains(ChargingFaceKeys.apps)) || slotKeys.contains(ChargingFaceKeys.apps);
     final settingsOnDash =
         (faceKeys == null ? hostSettings : faceKeys.contains(ChargingFaceKeys.settings)) || slotKeys.contains(ChargingFaceKeys.settings);
-    final slots = atBottom ? _slots(ref, charging) : const <StripSlot, Widget>{};
+    final slots = atBottom ? _slots(context, ref, charging) : const <StripSlot, Widget>{};
     final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
@@ -381,7 +381,7 @@ class StatusBar extends ConsumerWidget {
   /// What the theme put in the slots it asked for, built from a kit of
   /// its own; the keys it placed are learnt after the frame, so the strip
   /// leaves out its own Apps or Settings when a slot holds one.
-  Map<StripSlot, Widget> _slots(WidgetRef ref, bool charging) {
+  Map<StripSlot, Widget> _slots(BuildContext context, WidgetRef ref, bool charging) {
     final skin = ref.watch(activeSkinProvider);
     final strip = skin.host.strip;
     if (strip.slots.isEmpty || (charging && !strip.onCharging)) return const {};
@@ -395,10 +395,14 @@ class StatusBar extends ConsumerWidget {
       }
     } catch (e) {
       if (skin.id == 'classic') rethrow;
-      Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
+      Future.microtask(() {
+        if (context.mounted) ref.read(themeFailureProvider.notifier).fail(skin, e);
+      });
       return const {};
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(stripSlotKeysProvider.notifier).set(kit.placed));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) ref.read(stripSlotKeysProvider.notifier).set(kit.placed);
+    });
     return out;
   }
 }

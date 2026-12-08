@@ -275,6 +275,7 @@ void main() {
 
     test('over Android\'s own screens More opens the panel; it is not the way back', () {
       island((async, c, b, platform, v) {
+        platform.sdk = '33';
         platform.notificationAccess = false;
         helper(b);
         c.read(appManagerProvider.notifier).launch(auto);
@@ -987,6 +988,7 @@ void main() {
 
     test('over Android\'s own screens the tucked row untucks on a pull down', () {
       island((async, c, b, platform, v) {
+        platform.sdk = '33';
         platform.notificationAccess = false;
         helper5(b);
         c.read(appManagerProvider.notifier).launch(auto);
@@ -1056,6 +1058,7 @@ void main() {
 
     test('over Android\'s own page the Apps key brings the dash forward with the sheet on it', () {
       island((async, c, b, platform, v) {
+        platform.sdk = '33';
         platform.notificationAccess = false;
         helper5(b);
         c.listen(appLauncherOpenProvider, (_, _) {});
@@ -1072,8 +1075,27 @@ void main() {
       });
     });
 
+    test('Android 10 keeps the Apps sheet over Settings when overlays are allowed', () {
+      island((async, c, b, platform, v) {
+        platform.sdk = '29';
+        platform.notificationAccess = false;
+        helper5(b);
+        c.listen(appLauncherOpenProvider, (_, _) {});
+        c.read(appManagerProvider.notifier).launch(auto);
+        async.flushMicrotasks();
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+        async.flushMicrotasks();
+        expect(c.read(outsideAppProvider)?.id, 'system-notification_access');
+        b.emit('tap', {'id': 'apps'});
+        async.flushMicrotasks();
+        expect(c.read(overlaySheetProvider), SheetOrigin.nav);
+        expect(platform.broughtToFront, 0);
+      });
+    });
+
     test('an app\'s own settings page counts too, once Android says Settings is in front', () {
       island((async, c, b, platform, v) {
+        platform.sdk = '33';
         v.setVehicleState(VehicleState.parked);
         platform.setInstalled(weather.package);
         helper5(b);

@@ -227,10 +227,19 @@ class OverlaySheet extends Notifier<SheetOrigin?> {
   /// hiding app overlays, the dashboard coming forward or going.
   void closedByKotlin(String reason) {
     if (state == null) return;
+    final from = state;
     _stopWatching();
     state = null;
     logEvent('apps', 'sheet_closed', {'reason': reason});
     ref.read(removeAppsProvider.notifier).overlayGone();
+    // Some Android system pages suppress app overlays without reporting an
+    // error from addView. If that happens, bring the dashboard forward with
+    // Apps open so the Island action still has a visible result.
+    if (reason == 'hidden' && from != SheetOrigin.dash) {
+      logEvent('apps', 'sheet_fallback', {'from': from?.name, 'reason': 'overlay_hidden'});
+      ref.read(appLauncherOpenProvider.notifier).open();
+      unawaited(ref.read(platformServiceProvider).bringToFront().catchError((Object _) => false));
+    }
   }
 
   Future<void> launch(CatalogApp app) async {

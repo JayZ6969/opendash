@@ -50,7 +50,9 @@ class _MoreThemesState extends ConsumerState<MoreThemes> {
     }
     final entries = gallery.offered;
     if (reachable && entries.isNotEmpty && ref.watch(galleryDotProvider)) {
-      Future.microtask(ref.read(galleryDotProvider.notifier).seen);
+      Future.microtask(() {
+        if (mounted) ref.read(galleryDotProvider.notifier).seen();
+      });
     }
     return Column(
       key: const ValueKey('more-themes'),

@@ -393,6 +393,17 @@ flutter test
 flutter analyze
 ```
 
+For a local parallel test run:
+
+```bash
+bash scripts/test-parallel.sh
+```
+
+The script defaults to two shards and adjusts test concurrency to the available
+CPUs. Set `OPENDASH_TEST_SHARDS=4` to use CI's shard count. Pass a test path or
+other `flutter test` arguments after the script to narrow the run, for example
+`bash scripts/test-parallel.sh test/state/`.
+
 To build and install your own build on a scooter (adb authorised as above):
 
 ```bash

@@ -80,7 +80,7 @@ class _KeypadState extends State<Keypad> {
     final moved = _moved[id] ?? 0;
     _downAt.remove(id);
     Future.microtask(() {
-      if (_tapped.remove(id)) return;
+      if (!mounted || _tapped.remove(id)) return;
       _noDigit(id, end, began == null ? null : e.timeStamp - began, moved);
     });
   }

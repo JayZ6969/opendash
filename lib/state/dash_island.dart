@@ -276,6 +276,8 @@ class DashIsland extends Notifier<IslandModel?> {
   /// another way), and then every Apps tap brought the dash forward. Only
   /// without usage access does the app opened last stand in for it.
   bool get _overAndroidPage {
+    final sdk = ref.read(androidSdkProvider);
+    if (sdk != null && sdk < 31) return false;
     final front = _front;
     if (front != null) return androidPagePackages.contains(front);
     final app = ref.read(outsideAppProvider);
@@ -476,7 +478,7 @@ class DashIsland extends Notifier<IslandModel?> {
     if (next == _front) return;
     _front = next;
     _present();
-    logEvent('island', 'front', {'app': ref.read(outsideAppProvider)?.id, 'same': !_elsewhere(ref.read(outsideAppProvider))});
+    logEvent('island', 'front', {'app': ref.read(outsideAppProvider)?.id, 'package': _front, 'same': !_elsewhere(ref.read(outsideAppProvider))});
     _sync('front');
   }
 

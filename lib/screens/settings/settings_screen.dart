@@ -73,7 +73,9 @@ class _Body extends ConsumerWidget {
     final galleryDot = ref.watch(galleryDotProvider);
     // The theme list is on the Display page: open, it has been seen.
     if (themeDot && section == SettingsSection.display) {
-      Future.microtask(ref.read(themeDotProvider.notifier).seen);
+      Future.microtask(() {
+        if (context.mounted) ref.read(themeDotProvider.notifier).seen();
+      });
     }
 
     Widget item(SettingsSection s) => SettingsRailItem(

@@ -454,6 +454,7 @@ class OtaNotifier extends Notifier<OtaData> {
   // ---- at start: an update that was handed to the installer --------------
 
   Future<void> _afterStart() async {
+    if (!ref.mounted) return;
     Map<String, Object?> record;
     try {
       record = _platform.updateRecord();

@@ -52,7 +52,9 @@ class _ChargingFaceState extends ConsumerState<ChargingScreen> {
       face = skin.buildChargingFace(kit);
     } catch (e) {
       if (skin.id == 'classic') rethrow;
-      Future.microtask(() => ref.read(themeFailureProvider.notifier).fail(skin, e));
+      Future.microtask(() {
+        if (mounted) ref.read(themeFailureProvider.notifier).fail(skin, e);
+      });
     }
     if (face == null) {
       // Classic's screen has no Apps or Settings key of its own.
