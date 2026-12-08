@@ -154,6 +154,7 @@ const releaseNotes = <String, ReleaseNotes>{
     ReleaseNote('apps-front-window', 'Apps opens over the app you were using, unless Android shows its own page.', kind: NoteKind.fixed),
     ReleaseNote('theme-handoff-restart', 'Changing themes from the phone no longer sets the current theme aside.', kind: NoteKind.fixed),
     ReleaseNote('auto-theme-restored', 'Auto appearance restores the right day or night style after a theme change.', kind: NoteKind.fixed),
+    ReleaseNote('theme-recovery', 'A theme that repeatedly fails to start returns safely to Classic.', kind: NoteKind.fixed),
   ]),
   '0.6.0-beta.11': ReleaseNotes('0.6.0-beta.11', [
     ReleaseNote('theme-updates', 'Apex, Pulse, Ember, Blades, Ribbon, Terrain and Cockpit can now update from the gallery.',
