@@ -173,16 +173,11 @@ void main() {
     test('is bounded', () => refused(full()..['dash']['elements'][7]['lineHeight'] = 0.5, 'lineHeight'));
   });
 
-  test('hero.caption is the word when there is one, else the unit, dimmed', () {
-    HeroView hero({StateWord? word, String? wordText}) => HeroView(
-        kind: HeroKind.speed, text: '42', unit: 'KM/H', stale: false, word: word, wordText: wordText, dial: 0.2, dialMax: 120, speed: 42);
-    expect(heroReading(hero(), 'caption').text, 'KM/H');
-    expect(heroReading(hero(), 'caption').dim, isTrue);
-    expect(heroReading(hero(word: StateWord.ready, wordText: 'READY'), 'caption').text, 'READY');
-    expect(heroReading(hero(word: StateWord.ready, wordText: 'READY'), 'caption').dim, isFalse);
-    expect(heroReading(hero(word: StateWord.reverse, wordText: 'REVERSE'), 'caption').level, Level.warning);
-    expect(heroReading(hero(word: StateWord.parked, wordText: 'PARKED'), 'caption').dim, isTrue);
-    expect(packBindings['hero.caption']!.stateColoured, isTrue);
+  test('a readout may be set in capitals', () {
+    final j = full();
+    bound(j, 'hero.unit')['upperCase'] = true;
+    final r = (parsed(j).dash as PackElements).elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'hero.unit');
+    expect(r.upperCase, isTrue);
   });
 
   test('navIdle shows on the dash while no route runs, never with one', () {
@@ -255,6 +250,17 @@ void main() {
       final rules = checkPack(parsed(j)).where((r) => r.where.contains('modePicker')).map((r) => r.rule).toSet();
       expect(rules, containsAll({PackRule.touchFloor, PackRule.underCore}));
     });
+  });
+
+  test('a path gauge is held apart by its line, not its rect', () {
+    final j = full();
+    // A line up the left of the clock's box: the clock is in its rect, off its line.
+    dash(j).insert(1, {'kind': 'path', 'bind': 'power.fraction', 'rect': [80, 110, 240, 130], 'points': [[0, 0], [0, 100]], 'fill': 'accent', 'thickness': 8});
+    final off = checkPack(parsed(j)).where((r) => r.rule == PackRule.overlap && r.toString().contains('path'));
+    expect(off, isEmpty, reason: off.join('\n'));
+    final k = full();
+    dash(k).insert(1, {'kind': 'path', 'bind': 'power.fraction', 'rect': [900, 100, 300, 120], 'points': [[0, 60], [300, 60]], 'fill': 'accent', 'thickness': 8});
+    expect(checkPack(parsed(k)).where((r) => r.rule == PackRule.overlap).map((r) => r.toString()).join(), contains('path power.fraction'));
   });
 
   group('control options', () {

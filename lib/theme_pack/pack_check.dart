@@ -303,6 +303,22 @@ class _Check {
     };
   }
 
+  /// Whether [r] reaches the band a path gauge's line is drawn in: within
+  /// half its thickness (and its round caps) of a segment.
+  static bool _onPath(PackGauge g, Offset at, Rect r) {
+    final pts = [for (final p in g.points) p + at];
+    final reach = r.inflate(g.thickness / 2);
+    for (var i = 0; i + 1 < pts.length; i++) {
+      final a = pts[i], b = pts[i + 1];
+      // Walk the segment finely: its stroke is in reach wherever a point is.
+      final steps = ((b - a).distance / 2).ceil().clamp(1, 4000);
+      for (var k = 0; k <= steps; k++) {
+        if (reach.contains(Offset.lerp(a, b, k / steps)!)) return true;
+      }
+    }
+    return false;
+  }
+
   /// While a banner or the call bar is up, what lies in its reach is faded out.
   bool _faded(_Placed p, PackScene s) =>
       (s.alert || s.call) && p.rect.deflate(0.5).overlaps(PackCore.alertReach(stripAtBottom: pack.host.statusStrip == 'bottom'));
@@ -349,9 +365,11 @@ class _Check {
     return ma.isNotEmpty && mb.isNotEmpty && ma.intersection(mb).isEmpty;
   }
 
-  /// A readout inside a dial's opening is not on its ring.
+  /// A readout inside a dial's opening is not on its ring; one beside a
+  /// path gauge's line is not on the line.
   static bool _inHole(_Placed ring, _Placed other) {
     final g = ring.e;
+    if (g is PackGauge && g.kind == 'path') return !_onPath(g, ring.rect.topLeft, other.rect);
     if (g is! PackGauge || g.kind != 'arc') return false;
     final hole = ring.rect.deflate(g.thickness);
     return hole.contains(other.rect.topLeft) && hole.contains(other.rect.bottomRight);
@@ -359,7 +377,7 @@ class _Check {
 
   (String text, String family, double size, int weight, bool tabular, bool free, double spacing, double? height)? _drawn(PackElement e) => switch (e) {
         PackReadout(:final bind, :final family, :final size, :final weight, :final tabular, :final spacing, :final lineHeight) => (
-            packBindings[bind]!.widest ?? 'Ag',
+            (packBindings[bind]!.widest ?? 'Ag').toUpperCase(),
             family,
             size,
             weight,

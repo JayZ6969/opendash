@@ -259,11 +259,14 @@ sealed class PackElement {
 
 class PackReadout extends PackElement {
   const PackReadout(super.path, super.rect, super.when, super.entrance,
-      {required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0, this.lineHeight});
+      {required this.bind, required this.size, required this.family, required this.weight, required this.color, required this.align, required this.tabular, this.spacing = 0, this.lineHeight, this.upperCase = false});
   final String bind, family, color, align;
   final double size;
   final int weight;
   final bool tabular;
+
+  /// The reading in capitals (`km/h` as `KM/H`); the widest is measured so.
+  final bool upperCase;
 
   /// Letter spacing in design pixels, and the line's height as a multiple
   /// of the size (null: the face's own), as the check measures them.
@@ -1210,7 +1213,7 @@ class _Reader {
     final allowed = {
       ..._common,
       ...switch (kind) {
-        'readout' => const {'bind', 'size', 'family', 'weight', 'color', 'align', 'tabular', 'spacing', 'lineHeight'},
+        'readout' => const {'bind', 'size', 'family', 'weight', 'color', 'align', 'tabular', 'spacing', 'lineHeight', 'upperCase'},
         'label' => const {'text', 'size', 'family', 'weight', 'color', 'align', 'spacing', 'lineHeight'},
         'arc' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'start', 'sweep', 'zones'},
         'bar' => const {'bind', 'track', 'fill', 'fillByLevel', 'thickness', 'axis', 'zones'},
@@ -1302,9 +1305,10 @@ class _Reader {
         final s = size(), f = family(), w = weight(), a = align();
         final c = colour(m, 'color', at, required: true);
         final tab = boolean(m, 'tabular', at) ?? true;
-        final sp = spacing(), lh = lineHeight();
+        final sp = spacing(), lh = lineHeight(), upper = boolean(m, 'upperCase', at) ?? false;
         if (b == null || c == null || rect == null) return null;
-        return PackReadout(at, rect, when, entrance, bind: b, size: s, family: f, weight: w, color: c, align: a, tabular: tab, spacing: sp, lineHeight: lh);
+        return PackReadout(at, rect, when, entrance,
+            bind: b, size: s, family: f, weight: w, color: c, align: a, tabular: tab, spacing: sp, lineHeight: lh, upperCase: upper);
       case 'label':
         ctx.labels++;
         final t = m['text'];

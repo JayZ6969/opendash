@@ -766,12 +766,6 @@ Reading heroReading(HeroView v, String field) => switch (field) {
       'speed' => v.speed == null ? const Reading(_dash, dim: true) : Reading('${v.speed}'),
       'unit' => Reading(v.unit),
       'word' => Reading(v.wordText ?? '', level: v.word == StateWord.reverse || v.word == StateWord.noData ? Level.warning : Level.normal),
-      // One line under the speed: what the scooter is doing, else the unit,
-      // which (as a word that says nothing new, PARKED) stands back.
-      'caption' => v.wordText == null
-          ? Reading(v.unit, dim: true)
-          : Reading(v.wordText!,
-              level: v.word == StateWord.reverse || v.word == StateWord.noData ? Level.warning : Level.normal, dim: v.word == StateWord.parked),
       _ => _unknown('hero', field),
     };
 

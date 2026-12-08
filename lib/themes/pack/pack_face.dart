@@ -291,7 +291,7 @@ class _Interpreter {
       badge: s.badge,
       (l) => reading(e.bind, s, (r) {
         final color = l.reading(r, l.of(e.color), stateColoured: binding.stateColoured);
-        return _line(r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align, free: binding.widest == null);
+        return _line(e.upperCase ? r.text.toUpperCase() : r.text, _style(e.family, e.size, e.weight, color, tabular: e.tabular, spacing: e.spacing, height: e.lineHeight), e.align, free: binding.widest == null);
       }),
     );
   }

@@ -18,7 +18,7 @@ const fields = <String, String>{
   'HeroView.unit': 'hero.unit',
   'HeroView.stale': 'core colours the readout',
   'HeroView.word': 'drives hero.word',
-  'HeroView.wordText': 'hero.word, hero.caption',
+  'HeroView.wordText': 'hero.word',
   'HeroView.dial': 'hero.dial',
   'HeroView.speed': 'hero.speed',
   'HeroView.dialMax': 'a dial\'s ticks are core\'s, phase 3',
