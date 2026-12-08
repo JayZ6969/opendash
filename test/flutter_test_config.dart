@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:opendash/models/app_catalog.dart';
 import 'package:opendash/state/access_state.dart';
 import 'package:opendash/state/auto_brightness.dart';
-import 'package:opendash/state/bundled_packs.dart';
+import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/riding_settings.dart';
 import 'package:opendash/state/theme_state.dart';
+
+import 'theme_pack/gallery_fixtures.dart';
 
 /// Time-based theme switching and auto brightness are on by default, so
 /// every test would otherwise look different after dark. Noon unless a
@@ -21,8 +23,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // A frozen copy of catalog/catalog.json, so changing the app list (which
   // needs no release) never turns a test red. test/catalog/ checks the
   // real file.
-  // The themes shipped as packs, read from the tree as the app reads its assets.
-  BundledPacks.debugLoadFromDisk();
-  CatalogStore.debugUseBundled(File('test/fixtures/catalog/bundled.json').readAsStringSync());
+  // Themes are sourced from the gallery repo. CI checks it out and assembles
+  // the signed gallery's pack sources before running the conformance suite.
+  PackRegistry.clear();
+  GalleryFixtures.loadIntoRegistry();
+  CatalogStore.debugUseBundled(
+    File('test/fixtures/catalog/bundled.json').readAsStringSync(),
+  );
   await testMain();
 }

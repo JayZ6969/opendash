@@ -110,8 +110,9 @@ abstract final class RiderPrefs {
   /// tour is an older install's, already seen.
   static const freshValues = <String, Object>{PrefsKeys.welcomeTourSeen: false};
 
-  static RiderSeed? seedOf(String key) =>
-      key.startsWith(_ridingPrefix) ? ridingSeed[key.substring(_ridingPrefix.length)] : seed[key];
+  static RiderSeed? seedOf(String key) => key.startsWith(_ridingPrefix)
+      ? ridingSeed[key.substring(_ridingPrefix.length)]
+      : seed[key];
 
   /// The head unit's, the scooter's and the install's: updates, catalogue,
   /// helper, diagnostics, analytics, crash and theme recovery, storage
@@ -119,8 +120,6 @@ abstract final class RiderPrefs {
   /// data and the VIN, the bus log, Bluetooth, the side stand, the charge
   /// limit.
   static const device = <String>{
-    PrefsKeys.cockpitCarried,
-    PrefsKeys.cockpitCarriedSha,
     PrefsKeys.projectionMusicAsked,
     PrefsKeys.appInstalledTag,
     PrefsKeys.accessWelcomed,
@@ -144,6 +143,7 @@ abstract final class RiderPrefs {
     PrefsKeys.galleryBatch,
     PrefsKeys.galleryCardAt,
     PrefsKeys.galleryIssued,
+    PrefsKeys.themeMigration,
     PrefsKeys.whatsNewSeen,
     PrefsKeys.whatsNewVisited,
     PrefsKeys.themeMoved,
@@ -237,17 +237,24 @@ abstract final class RiderPrefs {
   /// Riding switches the scooter keeps for whoever rides it (the stand
   /// bypass and vacation in the VCU, fall and tow detection in the vehicle
   /// service's own preferences), not in a rider's profile.
-  static const _deviceRiding = {'sideStandCutOff', 'vacationMode', 'fallDetection', 'tamper'};
+  static const _deviceRiding = {
+    'sideStandCutOff',
+    'vacationMode',
+    'fallDetection',
+    'tamper',
+  };
 
   static bool isPerRider(String key) {
-    if (key.startsWith(_ridingPrefix)) return !_deviceRiding.contains(key.substring(_ridingPrefix.length));
+    if (key.startsWith(_ridingPrefix))
+      return !_deviceRiding.contains(key.substring(_ridingPrefix.length));
     return perRider.contains(key);
   }
 
   static String prefix(String namespace) => 'rider.$namespace.';
 
   /// Where [key] is stored for [namespace].
-  static String storedAs(String namespace, String key) => isPerRider(key) ? '${prefix(namespace)}$key' : key;
+  static String storedAs(String namespace, String key) =>
+      isPerRider(key) ? '${prefix(namespace)}$key' : key;
 
   /// The key as callers know it, for one stored under [namespace]; null
   /// for another namespace's, and for a per-rider key stored plain.
@@ -263,7 +270,11 @@ abstract final class RiderPrefs {
   /// The namespace for a rider known by [key] with HPMS profile [type],
   /// and the owner key to keep; null when nothing can be decided, which
   /// leaves the settings on screen as they are.
-  static ({String namespace, String? owner})? resolve({required String? key, required String? type, required String? owner}) {
+  static ({String namespace, String? owner})? resolve({
+    required String? key,
+    required String? type,
+    required String? owner,
+  }) {
     if (key == null || !_digest.hasMatch(key)) return null;
     if (key == owner) return (namespace: key, owner: owner);
     if (type == 'OWNER' && owner == null) return (namespace: key, owner: key);

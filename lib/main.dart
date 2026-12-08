@@ -1,8 +1,12 @@
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+
 import 'dart:math' as math;
 import 'dart:async';
+
 import 'widgets/overlays/flagged_app_card.dart';
+
 import 'dart:convert';
+
 import 'models/app_catalog.dart' show CatalogStore;
 import 'widgets/overlays/storage_warning_card.dart';
 import 'widgets/overlays/update_card.dart';
@@ -15,6 +19,7 @@ import 'state/parental_fence.dart';
 import 'state/outside_apps.dart';
 import 'state/touch_test.dart';
 import 'state/companion_query.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -84,10 +89,8 @@ import 'state/companion_setup.dart';
 import 'state/update_offer.dart';
 import 'state/theme_offer.dart';
 import 'state/pack_inbox.dart';
-import 'state/cockpit_carry.dart';
-import 'state/bundled_packs.dart';
 import 'state/pack_registry.dart';
-import 'state/pack_store.dart';
+import 'state/theme_migration.dart';
 import 'state/theme_states.dart';
 import 'state/whats_new.dart';
 import 'state/hints.dart';
@@ -165,7 +168,11 @@ Future<bool> _updateFellBack() async {
   try {
     final record = defaultPlatformService().updateRecord();
     final to = record['to'], starts = record['starts'];
-    return to is int && to != 0 && to == record['installed'] && starts is int && starts > 3;
+    return to is int &&
+        to != 0 &&
+        to == record['installed'] &&
+        starts is int &&
+        starts > 3;
   } catch (_) {
     return false;
   }
@@ -174,9 +181,6 @@ Future<bool> _updateFellBack() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   bootMark('main_entered');
-  // Apex and the Motion themes are packs in the app's assets: read before
-  // anything asks for a theme (the registry is built on its first use).
-  await BundledPacks.load(rootBundle);
   // HHMIS has one callback slot. Once, right after an install,
   // stock HHMIC was still alive, took the slot a second after our bind and
   // got the passcode answer and the unlock, so the lock screen never heard.
@@ -195,12 +199,23 @@ Future<void> main() async {
   // emulator (`--dart-define=OPENDASH_DEBUG_CATALOG=<base64 of the JSON>`,
   // with an `issued` above the published one). kDebugMode is a constant
   // false in a release, so a release compiles none of this.
-  if (kDebugMode && const String.fromEnvironment('OPENDASH_DEBUG_CATALOG').isNotEmpty) {
-    CatalogStore.debugUseBundled(utf8.decode(base64.decode(const String.fromEnvironment('OPENDASH_DEBUG_CATALOG'))));
+  if (kDebugMode &&
+      const String.fromEnvironment('OPENDASH_DEBUG_CATALOG').isNotEmpty) {
+    CatalogStore.debugUseBundled(
+      utf8.decode(
+        base64.decode(const String.fromEnvironment('OPENDASH_DEBUG_CATALOG')),
+      ),
+    );
   }
   await PrefsService.init();
+  // Preserve every profile's selected gallery theme in app storage before
+  // replacing a build that still carried the old theme assets. The migration
+  // is local, so it also works when an update has taken the scooter offline.
+  await ThemeMigration.atBoot();
   // Boot recovery runs before Riverpod and vehicle discovery.
-  recoveryService.executeAbsent = DiagnosticsAbsent.atBoot().contains(DiagMethod.execute);
+  recoveryService.executeAbsent = DiagnosticsAbsent.atBoot().contains(
+    DiagMethod.execute,
+  );
   if (useAidlVehicle) {
     unawaited(() async {
       // An update that has started too often without reaching a stable
@@ -208,31 +223,28 @@ Future<void> main() async {
       // out, and it is left alone.
       if (await _updateFellBack()) {
         _fellBack = true;
-        logEvent('recovery', 'boot_force_stop', {'success': false, 'skipped': 'update_fallback'});
+        logEvent('recovery', 'boot_force_stop', {
+          'success': false,
+          'skipped': 'update_fallback',
+        });
       } else if (defaultPlatformService().isDefaultHome()) {
         await recoveryService.forceStopStockDashboard();
       } else {
-        logEvent('recovery', 'boot_force_stop', {'success': false, 'skipped': 'not_home'});
+        logEvent('recovery', 'boot_force_stop', {
+          'success': false,
+          'skipped': 'not_home',
+        });
       }
     }());
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
-  if (carryCockpit) {
-    final carried = (await rootBundle.load('assets/packs/cockpit.odtheme')).buffer.asUint8List();
-    CockpitCarry.atBoot(store: PackStore.atBoot(), bytes: carried);
-  }
   PackRegistry.atBoot();
   ThemeOffer.decideSeen(firstStart: firstStart);
-  bootMark('bundled_packs_${BundledPacks.took.inMilliseconds}ms');
+  bootMark('installed_themes_loaded');
   registerFontLicenses();
   TrustedClock.init();
   await _startAnalytics();
-  // A bundled pack that did not read or build has no code behind it: its
-  // rider has Classic for this run.
-  for (final id in BundledPacks.failed) {
-    logEvent('theme', 'failed', {'theme': id, 'error': 'bundled_pack'});
-  }
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
@@ -240,10 +252,12 @@ Future<void> main() async {
   ]);
   // A dash that froze and never came back, as the Android watchdog saw it.
   _hungAtBoot = await defaultPlatformService().uiHangTake();
-  if (_hungAtBoot != null) logEvent('app', 'ui_hang_last_run', {'theme': _hungAtBoot});
+  if (_hungAtBoot != null)
+    logEvent('app', 'ui_hang_last_run', {'theme': _hungAtBoot});
   var themeHandoffPending = false;
   try {
-    themeHandoffPending = await defaultPlatformService().companionThemePending() != null;
+    themeHandoffPending =
+        await defaultPlatformService().companionThemePending() != null;
   } catch (_) {}
   AppErrorNotifier.onRestart = _start;
   _start(themeHandoffPending: themeHandoffPending);
@@ -252,18 +266,19 @@ Future<void> main() async {
 /// The theme the last process froze on, for the first [_start] only.
 String? _hungAtBoot;
 
-/// The bundled typefaces and the Apex theme's MIT original are not
-/// packages, so Flutter's NOTICES do not carry their licences; Settings →
+/// The typefaces used by the theme renderer are not packages, so Flutter's
+/// NOTICES do not carry their licences; Settings →
 /// Licences lists them from here.
 void registerFontLicenses() {
   for (final (family, path) in const [
     ('Archivo (font)', 'assets/fonts/OFL.txt'),
-    ('Barlow Condensed (font, Apex theme)', 'assets/fonts/OFL-BarlowCondensed.txt'),
-    ('Chakra Petch (font, Cockpit theme)', 'assets/fonts/OFL-ChakraPetch.txt'),
-    ('Apex theme', 'assets/licenses/apex-theme.txt'),
+    ('Barlow Condensed (font)', 'assets/fonts/OFL-BarlowCondensed.txt'),
+    ('Chakra Petch (font)', 'assets/fonts/OFL-ChakraPetch.txt'),
   ]) {
     LicenseRegistry.addLicense(() async* {
-      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString(path));
+      yield LicenseEntryWithLineBreaks([
+        family,
+      ], await rootBundle.loadString(path));
     });
   }
 }
@@ -284,7 +299,10 @@ Future<void> _startAnalytics() async {
     final firmwareBuild = int.tryParse(device['build_time_ms'] ?? '');
     final uptime = int.tryParse(device['elapsed_realtime_ms'] ?? '');
     if (firmwareBuild != null && firmwareBuild > 0 && uptime != null) {
-      TrustedClock.configure(firmwareBuildMs: firmwareBuild, elapsedRealtimeMs: uptime);
+      TrustedClock.configure(
+        firmwareBuildMs: firmwareBuild,
+        elapsedRealtimeMs: uptime,
+      );
     }
   } catch (e) {
     debugPrint('[analytics] platform lookup failed: $e');
@@ -299,13 +317,16 @@ Future<void> _startAnalytics() async {
           }
         : null,
   );
-  if (dir == null) debugPrint('[analytics] no external dir; events stay in memory');
+  if (dir == null)
+    debugPrint('[analytics] no external dir; events stay in memory');
   installAnalyticsBridge();
   logger.log('app', 'start', {
     'version': appVersion,
     'git_sha': BuildInfo.gitSha,
     'build': BuildInfo.number,
-    'build_mode': kReleaseMode ? 'release' : (kProfileMode ? 'profile' : 'debug'),
+    'build_mode': kReleaseMode
+        ? 'release'
+        : (kProfileMode ? 'profile' : 'debug'),
     'device_model': device['model'],
     'android_release': device['release'],
     'log_path': logger.currentFilePath,
@@ -313,29 +334,57 @@ Future<void> _startAnalytics() async {
   });
   // Which head unit and which stock software: what every other line of a
   // log from someone else's scooter has to be read against.
-  logger.log('survey', 'device', {
-    for (final key in const ['manufacturer', 'model', 'board', 'hardware', 'abis', 'release', 'sdk', 'security_patch', 'build_id'])
-      key: device[key],
-    'firmware_built_ms': int.tryParse(device['build_time_ms'] ?? ''),
-    'ram_mb': int.tryParse(device['ram_mb'] ?? ''),
-    // The scooter's own density (installs before 0.3.5 forced 160); OpenDash
-    // scales its 1280x768 canvas to the screen at any density.
-    'screen_px': device['screen_px'],
-    'density': int.tryParse(device['density'] ?? ''),
-    'density_default': int.tryParse(device['density_default'] ?? ''),
-    'stock_packages': (device['stock_packages'] ?? '').split(';').where((p) => p.isNotEmpty).toList(),
-    'props': (device['system_props'] ?? '').split('\n').where((p) => p.isNotEmpty).toList(),
-    'sensors': (device['sensors'] ?? '').split('\n').where((p) => p.isNotEmpty).toList(),
-  }, const {'stock_packages', 'props', 'sensors'});
+  logger.log(
+    'survey',
+    'device',
+    {
+      for (final key in const [
+        'manufacturer',
+        'model',
+        'board',
+        'hardware',
+        'abis',
+        'release',
+        'sdk',
+        'security_patch',
+        'build_id',
+      ])
+        key: device[key],
+      'firmware_built_ms': int.tryParse(device['build_time_ms'] ?? ''),
+      'ram_mb': int.tryParse(device['ram_mb'] ?? ''),
+      // The scooter's own density (installs before 0.3.5 forced 160); OpenDash
+      // scales its 1280x768 canvas to the screen at any density.
+      'screen_px': device['screen_px'],
+      'density': int.tryParse(device['density'] ?? ''),
+      'density_default': int.tryParse(device['density_default'] ?? ''),
+      'stock_packages': (device['stock_packages'] ?? '')
+          .split(';')
+          .where((p) => p.isNotEmpty)
+          .toList(),
+      'props': (device['system_props'] ?? '')
+          .split('\n')
+          .where((p) => p.isNotEmpty)
+          .toList(),
+      'sensors': (device['sensors'] ?? '')
+          .split('\n')
+          .where((p) => p.isNotEmpty)
+          .toList(),
+    },
+    const {'stock_packages', 'props', 'sensors'},
+  );
   // Kept alive for the whole process; there is no detach-and-rebuild.
   // The Apps sheet over another app keeps the lent engine resumed
   // (`AppsOverlay.kt`): that is not OpenDash in front, so none of it may
   // reach what follows the dashboard's own screen (the island would hide,
   // the scooter's HHMIS slot would be claimed back).
   var borrowed = false;
-  bool overlaid() => _currentContainer?.read(appSurfaceProvider) == AppSurface.overlay;
+  bool overlaid() =>
+      _currentContainer?.read(appSurfaceProvider) == AppSurface.overlay;
   AppLifecycleListener(
-    onStateChange: (state) => logger.log('app', 'lifecycle', {'state': state.name, if (overlaid()) 'surface': 'overlay'}),
+    onStateChange: (state) => logger.log('app', 'lifecycle', {
+      'state': state.name,
+      if (overlaid()) 'surface': 'overlay',
+    }),
     // The HHMIS slot watchdog runs only while we are in front; paused, the
     // stock dashboard may own the slot.
     onResume: () {
@@ -345,10 +394,16 @@ Future<void> _startAnalytics() async {
       }
       _foreground = true;
       _aidlVehicle()?.onLifecycleResume();
-      if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecycleResume();
+      if (useAidlVehicle)
+        _currentContainer
+            ?.read(batteryDiagnosticsProvider.notifier)
+            .onLifecycleResume();
       // The mock has no HHMIS link to say it: without this the island never
       // came up in a mock build on an emulator.
-      if (!useAidlVehicle) _currentContainer?.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+      if (!useAidlVehicle)
+        _currentContainer
+            ?.read(promptSurfaceVisibleProvider.notifier)
+            .screenShown(true);
       // Back from the system installer or the "Install unknown apps" screen.
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
@@ -364,8 +419,14 @@ Future<void> _startAnalytics() async {
       }
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();
-      if (useAidlVehicle) _currentContainer?.read(batteryDiagnosticsProvider.notifier).onLifecyclePause();
-      if (!useAidlVehicle) _currentContainer?.read(promptSurfaceVisibleProvider.notifier).screenShown(false);
+      if (useAidlVehicle)
+        _currentContainer
+            ?.read(batteryDiagnosticsProvider.notifier)
+            .onLifecyclePause();
+      if (!useAidlVehicle)
+        _currentContainer
+            ?.read(promptSurfaceVisibleProvider.notifier)
+            .screenShown(false);
     },
     onDetach: () {
       _heartbeat?.stop();
@@ -383,7 +444,10 @@ void _start({bool themeHandoffPending = false}) {
   // Before anything reads the theme: one the catalogue took off is left
   // here, and one that keeps OpenDash from starting is set aside.
   ThemeWithdrawal.atBoot();
-  ThemeBootGuard.atBoot(hung: _hungAtBoot, themeHandoffPending: themeHandoffPending);
+  ThemeBootGuard.atBoot(
+    hung: _hungAtBoot,
+    themeHandoffPending: themeHandoffPending,
+  );
   _hungAtBoot = null;
   final container = ProviderContainer();
   _currentContainer = container;
@@ -399,8 +463,8 @@ void _start({bool themeHandoffPending = false}) {
     surface: () => container.read(appSurfaceProvider) == AppSurface.overlay
         ? 'overlay'
         : container.read(appLauncherOpenProvider)
-            ? 'apps_sheet'
-            : 'dash',
+        ? 'apps_sheet'
+        : 'dash',
   ).start();
   // Kept alive from the start: it listens for an app going in front.
   container.read(dashIslandProvider);
@@ -411,12 +475,15 @@ void _start({bool themeHandoffPending = false}) {
   container.read(stockMissingProvider);
   // The bus log is on by default; it keeps running unless turned off.
   if (useAidlVehicle) container.read(busLogProvider);
-  if (useAidlVehicle) unawaited(container.read(memoryGuardProvider.notifier).reportLastRestart());
+  if (useAidlVehicle)
+    unawaited(container.read(memoryGuardProvider.notifier).reportLastRestart());
   _heartbeat?.stop();
   _heartbeat = AnalyticsHeartbeat(container)..start();
   _rides?.stop();
   _rides = RideTracker(container)..start();
-  runApp(UncontrolledProviderScope(container: container, child: const OpenDashApp()));
+  runApp(
+    UncontrolledProviderScope(container: container, child: const OpenDashApp()),
+  );
   bootMark('runApp_called');
   WidgetsBinding.instance.addPostFrameCallback((_) {
     bootMark('first_frame');
@@ -437,12 +504,18 @@ void _start({bool themeHandoffPending = false}) {
   Timer(const Duration(seconds: 20), () async {
     if (_fellBack) return;
     if (!_foreground) {
-      logEvent('recovery', 'boot_force_stop', {'success': false, 'skipped': 'backgrounded'});
+      logEvent('recovery', 'boot_force_stop', {
+        'success': false,
+        'skipped': 'backgrounded',
+      });
       return;
     }
     // Also skip if OpenDash no longer owns HOME.
     if (!defaultPlatformService().isDefaultHome()) {
-      logEvent('recovery', 'boot_force_stop', {'success': false, 'skipped': 'not_home'});
+      logEvent('recovery', 'boot_force_stop', {
+        'success': false,
+        'skipped': 'not_home',
+      });
       return;
     }
     final ok = await recoveryService.forceStopStockDashboard();
@@ -487,7 +560,10 @@ class _Surface extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(offstage: overlay, child: TickerMode(enabled: !overlay, child: child)),
+        Offstage(
+          offstage: overlay,
+          child: TickerMode(enabled: !overlay, child: child),
+        ),
         if (overlay) const OverlayAppsSheet(),
       ],
     );
@@ -526,7 +602,9 @@ void _logCanvas(String why) {
 
 class _CanvasMetricsLog with WidgetsBindingObserver {
   @override
-  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) => _logCanvas('metrics'));
+  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _logCanvas('metrics'),
+  );
 }
 
 /// Every touch on the lock screen, so a keypad that "did not respond" can
@@ -536,12 +614,18 @@ class _CanvasMetricsLog with WidgetsBindingObserver {
 void _logLockTouch(WidgetRef ref, PointerDownEvent e) {
   if (ref.read(screenStateProvider) != ScreenState.locked) return;
   final p = e.localPosition;
-  final inPad = LockedScreen.keypadRectFor(ref.read(activeSkinProvider).host.lock).contains(p);
+  final inPad = LockedScreen.keypadRectFor(
+    ref.read(activeSkinProvider).host.lock,
+  ).contains(p);
   logEvent('ui', 'lock_touch', {
     'in_keypad': inPad,
     if (!inPad) 'x': (p.dx / 40).floor() * 40,
     if (!inPad) 'y': (p.dy / 40).floor() * 40,
-    'dpr': WidgetsBinding.instance.platformDispatcher.implicitView?.devicePixelRatio,
+    'dpr': WidgetsBinding
+        .instance
+        .platformDispatcher
+        .implicitView
+        ?.devicePixelRatio,
   });
 }
 
@@ -553,8 +637,14 @@ void _logLockTouch(WidgetRef ref, PointerDownEvent e) {
 final _rideTouches = <int, Stroke>{};
 
 void _rideTouchDown(WidgetRef ref, PointerDownEvent e) {
-  if (!ref.read(ridingLockoutProvider) || ref.read(vehicleProvider).locked || ref.read(passcodeGateProvider).open) return;
-  _rideTouches[e.pointer] = Stroke(e.localPosition, AnalyticsLogger.instance.monoMicros);
+  if (!ref.read(ridingLockoutProvider) ||
+      ref.read(vehicleProvider).locked ||
+      ref.read(passcodeGateProvider).open)
+    return;
+  _rideTouches[e.pointer] = Stroke(
+    e.localPosition,
+    AnalyticsLogger.instance.monoMicros,
+  );
 }
 
 void _rideTouchUp(PointerEvent e, {bool cancelled = false}) {
@@ -572,7 +662,8 @@ void _rideTouchUp(PointerEvent e, {bool cancelled = false}) {
 
 void _logBlockedTouch() {
   final now = AnalyticsLogger.instance.monoMicros;
-  if (_lastBlockedTouchMicros >= 0 && now - _lastBlockedTouchMicros < 1000000) return;
+  if (_lastBlockedTouchMicros >= 0 && now - _lastBlockedTouchMicros < 1000000)
+    return;
   _lastBlockedTouchMicros = now;
   logEvent('ui', 'touch_blocked', {'reason': 'head_unit_power'});
 }
@@ -586,13 +677,17 @@ class DesignCanvas extends ConsumerWidget {
     // BOOL_HEAD_UNIT_POWER_FLAG to false. Stock HHMIC gates touches with
     // `IKanziView.setTouchDisabled(true)` in that grace window; we do the
     // same so a trailing tap doesn't fire a stale action.
-    final touchDisabled = ref.watch(vehicleProvider.select((v) => v.touchDisabled));
+    final touchDisabled = ref.watch(
+      vehicleProvider.select((v) => v.touchDisabled),
+    );
     return ColoredBox(
       color: ref.watch(uiThemeProvider).ink,
       child: LayoutBuilder(
         builder: (context, box) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            gestureSettings: DeviceGestureSettings(touchSlop: touchSlopFor(box.biggest)),
+            gestureSettings: DeviceGestureSettings(
+              touchSlop: touchSlopFor(box.biggest),
+            ),
           ),
           child: _canvas(ref, touchDisabled),
         ),
@@ -611,29 +706,33 @@ class DesignCanvas extends ConsumerWidget {
 
   /// [touchSlopDesign] in the logical pixels of a canvas fitted to [screen].
   static double touchSlopFor(Size screen) {
-    final scale = math.min(screen.width / designSize.width, screen.height / designSize.height);
+    final scale = math.min(
+      screen.width / designSize.width,
+      screen.height / designSize.height,
+    );
     return touchSlopDesign * (scale.isFinite && scale > 0 ? scale : 1);
   }
 
   Widget _canvas(WidgetRef ref, bool touchDisabled) {
     final watch = ref.watch(touchWatchProvider.notifier);
     return Center(
-        child: FittedBox(
-          child: SizedBox.fromSize(
-            size: designSize,
-            child: Listener(
-              // Count downs on empty dashboard space and while the power
-              // gate below is blocking controls.
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (e) {
-                watch.canvasPointer(e);
-                if (useAidlVehicle) ref.read(memoryGuardProvider.notifier).touched();
-                if (touchDisabled) _logBlockedTouch();
-              },
-              onPointerMove: watch.canvasPointer,
-              onPointerUp: watch.canvasPointer,
-              onPointerCancel: watch.canvasPointer,
-              child: IgnorePointer(
+      child: FittedBox(
+        child: SizedBox.fromSize(
+          size: designSize,
+          child: Listener(
+            // Count downs on empty dashboard space and while the power
+            // gate below is blocking controls.
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (e) {
+              watch.canvasPointer(e);
+              if (useAidlVehicle)
+                ref.read(memoryGuardProvider.notifier).touched();
+              if (touchDisabled) _logBlockedTouch();
+            },
+            onPointerMove: watch.canvasPointer,
+            onPointerUp: watch.canvasPointer,
+            onPointerCancel: watch.canvasPointer,
+            child: IgnorePointer(
               ignoring: touchDisabled,
               child: Listener(
                 behavior: HitTestBehavior.translucent,
@@ -646,7 +745,10 @@ class DesignCanvas extends ConsumerWidget {
                 // counts every motion event).
                 onPointerMove: (e) {
                   ref.read(vehicleProvider.notifier).markTouched();
-                  _rideTouches[e.pointer]?.move(e.localPosition, AnalyticsLogger.instance.monoMicros);
+                  _rideTouches[e.pointer]?.move(
+                    e.localPosition,
+                    AnalyticsLogger.instance.monoMicros,
+                  );
                 },
                 onPointerUp: (e) => _rideTouchUp(e),
                 onPointerCancel: (e) => _rideTouchUp(e, cancelled: true),
@@ -656,9 +758,9 @@ class DesignCanvas extends ConsumerWidget {
                 ),
               ),
             ),
-            ),
           ),
         ),
+      ),
     );
   }
 }
@@ -685,22 +787,44 @@ class _ChromeState extends ConsumerState<_Chrome> {
     final overlay = ref.watch(overlayToolbarVisibleProvider);
     final collapsed = overlay;
     if (overlay) _toolbarMounted = true;
-    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    final pull = ref.watch(
+      activeSkinProvider.select((t) => t.host.quickControls),
+    );
     final bottom = ref.watch(stripAtBottomProvider);
-    final swipeUp = bottom && ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.swipeUp)));
+    final swipeUp =
+        bottom &&
+        ref.watch(
+          activeSkinProvider.select(
+            (t) => t.host.appsEntry.contains(AppsEntry.swipeUp),
+          ),
+        );
     // A theme that pulls its quick controls from the top: a pull down
     // anywhere on the strip, or on its right half.
     final pulls = !collapsed && !bottom && pull != QuickControlsPull.rightEdge;
-    bool fromRight(Offset start) => pull != QuickControlsPull.topRightPull || start.dx >= 640;
+    bool fromRight(Offset start) =>
+        pull != QuickControlsPull.topRightPull || start.dx >= 640;
     // Where the pull opens something: the screens that have the quick
     // controls, with them put away. Shown on the move too, where the pull
     // still opens the strip.
-    final panelHere = ref.watch(screenStateProvider.select((s) => const {ScreenState.parked, ScreenState.ready, ScreenState.riding, ScreenState.charging}.contains(s)));
+    final panelHere = ref.watch(
+      screenStateProvider.select(
+        (s) => const {
+          ScreenState.parked,
+          ScreenState.ready,
+          ScreenState.riding,
+          ScreenState.charging,
+        }.contains(s),
+      ),
+    );
     final handle = pulls && panelHere && !ref.watch(controlPanelOpenProvider);
-    final message = ref.watch(messageSpotProvider) == MessageSpot.strip && ref.watch(shownMessageProvider) != null;
+    final message =
+        ref.watch(messageSpotProvider) == MessageSpot.strip &&
+        ref.watch(shownMessageProvider) != null;
     final light = ref.watch(uiThemeProvider.select((t) => t.isLight));
     void open() {
-      uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
+      uiSwipe('ctl-pull', {
+        'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right',
+      });
       hintUsed(ref, Hint.quickControls);
       ref.read(controlPanelOpenProvider.notifier).open();
     }
@@ -716,9 +840,12 @@ class _ChromeState extends ConsumerState<_Chrome> {
           top: overlay ? 0 : -OverlayToolbar.backHit,
           height: OverlayToolbar.backHit,
           onEnd: () {
-            if (!ref.read(overlayToolbarVisibleProvider) && mounted) setState(() => _toolbarMounted = false);
+            if (!ref.read(overlayToolbarVisibleProvider) && mounted)
+              setState(() => _toolbarMounted = false);
           },
-          child: _toolbarMounted ? const RepaintBoundary(child: OverlayToolbar()) : const SizedBox.shrink(),
+          child: _toolbarMounted
+              ? const RepaintBoundary(child: OverlayToolbar())
+              : const SizedBox.shrink(),
         ),
         AnimatedPositioned(
           // A move between the edges is a jump, never a slide across the dash.
@@ -727,16 +854,27 @@ class _ChromeState extends ConsumerState<_Chrome> {
           curve: Curves.easeOut,
           left: 0,
           right: 0,
-          top: bottom ? 768 - StatusBar.height : collapsed ? -StatusBar.height : 0,
+          top: bottom
+              ? 768 - StatusBar.height
+              : collapsed
+              ? -StatusBar.height
+              : 0,
           height: StatusBar.height,
           child: RepaintBoundary(
             child: ColoredBox(
-              color: ref.watch(stripClearProvider) ? const Color(0x00000000) : ref.watch(uiThemeProvider).ink,
+              color: ref.watch(stripClearProvider)
+                  ? const Color(0x00000000)
+                  : ref.watch(uiThemeProvider).ink,
               // At the bottom edge the swipe up into Apps starts on the
               // strip itself; it only listens, so the cells under it
               // still take their taps.
               child: swipeUp
-                  ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
+                  ? const Stack(
+                      children: [
+                        StatusBar(arrows: false),
+                        Positioned.fill(child: AppsSwipeZone()),
+                      ],
+                    )
                   : EdgeSwipe(
                       key: const ValueKey('ctl-pull-zone'),
                       target: 'ctl-pull',
@@ -750,14 +888,23 @@ class _ChromeState extends ConsumerState<_Chrome> {
                           // the handle only marks it.
                           Positioned(
                             top: EdgeHandle.inset,
-                            left: (pull == QuickControlsPull.topRightPull ? 960 : 640) - EdgeHandle.width / 2,
+                            left:
+                                (pull == QuickControlsPull.topRightPull
+                                    ? 960
+                                    : 640) -
+                                EdgeHandle.width / 2,
                             child: IgnorePointer(
                               child: AnimatedOpacity(
-                                duration: message ? DashMotion.fast : DashMotion.normal,
+                                duration: message
+                                    ? DashMotion.fast
+                                    : DashMotion.normal,
                                 // Out of the way of a message's capsule in
                                 // the strip; the pull still works.
                                 opacity: handle && !message ? 1 : 0,
-                                child: EdgeHandle(key: const ValueKey('pull-handle'), light: light),
+                                child: EdgeHandle(
+                                  key: const ValueKey('pull-handle'),
+                                  light: light,
+                                ),
                               ),
                             ),
                           ),
@@ -776,7 +923,13 @@ class _ChromeState extends ConsumerState<_Chrome> {
             right: 0,
             top: StatusBar.height,
             height: pullBelowStrip,
-            child: EdgeSwipe(key: const ValueKey('ctl-pull-below'), target: 'ctl-pull', down: true, accepts: fromRight, onSwipe: open),
+            child: EdgeSwipe(
+              key: const ValueKey('ctl-pull-below'),
+              target: 'ctl-pull',
+              down: true,
+              accepts: fromRight,
+              onSwipe: open,
+            ),
           ),
       ],
     );
@@ -787,7 +940,9 @@ class _ChromeState extends ConsumerState<_Chrome> {
 /// fake a speed or clear the lock screen.
 /// `OPENDASH_NO_DEV_PANEL` leaves it out of a build made to be filmed.
 bool devPanelAllowed(VehicleNotifier vehicle) =>
-    kDebugMode && !const bool.fromEnvironment('OPENDASH_NO_DEV_PANEL') && vehicle is! AidlVehicleNotifier;
+    kDebugMode &&
+    !const bool.fromEnvironment('OPENDASH_NO_DEV_PANEL') &&
+    vehicle is! AidlVehicleNotifier;
 
 class _Root extends ConsumerWidget {
   const _Root();
@@ -884,7 +1039,10 @@ class _Root extends ConsumerWidget {
     // Boot has no data, lock draws its own clock and battery, sleep is
     // black: none of them get the status bar or the toolbar.
     final showStatusBar = switch (screen) {
-      ScreenState.parked || ScreenState.ready || ScreenState.riding || ScreenState.charging => true,
+      ScreenState.parked ||
+      ScreenState.ready ||
+      ScreenState.riding ||
+      ScreenState.charging => true,
       _ => false,
     };
     // The lock screen is the top of everything the rider can open or be
@@ -905,27 +1063,29 @@ class _Root extends ConsumerWidget {
           RepaintBoundary(
             key: dashBoundaryKey,
             child: AnimatedSwitcher(
-            duration: DashMotion.normal,
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeIn,
-            transitionBuilder: (child, anim) => FadeTransition(
-              opacity: anim,
-              child: ScaleTransition(
-                scale: Tween(begin: 0.97, end: 1.0).animate(anim),
-                child: child,
+              duration: DashMotion.normal,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(
+                  scale: Tween(begin: 0.97, end: 1.0).animate(anim),
+                  child: child,
+                ),
               ),
+              child: switch (screen) {
+                ScreenState.booting => const BootScreen(key: ValueKey('boot')),
+                ScreenState.sleep => const SleepScreen(key: ValueKey('sleep')),
+                ScreenState.locked => const LockedScreen(
+                  key: ValueKey('locked'),
+                ),
+                ScreenState.charging => const ChargingScreen(
+                  key: ValueKey('charging'),
+                ),
+                ScreenState.parked || ScreenState.ready || ScreenState.riding =>
+                  const DashboardScreen(key: ValueKey('dashboard')),
+              },
             ),
-            child: switch (screen) {
-              ScreenState.booting => const BootScreen(key: ValueKey('boot')),
-              ScreenState.sleep => const SleepScreen(key: ValueKey('sleep')),
-              ScreenState.locked => const LockedScreen(key: ValueKey('locked')),
-              ScreenState.charging => const ChargingScreen(
-                key: ValueKey('charging'),
-              ),
-              ScreenState.parked || ScreenState.ready || ScreenState.riding =>
-                const DashboardScreen(key: ValueKey('dashboard')),
-            },
-          ),
           ),
           if (screen == ScreenState.charging)
             const RepaintBoundary(child: ControlPanel(charging: true)),
@@ -967,10 +1127,7 @@ class _Root extends ConsumerWidget {
             const NoticeCard(),
             const HintChip(),
           ],
-          if (showChrome) ...[
-            const ActiveCallBar(),
-            const ConnectionBadge(),
-          ],
+          if (showChrome) ...[const ActiveCallBar(), const ConnectionBadge()],
           if (optional) ...[
             const VolumeOverlay(),
             const TripResetDialog(),

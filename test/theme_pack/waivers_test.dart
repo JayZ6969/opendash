@@ -2,13 +2,13 @@
 // pack, which rule, and that it is needed, used only by a bundled pack, and
 // never by an installed one.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/theme_pack/pack_check.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
 
 import '../conformance/support.dart';
+import 'gallery_fixtures.dart';
 
 const _motion = {
   PackWaiver.mustHaveInBannerReach,
@@ -67,13 +67,13 @@ void main() {
   tearDown(() => debugWaivers = null);
 
   List<String> said(List<int> bytes) {
-    final p = parsePack(bytes, bundled: true);
+    final p = parsePack(bytes, fromGallery: true);
     return [for (final r in [...p.refusals, if (p.pack case final pack?) ...checkPack(pack)]) '$r'];
   }
 
   for (final MapEntry(key: id, value: waivers) in listed.entries) {
     test('$id passes with its waivers, and needs each: without one, the rule it names refuses it', () {
-      final bytes = File('assets/packs/$id.odtheme').readAsBytesSync();
+      final bytes = GalleryFixtures.bytes(id);
       expect(said(bytes), isEmpty);
       for (final w in waivers) {
         debugWaivers = {id: waivers.difference({w})};
@@ -82,22 +82,22 @@ void main() {
     });
 
     test('$id read as an installed pack, under an id of its own, is let off nothing', () {
-      final j = jsonDecode(File('assets/packs/$id.odtheme').readAsStringSync()) as Map<String, dynamic>..['id'] = '$id-copy';
+      final j = jsonDecode(utf8.decode(GalleryFixtures.bytes(id))) as Map<String, dynamic>..['id'] = '$id-copy';
       final p = parsePack(utf8.encode(jsonEncode(j)));
       expect([...p.refusals, if (p.pack case final pack?) ...checkPack(pack)], isNotEmpty);
     });
   }
 
   test('a pack that is not bundled is let off nothing, whatever its id', () {
-    final j = jsonDecode(File('assets/packs/pulse.odtheme').readAsStringSync()) as Map<String, dynamic>;
-    // Not bundled: the built-in id itself is refused, and so is the art's own fields.
+    final j = jsonDecode(utf8.decode(GalleryFixtures.bytes('pulse'))) as Map<String, dynamic>;
+    // Not from a trusted gallery: the reserved id and art's fields are refused.
     final r = parsePack(utf8.encode(jsonEncode(j))).refusals.join('\n');
     expect(r, contains('is a built-in theme\'s'));
     expect(r, contains('Art keeps every readout clear'));
   });
 
   test('the gallery\'s copy of a built-in theme takes its waivers; the same file from anywhere else does not', () {
-    final bytes = File('assets/packs/apex.odtheme').readAsBytesSync();
+    final bytes = GalleryFixtures.bytes('apex');
     expect(parsePack(bytes, fromGallery: true).pack?.galleryCopy, isTrue);
     expect(parsePack(bytes).pack, isNull, reason: 'a built-in id from a source is refused');
   });

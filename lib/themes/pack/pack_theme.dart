@@ -27,7 +27,7 @@ class PackTheme extends DashSkin {
     this.pictures = const {},
     this.scrims = const {},
     this.ownPicture = false,
-    this.bundled = false,
+    this.galleryTheme = false,
     this.keepsUnderBanner = false,
     this.previewOf,
   }) : assert((base == null) != (layout == null));
@@ -72,8 +72,8 @@ class PackTheme extends DashSkin {
   @override
   final bool ownPicture;
 
-  /// Shipped inside OpenDash, under a built-in theme's plain id.
-  final bool bundled;
+  /// A built-in theme installed from the signed gallery, under its public id.
+  final bool galleryTheme;
 
   /// A bundled pack let off the banner's reach: what lies only partly in it
   /// stays drawn under an alert, as on the theme it ports.
@@ -82,9 +82,9 @@ class PackTheme extends DashSkin {
   /// The theme's own card picture, where core has one for it.
   final CustomPainter? Function(DashPalette)? previewOf;
 
-  /// The id core knows [e] by: a bundled pack's own (the theme's it ports),
-  /// an installed pack's behind `pack-`.
-  String pagesId(PackPages e) => bundled ? e.id : 'pack-${e.id}';
+  /// The id core knows [e] by: a gallery theme's public id, or an installed
+  /// pack's id behind `pack-`.
+  String pagesId(PackPages e) => galleryTheme ? e.id : 'pack-${e.id}';
 
   PackPages? get _pages => _dashElements.whereType<PackPages>().firstOrNull;
 
@@ -94,37 +94,56 @@ class PackTheme extends DashSkin {
   ThemeTour? get tour {
     if (base case final b?) return b.tour;
     final pages = _pages;
-    final panel = pages == null || pages.names.isEmpty ? null : PanelPages(id: pagesId(pages), names: pages.names, trip: pages.trip);
+    final panel = pages == null || pages.names.isEmpty
+        ? null
+        : PanelPages(id: pagesId(pages), names: pages.names, trip: pages.trip);
     if (!_hasBadge && panel == null) return null;
-    return ThemeTour(panel: panel, mode: layout?.host.tourMode ?? 'the badge', shortcutKey: _dashElements.any((e) => e is PackControl && e.name == 'shortcutKey'));
+    return ThemeTour(
+      panel: panel,
+      mode: layout?.host.tourMode ?? 'the badge',
+      shortcutKey: _dashElements.any(
+        (e) => e is PackControl && e.name == 'shortcutKey',
+      ),
+    );
   }
 
-  bool get _hasBadge => _dashElements.any((e) => e is PackControl && e.name == 'modeBadge');
+  bool get _hasBadge =>
+      _dashElements.any((e) => e is PackControl && e.name == 'modeBadge');
 
   List<PackElement> get _dashElements => switch (layout?.dash) {
-        PackElements(:final elements) => elements,
-        _ => const [],
-      };
+    PackElements(:final elements) => elements,
+    _ => const [],
+  };
 
   /// What a picture under the dash is measured under: each element the
   /// rider reads, where it lies on the canvas, by its path in the pack.
   @override
-  List<ProtectedRegion> get protectedRegions => base?.protectedRegions ?? _regions(_dashElements, Offset.zero);
+  List<ProtectedRegion> get protectedRegions =>
+      base?.protectedRegions ?? _regions(_dashElements, Offset.zero);
 
   static List<ProtectedRegion> _regions(List<PackElement> list, Offset at) => [
-        for (final e in list) ...[
-          if (e is PackReadout || e is PackLabel || e is PackControl) ProtectedRegion(e.path, e.rect.shift(at)),
-          if (e is PackGauge) ProtectedRegion(e.path, e.rect.shift(at), kind: RegionKind.gauge),
-          if (e is PackControl) ..._regions([...e.child, ...e.childOpen, ...e.figure, ...e.reset], at + e.rect.topLeft),
-          if (e is PackGroup) ..._regions(e.children, at + e.rect.topLeft),
-          if (e is PackPages)
-            for (final page in e.pages) ..._regions(page, at + e.rect.topLeft),
-        ],
-      ];
+    for (final e in list) ...[
+      if (e is PackReadout || e is PackLabel || e is PackControl)
+        ProtectedRegion(e.path, e.rect.shift(at)),
+      if (e is PackGauge)
+        ProtectedRegion(e.path, e.rect.shift(at), kind: RegionKind.gauge),
+      if (e is PackControl)
+        ..._regions([
+          ...e.child,
+          ...e.childOpen,
+          ...e.figure,
+          ...e.reset,
+        ], at + e.rect.topLeft),
+      if (e is PackGroup) ..._regions(e.children, at + e.rect.topLeft),
+      if (e is PackPages)
+        for (final page in e.pages) ..._regions(page, at + e.rect.topLeft),
+    ],
+  ];
 
   /// The ground under [p] for the background [choice], or the first.
   BackgroundSpec groundIn(DashPalette p, String? choice) {
-    final byPalette = grounds[choice] ?? (grounds.isEmpty ? null : grounds.values.first);
+    final byPalette =
+        grounds[choice] ?? (grounds.isEmpty ? null : grounds.values.first);
     return byPalette?[p.name] ?? BackgroundSpec.solid(p.ink);
   }
 
@@ -132,7 +151,9 @@ class PackTheme extends DashSkin {
   /// first on the same side.
   Color? extraIn(DashPalette p, String name) {
     final all = layout?.palettes ?? const <PackPalette>[];
-    final own = all.where((x) => x.name == p.name).firstOrNull ?? all.where((x) => x.light == p.isLight).firstOrNull;
+    final own =
+        all.where((x) => x.name == p.name).firstOrNull ??
+        all.where((x) => x.light == p.isLight).firstOrNull;
     return own?.colors.extras[name];
   }
 
@@ -143,29 +164,61 @@ class PackTheme extends DashSkin {
 
   @override
   Widget buildCluster(ClusterKit kit) =>
-      base?.buildCluster(kit) ?? PackFaceView(theme: this, elements: _dashElements, face: PackFace.dash, kit: kit);
+      base?.buildCluster(kit) ??
+      PackFaceView(
+        theme: this,
+        elements: _dashElements,
+        face: PackFace.dash,
+        kit: kit,
+      );
 
   @override
   Widget? buildChargingFace(ClusterKit kit) {
     if (base case final b?) return b.buildChargingFace(kit);
     final charging = layout!.charging;
-    return charging == null ? null : PackFaceView(theme: this, elements: charging, face: PackFace.charging, kit: kit);
+    return charging == null
+        ? null
+        : PackFaceView(
+            theme: this,
+            elements: charging,
+            face: PackFace.charging,
+            kit: kit,
+          );
   }
 
   @override
-  Widget? buildStripSlot(StripSlot slot, ClusterKit kit, {bool charging = false}) {
+  Widget? buildStripSlot(
+    StripSlot slot,
+    ClusterKit kit, {
+    bool charging = false,
+  }) {
     final elements = layout?.host.slots[slot.name];
     if (elements == null || elements.isEmpty) return null;
-    return PackFaceView(theme: this, elements: elements, face: charging ? PackFace.charging : PackFace.dash, kit: kit, slot: true);
+    return PackFaceView(
+      theme: this,
+      elements: elements,
+      face: charging ? PackFace.charging : PackFace.dash,
+      kit: kit,
+      slot: true,
+    );
   }
 
   @override
   Widget? buildLockFace(LockKit kit) {
     if (base case final b?) return b.buildLockFace(kit);
     final elements = layout!.lock?.elements ?? const [];
-    return elements.isEmpty ? null : PackFaceView(theme: this, elements: elements, face: PackFace.lock, lock: kit);
+    return elements.isEmpty
+        ? null
+        : PackFaceView(
+            theme: this,
+            elements: elements,
+            face: PackFace.lock,
+            lock: kit,
+          );
   }
 
   @override
-  CustomPainter? preview(DashPalette p) => base != null ? base!.preview(p) : previewOf?.call(p) ?? PackPreview(p, _dashElements, extraIn);
+  CustomPainter? preview(DashPalette p) => base != null
+      ? base!.preview(p)
+      : previewOf?.call(p) ?? PackPreview(p, _dashElements, extraIn);
 }

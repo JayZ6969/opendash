@@ -98,9 +98,7 @@ class _GalleryCard extends ConsumerWidget {
     final gallery = ref.read(galleryProvider.notifier);
     final getting = ref.watch(galleryProvider.select((v) => v.getting.contains(e.id)));
     final have = gallery.installed(e);
-    // A built-in theme is only listed when this is newer than the one in use.
-    final builtIn = gallery.builtInVersion(e);
-    final had = builtIn ?? have?.version;
+    final had = gallery.galleryThemeVersion(e) ?? have?.version;
     final update = had != null && had < e.version;
     final action = getting
         ? 'Getting…'

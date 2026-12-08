@@ -1,5 +1,5 @@
-// Apex is a bundled pack (assets/packs/apex.odtheme): what tests read off
-// its code theme before, read off the pack, with the values the code held.
+// Apex is a gallery pack: tests use the installed theme while checking the
+// values the old code theme held.
 import 'package:flutter/painting.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
@@ -11,7 +11,8 @@ DashPalette get apexDay => apexTheme.palette('apex-light')!.palette;
 /// Apex's orange, and its darker orange by day.
 const apexBrand = Color(0xFFFF6600);
 const apexBrandDay = Color(0xFFA54700);
-Color apexBrandIn(DashPalette p) => p.brand ?? (p.isLight ? apexBrandDay : apexBrand);
+Color apexBrandIn(DashPalette p) =>
+    p.brand ?? (p.isLight ? apexBrandDay : apexBrand);
 
 const apexFamily = 'Barlow Condensed';
 
@@ -19,7 +20,7 @@ const apexFamily = 'Barlow Condensed';
 const apexPanelId = 'apex-panel';
 
 /// Where Apex lays things out on the 1280x768 canvas, as its code had it
-/// and its pack (test/theme_pack/bundled/apex_port.dart) keeps it.
+/// and its gallery pack keeps it.
 abstract final class ApexLayout {
   static const left = 40.0;
   static const leftWidth = 720.0;

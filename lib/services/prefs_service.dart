@@ -71,8 +71,6 @@ abstract final class PrefsKeys {
 
   /// The carried Cockpit pack was installed for a rider who kept Cockpit
   /// (or there was none to install), and the SHA-256 of what was installed.
-  static const cockpitCarried = 'theme.cockpitCarried';
-  static const cockpitCarriedSha = 'theme.cockpitCarriedSha';
 
   /// The registered theme ids the rider has been offered or has kept, comma
   /// separated: a theme not in it is new to them (the card after an update).
@@ -110,6 +108,10 @@ abstract final class PrefsKeys {
   /// The highest `issued` of a gallery index OpenDash has verified: an older
   /// signed index is never taken again, whatever happened to the kept file.
   static const galleryIssued = 'gallery.issued';
+
+  /// Version of the offline compatibility migration that moves saved
+  /// gallery-theme choices into durable app storage.
+  static const themeMigration = 'theme.migration';
 
   /// The newest app version whose What's new the rider has closed; "0" for
   /// an install that ran before the notes existed.
@@ -430,7 +432,33 @@ class PrefsService {
   static String get rider => _rider;
 
   static Set<String> get _known =>
-      (_stringIn(_prefs, PrefsKeys.ridersKnown) ?? '').split(',').where((s) => s.isNotEmpty).toSet();
+      (_stringIn(_prefs, PrefsKeys.ridersKnown) ?? '')
+          .split(',')
+          .where((s) => s.isNotEmpty)
+          .toSet();
+
+  /// Rider namespaces whose saved theme choices may need migration. This
+  /// includes every known scooter profile and settings still held for the
+  /// first owner, without changing the active rider.
+  static Set<String> get riderNamespaces => {
+    for (final ns in _known)
+      if (RegExp(r'^[0-9a-f]{1,64}$').hasMatch(ns)) ns,
+    if (_rider == RiderPrefs.pending ||
+        _prefs != null && _valid(_prefs!, _rider))
+      _rider,
+  };
+
+  /// Reads one rider's per-rider string without switching the settings
+  /// namespace used by the running dashboard.
+  static String getStringForRider(
+    String namespace,
+    String key,
+    String fallback,
+  ) {
+    if (!RiderPrefs.isPerRider(key)) return fallback;
+    final value = _prefs?.get(RiderPrefs.storedAs(namespace, key));
+    return value is String ? value : fallback;
+  }
 
   /// A stored string, null for one of another type: these are read before
   /// anything else at start, where a throw would stop OpenDash coming up.
@@ -450,7 +478,10 @@ class PrefsService {
   }
 
   static bool _valid(SharedPreferences prefs, String? ns) =>
-      ns != null && (ns == RiderPrefs.pending ? _knownOwner(prefs) == null : _known.contains(ns));
+      ns != null &&
+      (ns == RiderPrefs.pending
+          ? _knownOwner(prefs) == null
+          : _known.contains(ns));
 
   static String _startingRider(SharedPreferences prefs) {
     final last = _stringIn(prefs, PrefsKeys.riderLast);
@@ -463,7 +494,10 @@ class PrefsService {
   /// is known yet. Copied first, then marked, then removed, so a start cut
   /// short anywhere finishes at the next.
   static Future<void> _migrate(SharedPreferences prefs) async {
-    final plain = prefs.getKeys().where((k) => !k.startsWith('rider.') && RiderPrefs.isPerRider(k)).toList();
+    final plain = prefs
+        .getKeys()
+        .where((k) => !k.startsWith('rider.') && RiderPrefs.isPerRider(k))
+        .toList();
     final resumed = _stringIn(prefs, PrefsKeys.riderMigrating);
     if (plain.isEmpty && resumed == null) return;
     if (resumed == null) {
@@ -474,10 +508,18 @@ class PrefsService {
       for (final ns in {to, ..._known}) {
         await _copy(prefs, plain.map((k) => (k, RiderPrefs.storedAs(ns, k))));
       }
-      if (owner != null) await prefs.setString(PrefsKeys.ridersKnown, {..._known, owner}.join(','));
-      if (!_valid(prefs, _stringIn(prefs, PrefsKeys.riderLast))) await prefs.setString(PrefsKeys.riderLast, to);
+      if (owner != null)
+        await prefs.setString(
+          PrefsKeys.ridersKnown,
+          {..._known, owner}.join(','),
+        );
+      if (!_valid(prefs, _stringIn(prefs, PrefsKeys.riderLast)))
+        await prefs.setString(PrefsKeys.riderLast, to);
       await prefs.setString(PrefsKeys.riderMigrating, to);
-      logEvent('rider', 'migrate', {'moved': plain.length, 'to': owner == null ? 'pending' : 'owner'});
+      logEvent('rider', 'migrate', {
+        'moved': plain.length,
+        'to': owner == null ? 'pending' : 'owner',
+      });
     }
     for (final k in plain) {
       await prefs.remove(k);
@@ -499,11 +541,17 @@ class PrefsService {
 
   static Iterable<String> _keysOf(SharedPreferences prefs, String namespace) {
     final p = RiderPrefs.prefix(namespace);
-    return prefs.getKeys().where((k) => k.startsWith(p)).map((k) => k.substring(p.length));
+    return prefs
+        .getKeys()
+        .where((k) => k.startsWith(p))
+        .map((k) => k.substring(p.length));
   }
 
   /// Copies each value; one already at its destination is newer and kept.
-  static Future<void> _copy(SharedPreferences prefs, Iterable<(String, String)> moves) async {
+  static Future<void> _copy(
+    SharedPreferences prefs,
+    Iterable<(String, String)> moves,
+  ) async {
     for (final (from, to) in moves.toList()) {
       if (prefs.containsKey(to)) continue;
       switch (prefs.get(from)) {
@@ -521,8 +569,16 @@ class PrefsService {
     }
   }
 
-  static Future<void> _copyRider(SharedPreferences prefs, String from, String to) =>
-      _copy(prefs, _keysOf(prefs, from).map((k) => ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(to)}$k')));
+  static Future<void> _copyRider(
+    SharedPreferences prefs,
+    String from,
+    String to,
+  ) => _copy(
+    prefs,
+    _keysOf(prefs, from).map(
+      (k) => ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(to)}$k'),
+    ),
+  );
 
   static Future<void> _dropHeld(SharedPreferences prefs) async {
     final p = RiderPrefs.prefix(RiderPrefs.pending);
@@ -567,11 +623,19 @@ class PrefsService {
       if (from != namespace) {
         await _copy(prefs, [
           for (final k in _keysOf(prefs, from))
-            if (RiderPrefs.seedOf(k) case RiderSeed.fromOwner || RiderSeed.learned) ('${RiderPrefs.prefix(from)}$k', '${RiderPrefs.prefix(namespace)}$k'),
+            if (RiderPrefs.seedOf(k)
+                case RiderSeed.fromOwner || RiderSeed.learned)
+              (
+                '${RiderPrefs.prefix(from)}$k',
+                '${RiderPrefs.prefix(namespace)}$k',
+              ),
         ]);
         await _writeFresh(prefs, namespace);
       }
-      await prefs.setString(PrefsKeys.ridersKnown, {..._known, namespace}.join(','));
+      await prefs.setString(
+        PrefsKeys.ridersKnown,
+        {..._known, namespace}.join(','),
+      );
     }
     await prefs.setString(PrefsKeys.riderLast, namespace);
   }
@@ -584,13 +648,17 @@ class PrefsService {
     if (prefs == null) return;
     final p = RiderPrefs.prefix(_rider);
     for (final k in _keysOf(prefs, _rider).toList()) {
-      if (RiderPrefs.seedOf(k) case RiderSeed.scooter || RiderSeed.learned) continue;
+      if (RiderPrefs.seedOf(k) case RiderSeed.scooter || RiderSeed.learned)
+        continue;
       await prefs.remove('$p$k');
     }
     await _writeFresh(prefs, _rider);
   }
 
-  static Future<void> _writeFresh(SharedPreferences prefs, String namespace) async {
+  static Future<void> _writeFresh(
+    SharedPreferences prefs,
+    String namespace,
+  ) async {
     for (final MapEntry(:key, :value) in RiderPrefs.freshValues.entries) {
       final to = RiderPrefs.storedAs(namespace, key);
       switch (value) {
@@ -608,10 +676,13 @@ class PrefsService {
 
   static bool has(String key) => _prefs?.containsKey(_k(key)) ?? false;
 
-  static bool getBool(String key, bool fallback) => _typed<bool>(key) ?? fallback;
+  static bool getBool(String key, bool fallback) =>
+      _typed<bool>(key) ?? fallback;
   static int getInt(String key, int fallback) => _typed<int>(key) ?? fallback;
-  static double getDouble(String key, double fallback) => _typed<double>(key) ?? fallback;
-  static String getString(String key, String fallback) => _typed<String>(key) ?? fallback;
+  static double getDouble(String key, double fallback) =>
+      _typed<double>(key) ?? fallback;
+  static String getString(String key, String fallback) =>
+      _typed<String>(key) ?? fallback;
 
   /// The stored value when it has the type asked for. The file is only
   /// OpenDash's, but a value of another type (written by hand as root, or by
@@ -621,21 +692,30 @@ class PrefsService {
   static T? _typed<T>(String key) {
     final v = _prefs?.get(_k(key));
     if (v == null || v is T) return v as T?;
-    if (_wrongType.add(key)) logEvent('prefs', 'wrong_type', {'key': key, 'found': v.runtimeType.toString()});
+    if (_wrongType.add(key))
+      logEvent('prefs', 'wrong_type', {
+        'key': key,
+        'found': v.runtimeType.toString(),
+      });
     return null;
   }
 
   static final _wrongType = <String>{};
 
-  static Future<void> setBool(String key, bool v) async => _prefs?.setBool(_k(key), v);
-  static Future<void> setInt(String key, int v) async => _prefs?.setInt(_k(key), v);
-  static Future<void> setDouble(String key, double v) async => _prefs?.setDouble(_k(key), v);
-  static Future<void> setString(String key, String v) async => _prefs?.setString(_k(key), v);
+  static Future<void> setBool(String key, bool v) async =>
+      _prefs?.setBool(_k(key), v);
+  static Future<void> setInt(String key, int v) async =>
+      _prefs?.setInt(_k(key), v);
+  static Future<void> setDouble(String key, double v) async =>
+      _prefs?.setDouble(_k(key), v);
+  static Future<void> setString(String key, String v) async =>
+      _prefs?.setString(_k(key), v);
   static Future<void> remove(String key) async => _prefs?.remove(_k(key));
 
   /// Every key that starts with [prefix], as callers know it.
-  static Iterable<String> keysStartingWith(String prefix) => (_prefs?.getKeys() ?? const <String>{})
-      .map((k) => RiderPrefs.callerKey(_rider, k))
-      .whereType<String>()
-      .where((k) => k.startsWith(prefix));
+  static Iterable<String> keysStartingWith(String prefix) =>
+      (_prefs?.getKeys() ?? const <String>{})
+          .map((k) => RiderPrefs.callerKey(_rider, k))
+          .whereType<String>()
+          .where((k) => k.startsWith(prefix));
 }

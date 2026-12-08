@@ -22,8 +22,7 @@ class StoredThemeId extends Notifier<String> {
 
 /// The theme meant to be on screen: one on trial, else the kept one.
 final chosenSkinProvider = Provider<DashSkin>((ref) {
-  // A built-in theme's kept gallery copy, or its bundled copy again, is
-  // the same id drawn by another theme.
+  // An official gallery theme replaces the same public id when installed.
   ref.watch(installedThemesProvider);
   final trial = ref.watch(themeTrialProvider);
   return themeById(trial?.to ?? ref.watch(storedThemeIdProvider));

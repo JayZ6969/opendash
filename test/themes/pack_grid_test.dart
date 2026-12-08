@@ -21,6 +21,7 @@ import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/accepted_terms.dart';
+import '../theme_pack/gallery_fixtures.dart';
 
 Uint8List packBytes() {
   final j = jsonDecode(File('test/theme_pack/fixtures/minimal.odtheme').readAsStringSync()) as Map<String, dynamic>;
@@ -106,8 +107,8 @@ void main() {
     expect(PackStore(files).index(), isEmpty);
   });
 
-  testWidgets('a built-in theme drawn by its kept gallery copy stays in its place; its long press goes back to the built-in version', (tester) async {
-    final j = jsonDecode(File('assets/packs/apex.odtheme').readAsStringSync()) as Map<String, dynamic>
+  testWidgets('a kept gallery theme is removed, and its rider goes to Classic', (tester) async {
+    final j = GalleryFixtures.json('apex')
       ..['version'] = 2
       ..['name'] = 'Apex 2';
     final store = PackStore(files);
@@ -122,12 +123,11 @@ void main() {
     expect(find.descendant(of: k('theme-group-installed'), matching: k('theme-family-apex')), findsNothing);
     await tester.longPress(k('theme-family-apex'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(k('pack-remove'), findsNothing);
-    await tester.tap(k('pack-builtin'));
+    await tester.tap(k('pack-remove'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Apex')), findsOneWidget);
-    expect(c.read(storedThemeIdProvider), 'apex');
-    expect(c.read(activeSkinProvider).name, 'Apex');
+    expect(k('theme-family-apex'), findsNothing);
+    expect(c.read(storedThemeIdProvider), 'classic');
+    expect(c.read(activeSkinProvider).name, 'Classic');
     expect(PackStore(files).index().map((p) => p.storedId), [id]);
   });
 

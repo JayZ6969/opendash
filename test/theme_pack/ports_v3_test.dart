@@ -125,6 +125,6 @@ void main() {
 }
 
 ({List<PackElement> dash}) parsePackOf(Map<String, dynamic> j) {
-  final p = parsePack(utf8.encode(jsonEncode(j)), bundled: true).pack!;
+  final p = parsePack(utf8.encode(jsonEncode(j)), fromGallery: true).pack!;
   return (dash: [for (final e in (p.dash as PackElements).elements) ...e is PackControl ? [e, ...e.inner] : [e]]);
 }

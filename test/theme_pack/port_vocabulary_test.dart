@@ -11,6 +11,7 @@ import 'package:opendash/theme_pack/pack_scenes.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 
 import '../conformance/support.dart';
+import 'gallery_fixtures.dart';
 
 // What phase 5 added to the format for the ports: each grows the vocabulary
 // as data, never a rule.
@@ -20,7 +21,7 @@ Map<String, dynamic> full() => jsonDecode(_full) as Map<String, dynamic>;
 List<dynamic> dash(Map<String, dynamic> j) => (j['dash'] as Map)['elements'] as List;
 Map<String, dynamic> bound(Map<String, dynamic> j, String bind) => dash(j).cast<Map<String, dynamic>>().firstWhere((e) => e['bind'] == bind);
 
-({Pack? pack, List<PackRefusal> refusals}) parse(Map<String, dynamic> j, {bool bundled = false}) => parsePack(utf8.encode(jsonEncode(j)), bundled: bundled);
+({Pack? pack, List<PackRefusal> refusals}) parse(Map<String, dynamic> j) => parsePack(utf8.encode(jsonEncode(j)));
 Pack parsed(Map<String, dynamic> j) {
   final p = parse(j);
   expect(p.refusals, isEmpty, reason: p.refusals.join('\n'));
@@ -36,11 +37,11 @@ void refused(Map<String, dynamic> j, String where) {
 void main() {
   setUpAll(loadDashFonts);
 
-  group('bundled packs', () {
-    test('only a bundled pack takes a built-in theme\'s plain id', () {
+  group('gallery theme packs', () {
+    test('only a trusted gallery pack takes a reserved theme id', () {
       final j = full()..['id'] = 'apex';
       expect(parse(j).refusals.single.where, 'id');
-      expect(parse(j, bundled: true).refusals, isEmpty);
+      expect(parsePack(utf8.encode(jsonEncode(j)), fromGallery: true).refusals, isEmpty);
     });
 
     test('an installed pack is always pack:<space>/<id>', () {
@@ -51,15 +52,12 @@ void main() {
       expect(PackStore.installedId('pack:0123456789ABCDEF/dusk'), isFalse);
     });
 
-    test('the registry gives a bundled pack its plain id, and only for a built-in id with no pictures', () {
-      final j = full()..['id'] = 'pulse';
-      expect(PackRegistry.bundled(utf8.encode(jsonEncode(j))), isNull, reason: 'the full fixture carries a picture');
-      j.remove('assets');
-      dash(j).removeWhere((e) => (e as Map)['kind'] == 'image');
-      (j['backgrounds'] as List).removeLast();
-      expect(PackRegistry.bundled(utf8.encode(jsonEncode(j)))!.id, 'pulse');
-      expect(PackRegistry.bundled(utf8.encode(jsonEncode(j)), id: 'pack-pulse')!.id, 'pack-pulse');
-      expect(PackRegistry.bundled(utf8.encode(jsonEncode(j..['id'] = 'dusk'))), isNull);
+    test('the gallery themes build under their stable ids', () {
+      final bytes = GalleryFixtures.bytes('pulse');
+      final parsed = parsePack(bytes, fromGallery: true);
+      expect(parsed.refusals, isEmpty);
+      expect(PackRegistry.fromPack('pulse', parsed.pack!, const {}, const {})!.id, 'pulse');
+      expect(PackRegistry.fromPack('pack-pulse', parsed.pack!, const {}, const {})!.id, 'pack-pulse');
     });
   });
 

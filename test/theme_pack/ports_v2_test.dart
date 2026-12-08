@@ -2,12 +2,10 @@
 // research/superpowers/plans/2026-12-08-theme-store-ports-v2-ledger.md):
 // each read by the parser, held by the check and drawn by the interpreter.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
-import 'package:opendash/state/pack_registry.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme_pack/pack_check.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
@@ -15,8 +13,9 @@ import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
 
 import '../conformance/support.dart';
+import 'gallery_fixtures.dart';
 
-Map<String, dynamic> bundled(String id) => jsonDecode(File('assets/packs/$id.odtheme').readAsStringSync()) as Map<String, dynamic>;
+Map<String, dynamic> bundled(String id) => GalleryFixtures.json(id);
 List<dynamic> dash(Map<String, dynamic> j) => (j['dash'] as Map)['elements'] as List;
 Map<String, dynamic> bound(List<dynamic> list, String bind) => list.cast<Map<String, dynamic>>().firstWhere((e) => e['bind'] == bind);
 Map<String, dynamic> named(List<dynamic> list, String name) => list.cast<Map<String, dynamic>>().firstWhere((e) => e['name'] == name);
@@ -39,11 +38,11 @@ Map<String, dynamic> odo(Map<String, dynamic> j) => all(dash(j)).firstWhere((e) 
 
 List<dynamic> page(Map<String, dynamic> j, int i) => ((dash(j).cast<Map<String, dynamic>>().firstWhere((e) => e['kind'] == 'pages'))['children'] as List)[i] as List;
 
-List<PackRefusal> parseOnly(Map<String, dynamic> j) => parsePack(utf8.encode(jsonEncode(j)), bundled: true).refusals;
+List<PackRefusal> parseOnly(Map<String, dynamic> j) => parsePack(utf8.encode(jsonEncode(j)), fromGallery: true).refusals;
 
 /// Every refusal of [j] read as a bundled pack: the parser's, else the check's.
 List<PackRefusal> refusals(Map<String, dynamic> j, {bool isBundled = true}) {
-  final p = parsePack(utf8.encode(jsonEncode(j)), bundled: isBundled);
+  final p = parsePack(utf8.encode(jsonEncode(j)), fromGallery: isBundled);
   return p.pack == null ? p.refusals : checkPack(p.pack!);
 }
 
@@ -52,7 +51,7 @@ void refused(Map<String, dynamic> j, String what) {
   expect(r, contains(what));
 }
 
-PackTheme theme(String id) => PackRegistry.bundled(File('assets/packs/$id.odtheme').readAsBytesSync())!;
+PackTheme theme(String id) => GalleryFixtures.theme(id);
 
 void main() {
   setUpAll(loadDashFonts);
@@ -60,7 +59,7 @@ void main() {
   group('a suffix', () {
     test('is read as one part or up to three, each a binding or a short text', () {
       final j = bundled('apex');
-      final lock = parsePack(utf8.encode(jsonEncode(j)), bundled: true).pack!.lock!.elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'lock.value');
+      final lock = parsePack(utf8.encode(jsonEncode(j)), fromGallery: true).pack!.lock!.elements.whereType<PackReadout>().firstWhere((e) => e.bind == 'lock.value');
       expect([for (final s in lock.suffix) s.bind ?? s.text], ['%', 'lock.range', 'lock.unitWord']);
       expect(lock.suffix.every((s) => s.keep), isTrue);
       final soc = bound(page(j, 0), 'battery.value');
@@ -186,7 +185,7 @@ void main() {
     });
 
     test('pages name themselves, and say dot or dash', () {
-      final p = parsePack(utf8.encode(jsonEncode(bundled('apex'))), bundled: true).pack!;
+      final p = parsePack(utf8.encode(jsonEncode(bundled('apex'))), fromGallery: true).pack!;
       final pages = (p.dash as PackElements).elements.whereType<PackPages>().single;
       expect([pages.names, pages.trip, pages.dotShape], [['battery', 'performance', 'today'], 2, 'dash']);
       final t = theme('apex');

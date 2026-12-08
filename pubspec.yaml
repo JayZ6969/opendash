@@ -34,27 +34,19 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/fonts/OFL-BarlowCondensed.txt
     - assets/fonts/OFL-ChakraPetch.txt
-    - assets/licenses/apex-theme.txt
-    # Only the pack the app itself reads; the rest are held by the test suite.
-    - assets/packs/apex.odtheme
-    - assets/packs/pulse.odtheme
-    - assets/packs/ember.odtheme
-    - assets/packs/blades.odtheme
-    - assets/packs/ribbon.odtheme
-    - assets/packs/terrain.odtheme
-    - assets/packs/cockpit.odtheme
+    - assets/theme-migrations/
   fonts:
     - family: Archivo
       fonts:
         - asset: assets/fonts/Archivo-Variable.ttf
-    # The Apex pack's face (assets/packs/apex.odtheme), under the OFL.
+    # Used by packs installed from the theme gallery, under the OFL.
     - family: Barlow Condensed
       fonts:
         - asset: assets/fonts/BarlowCondensed-Regular.ttf
           weight: 400
         - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
           weight: 600
-    # The Cockpit pack's face (assets/packs/cockpit.odtheme), under the OFL.
+    # Used by packs installed from the theme gallery, under the OFL.
     - family: Chakra Petch
       fonts:
         - asset: assets/fonts/ChakraPetch-Bold.ttf

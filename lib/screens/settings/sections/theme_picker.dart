@@ -53,13 +53,15 @@ class ThemeList extends ConsumerWidget {
 
     final menu = ref.watch(packMenuProvider);
     final galleryIndex = ref.watch(galleryProvider.select((v) => v.index));
-    final stored = {for (final p in ref.read(packStoreProvider)?.index() ?? const <StoredPack>[]) p.storedId: p};
+    final stored = {
+      for (final p
+          in ref.read(packStoreProvider)?.index() ?? const <StoredPack>[])
+        p.storedId: p,
+    };
     Widget card(DashSkin t) {
       final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
-      // A pack shipped inside OpenDash is one of its own themes: no origin, no Remove.
-      final pack = t is PackTheme && !t.bundled ? t : null;
-      // The gallery's copy of a built-in theme: its Remove goes back to the built-in version.
-      final copy = pack != null && PackRegistry.isBuiltInCopy(t.id);
+      // Installed gallery themes retain their source and can be removed.
+      final pack = t is PackTheme ? t : null;
       // Offered, never applied: the rider starts it, as a trial.
       final update = switch (stored[t.id]) {
         final p? => galleryUpdateFor(galleryIndex, p),
@@ -67,12 +69,21 @@ class ThemeList extends ConsumerWidget {
       };
       return _Card(
         // "Gallery" only for a pack the gallery's index proved.
-        origin: pack == null ? null : [
-                pack.origin == 'Gallery' && stored[t.id]?.gallery != true ? 'Other source' : pack.origin,
-                if (t.onlySide case final side?) '${side == 'dark' ? 'Dark' : 'Light'} only',
+        origin: pack == null
+            ? null
+            : [
+                pack.origin == 'Gallery' && stored[t.id]?.gallery != true
+                    ? 'Other source'
+                    : pack.origin,
+                if (t.onlySide case final side?)
+                  '${side == 'dark' ? 'Dark' : 'Light'} only',
                 if (update != null) 'version ${update.version} out',
               ].where((s) => s.isNotEmpty).join(' · '),
-        onLongPress: pack == null ? null : () => ref.read(packMenuProvider.notifier).open(menu == t.id ? null : t.id),
+        onLongPress: pack == null
+            ? null
+            : () => ref
+                  .read(packMenuProvider.notifier)
+                  .open(menu == t.id ? null : t.id),
         actions: menu != t.id
             ? null
             : [
@@ -80,23 +91,26 @@ class ThemeList extends ConsumerWidget {
                   _Key('pack-update', 'Update', () async {
                     ref.read(packMenuProvider.notifier).open(null);
                     await ref.read(galleryProvider.notifier).get(update);
-                    if (ref.read(themeTrialProvider) != null) ref.read(settingsScreenOpenProvider.notifier).close();
+                    if (ref.read(themeTrialProvider) != null)
+                      ref.read(settingsScreenOpenProvider.notifier).close();
                   }),
-                if (copy)
-                  _Key('pack-builtin', 'Back to built-in', () {
-                    ref.read(packMenuProvider.notifier).open(null);
-                    ref.read(packInboxProvider.notifier).remove(t.id);
-                  })
-                else
-                  _Key('pack-remove', 'Remove', () {
-                    ref.read(packMenuProvider.notifier).open(null);
-                    ref.read(packInboxProvider.notifier).remove(t.id);
-                  }),
-                _Key('pack-keep', 'Keep it', () => ref.read(packMenuProvider.notifier).open(null)),
+                _Key('pack-remove', 'Remove', () {
+                  ref.read(packMenuProvider.notifier).open(null);
+                  ref.read(packInboxProvider.notifier).remove(t.id);
+                }),
+                _Key(
+                  'pack-keep',
+                  'Keep it',
+                  () => ref.read(packMenuProvider.notifier).open(null),
+                ),
               ],
         key: ValueKey('theme-family-${t.id}'),
         label: t.name,
-        tag: t.id == trial?.to ? 'Preview · not saved' : t.id == kept ? 'Kept' : 'Try it',
+        tag: t.id == trial?.to
+            ? 'Preview · not saved'
+            : t.id == kept
+            ? 'Kept'
+            : 'Try it',
         beta: states[t.id]?.beta ?? false,
         selected: t.id == kept || t.id == trial?.to,
         ground: shown.ink,
@@ -104,7 +118,9 @@ class ThemeList extends ConsumerWidget {
         onTap: () {
           HapticFeedback.selectionClick();
           if (t.id == kept) return;
-          if (ref.read(themeTrialProvider.notifier).start(t.id, source: 'picker')) {
+          if (ref
+              .read(themeTrialProvider.notifier)
+              .start(t.id, source: 'picker')) {
             // The trial is on the dash: show it.
             ref.read(settingsScreenOpenProvider.notifier).close();
           }
@@ -112,19 +128,29 @@ class ThemeList extends ConsumerWidget {
       );
     }
 
-    Widget wrap(Iterable<DashSkin> ts) => Wrap(spacing: 14, runSpacing: 16, children: [for (final t in ts) card(t)]);
+    Widget wrap(Iterable<DashSkin> ts) => Wrap(
+      spacing: 14,
+      runSpacing: 16,
+      children: [for (final t in ts) card(t)],
+    );
 
-    // A built-in theme stays in its place when its gallery copy draws it.
-    bool installedPack(DashSkin t) => t is PackTheme && !t.bundled && !PackRegistry.isBuiltInCopy(t.id);
+    bool installedPack(DashSkin t) =>
+        t is PackTheme && !PackRegistry.isGalleryThemeId(t.id);
     final families = <String, List<DashSkin>>{};
     for (final t in themes) {
       if (installedPack(t)) continue;
       if (t.family case final f?) (families[f.id] ??= []).add(t);
     }
-    final installed = [for (final t in themes) if (installedPack(t)) t];
+    final installed = [
+      for (final t in themes)
+        if (installedPack(t)) t,
+    ];
     // Set aside: no theme to show, but still on the scooter and in the way
     // of the room for others until the rider takes it off.
-    final aside = [for (final p in stored.values) if (p.setAside) p];
+    final aside = [
+      for (final p in stored.values)
+        if (p.setAside) p,
+    ];
     return Column(
       key: const ValueKey('theme-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,35 +159,69 @@ class ThemeList extends ConsumerWidget {
         wrap(themes.where((t) => t.family == null && !installedPack(t))),
         for (final members in families.values) ...[
           const SizedBox(height: 24),
-          Text(members.first.family!.name,
-              key: ValueKey('theme-group-${members.first.family!.id}'), style: DashText.value(22, color: DashColors.bone)),
+          Text(
+            members.first.family!.name,
+            key: ValueKey('theme-group-${members.first.family!.id}'),
+            style: DashText.value(22, color: DashColors.bone),
+          ),
           const SizedBox(height: 2),
-          Text(members.first.family!.blurb, style: DashText.caption(20, color: DashColors.ash)),
+          Text(
+            members.first.family!.blurb,
+            style: DashText.caption(20, color: DashColors.ash),
+          ),
           const SizedBox(height: 12),
           wrap(members),
         ],
         if (installed.isNotEmpty) ...[
           const SizedBox(height: 24),
-          Text('Installed', key: const ValueKey('theme-group-installed'), style: DashText.value(22, color: DashColors.bone)),
+          Text(
+            'Installed',
+            key: const ValueKey('theme-group-installed'),
+            style: DashText.value(22, color: DashColors.bone),
+          ),
           const SizedBox(height: 2),
-          Text('Long press one to remove it', style: DashText.caption(20, color: DashColors.ash)),
+          Text(
+            'Long press one to remove it',
+            style: DashText.caption(20, color: DashColors.ash),
+          ),
           const SizedBox(height: 12),
           wrap(installed),
         ],
         if (aside.isNotEmpty) ...[
           const SizedBox(height: 24),
-          Text('Set aside', key: const ValueKey('theme-group-aside'), style: DashText.value(22, color: DashColors.bone)),
+          Text(
+            'Set aside',
+            key: const ValueKey('theme-group-aside'),
+            style: DashText.value(22, color: DashColors.bone),
+          ),
           const SizedBox(height: 2),
-          Text('This OpenDash cannot use these. A newer version takes their place when you get it.', style: DashText.caption(20, color: DashColors.ash)),
+          Text(
+            'This OpenDash cannot use these. A newer version takes their place when you get it.',
+            style: DashText.caption(20, color: DashColors.ash),
+          ),
           const SizedBox(height: 12),
           for (final p in aside)
             Padding(
               key: ValueKey('pack-aside-${p.storedId}'),
               padding: const EdgeInsets.only(bottom: 12),
-              child: Row(children: [
-                Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(22, color: DashColors.bone))),
-                _Key('pack-aside-remove-${p.storedId}', 'Remove', () => ref.read(packInboxProvider.notifier).remove(p.storedId)),
-              ]),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashText.caption(22, color: DashColors.bone),
+                    ),
+                  ),
+                  _Key(
+                    'pack-aside-remove-${p.storedId}',
+                    'Remove',
+                    () =>
+                        ref.read(packInboxProvider.notifier).remove(p.storedId),
+                  ),
+                ],
+              ),
             ),
         ],
       ],
@@ -189,10 +249,18 @@ class ThemeGroundRows extends ConsumerWidget {
     final skin = ref.watch(activeSkinProvider);
     final grounds = ThemeChoice.groundsFor(skin.id);
     final inbox = ref.read(packInboxProvider.notifier);
-    final names = skin is PackTheme ? skin.backgroundNames : const <String, String>{};
-    final chosen = grounds['choice'] is String && names.containsKey(grounds['choice']) ? grounds['choice'] as String : names.keys.firstOrNull;
+    final names = skin is PackTheme
+        ? skin.backgroundNames
+        : const <String, String>{};
+    final chosen =
+        grounds['choice'] is String && names.containsKey(grounds['choice'])
+        ? grounds['choice'] as String
+        : names.keys.firstOrNull;
     final own = [
-      for (final (part, label) in const [('dash', 'Your picture on the dash'), ('lock', 'Your picture on the lock screen')])
+      for (final (part, label) in const [
+        ('dash', 'Your picture on the dash'),
+        ('lock', 'Your picture on the lock screen'),
+      ])
         if (grounds[part] is Map) (part, label),
     ];
     if (names.length < 2 && own.isEmpty) return const SizedBox.shrink();
@@ -202,20 +270,40 @@ class ThemeGroundRows extends ConsumerWidget {
         const SizedBox(height: 16),
         if (names.length > 1) ...[
           const SectionHeader('Background'),
-          Wrap(spacing: 14, runSpacing: 12, children: [
-            for (final MapEntry(key: id, value: name) in names.entries)
-              _Key('pack-background-$id', name, () => inbox.chooseBackground(skin.id, id), selected: id == chosen),
-          ]),
+          Wrap(
+            spacing: 14,
+            runSpacing: 12,
+            children: [
+              for (final MapEntry(key: id, value: name) in names.entries)
+                _Key(
+                  'pack-background-$id',
+                  name,
+                  () => inbox.chooseBackground(skin.id, id),
+                  selected: id == chosen,
+                ),
+            ],
+          ),
           const SizedBox(height: 24),
         ],
         for (final (part, label) in own)
           Padding(
             key: ValueKey('own-picture-$part'),
             padding: const EdgeInsets.only(bottom: 12),
-            child: Row(children: [
-              Expanded(child: Text(label, style: DashText.caption(22, color: DashColors.bone))),
-              _Key('own-picture-$part-remove', 'Remove', () => inbox.removeOwnPicture(skin.id, part)),
-            ]),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: DashText.caption(22, color: DashColors.bone),
+                  ),
+                ),
+                _Key(
+                  'own-picture-$part-remove',
+                  'Remove',
+                  () => inbox.removeOwnPicture(skin.id, part),
+                ),
+              ],
+            ),
           ),
       ],
     );
@@ -232,24 +320,36 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        key: ValueKey(id),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Container(
-          constraints: const BoxConstraints(minWidth: DashTouch.min * 1.5, minHeight: DashTouch.control),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? DashColors.bone : null,
-            borderRadius: BorderRadius.circular(DashRadius.card),
-            border: Border.all(color: selected ? DashColors.bone : DashColors.slate, width: 1.5),
-          ),
-          child: Text(label, style: DashText.caption(22, color: selected ? DashColors.ink : DashColors.bone)),
+    key: ValueKey(id),
+    behavior: HitTestBehavior.opaque,
+    onTap: () {
+      HapticFeedback.selectionClick();
+      onTap();
+    },
+    child: Container(
+      constraints: const BoxConstraints(
+        minWidth: DashTouch.min * 1.5,
+        minHeight: DashTouch.control,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? DashColors.bone : null,
+        borderRadius: BorderRadius.circular(DashRadius.card),
+        border: Border.all(
+          color: selected ? DashColors.bone : DashColors.slate,
+          width: 1.5,
         ),
-      );
+      ),
+      child: Text(
+        label,
+        style: DashText.caption(
+          22,
+          color: selected ? DashColors.ink : DashColors.bone,
+        ),
+      ),
+    ),
+  );
 }
 
 /// A small true picture of [theme] in [p].
@@ -257,15 +357,25 @@ class _Key extends StatelessWidget {
 /// the dash shows a light one (auto theme by day, or a light palette the
 /// rider picked), else its night palette.
 DashTheme previewPaletteFor(DashSkin theme, DashTheme shown) =>
-    (shown.isLight ? theme.defaultDay ?? theme.defaultNight : theme.defaultNight).palette;
+    (shown.isLight
+            ? theme.defaultDay ?? theme.defaultNight
+            : theme.defaultNight)
+        .palette;
 
-CustomPainter previewFor(DashSkin theme, DashTheme p) => theme.preview(p) ?? _PreviewPainter(p);
+CustomPainter previewFor(DashSkin theme, DashTheme p) =>
+    theme.preview(p) ?? _PreviewPainter(p);
 
 /// The palettes of the kept theme, as cards with a miniature of it.
 /// [styles] are the ones offered here; [selected] is the one this row
 /// stands for; [onScreen] marks the one the dash is wearing now.
 class StyleCards extends ConsumerWidget {
-  const StyleCards({super.key, required this.styles, required this.selected, required this.onPick, this.onScreen});
+  const StyleCards({
+    super.key,
+    required this.styles,
+    required this.selected,
+    required this.onPick,
+    this.onScreen,
+  });
 
   final List<DashTheme> styles;
   final String selected;
@@ -274,28 +384,28 @@ class StyleCards extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Wrap(
-        spacing: 14,
-        runSpacing: 16,
-        children: [
-          for (final t in styles)
-            _Card(
-              key: ValueKey('theme-${t.name.toLowerCase()}'),
-              label: t.name,
-              tag: onScreen == t.name
-                  ? 'On screen'
-                  : selected == t.name
-                      ? 'Selected · ${t.isLight ? 'day' : 'night'}'
-                      : null,
-              selected: selected == t.name,
-              ground: t.ink,
-              painter: previewFor(ref.watch(activeSkinProvider), t),
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onPick(t);
-              },
-            ),
-        ],
-      );
+    spacing: 14,
+    runSpacing: 16,
+    children: [
+      for (final t in styles)
+        _Card(
+          key: ValueKey('theme-${t.name.toLowerCase()}'),
+          label: t.name,
+          tag: onScreen == t.name
+              ? 'On screen'
+              : selected == t.name
+              ? 'Selected · ${t.isLight ? 'day' : 'night'}'
+              : null,
+          selected: selected == t.name,
+          ground: t.ink,
+          painter: previewFor(ref.watch(activeSkinProvider), t),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            onPick(t);
+          },
+        ),
+    ],
+  );
 }
 
 class _Card extends StatelessWidget {
@@ -332,72 +442,100 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AnimatedContainer(
-                duration: DashMotion.fast,
-                width: 190,
-                height: 114,
-                decoration: BoxDecoration(
-                  color: ground,
-                  borderRadius: BorderRadius.circular(DashRadius.card),
-                  border: Border.all(
-                    color: selected ? DashColors.bone : DashColors.slate,
-                    width: selected ? 3 : 1.5,
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    onLongPress: onLongPress,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedContainer(
+          duration: DashMotion.fast,
+          width: 190,
+          height: 114,
+          decoration: BoxDecoration(
+            color: ground,
+            borderRadius: BorderRadius.circular(DashRadius.card),
+            border: Border.all(
+              color: selected ? DashColors.bone : DashColors.slate,
+              width: selected ? 3 : 1.5,
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(child: CustomPaint(painter: painter)),
+              if (beta)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: DashColors.bone,
+                      borderRadius: BorderRadius.circular(DashRadius.chip),
+                    ),
+                    child: Text(
+                      'BETA',
+                      style: DashText.title(
+                        18,
+                        color: DashColors.ink,
+                      ).copyWith(letterSpacing: 1),
+                    ),
                   ),
                 ),
-                child: Stack(children: [
-                  Positioned.fill(child: CustomPaint(painter: painter)),
-                  if (beta)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: DashColors.bone, borderRadius: BorderRadius.circular(DashRadius.chip)),
-                        child: Text('BETA', style: DashText.title(18, color: DashColors.ink).copyWith(letterSpacing: 1)),
-                      ),
-                    ),
-                ]),
-              ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: 190,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DashText.caption(20, color: selected ? DashColors.bone : DashColors.ash),
-              ),
-            ),
-            // Under the name, not on the card: there it hid the preview it
-            // was about.
-            if (origin case final o?)
-              SizedBox(
-                width: 190,
-                child: Text(o, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(20, color: DashColors.ash)),
-              ),
-            if (tag != null)
-              SizedBox(
-                width: 190,
-                child: Text(
-                  tag!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashText.caption(20, color: DashColors.bone),
-                ),
-              ),
-            if (actions case final a?) ...[
-              const SizedBox(height: 8),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final w in a) Padding(padding: const EdgeInsets.only(bottom: 8), child: w)]),
             ],
-          ],
+          ),
         ),
-      );
+        const SizedBox(height: 8),
+        SizedBox(
+          width: 190,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: DashText.caption(
+              20,
+              color: selected ? DashColors.bone : DashColors.ash,
+            ),
+          ),
+        ),
+        // Under the name, not on the card: there it hid the preview it
+        // was about.
+        if (origin case final o?)
+          SizedBox(
+            width: 190,
+            child: Text(
+              o,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DashText.caption(20, color: DashColors.ash),
+            ),
+          ),
+        if (tag != null)
+          SizedBox(
+            width: 190,
+            child: Text(
+              tag!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DashText.caption(20, color: DashColors.bone),
+            ),
+          ),
+        if (actions case final a?) ...[
+          const SizedBox(height: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final w in a)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: w),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// Core's generic dial, for a theme that draws no card of its own (Classic).
@@ -409,11 +547,34 @@ class _PreviewPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height * 0.62);
     final rect = Rect.fromCircle(center: c, radius: size.height * 0.42);
-    canvas.drawArc(rect, math.pi * 0.83, math.pi * 1.34, false, Paint()..color = t.slate..style = PaintingStyle.stroke..strokeWidth = 2);
-    canvas.drawArc(rect, math.pi * 0.83, math.pi * 0.8, false, Paint()..color = t.bone..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round);
+    canvas.drawArc(
+      rect,
+      math.pi * 0.83,
+      math.pi * 1.34,
+      false,
+      Paint()
+        ..color = t.slate
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawArc(
+      rect,
+      math.pi * 0.83,
+      math.pi * 0.8,
+      false,
+      Paint()
+        ..color = t.bone
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
     final dots = [t.eco, t.normal, t.sport, t.hyper];
     for (var i = 0; i < dots.length; i++) {
-      canvas.drawCircle(Offset(size.width * 0.5 + (i - 1.5) * 18, size.height * 0.84), 4, Paint()..color = dots[i]);
+      canvas.drawCircle(
+        Offset(size.width * 0.5 + (i - 1.5) * 18, size.height * 0.84),
+        4,
+        Paint()..color = dots[i],
+      );
     }
   }
 
@@ -437,9 +598,18 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
   Widget build(BuildContext context) {
     final theme = ref.watch(themeProvider);
     final look = SettingsLook.of(context);
-    final diy = ref.watch(vehicleProvider.select((v) => v.customRide.known ? v.customRide.label.toUpperCase() : null));
-    final diyShown = diy != null && ref.watch(scooterCapabilitiesProvider.select((s) => s.diyMode));
-    final modes = [for (final m in DashTheme.accentModes) if (m != 'DIY' || diyShown) m];
+    final diy = ref.watch(
+      vehicleProvider.select(
+        (v) => v.customRide.known ? v.customRide.label.toUpperCase() : null,
+      ),
+    );
+    final diyShown =
+        diy != null &&
+        ref.watch(scooterCapabilitiesProvider.select((s) => s.diyMode));
+    final modes = [
+      for (final m in DashTheme.accentModes)
+        if (m != 'DIY' || diyShown) m,
+    ];
     final editing = modes.contains(_editing) ? _editing : null;
     String label(String mode) => mode == 'DIY' ? diy! : mode;
     return Column(
@@ -462,28 +632,36 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                 child: SizedBox(
                   width: 120,
                   child: Column(
-                  children: [
-                    const SizedBox(height: 8),
-                    AnimatedContainer(
-                      duration: DashMotion.fast,
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.accentNamed(mode),
-                        border: Border.all(color: editing == mode ? DashColors.bone : Colors.transparent, width: 2),
+                    children: [
+                      const SizedBox(height: 8),
+                      AnimatedContainer(
+                        duration: DashMotion.fast,
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: theme.accentNamed(mode),
+                          border: Border.all(
+                            color: editing == mode
+                                ? DashColors.bone
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      label(mode),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: DashText.caption(20, color: DashColors.ash).copyWith(letterSpacing: 1),
-                    ),
-                    const SizedBox(height: 4),
-                  ],
+                      const SizedBox(height: 8),
+                      Text(
+                        label(mode),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: DashText.caption(
+                          20,
+                          color: DashColors.ash,
+                        ).copyWith(letterSpacing: 1),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                   ),
                 ),
               ),
@@ -502,14 +680,19 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                     padding: const EdgeInsets.all(DashSpace.cardPad),
                     decoration: BoxDecoration(
                       color: DashColors.inkLift,
-                      borderRadius: BorderRadius.circular(look.radius ?? DashRadius.card),
+                      borderRadius: BorderRadius.circular(
+                        look.radius ?? DashRadius.card,
+                      ),
                       border: Border.all(color: DashColors.slate, width: 1.5),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${label(editing)} accent', style: DashText.caption(20)),
+                        Text(
+                          '${label(editing)} accent',
+                          style: DashText.caption(20),
+                        ),
                         const SizedBox(height: 12),
                         for (var row = 0; row < 2; row++)
                           Padding(
@@ -523,24 +706,34 @@ class _AccentPickerState extends ConsumerState<AccentPicker> {
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
                                       HapticFeedback.lightImpact();
-                                      ref.read(themeProvider.notifier).setAccent(editing, accentPresets[i], label: label(editing));
+                                      ref
+                                          .read(themeProvider.notifier)
+                                          .setAccent(
+                                            editing,
+                                            accentPresets[i],
+                                            label: label(editing),
+                                          );
                                     },
                                     // The circle stays small; the target is the floor.
                                     child: SizedBox.square(
                                       dimension: DashTouch.min,
                                       child: Center(
-                                    child: Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: accentPresets[i],
-                                        border: Border.all(
-                                          color: theme.accentNamed(editing) == accentPresets[i] ? DashColors.bone : Colors.transparent,
-                                          width: 2,
+                                        child: Container(
+                                          width: 48,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: accentPresets[i],
+                                            border: Border.all(
+                                              color:
+                                                  theme.accentNamed(editing) ==
+                                                      accentPresets[i]
+                                                  ? DashColors.bone
+                                                  : Colors.transparent,
+                                              width: 2,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
                                       ),
                                     ),
                                   ),
