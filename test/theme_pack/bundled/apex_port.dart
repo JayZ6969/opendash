@@ -12,7 +12,7 @@ const _l = ApexLayout.left, _rx = ApexLayout.right, _rw = ApexLayout.rightWidth;
 /// the badge start there, not at ApexLayout.heroTop (188).
 const _top = 216.0;
 
-Map<String, Object?> _cell(List<num> rect, {String border = 'slate', String? when}) => shape('rrect', rect, fill: 'inkLift', radius: 4, when: when);
+Map<String, Object?> _cell(List<num> rect, {String? when}) => shape('rrect', rect, fill: 'inkLift', radius: 4, when: when);
 Map<String, Object?> _edge(List<num> rect, {String color = 'slate', String? when}) => shape('rect', [rect[0], rect[1], 4, rect[3]], fill: color, when: when);
 
 List<Object?> _band(String bind, {required String fill, List<(num, String)> zones = const []}) => [

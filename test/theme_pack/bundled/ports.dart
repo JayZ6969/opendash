@@ -98,7 +98,7 @@ Map<String, String> _colours(DashPalette p) => {
       'critical': _hex(p.critical),
       'warning': _hex(p.warning),
       if (p.brand case final b?) 'brand': _hex(b),
-      if ((p as DashTheme).diyColor case final d?) 'diy': _hex(d),
+      if (p.diyColor case final d?) 'diy': _hex(d),
     };
 
 final _alignNames = {

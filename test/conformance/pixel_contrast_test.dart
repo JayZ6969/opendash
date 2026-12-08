@@ -17,7 +17,12 @@ import 'package:opendash/themes/registry.dart';
 
 import 'package:opendash/theme_pack/color_maths.dart';
 
+import '../theme_pack/fixture_packs.dart';
 import 'support.dart';
+
+/// The registered themes and the bundled packs that port them: a port is
+/// held to what its theme is held to.
+final _measured = [...themeRegistry, ...bundledPackThemes];
 
 /// A theme drawn over a ground it does not paint itself, which a rider's
 /// picture will one day be. Contrast is measured on the frame as drawn: for
@@ -164,7 +169,7 @@ void main() {
 
   // Classic as a fresh install shows it; every other theme in its night
   // and its day palette.
-  for (final theme in themeRegistry) {
+  for (final theme in _measured) {
     for (final palette in theme.id == 'classic' ? const <PaletteSpec?>[null] : [theme.defaultNight, ?theme.defaultDay]) {
       final on = palette == null ? '' : ' on ${palette.id}';
       testWidgets('${theme.id} stays readable over a gradient ground, measured on the frame$on', (tester) async {
@@ -185,7 +190,7 @@ void main() {
 
   // The mode's colour fills Apex's badge: each mode, not only the one a ride
   // starts in, on each palette.
-  for (final theme in themeRegistry.where((t) => t.id != 'classic')) {
+  for (final theme in _measured.where((t) => t.id != 'classic')) {
     for (final palette in [theme.defaultNight, ?theme.defaultDay]) {
       for (final mode in DriveMode.values) {
         testWidgets('${theme.id} stays readable in ${mode.name} on ${palette.id}, measured on the frame', (tester) async {
@@ -232,7 +237,7 @@ void main() {
   // A theme's charging face keeps the cluster's places, so the same regions
   // hold its readouts. Core puts the night palette up on the charger, but a
   // face is held to its day palette too.
-  for (final theme in themeRegistry.where((t) => t.buildChargingFace(CoreKit(t.defaultNight.palette)) != null)) {
+  for (final theme in _measured.where((t) => t.buildChargingFace(CoreKit(t.defaultNight.palette)) != null)) {
     for (final palette in [theme.defaultNight, ?theme.defaultDay]) {
       testWidgets('${theme.id} charging face stays readable over a gradient ground, measured on the frame on ${palette.id}',
           (tester) async {
@@ -252,7 +257,7 @@ void main() {
     }
   }
 
-  for (final theme in themeRegistry) {
+  for (final theme in _measured) {
     // The ground is core's to draw, so a rider's background can show
     // through: a cluster that paints its own opaque ground would hide it.
     testWidgets('${theme.id} leaves the ground showing', (tester) async {

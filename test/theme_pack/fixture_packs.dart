@@ -7,8 +7,16 @@ import 'package:opendash/themes/pack/pack_theme.dart';
 /// The layout packs among the fixtures, drawn as an installed pack is.
 const layoutFixtures = ['full.odtheme', 'cases.odtheme', 'strip.odtheme'];
 
-/// The layout fixtures as installed themes, for conformance.
-final packFixtureThemes = [for (final f in layoutFixtures) fixtureTheme(f)];
+/// The layout fixtures as installed themes, and the bundled packs (under
+/// `pack-<id>`, beside the code theme of the same name), for conformance.
+final packFixtureThemes = [for (final f in layoutFixtures) fixtureTheme(f), ...bundledPackThemes];
+
+/// The ids of the bundled packs (assets/packs/), each the port of a code theme.
+const bundledPackIds = ['apex', 'pulse', 'ember', 'blades', 'ribbon', 'terrain', 'cockpit'];
+
+final bundledPackThemes = [
+  for (final id in bundledPackIds) PackRegistry.bundled(File('assets/packs/$id.odtheme').readAsBytesSync(), id: 'pack-$id')!,
+];
 
 /// The key of the speed a pack draws.
 String packSpeedKey(PackTheme t) => packElementKey(
@@ -31,7 +39,8 @@ List<String> packRegionKeys(List<PackElement> elements) => [
       for (final e in elements) ...[
         // A dial is a ring, which a rect cannot stand for: the pack check
         // holds what lies in its opening apart from it.
-        if (e is PackReadout || e is PackLabel || (e is PackGauge && e.kind != 'arc')) packElementKey(e),
+        // Nor is a path gauge's line: the check holds things apart from the line.
+        if (e is PackReadout || e is PackLabel || (e is PackGauge && e.kind != 'arc' && e.kind != 'path')) packElementKey(e),
         if (e is PackPages)
           for (final page in e.pages) ...packRegionKeys(page),
       ],
