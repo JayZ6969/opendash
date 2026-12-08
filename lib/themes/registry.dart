@@ -27,8 +27,13 @@ final List<DashSkin> themeRegistry = _checked(const [
 /// Theme packs the rider installed, after the registry's (`PackRegistry`).
 final List<DashSkin> installedThemes = [];
 
-/// Every theme there is: the registry's, then installed packs.
-List<DashSkin> get allThemes => [...themeRegistry, ...installedThemes];
+/// The next version of an installed pack while the rider tries it, under
+/// `<stored id>@next`: never in the picker, only on trial.
+final List<DashSkin> stagedThemes = [];
+
+/// Every theme there is: the registry's, then installed packs, then a
+/// staged update on trial.
+List<DashSkin> get allThemes => [...themeRegistry, ...installedThemes, ...stagedThemes];
 
 /// The folder under `lib/themes` that holds a theme's own code: the Motion
 /// themes share one, and every pack is drawn by `pack/`.

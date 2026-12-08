@@ -8,6 +8,8 @@ import '../services/prefs_service.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/registry.dart';
 import 'active_theme.dart';
+import 'pack_inbox.dart' show packStoreProvider;
+import 'pack_registry.dart';
 import 'safety_screen.dart';
 import 'theme_choice.dart';
 import 'theme_offer.dart';
@@ -91,10 +93,27 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     final s = state;
     if (s == null) return;
     _tick?.cancel();
-    keepTheme(ref, s.to);
-    logEvent('theme', 'kept', {'theme': s.to, 'from': s.from});
+    // A staged update: the new version takes the installed one's place.
+    final to = PackRegistry.stagedFor(s.to) == null ? s.to : _promote() ?? s.from;
+    keepTheme(ref, to);
+    logEvent('theme', 'kept', {'theme': to, 'from': s.from, if (to != s.to) 'update': true});
     state = null;
-    ref.read(themeGuideProvider.notifier).afterKeep(s.from, s.to);
+    ref.read(themeGuideProvider.notifier).afterKeep(s.from, to);
+  }
+
+  /// The staged update made the installed pack; its id, or null when it
+  /// could not be.
+  String? _promote() {
+    final store = ref.read(packStoreProvider);
+    final e = store?.promote();
+    stagedThemes.clear();
+    if (store == null || e == null) return null;
+    final theme = PackRegistry.load(store, e);
+    if (theme == null) return null;
+    PackRegistry.add(theme);
+    ref.read(installedThemesProvider.notifier).changed();
+    logEvent('theme', 'pack_updated', {'id': e.storedId, 'version': e.version});
+    return e.storedId;
   }
 
   /// The rider's Go back: the theme they had, and the list they came from
@@ -111,6 +130,11 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     _tick?.cancel();
     logEvent('theme', 'reverted', {'theme': s.to, 'reason': reason});
     state = null;
+    // A staged update gone back from: its files go, the installed one stays.
+    if (PackRegistry.stagedFor(s.to) != null) {
+      ref.read(packStoreProvider)?.discard();
+      stagedThemes.clear();
+    }
   }
 }
 

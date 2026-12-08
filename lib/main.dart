@@ -67,6 +67,7 @@ import 'state/alert_state.dart';
 import 'state/access_state.dart';
 import 'state/apps_state.dart';
 import 'state/catalog_state.dart';
+import 'state/gallery_state.dart';
 import 'state/crash_recovery.dart';
 import 'state/theme_boot_guard.dart';
 import 'state/ui_alive.dart';
@@ -803,6 +804,9 @@ class _Root extends ConsumerWidget {
     ref.listen(otaProvider, (_, _) {});
     // The list of apps: the kept copy at start, then the published one.
     ref.listen(catalogProvider, (_, _) {});
+    // The gallery's index: kept at start, then the published one; new
+    // themes in it are announced.
+    ref.listen(galleryProvider, (_, _) {});
     // Apps the list warns about are noted (by id) from start, and Apps
     // opens on them the first time.
     ref.listen(outsideAppsProvider, (_, _) {});
@@ -939,6 +943,7 @@ class _Root extends ConsumerWidget {
             const ThemeTrialBar(),
             const StylePreviewBar(),
             const ThemeOfferCard(),
+            const GalleryOfferCard(),
             const ThemeWithdrawnCard(),
             const ThemeGuideCard(),
             const WhatsNewOverlay(),

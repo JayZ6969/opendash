@@ -18,6 +18,9 @@ import '../services/platform_service.dart';
 import '../services/prefs_service.dart';
 import '../services/storage_wear.dart';
 import '../services/trusted_clock.dart';
+import 'gallery_state.dart' show galleryPackSpace;
+import 'pack_inbox.dart' show packStoreProvider;
+import 'pack_store.dart';
 import 'qr_card.dart';
 import 'scooter_capabilities.dart';
 import 'storage_wear_state.dart';
@@ -125,7 +128,7 @@ class UsagePing extends Notifier<bool> {
         v: ref.read(vehicleProvider),
         software: ref.read(scooterCapabilitiesProvider).software,
         android: device['release'] ?? '',
-        theme: pingTheme(ref.read(storedThemeIdProvider)),
+        theme: pingTheme(ref.read(storedThemeIdProvider), installed: ref.read(packStoreProvider)?.index() ?? const []),
         device: device,
         storage: ref.read(storageWearProvider),
         wcode: week == null ? '' : _codeFor(week),
@@ -324,7 +327,7 @@ class UsagePing extends Notifier<bool> {
       v: ref.read(vehicleProvider),
       software: ref.read(scooterCapabilitiesProvider).software,
       android: device['release'] ?? '',
-      theme: pingTheme(ref.read(storedThemeIdProvider)),
+      theme: pingTheme(ref.read(storedThemeIdProvider), installed: ref.read(packStoreProvider)?.index() ?? const []),
       device: device,
       storage: storage,
       wcode: wcode,
@@ -598,5 +601,14 @@ String isoWeek(DateTime t) {
   return '${thursday.year}-W${week.toString().padLeft(2, '0')}';
 }
 
-/// A pack's id is the rider's business: the ping says only that it is one.
-String pingTheme(String id) => id.startsWith('pack:') ? 'pack' : id;
+/// A pack's id is the rider's business: the ping says only that it is one,
+/// unless it is the gallery's, proven when it was installed (its hash was in
+/// a gallery index OpenDash verified, `StoredPack.gallery`): then its plain
+/// id, which is public. Never a source or a rider's own id.
+String pingTheme(String id, {Iterable<StoredPack> installed = const []}) {
+  if (!id.startsWith('pack:')) return id;
+  final p = installed.where((p) => p.storedId == id).firstOrNull;
+  if (p == null || !p.gallery || !id.startsWith('pack:$galleryPackSpace/')) return 'pack';
+  final plain = id.substring(id.indexOf('/') + 1);
+  return RegExp(r'^[a-z][a-z0-9-]{0,23}$').hasMatch(plain) ? plain : 'pack';
+}

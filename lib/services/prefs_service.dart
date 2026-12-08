@@ -93,6 +93,20 @@ abstract final class PrefsKeys {
   /// Display until they open it.
   static const themeDot = 'theme.dot';
 
+  /// The gallery's pack ids the scooter has been told of, comma separated;
+  /// absent until the first verified gallery index.
+  static const gallerySeen = 'gallery.seen';
+
+  /// Gallery themes it has not looked at yet: a dot on Settings → Display
+  /// until More themes is open.
+  static const galleryDot = 'gallery.dot';
+
+  /// Gallery ids told of and not yet on a card (comma separated), and when
+  /// the last card was answered (ms since 1970, by `TrustedClock`): at most
+  /// one card in `GalleryOffer.every`.
+  static const galleryBatch = 'gallery.batch';
+  static const galleryCardAt = 'gallery.cardAt';
+
   /// The newest app version whose What's new the rider has closed; "0" for
   /// an install that ran before the notes existed.
   static const whatsNewSeen = 'whatsNew.seen';

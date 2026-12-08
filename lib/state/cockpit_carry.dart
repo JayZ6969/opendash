@@ -4,22 +4,20 @@ import 'dart:typed_data';
 import '../services/build_info.dart';
 import '../services/prefs_service.dart';
 import '../theme_pack/pack_format.dart';
+import 'gallery_state.dart' show galleryPackSpace;
 import 'pack_store.dart';
 
 /// Off until Cockpit's code leaves the app (the owner's gate in the theme
 /// store spec, §9): only then does a rider who kept Cockpit need the pack.
 const carryCockpit = false;
 
-/// The gallery's space, the first 16 hex of the SHA-256 of its key, which
-/// phase 6 makes. Until then a placeholder of the right form.
-const galleryPackSpace = String.fromEnvironment('GALLERY_SPACE', defaultValue: '0000000000000000');
-
 /// Riders who kept Cockpit keep it: on the first start after the update the
 /// Cockpit pack carried in the APK is installed as the gallery's Cockpit
 /// pack and their choice moves to it, palettes and accents with it. Nobody
 /// else is given it. Runs once.
 abstract final class CockpitCarry {
-  static const storedId = 'pack:$galleryPackSpace/cockpit';
+  /// In the gallery's space (`GALLERY_KEY`), as the gallery's own Cockpit.
+  static String get storedId => 'pack:$galleryPackSpace/cockpit';
   static const _done = PrefsKeys.cockpitCarried;
   static const _sha = PrefsKeys.cockpitCarriedSha;
 
@@ -42,7 +40,7 @@ abstract final class CockpitCarry {
     final pack = parsePack(bytes, bundled: true).pack;
     if (pack == null || pack.id != 'cockpit') return _finish();
     final failed = store.write(storedId, Uint8List.fromList(bytes), const {}, const {},
-        name: pack.name, version: pack.version, origin: 'Gallery', build: BuildInfo.number ?? 0);
+        name: pack.name, version: pack.version, origin: 'Gallery', build: BuildInfo.number ?? 0, gallery: true);
     if (failed != null) return _finish();
     PrefsService.setString(_sha, sha);
     // The palette ids are the same in the pack: only the theme's id moves.

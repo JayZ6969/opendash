@@ -17,10 +17,32 @@ abstract final class PackRegistry {
     clear();
     if (store == null) return;
     store.tidy();
+    // A trial does not outlive the run it was started in.
+    store.discard();
     for (final e in store.index()) {
       if (e.setAside) continue;
       if (load(store, e) case final t?) add(t);
     }
+  }
+
+  /// The id a staged update of [storedId] is tried under.
+  static String nextId(String storedId) => '$storedId@next';
+
+  /// The installed pack's id behind [id] when it is a staged update's.
+  static String? stagedFor(String id) => id.endsWith('@next') ? id.substring(0, id.length - 5) : null;
+
+  /// The staged update in [store] as a theme under [nextId], joined to
+  /// [stagedThemes]; null when there is none or it does not read.
+  static PackTheme? loadStaged(PackStore store) {
+    stagedThemes.clear();
+    final e = store.staged();
+    if (e == null) return null;
+    final files = store.read(e);
+    final pack = files == null ? null : parsePack(files.pack, fromGallery: e.gallery).pack;
+    if (files == null || pack == null) return null;
+    final t = fromPack(nextId(e.storedId), pack, files.pngPaths, files.scrims, origin: e.origin);
+    if (t != null) stagedThemes.add(t);
+    return t;
   }
 
   /// A pack shipped inside OpenDash, under its plain id: checked at build
@@ -39,7 +61,7 @@ abstract final class PackRegistry {
     if (!PackStore.installedId(e.storedId)) return null;
     final files = store.read(e);
     if (files == null) return null;
-    final pack = parsePack(files.pack, bundled: CockpitCarry.isCarried(e)).pack;
+    final pack = parsePack(files.pack, bundled: CockpitCarry.isCarried(e), fromGallery: e.gallery).pack;
     if (pack == null) return null;
     return fromPack(e.storedId, pack, files.pngPaths, files.scrims, origin: e.origin);
   }
@@ -51,7 +73,10 @@ abstract final class PackRegistry {
 
   static void drop(String id) => installedThemes.removeWhere((t) => t.id == id);
 
-  static void clear() => installedThemes.clear();
+  static void clear() {
+    installedThemes.clear();
+    stagedThemes.clear();
+  }
 
   static const _alignments = {
     'topLeft': Alignment.topLeft,

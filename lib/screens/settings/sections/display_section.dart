@@ -10,6 +10,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 import '../../../theme/tokens.dart';
+import 'more_themes.dart';
 import 'theme_picker.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/auto_brightness.dart';
@@ -172,6 +173,8 @@ class DisplaySection extends ConsumerWidget {
         const ThemeList(),
         const SizedBox(height: 16),
         const ThemeGroundRows(),
+        const SizedBox(height: 24),
+        const MoreThemes(),
         const SizedBox(height: 24),
         if (!skin.hasDay) ...[
           const SectionHeader('Style'),

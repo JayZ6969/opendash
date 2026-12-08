@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../providers/mock_provider.dart';
 import '../../../state/active_theme.dart';
+import '../../../state/gallery_state.dart';
 import '../../../state/pack_inbox.dart';
+import '../../../state/pack_store.dart';
 import '../../../state/theme_choice.dart';
 import '../../../state/ground.dart';
 import '../../../themes/pack/pack_theme.dart';
@@ -49,15 +51,29 @@ class ThemeList extends ConsumerWidget {
     }
 
     final menu = ref.watch(packMenuProvider);
+    final galleryIndex = ref.watch(galleryProvider.select((v) => v.index));
+    final stored = {for (final p in ref.read(packStoreProvider)?.index() ?? const <StoredPack>[]) p.storedId: p};
     Widget card(DashSkin t) {
       final shown = t.id == kept ? palette : previewPaletteFor(t, palette);
       final pack = t is PackTheme ? t : null;
+      // Offered, never applied: the rider starts it, as a trial.
+      final update = switch (stored[t.id]) {
+        final p? => galleryUpdateFor(galleryIndex, p),
+        null => null,
+      };
       return _Card(
-        origin: pack?.origin,
+        // "Gallery" only for a pack the gallery's index proved.
+        origin: pack == null ? null : [pack.origin == 'Gallery' && stored[t.id]?.gallery != true ? 'Other source' : pack.origin, if (update != null) 'version ${update.version} out'].where((s) => s.isNotEmpty).join(' · '),
         onLongPress: pack == null ? null : () => ref.read(packMenuProvider.notifier).open(menu == t.id ? null : t.id),
         actions: menu != t.id
             ? null
             : [
+                if (update != null)
+                  _Key('pack-update', 'Update', () async {
+                    ref.read(packMenuProvider.notifier).open(null);
+                    await ref.read(galleryProvider.notifier).get(update);
+                    if (ref.read(themeTrialProvider) != null) ref.read(settingsScreenOpenProvider.notifier).close();
+                  }),
                 _Key('pack-remove', 'Remove', () {
                   ref.read(packMenuProvider.notifier).open(null);
                   ref.read(packInboxProvider.notifier).remove(t.id);

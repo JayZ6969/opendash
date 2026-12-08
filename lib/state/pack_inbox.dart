@@ -29,7 +29,9 @@ import 'active_theme.dart';
 import 'theme_trial.dart';
 import 'toast_state.dart';
 import '../models/catalog_format.dart' show withdrawnMatch;
+import '../theme_pack/gallery_index.dart' show galleryIndexMaxBytes, gallerySigMaxBytes;
 import 'catalog_state.dart' show catalogWithdrawnPacksProvider;
+import 'gallery_state.dart';
 
 /// `<externalFilesDir>/companion`, where the companion leaves what it sends.
 final packInboxDirProvider = Provider<Directory?>((ref) {
@@ -203,9 +205,16 @@ class PackInbox extends Notifier<void> {
       _clear(Directory('${dir.path}/theme-packs'));
       return _refuse('A theme', 'what the phone sent could not be read.');
     }
+    // A gallery index the companion handed over with its packs: proof, for
+    // this read, that a pack is the gallery's (spec §3, §6).
+    final handed = await ref.read(galleryProvider.notifier).handOver(
+          _takeBytes(File('${dir.path}/theme-packs/index.json'), galleryIndexMaxBytes),
+          _takeBytes(File('${dir.path}/theme-packs/index.json.sig'), gallerySigMaxBytes),
+        );
+    if (!ref.mounted) return;
     String? tryId;
     for (final p in pending.packs) {
-      final id = await _install(dir, p.sha256, p.space, p.sourceName);
+      final id = await _install(dir, p.sha256, p.space, p.sourceName, handed);
       if (id != null && p.sha256 == pending.tryIt) tryId = id;
       if (!ref.mounted) return;
     }
@@ -215,13 +224,32 @@ class PackInbox extends Notifier<void> {
     if (tryId != null) ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
   }
 
-  /// The stored id when installed.
-  Future<String?> _install(Directory dir, String sha, String space, String sourceName) async {
-    final store = ref.read(packStoreProvider);
-    if (store == null) return null;
+  /// The stored id when installed. [handed]: the hashes of a gallery index
+  /// that came with the packs and verified.
+  Future<String?> _install(Directory dir, String sha, String space, String sourceName, Set<String> handed) async {
     final bytes = _takeBytes(File('${dir.path}/theme-packs/$sha.odtheme'), PackCore.maxBytes);
     if (bytes == null || sha256Hex(bytes) != sha) return _refuse('A theme', 'the file did not arrive whole.');
-    final parsed = await Isolate.run(() => parsePack(bytes));
+    final gallery = handed.contains(sha) || ref.read(galleryProvider.notifier).proven(sha);
+    // Only a verified index makes a pack the gallery's; one that says so
+    // and is in none is refused. One that is listed is the gallery's
+    // whatever space the phone said.
+    if (space == galleryPackSpace && !gallery) {
+      return _refuse('A theme', 'it says it is from the gallery, and the gallery does not list it.', rule: PackRule.format);
+    }
+    return installBytes(bytes, space: gallery ? galleryPackSpace : space, sourceName: gallery ? 'Gallery' : sourceName, gallery: gallery);
+  }
+
+  /// Checks [bytes] as the scooter checks every pack, re-encodes its
+  /// pictures and stores it: the inbox's path and the gallery's. The stored
+  /// id when installed; null, with the rider told why, when not.
+  /// [gallery]: its hash is in a gallery index OpenDash verified.
+  /// [stage]: the next version of an installed pack, written beside it for a
+  /// trial (`PackStore.stage`); the installed one stays until Keep.
+  Future<String?> installBytes(Uint8List bytes, {required String space, required String sourceName, bool gallery = false, bool stage = false}) async {
+    final store = ref.read(packStoreProvider);
+    if (store == null) return null;
+    final sha = sha256Hex(bytes);
+    final parsed = await Isolate.run(() => parsePack(bytes, fromGallery: gallery));
     final pack = parsed.pack;
     if (pack == null) return _refuse('A theme', parsed.refusals.first.message, rule: parsed.refusals.first.rule);
     final id = 'pack:$space/${pack.id}';
@@ -232,9 +260,11 @@ class PackInbox extends Notifier<void> {
     if (pack.dash case PackBase(id: final base) when base != 'classic') {
       return _refuse(pack.name, 'it needs a newer OpenDash.', id: id, rule: PackRule.format);
     }
-    if (store.index().where((p) => p.storedId == id).firstOrNull case final old? when old.version >= pack.version) {
+    final old = store.index().where((p) => p.storedId == id).firstOrNull;
+    if (old != null && old.version >= pack.version) {
       return _refuse(pack.name, 'version ${old.version} is already installed.', id: id);
     }
+    if (stage && old == null) return _refuse(pack.name, 'it is not installed.', id: id);
     final codec = ref.read(pictureCodecProvider);
     final pictures = <String, PackPicture>{};
     final pngs = <String, Uint8List>{};
@@ -249,15 +279,35 @@ class PackInbox extends Notifier<void> {
     final judged = judgePictures(pack, pictures);
     if (judged.refusal case final r?) return _refuse(pack.name, r.message, id: id, rule: r.rule);
     final scrims = judged.scrims;
-    final origin = space == 'local' ? 'Yours' : sourceName;
-    final failed = store.write(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: BuildInfo.number ?? 0);
+    // "Gallery" is said only of a pack the gallery's index proved; a source
+    // may not borrow the word.
+    final origin = gallery
+        ? 'Gallery'
+        : space == 'local'
+            ? 'Yours'
+            : sourceName.toLowerCase().contains('gallery')
+                ? 'Other source'
+                : sourceName;
+    final build = BuildInfo.number ?? 0;
+    if (stage) {
+      final failed = store.stage(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: build, gallery: gallery);
+      if (failed != null) return _refuse(pack.name, failed, id: id);
+      final theme = PackRegistry.loadStaged(store);
+      if (theme == null) {
+        store.discard();
+        return _refuse(pack.name, 'it could not be read back.', id: id);
+      }
+      logEvent('theme', 'pack_staged', {'id': id, 'version': pack.version, 'from': old!.version});
+      return theme.id;
+    }
+    final failed = store.write(id, bytes, pngs, scrims, name: pack.name, version: pack.version, origin: origin, build: build, gallery: gallery);
     if (failed != null) return _refuse(pack.name, failed, id: id);
     final entry = store.index().firstWhere((p) => p.storedId == id);
     final theme = PackRegistry.load(store, entry);
     if (theme == null) return _refuse(pack.name, 'it could not be read back.', id: id);
     PackRegistry.add(theme);
-    logEvent('theme', 'pack_installed', {'id': id, 'version': pack.version});
-    ref.read(toastProvider.notifier).show('${pack.name} is installed');
+    logEvent('theme', 'pack_installed', {'id': id, 'version': pack.version, if (gallery) 'gallery': true});
+    ref.read(toastProvider.notifier).show(old == null ? '${pack.name} is installed' : '${pack.name} is updated');
     return id;
   }
 
@@ -295,7 +345,7 @@ class PackInbox extends Notifier<void> {
   Future<String?> _stillPasses(PackStore store, StoredPack e) async {
     final files = store.read(e);
     if (files == null) return 'Its files changed on the scooter.';
-    final pack = parsePack(files.pack).pack;
+    final pack = parsePack(files.pack, fromGallery: e.gallery).pack;
     if (pack == null) return 'This OpenDash cannot read it.';
     final pictures = await _storedPictures(pack, files.pngPaths);
     if (pictures == null) return 'Its picture could not be read.';
