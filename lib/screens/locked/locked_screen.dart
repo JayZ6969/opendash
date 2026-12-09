@@ -652,6 +652,7 @@ class _BandLockFace extends ConsumerWidget {
         ),
         const Spacer(),
         Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(48, color: socColor)),
+        if (v.tenth != null) Text(v.tenth!, style: DashText.value(30, color: socColor)),
         Text('%', style: DashText.caption(24)),
         const SizedBox(width: 32),
         Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: DashText.value(48, color: rangeColor)),
@@ -715,6 +716,7 @@ class _ClassicLockFace extends ConsumerWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(v.soc == null ? '—' : '${v.soc}', key: const ValueKey('lock-soc'), style: DashText.value(72, color: socColor)),
+              if (v.tenth != null) Text(v.tenth!, style: DashText.value(42, color: socColor)),
               Text('%', style: DashText.caption(30)),
               const SizedBox(width: 40),
               Text(v.range == null ? '—' : '${v.range}', key: const ValueKey('lock-range'), style: DashText.value(72, color: rangeColor)),

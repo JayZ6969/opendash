@@ -32,6 +32,7 @@ abstract final class RiderPrefs {
     PrefsKeys.use24h,
     PrefsKeys.useMiles,
     PrefsKeys.useFahrenheit,
+    PrefsKeys.chargingPercentDecimal,
     PrefsKeys.lockDate,
     PrefsKeys.shortcutKey,
     PrefsKeys.tempsAll,
@@ -70,6 +71,7 @@ abstract final class RiderPrefs {
     PrefsKeys.use24h: RiderSeed.fromOwner,
     PrefsKeys.useMiles: RiderSeed.fromOwner,
     PrefsKeys.useFahrenheit: RiderSeed.fromOwner,
+    PrefsKeys.chargingPercentDecimal: RiderSeed.fromOwner,
     PrefsKeys.lockDate: RiderSeed.fromOwner,
     // The speed-limit warning, and the regen, alarm and sensitivity the
     // scooter replays over whatever is here.

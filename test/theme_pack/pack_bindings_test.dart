@@ -122,6 +122,7 @@ const fields = <String, String>{
   'LockView.time': 'lock.time',
   'LockView.date': 'lock.date',
   'LockView.soc': 'lock.soc, and lock.value without its sign',
+  'LockView.tenth': 'lock.soc, and lock.value without its sign',
   'LockView.socSeen': 'core colours the readout',
   'LockView.level': 'core colours the readout, and lock.level',
   'LockView.range': 'lock.range',

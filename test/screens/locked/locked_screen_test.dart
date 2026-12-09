@@ -266,6 +266,27 @@ void main() {
     });
   });
 
+  testWidgets('charging decimals are opt-in on the lock screen', (tester) async {
+    await pumpLocked(tester);
+    v().put((s) => s.copyWith(
+          isCharging: true,
+          vehicleState: VehicleState.charging,
+          chargingState: ChargingState.charging,
+          batterySoc: 83,
+          rawBatterySoc: 82.6,
+          socSeen: true,
+          hhmisConnected: true,
+        ));
+    await settle(tester);
+    expect(text(tester, 'lock-soc'), '83');
+    expect(find.text('.6'), findsNothing);
+
+    container.read(chargingPercentDecimalProvider.notifier).set(true);
+    await settle(tester);
+    expect(text(tester, 'lock-soc'), '82');
+    expect(find.text('.6'), findsOneWidget);
+  });
+
   // Audit 2026-11-29: "—" for 45 and 66 minutes after a restart while the
   // scooter slept. The last values seen stand in, dimmed.
   group('last values seen', () {

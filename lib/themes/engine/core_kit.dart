@@ -593,7 +593,7 @@ final todayViewProvider = Provider<TodayView>((ref) {
 
 /// The same decisions as core's charging screen (`ChargingScreen`).
 ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
-    {required bool useMiles, required bool useF, required bool use24, required DateTime now, ModeRangeScale? scale}) {
+    {required bool useMiles, required bool useF, required bool use24, required DateTime now, ModeRangeScale? scale, bool showPercentDecimal = false}) {
   final cs = v.chargingState;
   final stalled = cs == ChargingState.initializing || cs == ChargingState.notCharging || v.fcChargeIdle;
   final complete = v.chargingComplete;
@@ -611,8 +611,8 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
       );
   return ChargingView(
     soc: v.socKnown ? v.batterySoc : null,
-    whole: socPrecise(v)?.$1,
-    tenth: socPrecise(v)?.$2,
+    whole: showPercentDecimal ? socPrecise(v)?.$1 : null,
+    tenth: showPercentDecimal ? socPrecise(v)?.$2 : null,
     status: chargeLabel(v),
     charging: charging,
     complete: complete,
@@ -646,6 +646,7 @@ final chargingViewProvider = Provider<ChargingView>((ref) {
   final useMiles = ref.watch(useMilesProvider);
   final useF = ref.watch(useFahrenheitProvider);
   final use24 = ref.watch(use24HourProvider);
+  final showPercentDecimal = ref.watch(chargingPercentDecimalProvider);
   final trueRange = ref.watch(trueRangeProvider);
   final riding = ref.watch(screenStateProvider) == ScreenState.riding;
   final health = ref.watch(batteryHealthProvider.select((h) => (h.rangeBasis, h.latestRawSoc)));
@@ -659,7 +660,7 @@ final chargingViewProvider = Provider<ChargingView>((ref) {
   );
   // The vehicle clock ticks every minute, so the times move on.
   return ref.watch(vehicleProvider
-      .select((v) => chargingViewFor(v, e, useMiles: useMiles, useF: useF, use24: use24, now: TrustedClock.wall(), scale: scale)));
+      .select((v) => chargingViewFor(v, e, useMiles: useMiles, useF: useF, use24: use24, now: TrustedClock.wall(), scale: scale, showPercentDecimal: showPercentDecimal)));
 });
 
 /// As core's charging screen lists them: the last five.

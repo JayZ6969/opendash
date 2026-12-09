@@ -573,8 +573,8 @@ class ChargingView {
 
   /// The scooter's precise level as the charging screen shows it, 82.4 %
   /// as [whole] 82 and [tenth] ".4". Themes can place the decimal with the
-  /// number or style it separately. Both are null at 100 %, or while the
-  /// precise level is not known: then [soc] is shown.
+  /// number or style it separately. Both are null unless the rider enabled
+  /// charging decimals and the precise level is known: then [soc] is shown.
   /// The scooter's whole number (on the dashboards) can be one higher: it
   /// rounds the same level its own way (2026-12-07 log: never a full
   /// percent apart in 20 312 heartbeats).
@@ -675,6 +675,7 @@ class LockView {
     required this.time,
     required this.date,
     required this.soc,
+    this.tenth,
     required this.socSeen,
     required this.level,
     required this.range,
@@ -694,6 +695,11 @@ class LockView {
   /// Null until the scooter reports one, unless an earlier session saw one:
   /// then that, with [socSeen] set, to be drawn dimmed.
   final int? soc;
+
+  /// A charging level's opt-in fractional percent, in the form ".4".
+  /// Null when the setting is off, the scooter is not charging, or a precise
+  /// level is not known.
+  final String? tenth;
   final bool socSeen;
   final Level level;
 
@@ -720,6 +726,7 @@ class LockView {
       other.time == time &&
       other.date == date &&
       other.soc == soc &&
+      other.tenth == tenth &&
       other.socSeen == socSeen &&
       other.level == level &&
       other.range == range &&
@@ -729,7 +736,7 @@ class LockView {
       other.charge == charge &&
       other.notCharging == notCharging;
   @override
-  int get hashCode => Object.hash(time, date, soc, socSeen, level, range, rangeDim, limp, unit, charge, notCharging);
+  int get hashCode => Object.hash(time, date, soc, tenth, socSeen, level, range, rangeDim, limp, unit, charge, notCharging);
 }
 
 /// A colour for a [Level] in [p], with [normal] for the calm case.
@@ -940,8 +947,8 @@ Reading chargingReading(ChargingView v, String field) => switch (field) {
 Reading lockReading(LockView v, String field) => switch (field) {
       'time' => Reading(v.time),
       'date' => Reading(v.date ?? ''),
-      'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}%', level: v.level, dim: v.socSeen),
-      'value' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}', level: v.level, dim: v.socSeen),
+      'soc' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}${v.tenth ?? ''}%', level: v.level, dim: v.socSeen),
+      'value' => v.soc == null ? const Reading(_dash, dim: true) : Reading('${v.soc}${v.tenth ?? ''}', level: v.level, dim: v.socSeen),
       'range' => v.range == null ? const Reading(_dash, dim: true) : Reading('${v.range}', level: v.rangeLevel, dim: v.rangeDim),
       'unit' => Reading(v.unit),
       'unitWord' => Reading('${v.unit} ${v.limp ? 'limp' : 'range'}'.toUpperCase(), level: v.rangeLevel),

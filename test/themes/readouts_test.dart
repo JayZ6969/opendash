@@ -11,8 +11,9 @@ import 'package:opendash/themes/engine/theme_api.dart';
 /// only what core already shows, and nothing while it is unknown.
 void main() {
   final now = DateTime(2026, 11, 29, 14, 0);
-  ChargingView view(VehicleData v, {double kw = 2.4}) =>
-      chargingViewFor(v, ChargeEnergyState(chargingPowerKw: kw, currentKwh: 0.8), useMiles: false, useF: false, use24: true, now: now);
+  ChargingView view(VehicleData v, {double kw = 2.4, bool showPercentDecimal = false}) =>
+      chargingViewFor(v, ChargeEnergyState(chargingPowerKw: kw, currentKwh: 0.8),
+          useMiles: false, useF: false, use24: true, now: now, showPercentDecimal: showPercentDecimal);
 
   const charging = VehicleData(
     isCharging: true,
@@ -30,22 +31,46 @@ void main() {
     VehicleData at(int soc, double raw) => charging.copyWith(batterySoc: soc, rawBatterySoc: raw, socSeen: true, hhmisConnected: true);
 
     test("the scooter's precise level, cut to a tenth: 82.47 is 82 and .4", () {
-      final c = view(at(82, 82.47));
+      final c = view(at(82, 82.47), showPercentDecimal: true);
       expect((c.whole, c.tenth, c.shownSoc), (82, '.4', 82));
     });
 
+    test('the decimal is off by default and does not change the whole percent', () {
+      final c = view(at(82, 82.47));
+      expect((c.whole, c.tenth, c.shownSoc), (null, null, 82));
+    });
+
     test('its own whole number, which the dashboards show, may be one higher', () {
-      final c = view(at(83, 82.6));
+      final c = view(at(83, 82.6), showPercentDecimal: true);
       expect((c.whole, c.tenth), (82, '.6'), reason: '82.6 % on the charger, 83 % on the dash: the same level');
     });
 
     test('at 100, or unknown, or a percent and more apart: the whole number alone', () {
       for (final v in [at(100, 99.96), at(42, 0), at(42, 44.2), charging.copyWith(rawBatterySoc: 42.5, socSeen: false, hhmisConnected: true)]) {
-        final c = view(v);
+        final c = view(v, showPercentDecimal: true);
         expect((c.whole, c.tenth), (null, null), reason: '${v.batterySoc} / ${v.rawBatterySoc}');
         expect(c.shownSoc, c.soc);
       }
     });
+  });
+
+  test('the lock readouts carry the opt-in charging decimal for every pack layout', () {
+    const lock = LockView(
+      time: '14:00',
+      date: null,
+      soc: 82,
+      tenth: '.4',
+      socSeen: false,
+      level: Level.normal,
+      range: null,
+      rangeDim: false,
+      limp: false,
+      unit: 'km',
+      charge: 'Charging',
+      notCharging: false,
+    );
+    expect(lockReading(lock, 'soc').text, '82.4%');
+    expect(lockReading(lock, 'value').text, '82.4');
   });
 
   group('the charging face', () {
