@@ -680,6 +680,9 @@ class PlatformPlugin private constructor(
         @Suppress("DEPRECATION")
         val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), activity.packageName)
         if (mode != android.app.AppOpsManager.MODE_ALLOWED) return null
+        // The last resumed package can outlive the lit screen. It must
+        // not trigger a return from projection while the display is off.
+        if (activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return ""
         val usage = activity.getSystemService(android.app.usage.UsageStatsManager::class.java) ?: return null
         val now = System.currentTimeMillis()
         // The clock is set from the network after boot and can jump.
