@@ -8,6 +8,7 @@ import 'package:opendash/main.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/providers/mock_provider.dart';
 import 'package:opendash/state/active_theme.dart';
+import 'package:opendash/state/format_settings.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
@@ -94,6 +95,7 @@ void main() {
 
   testWidgets('charging: Apex draws its own face, Classic keeps its screen', (tester) async {
     final c = await boot(tester);
+    c.read(chargingPercentDecimalProvider.notifier).set(true);
     c.read(vehicleProvider.notifier).setCharging(true);
     await settle(tester);
     expect(key('apex-charging'), findsOneWidget);
