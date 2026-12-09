@@ -18,13 +18,13 @@ import 'package:opendash/state/shortcut_key.dart';
 import 'package:opendash/state/toast_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show shortcutGate;
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 
 import 'conformance/support.dart';
 import 'helpers/apex.dart';
+import 'themes/classic_layout_fixture.dart';
 
 Finder k(String key) => find.byKey(ValueKey(key));
 
@@ -103,7 +103,7 @@ void main() {
     });
   });
 
-  final themes = <DashSkin>[apexTheme, const ClassicTheme()];
+  final themes = <DashSkin>[apexTheme, classicTheme];
   for (final theme in themes) {
     final apex = theme.id == 'apex';
     // Apex writes its keys in capitals; Classic in its own words.
@@ -350,7 +350,7 @@ void main() {
 
   group('Settings → General', () {
     testWidgets('Shortcut key: the installed apps and None, then a way to Apps for the rest; a tap chooses', (tester) async {
-      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      final c = await boot(tester, classicTheme, installed: ['maps']);
       c.read(settingsScreenOpenProvider.notifier).open();
       await settle(tester);
       await tester.tap(k('section-general'));
@@ -422,7 +422,7 @@ void main() {
 
   group('Classic placement', () {
     testWidgets('no shortcut chosen: the trunk takes the ladder\'s column, no hole; choosing one puts it first', (tester) async {
-      final c = await boot(tester, const ClassicTheme(), installed: ['maps']);
+      final c = await boot(tester, classicTheme, installed: ['maps']);
       expect(k('shortcut-key'), findsNothing);
       expect(rect(tester, 'dash-trunk').left, ClassicLayout.leftColumn);
       c.read(shortcutChoiceProvider.notifier).choose('maps');
@@ -436,7 +436,7 @@ void main() {
     // from the dial's box. In the ladder's column it is the outermost left
     // target, nearest the left thumb, and 120 px clear of the dial.
     testWidgets('in the ladder\'s column, the trunk inward beside it; it stays put on the move', (tester) async {
-      final c = await boot(tester, const ClassicTheme(), installed: ['maps'], choose: 'maps');
+      final c = await boot(tester, classicTheme, installed: ['maps'], choose: 'maps');
       final key = rect(tester, 'shortcut-key');
       final trunk = rect(tester, 'dash-trunk');
       expect(key, const Rect.fromLTWH(72, ClassicLayout.trunkTop, 108, 96));

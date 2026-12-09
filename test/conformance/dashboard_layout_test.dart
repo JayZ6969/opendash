@@ -28,7 +28,6 @@ import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart' show modePickerOpenProvider;
 import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/themes/registry.dart';
@@ -42,6 +41,7 @@ import '../theme_pack/fixture_packs.dart';
 import '../themes/host_test_themes.dart';
 import 'support.dart';
 import 'package:opendash/state/backup_controls.dart';
+import '../themes/classic_layout_fixture.dart';
 
 /// What the dashboard puts on the glass, by key, with Classic's cluster and
 /// the right edge's panel (the host test themes'). Nothing in this list may
@@ -1081,7 +1081,11 @@ final choiceOnly = <String, bool Function(DashSkin)>{
 
 /// The themes conformance runs: every registered one, and a test theme for
 /// each host choice none of them uses yet.
-final conformanceThemes = [...themeRegistry, ...hostTestThemes, ...packFixtureThemes];
+List<DashSkin> get conformanceThemes => [
+  ...themeRegistry,
+  ...hostTestThemes,
+  ...packFixtureThemes,
+];
 
 void main() {
   // These tests are about the beam key, a backup control that is off by default.

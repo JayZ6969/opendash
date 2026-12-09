@@ -17,9 +17,10 @@ import '../../theme/tokens.dart';
 import '../../widgets/gauges/speed_dial.dart' show DialMark;
 import '../../state/active_theme.dart';
 import '../../state/ground.dart';
-import '../../themes/classic/classic_theme.dart';
+import '../../themes/registry.dart' show classicTheme;
 import '../../themes/engine/core_kit.dart';
 import '../../themes/engine/theme_api.dart';
+import '../../themes/pack/pack_theme.dart';
 import '../../widgets/status_bar/status_bar.dart';
 
 /// The host frame of the riding and parked dashboard: core's background,
@@ -46,7 +47,11 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   /// Classic's boot-button row; the charging screen puts its own there.
-  static const trunkTop = ClassicLayout.trunkTop;
+  static double get trunkTop {
+    final classic = classicTheme as PackTheme;
+    final elements = (classic.layout!.dash as PackElements).elements;
+    return elements.whereType<PackClassic>().firstWhere((e) => e.name == 'leftKeys').rect.top;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

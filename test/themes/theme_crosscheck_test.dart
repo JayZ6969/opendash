@@ -30,7 +30,7 @@ import '../conformance/support.dart';
 import '../helpers/stock.dart';
 import '../helpers/apex.dart';
 
-final classic = themeRegistry.first;
+DashSkin get classic => classicTheme;
 final apex = apexTheme;
 
 Future<ProviderContainer> boot(WidgetTester tester, DashSkin theme, {bool unlock = true, List overrides = const []}) async {

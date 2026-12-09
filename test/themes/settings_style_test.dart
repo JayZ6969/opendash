@@ -11,8 +11,8 @@ import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/theme/colors.dart';
 import 'package:opendash/theme/tokens.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
 
 import '../conformance/support.dart';
 import '../helpers/apex.dart';
@@ -36,12 +36,12 @@ void main() {
   tearDown(() => DashColors.current = DashTheme.dark);
 
   test('Classic keeps core\'s look: its style is the default', () {
-    expect(const ClassicTheme().host.settings.isCore, isTrue);
+    expect(classicTheme.host.settings.isCore, isTrue);
     expect(apexTheme.host.settings.isCore, isFalse);
   });
 
   testWidgets('Classic: the rail in Archivo, as written, the open section in bone', (tester) async {
-    await _settings(tester, const ClassicTheme());
+    await _settings(tester, classicTheme);
     final open = _style(tester, 'Display');
     expect(open.fontFamily, 'Archivo');
     expect(open.color, DashColors.bone);

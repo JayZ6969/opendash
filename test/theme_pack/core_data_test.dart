@@ -9,7 +9,6 @@ import 'package:opendash/theme/tokens.dart';
 import 'package:opendash/theme/typography.dart';
 import 'package:opendash/theme_pack/core_data.dart';
 import 'package:opendash/theme_pack/pack_scenes.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
 import 'package:opendash/widgets/controls/control_panel.dart';
@@ -95,7 +94,7 @@ void main() {
 
   test('Classic\'s protected regions', () {
     expect([for (final r in PackCore.classicProtected) (r.id, r.rect, r.kind)],
-        [for (final r in const ClassicTheme().protectedRegions) (r.id, r.rect, r.kind.name)]);
+        [for (final r in classicTheme.protectedRegions) (r.id, r.rect, r.kind.name)]);
   });
 
   test('the lock face', () => expect(PackCore.lockFace, const LockStyle().faceRect));

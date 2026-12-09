@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/state/ground.dart';
 import 'package:opendash/state/riding_lockout.dart';
 import 'package:opendash/state/theme_choice.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/core_kit.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
@@ -63,7 +62,7 @@ void main() {
   });
 
   group('which ground', () {
-    final classic = const ClassicTheme();
+    final classic = classicTheme;
     final palette = classic.defaultNight.palette;
     const own = {
       'dash': {'file': '/files/themes/own/classic-dash.png', 'scrims': {'speed': 0.3, 'trip-strip': 0.1}},

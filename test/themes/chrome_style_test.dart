@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opendash/models/vehicle_data.dart';
 import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/theme/typography.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
+import 'package:opendash/themes/registry.dart';
 
 import '../conformance/support.dart';
 import '../helpers/apex.dart';
@@ -35,14 +35,14 @@ void main() {
   setUpAll(loadDashFonts);
 
   test('Classic keeps core\'s chrome; Apex sets Barlow capitals', () {
-    expect(const ClassicTheme().host.chrome.fontFamily, isNull);
-    expect(const ClassicTheme().host.chrome.upperCase, isFalse);
+    expect(classicTheme.host.chrome.fontFamily, isNull);
+    expect(classicTheme.host.chrome.upperCase, isFalse);
     expect(apexTheme.host.chrome.fontFamily, apexFamily);
     expect(apexTheme.host.chrome.upperCase, isTrue);
   });
 
   testWidgets('Classic: the banner in Archivo, as written', (tester) async {
-    await _alert(tester, const ClassicTheme());
+    await _alert(tester, classicTheme);
     final title = _text(tester, 'alert-title');
     expect(title.style!.fontFamily, DashText.family);
     expect(title.data, isNot(title.data!.toUpperCase()));

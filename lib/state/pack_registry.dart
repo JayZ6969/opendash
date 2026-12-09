@@ -4,7 +4,7 @@ import '../theme/pack_colors.dart';
 import '../theme_pack/pack_format.dart';
 import '../themes/engine/theme_api.dart';
 import '../themes/pack/pack_theme.dart';
-import '../themes/registry.dart';
+import '../themes/registry.dart' show classicTheme, classicThemeId, themeRegistry, installedThemes, stagedThemes, registerGalleryTheme, unregisterGalleryTheme;
 import 'pack_store.dart';
 
 /// Turns installed packs into themes, and keeps `installedThemes` in step.
@@ -16,15 +16,15 @@ abstract final class PackRegistry {
   /// stop it: a pack that cannot be read, or that throws, is left out, and
   /// the files are held to their sizes only. `PackInbox.recheck` verifies
   /// every byte once the dash is up, off the UI thread.
-  static void atBoot({PackStore? store, List<int>? systemClassic}) {
+  static bool atBoot({PackStore? store, List<int>? systemClassic}) {
     clear();
-    _registerSystemClassic(systemClassic);
     for (final id in PackCore.galleryThemeIds) {
       unregisterGalleryTheme(id);
     }
+    if (!registerSystemClassic(systemClassic ?? _systemClassicBytes)) return false;
     try {
       store ??= PackStore.atBoot();
-      if (store == null) return;
+      if (store == null) return true;
       store.tidy();
       // A trial does not outlive the run it was started in.
       store.discard();
@@ -39,19 +39,23 @@ abstract final class PackRegistry {
     } catch (_) {
       // No packs this run rather than no dashboard.
     }
+    return true;
   }
 
+  static List<int>? _systemClassicBytes;
+
   /// Loads Classic from the bundled system pack. A missing, damaged or
-  /// refused definition leaves the code theme at the head of the registry.
-  static bool _registerSystemClassic(List<int>? bytes) {
-    themeRegistry.removeWhere((t) => t.id == codeClassic.id);
-    themeRegistry.insert(0, codeClassic);
+  /// refused definition leaves no Classic theme registered, so startup can
+  /// enter the theme-independent recovery screen.
+  static bool registerSystemClassic(List<int>? bytes) {
+    themeRegistry.removeWhere((t) => t.id == classicThemeId);
+    _systemClassicBytes = bytes == null ? null : List<int>.unmodifiable(bytes);
     if (bytes == null) return false;
     try {
       final pack = parsePack(bytes, fromSystemClassic: true).pack;
       if (pack == null ||
           !pack.systemClassic ||
-          pack.id != codeClassic.id ||
+          pack.id != classicThemeId ||
           pack.name != 'Classic' ||
           !_hasSystemClassicLayout(pack) ||
           pack.assets.isNotEmpty ||
@@ -60,7 +64,7 @@ abstract final class PackRegistry {
       }
       final skin = fromPack('classic', pack, const {}, const {});
       if (skin == null || skin.host.validate().isNotEmpty) return false;
-      themeRegistry[0] = skin;
+      themeRegistry.insert(0, skin);
       return true;
     } catch (_) {
       return false;
@@ -258,9 +262,9 @@ abstract final class PackRegistry {
     if (!pack.systemClassic && storedId == 'classic') return null;
     final host = layout ? hostOf(pack.host) : null;
     if (layout && host == null) return null;
-    // Gallery packs that name Classic use the loaded system pack, or the
-    // emergency code theme when the bundled definition could not be read.
-    final base = classicTheme;
+    // Only packs with `dash.base: classic` use this; a layout pack, including
+    // system Classic, carries its own rendered elements.
+    final base = pack.systemClassic ? null : classicTheme;
     // [regions]: scrim name to where it lies.
     BackgroundSpec? ground(
       PackGround g,
@@ -295,7 +299,7 @@ abstract final class PackRegistry {
     // strip, drawn with no band of its own, has its own.
     final dashRegions = layout
         ? {if (pack.host.stripClear) StripStyle.regionId: StripStyle.band}
-        : {for (final r in base.protectedRegions) 'classic.${r.id}': r.rect};
+        : {for (final r in base!.protectedRegions) 'classic.${r.id}': r.rect};
     final lockRegions = {
       for (final r in PackCore.lockRegionsFor(
         pack.host.lockLayout,

@@ -9,7 +9,6 @@ import 'package:opendash/state/pack_store.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/usage_ping.dart';
 import 'package:opendash/theme_pack/pack_format.dart';
-import 'package:opendash/themes/classic/classic_theme.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/pack/pack_theme.dart';
 import 'package:opendash/themes/registry.dart';
@@ -42,11 +41,11 @@ void main() {
     expect(t.id, 'pack:local/dusk');
     expect(t.name, 'Dusk');
     expect(t.palettes.map((p) => p.id), ['night']);
-    expect(t.protectedRegions.map((r) => r.id), const ClassicTheme().protectedRegions.map((r) => r.id));
-    expect(t.host.quickControls, const ClassicTheme().host.quickControls);
+    expect(t.protectedRegions.map((r) => r.id), classicTheme.protectedRegions.map((r) => r.id));
+    expect(t.host.quickControls, classicTheme.host.quickControls);
     final g = t.background(t.defaultNight.palette) as ImageBackground;
     expect(g.path, '/files/sky.png');
-    final speed = const ClassicTheme().protectedRegions.firstWhere((r) => r.id == 'speed').rect;
+    final speed = classicTheme.protectedRegions.firstWhere((r) => r.id == 'speed').rect;
     expect(g.scrims.single.rect, speed);
     expect(g.scrims.single.opacity, 0.25);
     expect(t.lockBackground(t.defaultNight.palette), isA<GradientBackground>());
@@ -61,7 +60,7 @@ void main() {
     ];
     final t = PackRegistry.fromPack('pack:local/dusk', parsePack(utf8.encode(jsonEncode(j))).pack!, {'sky': '/files/sky.png'}, const {})!;
     expect(t.onlySide, 'dark');
-    expect(const ClassicTheme().onlySide, isNull);
+    expect(classicTheme.onlySide, isNull);
     expect(t.credits!.note, 'Drawn on a train.\n\nLeaf icons, by A. Maker. Licence: CC-BY-3.0. https://example.org/leaves');
   });
 

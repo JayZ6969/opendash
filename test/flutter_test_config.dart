@@ -26,6 +26,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // Themes are sourced from the gallery repo. CI checks it out and assembles
   // the signed gallery's pack sources before running the conformance suite.
   PackRegistry.clear();
+  if (!PackRegistry.registerSystemClassic(
+    File('assets/system/classic.odtheme').readAsBytesSync(),
+  )) {
+    throw StateError('The bundled Classic system pack did not load in tests');
+  }
   GalleryFixtures.loadIntoRegistry();
   CatalogStore.debugUseBundled(
     File('test/fixtures/catalog/bundled.json').readAsStringSync(),

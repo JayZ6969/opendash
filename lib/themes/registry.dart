@@ -1,19 +1,16 @@
-import 'classic/classic_theme.dart';
 import 'engine/theme_api.dart';
 import 'pack/pack_theme.dart';
 
-/// Every theme a rider can choose. The bundled Classic pack is first when it
-/// loads; the code Classic remains first as its emergency fallback.
+/// Every theme a rider can choose. Classic is loaded from the bundled system
+/// pack before the app starts; gallery packs join after it.
 /// A theme whose host choices do not validate is refused here; the rest of
 /// what it must meet is `test/conformance`.
 ///
 /// Classic is the only system theme. Gallery themes join this registry after
 /// their signed pack is installed.
-final List<DashSkin> themeRegistry = [codeClassic];
+const classicThemeId = 'classic';
 
-/// Emergency Classic as code: what every theme falls back to if the bundled
-/// system pack cannot load, and what `dash.base: classic` uses in that case.
-const DashSkin codeClassic = ClassicTheme();
+final List<DashSkin> themeRegistry = [];
 
 /// Theme packs the rider installed, after the registry's (`PackRegistry`).
 final List<DashSkin> installedThemes = [];
@@ -34,7 +31,10 @@ List<DashSkin> get allThemes => [
 /// themes share one, and every pack is drawn by `pack/`.
 String themeFolder(DashSkin t) => t is PackTheme ? 'pack' : t.id;
 
-DashSkin get classicTheme => themeRegistry.first;
+DashSkin get classicTheme => themeRegistry.firstWhere(
+  (theme) => theme.id == classicThemeId,
+  orElse: () => throw StateError('The bundled Classic theme pack is unavailable'),
+);
 
 /// The one place an id becomes a theme: the registry's, then installed
 /// packs, then a staged update. Official gallery themes are registered under
@@ -44,7 +44,7 @@ DashSkin themeById(String id) =>
 
 /// Adds an installed gallery theme under its stable public id.
 bool registerGalleryTheme(DashSkin copy) {
-  if (copy.id == codeClassic.id || !PackCore.galleryIds.contains(copy.id))
+  if (copy.id == classicThemeId || !PackCore.galleryIds.contains(copy.id))
     return false;
   if (copy.host.validate().isNotEmpty || copy.palettes.isEmpty) return false;
   themeRegistry.removeWhere((t) => t.id == copy.id);
@@ -59,4 +59,4 @@ bool registerGalleryTheme(DashSkin copy) {
 /// Removes an installed gallery theme. Its id resolves to Classic until it
 /// is installed again.
 void unregisterGalleryTheme(String id) =>
-    themeRegistry.removeWhere((t) => t.id == id && t.id != codeClassic.id);
+    themeRegistry.removeWhere((t) => t.id == id && t.id != classicThemeId);

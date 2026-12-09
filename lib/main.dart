@@ -96,7 +96,7 @@ import 'state/whats_new.dart';
 import 'state/hints.dart';
 import 'state/control_panel.dart';
 import 'state/diagnostics_absent.dart';
-import 'themes/engine/theme_api.dart' show AppsEntry, QuickControlsPull;
+import 'themes/engine/theme_api.dart' show AppsEntry, LockStyle, QuickControlsPull;
 import 'state/strip_edge.dart';
 import 'widgets/controls/apps_swipe_zone.dart';
 import 'state/safety_watchdog.dart';
@@ -154,6 +154,7 @@ ProviderContainer? _currentContainer;
 /// `AppLifecycleListener` below. Boot-time force-stop checks this so it
 /// doesn't kill stock HHMIC the user just intentionally launched.
 bool _foreground = true;
+bool _systemThemeRecovery = false;
 
 AidlVehicleNotifier? _aidlVehicle() {
   final vehicle = _currentContainer?.read(vehicleProvider.notifier);
@@ -175,6 +176,15 @@ Future<bool> _updateFellBack() async {
         starts > 3;
   } catch (_) {
     return false;
+  }
+}
+
+Future<List<int>?> _loadSystemClassic() async {
+  try {
+    final bytes = await rootBundle.load('assets/system/classic.odtheme');
+    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+  } catch (_) {
+    return null;
   }
 }
 
@@ -239,18 +249,15 @@ Future<void> main() async {
   }
   final firstStart = WhatsNew.firstStart();
   WhatsNew.decideSeen();
-  List<int>? systemClassic;
-  try {
-    final bytes = await rootBundle.load('assets/system/classic.odtheme');
-    systemClassic = bytes.buffer.asUint8List(
-      bytes.offsetInBytes,
-      bytes.lengthInBytes,
-    );
-  } catch (_) {
-    // Keep the code Classic available if the bundled system pack is missing.
+  final themesReady = PackRegistry.atBoot(
+    systemClassic: await _loadSystemClassic(),
+  );
+  _systemThemeRecovery = !themesReady;
+  if (themesReady) {
+    ThemeOffer.decideSeen(firstStart: firstStart);
+  } else {
+    logEvent('theme', 'system_classic_unavailable');
   }
-  PackRegistry.atBoot(systemClassic: systemClassic);
-  ThemeOffer.decideSeen(firstStart: firstStart);
   bootMark('installed_themes_loaded');
   registerFontLicenses();
   TrustedClock.init();
@@ -270,7 +277,14 @@ Future<void> main() async {
         await defaultPlatformService().companionThemePending() != null;
   } catch (_) {}
   AppErrorNotifier.onRestart = _start;
-  _start(themeHandoffPending: themeHandoffPending);
+  if (themesReady) {
+    _start(themeHandoffPending: themeHandoffPending);
+  } else {
+    _startSystemThemeRecovery(
+      firstStart: firstStart,
+      themeHandoffPending: themeHandoffPending,
+    );
+  }
 }
 
 /// The theme the last process froze on, for the first [_start] only.
@@ -389,6 +403,7 @@ Future<void> _startAnalytics() async {
   // the scooter's HHMIS slot would be claimed back).
   var borrowed = false;
   bool overlaid() =>
+      !_systemThemeRecovery &&
       _currentContainer?.read(appSurfaceProvider) == AppSurface.overlay;
   AppLifecycleListener(
     onStateChange: (state) => logger.log('app', 'lifecycle', {
@@ -398,12 +413,13 @@ Future<void> _startAnalytics() async {
     // The HHMIS slot watchdog runs only while we are in front; paused, the
     // stock dashboard may own the slot.
     onResume: () {
+      _foreground = true;
+      _aidlVehicle()?.onLifecycleResume();
+      if (_systemThemeRecovery) return;
       if (overlaid()) {
         borrowed = true;
         return;
       }
-      _foreground = true;
-      _aidlVehicle()?.onLifecycleResume();
       if (useAidlVehicle)
         _currentContainer
             ?.read(batteryDiagnosticsProvider.notifier)
@@ -418,7 +434,7 @@ Future<void> _startAnalytics() async {
       _currentContainer?.read(appManagerProvider.notifier).onResume();
     },
     onInactive: () {
-      if (overlaid() || borrowed) return;
+      if (_systemThemeRecovery || overlaid() || borrowed) return;
       _currentContainer?.read(appManagerProvider.notifier).onInactive();
     },
     onPause: () {
@@ -429,6 +445,7 @@ Future<void> _startAnalytics() async {
       }
       _foreground = false;
       _aidlVehicle()?.onLifecyclePause();
+      if (_systemThemeRecovery) return;
       if (useAidlVehicle)
         _currentContainer
             ?.read(batteryDiagnosticsProvider.notifier)
@@ -450,6 +467,7 @@ Future<void> _startAnalytics() async {
 
 /// A fresh container every time, so a retry after a crash starts clean.
 void _start({bool themeHandoffPending = false}) {
+  _systemThemeRecovery = false;
   ErrorWidget.builder = (_) => ColoredBox(color: DashColors.ink);
   // Before anything reads the theme: one the catalogue took off is left
   // here, and one that keeps OpenDash from starting is set aside.
@@ -531,6 +549,104 @@ void _start({bool themeHandoffPending = false}) {
     final ok = await recoveryService.forceStopStockDashboard();
     logEvent('recovery', 'boot_force_stop', {'success': ok});
   });
+}
+
+/// A bad or missing bundled pack cannot use the normal app shell because
+/// that shell starts theme providers before drawing Safe Mode. This smaller
+/// shell keeps the existing OTA and Companion recovery actions available.
+void _startSystemThemeRecovery({
+  required bool firstStart,
+  required bool themeHandoffPending,
+}) {
+  _systemThemeRecovery = true;
+  final container = ProviderContainer(
+    overrides: [
+      storedThemeIdProvider.overrideWith(_RecoveryStoredThemeId.new),
+    ],
+  );
+  _currentContainer = container;
+  container.read(crashRecoveryProvider.notifier).enterSafeMode(
+    why: 'The bundled Classic theme pack is missing or invalid. Update OpenDash to restore it.',
+  );
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: _SystemThemeRecoveryApp(
+        onRetry: () {
+          unawaited(_retrySystemTheme(
+            firstStart: firstStart,
+            themeHandoffPending: themeHandoffPending,
+          ));
+        },
+      ),
+    ),
+  );
+  bootMark('runApp_called');
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    bootMark('first_frame');
+    _logCanvas('first_frame');
+  });
+  WidgetsBinding.instance.addObserver(_CanvasMetricsLog());
+}
+
+Future<void> _retrySystemTheme({
+  required bool firstStart,
+  required bool themeHandoffPending,
+}) async {
+  final ready = PackRegistry.atBoot(systemClassic: await _loadSystemClassic());
+  if (!ready) {
+    logEvent('theme', 'system_classic_retry_failed');
+    return;
+  }
+  ThemeOffer.decideSeen(firstStart: firstStart);
+  _currentContainer?.dispose();
+  _currentContainer = null;
+  _start(themeHandoffPending: themeHandoffPending);
+}
+
+class _SystemThemeRecoveryApp extends StatelessWidget {
+  const _SystemThemeRecoveryApp({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: appName,
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: DashColors.ink,
+      fontFamily: DashText.family,
+      colorScheme: ColorScheme.dark(
+        primary: DashColors.bone,
+        surface: DashColors.ink,
+      ),
+      useMaterial3: true,
+    ),
+    home: Center(
+      child: FittedBox(
+        child: SizedBox.fromSize(
+          size: designSize,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              SafeModeScreen(recoveryOnly: true, onRetry: onRetry),
+              const AccessPromptOverlay(recoveryOnly: true),
+              const PasscodeGateOverlay(lockStyle: LockStyle()),
+              const QrCardDialog(),
+              const AutoParkModal(),
+              const SafetyOverlay(),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RecoveryStoredThemeId extends StoredThemeId {
+  @override
+  String build() => 'classic';
 }
 
 class OpenDashApp extends ConsumerWidget {
