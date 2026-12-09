@@ -115,7 +115,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // 0.6.0-beta.15: none has a Show me.
       'dim-beam-telltale' || 'charging-decimal-style' || 'theme-handoff-result' => null,
       // 0.6.0-beta.16
-      'themes-library' => ['theme-library-body', 'theme-family-classic'],
+      'themes-library' => theme == 'apex' ? null : ['theme-library-body', 'theme-family-classic'],
       'theme-preview-artwork' || 'theme-preview-return' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
