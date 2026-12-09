@@ -32,6 +32,10 @@ void main() {
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    final link = find.byKey(const ValueKey('theme-library-link'));
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.ensureVisible(find.byKey(const ValueKey('accent-PARKED')));
     await tester.pump(const Duration(milliseconds: 500));
 

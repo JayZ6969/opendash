@@ -41,11 +41,11 @@ void main() {
   ScrollableState scrollable(WidgetTester tester, Finder of) =>
       tester.state<ScrollableState>(find.descendant(of: of, matching: find.byType(Scrollable)).first);
 
-  Future<ScrollableState> scrollDown(WidgetTester tester, Finder of, double by) async {
+  Future<ScrollableState> scrollDown(WidgetTester tester, Finder of, double by, {double minOffset = 100}) async {
     await tester.drag(of, Offset(0, -by));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     final s = scrollable(tester, of);
-    expect(s.position.pixels, greaterThan(100), reason: 'scrolled down first');
+    expect(s.position.pixels, greaterThan(minOffset), reason: 'scrolled down first');
     return s;
   }
 
@@ -68,23 +68,26 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Settings → Display keeps its place through an appearance change', (tester) async {
+  testWidgets('Themes keeps its place through a palette change', (tester) async {
     await pumpApp(tester);
     await openSettings(tester, SettingsSection.display);
-    final section = find.byKey(const ValueKey(SettingsSection.display));
-    final before = await scrollDown(tester, section, 400);
+    container.read(themeLibraryOpenProvider.notifier).open();
+    await settle(tester);
+    expect(container.read(settingsScreenOpenProvider), isTrue);
+    expect(container.read(themeLibraryOpenProvider), isTrue);
+    expect(k('theme-library-body'), findsOneWidget);
+    final page = find.byKey(const PageStorageKey('theme-library-scroll'));
+    final before = await scrollDown(tester, page, 400);
     final offset = before.position.pixels;
 
-    await switchTheme(tester, () {
-      final dark = container.read(shownThemeProvider).isLight ? Appearance.dark : Appearance.light;
-      container.read(dayNightStylesProvider.notifier).setAppearance(dark, source: 'test');
-    });
+    await switchTheme(tester, otherTheme);
 
-    final after = scrollable(tester, section);
+    final after = scrollable(tester, page);
     expect(identical(after, before), isFalse, reason: 'the tree was remounted');
     expect(after.position.pixels, offset);
     expect(container.read(settingsScreenOpenProvider), isTrue);
     expect(container.read(settingsSectionProvider), SettingsSection.display);
+    expect(container.read(themeLibraryOpenProvider), isTrue);
   });
 
   testWidgets('Settings → Riding keeps its place through a theme change; closing and switching still reset', (tester) async {

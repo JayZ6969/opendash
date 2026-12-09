@@ -71,6 +71,7 @@ void main() {
     c.read(settingsScreenOpenProvider.notifier).open();
     await tester.pump();
     c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
+    c.read(themeLibraryOpenProvider.notifier).open();
     await tester.pump(const Duration(milliseconds: 600));
   }
 
@@ -93,14 +94,14 @@ void main() {
     expect(themeCredits().map((e) => e.$1), contains('Dusk theme'));
   });
 
-  testWidgets('a long press offers Remove; the pack goes, and Classic takes its place when it was kept', (tester) async {
+  testWidgets('installed pack actions remove it; Classic takes its place when it was kept', (tester) async {
     ThemeChoice.load().switchTo(id).save();
     await open(tester);
     expect(c.read(storedThemeIdProvider), id);
     await show(tester, 'theme-family-$id');
-    await tester.longPress(k('theme-family-$id'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(k('pack-remove'));
+    await tester.tap(k('pack-menu-$id'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('pack-remove-$id'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(k('theme-family-$id'), findsNothing);
     expect(c.read(storedThemeIdProvider), 'classic');
@@ -121,9 +122,9 @@ void main() {
     expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Apex 2')), findsOneWidget);
     expect(find.descendant(of: k('theme-family-apex'), matching: find.text('Gallery')), findsOneWidget);
     expect(find.descendant(of: k('theme-group-installed'), matching: k('theme-family-apex')), findsNothing);
-    await tester.longPress(k('theme-family-apex'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(k('pack-remove'));
+    await tester.tap(k('pack-menu-apex'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('pack-remove-apex'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(k('theme-family-apex'), findsNothing);
     expect(c.read(storedThemeIdProvider), 'classic');

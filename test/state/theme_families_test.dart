@@ -154,4 +154,5 @@ void openThemeListForTest(ProviderContainer c) {
   c.read(settingsScreenOpenProvider.notifier).open();
   c.read(settingsSectionProvider.notifier).set(SettingsSection.display);
   c.read(themeListFocusProvider.notifier).request();
+  c.read(themeLibraryOpenProvider.notifier).open();
 }
