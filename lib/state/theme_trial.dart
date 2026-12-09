@@ -33,8 +33,8 @@ class ThemeTrial {
   final String to;
   final int secondsLeft;
 
-  /// Where it was started (`picker`, `card`, `whats_new`): Go back returns
-  /// to the picker when it came from there.
+  /// Where it was started (`picker`, `gallery`, `card`, `whats_new`): a
+  /// skipped library preview returns to Themes when it came from there.
   final String source;
 }
 
@@ -153,13 +153,9 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     return e.storedId;
   }
 
-  /// The rider's Go back: the theme they had, and the list they came from
-  /// when they came from it, so trying the next one is one tap away.
-  void goBack() {
-    final from = state?.source;
-    revert('go_back');
-    if (from == 'picker') openThemeList(ref);
-  }
+  /// The rider's Go back: restore the kept theme and return to Themes when
+  /// the preview came from its picker or gallery.
+  void goBack() => revert('go_back');
 
   void revert(String reason) {
     final s = state;
@@ -174,6 +170,10 @@ class ThemeTrialNotifier extends Notifier<ThemeTrial?> {
     if (PackRegistry.stagedFor(s.to) != null) {
       ref.read(packStoreProvider)?.discard();
       stagedThemes.clear();
+    }
+    if ((reason == 'go_back' || reason == 'timeout') &&
+        (s.source == 'picker' || s.source == 'gallery')) {
+      openThemeList(ref);
     }
   }
 }
