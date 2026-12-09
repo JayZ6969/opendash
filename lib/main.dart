@@ -43,6 +43,7 @@ import 'screens/safety/safety_overlay.dart';
 import 'screens/service/service_mode_screen.dart';
 import 'screens/settings/licenses_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/settings/theme_library_screen.dart';
 import 'screens/settings/settings_look.dart';
 import 'screens/sleep/sleep_screen.dart';
 import 'state/passcode_gate.dart';
@@ -1227,6 +1228,7 @@ class _Root extends ConsumerWidget {
           if (optional) ...[
             // Core's pages, in the active theme's SettingsStyle.
             const SettingsLookScope(child: SettingsScreen()),
+            const SettingsLookScope(child: ThemeLibraryScreen()),
             const SettingsLookScope(child: LicensesScreen()),
             const SettingsLookScope(child: TouchTestScreen()),
             const SettingsLookScope(child: OtaScreen()),

@@ -10,8 +10,7 @@ import '../../../theme/colors.dart';
 import '../../../theme/typography.dart';
 import '../widgets.dart';
 import '../../../theme/tokens.dart';
-import 'more_themes.dart';
-import 'theme_picker.dart';
+import '../theme_library_screen.dart';
 import '../../../state/theme_state.dart';
 import '../../../state/auto_brightness.dart';
 import '../../../state/riding_settings.dart';
@@ -34,8 +33,6 @@ class DisplaySection extends ConsumerWidget {
         : auto.followSun
         ? _Schedule.sun
         : _Schedule.custom;
-    final chosen = ref.watch(themeProvider);
-    final styles = ref.watch(dayNightStylesProvider);
     final skin = ref.watch(activeSkinProvider);
     final use24 = ref.watch(use24HourProvider);
     String time(TimeOfDay t) => formatTime(t, use24Hour: use24);
@@ -172,48 +169,7 @@ class DisplaySection extends ConsumerWidget {
                 ),
         ),
         const SizedBox(height: 24),
-        // Its heading inside: the list scrolls into view with it.
-        const ThemeList(),
-        // Each brings its own room above it, and none when it shows nothing.
-        const ThemeGroundRows(),
-        const MoreThemes(),
-        const SizedBox(height: 24),
-        if (!skin.hasDay) ...[
-          const SectionHeader('Style'),
-          StyleCards(
-            key: const ValueKey('styles-all'),
-            styles: [for (final p in skin.palettes) p.palette],
-            selected: chosen.name,
-            onPick: ref.read(themeProvider.notifier).setTheme,
-          ),
-        ] else ...[
-          // Both sides always: the one not on screen is a tap away, and a
-          // tap on it shows it (for a moment, while auto decides).
-          const SectionHeader('Light style'),
-          StyleCards(
-            key: const ValueKey('styles-day'),
-            styles: [for (final p in skin.palettes) if (p.palette.isLight) p.palette],
-            selected: styles.day.name,
-            onScreen: chosen.isLight ? chosen.name : null,
-            onPick: ref.read(dayNightStylesProvider.notifier).setDay,
-          ),
-          const SizedBox(height: 24),
-          const SectionHeader('Dark style'),
-          StyleCards(
-            key: const ValueKey('styles-night'),
-            styles: [for (final p in skin.palettes) if (!p.palette.isLight) p.palette],
-            selected: styles.night.name,
-            onScreen: chosen.isLight ? null : chosen.name,
-            onPick: ref.read(dayNightStylesProvider.notifier).setNight,
-          ),
-        ],
-        const SizedBox(height: 24),
-        const SectionHeader('Custom accents'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text('For the style on screen now.', style: DashText.caption(20, color: DashColors.ash)),
-        ),
-        const AccentPicker(),
+        const ThemeLibraryLink(),
       ],
     );
   }

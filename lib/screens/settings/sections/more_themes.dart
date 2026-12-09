@@ -13,7 +13,7 @@ import '../../../theme/typography.dart';
 import '../../../theme_pack/gallery_index.dart';
 import '../widgets.dart' show PrimaryButton, SectionHeader;
 
-/// Settings → Display → More themes: the gallery's packs, from its signed
+/// Themes → More themes: the gallery's packs, from its signed
 /// index. Hidden when the build names no gallery; with no network the list
 /// gives way to a line pointing to the companion. Get fetches the pack
 /// from the gallery's hosts and installs it as the inbox does, then a
@@ -122,12 +122,32 @@ class _GalleryCard extends ConsumerWidget {
               borderRadius: BorderRadius.circular(DashRadius.card),
               border: Border.all(color: DashColors.slate, width: 1.5),
             ),
-            child: _Preview(e),
+            child: Stack(
+              children: [
+                Positioned.fill(child: _Preview(e)),
+                if (e.beta)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: DashColors.bone,
+                        borderRadius: BorderRadius.circular(DashRadius.chip),
+                      ),
+                      child: Text(
+                        'BETA',
+                        style: DashText.title(18, color: DashColors.ink).copyWith(letterSpacing: 1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DashText.caption(22, color: DashColors.bone)),
           Text(
-            [if (e.beta) 'Beta', if (e.author.isNotEmpty) 'by ${e.author}', size(e.bytes), ?e.sideLabel].join(' · '),
+            [if (e.author.isNotEmpty) 'by ${e.author}', size(e.bytes), ?e.sideLabel].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: DashText.caption(20, color: DashColors.ash),
@@ -142,6 +162,10 @@ class _GalleryCard extends ConsumerWidget {
               onTap: () async {
                 if (getting) return;
                 await gallery.get(e);
+                // A successful Get starts a theme trial. Another Get can
+                // finish after that trial has closed Settings and unmounted
+                // this card; the widget's ref is no longer safe to read.
+                if (!context.mounted) return;
                 // The trial is on the dash: show it.
                 if (ref.read(themeTrialProvider) != null) ref.read(settingsScreenOpenProvider.notifier).close();
               },

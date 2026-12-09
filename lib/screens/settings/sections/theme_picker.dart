@@ -33,7 +33,10 @@ import '../widgets.dart' show PrimaryButton, SectionHeader;
 /// (`DashSkin.family`) under its name, so five themes on one layout read as
 /// one choice of art, not five unrelated designs.
 class ThemeList extends ConsumerWidget {
-  const ThemeList({super.key});
+  const ThemeList({super.key, this.cardWidth = 190, this.heading = 'Theme'});
+
+  final double cardWidth;
+  final String heading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,7 +54,6 @@ class ThemeList extends ConsumerWidget {
       });
     }
 
-    final menu = ref.watch(packMenuProvider);
     final galleryIndex = ref.watch(galleryProvider.select((v) => v.index));
     final stored = {
       for (final p
@@ -67,6 +69,40 @@ class ThemeList extends ConsumerWidget {
         final p? => galleryUpdateFor(galleryIndex, p),
         null => null,
       };
+      final menu = pack == null
+          ? null
+          : PopupMenuButton<String>(
+              key: ValueKey('pack-menu-${t.id}'),
+              tooltip: 'Theme options',
+              padding: EdgeInsets.zero,
+              color: DashColors.inkLift,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DashRadius.card)),
+              icon: Icon(Icons.more_horiz_rounded, color: DashColors.bone, size: 30),
+              itemBuilder: (_) => [
+                if (update != null)
+                  PopupMenuItem(
+                    key: ValueKey('pack-update-${t.id}'),
+                    value: 'update',
+                    height: DashTouch.control,
+                    child: Text('Update', style: DashText.caption(20, color: DashColors.bone)),
+                  ),
+                PopupMenuItem(
+                  key: ValueKey('pack-remove-${t.id}'),
+                  value: 'remove',
+                  height: DashTouch.control,
+                  child: Text('Remove', style: DashText.caption(20, color: DashColors.bone)),
+                ),
+              ],
+              onSelected: (action) async {
+                if (action == 'update' && update != null) {
+                  await ref.read(galleryProvider.notifier).get(update);
+                  if (!context.mounted) return;
+                  if (ref.read(themeTrialProvider) != null) ref.read(settingsScreenOpenProvider.notifier).close();
+                } else {
+                  ref.read(packInboxProvider.notifier).remove(t.id);
+                }
+              },
+            );
       return _Card(
         // "Gallery" only for a pack the gallery's index proved.
         origin: pack == null
@@ -79,31 +115,19 @@ class ThemeList extends ConsumerWidget {
                   '${side == 'dark' ? 'Dark' : 'Light'} only',
                 if (update != null) 'version ${update.version} out',
               ].where((s) => s.isNotEmpty).join(' · '),
-        onLongPress: pack == null
+        overlayAction: menu == null
             ? null
-            : () => ref
-                  .read(packMenuProvider.notifier)
-                  .open(menu == t.id ? null : t.id),
-        actions: menu != t.id
-            ? null
-            : [
-                if (update != null)
-                  _Key('pack-update', 'Update', () async {
-                    ref.read(packMenuProvider.notifier).open(null);
-                    await ref.read(galleryProvider.notifier).get(update);
-                    if (ref.read(themeTrialProvider) != null)
-                      ref.read(settingsScreenOpenProvider.notifier).close();
-                  }),
-                _Key('pack-remove', 'Remove', () {
-                  ref.read(packMenuProvider.notifier).open(null);
-                  ref.read(packInboxProvider.notifier).remove(t.id);
-                }),
-                _Key(
-                  'pack-keep',
-                  'Keep it',
-                  () => ref.read(packMenuProvider.notifier).open(null),
+            : Container(
+                width: DashTouch.min,
+                height: DashTouch.min,
+                decoration: BoxDecoration(
+                  color: DashColors.ink.withValues(alpha: 0.9),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: DashColors.slate),
                 ),
-              ],
+                child: menu,
+              ),
+        cardWidth: cardWidth,
         key: ValueKey('theme-family-${t.id}'),
         label: t.name,
         tag: t.id == trial?.to
@@ -157,7 +181,7 @@ class ThemeList extends ConsumerWidget {
       key: const ValueKey('theme-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Theme', key: ValueKey('theme-list-top')),
+        SectionHeader(heading, key: const ValueKey('theme-list-top')),
         wrap(themes.where((t) => t.family == null && !installedPack(t))),
         for (final members in families.values) ...[
           const SizedBox(height: 24),
@@ -183,7 +207,7 @@ class ThemeList extends ConsumerWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Long press one to remove it',
+            'More options to update or remove a theme',
             style: DashText.caption(20, color: DashColors.ash),
           ),
           const SizedBox(height: 12),
@@ -229,15 +253,6 @@ class ThemeList extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// The installed pack whose Remove is showing.
-final packMenuProvider = NotifierProvider<PackMenu, String?>(PackMenu.new);
-
-class PackMenu extends Notifier<String?> {
-  @override
-  String? build() => null;
-  void open(String? id) => state = id;
 }
 
 /// Under the kept theme: the pack's backgrounds to pick from, and the
@@ -410,6 +425,56 @@ class StyleCards extends ConsumerWidget {
   );
 }
 
+class ThemeStyleControls extends ConsumerWidget {
+  const ThemeStyleControls({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(themeProvider);
+    final styles = ref.watch(dayNightStylesProvider);
+    final skin = ref.watch(activeSkinProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!skin.hasDay) ...[
+          const SectionHeader('Style'),
+          StyleCards(
+            key: const ValueKey('styles-all'),
+            styles: [for (final p in skin.palettes) p.palette],
+            selected: chosen.name,
+            onPick: ref.read(themeProvider.notifier).setTheme,
+          ),
+        ] else ...[
+          const SectionHeader('Light style'),
+          StyleCards(
+            key: const ValueKey('styles-day'),
+            styles: [for (final p in skin.palettes) if (p.palette.isLight) p.palette],
+            selected: styles.day.name,
+            onScreen: chosen.isLight ? chosen.name : null,
+            onPick: ref.read(dayNightStylesProvider.notifier).setDay,
+          ),
+          const SizedBox(height: 24),
+          const SectionHeader('Dark style'),
+          StyleCards(
+            key: const ValueKey('styles-night'),
+            styles: [for (final p in skin.palettes) if (!p.palette.isLight) p.palette],
+            selected: styles.night.name,
+            onScreen: chosen.isLight ? null : chosen.name,
+            onPick: ref.read(dayNightStylesProvider.notifier).setNight,
+          ),
+        ],
+        const SizedBox(height: 24),
+        const SectionHeader('Custom accents'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text('For the style on screen now.', style: DashText.caption(20, color: DashColors.ash)),
+        ),
+        const AccentPicker(),
+      ],
+    );
+  }
+}
+
 class _Card extends StatelessWidget {
   const _Card({
     super.key,
@@ -421,16 +486,14 @@ class _Card extends StatelessWidget {
     this.tag,
     this.beta = false,
     this.origin,
-    this.onLongPress,
-    this.actions,
+    this.overlayAction,
+    this.cardWidth = 190,
   });
 
   /// Where an installed pack came from: "Yours", or a source's name.
   final String? origin;
-  final VoidCallback? onLongPress;
-
-  /// Shown under the card while its menu is open.
-  final List<Widget>? actions;
+  final Widget? overlayAction;
+  final double cardWidth;
 
   /// On the beta channel: said on the card, so a rider knows before trying.
   final bool beta;
@@ -443,100 +506,98 @@ class _Card extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    onLongPress: onLongPress,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedContainer(
-          duration: DashMotion.fast,
-          width: 190,
-          height: 114,
-          decoration: BoxDecoration(
-            color: ground,
-            borderRadius: BorderRadius.circular(DashRadius.card),
-            border: Border.all(
-              color: selected ? DashColors.bone : DashColors.slate,
-              width: selected ? 3 : 1.5,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: painter)),
-              if (beta)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: DashColors.bone,
-                      borderRadius: BorderRadius.circular(DashRadius.chip),
-                    ),
-                    child: Text(
-                      'BETA',
-                      style: DashText.title(
-                        18,
-                        color: DashColors.ink,
-                      ).copyWith(letterSpacing: 1),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: cardWidth,
+        height: cardWidth * 0.6,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: DashMotion.fast,
+                  decoration: BoxDecoration(
+                    color: ground,
+                    borderRadius: BorderRadius.circular(DashRadius.card),
+                    border: Border.all(
+                      color: selected ? DashColors.bone : DashColors.slate,
+                      width: selected ? 3 : 1.5,
                     ),
                   ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(DashRadius.card),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: CustomPaint(painter: painter)),
+                        if (beta)
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: DashColors.bone,
+                                borderRadius: BorderRadius.circular(DashRadius.chip),
+                              ),
+                              child: Text(
+                                'BETA',
+                                style: DashText.title(18, color: DashColors.ink).copyWith(letterSpacing: 1),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (overlayAction != null)
+              Positioned(right: 4, bottom: 4, child: overlayAction!),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: cardWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DashText.caption(
+                  20,
+                  color: selected ? DashColors.bone : DashColors.ash,
+                ),
+              ),
+              // Under the name, not on the card: there it hid the preview it was about.
+              if (origin case final o?)
+                Text(
+                  o,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(20, color: DashColors.ash),
+                ),
+              if (tag != null)
+                Text(
+                  tag!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DashText.caption(20, color: DashColors.bone),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: 190,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: DashText.caption(
-              20,
-              color: selected ? DashColors.bone : DashColors.ash,
-            ),
-          ),
-        ),
-        // Under the name, not on the card: there it hid the preview it
-        // was about.
-        if (origin case final o?)
-          SizedBox(
-            width: 190,
-            child: Text(
-              o,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DashText.caption(20, color: DashColors.ash),
-            ),
-          ),
-        if (tag != null)
-          SizedBox(
-            width: 190,
-            child: Text(
-              tag!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DashText.caption(20, color: DashColors.bone),
-            ),
-          ),
-        if (actions case final a?) ...[
-          const SizedBox(height: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final w in a)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: w),
-            ],
-          ),
-        ],
-      ],
-    ),
+      ),
+    ],
   );
 }
 
