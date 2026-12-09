@@ -25,11 +25,12 @@ void main() {
     }
   });
 
-  test('a white picture under a dark palette is refused, naming the region', () {
+  test('a white picture under a dark palette passes with enough darkening', () {
     final r = checkGroundUnder(PackCore.classicProtected, [night], flat(255, 255, 255), where: 'own picture');
-    expect(r.refusals, isNotEmpty);
-    expect(r.refusals.every((x) => x.rule == PackRule.picture && x.palette == 'dark'), isTrue);
-    expect(r.refusals.map((x) => x.where).join(' '), contains('own picture.speed'));
+    expect(r.refusals, isEmpty);
+    expect(r.scrims.keys, contains('speed'));
+    expect(r.scrims.values.any((s) => s > 0), isTrue);
+    expect(r.scrims.values.every((s) => s <= PackCore.scrimMax), isTrue);
   });
 
   test('the rider may add to the scrim, up to all of it', () {

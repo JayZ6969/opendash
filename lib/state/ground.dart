@@ -35,14 +35,26 @@ final lockGroundProvider = Provider<BackgroundSpec?>(
     (ref) => lockGroundFor(ref.watch(activeSkinProvider), ref.watch(uiThemeProvider), ref.watch(_groundsProvider)));
 
 BackgroundSpec groundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
+  final choice = grounds['choice'];
+  final themeGround = skin is PackTheme
+      ? skin.groundIn(palette, choice is String ? choice : null)
+      : skin.background(palette);
   if (skin.ownPicture) {
-    final own = _picture(grounds['dash'], palette, {for (final r in skin.groundRegions) r.id: r.rect});
+    final own = _picture(
+      grounds['dash'],
+      palette,
+      {for (final r in skin.groundRegions) r.id: r.rect},
+      fallback: _motionFallback(themeGround),
+    );
     if (own != null) return own;
   }
-  final choice = grounds['choice'];
-  if (skin is PackTheme) return skin.groundIn(palette, choice is String ? choice : null);
-  return skin.background(palette);
+  return themeGround;
 }
+
+BackgroundSpec _motionFallback(BackgroundSpec ground) => switch (ground) {
+      ImageBackground(:final ridingFallback, :final ink) => ridingFallback ?? BackgroundSpec.solid(ink),
+      _ => ground,
+    };
 
 BackgroundSpec? lockGroundFor(DashSkin skin, DashPalette palette, Map<String, Object?> grounds) {
   if (skin.ownPicture) {
@@ -54,7 +66,7 @@ BackgroundSpec? lockGroundFor(DashSkin skin, DashPalette palette, Map<String, Ob
 
 /// A stored picture and its scrims; a scrim for a region the layout does
 /// not have, or out of 0..1, is dropped.
-ImageBackground? _picture(Object? raw, DashPalette palette, Map<String, Rect> regions) {
+ImageBackground? _picture(Object? raw, DashPalette palette, Map<String, Rect> regions, {BackgroundSpec? fallback}) {
   if (raw is! Map || raw['file'] is! String) return null;
   // Checked under one side's palettes only: under the other it is not drawn.
   final side = raw['side'] ?? 'both';
@@ -63,6 +75,7 @@ ImageBackground? _picture(Object? raw, DashPalette palette, Map<String, Rect> re
   return ImageBackground(
     raw['file'] as String,
     ink: palette.ink,
+    ridingFallback: fallback ?? BackgroundSpec.solid(palette.ink),
     scrims: [
       if (scrims is Map)
         for (final MapEntry(:key, :value) in scrims.entries)

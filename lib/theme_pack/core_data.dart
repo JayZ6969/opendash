@@ -34,7 +34,9 @@ abstract final class PackCore {
       touchPrimary = 88.0,
       touchCritical = 112.0;
   static const textContrast = 4.5, gaugeContrast = 3.0;
-  static const scrimStep = 0.05, scrimMax = 0.60, ridingDim = 0.30;
+  // A photo is decoration. If needed, a reading's safe surface may cover it
+  // completely; the rest of the photo remains visible around that surface.
+  static const scrimStep = 0.05, scrimMax = 1.0, ridingDim = 0.30;
 
   static const maxBytes = 3 * 1024 * 1024,
       maxElements = 80,

@@ -185,14 +185,15 @@ class GradientBackground extends BackgroundSpec {
 }
 
 /// A picture OpenDash decoded and stored itself (a pack's, or the rider's
-/// own), drawn to cover the canvas. Under each region the check measured, a
-/// panel of [ink] at the opacity it found, so what core and the theme draw
-/// there stays readable; 30 % black over all of it while riding.
+/// own), drawn to cover the canvas while stopped. Under each region the check
+/// measured, a panel of [ink] at the opacity it found keeps the reading clear.
+/// While riding, [ridingFallback] is shown instead of the photo.
 class ImageBackground extends BackgroundSpec {
-  const ImageBackground(this.path, {this.ink = const Color(0xFF000000), this.scrims = const []});
+  const ImageBackground(this.path, {this.ink = const Color(0xFF000000), this.scrims = const [], this.ridingFallback});
   final String path;
   final Color ink;
   final List<ScrimRegion> scrims;
+  final BackgroundSpec? ridingFallback;
 }
 
 class ScrimRegion {

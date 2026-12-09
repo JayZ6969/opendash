@@ -309,9 +309,21 @@ class ThemeGroundRows extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    label,
-                    style: DashText.caption(22, color: DashColors.bone),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: DashText.caption(22, color: DashColors.bone),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        part == 'dash'
+                            ? 'EARLY ACCESS · Hidden while moving'
+                            : 'EARLY ACCESS',
+                        style: DashText.caption(14, color: DashColors.ash),
+                      ),
+                    ],
                   ),
                 ),
                 _Key(

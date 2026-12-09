@@ -53,8 +53,12 @@ void main() {
     expect(scrimFor(flat(64, 64, 5, 7, 10), rect, room: room, ink: ink, foreground: bone, floor: 4.5, riding: false), 0);
   });
 
-  test('a grey caption on a white picture cannot be saved by 60 %', () {
-    expect(scrimFor(flat(64, 64, 255, 255, 255), rect, room: room, ink: ink, foreground: const Color(0xFF8A919C), floor: 4.5, riding: false), isNull);
+  test('a white picture can be shaded through to the theme surface for a grey caption', () {
+    final picture = flat(64, 64, 255, 255, 255);
+    final scrim = scrimFor(picture, rect, room: room, ink: ink, foreground: const Color(0xFF8A919C), floor: 4.5, riding: false)!;
+    expect(scrim, greaterThan(0.6));
+    expect(scrim, lessThanOrEqualTo(PackCore.scrimMax));
+    expect(holds(picture, const Color(0xFF8A919C), 4.5, scrim), isTrue);
   });
 
   test('a busy picture gets the least scrim that holds, in steps of 5 %', () {
@@ -92,11 +96,14 @@ void main() {
     });
   });
 
-  test('a white picture under Classic is refused, naming the region', () {
-    final r = checkPack(minimalOverPicture(), pictures: {'sky': flat(32, 32, 255, 255, 255)});
-    expect(r, isNotEmpty);
-    expect(r.every((x) => x.rule == PackRule.picture), isTrue, reason: r.join('\n'));
-    expect(r.map((x) => x.where).join(' '), contains('classic.speed'));
+  test('a white dashboard background passes with a scrim measured for each reading area', () {
+    final pack = minimalOverPicture();
+    final pictures = {'sky': flat(32, 32, 255, 255, 255)};
+    expect(checkPack(pack, pictures: pictures), isEmpty);
+    final scrims = scrimsFor(pack, pictures);
+    expect(scrims.keys, contains(contains('classic.speed')));
+    expect(scrims.values.any((s) => s > 0), isTrue);
+    expect(scrims.values.every((s) => s >= 0 && s <= PackCore.scrimMax), isTrue);
   });
 
   test('a near-ink picture under Classic passes with no scrim', () {
@@ -114,7 +121,7 @@ void main() {
     expect(checkPack(p, pictures: pictures), isEmpty, reason: checkPack(p, pictures: pictures).join('\n'));
     final scrims = scrimsFor(p, pictures);
     expect(scrims.keys, contains(contains('hero.text')));
-    expect(scrims.values.every((s) => s >= 0 && s <= 0.6), isTrue);
+    expect(scrims.values.every((s) => s >= 0 && s <= PackCore.scrimMax), isTrue);
     expect(scrims.values.any((s) => s > 0), isTrue);
   });
 }

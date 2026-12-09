@@ -9,6 +9,8 @@ import 'pack_scenes.dart';
 import 'palette_check.dart';
 import 'picture_check.dart';
 
+typedef _PictureUnder = (String, PackPicture, Rect, bool);
+
 typedef MeasureText = Size Function(String text, {required String family, required double size, required int weight, required bool tabular, double spacing, double? height});
 
 /// One line of [text] as the bundled face draws it.
@@ -818,7 +820,7 @@ class _Check {
       var grounds = band
           ? [('the strip (ink)', p.colors.ink, null as String?)]
           : [for (final (what, c) in _groundUnder(face, el.rect, p)) (what, c, null as String?)];
-      var pics = band ? const <(String, PackPicture, Rect)>[] : _picturesUnder(face, p);
+      var pics = band ? const <_PictureUnder>[] : _picturesUnder(face, p);
       final base = grounds;
       final ribbon = switch (el.e) { PackGauge(kind: 'band') && final PackGauge g => g, _ => null };
       // A control on its own fill (a key, the open picker) draws its words on that.
@@ -838,7 +840,9 @@ class _Check {
         if (below.e case PackShape(shape: 'poly', :final points) when !_polysMeet(mine, [for (final o in points) o + below.rect.topLeft])) continue;
         if (ribbon != null && (below.rect.shortestSide <= 4 || !_polysMeet(mine, [below.rect.topLeft, below.rect.topRight, below.rect.bottomRight, below.rect.bottomLeft]))) continue;
         if (below.e case final PackImageElement image) {
-          if (_picture(image.asset) case final pic?) pics = [...pics, ('the picture "${image.asset}"', pic, pictureRect(image, below.rect, pic))];
+          if (_picture(image.asset) case final pic?) {
+            pics = [...pics, ('the picture "${image.asset}"', pic, pictureRect(image, below.rect, pic), false)];
+          }
           continue;
         }
         final fill = switch (below.e) {
@@ -912,29 +916,31 @@ class _Check {
   }
 
   /// The pictures of the face's grounds, as (name, picture, the room it fills).
-  List<(String, PackPicture, Rect)> _picturesUnder(PackFace face, PackPalette p) {
+  List<_PictureUnder> _picturesUnder(PackFace face, PackPalette p) {
     final room = _room(face);
     final grounds = face == PackFace.lock ? [?pack.lock?.background] : pack.backgrounds;
     return [
       for (final bg in grounds)
         if ((p.light ? bg.light : bg.dark) case PackImage(:final asset))
-          if (_picture(asset) case final pic?) ('the picture "$asset"', pic, room),
+          if (_picture(asset) case final pic?) ('the picture "$asset"', pic, room, true),
     ];
   }
 
-  /// [inks] over [pics]: the scrim each needs, or a refusal past 60 %.
-  void _overPictures(String path, Rect rect, List<(String, Color, double)> inks, List<(String, PackPicture, Rect)> pics, PackPalette p,
+  /// [inks] over [pics]: the scrim each needs, or a refusal over the theme surface.
+  /// Background photos are hidden while riding; embedded picture elements
+  /// remain visible and are checked in every scene that shows them.
+  void _overPictures(String path, Rect rect, List<(String, Color, double)> inks, List<_PictureUnder> pics, PackPalette p,
       {required bool parked, required bool riding}) {
-    for (final (what, pic, room) in pics) {
+    for (final (what, pic, room, isBackground) in pics) {
       if (!rect.overlaps(room)) continue;
       for (final (name, ink, need) in inks) {
         double? worst = 0;
-        for (final moving in [if (parked) false, if (riding) true]) {
+        for (final moving in [if (parked) false, if (riding && !isBackground) true]) {
           final s = scrimFor(pic, rect, room: room, ink: p.colors.ink, foreground: ink, floor: need, riding: moving);
           worst = s == null || worst == null ? null : math.max(worst, s);
         }
         if (worst == null) {
-          refuse(PackRule.picture, path, '$name over $what does not reach ${need.toStringAsFixed(1)}:1 even under a 60 % scrim.', palette: p.id);
+          refuse(PackRule.picture, path, '$name over $what does not reach ${need.toStringAsFixed(1)}:1 even over the theme surface.', palette: p.id);
         } else {
           scrims[path] = math.max(scrims[path] ?? 0, worst);
         }

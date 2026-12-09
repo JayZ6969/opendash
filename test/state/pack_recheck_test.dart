@@ -92,12 +92,14 @@ void main() {
     expect(themeById(id).id, id);
   });
 
-  test('one this build refuses is set aside: Classic, and the rider told once', () async {
-    boot(const [255, 255, 255]);
+  test('a pack with a changed picture is set aside: Classic, and the rider told once', () async {
+    boot(const [8, 10, 14]);
+    final store = PackStore(files);
+    File('${store.folderOf(store.index().single).path}/sky.png').writeAsBytesSync([0]);
     expect(c.read(storedThemeIdProvider), id);
     await c.read(packInboxProvider.notifier).recheck();
     await pumpEventQueue();
-    expect(PackStore(files).index().single.setAside, isTrue);
+    expect(store.index().single.setAside, isTrue);
     expect(themeById(id).id, 'classic');
     expect(c.read(storedThemeIdProvider), 'classic');
     expect(c.read(themeWithdrawalProvider)?.name, 'Dusk');
@@ -138,8 +140,9 @@ void main() {
   });
 
   test('one set aside that still fails stays aside, and is not judged again on this build', () async {
-    boot(const [255, 255, 255]);
+    boot(const [8, 10, 14]);
     final store = PackStore(files);
+    File('${store.folderOf(store.index().single).path}/sky.png').writeAsBytesSync([0]);
     store.setAside(id, true);
     PackRegistry.drop(id);
     await c.read(packInboxProvider.notifier).recheck();

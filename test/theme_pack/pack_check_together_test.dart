@@ -31,6 +31,12 @@ List<PackRefusal> check(Map<String, dynamic> j, {Map<String, PackPicture> more =
   return checkPack(p.pack!, pictures: {'badge': flat(44), ...more});
 }
 
+Pack packOf(Map<String, dynamic> j) {
+  final p = parsePack(utf8.encode(jsonEncode(j)));
+  expect(p.refusals, isEmpty, reason: p.refusals.join('\n'));
+  return p.pack!;
+}
+
 /// The dark side over a white picture, the light side left plain.
 void whiteWall(Map<String, dynamic> j) {
   (j['assets'] as Map)['wall'] = (j['assets'] as Map)['badge'];
@@ -102,26 +108,29 @@ void main() {
   });
 
   group('a shape covers only what it fills', () {
-    test('control: the bone speed over a white picture is refused', () {
+    test('control: the bone speed gets a measured scrim over a white picture', () {
       final j = full();
       whiteWall(j);
-      final r = check(j, more: {'wall': flat(255)});
-      expect(r.where((x) => x.rule == PackRule.picture && x.where.contains('hero.text')), isNotEmpty, reason: r.join('\n'));
+      final r = checkPackFully(packOf(j), pictures: {'badge': flat(44), 'wall': flat(255)});
+      expect(r.refusals, isEmpty, reason: r.refusals.join('\n'));
+      expect(r.scrims.keys, contains(contains('hero.text')));
     });
     test('a sliver of a poly whose rect wraps the speed hides nothing of the picture', () {
       final j = full();
       whiteWall(j);
       dash(j).insert(1, {'kind': 'shape', 'shape': 'poly', 'rect': [470, 290, 340, 200], 'fill': 'ink', 'points': [[0, 0], [2, 0], [0, 2]]});
-      final r = check(j, more: {'wall': flat(255)});
-      expect(r.where((x) => x.rule == PackRule.picture && x.where.contains('hero.text')), isNotEmpty, reason: r.join('\n'));
+      final r = checkPackFully(packOf(j), pictures: {'badge': flat(44), 'wall': flat(255)});
+      expect(r.refusals, isEmpty, reason: r.refusals.join('\n'));
+      expect(r.scrims.keys, contains(contains('hero.text')));
     });
     test('a circle hides the picture only inside its round', () {
       final j = full();
       whiteWall(j);
       // The speed's corners lie outside the ellipse inscribed in this rect.
       dash(j).insert(1, {'kind': 'shape', 'shape': 'circle', 'rect': [470, 290, 340, 200], 'fill': 'ink'});
-      final r = check(j, more: {'wall': flat(255)});
-      expect(r.where((x) => x.rule == PackRule.picture && x.where.contains('hero.text')), isNotEmpty, reason: r.join('\n'));
+      final r = checkPackFully(packOf(j), pictures: {'badge': flat(44), 'wall': flat(255)});
+      expect(r.refusals, isEmpty, reason: r.refusals.join('\n'));
+      expect(r.scrims.keys, contains(contains('hero.text')));
     });
     test('a panel of ink under the whole speed does hide it', () {
       final j = full();
@@ -178,11 +187,12 @@ void main() {
       final r = check(j, more: {'lockpic': band(28, 34)}).where((x) => x.palette == 'night');
       expect(r, isEmpty, reason: r.join('\n'));
     });
-    test('a white band under the battery is', () {
+    test('a white band under the battery gets a measured scrim', () {
       final j = full();
       lockPicture(j);
-      final r = check(j, more: {'lockpic': band(10, 20)});
-      expect(r.where((x) => x.rule == PackRule.picture && x.where.contains('lock.soc') && x.palette == 'night'), isNotEmpty, reason: r.join('\n'));
+      final r = checkPackFully(packOf(j), pictures: {'badge': flat(44), 'lockpic': band(10, 20)});
+      expect(r.refusals, isEmpty, reason: r.refusals.join('\n'));
+      expect(r.scrims.keys, contains(contains('lock.soc')));
     });
   });
 

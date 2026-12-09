@@ -287,6 +287,7 @@ abstract final class PackRegistry {
             : ImageBackground(
                 pngPaths[asset]!,
                 ink: p.colors.ink,
+                ridingFallback: BackgroundSpec.solid(p.colors.ink),
                 scrims: [
                   for (final MapEntry(:key, :value) in regions.entries)
                     if (scrims[key] case final s? when s > 0)

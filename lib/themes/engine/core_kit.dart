@@ -1687,7 +1687,8 @@ class BackgroundLayer extends StatelessWidget {
   const BackgroundLayer(this.spec, {super.key, this.dimWhileRiding = true});
   final BackgroundSpec spec;
 
-  /// The lock screen is never ridden with.
+  /// Replace image backgrounds with their theme surface during ride lockout.
+  /// The lock screen passes false because it is shown while parked.
   final bool dimWhileRiding;
 
   @override
@@ -1696,14 +1697,30 @@ class BackgroundLayer extends StatelessWidget {
         GradientBackground(:final colors, :final stops, :final begin, :final end) => DecoratedBox(
             decoration: BoxDecoration(gradient: LinearGradient(colors: colors, stops: stops, begin: begin, end: end)),
           ),
-        ImageBackground image => RepaintBoundary(child: _PictureGround(image, dimWhileRiding: dimWhileRiding)),
+        ImageBackground image => RepaintBoundary(
+            child: dimWhileRiding
+                ? Consumer(
+                    builder: (context, ref, _) => ref.watch(ridingLockoutProvider)
+                        ? _ridingBackground(image)
+                        : _PictureGround(image),
+                  )
+                : _PictureGround(image),
+          ),
       };
 }
 
+Widget _ridingBackground(ImageBackground image) {
+  final fallback = image.ridingFallback;
+  if (fallback is SolidBackground || fallback is GradientBackground) {
+    return BackgroundLayer(fallback!, dimWhileRiding: false);
+  }
+  if (fallback case ImageBackground(:final ink)) return ColoredBox(color: ink);
+  return ColoredBox(color: image.ink);
+}
+
 class _PictureGround extends StatelessWidget {
-  const _PictureGround(this.image, {required this.dimWhileRiding});
+  const _PictureGround(this.image);
   final ImageBackground image;
-  final bool dimWhileRiding;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -1719,12 +1736,6 @@ class _PictureGround extends StatelessWidget {
                 borderRadius: BorderRadius.circular(DashRadius.dialog),
                 child: ColoredBox(color: image.ink.withValues(alpha: s.opacity.clamp(0.0, 1.0))),
               ),
-            ),
-          if (dimWhileRiding)
-            Consumer(
-              builder: (context, ref, _) => ref.watch(ridingLockoutProvider)
-                  ? const ColoredBox(key: ValueKey('riding-dim'), color: Color(0x4D000000))
-                  : const SizedBox.shrink(),
             ),
         ],
       );

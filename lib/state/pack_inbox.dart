@@ -914,7 +914,10 @@ class PackInbox extends Notifier<void> {
             theme.host.lock.layout.name,
             faceLeft: theme.host.lock.faceLeft,
           );
-    final riding = part == 'dash';
+    // Dashboard wallpapers are hidden while moving, so only their parked
+    // rendering needs a photo-specific scrim. Embedded pack pictures are
+    // still checked in every riding scene by the pack checker.
+    const riding = false;
     final r = await Isolate.run(
       () => checkGroundUnder(
         regions,

@@ -46,12 +46,13 @@ class _Held extends RidingLockout {
 }
 
 final _png = base64.encode([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]);
+final _unreadablePng = base64.encode([0]);
 
-Uint8List packBytes({int version = 1, String dash = 'classic', bool picture = true}) {
+Uint8List packBytes({int version = 1, String dash = 'classic', bool picture = true, bool unreadablePicture = false}) {
   final j = jsonDecode(File('test/theme_pack/fixtures/minimal.odtheme').readAsStringSync()) as Map<String, dynamic>;
   j['version'] = version;
   if (picture) {
-    j['assets'] = {'sky': {'type': 'image/png', 'data': _png}};
+    j['assets'] = {'sky': {'type': 'image/png', 'data': unreadablePicture ? _unreadablePng : _png}};
     j['background'] = {'image': 'sky'};
   }
   if (dash != 'classic') j['dash'] = jsonDecode(File('test/theme_pack/fixtures/full.odtheme').readAsStringSync())['dash'];
@@ -146,10 +147,10 @@ void main() {
     });
   });
 
-  test('a companion pack send receives the scooter refusal reason', () async {
-    boot(rgb: const [255, 255, 255]);
+  test('a companion pack send receives the scooter refusal reason for an unreadable image', () async {
+    boot();
     final request = 'b' * 32;
-    send(packBytes(), request: request);
+    send(packBytes(unreadablePicture: true), request: request);
     await c.read(packInboxProvider.notifier).look();
     final result = receipt();
     expect(result['request'], request);
@@ -214,21 +215,21 @@ void main() {
     expect(ids.containsAll(scrims.keys), isTrue, reason: 'each scrim lands on an element');
   });
 
-  test('a picture no text of a layout pack can be read on is refused', () async {
+  test('an unreadable picture under a layout pack is refused', () async {
     boot();
     send(fullBytes(), tryIt: false);
     await c.read(packInboxProvider.notifier).look();
     expect(themeById('pack:local/dusk-full'), isA<PackTheme>());
     c.dispose();
-    boot(rgb: const [255, 255, 255]);
-    sendPicture('pack:local/dusk-full', Uint8List.fromList([1, 2, 3]));
+    boot();
+    sendPicture('pack:local/dusk-full', Uint8List.fromList([0]));
     await c.read(packInboxProvider.notifier).look();
     expect(ThemeChoice.groundsFor('pack:local/dusk-full')['dash'], isNull);
   });
 
-  test('a picture no text can be read on is refused, nothing kept', () async {
-    boot(rgb: const [255, 255, 255]);
-    send(packBytes());
+  test('an unreadable picture is refused, nothing kept', () async {
+    boot();
+    send(packBytes(unreadablePicture: true));
     await c.read(packInboxProvider.notifier).look();
     expect(PackStore(files).index(), isEmpty);
     expect(themeById('pack:local/dusk').id, 'classic');
@@ -405,10 +406,10 @@ void main() {
     expect(inboxEmpty(), isTrue);
   });
 
-  test('a companion picture send receives the scooter visibility refusal', () async {
-    boot(rgb: const [255, 255, 255]);
+  test('a companion picture send receives the scooter refusal for an unreadable image', () async {
+    boot();
     final request = 'c' * 32;
-    sendPicture('classic', Uint8List.fromList([1, 2, 3]), side: 'both', request: request);
+    sendPicture('classic', Uint8List.fromList([0]), side: 'both', request: request);
     await c.read(packInboxProvider.notifier).look();
     final result = receipt();
     expect(result['request'], request);
@@ -419,11 +420,15 @@ void main() {
     expect(item['reason'], isNotEmpty);
   });
 
-  test('a dark picture said to suit both sides fails under the day palette', () async {
+  test('a dark picture can suit both sides with enough shade under the day palette', () async {
     boot();
     sendPicture('classic', Uint8List.fromList([1, 2, 3]), side: 'both');
     await c.read(packInboxProvider.notifier).look();
-    expect(ThemeChoice.groundsFor('classic'), isEmpty);
+    final dash = ThemeChoice.groundsFor('classic')['dash'] as Map;
+    expect(dash['side'], 'both');
+    final scrims = (dash['scrims'] as Map).cast<String, num>();
+    expect(scrims.values.any((s) => s == 1), isTrue);
+    expect(scrims.values.every((s) => s >= 0 && s <= 1), isTrue);
   });
 
   test('an own picture for the lock is measured against the lock', () async {

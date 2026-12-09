@@ -19,7 +19,8 @@ class _Held extends RidingLockout {
 }
 
 const _ink = Color(0xFF05070A);
-const _picture = ImageBackground('/nowhere/own.png', ink: _ink, scrims: [ScrimRegion(Rect.fromLTWH(10, 10, 100, 50), 0.4)]);
+const _fallback = SolidBackground(Color(0xFF112233));
+const _picture = ImageBackground('/nowhere/own.png', ink: _ink, ridingFallback: _fallback, scrims: [ScrimRegion(Rect.fromLTWH(10, 10, 100, 50), 0.4)]);
 
 Future<ProviderContainer> pumpLayer(WidgetTester tester, BackgroundSpec spec, {bool dim = true}) async {
   await tester.pumpWidget(ProviderScope(
@@ -45,12 +46,18 @@ void main() {
       expect(tester.getRect(find.byKey(const ValueKey('scrim-0'))), const Rect.fromLTWH(10, 10, 100, 50).inflate(8));
     });
 
-    testWidgets('dims by 30 % while riding, and not at a stop', (tester) async {
+    testWidgets('uses the theme background while riding and restores the picture at a stop', (tester) async {
       final c = await pumpLayer(tester, _picture);
+      expect(find.byType(Image), findsOneWidget);
       expect(find.byKey(const ValueKey('riding-dim')), findsNothing);
       (c.read(ridingLockoutProvider.notifier) as _Held).hold(true);
       await tester.pump();
-      expect(_alpha(tester, 'riding-dim'), closeTo(0.3, 0.01));
+      expect(find.byType(Image), findsNothing);
+      expect(find.byType(ColoredBox), findsOneWidget);
+      expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color, _fallback.color);
+      (c.read(ridingLockoutProvider.notifier) as _Held).hold(false);
+      await tester.pump();
+      expect(find.byType(Image), findsOneWidget);
     });
 
     testWidgets('the lock\'s picture is never dimmed', (tester) async {
@@ -73,6 +80,8 @@ void main() {
       final g = groundFor(classic, palette, own) as ImageBackground;
       expect(g.path, '/files/themes/own/classic-dash.png');
       expect(g.ink, palette.ink);
+      expect(g.ridingFallback, isA<SolidBackground>());
+      expect((g.ridingFallback as SolidBackground).color, palette.ink);
       final speed = classic.protectedRegions.firstWhere((r) => r.id == 'speed').rect;
       expect(g.scrims.map((s) => (s.rect, s.opacity)), containsAll([(speed, 0.3)]));
       expect(g.scrims, hasLength(2));
