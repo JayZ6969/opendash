@@ -169,7 +169,7 @@ class OtaData {
     this.release,
     this.progress = 0,
     this.error = '',
-    this.auto = false,
+    this.auto = true,
     this.checking = false,
     this.checkedAtMs,
     this.seenBuild = 0,
@@ -192,7 +192,7 @@ class OtaData {
   /// Why it failed, in the rider's words.
   final String error;
 
-  /// Check by itself once a day after the rider opts in, or only when asked.
+  /// Check by itself once a day, or only when asked.
   final bool auto;
   final bool checking;
 
@@ -351,7 +351,7 @@ class OtaNotifier extends Notifier<OtaData> {
     // is present for the idle lock.
     listenSelf((_, next) => ref.read(presenceHoldProvider.notifier).set('self_update', next.status == OtaStatus.installing));
     _installed = BuildInfo.number ?? 0;
-    final auto = PrefsService.getBool(PrefsKeys.updateAuto, false);
+    final auto = PrefsService.getBool(PrefsKeys.updateAuto, true);
     final beta = PrefsService.getBool(PrefsKeys.updateBeta, false);
     final checked = PrefsService.getInt(PrefsKeys.updateCheckedAt, 0);
     OtaRelease? found;

@@ -219,8 +219,7 @@ abstract final class PrefsKeys {
   static const crashCount = 'crashCount';
 
   /// OpenDash updating itself (`lib/state/ota_state.dart`). `updateAuto`:
-  /// check by itself (only after the rider opts in) or only when asked.
-  /// `updateEtags` (by
+  /// check by itself (default) or only when asked. `updateEtags` (by
   /// source, JSON) / `updateCheckedAt`: the last answered check.
   /// `updateSource`: the source list and the one in it that answered last
   /// (JSON). `updateFirstTrusted`: when this install first had a trusted

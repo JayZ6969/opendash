@@ -39,12 +39,7 @@ void main() {
 
   setUp(() async {
     AnalyticsLogger.instance.resetForTest();
-    // These tests exercise OTA behavior with automatic updates opted in;
-    // OpenDash now defaults to "Only when I ask".
-    SharedPreferences.setMockInitialValues({
-      ...acceptedTerms,
-      PrefsKeys.updateAuto: true,
-    });
+    SharedPreferences.setMockInitialValues({...acceptedTerms});
     await PrefsService.init();
     TrustedClock.resetForTest();
     BuildInfo.number = 100;
