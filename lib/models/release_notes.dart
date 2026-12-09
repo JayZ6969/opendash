@@ -150,6 +150,10 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: up to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.18': ReleaseNotes('0.6.0-beta.18', [
+    ReleaseNote('companion-theme-inbox', 'Themes and wallpapers sent later from the companion now reach the dashboard.',
+        kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.17': ReleaseNotes('0.6.0-beta.17', [
     ReleaseNote('classic-system-removal', 'System Classic no longer shows options to remove or set it aside.',
         kind: NoteKind.fixed),
