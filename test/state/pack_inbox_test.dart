@@ -89,7 +89,7 @@ void main() {
     return c;
   }
 
-  String send(Uint8List bytes, {bool tryIt = true, String space = 'local'}) {
+  String send(Uint8List bytes, {bool tryIt = true, String space = 'local', String? request}) {
     final sha = sha256Hex(bytes);
     Directory('${inbox.path}/theme-packs').createSync(recursive: true);
     File('${inbox.path}/theme-packs/$sha.odtheme').writeAsBytesSync(bytes);
@@ -97,16 +97,26 @@ void main() {
       'v': 1,
       'packs': [{'sha256': sha, 'space': space, 'sourceName': 'My phone'}],
       'try': tryIt ? sha : null,
+      if (request != null) 'request': request,
     }));
     return sha;
   }
 
-  void sendPicture(String theme, Uint8List bytes, {String part = 'dash', double extra = 0, String side = 'dark'}) {
+  void sendPicture(String theme, Uint8List bytes, {String part = 'dash', double extra = 0, String side = 'dark', String? request}) {
     final sha = sha256Hex(bytes);
     Directory('${inbox.path}/own-picture').createSync(recursive: true);
     File('${inbox.path}/own-picture/$sha.img').writeAsBytesSync(bytes);
-    File('${inbox.path}/own-picture-pending.json').writeAsStringSync(jsonEncode({'v': 1, 'theme': theme, part: sha, 'extra': extra, 'side': side}));
+    File('${inbox.path}/own-picture-pending.json').writeAsStringSync(jsonEncode({
+      'v': 1,
+      'theme': theme,
+      part: sha,
+      'extra': extra,
+      'side': side,
+      if (request != null) 'request': request,
+    }));
   }
+
+  Map<String, dynamic> receipt() => jsonDecode(File('${inbox.path}/theme-handoff-result.json').readAsStringSync()) as Map<String, dynamic>;
 
   bool inboxEmpty() => inbox.listSync(recursive: true).whereType<File>().isEmpty;
 
@@ -118,6 +128,35 @@ void main() {
     expect(PackStore(files).index().single.origin, 'Yours');
     expect(c.read(themeTrialProvider)?.to, 'pack:local/dusk');
     expect(inboxEmpty(), isTrue);
+  });
+
+  test('a companion pack send receives a correlated acceptance and trial receipt', () async {
+    boot();
+    final request = 'a' * 32;
+    final sha = send(packBytes(), request: request);
+    await c.read(packInboxProvider.notifier).look();
+    expect(receipt(), {
+      'v': 1,
+      'request': request,
+      'kind': 'packs',
+      'items': [
+        {'sha256': sha, 'accepted': true, 'state': 'installed'},
+      ],
+      'trial': 'started',
+    });
+  });
+
+  test('a companion pack send receives the scooter refusal reason', () async {
+    boot(rgb: const [255, 255, 255]);
+    final request = 'b' * 32;
+    send(packBytes(), request: request);
+    await c.read(packInboxProvider.notifier).look();
+    final result = receipt();
+    expect(result['request'], request);
+    expect(result['kind'], 'packs');
+    expect((result['items'] as List).single['accepted'], isFalse);
+    expect((result['items'] as List).single['reason'], isNotEmpty);
+    expect(result['trial'], 'not_started');
   });
 
   test('a pack the catalogue withdrew is not installed again', () async {
@@ -364,6 +403,20 @@ void main() {
     expect(File(dash['file'] as String).existsSync(), isTrue);
     expect((dash['scrims'] as Map).values.every((s) => (s as num) >= 0.1), isTrue);
     expect(inboxEmpty(), isTrue);
+  });
+
+  test('a companion picture send receives the scooter visibility refusal', () async {
+    boot(rgb: const [255, 255, 255]);
+    final request = 'c' * 32;
+    sendPicture('classic', Uint8List.fromList([1, 2, 3]), side: 'both', request: request);
+    await c.read(packInboxProvider.notifier).look();
+    final result = receipt();
+    expect(result['request'], request);
+    expect(result['kind'], 'picture');
+    final item = (result['items'] as List).single;
+    expect(item['part'], 'dash');
+    expect(item['accepted'], isFalse);
+    expect(item['reason'], isNotEmpty);
   });
 
   test('a dark picture said to suit both sides fails under the day palette', () async {

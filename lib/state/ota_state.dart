@@ -876,6 +876,7 @@ class OtaNotifier extends Notifier<OtaData> {
       'installed': _installed,
       'skipped': state.skippedBuild,
       'beta': state.beta,
+      'themeReceipts': 1,
       'usage': ref.read(usagePingProvider.notifier).companionConfig(),
     });
     _platform.companionPublish(json).catchError((_) {});

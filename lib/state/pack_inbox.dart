@@ -50,6 +50,7 @@ final packStoreProvider = Provider<PackStore?>((ref) {
 
 final _sha = RegExp(r'^[0-9a-f]{64}$');
 final _space = RegExp(r'^(local|[0-9a-f]{16})$');
+final _request = RegExp(r'^[0-9a-f]{32}$');
 final _unsafe = RegExp(
   r'[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2069\uFEFF]',
   unicode: true,
@@ -78,6 +79,7 @@ const _pictureMax = 8 * 1024 * 1024;
 ({
   List<({String sha256, String space, String sourceName})> packs,
   String? tryIt,
+  String? request,
 })?
 readPackPending(String raw) {
   try {
@@ -101,7 +103,9 @@ readPackPending(String raw) {
     final t = j['try'];
     if (t != null && (t is! String || !packs.any((p) => p.sha256 == t)))
       return null;
-    return (packs: packs, tryIt: t as String?);
+    final request = j['request'];
+    if (request != null && (request is! String || !_request.hasMatch(request))) return null;
+    return (packs: packs, tryIt: t as String?, request: request as String?);
   } on FormatException {
     return null;
   }
@@ -109,7 +113,7 @@ readPackPending(String raw) {
 
 /// `own-picture-pending.json`: `{"v":1,"theme":id,"dash":sha|null,"lock":sha|null,"extra":0..0.4,"side":"dark"|"light"|"both"}`;
 /// null when not that. The picture shows, and is checked, under that side's palettes.
-({String theme, String? dash, String? lock, double extra, String side})?
+({String theme, String? dash, String? lock, double extra, String side, String? request})?
 readOwnPicturePending(String raw) {
   try {
     final j = jsonDecode(raw);
@@ -118,7 +122,8 @@ readOwnPicturePending(String raw) {
         dash = j['dash'],
         lock = j['lock'],
         extra = j['extra'] ?? 0,
-        side = j['side'] ?? 'both';
+        side = j['side'] ?? 'both',
+        request = j['request'];
     if (side is! String || !const {'dark', 'light', 'both'}.contains(side))
       return null;
     if (theme is! String ||
@@ -127,6 +132,7 @@ readOwnPicturePending(String raw) {
       return null;
     if (dash != null && (dash is! String || !_sha.hasMatch(dash))) return null;
     if (lock != null && (lock is! String || !_sha.hasMatch(lock))) return null;
+    if (request != null && (request is! String || !_request.hasMatch(request))) return null;
     if (dash == null && lock == null) return null;
     if (extra is! num || !extra.isFinite || extra < 0 || extra > 0.4)
       return null;
@@ -136,6 +142,7 @@ readOwnPicturePending(String raw) {
       lock: lock as String?,
       extra: extra.toDouble(),
       side: side,
+      request: request as String?,
     );
   } on FormatException {
     return null;
@@ -143,6 +150,17 @@ readOwnPicturePending(String raw) {
 }
 
 final packInboxProvider = NotifierProvider<PackInbox, void>(PackInbox.new);
+
+String? _requestFrom(String? raw) {
+  if (raw == null) return null;
+  try {
+    final value = jsonDecode(raw);
+    final request = value is Map ? value['request'] : null;
+    return request is String && _request.hasMatch(request) ? request : null;
+  } on FormatException {
+    return null;
+  }
+}
 
 /// Installs the packs and pictures the companion sent, only while not
 /// riding and unlocked; otherwise at the next such moment. Each is checked
@@ -287,7 +305,8 @@ class PackInbox extends Notifier<void> {
     }
   }
 
-  Null _refuse(String what, String why, {String? id, PackRule? rule}) {
+  Null _refuse(String what, String why, {String? id, PackRule? rule, void Function(String reason)? onRefused}) {
+    onRefused?.call(why);
     logEvent('theme', 'pack_refused', {
       'id': ?(id == null ? null : logThemeId(id)),
       'rule': rule?.name ?? 'other',
@@ -295,11 +314,35 @@ class PackInbox extends Notifier<void> {
     ref.read(toastProvider.notifier).show('$what was not installed: $why');
   }
 
+  Future<void> _publishReceipt(Directory dir,
+      {required String request, required String kind, required List<Map<String, Object?>> items, String? error, String? trial}) async {
+    final result = File('${dir.path}/theme-handoff-result.json');
+    final part = File('${result.path}.part');
+    try {
+      await part.writeAsString(jsonEncode({
+        'v': 1,
+        'request': request,
+        'kind': kind,
+        'items': items,
+        if (error != null) 'error': error,
+        if (trial != null) 'trial': trial,
+      }));
+      await part.rename(result.path);
+    } on FileSystemException {
+      logEvent('theme', 'handoff_receipt_failed', {'kind': kind});
+    }
+  }
+
   Future<void> _packs(Directory dir, File pendingFile) async {
     final raw = _take(pendingFile, _pendingMax);
+    final request = _requestFrom(raw);
     final pending = raw == null ? null : readPackPending(raw);
     if (pending == null) {
       _clear(Directory('${dir.path}/theme-packs'));
+      if (request != null) {
+        await _publishReceipt(dir,
+            request: request, kind: 'packs', items: const [], error: 'What the phone sent could not be read.');
+      }
       return _refuse('A theme', 'what the phone sent could not be read.');
     }
     // A gallery index the companion handed over with its packs: proof, for
@@ -319,8 +362,10 @@ class PackInbox extends Notifier<void> {
     if (!ref.mounted) return;
     String? tryId;
     // An update is tried beside the version in use, one at a time.
-    ({String id, String name})? update;
+    ({String id, String name, String sha256})? update;
+    final items = <Map<String, Object?>>[];
     for (final p in pending.packs) {
+      String? refusal;
       final got = await _install(
         dir,
         p.sha256,
@@ -328,11 +373,16 @@ class PackInbox extends Notifier<void> {
         p.sourceName,
         handed,
         mayStage: update == null,
+        onRefused: (why) => refusal = why,
       );
       if (!ref.mounted) return;
-      if (got == null) continue;
+      if (got == null) {
+        items.add({'sha256': p.sha256, 'accepted': false, 'reason': refusal ?? 'OpenDash could not install this theme.'});
+        continue;
+      }
+      items.add({'sha256': p.sha256, 'accepted': true, 'state': got.staged ? 'staged' : 'installed'});
       if (got.staged) {
-        update = (id: got.id, name: got.name);
+        update = (id: got.id, name: got.name, sha256: p.sha256);
       } else if (p.sha256 == pending.tryIt) {
         tryId = got.id;
       }
@@ -340,19 +390,27 @@ class PackInbox extends Notifier<void> {
     _clear(Directory('${dir.path}/theme-packs'));
     ref.read(installedThemesProvider.notifier).changed();
     ref.read(groundsRevisionProvider.notifier).bump();
+    var trialStarted = false;
     if (update != null) {
-      tryUpdate(update.id, update.name, source: 'companion');
+      trialStarted = tryUpdate(update.id, update.name, source: 'companion');
     } else if (tryId != null) {
-      ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
+      trialStarted = ref.read(themeTrialProvider.notifier).start(tryId, source: 'companion');
+    }
+    if (pending.request case final request?) {
+      await _publishReceipt(dir,
+          request: request,
+          kind: 'packs',
+          items: items,
+          trial: pending.tryIt == null ? 'not_requested' : trialStarted ? 'started' : 'not_started');
     }
   }
 
   /// Puts a staged update on trial. One that cannot be tried now (the rider
   /// set off, or locked, while it was being checked) is dropped: it is
   /// never kept unseen.
-  void tryUpdate(String nextId, String name, {required String source}) {
+  bool tryUpdate(String nextId, String name, {required String source}) {
     if (ref.read(themeTrialProvider.notifier).start(nextId, source: source))
-      return;
+      return true;
     ref.read(packStoreProvider)?.discard();
     stagedThemes.clear();
     logEvent('theme', 'pack_update_dropped', {
@@ -361,6 +419,7 @@ class PackInbox extends Notifier<void> {
     ref
         .read(toastProvider.notifier)
         .show('$name was not updated. Send it again.');
+    return false;
   }
 
   /// What was installed. [handed]: the hashes of a gallery index that came
@@ -372,13 +431,14 @@ class PackInbox extends Notifier<void> {
     String sourceName,
     Set<String> handed, {
     required bool mayStage,
+    required void Function(String reason) onRefused,
   }) async {
     final bytes = _takeBytes(
       File('${dir.path}/theme-packs/$sha.odtheme'),
       PackCore.maxBytes,
     );
     if (bytes == null || await _shaOf(bytes) != sha)
-      return _refuse('A theme', 'the file did not arrive whole.');
+      return _refuse('A theme', 'the file did not arrive whole.', onRefused: onRefused);
     if (!ref.mounted) return null;
     final gallery =
         handed.contains(sha) || ref.read(galleryProvider.notifier).proven(sha);
@@ -390,6 +450,7 @@ class PackInbox extends Notifier<void> {
         'A theme',
         'it says it is from the gallery, and the gallery does not list it.',
         rule: PackRule.format,
+        onRefused: onRefused,
       );
     }
     return installBytes(
@@ -398,6 +459,7 @@ class PackInbox extends Notifier<void> {
       sourceName: gallery ? 'Gallery' : sourceName,
       gallery: gallery,
       mayStage: mayStage,
+      onRefused: onRefused,
     );
   }
 
@@ -419,9 +481,13 @@ class PackInbox extends Notifier<void> {
     bool gallery = false,
     bool mayStage = true,
     bool silent = false,
+    void Function(String reason)? onRefused,
   }) async {
     final store = ref.read(packStoreProvider);
-    if (store == null) return null;
+    if (store == null) {
+      onRefused?.call('OpenDash could not store this theme.');
+      return null;
+    }
     final (parsed, sha) = await Isolate.run(
       () => (parsePack(bytes, fromGallery: gallery), sha256Hex(bytes)),
     );
@@ -432,6 +498,7 @@ class PackInbox extends Notifier<void> {
         'A theme',
         parsed.refusals.first.message,
         rule: parsed.refusals.first.rule,
+        onRefused: onRefused,
       );
     // Official gallery themes use their public id, including on first install.
     final galleryTheme = gallery && PackRegistry.isGalleryThemeId(pack.id);
@@ -444,6 +511,7 @@ class PackInbox extends Notifier<void> {
         'it needs a newer OpenDash.',
         id: id,
         rule: PackRule.format,
+        onRefused: onRefused,
       );
     if (withdrawnMatch(
           ref.read(catalogWithdrawnPacksProvider),
@@ -452,7 +520,7 @@ class PackInbox extends Notifier<void> {
           version: pack.version,
         ) !=
         null) {
-      return _refuse(pack.name, 'it was withdrawn.', id: id);
+      return _refuse(pack.name, 'it was withdrawn.', id: id, onRefused: onRefused);
     }
     // A base that is another pack is not resolved yet.
     if (pack.dash case PackBase(id: final base) when base != 'classic') {
@@ -461,6 +529,7 @@ class PackInbox extends Notifier<void> {
         'it needs a newer OpenDash.',
         id: id,
         rule: PackRule.format,
+        onRefused: onRefused,
       );
     }
     final old = store.index().where((p) => p.storedId == id).firstOrNull;
@@ -475,16 +544,18 @@ class PackInbox extends Notifier<void> {
             ? 'OpenDash already has this version.'
             : 'OpenDash already has version $have.',
         id: id,
+        onRefused: onRefused,
       );
     }
     if (!galleryTheme && inUse && have >= pack.version) {
-      return _refuse(pack.name, 'version $have is already installed.', id: id);
+      return _refuse(pack.name, 'version $have is already installed.', id: id, onRefused: onRefused);
     }
     if (inUse && !mayStage)
       return _refuse(
         pack.name,
         'one update is tried at a time. Send it again.',
         id: id,
+        onRefused: onRefused,
       );
     final codec = ref.read(pictureCodecProvider);
     final pictures = <String, PackPicture>{};
@@ -503,6 +574,7 @@ class PackInbox extends Notifier<void> {
           'the picture "$key" could not be read.',
           id: id,
           rule: PackRule.picture,
+          onRefused: onRefused,
         );
       pictures[key] = coded.rgba;
       pngs[key] = coded.png;
@@ -510,7 +582,7 @@ class PackInbox extends Notifier<void> {
     final judged = await judgePicturesOffThread(pack, pictures);
     if (!ref.mounted) return null;
     if (judged.refusal case final r?)
-      return _refuse(pack.name, r.message, id: id, rule: r.rule);
+      return _refuse(pack.name, r.message, id: id, rule: r.rule, onRefused: onRefused);
     final scrims = judged.scrims;
     // "Gallery" is said only of a pack the gallery's index proved; a source
     // may not borrow the word.
@@ -534,11 +606,11 @@ class PackInbox extends Notifier<void> {
         build: build,
         gallery: gallery,
       );
-      if (failed != null) return _refuse(pack.name, failed, id: id);
+      if (failed != null) return _refuse(pack.name, failed, id: id, onRefused: onRefused);
       final theme = PackRegistry.loadStaged(store);
       if (theme == null) {
         store.discard();
-        return _refuse(pack.name, 'it could not be read back.', id: id);
+        return _refuse(pack.name, 'it could not be read back.', id: id, onRefused: onRefused);
       }
       logEvent('theme', 'pack_staged', {
         'id': logThemeId(id),
@@ -561,13 +633,13 @@ class PackInbox extends Notifier<void> {
       build: build,
       gallery: gallery,
     );
-    if (failed != null) return _refuse(pack.name, failed, id: id);
+    if (failed != null) return _refuse(pack.name, failed, id: id, onRefused: onRefused);
     final entry = store.index().firstWhere((p) => p.storedId == id);
     final theme = PackRegistry.load(store, entry);
     if (theme == null) {
       // Never an entry with nothing behind it.
       store.remove(id);
-      return _refuse(pack.name, 'it could not be read back.', id: id);
+      return _refuse(pack.name, 'it could not be read back.', id: id, onRefused: onRefused);
     }
     PackRegistry.add(theme);
     logEvent('theme', 'pack_installed', {
@@ -934,31 +1006,56 @@ class PackInbox extends Notifier<void> {
 
   Future<void> _own(Directory dir, File pendingFile) async {
     final raw = _take(pendingFile, _pendingMax);
+    final request = _requestFrom(raw);
     final pending = raw == null ? null : readOwnPicturePending(raw);
     final folder = Directory('${dir.path}/own-picture');
     if (pending == null) {
       _clear(folder);
+      if (request != null) {
+        await _publishReceipt(dir,
+            request: request, kind: 'picture', items: const [], error: 'What the phone sent could not be read.');
+      }
       return _refuse('Your picture', 'what the phone sent could not be read.');
     }
     final theme = themeById(pending.theme);
     if (theme.id != pending.theme || !theme.ownPicture) {
       _clear(folder);
+      final reason = '${theme.id == pending.theme ? theme.name : 'That theme'} takes no picture of yours.';
+      if (pending.request case final request?) {
+        await _publishReceipt(dir, request: request, kind: 'picture', items: const [], error: reason);
+      }
       return _refuse(
         'Your picture',
-        '${theme.id == pending.theme ? theme.name : 'that theme'} takes no picture of yours.',
+        reason,
       );
     }
     final store = ref.read(packStoreProvider);
-    if (store == null) return _clear(folder);
+    if (store == null) {
+      _clear(folder);
+      if (pending.request case final request?) {
+        await _publishReceipt(dir, request: request, kind: 'picture', items: const [], error: 'OpenDash could not store your picture.');
+      }
+      return;
+    }
     final grounds = {...ThemeChoice.groundsFor(theme.id)};
     if (_sideOf(theme, pending.side).isEmpty) {
       _clear(folder);
+      final reason = '${theme.name} has no ${pending.side} palette.';
+      if (pending.request case final request?) {
+        await _publishReceipt(dir, request: request, kind: 'picture', items: const [], error: reason);
+      }
       return _refuse(
         'Your picture',
-        '${theme.name} has no ${pending.side} palette.',
+        reason,
       );
     }
     final build = BuildInfo.number ?? 0;
+    final items = <Map<String, Object?>>[];
+    void refusePicture(String part, String reason, {PackRule? rule}) {
+      _refuse('Your picture', reason, rule: rule, onRefused: (message) {
+        items.add({'part': part, 'accepted': false, 'reason': message});
+      });
+    }
     for (final (part, sha) in [
       ('dash', pending.dash),
       ('lock', pending.lock),
@@ -966,7 +1063,7 @@ class PackInbox extends Notifier<void> {
       if (sha == null) continue;
       final bytes = _takeBytes(File('${folder.path}/$sha.img'), _pictureMax);
       if (bytes == null || await _shaOf(bytes) != sha) {
-        _refuse('Your picture', 'the file did not arrive whole.');
+        refusePicture(part, 'the file did not arrive whole.');
         continue;
       }
       final coded = await ref
@@ -974,7 +1071,7 @@ class PackInbox extends Notifier<void> {
           .recode(bytes, limit: PictureCodec.photoLimit);
       if (!ref.mounted) return;
       if (coded == null) {
-        _refuse('Your picture', 'it could not be read.');
+        refusePicture(part, 'it could not be read.');
         continue;
       }
       final judged = await _judgeOwn(
@@ -986,7 +1083,7 @@ class PackInbox extends Notifier<void> {
       );
       if (!ref.mounted) return;
       if (judged.refusal != null) {
-        _refuse('Your picture', judged.refusal!, rule: PackRule.picture);
+        refusePicture(part, judged.refusal!, rule: PackRule.picture);
         continue;
       }
       final pngSha = await _shaOf(coded.png);
@@ -998,7 +1095,7 @@ class PackInbox extends Notifier<void> {
         file.parent.createSync(recursive: true);
         file.writeAsBytesSync(coded.png);
       } on FileSystemException {
-        _refuse('Your picture', 'it could not be written.');
+        refusePicture(part, 'it could not be written.');
         continue;
       }
       final before = grounds[part];
@@ -1020,10 +1117,14 @@ class PackInbox extends Notifier<void> {
         'theme': theme.id.startsWith('pack:') ? 'pack' : theme.id,
         'part': part,
       });
+      items.add({'part': part, 'accepted': true});
     }
     _clear(folder);
     ThemeChoice.setGroundsFor(theme.id, grounds);
     ref.read(groundsRevisionProvider.notifier).bump();
+    if (pending.request case final request?) {
+      await _publishReceipt(dir, request: request, kind: 'picture', items: items);
+    }
   }
 }
 

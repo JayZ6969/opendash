@@ -113,7 +113,7 @@ List<String>? target(String id, {required String theme, required bool trueRange}
       // 0.6.0-beta.14: none has a Show me.
       'classic-offline' => null,
       // 0.6.0-beta.15: none has a Show me.
-      'dim-beam-telltale' || 'charging-decimal-style' => null,
+      'dim-beam-telltale' || 'charging-decimal-style' || 'theme-handoff-result' => null,
       _ => throw StateError('no Show me audit entry for "$id"'),
     };
 

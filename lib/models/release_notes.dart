@@ -161,6 +161,11 @@ const releaseNotes = <String, ReleaseNotes>{
       'The charging decimal now matches the main battery figure.',
       kind: NoteKind.improved,
     ),
+    ReleaseNote(
+      'theme-handoff-result',
+      'The companion now tells you whether OpenDash accepted a theme or picture.',
+      kind: NoteKind.improved,
+    ),
   ]),
   '0.6.0-beta.14': ReleaseNotes('0.6.0-beta.14', [
     ReleaseNote(
