@@ -69,7 +69,10 @@ class ThemeList extends ConsumerWidget {
         final p? => galleryUpdateFor(galleryIndex, p),
         null => null,
       };
-      final menu = pack == null
+      // Classic is a system pack, not a removable installed theme. Its rider
+      // wallpaper has its own remove control below, so the pack menu here
+      // would only offer a misleading Remove action.
+      final menu = pack == null || pack.systemClassic
           ? null
           : PopupMenuButton<String>(
               key: ValueKey('pack-menu-${t.id}'),

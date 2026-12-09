@@ -108,6 +108,21 @@ void main() {
     expect(PackStore(files).index(), isEmpty);
   });
 
+  testWidgets('system Classic has no pack remove menu; its picture keeps its own remove control', (tester) async {
+    final picture = File('${files.path}/own/classic-dash.png')..createSync(recursive: true);
+    picture.writeAsBytesSync([0x89, 0x50, 0x4E, 0x47]);
+    ThemeChoice.setGroundsFor('classic', {
+      'dash': {'file': picture.path, 'scrims': <String, double>{}, 'side': 'dark'},
+    });
+
+    await open(tester);
+
+    expect(k('theme-family-classic'), findsOneWidget);
+    expect(k('pack-menu-classic'), findsNothing);
+    await show(tester, 'own-picture-dash');
+    expect(k('own-picture-dash-remove'), findsOneWidget);
+  });
+
   testWidgets('a kept gallery theme is removed, and its rider goes to Classic', (tester) async {
     final j = GalleryFixtures.json('apex')
       ..['version'] = 2
