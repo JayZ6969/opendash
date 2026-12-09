@@ -147,8 +147,8 @@ void main() {
     expect(store, findsNothing, reason: 'opened again, it starts on All');
   });
 
-  // The dash is carried through the remount by `dashBoundaryKey` (a
-  // GlobalKey), so its pages keep their state without a bucket.
+  // The dashboard remounts for each theme. Its pager starts at the page kept by
+  // `widgetPageProvider`, so the visible page survives that remount.
   testWidgets("the dash's widget page stays through a theme change", (tester) async {
     await pumpApp(tester);
     final pager = find.descendant(of: find.byType(WidgetPanel), matching: find.byType(PageView));
