@@ -63,6 +63,16 @@
    "todayModes"
   ],
   [
+   "leftKeys",
+   "modeLadder",
+   "powerBar",
+   "resumeProjection",
+   "speedDial",
+   "stateWordmark",
+   "tripStrip",
+   "widgetPages"
+  ],
+  [
    "blades",
    "ember",
    "pulse",
@@ -352,6 +362,7 @@
    "band",
    "bar",
    "block",
+   "classic",
    "control",
    "glyph",
    "group",
@@ -511,6 +522,10 @@
    "id",
    "names",
    "trip"
+  ],
+  [
+   "gap",
+   "name"
   ],
   [
    "colors",
