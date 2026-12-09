@@ -54,7 +54,8 @@ class _PasscodeGateOverlayState extends ConsumerState<PasscodeGateOverlay> {
     _syncCountdown(gate.open && gate.lockedOut);
     if (!gate.open) return const SizedBox.shrink();
     final n = ref.read(passcodeGateProvider.notifier);
-    final style = widget.lockStyle ?? ref.watch(activeSkinProvider.select((s) => s.host.lock));
+    final LockStyle style =
+        widget.lockStyle ?? ref.watch(activeSkinProvider).host.lock;
     final keys = style.keypadRect;
 
     // The purpose already asks for the passcode ("Enter passcode to open
