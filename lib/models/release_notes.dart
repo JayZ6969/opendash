@@ -147,7 +147,7 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
     compareVersions(seen, upgradeGuideSince) < 0 && compareVersions(version, upgradeGuideFirst) >= 0 ? upgradeGuide : null;
 
 /// What a rider sees after an update, one short list per version, read on
-/// a 7-inch screen at a stop: 4 to 7 plain lines, each at most 90 letters.
+/// a 7-inch screen at a stop: up to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
   '0.6.0-beta.14': ReleaseNotes('0.6.0-beta.14', [

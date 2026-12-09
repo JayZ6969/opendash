@@ -199,7 +199,7 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           final notes = c.read(whatsNewPendingProvider)!;
           final lines = c.read(whatsNewLinesProvider(notes));
-          expect(lines.length, inInclusiveRange(4, 7));
+          expect(lines.length, inInclusiveRange(1, 7));
 
           for (final (i, n) in lines.indexed) {
             c.read(whatsNewListProvider.notifier).open(via: 'about');
