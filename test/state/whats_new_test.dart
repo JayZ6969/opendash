@@ -15,7 +15,6 @@ import 'package:opendash/state/catalog_state.dart';
 import 'package:opendash/state/control_panel.dart';
 import 'package:opendash/state/crash_recovery.dart';
 import 'package:opendash/state/settings_state.dart';
-import 'package:opendash/themes/registry.dart';
 import 'package:opendash/state/widget_panel_state.dart';
 import 'package:opendash/state/theme_offer.dart';
 import 'package:opendash/state/theme_trial.dart';
