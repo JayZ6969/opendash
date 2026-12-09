@@ -165,7 +165,11 @@ async function ping(request, env) {
   // changed once, after forks had copied the old one.
   const via = text(env.VIA ?? '') ?? '';
   if (row.wcode) {
-    const known = await env.DB.prepare(`SELECT corrections, ${CHANGEABLE.join(', ')} FROM pings WHERE week = ? AND wcode = ?`)
+    // Repeat the partial-index predicate explicitly so SQLite can use
+    // pings_week_wcode for this lookup.
+    const known = await env.DB.prepare(
+      `SELECT corrections, ${CHANGEABLE.join(', ')} FROM pings WHERE week = ? AND wcode = ? AND wcode != ''`,
+    )
       .bind(row.week, row.wcode)
       .first();
     if (known) return new Response(null, { status: await correct(env, row, known) });
