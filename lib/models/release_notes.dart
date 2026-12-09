@@ -150,6 +150,14 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: up to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.16': ReleaseNotes('0.6.0-beta.16', [
+    ReleaseNote('themes-library', 'Themes now have their own screen in Settings, with previews and styles together.',
+        kind: NoteKind.improved, showMe: ShowMe.themes),
+    ReleaseNote('theme-preview-artwork', 'Classic and Motion themes now show artwork in their thumbnails.',
+        kind: NoteKind.fixed),
+    ReleaseNote('theme-preview-return', 'Skip a theme preview to return to Themes and try another.',
+        kind: NoteKind.fixed),
+  ]),
   '0.6.0-beta.15': ReleaseNotes('0.6.0-beta.15', [
     ReleaseNote(
       'dim-beam-telltale',
