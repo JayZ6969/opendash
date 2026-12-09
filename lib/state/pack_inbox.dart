@@ -828,7 +828,10 @@ class PackInbox extends Notifier<void> {
         refusal: '${theme.name} has no $side palette.',
         scrims: const <String, double>{},
       );
-    if (part == 'dash' && theme is PackTheme && theme.layout != null)
+    if (part == 'dash' &&
+        theme is PackTheme &&
+        theme.layout != null &&
+        !theme.systemClassic)
       return _ownUnderLayout(theme, palettes, picture, extra);
     final regions = part == 'dash'
         ? [

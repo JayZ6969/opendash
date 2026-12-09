@@ -135,7 +135,9 @@ class ThemeList extends ConsumerWidget {
     );
 
     bool installedPack(DashSkin t) =>
-        t is PackTheme && !PackRegistry.isGalleryThemeId(t.id);
+        t is PackTheme &&
+        !t.systemClassic &&
+        !PackRegistry.isGalleryThemeId(t.id);
     final families = <String, List<DashSkin>>{};
     for (final t in themes) {
       if (installedPack(t)) continue;
