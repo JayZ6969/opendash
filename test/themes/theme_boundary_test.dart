@@ -10,13 +10,19 @@ final _import = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLin
 List<String> importsOf(File f) => [for (final m in _import.allMatches(f.readAsStringSync())) m.group(1)!];
 
 void main() {
-  final themes = Directory('lib/themes').listSync().whereType<Directory>().where((d) => !d.path.endsWith('/engine')).toList();
+  final themeDirectories = Directory('lib/themes')
+      .listSync()
+      .whereType<Directory>()
+      .where((d) => !d.path.endsWith('/engine') && !d.path.endsWith('/pack'))
+      .toList();
+  final packRenderer = Directory('lib/themes/pack');
 
-  test('there is at least Classic to check', () {
-    expect(themes.map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last), contains('classic'));
+  test('selectable themes use the shared pack renderer', () {
+    expect(packRenderer.existsSync(), isTrue);
+    expect(themeDirectories, isEmpty);
   });
 
-  for (final dir in themes) {
+  for (final dir in [packRenderer, ...themeDirectories]) {
     final id = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
     test('$id imports only Flutter, its own folder and the theme API', () {
       final bad = <String>[];
