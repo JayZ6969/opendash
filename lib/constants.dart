@@ -1,5 +1,5 @@
 const appName = 'OpenDash';
-const appVersion = '0.6.0-beta.14';
+const appVersion = '0.6.0-beta.15';
 const repoUrl = 'github.com/abhijithvijayan/opendash';
 
 /// Where OpenDash's own releases are published (`owner/repo` on GitHub).

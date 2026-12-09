@@ -150,6 +150,18 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: up to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.15': ReleaseNotes('0.6.0-beta.15', [
+    ReleaseNote(
+      'dim-beam-telltale',
+      'The dim-beam telltale now follows the low beam when it is lit.',
+      kind: NoteKind.fixed,
+    ),
+    ReleaseNote(
+      'charging-decimal-style',
+      'The charging decimal now matches the main battery figure.',
+      kind: NoteKind.improved,
+    ),
+  ]),
   '0.6.0-beta.14': ReleaseNotes('0.6.0-beta.14', [
     ReleaseNote(
       'classic-offline',

@@ -83,7 +83,9 @@ class StatusBar extends ConsumerWidget {
     final shadeHasHotspot = ref.watch(activeSkinProvider.select((t) => t.host.shade != null && t.host.quickControls == QuickControlsPull.topPull));
     final telltalesHere = anchor == TelltaleAnchor.inStatus;
     final highBeam = ref.watch(vehicleProvider.select((v) => v.highBeam));
+    final lowBeam = ref.watch(vehicleProvider.select((v) => v.lowBeam));
     final positionLight = ref.watch(vehicleProvider.select((v) => v.positionLightShown));
+    final beamShown = highBeam || lowBeam;
     final beamAuto = ref.watch(
       vehicleProvider.select((v) => v.smartHeadlight == SmartHeadlight.auto && (v.highBeam || v.lowBeam)),
     );
@@ -154,13 +156,11 @@ class StatusBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Only what tells something (2026-12-06): the low beam is
-                // lit whenever the scooter rides, so its glyph said nothing;
-                // the high beam shows while lit, and smart headlights show
-                // AUTO beside the beam that is on. The position lamp (the
-                // ring light) is the scooter's own status and does go off:
-                // stock draws it on every generation (2026-12-07).
-                if (highBeam || beamAuto) BeamIcon(high: highBeam, on: true),
+                // One beam glyph switches between low and high, and appears
+                // whenever either is lit. AUTO marks a beam held by smart
+                // headlights. The position lamp (ring light) follows its own
+                // status, as stock draws it (2026-12-07).
+                if (beamShown) BeamIcon(high: highBeam, on: true),
                 if (beamAuto) ...[
                   const SizedBox(width: 8),
                   Text(
@@ -171,7 +171,7 @@ class StatusBar extends ConsumerWidget {
                   ),
                 ],
                 if (positionLight) ...[
-                  if (highBeam || beamAuto) const SizedBox(width: 18),
+                  if (beamShown) const SizedBox(width: 18),
                   TelltaleIcon(
                     key: const ValueKey('status-position-light'),
                     glyph: TelltaleGlyph.positionLight,
@@ -183,7 +183,7 @@ class StatusBar extends ConsumerWidget {
                 // The size of the tell-tales: at 16 they were the smallest
                 // things on the strip.
                 if (packHeat != null) ...[
-                  if (highBeam || beamAuto || positionLight) const SizedBox(width: 18),
+                  if (beamShown || positionLight) const SizedBox(width: 18),
                   SizedBox(
                     key: const ValueKey('status-temp'),
                     width: TelltaleStrip.iconSize,

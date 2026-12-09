@@ -572,8 +572,9 @@ class ChargingView {
   final int? soc;
 
   /// The scooter's precise level as the charging screen shows it, 82.4 %
-  /// as [whole] 82 and [tenth] ".4" (drawn smaller); both null at 100 %,
-  /// or while the precise level is not known: then [soc] is shown.
+  /// as [whole] 82 and [tenth] ".4". Themes can place the decimal with the
+  /// number or style it separately. Both are null at 100 %, or while the
+  /// precise level is not known: then [soc] is shown.
   /// The scooter's whole number (on the dashboards) can be one higher: it
   /// rounds the same level its own way (2026-12-07 log: never a full
   /// percent apart in 20 312 heartbeats).
