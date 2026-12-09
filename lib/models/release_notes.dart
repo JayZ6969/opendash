@@ -150,6 +150,12 @@ ReleaseNotes? upgradeGuideFor(String seen, String version) =>
 /// a 7-inch screen at a stop: up to 7 plain lines, each at most 90 letters.
 /// A version with no entry shows the newest entry before it, once.
 const releaseNotes = <String, ReleaseNotes>{
+  '0.6.0-beta.17': ReleaseNotes('0.6.0-beta.17', [
+    ReleaseNote('classic-system-removal', 'System Classic no longer shows options to remove or set it aside.',
+        kind: NoteKind.fixed),
+    ReleaseNote('waze-ride-allowlist', 'Waze can now stay open while you ride. OpenDash does not offer it for installation.',
+        kind: NoteKind.improved),
+  ]),
   '0.6.0-beta.16': ReleaseNotes('0.6.0-beta.16', [
     ReleaseNote('themes-library', 'Themes now have their own screen in Settings, with previews and styles together.',
         kind: NoteKind.improved, showMe: ShowMe.themes),
