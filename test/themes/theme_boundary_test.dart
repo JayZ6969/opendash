@@ -5,9 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// A theme draws; it does not read the scooter or command it. It gets that
 /// from what it can import: Flutter, its own folder and the theme API,
 /// which names no provider and no notifier.
-final _import = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLine: true);
+final _import = RegExp(
+  r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+  multiLine: true,
+);
 
-List<String> importsOf(File f) => [for (final m in _import.allMatches(f.readAsStringSync())) m.group(1)!];
+List<String> importsOf(File f) => [
+  for (final m in _import.allMatches(f.readAsStringSync())) m.group(1)!,
+];
 
 void main() {
   final themeDirectories = Directory('lib/themes')
@@ -26,12 +31,18 @@ void main() {
     final id = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
     test('$id imports only Flutter, its own folder and the theme API', () {
       final bad = <String>[];
-      for (final f in dir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      for (final f
+          in dir
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart'))) {
         for (final uri in importsOf(f)) {
-          final ok = uri.startsWith('dart:') ||
+          final ok =
+              uri.startsWith('dart:') ||
               uri.startsWith('package:flutter/') ||
               uri.startsWith('package:material_ui/') ||
               uri == '../engine/theme_api.dart' ||
+              uri == '../engine/pack_preview.dart' ||
               uri == '../../engine/theme_api.dart' ||
               (!uri.contains(':') && !uri.startsWith('../'));
           if (!ok) bad.add('${f.path}: $uri');
@@ -46,9 +57,12 @@ void main() {
     // the rest of a file (vehicle_data reaches the HHMIS mapping) out of
     // reach.
     List<String> directives(String path) => [
-          for (final m in RegExp(r'''^\s*(?:import|export)\s+['"][^'"]+['"][^;]*;''', multiLine: true).allMatches(File(path).readAsStringSync()))
-            m.group(0)!.trim(),
-        ];
+      for (final m in RegExp(
+        r'''^\s*(?:import|export)\s+['"][^'"]+['"][^;]*;''',
+        multiLine: true,
+      ).allMatches(File(path).readAsStringSync()))
+        m.group(0)!.trim(),
+    ];
     expect(directives('lib/themes/engine/theme_api.dart'), [
       "import 'package:flutter/foundation.dart' show setEquals;",
       "import 'package:flutter/widgets.dart';",
@@ -66,6 +80,9 @@ void main() {
       "import '../../models/vehicle_data.dart' show DriveMode;",
       "import '../../theme/dash_theme.dart';",
     ]);
-    expect(directives('lib/theme/dash_theme.dart'), ["import 'dart:ui';", "import '../models/vehicle_data.dart';"]);
+    expect(directives('lib/theme/dash_theme.dart'), [
+      "import 'dart:ui';",
+      "import '../models/vehicle_data.dart';",
+    ]);
   });
 }

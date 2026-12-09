@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../engine/art/motion_art.dart';
-import '../engine/theme_api.dart';
+import 'art/motion_art.dart';
+import 'theme_api.dart';
 
 /// A layout pack in miniature, from its own elements: shapes as drawn,
 /// gauges as their tracks with a third lit, readouts and labels as bars of

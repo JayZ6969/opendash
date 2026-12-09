@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/theme_api.dart';
 import 'pack_face.dart';
-import 'pack_preview.dart';
+import '../engine/pack_preview.dart';
 
 export 'pack_face.dart' show packElementKey;
 
