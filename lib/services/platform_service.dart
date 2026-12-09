@@ -239,8 +239,8 @@ abstract class PlatformService {
 
   bool hasUsageAccess();
 
-  /// The package in front: null without that access, empty when Android has
-  /// not said yet.
+  /// The package in front: null without usage access, empty when the
+  /// display is off or Android has not reported a foreground package.
   String? foregroundPackage();
 
   /// Notification access is what lets the media bridge see the music a

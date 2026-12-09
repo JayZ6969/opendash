@@ -3273,6 +3273,29 @@ void main() {
       });
     });
 
+    test('Android Auto starting after lock returns to the lock screen once per appearance', () {
+      island((async, c, b, platform, v) {
+        v.setLocked(true);
+        coveredBy(async, c, platform, '');
+        expect(platform.broughtToFront, 0, reason: 'display off or no foreground package yet');
+        platform.frontPackage = auto.package;
+        async.elapse(AppManagerNotifier.frontEvery);
+        expect(platform.broughtToFront, 0, reason: 'wait for a stable foreground package');
+        async.elapse(AppManagerNotifier.frontEvery * 4);
+        expect(platform.broughtToFront, 1);
+        expect(c.read(outsideAppProvider), isNull);
+        expect(c.read(projectionResumeProvider), isNull);
+
+        c.read(promptSurfaceVisibleProvider.notifier).screenShown(true);
+        coveredBy(async, c, platform, auto.package);
+        expect(platform.broughtToFront, 2);
+        v.setLocked(false);
+        async.elapse(AppManagerNotifier.frontEvery * 2);
+        expect(c.read(outsideAppProvider)?.id, auto.id);
+        expect(platform.broughtToFront, 2);
+      });
+    });
+
     test('one outside app giving way to another, while covered, adopts the new one', () {
       island((async, c, b, platform, v) {
         platform.addLaunchable(newPipe);

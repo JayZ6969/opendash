@@ -255,6 +255,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
       if (screen != null) _emergencyReturn({screen.name}, screen: true);
     }, fireImmediately: true);
     ref.listen(vehicleProvider.select((v) => v.locked), (_, locked) {
+      _returnedFromLockedProjection = false;
       if (locked) _lockReturn();
     });
     ref.listen(vehicleProvider.select(_awaitingAnswer), (_, _) => _answerReturn());
@@ -1596,6 +1597,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   static const frontEvery = Duration(seconds: 1);
   Timer? _frontTimer;
   String? _frontSeen;
+  bool _returnedFromLockedProjection = false;
 
   /// Android's own screens, the stock dashboard (which has its own
   /// handling) and OpenDash's helper: never taken for the rider's app.
@@ -1618,6 +1620,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     _frontTimer?.cancel();
     _frontTimer = null;
     _frontSeen = null;
+    _returnedFromLockedProjection = false;
     if (!covered) return;
     // Android's list of apps, for what is in front to be known by.
     ref.read(outsideAppsProvider);
@@ -1631,7 +1634,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
   /// the way to another is not. Without usage access nothing is known and
   /// nothing changes.
   void _readFront() {
-    if (ref.read(ownScreenVisibleProvider) || ref.read(vehicleProvider).locked) return;
+    if (ref.read(ownScreenVisibleProvider)) return;
     String? front;
     try {
       front = ref.read(platformServiceProvider).foregroundPackage();
@@ -1640,11 +1643,23 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     }
     final seen = _frontSeen;
     _frontSeen = front;
+    if (front != openHeadunitPackage) _returnedFromLockedProjection = false;
     if (front == null || front.isEmpty || front != seen) return;
     final current = _outside;
     // The stock dashboard holds the scooter's feed and is force-stopped on
     // the way back: what it opens is its own.
-    if (current?.package == front || current?.id == CatalogApp.stockDashboardId) return;
+    if (current?.id == CatalogApp.stockDashboardId) return;
+    // A phone on the same Wi-Fi can start Android Auto after the lock
+    // transition, when there was no outside app for _lockReturn to see.
+    if (ref.read(vehicleProvider).locked) {
+      if (front == openHeadunitPackage && !_returnedFromLockedProjection) {
+        _returnedFromLockedProjection = true;
+        logEvent('apps', 'lock_return', {'id': 'android-auto'});
+        _bringBack();
+      }
+      return;
+    }
+    if (current?.package == front) return;
     final app = _adoptable(front);
     if (app == null) return;
     _outside = app;
@@ -2045,6 +2060,7 @@ class AppManagerNotifier extends Notifier<Map<String, AppStatus>> {
     if (app == null || ref.read(safetyScreenProvider).screen != null) return;
     logEvent('apps', 'lock_return', {'id': app.id});
     _lockReturned = true;
+    _returnedFromLockedProjection = app.package == openHeadunitPackage;
     _bringBack();
   }
 
